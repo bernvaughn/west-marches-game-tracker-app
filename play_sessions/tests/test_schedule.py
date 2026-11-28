@@ -597,7 +597,7 @@ def test_new_session_nav_entry_for_gm_not_player(client):
         user=gm_user, club=club, membership=gm_membership, resolver_match=None
     )
     gm_nav = navigation.entries_for(gm_request)
-    gm_labels = [entry.label for entry in gm_nav.get("gm", [])]
+    gm_labels = [entry.label for entry in gm_nav.get("sessions", [])]
     assert "New session" in gm_labels
 
     # Player request
@@ -605,7 +605,7 @@ def test_new_session_nav_entry_for_gm_not_player(client):
         user=player_user, club=club, membership=player_membership, resolver_match=None
     )
     player_nav = navigation.entries_for(player_request)
-    player_labels = [entry.label for entry in player_nav.get("gm", [])]
+    player_labels = [entry.label for entry in player_nav.get("sessions", [])]
     assert "New session" not in player_labels
 
 

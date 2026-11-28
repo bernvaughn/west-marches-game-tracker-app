@@ -486,21 +486,21 @@ class TestNavEntry:
         from accounts import navigation
 
         entries = navigation.entries_for(request)
-        admin_links = [e for e in entries["admin"] if e.url_name == "play_sessions:settings"]
+        admin_links = [e for e in entries["sessions"] if e.url_name == "play_sessions:settings"]
         assert len(admin_links) == 1
 
         # GM request - should not see it
         request.user = gm_user
         request.membership = Membership.objects.get(user=gm_user, club=club)
         entries = navigation.entries_for(request)
-        admin_links = [e for e in entries["admin"] if e.url_name == "play_sessions:settings"]
+        admin_links = [e for e in entries["sessions"] if e.url_name == "play_sessions:settings"]
         assert len(admin_links) == 0
 
         # Player request - should not see it
         request.user = player_user
         request.membership = Membership.objects.get(user=player_user, club=club)
         entries = navigation.entries_for(request)
-        admin_links = [e for e in entries["admin"] if e.url_name == "play_sessions:settings"]
+        admin_links = [e for e in entries["sessions"] if e.url_name == "play_sessions:settings"]
         assert len(admin_links) == 0
 
 
