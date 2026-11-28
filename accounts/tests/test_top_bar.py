@@ -11,14 +11,14 @@ from accounts import navigation
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U61")]
 
 SHORTCUTS = {
-    "Dashboard": ("accounts:player_dashboard", "character"),
+    "Dashboard": ("accounts:player_dashboard", "home"),
     "Character": ("characters:mine", "character"),
     "Map": ("map:index", "map"),
     "Quests": ("quests:index", "quests"),
     "Sessions": ("play_sessions:calendar", "sessions"),
     "Shops": ("shops:index", "items"),
     "Downtime": ("downtime:play", "downtime"),
-    "The Fallen": ("characters:fallen", "club"),
+    "The Fallen": ("characters:fallen", "character"),
 }
 
 
@@ -100,11 +100,13 @@ def test_player_menu_groups(login, club, player):
     assert reverse("items:index", args=[club.slug]) in section(body, "items")
 
 
-def test_admin_does_not_get_people_or_items_in_club_group(login, club, club_admin):
+def test_admin_gets_people_once_and_no_items_in_club_group(login, club, club_admin):
     body = home(login, club_admin, club)
-    group = section(body, "club") if "wm-menu-group-club" in body else ""
-    for name in ("accounts:index", "items:index"):
-        assert f'href="{reverse(name, args=[club.slug])}"' not in group
+    group = section(body, "club")
+    people = f'href="{reverse("accounts:index", args=[club.slug])}"'
+    assert group.count(people) == 1
+    assert panel(body).split("<main")[0].count(people) == 1  # the old "Members" link is gone
+    assert f'href="{reverse("items:index", args=[club.slug])}"' not in group
 
 
 def test_agent_access_only_in_game_master_menu(login, club, player, game_master):
