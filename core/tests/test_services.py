@@ -11,6 +11,33 @@ from player_characters.models import Character
 pytestmark = [pytest.mark.django_db]
 
 
+@pytest.fixture(scope="module")
+def no_club_path_model():
+    """A throwaway model without a club_path, defined once per module.
+
+    Defined once to avoid the "Model 'core.noclubpath' was already
+    registered" warning. Removed from Django's app registry on teardown so
+    it cannot leak into later tests (e.g. the admin-coverage test) on the
+    same xdist worker.
+    """
+    from django.apps import apps
+    from django.db import models
+
+    class NoClubPath(models.Model):
+        name = models.CharField(max_length=100)
+
+        class Meta:
+            app_label = "core"
+
+        def __str__(self):
+            return self.name
+
+    yield NoClubPath
+
+    apps.all_models["core"].pop("noclubpath", None)
+    apps.clear_cache()
+
+
 class TestBaseService:
     """Tests for BaseService transaction handling."""
 
@@ -171,25 +198,13 @@ class TestClubScopedService:
         item = Item.objects.create(club=club, name="Test Item")
         assert service.get_club(item) == club
 
-    def test_get_club_returns_none_for_model_without_club_path(self, club):
+    def test_get_club_returns_none_for_model_without_club_path(self, club, no_club_path_model):
         """get_club returns None for models without club_path."""
 
         class TestService(ClubScopedService):
             pass
 
-        # Create a model without club_path dynamically
-        from django.db import models
-
-        class NoClubPath(models.Model):
-            name = models.CharField(max_length=100)
-
-            class Meta:
-                app_label = "core"
-
-            def __str__(self):
-                return self.name
-
-        obj = NoClubPath(name="test")
+        obj = no_club_path_model(name="test")
         service = TestService()
         assert service.get_club(obj) is None
 
@@ -233,25 +248,16 @@ class TestClubScopedService:
         with pytest.raises(ValueError, match="At least one object"):
             service.ensure_same_club()
 
-    def test_ensure_same_club_raises_on_unresolvable_club_path(self, club):
+    def test_ensure_same_club_raises_on_unresolvable_club_path(
+        self, club, no_club_path_model
+    ):
         """ensure_same_club raises ValueError when club_path cannot be resolved."""
 
         class TestService(ClubScopedService):
             pass
 
-        from django.db import models
-
-        class NoClubPath(models.Model):
-            name = models.CharField(max_length=100)
-
-            class Meta:
-                app_label = "core"
-
-            def __str__(self):
-                return self.name
-
         service = TestService()
-        obj = NoClubPath(name="test")
+        obj = no_club_path_model(name="test")
         with pytest.raises(ValueError, match="does not have a resolvable club_path"):
             service.ensure_same_club(obj)
 
@@ -267,26 +273,17 @@ class TestClubScopedService:
         assert character.pk in pks
         assert other_club_character.pk not in pks
 
-    def test_for_club_raises_on_model_without_club_path(self, club):
+    def test_for_club_raises_on_model_without_club_path(
+        self, club, no_club_path_model
+    ):
         """for_club raises ValueError for models without club_path."""
 
         class TestService(ClubScopedService):
             pass
 
-        from django.db import models
-
-        class NoClubPath(models.Model):
-            name = models.CharField(max_length=100)
-
-            class Meta:
-                app_label = "core"
-
-            def __str__(self):
-                return self.name
-
         service = TestService()
         with pytest.raises(ValueError, match="does not have a club_path attribute"):
-            service.for_club(NoClubPath.objects.all(), club)
+            service.for_club(no_club_path_model.objects.all(), club)
 
     def test_get_club_queryset_returns_filtered_queryset(
         self, character, other_club_character, club
