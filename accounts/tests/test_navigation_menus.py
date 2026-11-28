@@ -89,8 +89,12 @@ def test_site_admin_sees_everything(login, club, site_admin):
 
 @pytest.mark.story("U29")
 def test_empty_group_hidden(login, club, game_master, monkeypatch):
-    monkeypatch.setattr(navigation, "_entries", [e for e in navigation._entries if e.group != "gm"])
-    assert "Game master" not in nav_html(page(login, game_master, club))
+    monkeypatch.setattr(
+        navigation, "_entries", [e for e in navigation._entries if e.audience != "gm"]
+    )
+    nav = nav_html(page(login, game_master, club))
+    assert "wm-menu-group-agent" not in nav
+    assert "Game master" not in nav
 
 
 @pytest.mark.story("U29")
