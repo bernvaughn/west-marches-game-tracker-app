@@ -5,7 +5,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.htmx import htmx_or_redirect, is_htmx, render_modal_or_page
+from accounts.htmx import htmx_or_redirect, hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
@@ -106,17 +106,25 @@ def sell_item(request, club_slug, shop_id, item_id):
                         f"Sold {unit_text} to {shop} for {format_coins(total)}.",
                     )
                     add_recent_shop(request, shop.pk)
-                    if is_htmx(request) and request.headers.get("HX-Target") == "#your-inventory":
-                        context = {
-                            "shop": shop,
-                            "is_open": is_open(shop, timezone.localdate()),
-                            "club": club,
-                        }
-                        context.update(_inventory_context(character, shop))
-                        return render(
-                            request,
-                            "shops/browse/_your_inventory.html",
-                            context,
+                    if is_htmx(request):
+                        hx_target = request.headers.get("HX-Target")
+                        if hx_target == "#your-inventory":
+                            context = {
+                                "shop": shop,
+                                "is_open": is_open(shop, timezone.localdate()),
+                                "club": club,
+                            }
+                            context.update(_inventory_context(character, shop))
+                            return render(
+                                request,
+                                "shops/browse/_your_inventory.html",
+                                context,
+                            )
+                        # For modal submissions, return 204 with triggers to
+                        # refresh inventory and close modal
+                        return hx_response(
+                            trigger={"shopStockChanged": True, "appModalClose": True},
+                            status=204,
                         )
     if error:
         messages.error(request, error)

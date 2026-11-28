@@ -1,6 +1,6 @@
 {% extends "components/modal_frame.html" %}
 {% block content %}
-<form method="post" action="{% url 'shops:sell_item' request.club.slug shop.pk item.pk %}" hx-post="{% url 'shops:sell_item' request.club.slug shop.pk item.pk %}" hx-target="#your-inventory" hx-select="#your-inventory">
+<form method="post" action="{% url 'shops:sell_item' request.club.slug shop.pk item.pk %}" hx-post="{% url 'shops:sell_item' request.club.slug shop.pk item.pk %}" hx-target="#app-modal .modal-content">
   {% csrf_token %}
   {{ block.super }}
 </form>

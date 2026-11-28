@@ -1,5 +1,5 @@
 {% load coins quest_needs %}
-<section id="your-inventory" class="wm-your-inventory card" aria-labelledby="your-inventory-title" hx-get="{% url 'shops:detail' club.slug shop.id %}" hx-select="#your-inventory" hx-target="this" hx-swap="outerHTML" hx-trigger="shopStockChanged from:body">
+<section id="your-inventory" class="wm-your-inventory card" aria-labelledby="your-inventory-title" hx-get="{% url 'shops:detail' club.slug shop.id %}" hx-select="#your-inventory" hx-target="this" hx-swap="outerHTML" hx-trigger="shopStockChanged from:body" hx-disinherit="hx-select hx-swap hx-target">
   <h2 id="your-inventory-title" class="h4">Your inventory</h2>
   {% if inventory_character %}
   {% quest_needs inventory_character as needs %}
