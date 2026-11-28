@@ -24,7 +24,7 @@ class PlayerCharactersConfig(AppConfig):
         reg("character", "All characters", "characters:index", is_gm_or_admin, 60, icon="people")
         reg(
             "downtime",
-            "Award loot to party",
+            "Award Loot to Party",
             "characters:bulk_award",
             is_gm_or_admin,
             90,
