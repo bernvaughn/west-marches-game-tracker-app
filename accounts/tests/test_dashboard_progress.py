@@ -203,7 +203,7 @@ def test_downtime_award_merges(club, player, character, login):
         character=character, delta=-1, kind="spend", note="Downtime spend", date=today
     )
     DowntimePointEntry.objects.create(
-        character=character, delta=1, kind="request", note="Downtime request", date=today
+        character=character, delta=1, kind="request", note="Rest request note", date=today
     )
 
     c = login(player)
@@ -212,7 +212,7 @@ def test_downtime_award_merges(club, player, character, login):
     html = resp.content.decode()
     assert "Downtime award" in html
     assert "Downtime spend" not in html
-    assert "Downtime request" not in html
+    assert "Rest request note" not in html
 
 
 @pytest.mark.django_db

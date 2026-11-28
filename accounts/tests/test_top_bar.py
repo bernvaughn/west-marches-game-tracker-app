@@ -15,9 +15,9 @@ SHORTCUTS = {
     "Character": ("characters:mine", "character"),
     "Map": ("map:index", "map"),
     "Quests": ("quests:index", "town"),
-    "Sessions": ("play_sessions:calendar", "club"),
+    "Sessions": ("play_sessions:calendar", "sessions"),
     "Shops": ("shops:index", "town"),
-    "Downtime": ("downtime:play", "town"),
+    "Downtime": ("downtime:play", "downtime"),
     "The Fallen": ("characters:fallen", "club"),
 }
 
@@ -90,7 +90,7 @@ def test_each_shortcut_also_in_its_menu_group(login, club, player):
 def test_player_menu_groups(login, club, player):
     body = home(login, player, club)
     assert 'href="{}"'.format(reverse("ledger:index", args=[club.slug])) in section(
-        body, "character"
+        body, "downtime"
     )
     assert 'href="{}"'.format(reverse("map:requests", args=[club.slug])) in section(body, "map")
     club_group = section(body, "club")
