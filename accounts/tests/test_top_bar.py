@@ -14,9 +14,9 @@ SHORTCUTS = {
     "Dashboard": ("accounts:player_dashboard", "character"),
     "Character": ("characters:mine", "character"),
     "Map": ("map:index", "map"),
-    "Quests": ("quests:index", "town"),
+    "Quests": ("quests:index", "quests"),
     "Sessions": ("play_sessions:calendar", "club"),
-    "Shops": ("shops:index", "town"),
+    "Shops": ("shops:index", "items"),
     "Downtime": ("downtime:play", "town"),
     "The Fallen": ("characters:fallen", "club"),
 }
@@ -94,9 +94,10 @@ def test_player_menu_groups(login, club, player):
     )
     assert 'href="{}"'.format(reverse("map:requests", args=[club.slug])) in section(body, "map")
     club_group = section(body, "club")
-    for name in ("accounts:index", "items:index", "accounts:message_new"):
+    for name in ("accounts:index", "accounts:message_new"):
         assert reverse(name, args=[club.slug]) in club_group
     assert "Message the admins" in club_group
+    assert reverse("items:index", args=[club.slug]) in section(body, "items")
 
 
 def test_admin_does_not_get_people_or_items_in_club_group(login, club, club_admin):
@@ -109,7 +110,7 @@ def test_admin_does_not_get_people_or_items_in_club_group(login, club, club_admi
 def test_agent_access_only_in_game_master_menu(login, club, player, game_master):
     url = reverse("agent_access:index", args=[club.slug])
     body = home(login, game_master, club)
-    assert url in section(body, "gm")
+    assert url in section(body, "agent")
     assert url not in bar(body)
     assert url not in home(login, player, club)
 
