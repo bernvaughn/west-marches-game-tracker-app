@@ -26,6 +26,18 @@ LEFT_OUT_ON_PURPOSE = {
 }
 
 
+def is_test_only_model(model):
+    """True for models defined inside a test module.
+
+    These models are throwaway fixtures (e.g. defined inside a test
+    function) that pollute Django's app registry for the rest of the
+    process. They are not real first-party models, so the coverage check
+    must ignore them.
+    """
+    module = model.__module__
+    return ".tests." in module or module.split(".")[-1].startswith("test_")
+
+
 def first_party_app_configs():
     """First-party app configs: code under settings.BASE_DIR."""
     base_dir = Path(settings.BASE_DIR).resolve()
@@ -54,21 +66,55 @@ def test_first_party_derivation():
     assert "auth" not in labels and "admin" not in labels and "contenttypes" not in labels
 
 
-def test_every_first_party_model_is_registered_or_allowlisted():
-    """Every first-party model is registered in the admin or allowlisted."""
+def find_unregistered_models():
+    """First-party models not registered in the admin and not allowlisted.
+
+    Models defined inside a test module are skipped: they are throwaway
+    models that pollute Django's app registry for the rest of the process
+    and are not real first-party models.
+    """
     registered = registered_model_keys()
     missing = {}
     for config in first_party_app_configs():
         for model in config.get_models():
+            if is_test_only_model(model):
+                continue
             key = f"{model._meta.app_label}.{model.__name__}"
             if key not in registered and key not in LEFT_OUT_ON_PURPOSE:
                 missing.setdefault(config.label, []).append(model.__name__)
+    return missing
+
+
+def test_every_first_party_model_is_registered_or_allowlisted():
+    """Every first-party model is registered in the admin or allowlisted."""
+    missing = find_unregistered_models()
     assert not missing, (
         "Unregistered models found in first-party apps:\n"
         + "\n".join(f"  {app}: {', '.join(sorted(models))}" for app, models in missing.items())
         + "\n\nRegister them in their respective admin.py files, or add to "
         "LEFT_OUT_ON_PURPOSE in core/tests/test_admin_coverage.py with a reason."
     )
+
+
+def test_test_defined_model_does_not_break_coverage():
+    """A model defined inside a test must not be flagged as unregistered."""
+    from django.db import models
+
+    class ThrowawayModel(models.Model):
+        name = models.CharField(max_length=100)
+
+        class Meta:
+            app_label = "core"
+
+        def __str__(self):
+            return self.name
+
+    try:
+        missing = find_unregistered_models()
+        assert "core" not in missing or "ThrowawayModel" not in missing["core"]
+    finally:
+        apps.all_models["core"].pop("throwawaymodel", None)
+        apps.clear_cache()
 
 
 def test_allowlist_entries_name_real_models():
