@@ -248,9 +248,7 @@ class TestClubScopedService:
         with pytest.raises(ValueError, match="At least one object"):
             service.ensure_same_club()
 
-    def test_ensure_same_club_raises_on_unresolvable_club_path(
-        self, club, no_club_path_model
-    ):
+    def test_ensure_same_club_raises_on_unresolvable_club_path(self, club, no_club_path_model):
         """ensure_same_club raises ValueError when club_path cannot be resolved."""
 
         class TestService(ClubScopedService):
@@ -273,9 +271,7 @@ class TestClubScopedService:
         assert character.pk in pks
         assert other_club_character.pk not in pks
 
-    def test_for_club_raises_on_model_without_club_path(
-        self, club, no_club_path_model
-    ):
+    def test_for_club_raises_on_model_without_club_path(self, club, no_club_path_model):
         """for_club raises ValueError for models without club_path."""
 
         class TestService(ClubScopedService):
