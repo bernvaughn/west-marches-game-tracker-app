@@ -152,14 +152,14 @@ def test_club_home_follows_menu_groups(login, club, game_master):
 
 
 def test_registry_icon_adds_shortcut(registry_empty, rf, club, player):
-    navigation.register("town", "B", "club_home", None, 5, icon="shop", shortcut_order=2)
+    navigation.register("items", "B", "club_home", None, 5, icon="shop", shortcut_order=2)
     navigation.register("map", "A", "club_home", None, 1, icon="map", shortcut_order=1)
     navigation.register("map", "Plain", "quests:index", None, 3)
     request = rf.get("/")
     request.user, request.club = player, club
     result = navigation.entries_for(request)
     assert [link.label for link in result["primary"]] == ["A", "B"]
-    assert [link.label for link in result["town"]] == ["B"]
+    assert [link.label for link in result["items"]] == ["B"]
     assert result["primary"][0].icon == "map"
 
 
@@ -244,9 +244,9 @@ def test_dashboard_shows_for_gm_and_admin(login, club, game_master, club_admin):
 
 def test_groups_per_role(login, club, player, game_master, club_admin):
     p = panel(home(login, player, club))
-    assert "wm-menu-group-gm" not in p and "wm-menu-group-admin" not in p
-    assert "Game master" in panel(home(login, game_master, club))
-    assert "Club admin" in panel(home(login, club_admin, club))
+    assert "wm-nav-mark-gm" not in p and "wm-nav-mark-admin" not in p
+    assert "wm-nav-mark-gm" in panel(home(login, game_master, club))
+    assert "wm-nav-mark-admin" in panel(home(login, club_admin, club))
 
 
 def test_empty_group_hidden(login, club, player, monkeypatch):

@@ -442,6 +442,30 @@ def _build_pages() -> list[Page]:
             widths=(390,),
             audit_widths=(768, 390),  # the toggler only shows below 992 px
         ),
+        P(
+            "topbar-menu-open-gm",
+            "gm",
+            lambda d: reverse("club_home", args=[d.slug]),
+            action="menu_open",
+            widths=(390,),
+            audit_widths=(768, 390),
+        ),
+        P(
+            "topbar-menu-open-club-admin",
+            "club_admin",
+            lambda d: reverse("club_home", args=[d.slug]),
+            action="menu_open",
+            widths=(390,),
+            audit_widths=(768, 390),
+        ),
+        P(
+            "topbar-menu-open-site-admin",
+            "site_admin",
+            lambda d: reverse("club_home", args=[d.slug]),
+            action="menu_open",
+            widths=(390,),
+            audit_widths=(768, 390),
+        ),
         # accounts
         P("accounts-index", "gm", _c("accounts:index")),
         P("accounts-whitelist", "gm", _c("accounts:whitelist")),

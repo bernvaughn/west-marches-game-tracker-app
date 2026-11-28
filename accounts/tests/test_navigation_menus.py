@@ -40,7 +40,7 @@ GM_ONLY = ("agent_access:batches", "agent_access:connections")
 def test_player_sees_menu_only(login, club, player):
     nav = nav_html(page(login, player, club))
     assert "wm-menu-group-character" in nav
-    assert "Game master" not in nav and "Club admin" not in nav
+    assert "wm-nav-mark-gm" not in nav and "wm-nav-mark-admin" not in nav
     for name in (
         "accounts:whitelist",
         "accounts:message_inbox",
@@ -55,7 +55,7 @@ def test_player_sees_menu_only(login, club, player):
 @pytest.mark.story("U29")
 def test_game_master_menu(login, club, game_master):
     nav = nav_html(page(login, game_master, club))
-    assert "Game master" in nav and "Club admin" not in nav
+    assert "wm-nav-mark-gm" in nav and "wm-nav-mark-admin" not in nav
     for name in (
         "map:requests",
         "map:map_create",
@@ -68,7 +68,7 @@ def test_game_master_menu(login, club, game_master):
 @pytest.mark.story("U29")
 def test_club_admin_menus(login, club, club_admin):
     nav = nav_html(page(login, club_admin, club))
-    assert "Club admin" in nav and "Game master" in nav
+    assert "wm-nav-mark-gm" in nav and "wm-nav-mark-admin" in nav
     assert q(reverse("accounts:whitelist", args=[club.slug])) in nav
     assert q(reverse("agent_access:proposed_items", args=[club.slug])) in nav
     for name in GM_ONLY:
@@ -94,7 +94,7 @@ def test_empty_group_hidden(login, club, game_master, monkeypatch):
     )
     nav = nav_html(page(login, game_master, club))
     assert "wm-menu-group-agent" not in nav
-    assert "Game master" not in nav
+    assert "wm-nav-mark-gm" not in nav
 
 
 @pytest.mark.story("U29")
@@ -245,8 +245,7 @@ def test_nav_entry_and_link_audience_default_to_player():
         ("gm", is_gm, "gm"),
         ("club", is_member, "player"),
         ("account", lambda r: True, "player"),
-        ("gm", lambda r: True, "gm"),  # group fallback
-        ("admin", lambda r: True, "admin"),
+        ("siteadmin", lambda r: True, "admin"),
     ],
 )
 def test_derive_audience(group, check, expected):
@@ -268,11 +267,11 @@ def test_registered_entries_keep_their_audience(club, game_master, club_admin):
             assert all(link.audience in {"player", "gm", "admin"} for link in links)
 
     # Audience is driven by the check, not the group name: admin audience only
-    # from an is_admin check or the legacy admin/siteadmin group; player links
+    # from an is_admin check or the siteadmin group; player links
     # never carry an is_gm*/is_admin check.
     for entry in navigation._entries:
         if entry.audience == "admin":
-            assert entry.check is navigation.is_admin or entry.group in ("admin", "siteadmin")
+            assert entry.check is navigation.is_admin or entry.group == "siteadmin"
         elif entry.audience == "player":
             assert entry.check not in (
                 navigation.is_admin,
@@ -284,16 +283,16 @@ def test_registered_entries_keep_their_audience(club, game_master, club_admin):
 @pytest.mark.story("U29")
 def test_menu_sections_drops_repeat_url_first_section_wins(registry, rf, club, player):
     url = reverse("club_home", args=[club.slug])
-    navigation.register("gm", "Late", "club_home", None, 9)
+    navigation.register("agent", "Late", "club_home", None, 9)
     navigation.register("home", "Early", "club_home", None, 1)
     request = rf.get("/")
     request.user = player
     request.club = club
     nav = navigation.entries_for(request)
     urls_by_section = {k: [link.url for link in links] for k, _h, _i, links in menu_sections(nav)}
-    # home comes before gm in MENU_GROUPS: first section wins; empty gm dropped.
+    # home comes before agent in MENU_GROUPS: first section wins; empty agent dropped.
     assert urls_by_section.get("home") == [url]
-    assert "gm" not in urls_by_section
+    assert "agent" not in urls_by_section
 
 
 @pytest.mark.story("U168")
@@ -314,10 +313,15 @@ def test_side_menu_svg_icons_exist_in_sprite(login, club, player):
 
 @pytest.mark.story("U29")
 def test_shortcut_skipped_for_non_player_audience(registry, rf, club, game_master):
-    navigation.register("gm", "B", "club_home", None, 5, icon="shop", shortcut_order=2)
+    from accounts.models import Membership
+
+    navigation.register(
+        "agent", "B", "club_home", navigation.is_gm, 5, icon="shop", shortcut_order=2
+    )
     request = rf.get("/")
     request.user = game_master
     request.club = club
+    request.membership = Membership.objects.get(user=game_master, club=club)
     result = navigation.entries_for(request)
     assert result["primary"] == []
 
