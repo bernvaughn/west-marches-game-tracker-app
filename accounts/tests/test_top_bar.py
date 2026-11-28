@@ -14,9 +14,9 @@ SHORTCUTS = {
     "Dashboard": ("accounts:player_dashboard", "character"),
     "Character": ("characters:mine", "character"),
     "Map": ("map:index", "map"),
-    "Quests": ("quests:index", "town"),
+    "Quests": ("quests:index", "quests"),
     "Sessions": ("play_sessions:calendar", "club"),
-    "Shops": ("shops:index", "town"),
+    "Shops": ("shops:index", "items"),
     "Downtime": ("downtime:play", "town"),
     "The Fallen": ("characters:fallen", "club"),
 }
@@ -94,9 +94,10 @@ def test_player_menu_groups(login, club, player):
     )
     assert 'href="{}"'.format(reverse("map:requests", args=[club.slug])) in section(body, "map")
     club_group = section(body, "club")
-    for name in ("accounts:index", "items:index", "accounts:message_new"):
+    for name in ("accounts:index", "accounts:message_new"):
         assert reverse(name, args=[club.slug]) in club_group
     assert "Message the admins" in club_group
+    assert reverse("items:index", args=[club.slug]) in section(body, "items")
 
 
 def test_admin_does_not_get_people_or_items_in_club_group(login, club, club_admin):
@@ -109,7 +110,7 @@ def test_admin_does_not_get_people_or_items_in_club_group(login, club, club_admi
 def test_agent_access_only_in_game_master_menu(login, club, player, game_master):
     url = reverse("agent_access:index", args=[club.slug])
     body = home(login, game_master, club)
-    assert url in section(body, "gm")
+    assert url in section(body, "agent")
     assert url not in bar(body)
     assert url not in home(login, player, club)
 
@@ -131,16 +132,21 @@ def test_logout_last_in_panel_by_post(login, club, club_admin):
 
 
 def test_club_home_follows_menu_groups(login, club, game_master):
-    # Only GMs/admins see the menu groups on club_home
+    # club_home renders one section per non-empty menu group (MENU_GROUPS order),
+    # skipping account and siteadmin; headings render once and in group order.
     body = home(login, game_master, club)
     main = body[body.index("<main") :]
-    # A GM sees Character, Town, Map, Club, Game Master (not Club Admin)
-    for _, heading, _ in navigation.MENU_GROUPS:
-        if heading in ("Account", "Club Admin"):
-            continue
-        assert re.search(rf">\s*{heading}\s*<", main), heading
-    assert "Account" not in re.sub(r"<[^>]+>", " ", main)
-    assert "Club Admin" not in re.sub(r"<[^>]+>", " ", main)
+    headings = []
+    for m in re.finditer(r"<h2[^>]*>(.*?)</h2>", main, re.S):
+        text = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+        if text:
+            headings.append(text)
+    assert len(headings) == len(set(headings)), f"duplicate headings: {headings}"
+    assert "Account" not in headings
+    assert "Site admin" not in headings
+    order = {heading: n for n, (_key, heading, _icon) in enumerate(navigation.MENU_GROUPS)}
+    seq = [order[h] for h in headings if h in order]
+    assert seq == sorted(seq), f"headings out of menu order: {headings}"
 
 
 def test_registry_icon_adds_shortcut(registry_empty, rf, club, player):
