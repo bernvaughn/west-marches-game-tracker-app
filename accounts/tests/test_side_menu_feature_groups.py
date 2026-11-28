@@ -12,7 +12,6 @@ from django.contrib.staticfiles import finders
 from django.urls import reverse
 
 from accounts import navigation
-from accounts.templatetags.accounts_tags import menu_sections
 
 pytestmark = pytest.mark.django_db
 
@@ -23,12 +22,12 @@ def page(login, user, club):
 
 def nav_html(body):
     start = body.index('id="site-menu"')
-    return body[start:body.index("wm-menu-logout", start)]
+    return body[start : body.index("wm-menu-logout", start)]
 
 
 def bar_html(body):
     start = body.index('<nav class="site-header')
-    return body[start:body.index("</nav>", start)]
+    return body[start : body.index("</nav>", start)]
 
 
 class MenuParser(HTMLParser):
@@ -137,10 +136,14 @@ def test_no_duplicate_href_or_heading(login, club, role, request):
     links, headings = parse_menu(body)
 
     hrefs = [href for href, *_ in links]
-    assert len(hrefs) == len(set(hrefs)), f"Duplicate hrefs for {role}: {[h for h in hrefs if hrefs.count(h) > 1]}"
+    assert len(hrefs) == len(set(hrefs)), (
+        f"Duplicate hrefs for {role}: {[h for h in hrefs if hrefs.count(h) > 1]}"
+    )
 
     heading_texts = [text for text, *_ in headings]
-    assert len(heading_texts) == len(set(heading_texts)), f"Duplicate headings for {role}: {[h for h in heading_texts if heading_texts.count(h) > 1]}"
+    assert len(heading_texts) == len(set(heading_texts)), (
+        f"Duplicate headings for {role}: {[h for h in heading_texts if heading_texts.count(h) > 1]}"
+    )
 
 
 @pytest.mark.parametrize("role", ["player", "game_master", "club_admin", "site_admin"])
@@ -149,11 +152,11 @@ def test_every_link_and_heading_has_svg_icon(login, club, role, request):
     body = page(login, user, club)
     links, headings = parse_menu(body)
 
-    for href, label, audience, icon_id, group in links:
+    for href, label, _audience, icon_id, _group in links:
         assert icon_id is not None, f"Link {label!r} ({href}) missing svg icon for {role}"
         assert icon_id in SPRITE_IDS, f"Link {label!r} icon {icon_id!r} not in sprite for {role}"
 
-    for text, icon_id, group in headings:
+    for text, icon_id, _group in headings:
         assert icon_id is not None, f"Heading {text!r} missing svg icon for {role}"
         assert icon_id in SPRITE_IDS, f"Heading {text!r} icon {icon_id!r} not in sprite for {role}"
 
@@ -201,7 +204,6 @@ def test_player_no_gm_admin_links(login, club, role, request):
     body = page(login, user, club)
     links, _ = parse_menu(body)
 
-    player_hrefs = {href for href, _, audience, _, _ in links if audience == "player"}
     gm_admin_hrefs = {href for href, _, audience, _, _ in links if audience in ("gm", "admin")}
 
     # Player should only see player-audience links
@@ -312,7 +314,7 @@ EXPECTED_URLS = {
         "accounts:club_settings",  # Club settings
         "mail:log",  # Email log
         "mail:reminder_settings",  # Reminders
-        # Note: agent_access:connections and agent_access:batches are GM-only (is_gm), not visible to club_admin
+        # Note: agent_access:connections and agent_access:batches are GM-only
     ],
     "site_admin": [
         "accounts:player_dashboard",  # Dashboard
@@ -354,6 +356,7 @@ def test_all_reachable_pages_linked(login, club, role, request):
     # site_admin needs a membership to see club-scoped links
     if role == "site_admin":
         from accounts.models import Membership
+
         Membership.objects.get_or_create(user=user, club=club)
     body = page(login, user, club)
     links, _ = parse_menu(body)
@@ -438,23 +441,24 @@ def test_top_bar_shortcuts_match_side_menu(login, club, role, request):
                 "/items/",
                 "/sessions/",  # shortcut for play_sessions:calendar
             ]
-            assert any(x in href for x in allowed_paths), f"Player shortcut {href} points to unexpected page"
+            assert any(x in href for x in allowed_paths), (
+                f"Player shortcut {href} points to unexpected page"
+            )
 
 
 def test_club_less_page(login, player, site_admin, club):
     """Club-less page (/) shows only Account plus Site admin for site admin, Account for player."""
     # Player
     body = login(player).get(reverse("home")).content.decode()
-    nav = nav_html(body)
     headings = [text for text, *_ in parse_menu(body)[1]]
     # Only Account group should appear
     assert set(headings) == {"Account"}
 
     # Site admin
     from accounts.models import Membership
+
     Membership.objects.create(user=site_admin, club=club)
     body = login(site_admin).get(reverse("home")).content.decode()
-    nav = nav_html(body)
     headings = [text for text, *_ in parse_menu(body)[1]]
     assert "Account" in headings
     assert "Site admin" in headings

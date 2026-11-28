@@ -314,7 +314,10 @@ def test_side_menu_svg_icons_exist_in_sprite(login, club, player):
 @pytest.mark.story("U29")
 def test_shortcut_skipped_for_non_player_audience(registry, rf, club, game_master):
     from accounts.models import Membership
-    navigation.register("agent", "B", "club_home", navigation.is_gm, 5, icon="shop", shortcut_order=2)
+
+    navigation.register(
+        "agent", "B", "club_home", navigation.is_gm, 5, icon="shop", shortcut_order=2
+    )
     request = rf.get("/")
     request.user = game_master
     request.club = club
