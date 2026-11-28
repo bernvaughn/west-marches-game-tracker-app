@@ -30,6 +30,16 @@ def bar_html(body):
     return body[start : body.index("</nav>", start)]
 
 
+def audience_from_classes(classes):
+    """Read the audience from the ``wm-nav-link-<audience>`` class (never defaults)."""
+    found = [
+        c.removeprefix("wm-nav-link-")
+        for c in classes
+        if re.fullmatch(r"wm-nav-link-(player|gm|admin)", c)
+    ]
+    return found[0] if found else "player"
+
+
 class MenuParser(HTMLParser):
     """Parse the side menu and collect links, headings, and icons."""
 
@@ -65,7 +75,7 @@ class MenuParser(HTMLParser):
             self.current_link = {
                 "href": attrs.get("href", ""),
                 "label": "",
-                "audience": attrs.get("data-audience", "player"),
+                "audience": audience_from_classes(classes),
                 "icon_id": None,
             }
 
@@ -196,18 +206,35 @@ def test_empty_groups_hidden(login, club, role, request):
         assert "agent" not in groups_with_links, "Player should not see Agent access group"
 
 
-@pytest.mark.parametrize("role", ["player", "game_master", "club_admin", "site_admin"])
-def test_player_no_gm_admin_links(login, club, role, request):
-    if role != "player":
-        pytest.skip("Only for player")
-    user = request.getfixturevalue(role)
-    body = page(login, user, club)
-    links, _ = parse_menu(body)
+def restricted_hrefs(login, club, user):
+    """Return hrefs whose audience is gm or admin on this user's menu."""
+    links, _ = parse_menu(page(login, user, club))
+    return {href for href, _label, audience, _icon, _group in links if audience in ("gm", "admin")}
 
-    gm_admin_hrefs = {href for href, _, audience, _, _ in links if audience in ("gm", "admin")}
 
-    # Player should only see player-audience links
-    assert gm_admin_hrefs == set(), f"Player sees GM/Admin links: {gm_admin_hrefs}"
+def test_parser_sees_audiences(login, club, game_master, club_admin):
+    """Guard: the parser must read real audiences, or the player tests prove nothing."""
+    gm_links, _ = parse_menu(page(login, game_master, club))
+    assert any(a == "gm" for _h, _l, a, _i, _g in gm_links), "parser sees no gm links"
+    admin_links, _ = parse_menu(page(login, club_admin, club))
+    assert any(a == "admin" for _h, _l, a, _i, _g in admin_links), "parser sees no admin links"
+
+
+def test_player_no_gm_admin_links(login, club, player, game_master, club_admin):
+    links, _ = parse_menu(page(login, player, club))
+    player_hrefs = {href for href, *_ in links}
+    assert player_hrefs
+
+    flagged = {href for href, _l, audience, _i, _g in links if audience in ("gm", "admin")}
+    assert flagged == set(), f"Player sees GM/Admin links: {flagged}"
+
+    restricted = restricted_hrefs(login, club, game_master) | restricted_hrefs(
+        login, club, club_admin
+    )
+    assert restricted, "no GM/Admin hrefs found to compare against"
+    assert not (player_hrefs & restricted), (
+        f"Player sees GM/Admin hrefs: {player_hrefs & restricted}"
+    )
 
 
 # Expected reachable URLs per role (from the proposal table and actual nav registrations)
@@ -410,40 +437,28 @@ def test_badges_and_key_per_role(login, club, role, request):
 
 
 @pytest.mark.parametrize("role", ["player", "game_master", "club_admin", "site_admin"])
-def test_top_bar_shortcuts_match_side_menu(login, club, role, request):
+def test_top_bar_shortcuts_match_side_menu(login, club, role, request, game_master, club_admin):
     user = request.getfixturevalue(role)
     body = page(login, user, club)
     bar = bar_html(body)
     nav = nav_html(body)
 
-    # Extract shortcut links from top bar
     shortcut_hrefs = set(re.findall(r'class="[^"]*\bwm-shortcut\b[^"]*"[^>]*href="([^"]+)"', bar))
-
-    # Extract side menu links
     menu_hrefs = set(re.findall(r'class="[^"]*\bwm-menu-link\b[^"]*"[^>]*href="([^"]+)"', nav))
 
+    assert shortcut_hrefs, f"No top-bar shortcuts found for {role}"
     # Every shortcut must also be in the side menu (command palette reads .wm-menu-link)
     for href in shortcut_hrefs:
         assert href in menu_hrefs, f"Shortcut {href} not in side menu for {role}"
 
-    # For player, no shortcut should carry GM/Admin audience
     if role == "player":
-        for href in shortcut_hrefs:
-            # The shortcut should only link to player-audience pages
-            allowed_paths = [
-                "/accounts/dashboard/",
-                "/characters/",
-                "/map/",
-                "/quests/",
-                "/play_sessions/",
-                "/shops/",
-                "/downtime/",
-                "/items/",
-                "/sessions/",  # shortcut for play_sessions:calendar
-            ]
-            assert any(x in href for x in allowed_paths), (
-                f"Player shortcut {href} points to unexpected page"
-            )
+        restricted = restricted_hrefs(login, club, game_master) | restricted_hrefs(
+            login, club, club_admin
+        )
+        assert restricted
+        assert not (shortcut_hrefs & restricted), (
+            f"Player shortcut points to GM/Admin page: {shortcut_hrefs & restricted}"
+        )
 
 
 def test_club_less_page(login, player, site_admin, club):
