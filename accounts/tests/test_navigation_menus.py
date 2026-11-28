@@ -427,8 +427,11 @@ def test_club_home_headings_appear_once(login, club, player, game_master, club_a
         headings = h2_texts(body)
         for heading in headings:
             assert headings.count(heading) == 1, f"Duplicate heading: {heading!r}"
-        assert "Game master" not in headings, headings
-        assert "Club admin" not in headings, headings
+    gm_headings = h2_texts(page(login, game_master, club))
+    assert gm_headings.count("Game master") == 1, gm_headings
+    admin_headings = h2_texts(page(login, club_admin, club))
+    assert admin_headings.count("Club admin") == 1, admin_headings
+    assert "Club admin" not in h2_texts(page(login, player, club))
 
 
 @pytest.mark.story("U60")
