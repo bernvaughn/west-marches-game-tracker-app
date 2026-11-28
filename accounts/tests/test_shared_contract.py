@@ -91,17 +91,17 @@ def test_menu_groups_icons_in_sprite():
 
 @pytest.mark.story("U29")
 def test_checks_order_and_groups(registry, rf, club, other_club, player, game_master):
-    navigation.register("gm", "Zeta", "club_home", lambda r: is_game_master(r.user, r.club), 2)
+    navigation.register("agent", "Zeta", "club_home", lambda r: is_game_master(r.user, r.club), 2)
     navigation.register("primary", "B", "club_home", None, 5)
-    navigation.register("town", "Late", "club_home", None, 9)
-    navigation.register("town", "Early", "club_home", None, 1)  # duplicate ignored
+    navigation.register("items", "Late", "club_home", None, 9)
+    navigation.register("items", "Early", "club_home", None, 1)  # duplicate ignored
     gm = navigation.entries_for(_req(rf, game_master, club))
     assert list(gm) == list(navigation.GROUPS)
-    assert [link.label for link in gm["gm"]] == ["Zeta"]
-    assert gm["gm"][0].url == reverse("club_home", args=[club.slug])
-    assert [link.label for link in gm["town"]] == ["Late"]
-    assert navigation.entries_for(_req(rf, player, club))["gm"] == []
-    assert navigation.entries_for(_req(rf, game_master, other_club))["gm"] == []
+    assert [link.label for link in gm["agent"]] == ["Zeta"]
+    assert gm["agent"][0].url == reverse("club_home", args=[club.slug])
+    assert [link.label for link in gm["items"]] == ["Late"]
+    assert navigation.entries_for(_req(rf, player, club))["agent"] == []
+    assert navigation.entries_for(_req(rf, game_master, other_club))["agent"] == []
 
 
 @pytest.mark.story("U29")

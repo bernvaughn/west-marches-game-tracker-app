@@ -6,7 +6,7 @@
    text mark, role name. (U168)
 {% endcomment %}{% if "gm" in audiences or "admin" in audiences or is_superuser %}
 <section class="wm-menu-group wm-menu-group-key">
-  <h3 class="wm-menu-heading">Key</h3>
+  <h3 class="wm-menu-heading">{% include "components/icon.html" with name="key" %} Key</h3>
   {% if "gm" in audiences %}
   <div class="wm-nav-key-row">
     <span class="wm-nav-key-swatch wm-nav-key-swatch-gm" aria-hidden="true"></span>

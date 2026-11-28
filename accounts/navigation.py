@@ -25,13 +25,9 @@ GROUPS = (
     "agent",
     "account",
     "siteadmin",
-    "town",
-    "gm",
-    "admin",
 )
 
 # Menu groups in display order: (key, heading, icon). Read by the top bar and club home (U60).
-# Legacy keys town/gm/admin are kept until the finish child removes them.
 MENU_GROUPS = (
     ("home", "Home", "house-door"),
     ("character", "Characters", "person"),
@@ -45,9 +41,6 @@ MENU_GROUPS = (
     ("agent", "Agent access", "robot"),
     ("account", "Account", "gear"),
     ("siteadmin", "Site admin", "gear-fill"),
-    ("town", "Town", "shop"),
-    ("gm", "Game master", "person-gear"),
-    ("admin", "Club admin", "gear-fill"),
 )
 
 
@@ -84,8 +77,7 @@ def _derive_audience(group: str, check: object) -> str:
 
     is_admin means club-admin only -> "admin". is_gm or is_gm_or_admin -> "gm"
     (owner's rule: a link open to both GMs and club admins shows as GM use).
-    Otherwise fall back to the registration group: "gm" / "admin" keep it,
-    anything else is "player", so existing apps.py registrations keep working.
+    Otherwise "player". The legacy group fallbacks have been removed.
     """
     if check is is_admin:
         return "admin"
@@ -93,10 +85,6 @@ def _derive_audience(group: str, check: object) -> str:
         return "gm"
     if group == "siteadmin":
         return "admin"
-    if group == "admin":
-        return "admin"
-    if group == "gm":
-        return "gm"
     return "player"
 
 
