@@ -66,6 +66,7 @@
   }
 
 .wm-quest-turnin { max-width: 40rem; margin-inline: auto; margin-bottom: var(--wm-space-5); padding: var(--wm-space-4); }
+.wm-quest-turnin--modal { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .wm-quest-turnin-missing td { background: var(--wm-surface-muted, transparent); }
 .wm-quest-turnin .wm-table-scroll { align-self: stretch; width: 100%; }
 .wm-quest-turnin .wm-data-table { width: 100%; }
