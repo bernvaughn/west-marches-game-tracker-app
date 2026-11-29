@@ -57,7 +57,6 @@ def test_unique_constraints():
         club=club,
         title="Session 1",
         starts_at=timezone.now(),
-        game_master=membership,
     )
 
     # Unique session + member for PlayerRSVP
@@ -89,9 +88,7 @@ def test_attendance_change_append_only():
     user = User.objects.create_user(email="gm2@test.com", password="pass12345678")
     membership = Membership.objects.create(user=user, club=club, is_game_master=True)
     character = Character.objects.create(name="Hero2", club=club, owner=membership)
-    session = PlaySession.objects.create(
-        club=club, title="Session 2", starts_at=timezone.now(), game_master=membership
-    )
+    session = PlaySession.objects.create(club=club, title="Session 2", starts_at=timezone.now())
 
     change = AttendanceChange.objects.create(
         session=session, character=character, old_played=None, new_played=True, changed_by=user
@@ -135,22 +132,18 @@ def test_moment_stored_utc_shown_in_club_zone_across_dst():
     from accounts.models import Membership, User
 
     user = User.objects.create_user(email="gm3@test.com", password="pass12345678")
-    membership = Membership.objects.create(user=user, club=club, is_game_master=True)
+    Membership.objects.create(user=user, club=club, is_game_master=True)
 
     # March 9, 2024 19:00 EST (UTC-5) -> 2024-03-10 00:00 UTC
     starts_est = timezone.datetime(2024, 3, 10, 0, 0, tzinfo=UTC)
-    session1 = PlaySession.objects.create(
-        club=club, title="Before DST", starts_at=starts_est, game_master=membership
-    )
+    session1 = PlaySession.objects.create(club=club, title="Before DST", starts_at=starts_est)
     local1 = core.to_club_local(club, session1.starts_at)
     assert local1.utcoffset().total_seconds() == -5 * 3600
     assert local1.hour == 19
 
     # March 10, 2024 19:00 EDT (UTC-4) -> 2024-03-10 23:00 UTC
     starts_edt = timezone.datetime(2024, 3, 10, 23, 0, tzinfo=UTC)
-    session2 = PlaySession.objects.create(
-        club=club, title="After DST", starts_at=starts_edt, game_master=membership
-    )
+    session2 = PlaySession.objects.create(club=club, title="After DST", starts_at=starts_edt)
     local2 = core.to_club_local(club, session2.starts_at)
     assert local2.utcoffset().total_seconds() == -4 * 3600
     assert local2.hour == 19
@@ -162,12 +155,10 @@ def test_changing_club_zone_keeps_moment_changes_display():
     from accounts.models import Membership, User
 
     user = User.objects.create_user(email="gm4@test.com", password="pass12345678")
-    membership = Membership.objects.create(user=user, club=club, is_game_master=True)
+    Membership.objects.create(user=user, club=club, is_game_master=True)
 
     utc_moment = timezone.datetime(2024, 6, 15, 12, 0, tzinfo=UTC)
-    session = PlaySession.objects.create(
-        club=club, title="Zone Test", starts_at=utc_moment, game_master=membership
-    )
+    session = PlaySession.objects.create(club=club, title="Zone Test", starts_at=utc_moment)
 
     # Display in NY (EDT, UTC-4)
     local_ny = core.to_club_local(club, session.starts_at)
@@ -211,9 +202,7 @@ def _rsvp_merge_setup():
     other = Membership.objects.create(user=other_user, club=club)
     char1 = Character.objects.create(name="Hero One", club=club, owner=owner)
     char2 = Character.objects.create(name="Hero Two", club=club, owner=owner)
-    session = PlaySession.objects.create(
-        club=club, title="Merge Session", starts_at=timezone.now(), game_master=owner
-    )
+    session = PlaySession.objects.create(club=club, title="Merge Session", starts_at=timezone.now())
     return club, owner, other, char1, char2, session
 
 
@@ -260,3 +249,46 @@ def test_attendance_hint_model_fields():
     assert {"session", "character", "created"} <= field_names
     hint = AttendanceHint.objects.create(session=session, character=char1)
     assert hint.created is not None
+
+
+def test_migration_0006_schema_no_game_master():
+    """
+    Verify that after migration 0006, the PlaySession table has no game_master_id column
+    and sessions can be created and queried normally.
+    """
+    from django.db import connection
+
+    # Current schema (after 0006) should not have game_master_id
+    with connection.cursor() as cur:
+        cur.execute("PRAGMA table_info(play_sessions_playsession)")
+        cols = [r[1] for r in cur.fetchall()]
+    assert "game_master_id" not in cols, "0006 should remove game_master_id column"
+
+    # Sessions can still be created and queried
+    from django.contrib.auth import get_user_model
+
+    from accounts.models import Membership
+
+    User = get_user_model()
+    user = User.objects.create_user(email="gm@test.com", password="pw")
+    club = Club.objects.create(name="Test Club", slug="test-club")
+    Membership.objects.create(user=user, club=club, is_game_master=True)
+
+    session = PlaySession.objects.create(club=club, title="Test Session", starts_at=timezone.now())
+    assert session.pk is not None
+
+    # Query works
+    fetched = PlaySession.objects.get(pk=session.pk)
+    assert fetched.title == "Test Session"
+
+
+def test_migration_0006_file_on_disk():
+    """Verify the migration file exists on disk."""
+    from pathlib import Path
+
+    migration_path = (
+        Path(__file__).parent.parent / "migrations" / "0006_remove_playsession_game_master.py"
+    )
+    assert migration_path.exists(), (
+        "Migration file 0006_remove_playsession_game_master.py should exist"
+    )

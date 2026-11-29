@@ -59,7 +59,6 @@ def month_grid(club, year, month, today):
     sessions = (
         PlaySession.objects.for_club(club)
         .filter(starts_at__gte=start_utc, starts_at__lte=end_utc)
-        .select_related("game_master__user")
         .annotate(yes_count=Count("player_rsvps", filter=Q(player_rsvps__answer="yes")))
         .order_by("starts_at")
     )
@@ -96,7 +95,6 @@ def upcoming_list(club, year, month, today):
     qs = (
         PlaySession.objects.for_club(club)
         .filter(starts_at__gte=start_utc, starts_at__lte=end_utc)
-        .select_related("game_master__user")
         .annotate(yes_count=Count("player_rsvps", filter=Q(player_rsvps__answer="yes")))
         .order_by("starts_at")
     )
@@ -114,14 +112,13 @@ def upcoming_list(club, year, month, today):
 def next_session(club, now):
     """First non-cancelled session starting or ending at/after ``now``.
 
-    Returns a context dict (title, local_start, gm_name, yes_count, detail_url)
+    Returns a context dict (title, local_start, yes_count, detail_url)
     or None when there is no upcoming session.
     """
     qs = (
         PlaySession.objects.for_club(club)
         .filter(cancelled=False)
         .filter(Q(starts_at__gte=now) | Q(ends_at__gte=now))
-        .select_related("game_master__user")
         .annotate(yes_count=Count("player_rsvps", filter=Q(player_rsvps__answer="yes")))
         .order_by("starts_at")
     )
@@ -129,13 +126,10 @@ def next_session(club, now):
     if session is None:
         return None
     local_start = core.to_club_local(club, session.starts_at)
-    gm = session.game_master
-    gm_name = (gm.user.display_name or gm.user.email) if gm else ""
     return {
         "title": session.title,
         "local_start": local_start,
         "zone_name": core.club_zone(club).key,
-        "gm_name": gm_name,
         "yes_count": session.yes_count,
         "detail_url": reverse("play_sessions:session_detail", args=[club.slug, session.pk]),
         "session_id": session.pk,

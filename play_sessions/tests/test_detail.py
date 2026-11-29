@@ -26,7 +26,6 @@ def club_and_session():
         club=club,
         title="Test Session",
         starts_at=timezone.datetime(2024, 6, 15, 18, 0, tzinfo=UTC),
-        game_master=membership,
         location="The Tavern",
         notes="Bring dice.",
     )
@@ -158,7 +157,6 @@ def test_detail_time_shows_in_club_zone_across_dst(client):
         club=club,
         title="Before DST",
         starts_at=timezone.datetime(2024, 3, 10, 0, 0, tzinfo=UTC),
-        game_master=membership,
     )
 
     # Session after DST (EDT, UTC-4): March 10, 2024 19:00 local = March 10 23:00 UTC
@@ -166,7 +164,6 @@ def test_detail_time_shows_in_club_zone_across_dst(client):
         club=club,
         title="After DST",
         starts_at=timezone.datetime(2024, 3, 10, 23, 0, tzinfo=UTC),
-        game_master=membership,
     )
 
     url_before = reverse(
@@ -200,14 +197,13 @@ def test_detail_gm_notes_never_in_shell_for_player(client):
     club = Club.objects.create(name="GM Notes Club", slug="gm-notes")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
     player_user = User.objects.create_user(email="player@test.com", password="pass12345678")
-    gm_membership = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     Membership.objects.create(user=player_user, club=club)
 
     session = PlaySession.objects.create(
         club=club,
         title="GM Notes Test",
         starts_at=timezone.now(),
-        game_master=gm_membership,
         gm_notes="Secret GM notes here",
     )
 

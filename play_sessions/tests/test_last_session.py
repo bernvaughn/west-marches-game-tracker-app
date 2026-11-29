@@ -48,15 +48,12 @@ def club_and_data():
     }
 
 
-def _make_session(
-    club, gm_membership, starts_at, ends_at=None, cancelled=False, recap="", gm_notes=""
-):
+def _make_session(club, starts_at, ends_at=None, cancelled=False, recap="", gm_notes=""):
     return PlaySession.objects.create(
         club=club,
         title="Test Session",
         starts_at=starts_at,
         ends_at=ends_at,
-        game_master=gm_membership,
         recap=recap,
         gm_notes=gm_notes,
         cancelled=cancelled,
@@ -82,11 +79,11 @@ def test_build_returns_none_when_no_session_ended(club_and_data):
 def test_build_returns_none_when_only_future_session(club_and_data):
     """Only a future session exists -> None."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
-    _make_session(club, gm_membership, timezone.datetime(2024, 6, 15, 18, 0, tzinfo=UTC))
+    _make_session(club, timezone.datetime(2024, 6, 15, 18, 0, tzinfo=UTC))
     now = timezone.datetime(2024, 6, 1, 12, 0, tzinfo=UTC)
 
     result = last_session.build(club, membership, char, now)
@@ -96,13 +93,12 @@ def test_build_returns_none_when_only_future_session(club_and_data):
 def test_build_returns_none_when_only_cancelled_session(club_and_data):
     """Only a cancelled session exists -> None."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         cancelled=True,
     )
@@ -120,10 +116,8 @@ def test_build_returns_none_for_foreign_club_session(club_and_data):
     char = club_and_data["char1"]
 
     other_club = Club.objects.create(name="Other", slug="other")
-    other_gm = Membership.objects.create(
-        user=club_and_data["gm_user"], club=other_club, is_game_master=True
-    )
-    _make_session(other_club, other_gm, timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC))
+    Membership.objects.create(user=club_and_data["gm_user"], club=other_club, is_game_master=True)
+    _make_session(other_club, timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC))
 
     now = timezone.datetime(2024, 6, 1, 12, 0, tzinfo=UTC)
 
@@ -134,20 +128,18 @@ def test_build_returns_none_for_foreign_club_session(club_and_data):
 def test_latest_ended_session_wins_over_older(club_and_data):
     """Latest ended session is returned, not older ones."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 1, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 1, 22, 0, tzinfo=UTC),
         recap="Older recap",
     )
     _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Newer recap",
@@ -163,13 +155,12 @@ def test_latest_ended_session_wins_over_older(club_and_data):
 def test_cancelled_sessions_are_skipped(club_and_data):
     """Cancelled sessions are ignored even if they are the latest."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 20, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 20, 22, 0, tzinfo=UTC),
         cancelled=True,
@@ -177,7 +168,6 @@ def test_cancelled_sessions_are_skipped(club_and_data):
     )
     _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Good recap",
@@ -192,14 +182,13 @@ def test_cancelled_sessions_are_skipped(club_and_data):
 def test_played_as_selected_character(club_and_data):
     """When selected character played, shows their name."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char1 = club_and_data["char1"]
     char2 = club_and_data["char2"]
 
     session = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Session recap",
@@ -216,14 +205,13 @@ def test_played_as_selected_character(club_and_data):
 def test_played_as_other_character_when_selected_did_not_play(club_and_data):
     """When selected character didn't play but another did, shows the other."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char1 = club_and_data["char1"]
     char2 = club_and_data["char2"]
 
     session = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Session recap",
@@ -240,13 +228,12 @@ def test_played_as_other_character_when_selected_did_not_play(club_and_data):
 def test_did_not_play_when_no_attendance(club_and_data):
     """No attendance row -> 'You did not play'."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Session recap",
@@ -261,13 +248,12 @@ def test_did_not_play_when_no_attendance(club_and_data):
 def test_did_not_play_when_played_false(club_and_data):
     """Attendance with played=False -> 'You did not play'."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     session = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Session recap",
@@ -283,14 +269,13 @@ def test_did_not_play_when_played_false(club_and_data):
 def test_tally_counts_only_played_true_ended_noncancelled(club_and_data):
     """Tally counts only played=True on ended, non-cancelled sessions."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     # Ended, played
     s1 = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 1, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 1, 22, 0, tzinfo=UTC),
     )
@@ -299,7 +284,6 @@ def test_tally_counts_only_played_true_ended_noncancelled(club_and_data):
     # Ended, not played
     s2 = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 8, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 8, 22, 0, tzinfo=UTC),
     )
@@ -308,7 +292,6 @@ def test_tally_counts_only_played_true_ended_noncancelled(club_and_data):
     # Cancelled, played
     s3 = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         cancelled=True,
@@ -318,7 +301,6 @@ def test_tally_counts_only_played_true_ended_noncancelled(club_and_data):
     # Future, played
     s4 = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 6, 15, 18, 0, tzinfo=UTC),
     )
     SessionAttendance.objects.create(session=s4, character=char, played=True)
@@ -332,12 +314,11 @@ def test_tally_counts_only_played_true_ended_noncancelled(club_and_data):
 def test_tally_zero_when_character_none(club_and_data):
     """Tally is 0 when character is None."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
 
     _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Session recap",
@@ -356,7 +337,7 @@ def test_tally_zero_when_character_none(club_and_data):
 def test_milestones_earned_at_thresholds(club_and_data):
     """Milestones earned at 1, 5, 10, 25."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
@@ -364,7 +345,6 @@ def test_milestones_earned_at_thresholds(club_and_data):
     for i in range(5):
         s = _make_session(
             club,
-            gm_membership,
             timezone.datetime(2024, 5, 1 + i * 7, 18, 0, tzinfo=UTC),
             timezone.datetime(2024, 5, 1 + i * 7, 22, 0, tzinfo=UTC),
         )
@@ -383,13 +363,12 @@ def test_milestones_earned_at_thresholds(club_and_data):
 def test_milestones_labels_correct(club_and_data):
     """Milestone labels match spec."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     s = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
     )
@@ -407,13 +386,12 @@ def test_milestones_labels_correct(club_and_data):
 def test_new_mark_on_day_of_session(club_and_data):
     """'New' mark shows on the day the milestone was reached."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     s = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
     )
@@ -429,13 +407,12 @@ def test_new_mark_on_day_of_session(club_and_data):
 def test_new_mark_still_shows_on_day_7(club_and_data):
     """'New' mark still shows on day 7 after the session (at the same time)."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     s = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
     )
@@ -451,13 +428,12 @@ def test_new_mark_still_shows_on_day_7(club_and_data):
 def test_new_mark_gone_on_day_8(club_and_data):
     """'New' mark is gone on day 8 after the session."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     s = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
     )
@@ -473,7 +449,7 @@ def test_new_mark_gone_on_day_8(club_and_data):
 def test_new_mark_per_milestone_independent(club_and_data):
     """Each milestone has its own 'New' mark based on when it was reached."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
@@ -481,7 +457,6 @@ def test_new_mark_per_milestone_independent(club_and_data):
     for i in range(5):
         s = _make_session(
             club,
-            gm_membership,
             timezone.datetime(2024, 5, 1 + i * 7, 18, 0, tzinfo=UTC),
             timezone.datetime(2024, 5, 1 + i * 7, 22, 0, tzinfo=UTC),
         )
@@ -500,14 +475,13 @@ def test_new_mark_per_milestone_independent(club_and_data):
 def test_later_milestone_does_not_clear_earlier_new(club_and_data):
     """A later milestone being reached doesn't clear an earlier one still within 7 days."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     # Session 1: 20 days ago (First steps, not new)
     s1 = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 1, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 1, 22, 0, tzinfo=UTC),
     )
@@ -516,7 +490,6 @@ def test_later_milestone_does_not_clear_earlier_new(club_and_data):
     # Session 5: today (Regular, new)
     s5 = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 29, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 29, 22, 0, tzinfo=UTC),
     )
@@ -526,7 +499,6 @@ def test_later_milestone_does_not_clear_earlier_new(club_and_data):
     for i in range(2, 5):
         s = _make_session(
             club,
-            gm_membership,
             timezone.datetime(2024, 5, 1 + (i - 1) * 7, 18, 0, tzinfo=UTC),
             timezone.datetime(2024, 5, 1 + (i - 1) * 7, 22, 0, tzinfo=UTC),
         )
@@ -542,7 +514,7 @@ def test_later_milestone_does_not_clear_earlier_new(club_and_data):
 def test_next_milestone_shows_remaining(club_and_data):
     """Next milestone shows remaining sessions to reach it."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
@@ -550,7 +522,6 @@ def test_next_milestone_shows_remaining(club_and_data):
     for i in range(3):
         s = _make_session(
             club,
-            gm_membership,
             timezone.datetime(2024, 5, 1 + i * 7, 18, 0, tzinfo=UTC),
             timezone.datetime(2024, 5, 1 + i * 7, 22, 0, tzinfo=UTC),
         )
@@ -566,7 +537,7 @@ def test_next_milestone_shows_remaining(club_and_data):
 def test_next_milestone_none_after_legend(club_and_data):
     """Next milestone is None after Legend (25)."""
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
@@ -575,7 +546,7 @@ def test_next_milestone_none_after_legend(club_and_data):
     for i in range(25):
         starts = base + timedelta(days=i * 7)
         ends = starts + timedelta(hours=4)
-        s = _make_session(club, gm_membership, starts, ends)
+        s = _make_session(club, starts, ends)
         SessionAttendance.objects.create(session=s, character=char, played=True)
 
     now = base + timedelta(days=25 * 7 + 1)
@@ -594,12 +565,11 @@ def test_dashboard_renders_last_session_card(club_and_data, client):
     club = club_and_data["club"]
     player_user = club_and_data["player_user"]
     club_and_data["player_membership"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     char = club_and_data["char1"]
 
     session = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Session recap text here.",
@@ -626,12 +596,11 @@ def test_dashboard_no_gm_notes_in_html(club_and_data, client):
     club = club_and_data["club"]
     player_user = club_and_data["player_user"]
     club_and_data["player_membership"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     char = club_and_data["char1"]
 
     session = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Session recap",
@@ -656,12 +625,11 @@ def test_dashboard_no_inline_style_in_card(club_and_data, client):
     club = club_and_data["club"]
     player_user = club_and_data["player_user"]
     club_and_data["player_membership"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     char = club_and_data["char1"]
 
     session = _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Session recap",
@@ -734,13 +702,12 @@ def test_provider_should_show_true_when_ended_session_exists(club_and_data):
     from play_sessions.hooks_recap import LastSessionProvider
 
     club = club_and_data["club"]
-    gm_membership = club_and_data["gm_membership"]
+    club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
 
     _make_session(
         club,
-        gm_membership,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
     )

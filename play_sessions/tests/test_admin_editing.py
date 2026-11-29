@@ -48,7 +48,7 @@ _ADMIN_MODELS = [
 def _instance(model_name, club, game_master, character, player):
     now = timezone.now()
     # game_master fixture returns a User; get the Membership for this club
-    gm_membership = Membership.objects.get(user=game_master, club=club)
+    Membership.objects.get(user=game_master, club=club)
     # player fixture returns a User; get the Membership for this club
     player_membership = Membership.objects.get(user=player, club=club)
 
@@ -58,7 +58,6 @@ def _instance(model_name, club, game_master, character, player):
             title="Test Session",
             starts_at=now + timedelta(days=1),
             ends_at=now + timedelta(days=1, hours=4),
-            game_master=gm_membership,
             location="Test Location",
         )
     if model_name == "playerrsvp":
@@ -66,7 +65,6 @@ def _instance(model_name, club, game_master, character, player):
             club=club,
             title="RSVP Session",
             starts_at=now + timedelta(days=1),
-            game_master=gm_membership,
         )
         return PlayerRSVP.objects.create(
             session=session, member=player_membership, answer="yes", answered_by=player
@@ -76,7 +74,6 @@ def _instance(model_name, club, game_master, character, player):
             club=club,
             title="Hint Session",
             starts_at=now + timedelta(days=1),
-            game_master=gm_membership,
         )
         return AttendanceHint.objects.create(session=session, character=character)
     if model_name == "sessionattendance":
@@ -84,7 +81,6 @@ def _instance(model_name, club, game_master, character, player):
             club=club,
             title="Attendance Session",
             starts_at=now + timedelta(days=1),
-            game_master=gm_membership,
         )
         return SessionAttendance.objects.create(
             session=session, character=character, played=True, confirmed_by=player
@@ -94,7 +90,6 @@ def _instance(model_name, club, game_master, character, player):
             club=club,
             title="Award Session",
             starts_at=now + timedelta(days=1),
-            game_master=gm_membership,
         )
         return SessionAward.objects.create(session=session, character=character, points=5)
     if model_name == "sessionsettings":
@@ -157,12 +152,11 @@ def test_playsession_change_form_fieldsets_and_inlines(
     login, site_admin, club, game_master, character, player
 ):
     """PlaySession change form renders the three fieldsets and three inlines."""
-    gm_membership = Membership.objects.get(user=game_master, club=club)
+    Membership.objects.get(user=game_master, club=club)
     session = PlaySession.objects.create(
         club=club,
         title="Fieldset Session",
         starts_at=timezone.now() + timedelta(days=1),
-        game_master=gm_membership,
     )
     client = login(site_admin)
     response = client.get(reverse("admin:play_sessions_playsession_change", args=[session.pk]))
@@ -186,12 +180,11 @@ def test_playsession_admin_change_saves_with_inlines(
     login, site_admin, club, game_master, character, player
 ):
     """POSTing a valid PlaySession change with empty inline formsets saves."""
-    gm_membership = Membership.objects.get(user=game_master, club=club)
+    Membership.objects.get(user=game_master, club=club)
     session = PlaySession.objects.create(
         club=club,
         title="Original Title",
         starts_at=timezone.now() + timedelta(days=1),
-        game_master=gm_membership,
         location="Old Location",
         notes="Old notes",
     )
@@ -200,7 +193,6 @@ def test_playsession_admin_change_saves_with_inlines(
     data = {
         "club": club.pk,
         "title": "Updated Title",
-        "game_master": gm_membership.pk,
         "cancelled": False,
         "starts_at_0": tomorrow.strftime("%Y-%m-%d"),
         "starts_at_1": tomorrow.strftime("%H:%M:%S"),

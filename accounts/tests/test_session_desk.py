@@ -81,12 +81,9 @@ def test_build_session_desk_returns_dict_for_club_admin(rf, club, club_admin):
 
 def test_desk_coming_up_uses_shared_query_limited_to_three(rf, club, game_master):
     """Desk coming_up is the shared upcoming query, limited to 3, ordered by starts_at."""
-    gm = Membership.objects.get(user=game_master, club=club)
     today = timezone.now()
     sessions = [
-        PlaySession.objects.create(
-            club=club, title=f"S{i}", starts_at=today + timedelta(days=i), game_master=gm
-        )
+        PlaySession.objects.create(club=club, title=f"S{i}", starts_at=today + timedelta(days=i))
         for i in (1, 2, 3, 4)
     ]
     request = _req(rf, game_master, club)

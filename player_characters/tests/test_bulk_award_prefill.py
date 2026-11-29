@@ -29,7 +29,6 @@ def _make_club_and_session_with_attendance():
         title="Test Session",
         starts_at=timezone.datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
 
     char1 = Character.objects.create(name="Played Char", club=club, owner=player)
@@ -129,13 +128,12 @@ def test_prefill_foreign_session_ignored(client, _make_club_and_session_with_att
     # Create another club with a session
     other_club = Club.objects.create(name="Other Club", slug="other-club", timezone="UTC")
     other_gm_user = User.objects.create_user(email="othergm@test.com", password="pass12345678")
-    other_gm = Membership.objects.create(user=other_gm_user, club=other_club, is_game_master=True)
+    Membership.objects.create(user=other_gm_user, club=other_club, is_game_master=True)
     other_session = PlaySession.objects.create(
         club=other_club,
         title="Other Session",
         starts_at=timezone.datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=other_gm,
     )
 
     client.force_login(gm.user)

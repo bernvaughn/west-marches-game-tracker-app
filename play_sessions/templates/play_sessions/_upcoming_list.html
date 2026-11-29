@@ -15,9 +15,6 @@
       <span class="sessions-time">
         {{ s.local_start|session_time:club }}
       </span>
-      <span class="sessions-gm">
-        {% if s.game_master %}{{ s.game_master.user.display_name|default:s.game_master.user.email }}{% endif %}
-      </span>
       <span class="sessions-yes">{{ s.yes_count }} yes</span>
       {% if s.cancelled %}
       {% include "components/badge.html" with status="danger" text="Cancelled" %}

@@ -49,7 +49,6 @@ def wrapup_club_and_session():
         title="Ended Session",
         starts_at=timezone.datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     Character.objects.create(name="Hero", club=club, owner=player)
     Character.objects.create(name="Sidekick", club=club, owner=other)
@@ -73,14 +72,13 @@ def test_wrapup_session_without_ends_at(wrapup_club_and_session):
 def test_wrapup_session_14_day_edge():
     club = Club.objects.create(name="Edge Club", slug="edge-club", timezone="UTC")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
-    gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     # Session ended on 2024-06-01 22:00
     session = PlaySession.objects.create(
         club=club,
         title="Edge Session",
         starts_at=timezone.datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     # 14 days later at 12:00 is still within 14 days (22:00 is the cutoff)
     now_within = timezone.datetime(2024, 6, 15, 12, 0, tzinfo=UTC)
@@ -96,13 +94,12 @@ def test_wrapup_session_14_day_edge():
 def test_wrapup_session_future_session_excluded():
     club = Club.objects.create(name="Future Club", slug="future-club", timezone="UTC")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
-    gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     PlaySession.objects.create(
         club=club,
         title="Future Session",
         starts_at=timezone.datetime(2030, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2030, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     now = timezone.datetime(2024, 6, 1, 12, 0, tzinfo=UTC)
     result = wrapup_session(club, now)
@@ -112,13 +109,12 @@ def test_wrapup_session_future_session_excluded():
 def test_wrapup_session_cancelled_excluded():
     club = Club.objects.create(name="Cancelled Club", slug="cancelled-club", timezone="UTC")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
-    gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     PlaySession.objects.create(
         club=club,
         title="Cancelled Session",
         starts_at=timezone.datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
         cancelled=True,
     )
     now = timezone.datetime(2024, 6, 2, 12, 0, tzinfo=UTC)
@@ -129,14 +125,13 @@ def test_wrapup_session_cancelled_excluded():
 def test_wrapup_session_older_when_newer_exists():
     club = Club.objects.create(name="Multi Club", slug="multi-club", timezone="UTC")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
-    gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     # Older session
     PlaySession.objects.create(
         club=club,
         title="Old Session",
         starts_at=timezone.datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     # Newer session (ended later)
     new = PlaySession.objects.create(
@@ -144,7 +139,6 @@ def test_wrapup_session_older_when_newer_exists():
         title="New Session",
         starts_at=timezone.datetime(2024, 6, 5, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 5, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     now = timezone.datetime(2024, 6, 6, 12, 0, tzinfo=UTC)
     result = wrapup_session(club, now)
@@ -193,7 +187,6 @@ def test_wrapup_not_visible_on_future_session(client):
         title="Future Session",
         starts_at=timezone.datetime(2030, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2030, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     client.force_login(gm.user)
     with patch("django.utils.timezone.now", return_value=FIXED_NOW):
@@ -211,7 +204,6 @@ def test_wrapup_not_visible_on_cancelled_session(client):
         title="Cancelled Session",
         starts_at=timezone.datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
         cancelled=True,
     )
     client.force_login(gm.user)
@@ -230,7 +222,6 @@ def test_wrapup_not_visible_over_14_days(client):
         title="Old Session",
         starts_at=timezone.datetime(2024, 5, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 5, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     client.force_login(gm.user)
     with patch("django.utils.timezone.now", return_value=FIXED_NOW):
@@ -249,7 +240,6 @@ def test_wrapup_not_visible_on_older_session_when_newer_exists(client):
         title="Old Session",
         starts_at=timezone.datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     # Newer session (ended later)
     new = PlaySession.objects.create(
@@ -257,7 +247,6 @@ def test_wrapup_not_visible_on_older_session_when_newer_exists(client):
         title="New Session",
         starts_at=timezone.datetime(2024, 6, 5, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 5, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     client.force_login(gm.user)
     now = timezone.datetime(2024, 6, 6, 12, 0, tzinfo=UTC)
@@ -367,7 +356,6 @@ def test_session_desk_award_loot_plain_when_session_over_14_days(client):
         title="Old Session",
         starts_at=timezone.datetime(2024, 5, 1, 18, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 5, 1, 22, 0, tzinfo=UTC),
-        game_master=gm,
     )
     client.force_login(gm.user)
     with patch("django.utils.timezone.now", return_value=FIXED_NOW):

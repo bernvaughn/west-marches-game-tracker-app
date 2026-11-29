@@ -38,7 +38,6 @@ def _make_club_and_session():
         club=club,
         title="Test Session",
         starts_at=timezone.datetime(2024, 6, 15, 18, 0, tzinfo=UTC),
-        game_master=gm,
     )
     return club, gm, player, session
 

@@ -45,7 +45,7 @@ def _send_reminders_for_days(club, days: int, now) -> None:
         cancelled=False,
         starts_at__gte=window_start,
         starts_at__lt=window_end,
-    ).select_related("game_master__user")
+    )
 
     for session in sessions:
         _send_session_reminder(club, session, days)

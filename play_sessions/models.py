@@ -18,13 +18,6 @@ class PlaySession(models.Model):
     title = models.CharField(max_length=200)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
-    game_master = models.ForeignKey(
-        "accounts.Membership",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="game_mastered_sessions",
-    )
     location = models.CharField(max_length=200, blank=True)
     notes = models.TextField(blank=True)
     recap = models.TextField(blank=True)

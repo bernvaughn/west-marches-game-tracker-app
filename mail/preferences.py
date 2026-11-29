@@ -15,18 +15,18 @@ def wants(membership, kind: str) -> bool:
 
     Args:
         membership: The Membership object.
-        kind: The email kind ("reminder", "notice", "digest").
+        kind: The email kind ("reminder", "notice").
 
     Returns:
         True if enabled, False otherwise.
-        With no row: reminder/notice default to True, digest defaults to False.
+        With no row: reminder and notice default to True.
     """
     try:
         pref = EmailPreference.objects.get(membership=membership, kind=kind)
         return pref.enabled
     except EmailPreference.DoesNotExist:
-        # Default: on for reminders and notices, off for digest (opt-in)
-        return kind != "digest"
+        # Default: on for reminders and notices.
+        return True
 
 
 def unsubscribe_link(user, club, kind: str) -> str:
@@ -34,7 +34,7 @@ def unsubscribe_link(user, club, kind: str) -> str:
 
     Issues a OneTimeToken with purpose="unsubscribe", TTL 1 year,
     extra={"kind": pref_kind, "membership_id": membership.id} where
-    pref_kind is the EmailPreference.Kind value ("reminder", "notice", "digest").
+    pref_kind is the EmailPreference.Kind value ("reminder", "notice").
     Returns the absolute public URL /mail/unsubscribe/<token>/.
     """
     from accounts.models import Membership
@@ -48,7 +48,6 @@ def unsubscribe_link(user, club, kind: str) -> str:
         "reminder": "reminder",
         "cancel": "notice",
         "change": "notice",
-        "digest": "digest",
     }
     pref_kind = pref_kind_map.get(kind, kind)
 
@@ -74,14 +73,13 @@ def unsubscribe_extra(kind: str):
 
     The returned function appends an unsubscribe line (text and HTML)
     for the given kind. It resolves the membership from context via
-    "membership", "user" + "club", or "game_master" (which is a membership).
+    "membership" or "user" + "club".
     """
     # Map email kind to EmailPreference.Kind for checking wants()
     pref_kind_map = {
         "reminder": "reminder",
         "cancel": "notice",
         "change": "notice",
-        "digest": "digest",
     }
     pref_kind = pref_kind_map.get(kind, kind)
 
@@ -91,7 +89,6 @@ def unsubscribe_extra(kind: str):
         "notice": "session notices",
         "cancel": "session cancellation notices",
         "change": "session change notices",
-        "digest": "GM digests",
     }
     display = kind_names.get(kind, kind)
 
@@ -108,10 +105,6 @@ def unsubscribe_extra(kind: str):
                     membership = Membership.objects.get(user=user, club=club)
                 except Membership.DoesNotExist:
                     pass
-        if membership is None:
-            # Check for game_master (which is a Membership)
-            membership = context.get("game_master")
-
         if membership is None:
             return "", ""
 

@@ -36,15 +36,9 @@ KIND_CONFIG = {
         "description": "Notifications when a session is cancelled or changed.",
         "always_on": False,
     },
-    "digest": {
-        "label": "GM session digest",
-        "description": "Daily digest of RSVPs for sessions you GM (game masters only).",
-        "always_on": False,
-        "gm_only": True,
-    },
 }
 
-KIND_ORDER = ["welcome", "password_reset", "reminder", "notice", "digest"]
+KIND_ORDER = ["welcome", "password_reset", "reminder", "notice"]
 
 
 @club_member_required
@@ -53,8 +47,7 @@ def preferences(request, club_slug):
     """Club page: list optional kinds per club with switches.
 
     Welcome and password emails are always on with no switch.
-    Optional kinds (reminder, notice, digest) have toggle switches.
-    GM digest is shown only to game masters.
+    Optional kinds (reminder, notice) have toggle switches.
     If user's email is suppressed, shows "email is off for you" with no switches.
     POST toggles exactly one kind for that membership.
     """
@@ -69,27 +62,20 @@ def preferences(request, club_slug):
         # Handle toggle for exactly one kind
         kind = request.POST.get("kind")
         if kind in KIND_CONFIG and not KIND_CONFIG[kind]["always_on"]:
-            # Verify GM-only restriction
-            if KIND_CONFIG[kind].get("gm_only") and not membership.is_game_master:
-                messages.error(request, "You don't have permission to change this setting.")
-            else:
-                enabled = request.POST.get("enabled") == "on"
-                EmailPreference.objects.update_or_create(
-                    membership=membership,
-                    kind=kind,
-                    defaults={"enabled": enabled},
-                )
-                action = "enabled" if enabled else "disabled"
-                messages.success(request, f"{KIND_CONFIG[kind]['label']} {action}.")
+            enabled = request.POST.get("enabled") == "on"
+            EmailPreference.objects.update_or_create(
+                membership=membership,
+                kind=kind,
+                defaults={"enabled": enabled},
+            )
+            action = "enabled" if enabled else "disabled"
+            messages.success(request, f"{KIND_CONFIG[kind]['label']} {action}.")
         return redirect("mail:preferences", club_slug=club.slug)
 
     # Build list of kinds with current preference state
     kinds = []
     for kind_key in KIND_ORDER:
         config = KIND_CONFIG[kind_key]
-        # Skip GM-only kinds for non-GMs
-        if config.get("gm_only") and not membership.is_game_master:
-            continue
 
         if config["always_on"]:
             enabled = True
@@ -98,8 +84,8 @@ def preferences(request, club_slug):
                 pref = EmailPreference.objects.get(membership=membership, kind=kind_key)
                 enabled = pref.enabled
             except EmailPreference.DoesNotExist:
-                # Default: on for reminder/notice, off for digest
-                enabled = kind_key != "digest"
+                # Default: on for reminder and notice.
+                enabled = True
 
         kinds.append(
             {
@@ -139,7 +125,7 @@ def unsubscribe(request, token):
         return response
 
     # Extract kind and membership_id from token extra
-    # kind is the EmailPreference.Kind value ("reminder", "notice", "digest")
+    # kind is the EmailPreference.Kind value ("reminder", "notice").
     extra = peeked.extra or {}
     kind = extra.get("kind")
     membership_id = extra.get("membership_id")
@@ -150,11 +136,18 @@ def unsubscribe(request, token):
         add_never_cache_headers(response)
         return response
 
+    # Retired or unknown kind (for example an old "digest" link): no longer sent.
+    # Consume nothing and write no preference row.
+    if kind not in ("reminder", "notice"):
+        ctx = {"retired": True, "kind": kind}
+        response = render(request, "mail/unsubscribe.html", ctx)
+        add_never_cache_headers(response)
+        return response
+
     # Get kind display name (preference kind -> display)
     kind_names = {
         "reminder": "session reminders",
         "notice": "session notices (cancelled/changed)",
-        "digest": "GM digests",
     }
     display = kind_names.get(kind, kind)
 

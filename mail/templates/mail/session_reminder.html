@@ -7,7 +7,6 @@
 <p>
   <strong>Date:</strong> {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}
   {% if local_end %} - {{ local_end|session_time:club }}{% endif %}<br>
-  <strong>Game Master:</strong> {{ gm_name }}<br>
   <strong>Location:</strong> {{ location }}
 </p>
 

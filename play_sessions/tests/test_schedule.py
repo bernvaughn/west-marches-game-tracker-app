@@ -59,7 +59,6 @@ def test_player_403_on_all_urls(client):
         club=club,
         title="Old session",
         starts_at=timezone.now(),
-        game_master=make_membership(make_user("gm@test.com"), club, is_gm=True),
     )
     login_client(client, player)
 
@@ -101,7 +100,7 @@ def test_anonymous_redirect_to_login(client):
 def test_create_stores_utc_and_shows_club_zone(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -113,7 +112,6 @@ def test_create_stores_utc_and_shows_club_zone(client):
             "date": "2026-03-01",
             "start_time": "19:00",
             "end_time": "21:00",
-            "game_master": gm_membership.pk,
             "location": "The Tavern",
             "notes": "Bring dice",
         },
@@ -138,7 +136,7 @@ def test_create_stores_utc_and_shows_club_zone(client):
 def test_create_default_game_master_is_me(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -148,17 +146,18 @@ def test_create_default_game_master_is_me(client):
             "title": "Session",
             "date": "2026-03-01",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     session = PlaySession.objects.get(title="Session")
-    assert session.game_master == gm_membership
+    # No game master is stored on a session anymore.
+    assert session.title == "Session"
+    assert not hasattr(session, "game_master")
 
 
 def test_create_makes_one_session_no_series(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -168,7 +167,6 @@ def test_create_makes_one_session_no_series(client):
             "title": "One-off",
             "date": "2026-03-01",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     PlaySession.objects.get(title="One-off")
@@ -199,7 +197,7 @@ def test_single_session_dst_spring_forward(client):
     """Single session across DST start March 8, 2026 (NY)."""
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -210,7 +208,6 @@ def test_single_session_dst_spring_forward(client):
             "title": "Before DST",
             "date": "2026-03-01",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     session1 = PlaySession.objects.get(title="Before DST")
@@ -224,7 +221,6 @@ def test_single_session_dst_spring_forward(client):
             "title": "After DST",
             "date": "2026-03-15",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     session2 = PlaySession.objects.get(title="After DST")
@@ -236,7 +232,7 @@ def test_single_session_dst_fall_back(client):
     """Single session across November DST end, 2026 (NY)."""
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -247,7 +243,6 @@ def test_single_session_dst_fall_back(client):
             "title": "Before fall back",
             "date": "2026-10-25",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     session1 = PlaySession.objects.get(title="Before fall back")
@@ -261,7 +256,6 @@ def test_single_session_dst_fall_back(client):
             "title": "After fall back",
             "date": "2026-11-08",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     session2 = PlaySession.objects.get(title="After fall back")
@@ -278,14 +272,13 @@ def test_edit_past_session(client):
     """A past session can still be edited."""
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     session = PlaySession.objects.create(
         club=club,
         title="Past session",
         starts_at=datetime(2020, 1, 1, 19, 0, tzinfo=UTC),
-        game_master=gm_membership,
     )
     url = reverse("play_sessions:session_edit", kwargs={"club_slug": club.slug, "pk": session.pk})
     response = client.get(url)
@@ -297,7 +290,6 @@ def test_edit_past_session(client):
             "title": "Updated past session",
             "date": "2020-01-01",
             "start_time": "20:00",
-            "game_master": gm_membership.pk,
         },
     )
     assert response.status_code == 302
@@ -308,7 +300,7 @@ def test_edit_past_session(client):
 def test_edit_session_leaves_others(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     # Create two separate sessions
@@ -319,7 +311,6 @@ def test_edit_session_leaves_others(client):
             "title": "Session 1",
             "date": "2026-03-01",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     client.post(
@@ -328,7 +319,6 @@ def test_edit_session_leaves_others(client):
             "title": "Session 2",
             "date": "2026-03-08",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     sessions = PlaySession.objects.filter(title__in=["Session 1", "Session 2"]).order_by(
@@ -347,7 +337,6 @@ def test_edit_session_leaves_others(client):
             "title": "Edited session 2",
             "date": "2026-03-08",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     session2.refresh_from_db()
@@ -362,7 +351,7 @@ def test_edit_session_leaves_others(client):
 def test_cancel_one_session_leaves_others(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -372,7 +361,6 @@ def test_cancel_one_session_leaves_others(client):
             "title": "Session to cancel",
             "date": "2026-03-01",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     client.post(
@@ -381,7 +369,6 @@ def test_cancel_one_session_leaves_others(client):
             "title": "Other session",
             "date": "2026-03-08",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     sessions = PlaySession.objects.filter(
@@ -414,14 +401,13 @@ def test_cancel_one_session_leaves_others(client):
 def test_cancel_keeps_row_and_marks_cancelled(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     session = PlaySession.objects.create(
         club=club,
         title="To cancel",
         starts_at=timezone.now(),
-        game_master=gm_membership,
     )
     cancel_url = reverse(
         "play_sessions:session_cancel", kwargs={"club_slug": club.slug, "pk": session.pk}
@@ -455,7 +441,7 @@ def test_cancel_keeps_row_and_marks_cancelled(client):
 def test_end_time_before_start_time_refused(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -466,28 +452,25 @@ def test_end_time_before_start_time_refused(client):
             "date": "2026-03-01",
             "start_time": "21:00",
             "end_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     assert response.status_code == 200  # form re-rendered
     assert PlaySession.objects.filter(title="Bad times").count() == 0
 
 
-def test_game_master_choices_exclude_players(client):
+def test_session_form_has_no_game_master_field(client):
     club = make_club()
     gm = make_user("gm@test.com")
     make_membership(gm, club, is_gm=True)
-    player = make_user("player@test.com", display_name="Player One")
-    make_membership(player, club)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
     response = client.get(url)
     assert response.status_code == 200
     content = response.content.decode()
-    # Player should not appear in GM choices
-    assert player.email not in content
-    assert "Player One" not in content
+    # No game master field on the form anymore
+    assert 'name="game_master"' not in content
+    assert "Game Master" not in content
 
 
 # ---------------------------------------------------------------------------
@@ -498,7 +481,7 @@ def test_game_master_choices_exclude_players(client):
 def test_manage_section_shows_for_gm_not_player(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     player = make_user("player@test.com")
     make_membership(player, club)
 
@@ -506,7 +489,6 @@ def test_manage_section_shows_for_gm_not_player(client):
         club=club,
         title="Manage test",
         starts_at=timezone.now(),
-        game_master=gm_membership,
     )
 
     # GM sees Manage section with Edit/Cancel buttons
@@ -528,7 +510,7 @@ def test_manage_section_shows_for_gm_not_player(client):
 def test_manage_section_no_series_link(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     # Create a single session
@@ -539,7 +521,6 @@ def test_manage_section_no_series_link(client):
             "title": "Solo session",
             "date": "2026-03-01",
             "start_time": "19:00",
-            "game_master": gm_membership.pk,
         },
     )
     sessions = PlaySession.objects.filter(title="Solo session")
@@ -557,14 +538,13 @@ def test_manage_section_no_series_link(client):
 def test_manage_section_keeps_edit_link_on_cancelled_session(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     session = PlaySession.objects.create(
         club=club,
         title="Editlink",
         starts_at=timezone.now(),
-        game_master=gm_membership,
     )
     session.cancelled = True
     session.save()
@@ -618,14 +598,13 @@ def test_series_cancel_url_404(client):
     """The old series_cancel URL should 404."""
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     session = PlaySession.objects.create(
         club=club,
         title="No series",
         starts_at=timezone.now(),
-        game_master=gm_membership,
     )
     reverse("play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk})
     # series_cancel URL pattern no longer exists, but test that we can't access it

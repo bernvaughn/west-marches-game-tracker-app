@@ -58,7 +58,6 @@ def upcoming_sessions(club, now, membership, limit):
     qs = (
         PlaySession.objects.for_club(club)
         .filter(Q(starts_at__gte=start_of_today_utc) | Q(ends_at__gte=start_of_today_utc))
-        .select_related("game_master__user")
         .annotate(yes_count=Count("player_rsvps", filter=Q(player_rsvps__answer="yes")))
         .order_by("starts_at", "id")
     )
@@ -79,8 +78,6 @@ def upcoming_sessions(club, now, membership, limit):
     for session in sessions:
         cancelled = session.cancelled
         local_start = core.to_club_local(club, session.starts_at)
-        gm = session.game_master
-        gm_name = (gm.user.display_name or gm.user.email) if gm else ""
         if cancelled:
             my_answer = None
             is_next = False
@@ -101,7 +98,6 @@ def upcoming_sessions(club, now, membership, limit):
                 "title": session.title,
                 "local_start": local_start,
                 "zone_label": zone.key,
-                "gm_name": gm_name,
                 "yes_count": session.yes_count,
                 "my_answer": my_answer,
                 "cancelled": cancelled,

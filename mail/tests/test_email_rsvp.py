@@ -34,7 +34,6 @@ def rsvp_setup():
         club=club,
         title="Test Session",
         starts_at=timezone.now() + timedelta(days=1),
-        game_master=gm_membership,
     )
 
     return {

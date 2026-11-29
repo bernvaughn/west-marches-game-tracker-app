@@ -6,7 +6,6 @@ The following session has been cancelled:
 Date: {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}
 {% if local_end %} - {{ local_end|session_time:club }}{% endif %}
 
-Game Master: {{ gm_name }}
 Location: {{ location }}
 
 ---

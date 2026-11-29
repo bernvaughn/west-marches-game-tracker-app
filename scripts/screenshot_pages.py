@@ -126,22 +126,19 @@ def _player_written_items(club, aria):
 
 
 def _play_session(club):
-    """A game night next week, run by the demo game master."""
+    """A game night next week."""
     from datetime import timedelta
 
     from django.utils import timezone
 
-    from accounts.models import Membership
     from play_sessions.models import PlaySession
 
-    gm = Membership.objects.filter(club=club, user__email="gm@example.com").first()
     PlaySession.objects.get_or_create(
         club=club,
         title="Return to the Wolf Den",
         defaults={
             "starts_at": timezone.now() + timedelta(days=7),
             "ends_at": timezone.now() + timedelta(days=7, hours=3),
-            "game_master": gm,
             "location": "The back room of The Rusty Lantern",
             "notes": "Bring torches. We meet at the gate.",
         },
@@ -157,7 +154,6 @@ def _play_session(club):
             defaults={
                 "starts_at": timezone.now() + timedelta(days=days),
                 "ends_at": timezone.now() + timedelta(days=days, hours=3),
-                "game_master": gm,
                 "cancelled": cancelled,
             },
         )
