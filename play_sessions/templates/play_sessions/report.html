@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}Attendance report - {{ club.name }}{% endblock %}
 {% block content %}
 {% url 'play_sessions:report' club.slug as report_url %}
 {% include "components/page_header.html" with title="Attendance report" action_url=csv_url action_label="Export CSV" action_icon="download" %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load accounts_tags play_sessions_tags static tz %}
-{% block title %}Sessions{{ block.super }}{% endblock %}
+{% block title %}Sessions - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Sessions" subtitle="Club calendar" %}
 <div class="sessions-nav">

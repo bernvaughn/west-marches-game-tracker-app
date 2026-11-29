@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load accounts_tags play_sessions_tags %}
+{% block title %}Home - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title=club.name subtitle="Pick an area." %}
 {% if session_desk %}{% include "accounts/_session_desk.html" %}{% endif %}

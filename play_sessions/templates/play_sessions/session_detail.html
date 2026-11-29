@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load accounts_tags play_sessions_tags %}
 
+{% block title %}{{ session.title }} - {{ club.name }}{% endblock %}
 {% block content %}
 {% url 'play_sessions:calendar' club.slug as calendar_url %}
 {% include "components/page_header.html" with title=session.title back_url=calendar_url back_label="Back to Sessions" %}
