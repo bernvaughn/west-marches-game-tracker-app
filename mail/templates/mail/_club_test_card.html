@@ -6,7 +6,7 @@
 {% elif not can_send %}
   {% include "components/alert.html" with level="info" title="Test email unavailable" text="Test email is not available on this site yet. Ask a site admin to finish email setup." %}
 {% endif %}
-<form method="post" action="{{ test_url }}" class="wm-form" hx-post="{{ test_url }}" hx-target="closest .wm-card" hx-swap="outerHTML">
+<form method="post" action="{{ test_url }}" class="wm-form" hx-post="{{ test_url }}" hx-target="closest .wm-card" hx-swap="outerHTML" data-swap-on-400>
   {% csrf_token %}
   <div class="mb-3">
     <label for="id_recipient" class="form-label">Recipient</label>
