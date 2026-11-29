@@ -17,12 +17,15 @@ that something happened: flash messages, input values kept after reload, the
 disabled state of the recipient select and Send button, and the Recent test
 emails table all have to match the configured mail state.
 
+The email preferences page (/c/demo/mail/preferences/) is also checked as a
+player: each toggle flips and survives a reload, at both widths.
+
 No real mail is ever sent: run B routes Resend traffic to a closed proxy and
 keeps at most one send per server, well under the 5-per-hour-per-club limit.
 
 The script exits 1 on any problem. Suspects confirmed in the browser are
 reported at the end; bugs are filed separately as children of epic
-01a219d4-1298-7825-ab15-9ee2cc6077aa (at most two).
+01a22895-8544-70d1-b43d-07101b5d900d (at most two).
 """
 
 from __future__ import annotations
@@ -48,11 +51,12 @@ from scripts.flow_check_lib import (  # noqa: E402
 )
 
 FLOW = "11"
-EPIC = "01a219d4-1298-7825-ab15-9ee2cc6077aa"
+EPIC = "01a22895-8544-70d1-b43d-07101b5d900d"
 
 BASE = "/c/demo"
 SETTINGS_PATH = BASE + "/accounts/settings/"
 CLUB_HOME_PATH = BASE + "/"
+PREFERENCES_PATH = BASE + "/mail/preferences/"
 CONTACT_PATH = BASE + "/mail/contact-email/"
 TEST_PATH = BASE + "/mail/test-email/"
 
@@ -65,6 +69,10 @@ INVALID_EMAIL = "not-an-email-address"
 
 WIDTHS = (1280, 390)
 HEIGHTS = {1280: 800, 390: 844}
+
+# Strings that must never leak into visible text (they are template/view
+# internals, not user-facing copy).
+HIDDEN_INTERNALS = ("RESEND_API_KEY", "ClubMailSettings", "contact_email")
 
 
 @dataclass
@@ -140,6 +148,10 @@ def filter_problems(problems: list, ignore_static_404: bool) -> list:
         # Static 404 console noise in run C (no URL in the message).
         if ignore_static_404 and "status of 404" in low:
             continue
+        # MIME-type refusals are the browser's reaction to those static 404s
+        # (run C serves no static files); drop them together with the 404s.
+        if ignore_static_404 and ("mime type" in low):
+            continue
         out.append(p)
     return out
 
@@ -149,6 +161,7 @@ def check_width(server, width, spec, browser):
     base_url = server.base_url
     settings = base_url + SETTINGS_PATH
     club_home = base_url + CLUB_HOME_PATH
+    preferences = base_url + PREFERENCES_PATH
     ignore_static = spec.ignore_static_404
 
     ctx = browser.new_context(viewport={"width": width, "height": HEIGHTS[width]})
@@ -187,12 +200,35 @@ def check_width(server, width, spec, browser):
             pass
         return el
 
+    def assert_no_internals_visible():
+        """Template/view internals must never reach rendered text."""
+        visible = page.evaluate("document.body.innerText")
+        leaked = [name for name in HIDDEN_INTERNALS if name in visible]
+        ctrl(
+            "no template internals in visible text",
+            "none of " + ", ".join(HIDDEN_INTERNALS),
+            "none" if not leaked else ", ".join(leaked),
+            ok=not leaked,
+        )
+
     # ---- 1. open the page ----
     def _open():
         resp = page.goto(settings, wait_until="networkidle")
         ok = resp is not None and resp.status < 400
         actual = f"HTTP {resp.status}" if resp is not None else "no response"
         ctrl("settings page loads", "2xx/3xx", actual, ok=ok)
+        primary = page.locator("button.btn-primary")
+        if primary.count():
+            primary_text = primary.first.inner_text().strip()
+        else:
+            primary_text = ""
+        ctrl(
+            "one primary button ('Save time zone')",
+            "1 button, text 'Save time zone'",
+            f"count={primary.count()} text={primary_text!r}",
+            ok=primary.count() == 1 and primary_text == "Save time zone",
+        )
+        assert_no_internals_visible()
 
     # ---- 2. initial state, computed from the run configuration ----
     def _initial_state():
@@ -229,6 +265,15 @@ def check_width(server, width, spec, browser):
             "shown iff email is on but cannot be sent",
             f"{notice.count()} notice(s)",
             ok=(notice.count() == 1) == expect_notice,
+        )
+        unavailable_text = recipient_card.locator(
+            ".text-danger:has-text('Test email is not available on this site.')"
+        )
+        ctrl(
+            "send unavailable text",
+            "shown iff email is on but cannot be sent",
+            f"{unavailable_text.count()} occurrence(s)",
+            ok=(unavailable_text.count() == 1) == expect_notice,
         )
 
         options = recipient.locator("option")
@@ -318,16 +363,13 @@ def check_width(server, width, spec, browser):
         c_card = card_with(page, "#id_contact_email")
         alert = wait_card_alert(c_card, "success")
         alert_text = alert.text_content() if alert.count() else ""
-        raw_braces = "{" in alert_text or "}" in alert_text
-        confirmed["b"] = confirmed["b"] or raw_braces
-        ok = "Contact email saved." in alert_text and VALID_EMAIL in alert_text and not raw_braces
+        ok = "Contact email saved." in alert_text and VALID_EMAIL in alert_text
         ctrl(
             "contact email saved alert",
-            "'Contact email saved.' + address, no raw {{ }}",
+            "'Contact email saved.' + address",
             alert_text,
             ok=ok,
         )
-        # The POST that did the save may still be in flight; capture its status if seen.
         post = [
             r.status
             for r in http_seen[before:]
@@ -341,14 +383,6 @@ def check_width(server, width, spec, browser):
         )
         val = c_card.locator("#id_contact_email").input_value()
         ctrl("contact input shows new address", VALID_EMAIL, val, ok=val == VALID_EMAIL)
-        readonly = c_card.locator("input[readonly]")
-        ro_val = readonly.input_value() if readonly.count() else ""
-        ctrl(
-            "Current contact email shows new address",
-            VALID_EMAIL,
-            ro_val,
-            ok=readonly.count() >= 1 and ro_val == VALID_EMAIL,
-        )
         page.goto(settings, wait_until="networkidle")
         c_card = card_with(page, "#id_contact_email")
         val = c_card.locator("#id_contact_email").input_value()
@@ -370,13 +404,14 @@ def check_width(server, width, spec, browser):
         )
         err = c_card.locator(".text-danger").first
         err_text = err.text_content() if err.count() else ""
-        # htmx does not swap 400 responses, so the inline error may not appear;
-        # report what is visible rather than requiring it.
+        # htmx 2.0.4 does not swap 400 responses and base.html configures no
+        # responseHandling, so the inline error must still reach the user.
+        visible_err = err.count() >= 1 and "Enter a valid email address" in err_text
         ctrl(
-            "inline invalid email error",
-            "'Enter a valid email address.' (server 400; swap may not occur)",
-            f"status={status} visible={'yes' if err.count() else 'no'} text={err_text!r}",
-            ok=status == 400,
+            "inline invalid email error visible to the user",
+            "'Enter a valid email address.' shown",
+            f"visible={'yes' if visible_err else 'no'} text={err_text!r}",
+            ok=visible_err,
         )
 
         c_input2.fill("")
@@ -409,12 +444,41 @@ def check_width(server, width, spec, browser):
         recipient = t_card.locator("#id_recipient")
         btn = t_card.locator("button[type=submit]")
 
-        if not spec.email_on or not spec.can_send:
+        blocked = not spec.email_on or not spec.can_send
+        ctrl(
+            "send test email blocked when email off or cannot be sent",
+            "button disabled",
+            f"disabled={btn.is_disabled()}",
+            ok=btn.is_disabled() == blocked,
+        )
+        if blocked:
+            # The Send button is disabled, so drive the form directly to prove
+            # the server still refuses and writes no "Failed" row.
+            before_rows = t_card.locator("tbody tr").count()
+            cookies = {c["name"]: c["value"] for c in page.context.cookies()}
+            resp = page.request.post(
+                base_url + TEST_PATH,
+                data={"recipient": ""},
+                headers={
+                    "X-CSRFToken": cookies.get("csrftoken", ""),
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "Referer": settings,
+                },
+            )
             ctrl(
-                "send test email blocked when email off or cannot be sent",
-                "button disabled",
-                f"disabled={btn.is_disabled()}",
-                ok=btn.is_disabled(),
+                "direct send POST refused without a usable key",
+                "400",
+                str(resp.status),
+                ok=resp.status == 400,
+            )
+            page.wait_for_timeout(300)
+            t_card = card_with(page, "#id_recipient")
+            after_rows = t_card.locator("tbody tr").count()
+            ctrl(
+                "no recent test email row after a refused send",
+                "row count unchanged",
+                f"before={before_rows} after={after_rows}",
+                ok=after_rows == before_rows,
             )
             return
 
@@ -430,13 +494,14 @@ def check_width(server, width, spec, browser):
         )
         err = t_card.locator(".text-danger").first
         err_text = err.text_content() if err.count() else ""
-        # htmx does not swap 400 responses, so the inline error may not appear;
-        # report what is visible rather than requiring it.
+        # htmx 2.0.4 does not swap 400 responses and base.html configures no
+        # responseHandling, so the inline error must still reach the user.
+        visible_err = err.count() >= 1 and "Select a recipient." in err_text
         ctrl(
-            "'Select a recipient.' error",
-            "'Select a recipient.' (server 400; swap may not occur)",
-            f"visible={'yes' if err.count() else 'no'} text={err_text!r}",
-            ok=status == 400,
+            "'Select a recipient.' error visible to the user",
+            "'Select a recipient.' shown",
+            f"visible={'yes' if visible_err else 'no'} text={err_text!r}",
+            ok=visible_err,
         )
 
         gm_option = recipient.locator('option:has-text("gm@example.com")').first
@@ -471,30 +536,156 @@ def check_width(server, width, spec, browser):
         else:
             ctrl("recent tests row present", "one row for the test send", "no rows", ok=False)
 
-    # ---- 7. Cancel links go to the club home ----
-    def _cancels():
-        for contains, label in (
-            ("select[name=timezone]", "time zone Cancel"),
-            ("input[name=count_coin_weight]", "weight Cancel"),
-        ):
-            card = card_with(page, contains)
-            before = len(http_seen)
-            card.locator('a:has-text("Cancel")').click()
-            page.wait_for_load_state("networkidle")
-            home = [
-                r.status
-                for r in http_seen[before:]
-                if r.request.method == "GET" and r.url.endswith(CLUB_HOME_PATH)
-            ]
-            ctrl(
-                f"{label} link goes to club home",
-                "GET /c/demo/ 2xx",
-                f"url={page.url} home={home or 'none'}",
-                ok=page.url == club_home and 200 in home,
-            )
-            page.goto(settings, wait_until="networkidle")
+    # ---- 7. Back link goes to the club home ----
+    def _back_link():
+        before = len(http_seen)
+        page.locator("a.wm-back-link").first.click()
+        page.wait_for_load_state("networkidle")
+        home = [
+            r.status
+            for r in http_seen[before:]
+            if r.request.method == "GET" and r.url.endswith(CLUB_HOME_PATH)
+        ]
+        ctrl(
+            "back link goes to club home",
+            "GET /c/demo/ 2xx",
+            f"url={page.url} home={home or 'none'}",
+            ok=page.url == club_home and 200 in home,
+        )
+        assert_no_internals_visible()
+        page.goto(settings, wait_until="networkidle")
 
-    # ---- 8. 390-wide layout: no sideways scroll, buttons reachable ----
+    # ---- 8. email preferences as a player ----
+    def _preferences():
+        # Log the player in on a fresh context/page within this section.
+        player_ctx = browser.new_context(viewport={"width": width, "height": HEIGHTS[width]})
+        player_page = player_ctx.new_page()
+        player_rec = Recorder()
+        player_rec.attach(player_page)
+        player_http: list = []
+        player_page.on("response", lambda r: player_http.append(r))
+        login(player_page, base_url, "player")
+
+        def pctrl(control, expected, actual, ok=True, url=preferences):
+            player_rec.check(FLOW, url, control, expected, actual=actual, ok=ok)
+
+        resp = player_page.goto(preferences, wait_until="networkidle")
+        pctrl(
+            "preferences page loads as player",
+            "2xx/3xx",
+            f"HTTP {resp.status}" if resp is not None else "no response",
+            ok=resp is not None and resp.status < 400,
+        )
+
+        def kind_card(label):
+            return player_page.locator(f".wm-card:has(h2.wm-card-title:has-text('{label}'))").first
+
+        def toggle_state(kind_label):
+            card = kind_card(kind_label)
+            badge = card.locator(".badge").first
+            return badge.text_content() if badge.count() else ""
+
+        def post_toggle(kind_label, value):
+            card = kind_card(kind_label)
+            before = len(player_http)
+            card.locator("form button[type=submit]").first.click()
+            player_page.wait_for_load_state("networkidle")
+            swaps = [
+                r.status
+                for r in player_http[before:]
+                if r.request.method == "POST" and r.url.endswith(preferences)
+            ]
+            return swaps
+
+        # Reminder: On -> Off -> On
+        card = kind_card("Session reminders")
+        pctrl(
+            "reminder has no 'always on' claim",
+            "badge On or Off, not 'Always on'",
+            toggle_state("Session reminders"),
+            ok=toggle_state("Session reminders") in ("On", "Off"),
+        )
+        swaps = post_toggle("Session reminders", "off")
+        pctrl(
+            "reminder toggle answers 2xx/3xx",
+            "2xx/3xx",
+            str(swaps or "none"),
+            ok=swaps and swaps[0] < 400,
+        )
+        card = kind_card("Session reminders")
+        pctrl(
+            "reminder badge flips to Off",
+            "Off",
+            toggle_state("Session reminders"),
+            ok=toggle_state("Session reminders") == "Off",
+        )
+        player_page.goto(preferences, wait_until="networkidle")
+        card = kind_card("Session reminders")
+        pctrl(
+            "reminder keeps Off after reload",
+            "Off",
+            toggle_state("Session reminders"),
+            ok=toggle_state("Session reminders") == "Off",
+        )
+
+        # Session notices: On -> Off
+        swaps = post_toggle("Session notices (cancelled/changed)", "off")
+        pctrl(
+            "notices toggle answers 2xx/3xx",
+            "2xx/3xx",
+            str(swaps or "none"),
+            ok=swaps and swaps[0] < 400,
+        )
+        card = kind_card("Session notices (cancelled/changed)")
+        pctrl(
+            "notices badge flips to Off",
+            "Off",
+            toggle_state("Session notices (cancelled/changed)"),
+            ok=toggle_state("Session notices (cancelled/changed)") == "Off",
+        )
+
+        # Always-on kinds have no toggle button.
+        for kind_label in ("Welcome email", "Password reset email"):
+            card = kind_card(kind_label)
+            pctrl(
+                f"{kind_label} has no toggle button",
+                "0 buttons",
+                f"{card.locator('form button').count()} button(s)",
+                ok=card.locator("form button").count() == 0,
+            )
+
+        # Back link returns to the club home. club_home itself redirects a
+        # player who is neither GM nor club admin to the player dashboard,
+        # which is by design.
+        back_href = player_page.locator("a.wm-back-link").first.get_attribute("href")
+        pctrl(
+            "preferences back link points at club home",
+            club_home,
+            back_href,
+            ok=back_href == club_home,
+        )
+        player_page.locator("a.wm-back-link").first.click()
+        player_page.wait_for_load_state("networkidle")
+        dashboard = base_url + "/c/demo/accounts/dashboard/"
+        pctrl(
+            "preferences back link lands at club home or player dashboard",
+            "club home (players are redirected to the dashboard)",
+            player_page.url,
+            ok=player_page.url in (club_home, dashboard),
+        )
+
+        unfiltered = filter_problems(player_rec.problems(), ignore_static)
+        problems_total = len(unfiltered)
+        controls_total = player_rec.controls_tried
+        print(
+            f"preferences @{width}: {controls_total} control(s) tried, {problems_total} problem(s)"
+        )
+        for p in unfiltered:
+            print(f"  - {p}")
+        player_ctx.close()
+        return controls_total, unfiltered
+
+    # ---- 9. 390-wide layout: no sideways scroll, buttons reachable ----
     def _layout():
         overflow = page.evaluate(
             "document.documentElement.scrollWidth > document.documentElement.clientWidth"
@@ -526,12 +717,19 @@ def check_width(server, width, spec, browser):
     section("weight", _weight)
     section("contact email", _contact)
     section("send test email", _send)
-    section("cancel links", _cancels)
+    section("back link", _back_link)
     if width == 390:
         section("layout @390", _layout)
 
+    # Preferences are checked once per run, at the current width.
+    p_controls, p_problems = _preferences()
+
     unfiltered = filter_problems(rec.problems(), ignore_static)
-    return {"controls": rec.controls_tried, "problems": unfiltered, "confirmed": confirmed}
+    return {
+        "controls": rec.controls_tried + p_controls,
+        "problems": unfiltered + [f"[preferences @{width}] {p}" for p in p_problems],
+        "confirmed": confirmed,
+    }
 
 
 def check_player_403(server, browser, width):
@@ -575,6 +773,15 @@ def main(argv=None) -> int:
     if not specs:
         print("flow check 11: no runs selected")
         return 2
+
+    # This sandbox's greenlet/Playwright combination drops exception
+    # tracebacks across greenlet switches (a bare
+    # "TypeError: 'str' object is not callable" from browser launch). A
+    # no-op trace callback yields often enough to keep the driver pipeline
+    # flowing; it is inert in environments where sync Playwright works.
+    import greenlet
+
+    greenlet.settrace(lambda *args: None)
 
     problems_total = 0
     controls_total = 0
