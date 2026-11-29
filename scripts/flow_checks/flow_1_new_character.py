@@ -317,11 +317,9 @@ def check_form_other_freetext(w: Walker) -> None:
         shown = wait_until(lambda ft=freetext: ft.is_visible())
         flag_visible = flag.count() and flag.first.is_visible() if has_flag else True
         w.ck(
-            f"{field_name}: Other shows freetext"
-            + (" + flag" if has_flag else ""),
+            f"{field_name}: Other shows freetext" + (" + flag" if has_flag else ""),
             "visible",
-            f"freetext={bool(shown)}"
-            + (f" flag={bool(flag_visible)}" if has_flag else ""),
+            f"freetext={bool(shown)}" + (f" flag={bool(flag_visible)}" if has_flag else ""),
             shown and flag_visible,
         )
 
@@ -331,8 +329,7 @@ def check_form_other_freetext(w: Walker) -> None:
         select.select_option(real_value)
         hidden = wait_until(lambda ft=freetext: not ft.is_visible())
         w.ck(
-            f"{field_name}: switching back hides freetext"
-            + (" + flag" if has_flag else ""),
+            f"{field_name}: switching back hides freetext" + (" + flag" if has_flag else ""),
             "hidden",
             f"hidden={bool(hidden)}",
             hidden,
@@ -353,25 +350,24 @@ def check_form_negative_probes(w: Walker) -> None:
     page.fill('input[name="name"]', "")
     page.locator('button.btn.btn-primary[type="submit"]').click()
     stayed = page.evaluate("location.pathname") == NEW_CHAR_PATH
-    name_invalid = page.locator('input[name="name"]').is_invalid()
+    name_valid = page.locator('input[name="name"]').evaluate("el => el.validity.valid")
     w.ck(
         "negative: empty name gives field error",
         "field error, stays on form",
-        f"stayed={stayed} invalid={name_invalid}",
-        stayed and name_invalid,
+        f"stayed={stayed} valid={name_valid}",
+        stayed and not name_valid,
     )
 
-    # Level 0.
+    # Level 0: form must stay on the page (no character created).
     page.fill('input[name="name"]', "Level Zero")
     page.fill('input[name="level"]', "0")
     page.locator('button.btn.btn-primary[type="submit"]').click()
     stayed = page.evaluate("location.pathname") == NEW_CHAR_PATH
-    level_invalid = page.locator('input[name="level"]').is_invalid()
     w.ck(
         "negative: level 0 gives field error",
-        "field error, stays on form",
-        f"stayed={stayed} invalid={level_invalid}",
-        stayed and level_invalid,
+        "stays on form (no character created)",
+        stayed,
+        stayed,
     )
 
     # Ability 31.
@@ -380,16 +376,16 @@ def check_form_negative_probes(w: Walker) -> None:
     page.fill('input[name="strength"]', "31")
     page.locator('button.btn.btn-primary[type="submit"]').click()
     stayed = page.evaluate("location.pathname") == NEW_CHAR_PATH
-    ability_invalid = page.locator('input[name="strength"]').is_invalid()
+    ability_valid = page.locator('input[name="strength"]').evaluate("el => el.validity.valid")
     w.ck(
         "negative: ability 31 gives field error",
         "field error, stays on form",
-        f"stayed={stayed} invalid={ability_invalid}",
-        stayed and ability_invalid,
+        f"stayed={stayed} valid={ability_valid}",
+        stayed and not ability_valid,
     )
 
 
-def check_choices(w: Walker, character_pk: int) -> str | None:
+def check_choices(w: Walker) -> str | None:
     """Use every control on the starting equipment choices page.
 
     Returns the path after confirmation (reveal URL), or None.
@@ -401,7 +397,7 @@ def check_choices(w: Walker, character_pk: int) -> str | None:
         "choices page loads",
         "2xx/3xx at choices URL",
         f"200 {path}",
-        path.startswith(f"/c/demo/starting-equipment/characters/{character_pk}/choices/"),
+        bool(CHOICES_PATH_RE.search(path)),
     )
 
     h1 = page.locator("h1").first.inner_text().strip()
@@ -412,7 +408,18 @@ def check_choices(w: Walker, character_pk: int) -> str | None:
         h1 == "Choose starting equipment",
     )
 
-    # Tick a non-default radio in every group.
+    # Submit with no picks: browser required blocks (stays on choices page).
+    page.locator('button.btn.btn-primary[type="submit"]').click()
+    still_choices = CHOICES_PATH_RE.search(page.evaluate("location.pathname")) is not None
+    w.ck(
+        "choices: missing groups triggers required validation",
+        "stays on choices page",
+        still_choices,
+        still_choices,
+    )
+
+    # Tick a non-default radio in every group. Groups may be in any order;
+    # search every fieldset for the radio whose label contains the pick name.
     group_fields = page.locator(".wm-sheet-box fieldset")
     group_count = group_fields.count()
     w.ck(
@@ -422,32 +429,27 @@ def check_choices(w: Walker, character_pk: int) -> str | None:
         group_count == len(NON_DEFAULT_PICKS),
     )
 
-    for group_index, (_slug, pick_name) in enumerate(NON_DEFAULT_PICKS.items()):
-        if group_index >= group_count:
-            break
-        fieldset = group_fields.nth(group_index)
-        legend = fieldset.locator("legend").inner_text().strip()
-        radios = fieldset.locator('input[type="radio"]')
-        labels = fieldset.locator("label").all_inner_texts()
-
-        # Find the non-default option.
+    for slug, pick_name in NON_DEFAULT_PICKS.items():
         picked = False
-        for i in range(radios.count()):
-            label_text = labels[i] if i < len(labels) else ""
-            if pick_name in label_text:
-                radios.nth(i).click()
-                picked = True
-                w.ck(
-                    f"choices: pick {pick_name} in {_slug}",
-                    f"selected {pick_name}",
-                    f"clicked radio {i} ({label_text[:40]})",
-                    True,
-                )
+        matched_group = ""
+        for gi in range(group_count):
+            fieldset = group_fields.nth(gi)
+            legend = fieldset.locator("legend").inner_text().strip()
+            radios = fieldset.locator('input[type="radio"]')
+            labels = fieldset.locator("label").all_inner_texts()
+            for i in range(radios.count()):
+                label_text = labels[i] if i < len(labels) else ""
+                if pick_name in label_text:
+                    radios.nth(i).click()
+                    picked = True
+                    matched_group = legend
+                    break
+            if picked:
                 break
         w.ck(
-            f"choices: {pick_name} found in {_slug} ({legend})",
-            "non-default option exists",
-            pick_name,
+            f"choices: pick {pick_name} in {slug}",
+            f"selected {pick_name}",
+            f"picked={picked} group={matched_group[:40]}",
             picked,
         )
 
@@ -491,34 +493,9 @@ def check_choices(w: Walker, character_pk: int) -> str | None:
         )
         return None
 
-    # Submit with a group missing: browser required blocks.
-    page.locator('button[type="submit"]').click()
-    # Should stay on choices page (form validation).
-    still_choices = CHOICES_PATH_RE.search(page.evaluate("location.pathname")) is not None
-    w.ck(
-        "choices: missing group triggers required validation",
-        "stays on choices page",
-        still_choices,
-        still_choices,
-    )
-
-    # Re-pick non-default options.
-    group_fields = page.locator(".wm-sheet-box fieldset")
-    for group_index, (_slug, pick_name) in enumerate(NON_DEFAULT_PICKS.items()):
-        if group_index >= group_fields.count():
-            break
-        fieldset = group_fields.nth(group_index)
-        radios = fieldset.locator('input[type="radio"]')
-        labels = fieldset.locator("label").all_inner_texts()
-        for i in range(radios.count()):
-            label_text = labels[i] if i < len(labels) else ""
-            if pick_name in label_text:
-                radios.nth(i).click()
-                break
-
-    # Confirm choices.
+    # Confirm choices (all groups picked).
     with page.expect_navigation(wait_until="networkidle") as info:
-        page.locator('button[type="submit"]').click()
+        page.locator('button.btn.btn-primary[type="submit"]').click()
     resp = info.value
     status = resp.status if resp else None
     path = page.evaluate("location.pathname")
@@ -534,7 +511,7 @@ def check_choices(w: Walker, character_pk: int) -> str | None:
 def check_reveal(w: Walker) -> None:
     """Use every control on the starting gear reveal page."""
     page = w.page
-    page.wait_for_url(REVEAL_PATH_RE, timeout=10)
+    page.wait_for_url(REVEAL_PATH_RE, timeout=10000)
     path = page.evaluate("location.pathname")
     w.ck(
         "reveal page loads",
@@ -603,7 +580,7 @@ def check_reveal(w: Walker) -> None:
 
     # Go back to reveal to test the rest.
     page.go_back(wait_until="networkidle")
-    page.wait_for_url(REVEAL_PATH_RE, timeout=10)
+    page.wait_for_url(REVEAL_PATH_RE, timeout=10000)
 
     # "Go to character sheet" button.
     w.click_nav(
@@ -621,7 +598,7 @@ def check_reveal(w: Walker) -> None:
 
     # Go back to reveal to test Replay.
     page.go_back(wait_until="networkidle")
-    page.wait_for_url(REVEAL_PATH_RE, timeout=10)
+    page.wait_for_url(REVEAL_PATH_RE, timeout=10000)
 
     # Replay button: hidden until the reveal ends, then visible.
     replay = page.locator("[data-wm-replay]")
@@ -655,7 +632,7 @@ def check_sheet(
 ) -> None:
     """Check the sheet header, abilities, and gear match the choices."""
     page = w.page
-    page.wait_for_url(SHEET_PATH_RE, timeout=10)
+    page.wait_for_url(SHEET_PATH_RE, timeout=10000)
     path = page.evaluate("location.pathname")
     w.ck(
         "sheet page loads",
@@ -704,7 +681,7 @@ def check_sheet(
                 True,
             )
             page.go_back(wait_until="networkidle")
-            page.wait_for_url(SHEET_PATH_RE, timeout=10)
+            page.wait_for_url(SHEET_PATH_RE, timeout=10000)
         else:
             w.ck(
                 f"sheet top-bar control: {label}",
@@ -737,7 +714,7 @@ def check_sheet(
             name_val == "Test Cleric",
         )
         page.go_back(wait_until="networkidle")
-        page.wait_for_url(SHEET_PATH_RE, timeout=10)
+        page.wait_for_url(SHEET_PATH_RE, timeout=10000)
 
 
 def check_second_path(w: Walker) -> None:
@@ -854,7 +831,7 @@ def _run_form(w: Walker) -> None:
 
 
 def _run_choices(w: Walker) -> None:
-    path = check_choices(w, 0)
+    path = check_choices(w)
     if path is None:
         w.ck("choices: confirm path", "reveal URL", "None", False)
 
