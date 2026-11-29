@@ -6,7 +6,7 @@
 {% block content %}
   {% url 'club_home' club.slug as home_url %}
   {% with back_label="Back to "|add:club.name subtitle_text="Manage which emails you receive from "|add:club.name|add:"." %}
-    {% include "components/page_header_open.html" with title="My email settings" subtitle=subtitle_text back_url=home_url back_label=back_label %}
+    {% include "components/page_header.html" with title="My email settings" subtitle=subtitle_text back_url=home_url back_label=back_label %}
   {% endwith %}
 
   {% if suppressed %}
@@ -49,6 +49,4 @@
       {% include "components/card_close.html" %}
     {% endfor %}
   {% endif %}
-
-  {% include "components/page_header_close.html" %}
 {% endblock %}

@@ -398,6 +398,25 @@ class TestPreferencesPage:
         for form in preference_forms(content):
             assert not form.find("button", class_="btn-primary")
 
+    def test_cards_not_in_page_header(self, client, membership):
+        """Cards and forms are rendered outside .wm-page-header and .wm-page-actions."""
+        client.force_login(membership.user)
+        url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
+        response = client.get(url)
+
+        content = response.content.decode()
+        soup = BeautifulSoup(content, "html.parser")
+        header = soup.find(class_="wm-page-header")
+        assert header is not None
+        # No .wm-card or form with name="kind" inside header
+        assert header.find(class_="wm-card") is None
+        assert header.find("form", {"name": "kind"}) is None
+        # Also check no form with kind input is inside .wm-page-actions
+        actions = soup.find(class_="wm-page-actions")
+        if actions:
+            assert actions.find(class_="wm-card") is None
+            assert actions.find("form", {"name": "kind"}) is None
+
     def test_every_button_has_accessible_name(self, client, membership):
         """Every preference button has non-empty text content (visible or visually-hidden)."""
         client.force_login(membership.user)
