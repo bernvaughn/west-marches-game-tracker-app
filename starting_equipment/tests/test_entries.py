@@ -355,3 +355,73 @@ def test_cross_club_404(login, club_admin, club, other_club):
     )
     assert c.get(url("class_entry_edit", club, foreign.pk, entry.pk)).status_code == 404
     assert c.post(url("class_entry_delete", club, foreign.pk, entry.pk)).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# select_related behaviour
+# ---------------------------------------------------------------------------
+
+
+class TestEntryListSelectRelated:
+    """Test that select_related is called correctly based on the view's tuple."""
+
+    def test_empty_select_related_emits_no_warning(self, login, club_admin, club, template):
+        """A view with empty select_related must not call select_related() with no args."""
+        import warnings
+
+        c = login(club_admin)
+        # level_coins_list is the only view left with an empty select_related tuple
+        with warnings.catch_warnings(record=True):
+            warnings.simplefilter("error")
+            r = c.get(url("level_coins_list", club, template.pk))
+        assert r.status_code == 200
+        # On Django 6.1 this would raise a RemovedInDjango2028Warning if
+        # select_related() were called with no arguments. On 5.2 the warning
+        # does not exist, so we also check the call signature below.
+
+    def test_empty_select_related_does_not_call_select_related(
+        self, login, club_admin, club, template, monkeypatch
+    ):
+        """select_related() must not be called when the tuple is empty."""
+        from django.db.models import QuerySet
+
+        calls = []
+        original = QuerySet.select_related
+
+        def wrapper(self, *args, **kwargs):
+            calls.append(args)
+            return original(self, *args, **kwargs)
+
+        monkeypatch.setattr(QuerySet, "select_related", wrapper)
+
+        c = login(club_admin)
+        # View with empty tuple: must not call select_related at all
+        c.get(url("level_coins_list", club, template.pk))
+        empty_calls = [a for a in calls if len(a) == 0]
+        assert not empty_calls, f"select_related() called with empty args: {empty_calls}"
+
+        # View with non-empty tuple: must be called with the expected args
+        calls.clear()
+        c.get(url("class_entry_list", club, template.pk))
+        found = any(a == ("class_option",) for a in calls)
+        assert found, f"select_related('class_option') not called, got {calls}"
+
+    def test_magic_option_list_uses_select_related_for_item(
+        self, login, club_admin, club, template, monkeypatch
+    ):
+        """MagicOptionListView must call select_related('item') to avoid N+1."""
+        from django.db.models import QuerySet
+
+        calls = []
+        original = QuerySet.select_related
+
+        def wrapper(self, *args, **kwargs):
+            calls.append(args)
+            return original(self, *args, **kwargs)
+
+        monkeypatch.setattr(QuerySet, "select_related", wrapper)
+
+        c = login(club_admin)
+        c.get(url("magic_option_list", club, template.pk))
+        found = any(a == ("item",) for a in calls)
+        assert found, f"select_related('item') not called, got {calls}"

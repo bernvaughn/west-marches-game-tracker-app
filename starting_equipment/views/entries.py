@@ -50,7 +50,9 @@ class _EntryListView(StartingEquipmentBaseView):
 
     def get(self, request, club_slug, template_pk):
         template = self.get_club_template_or_404(pk=template_pk)
-        entries = getattr(template, self.related_name).select_related(*self.select_related)
+        entries = getattr(template, self.related_name).all()
+        if self.select_related:
+            entries = entries.select_related(*self.select_related)
         ctx = self.get_template_context(template=template)
         ctx.update(
             {
@@ -329,6 +331,7 @@ class LevelCoinsDeleteView(_EntryDeleteView):
 
 class MagicOptionListView(_EntryListView):
     related_name = "magic_options"
+    select_related = ("item",)
     page_title = "Magic item options"
     entry_type = "magic-options"
     create_url_name = "magic_option_create"
