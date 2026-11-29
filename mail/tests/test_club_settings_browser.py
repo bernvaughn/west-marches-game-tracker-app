@@ -3,7 +3,7 @@
 htmx 2.0.4 does not swap 4xx responses by default. The opt-in handler in
 htmx_errors.js allows forms with data-swap-on-400 to swap 400 responses.
 This test verifies both the contact email card and the test email card
-show their error texts when the server returns 400.
+show their error texts when the server returns 400 via htmx.
 """
 
 import time
@@ -80,9 +80,6 @@ def _open_club_settings(pw, live_server, session_id, club):
     page.goto(live_server.url + reverse("accounts:club_settings", args=[club.slug]))
     page.wait_for_load_state("networkidle")
     _wait_for_htmx(page)
-    # Force htmx to process the page in case it missed elements
-    page.evaluate("htmx.process(document.body)")
-    page.wait_for_timeout(100)
     return browser, page, errors, console_messages
 
 
@@ -111,9 +108,14 @@ def _error_text(card, text):
     return card.locator(".text-danger", has_text=text)
 
 
+def _htmx_marker(page):
+    """Return a locator for the htmx swap marker (page should not navigate)."""
+    return page.locator("#main")
+
+
 @pytest.mark.browser
 def test_contact_email_invalid_shows_error(transactional_db, live_server, club, club_admin):
-    """Invalid contact email shows 'Enter a valid email address.' on 400."""
+    """Invalid contact email shows 'Enter a valid email address.' on 400 via htmx."""
     from playwright.sync_api import sync_playwright
 
     session_id = _session_id(club_admin)
@@ -122,20 +124,26 @@ def test_contact_email_invalid_shows_error(transactional_db, live_server, club, 
             pw, live_server, session_id, club
         )
         try:
-            # First submission: invalid email -> 400 -> error should appear
+            # Prove we are on the htmx page (not a full navigation)
+            initial_url = page.url
+            page.wait_for_timeout(100)
+
+            # First submission: invalid email that passes browser validation but fails Django
+            # Use "a@b" - passes type=email but fails Django's validate_email
             contact = _contact_card(page)
             contact.wait_for(state="visible")
-            contact.locator("#id_contact_email").fill("not-an-email")
-            # Use JavaScript form.submit() since htmx click interception isn't working
+            contact.locator("#id_contact_email").fill("a@b")
+
+            # Click the Save button (real htmx click)
             with page.expect_response(
                 lambda r: r.request.method == "POST" and "contact-email" in r.url
             ) as resp_info:
-                page.evaluate("""() => {
-                    const form = document.querySelector('form[hx-post*="contact-email"]');
-                    if (form) form.submit();
-                }""")
+                contact.locator("button[type=submit]").click()
             assert resp_info.value.status == 400
             print(f"First response: {resp_info.value.status}")
+
+            # Page URL should not change (htmx swap, not navigation)
+            assert page.url == initial_url
 
             # After htmx swap, re-locate the form
             contact = _contact_card(page)
@@ -152,12 +160,12 @@ def test_contact_email_invalid_shows_error(transactional_db, live_server, club, 
             with page.expect_response(
                 lambda r: r.request.method == "POST" and "contact-email" in r.url
             ) as resp_info2:
-                page.evaluate("""() => {
-                    const form = document.querySelector('form[hx-post*="contact-email"]');
-                    if (form) form.submit();
-                }""")
+                contact.locator("button[type=submit]").click()
             assert resp_info2.value.status == 200
             print(f"Second response: {resp_info2.value.status}")
+
+            # Page URL should not change
+            assert page.url == initial_url
 
             # After htmx swap, re-locate the card container
             card = _contact_card_container(page)
@@ -187,7 +195,7 @@ def test_contact_email_invalid_shows_error(transactional_db, live_server, club, 
 )
 @pytest.mark.browser
 def test_test_email_no_recipient_shows_error(transactional_db, live_server, club, club_admin):
-    """Test email with no recipient shows 'Select a recipient.' on 400."""
+    """Test email with no recipient shows 'Select a recipient.' on 400 via htmx."""
     from django.core.cache import caches
 
     caches["default"].clear()
@@ -200,6 +208,10 @@ def test_test_email_no_recipient_shows_error(transactional_db, live_server, club
             pw, live_server, session_id, club
         )
         try:
+            # Prove we are on the htmx page (not a full navigation)
+            initial_url = page.url
+            page.wait_for_timeout(100)
+
             test_card = _test_card(page)
             test_card.wait_for(state="visible")
             # Verify button is not disabled
@@ -212,11 +224,11 @@ def test_test_email_no_recipient_shows_error(transactional_db, live_server, club
             with page.expect_response(
                 lambda r: r.request.method == "POST" and "test-email" in r.url
             ) as resp_info:
-                page.evaluate("""() => {
-                    const form = document.querySelector('form[hx-post*="test-email"]');
-                    if (form) form.submit();
-                }""")
+                btn.click()
             assert resp_info.value.status == 400
+
+            # Page URL should not change (htmx swap, not navigation)
+            assert page.url == initial_url
 
             # After htmx swap, re-locate the card
             test_card = _test_card(page)
@@ -232,11 +244,11 @@ def test_test_email_no_recipient_shows_error(transactional_db, live_server, club
             with page.expect_response(
                 lambda r: r.request.method == "POST" and "test-email" in r.url
             ) as resp_info2:
-                page.evaluate("""() => {
-                    const form = document.querySelector('form[hx-post*="test-email"]');
-                    if (form) form.submit();
-                }""")
+                btn.click()
             assert resp_info2.value.status == 200
+
+            # Page URL should not change
+            assert page.url == initial_url
 
             # After htmx swap, re-locate the card
             test_card = _test_card(page)
@@ -255,7 +267,7 @@ def test_test_email_no_recipient_shows_error(transactional_db, live_server, club
 
 @pytest.mark.browser
 def test_club_settings_mobile_width(transactional_db, live_server, club, club_admin):
-    """Error messages appear at mobile width (390px)."""
+    """Error messages appear at mobile width (390px) via htmx."""
     from playwright.sync_api import sync_playwright
 
     session_id = _session_id(club_admin)
@@ -279,21 +291,24 @@ def test_club_settings_mobile_width(transactional_db, live_server, club, club_ad
         page.goto(live_server.url + reverse("accounts:club_settings", args=[club.slug]))
         page.wait_for_load_state("networkidle")
         _wait_for_htmx(page)
-        page.evaluate("htmx.process(document.body)")
-        page.wait_for_timeout(100)
 
         try:
+            # Prove we are on the htmx page (not a full navigation)
+            initial_url = page.url
+            page.wait_for_timeout(100)
+
             contact = _contact_card(page)
             contact.wait_for(state="visible")
-            contact.locator("#id_contact_email").fill("not-an-email")
+            # Use "a@b" - passes browser type=email but fails Django
+            contact.locator("#id_contact_email").fill("a@b")
             with page.expect_response(
                 lambda r: r.request.method == "POST" and "contact-email" in r.url
             ) as resp_info:
-                page.evaluate("""() => {
-                    const form = document.querySelector('form[hx-post*="contact-email"]');
-                    if (form) form.submit();
-                }""")
+                contact.locator("button[type=submit]").click()
             assert resp_info.value.status == 400
+
+            # Page URL should not change (htmx swap, not navigation)
+            assert page.url == initial_url
 
             # After htmx swap, re-locate the form
             contact = _contact_card(page)
