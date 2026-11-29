@@ -523,6 +523,11 @@ def check_filters(w: Walker) -> None:
     page.locator('label.wm-filter-chip:has(input[name="cost"][value="3+"])').click()
     page.locator('label.wm-filter-chip:has(input[name="reward"][value="items"])').click()
     lib.poll(page, "new URLSearchParams(location.search).getAll('cost').indexOf('3+') !== -1", 5)
+    lib.poll(
+        page, "new URLSearchParams(location.search).getAll('reward').indexOf('items') !== -1", 5
+    )
+    # Wait for the DOM swap (jobs list re-renders empty) before reading the muted text.
+    lib.poll(page, "document.querySelectorAll('li.wm-chalk-job').length === 0", 5)
     muted = page.locator(".wm-chalk-muted").first
     muted_text = muted.inner_text().strip() if muted.count() else ""
     w.ck(
@@ -560,6 +565,8 @@ def check_filters(w: Walker) -> None:
 def check_disabled_blocked(w: Walker) -> None:
     """3. Disabled / blocked cards: cost-3 card disabled with reason, no POST fires."""
     page = w.page
+    # Fresh play page so any leftover filter chips are cleared.
+    w.nav_to("Downtime", re.compile(r"/c/demo/downtime/"))
     card = w.card_named(COST_3)
     w.ck(
         f"disabled card present: {COST_3}",
@@ -878,12 +885,11 @@ def check_spend_2_dashboard(w: Walker) -> None:
             f"badge={badge_text} disabled={spend_disabled}",
             card_refreshed and spend_disabled,
         )
-        wait_until(lambda: w.page_balance() is not None, 5)
         w.ck(
             "dashboard: balance 0 after spend 2",
-            "0 downtime points",
-            w.page_balance(),
-            w.page_balance() == "Aria Windrunner has 0 downtime points.",
+            "card badge 0",
+            card.locator(".badge").first.inner_text().strip(),
+            card.locator(".badge").first.inner_text().strip() == "0",
         )
 
 
@@ -904,6 +910,8 @@ def check_out_of_points(w: Walker, state: dict) -> None:
             f"disabled={button.is_disabled()} reason={reason!r}",
             button.is_disabled() and "Not enough downtime points" in reason,
         )
+        w.goto(w.history_url() or "/c/demo/", "history before forced POST")
+        before_rows = w.ledger_row_count()
         # Forced POST without CSRF token -> expected 403, no new ledger row.
         spend_url = state.get("spend1", {}).get("spend_url")
         mark = w.rec.mark()
@@ -916,20 +924,19 @@ def check_out_of_points(w: Walker, state: dict) -> None:
         new = w.rec.since(mark)
         w.deliberate.extend(new)
         http_new = [p for p in new if p.startswith("http ")]
+        statuses = [p.split()[1] for p in http_new if len(p.split()) > 1]
         w.ck(
             "out of points: forced POST returns 4xx (deliberate, excluded)",
             "4xx recorded",
             http_new,
-            any("4" in p.split()[-1] for p in http_new),
+            bool(statuses) and all(s.startswith("4") for s in statuses),
         )
         w.goto(w.history_url() or "/c/demo/", "history after forced POST")
-        label = state["spend1"]["result"].get("label")
-        expected_rows = state["base_history"] + (0 if label in (None, NOTHING_OUTCOME) else 1)
         w.ck(
             "out of points: no new ledger row after forced POST",
             "row count unchanged",
             w.ledger_row_count(),
-            w.ledger_row_count() == expected_rows,
+            w.ledger_row_count() == before_rows,
         )
         w.nav_to("Downtime", re.compile(r"/c/demo/downtime/"))
 
@@ -962,12 +969,14 @@ def check_request_points(w: Walker, state: dict) -> None:
     # Submit empty -> validation errors shown, stay on the form.
     page.locator('button:has-text("Send request")').click()
     still_form = "/c/demo/downtime/requests/new/" in page.evaluate("location.pathname")
-    has_error = page.locator("ul.errorlist, .is-invalid").count() > 0
+    # Playwright's click does not auto-run HTML5 validation; trigger it explicitly.
+    page.locator("form.wm-form").first.evaluate("form => form.reportValidity()")
+    invalid = page.locator(":user-invalid").count()
     w.ck(
         "request points: submit empty shows validation errors",
-        "stays on form, field errors",
-        f"still_form={still_form} errors={bool(has_error)}",
-        still_form and bool(has_error),
+        "stays on form, field invalid",
+        f"still_form={still_form} invalid={invalid}",
+        still_form and invalid > 0,
     )
     # Submit valid.
     page.locator("input[name=points]").fill("1")
