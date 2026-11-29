@@ -224,6 +224,10 @@
   .wm-dashboard-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
+/* Notices empty state: show when list has no notice rows. */
+.wm-notices-empty { display: none; }
+.list-group-flush:not(:has(> li[id^="notice-"])) > .wm-notices-empty { display: list-item; }
+
 /* Session desk (GM/admin club home) */
 .wm-session-desk {
   margin-bottom: var(--wm-space-5);

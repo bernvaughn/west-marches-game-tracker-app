@@ -334,7 +334,8 @@ def test_dismiss_own_notice_htmx(club, login, player, character):
         reverse("player_items:dismiss_notice", args=[club.slug, notice.pk]),
         HTTP_HX_REQUEST="true",
     )
-    assert r.status_code == 204
+    assert r.status_code == 200
+    assert r.content == b""
     notice.refresh_from_db()
     assert notice.dismissed_at is not None
 

@@ -148,11 +148,9 @@ class NoticesDashboardProvider(BaseDashboardProvider):
         return {"notices": notices, "club": club}
 
     def should_show(self, request: HttpRequest, club, character, membership) -> bool:
-        return (
-            PlayerNotice.objects.for_club(club)
-            .filter(membership=membership, dismissed_at__isnull=True)
-            .exists()
-        )
+        # Always show so the empty state renders after the last notice is dismissed.
+        # CSS hides the empty state when notice rows exist.
+        return True
 
 
 class DowntimeDashboardProvider(BaseDashboardProvider):
