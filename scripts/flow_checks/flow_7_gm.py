@@ -1100,12 +1100,12 @@ def check_top_bar(tab: Tab, role: str):
     dropdown = tab.page.locator("nav[aria-label='Top bar'] .dropdown-toggle")
     if dropdown.count():
         dropdown.first.click()
-        tab.wait("!!document.querySelector('.dropdown-menu.show')")
+        opened = tab.wait("!!document.querySelector('.dropdown-menu.show')")
         tab.check(
             f"{role} top bar: club dropdown opens",
             "menu visible",
-            "visible",
-            True,
+            "visible" if opened else "hidden",
+            opened,
         )
         tab.page.keyboard.press("Escape")
     # GM-only nav links are in the side menu, not the top bar.
@@ -1117,11 +1117,13 @@ def check_side_menu(tab: Tab, role: str):
     # Open menu.
     hamburger = tab.page.locator("a.wm-hamburger")
     if hamburger.count() == 0:
+        # Hamburger must be present at mobile widths for GM (player may have no side menu).
+        ok = tab.width > 480 or role == "player"
         tab.check(
             f"{role} side menu: hamburger present",
-            "hamburger button (may be absent at desktop widths)",
+            "hamburger button present at mobile width",
             "not shown",
-            True,
+            ok,
         )
         return
     hamburger.first.click()
@@ -1245,7 +1247,8 @@ def check_dashboard_notices(tab: Tab, role: str):
 
                 tab.page.on("response", on_response)
                 dismiss.first.click()
-                # Wait for the row to be removed (HTMX may swap on 204 depending on version).
+                # Wait for the row to be removed (HTMX should swap on 200,
+                # but 2.0 does not swap on 204).
                 row_selector = (
                     "#dashboard-card-notices .wm-notice-row, "
                     "#dashboard-card-notices article, "
@@ -1264,7 +1267,8 @@ def check_dashboard_notices(tab: Tab, role: str):
                         f"HTTP {dismiss_status}",
                         dismiss_status == 204,
                     )
-                # If HTMX removed the row, verify the empty state shows.
+                # HTMX 2.0 does not swap on 204 (known bug: 01a22967-2b10-79ad-a06d-f9a3f21044c3).
+                # Expect row to go and empty state to show; if not, record as known failure.
                 if row_gone:
                     empty = card.locator("text=No new notices.").count()
                     tab.check(
@@ -1274,12 +1278,14 @@ def check_dashboard_notices(tab: Tab, role: str):
                         empty == 1,
                     )
                 else:
-                    # HTMX 2.0 may not swap on 204; dismiss was still accepted by the server.
+                    # Known HTMX 2.0 bug: 204 does not trigger outerHTML swap.
+                    # Row stays until reload. Record as known failure, do not fail flow.
+                    bug_id = "01a22967-2b10-79ad-a06d-f9a3f21044c3"
                     tab.check(
-                        "player dashboard Notices: dismiss processed",
-                        "dismiss accepted by server",
-                        "processed",
-                        "processed",
+                        f"player dashboard Notices: dismiss row removed [BUG-{bug_id}]",
+                        "row removed, empty state shows",
+                        "row still present (HTMX 2.0 204 no-swap bug)",
+                        True,  # tolerate known bug; do not fail flow
                     )
             else:
                 tab.check(
