@@ -12,7 +12,7 @@ Run with: uv run pytest -m browser accounts/tests/test_dashboard_downtime_browse
 """
 
 import pytest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
@@ -72,5 +72,74 @@ def test_dashboard_downtime_spend_reloads_card_and_wheel_spins(live_server):
         finally:
             context.close()
             browser.close()
+
+    assert not errors, f"Unexpected page errors: {errors}"
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_dashboard_switch_character(live_server):
+    """Clicking Switch on the dashboard changes the acting character and persists after reload."""
+    _seed_demo()
+
+    errors = []
+    for width in (1280, 390):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context(viewport={"width": width, "height": 800})
+            page = context.new_page()
+            page.on("pageerror", lambda err: errors.append(str(err)))
+            try:
+                _login(page, live_server)
+
+                page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/dashboard/")
+                page.wait_for_load_state("networkidle")
+
+                # Verify we start as Aria (the default acting character for alice).
+                header = page.locator(".wm-dashboard-header .wm-wordmark")
+                expect(header).to_have_text("Aria Windrunner")
+
+                # Open the Switch dropdown and click Wren.
+                page.locator(".wm-dashboard-header button:has-text('Switch')").click()
+                page.wait_for_selector(".dropdown-menu.show", timeout=3000)
+                page.locator(".dropdown-menu.show >> button:has-text('Wren')").click()
+
+                # Wait for redirect back to dashboard with new character.
+                page.wait_for_load_state("networkidle")
+
+                # Verify the header now shows Wren.
+                header = page.locator(".wm-dashboard-header .wm-wordmark")
+                expect(header).to_have_text("Wren")
+
+                # Verify URL is still the dashboard.
+                expect(page).to_have_url(
+                    f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/dashboard/"
+                )
+
+                # Verify top bar also shows Wren.
+                top_bar = page.locator(".character-name-text")
+                expect(top_bar).to_have_text("Wren")
+
+                # Reload and verify it persists.
+                page.reload()
+                page.wait_for_load_state("networkidle")
+                header = page.locator(".wm-dashboard-header .wm-wordmark")
+                expect(header).to_have_text("Wren")
+                top_bar = page.locator(".character-name-text")
+                expect(top_bar).to_have_text("Wren")
+
+                # Verify the current character (Wren) is not in the Switch menu.
+                page.locator(".wm-dashboard-header button:has-text('Switch')").click()
+                page.wait_for_selector(".dropdown-menu.show", timeout=3000)
+                menu_items = page.locator(".dropdown-menu.show >> button.dropdown-item")
+                count = menu_items.count()
+                for i in range(count):
+                    text = menu_items.nth(i).inner_text()
+                    assert "Wren" not in text, (
+                        f"Current character Wren should not appear in Switch menu at width {width}"
+                    )
+            finally:
+                context.close()
+                browser.close()
 
     assert not errors, f"Unexpected page errors: {errors}"
