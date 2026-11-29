@@ -466,6 +466,60 @@ def test_changed_session_sends_change_notice():
     assert any("Session changed: Test Session" in msg.subject for msg in change_messages)
 
 
+def test_change_notice_has_calendar_note():
+    """The changed email tells subscribers their calendar feed updates by itself."""
+    data = _make_club_and_members("8")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_reminder(member2_mem)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    send_reminders()
+
+    # member2 says no
+    PlayerRSVP.objects.create(
+        session=session,
+        member=member2_mem,
+        answer=PlayerRSVP.Answer.NO,
+        answered_by=data["member2_user"],
+    )
+
+    # Change start time (also update end time to maintain constraint)
+    from play_sessions.core import from_club_local
+
+    target_date = timezone.now().date() + timedelta(days=3)
+    naive_new = timezone.datetime(target_date.year, target_date.month, target_date.day, 20, 0, 0)
+    new_start = from_club_local(club, naive_new)
+
+    session.starts_at = new_start
+    session.ends_at = new_start + timedelta(hours=3)
+    session.save()
+
+    note = (
+        "If you subscribed to the club's calendar feed, your calendar app will update by itself "
+        "after some delay."
+    )
+
+    change_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CHANGE)
+    assert change_messages.count() == 2
+    for msg in change_messages:
+        payload = msg.payload
+        assert payload is not None
+        assert note in payload.text
+        assert note in payload.html
+        # The note comes after the details block and before the footer.
+        text = payload.text
+        assert text.index("Location:") < text.index(note) < text.index("---")
+        html = payload.html
+        assert html.index("Location:") < html.index(note) < html.index('class="footer"')
+
+
 def test_change_notice_dedupe_includes_new_start():
     """Change notice dedupe key includes new start; changing again sends for new time."""
     data = _make_club_and_members("9")
