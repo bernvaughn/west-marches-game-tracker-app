@@ -354,7 +354,7 @@ class Tab:
 
 
 def player_send_message(p: Tab, state: dict) -> None:
-    """Alice opens the dashboard, clicks Message Admins, sends a message."""
+    """Alice opens the dashboard, clicks Message admins, sends a message."""
     p.goto(f"{CLUB}/", "open club home as Alice")
     state["coins_before"] = p.sheet_coins_cp()
     p.check(
@@ -365,10 +365,10 @@ def player_send_message(p: Tab, state: dict) -> None:
     )
     p.goto(f"{CLUB}/")
 
-    p.need("a:has-text('Message Admins')", "dashboard 'Message Admins' card link")
+    p.need("a:has-text('Message admins')", "dashboard 'Message admins' card link")
     p.click_nav(
-        p.page.locator("a:has-text('Message Admins')").first,
-        "dashboard card link: Message Admins",
+        p.page.locator("a:has-text('Message admins')").first,
+        "dashboard card link: Message admins",
         re.compile(r"/c/demo/accounts/messages/new/$"),
     )
 
@@ -418,15 +418,15 @@ def player_before_answer(p: Tab, state: dict) -> None:
     p.goto(f"{CLUB}/")
     item = p.page.locator(".list-group-item", has_text=NEEDLE)
     p.check(
-        "My Messages card shows the new message as Open",
+        "My messages card shows the new message as Open",
         "one card row, Open badge, no admin preview",
         f"rows={item.count()} badge={p.badge_of(item)!r}",
         item.count() == 1 and p.badge_of(item) == "open" and "Admin" not in item.first.inner_text(),
     )
 
-    link = item.locator("a", has_text="View Response")
-    p.need(".list-group-item a:has-text('View Response')", "card 'View Response' link")
-    p.click_nav(link.first, "card link: View Response", DETAIL_PATH_RE)
+    link = item.locator("a", has_text="View response")
+    p.need(".list-group-item a:has-text('View response')", "card 'View response' link")
+    p.click_nav(link.first, "card link: View response", DETAIL_PATH_RE)
     state["pk"] = detail_pk(p.pathname())
     p.check("detail page URL carries the message pk", "a pk", state["pk"], state["pk"] is not None)
     text = p.main_text()
@@ -546,8 +546,8 @@ def player_sees_answer(p: Tab, state: dict) -> None:
         item.count() == 1 and p.badge_of(item) == "handled" and preview in item.first.inner_text(),
     )
 
-    link = item.locator("a", has_text="View Response")
-    p.click_nav(link.first, "card link: View Response (after the answer)", DETAIL_PATH_RE)
+    link = item.locator("a", has_text="View response")
+    p.click_nav(link.first, "card link: View response (after the answer)", DETAIL_PATH_RE)
     text = p.main_text()
     cp = coins_to_cp(text.split("Items & Coins Granted")[-1])
     p.check(
@@ -632,7 +632,7 @@ def layout_390(p: Tab, a: Tab, state: dict) -> None:
     pk = state["pk"]
     p.no_hscroll("message form: no horizontal scroll", FORM)
     p.no_hscroll("message detail (player): no horizontal scroll", f"{INBOX}{pk}/")
-    p.no_hscroll("dashboard My Messages card: no horizontal scroll", f"{CLUB}/")
+    p.no_hscroll("dashboard My messages card: no horizontal scroll", f"{CLUB}/")
     a.no_hscroll("inbox: no horizontal scroll", INBOX)
     a.no_hscroll("message detail (admin): no horizontal scroll", f"{INBOX}{pk}/")
 

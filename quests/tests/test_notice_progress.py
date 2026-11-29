@@ -126,7 +126,7 @@ def test_index_adds_no_per_quest_query(login, player, club):
 
 @pytest.mark.django_db
 def test_print_pack_hides_progress(login, club, player, item):
-    """Print Session Pack renders ready quests without a progress block."""
+    """Print session pack renders ready quests without a progress block."""
     owner = Membership.objects.get(user=player, club=club)
     character = Character.objects.create(club=club, owner=owner, name="Aria")
     quest = _make_quest(club, "Ready quest", item, 2)

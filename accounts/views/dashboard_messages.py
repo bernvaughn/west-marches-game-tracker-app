@@ -1,4 +1,4 @@
-"""My Messages dashboard views."""
+"""My messages dashboard views."""
 
 from django.http import Http404
 from django.shortcuts import redirect, render

@@ -81,13 +81,13 @@ def test_dashboard_shows_quests_card(club, player, character, quest, item, give,
 
 @pytest.mark.django_db
 def test_dashboard_shows_quests_card_empty_fallback(club, player, character, login):
-    """Dashboard shows Quest Board fallback when no quests are ready."""
+    """Dashboard shows Quest board fallback when no quests are ready."""
     c = login(player)
     resp = c.get(f"/c/{club.slug}/accounts/dashboard/")
     assert resp.status_code == 200
     body = resp.content.decode()
     assert 'id="dashboard-card-quests"' in body
-    assert "Quest Board" in body
+    assert "Quest board" in body
 
 
 @pytest.mark.django_db
@@ -100,7 +100,7 @@ def test_dashboard_shows_quick_actions_card_with_junk(club, player, character, i
     assert resp.status_code == 200
     body = resp.content.decode()
     assert 'id="dashboard-card-quick_actions"' in body
-    assert "Sell Junk" in body
+    assert "Sell junk" in body
 
 
 @pytest.mark.django_db

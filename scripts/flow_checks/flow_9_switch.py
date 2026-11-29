@@ -508,7 +508,7 @@ def section_dashboard_switch_button(w: Walker) -> None:
 
 
 def section_character_controls(w: Walker) -> None:
-    """Controls that depend on the acting character: Print Session Pack modal,
+    """Controls that depend on the acting character: Print session pack modal,
     quick actions, consumables, quests. Open each safe control, then close it,
     without changing state."""
     page = w.page
@@ -531,10 +531,10 @@ def section_character_controls(w: Walker) -> None:
             page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").last.click()
             wait_until(lambda: page.locator("#app-modal.show").count() == 0)
 
-    # Print Session Pack: title and form action carry the new character's pk.
-    pack_link = page.locator('a[data-app-modal]:has-text("Print Session Pack")').first
+    # Print session pack: title and form action carry the new character's pk.
+    pack_link = page.locator('a[data-app-modal]:has-text("Print session pack")').first
     w.ck(
-        "Print Session Pack link present",
+        "Print session pack link present",
         "1",
         pack_link.count(),
         pack_link.count() == 1,
@@ -542,16 +542,16 @@ def section_character_controls(w: Walker) -> None:
     if pack_link.count():
         action = pack_link.get_attribute("hx-get")
         w.ck(
-            "Print Session Pack URL carries Wren's pk",
+            "Print session pack URL carries Wren's pk",
             f"…/characters/{wren_pk}/print-session-pack-modal/",
             action,
             action is not None
             and action.endswith(f"/characters/{wren_pk}/print-session-pack-modal/"),
         )
-        open_and_close("Print Session Pack modal opens and closes", lambda: pack_link.click())
+        open_and_close("Print session pack modal opens and closes", lambda: pack_link.click())
 
-    # Quick actions: Sell Junk and Buy Potions (when available).
-    for label in ("Sell Junk", "Buy Potions"):
+    # Quick actions: Sell junk and Buy potions (when available).
+    for label in ("Sell junk", "Buy potions"):
         btn = page.locator(f'button:has-text("{label}")').first
         if btn.count():
             open_and_close(

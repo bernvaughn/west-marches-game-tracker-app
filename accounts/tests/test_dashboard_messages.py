@@ -1,4 +1,4 @@
-"""Tests for My Messages dashboard provider and message detail view."""
+"""Tests for My messages dashboard provider and message detail view."""
 
 import re
 
@@ -41,12 +41,12 @@ def player_with_messages(club, player, character, login):
 def test_dashboard_my_messages_shows_when_has_messages(
     club, player, character, player_with_messages, login
 ):
-    """Dashboard shows My Messages section when player has sent messages."""
+    """Dashboard shows My messages section when player has sent messages."""
     c = login(player)
     resp = c.get(_url_dashboard(club))
     assert resp.status_code == 200
     content = resp.content.decode()
-    assert "My Messages" in content
+    assert "My messages" in content
     # Should show both messages
     assert "Hello admins, I need help!" in content
     assert "Another message" in content
@@ -54,12 +54,12 @@ def test_dashboard_my_messages_shows_when_has_messages(
 
 @pytest.mark.story("S9")
 def test_dashboard_my_messages_hidden_when_no_messages(club, player, character, login):
-    """Dashboard hides My Messages section when player has no sent messages."""
+    """Dashboard hides My messages section when player has no sent messages."""
     c = login(player)
     resp = c.get(_url_dashboard(club))
     assert resp.status_code == 200
     content = resp.content.decode()
-    assert "My Messages" not in content
+    assert "My messages" not in content
 
 
 @pytest.mark.story("S9")
@@ -100,7 +100,7 @@ def test_dashboard_my_messages_status_badge_classes(
 def test_dashboard_my_messages_view_response_link(
     club, player, character, player_with_messages, login
 ):
-    """Each row has a 'View Response' link to message_detail."""
+    """Each row has a 'View response' link to message_detail."""
     c = login(player)
     resp = c.get(_url_dashboard(club))
     content = resp.content.decode()
@@ -108,7 +108,7 @@ def test_dashboard_my_messages_view_response_link(
     for msg in player_with_messages:
         url = _url_message_detail(club, msg.pk)
         assert url in content
-        assert "View Response" in content
+        assert "View response" in content
 
 
 @pytest.mark.story("S9")
@@ -275,7 +275,7 @@ def test_messages_card_no_badge_when_only_other_player_has_open_messages(
     resp = c.get(_url_dashboard(club))
     assert resp.status_code == 200
     content = resp.content.decode()
-    assert "Message Admins" in content
+    assert "Message admins" in content
     # No admin-queue badge on the player dashboard
     assert "text-bg-danger" not in content
 

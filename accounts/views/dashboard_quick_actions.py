@@ -1,4 +1,4 @@
-"""Quick action views for dashboard: Sell Junk and Buy Potions modals."""
+"""Quick action views for dashboard: Sell junk and Buy potions modals."""
 
 from django.contrib import messages
 from django.http import Http404

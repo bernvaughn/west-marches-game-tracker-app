@@ -110,7 +110,7 @@ def test_modal_endpoint_returns_form(login, club, player, funded):
     r = login(player).get(modal_url(club, funded))
     assert r.status_code == 200
     body = r.content.decode()
-    assert "Print Session Pack" in body
+    assert "Print session pack" in body
     assert "Character Sheet" in body
     assert "Item Cards" in body
     assert "Ready Quests" in body

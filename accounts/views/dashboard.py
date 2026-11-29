@@ -208,7 +208,7 @@ def character_preview(request, club_slug, pk):
 
 @club_member_required
 def print_session_pack_modal(request, club_slug, pk):
-    """HTMX partial endpoint for the Print Session Pack options modal."""
+    """HTMX partial endpoint for the Print session pack options modal."""
     character = club_get_object_or_404(request, Character, pk=pk)
 
     # Verify ownership

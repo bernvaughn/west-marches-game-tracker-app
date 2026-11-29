@@ -849,13 +849,13 @@ def check_slips(w: Walker) -> None:
 
 
 def check_dashboard_modal(w: Walker) -> None:
-    """Dashboard modal: Print Session Pack opens modal, 4 switches, Cancel, close X, Print."""
+    """Dashboard modal: Print session pack opens modal, 4 switches, Cancel, close X, Print."""
     w.goto("/c/demo/accounts/dashboard/", "dashboard: open")
 
-    # Click Print Session Pack link to open modal
-    pack_link = w.page.locator('a:has-text("Print Session Pack")').first
+    # Click Print session pack link to open modal
+    pack_link = w.page.locator('a:has-text("Print session pack")').first
     w.ck(
-        "dashboard: Print Session Pack link exists",
+        "dashboard: Print session pack link exists",
         "present",
         "present" if pack_link.count() else "missing",
         pack_link.count() == 1,

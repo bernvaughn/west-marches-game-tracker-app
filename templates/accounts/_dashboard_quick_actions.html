@@ -1,4 +1,4 @@
-{% comment %}Quick Actions dashboard section{% endcomment %}
+{% comment %}Quick actions dashboard section{% endcomment %}
 {% load accounts_tags %}
 <div
   id="dashboard-card-quick_actions"
@@ -8,7 +8,7 @@
   <div class="card-header d-flex align-items-center justify-content-between py-2">
     <h3 class="h6 mb-0 d-flex align-items-center gap-2">
       {% include "components/icon.html" with name="lightning" %}
-      Quick Actions
+      Quick actions
     </h3>
   </div>
   <div class="card-body p-0">
@@ -24,7 +24,7 @@
           aria-label="Sell all junk items"
         >
           {% include "components/icon.html" with name="bag-dash" class="text-primary" %}
-          <span>Sell Junk</span>
+          <span>Sell junk</span>
           {% if provider_context.junk_count %}<span class="badge text-bg-primary ms-auto">{{ provider_context.junk_count }}</span>{% endif %}
         </button>
       </li>
@@ -40,7 +40,7 @@
           aria-label="Buy healing potions"
         >
           {% include "components/icon.html" with name="droplet" class="text-success" %}
-          <span>Buy Potions</span>
+          <span>Buy potions</span>
         </button>
       </li>
       {% endif %}

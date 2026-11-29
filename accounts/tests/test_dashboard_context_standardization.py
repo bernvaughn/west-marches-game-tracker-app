@@ -61,16 +61,16 @@ def live_downtime_action(club, player, character):
 def test_page_render_shows_sell_junk_button_when_junk_exists(
     club, player_with_junk, character, login
 ):
-    """Page render with a junk mark shows the 'Sell Junk' button.
+    """Page render with a junk mark shows the 'Sell junk' button.
 
-    Symptom A: Previously, the Quick Actions card showed "No quick actions available."
+    Symptom A: Previously, the Quick actions card showed "No quick actions available."
     because the template read flat keys (`has_junk`) instead of `provider_context.has_junk`.
     """
     c = login(player_with_junk)
     resp = c.get(f"/c/{club.slug}/accounts/dashboard/")
     assert resp.status_code == 200
     content = resp.content.decode()
-    assert "Sell Junk" in content, "Sell Junk button should be visible when character has junk"
+    assert "Sell junk" in content, "Sell junk button should be visible when character has junk"
 
 
 @pytest.mark.django_db

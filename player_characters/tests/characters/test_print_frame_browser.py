@@ -1,4 +1,4 @@
-"""Browser test: Print Session Pack prints from a hidden iframe.
+"""Browser test: Print session pack prints from a hidden iframe.
 
 The dashboard modal form has data-print-frame. On submit, print_frame.js
 POSTs the form, loads the pack HTML into a hidden srcdoc iframe, and calls
@@ -84,7 +84,7 @@ def _open_dashboard(pw, live_server, session_id, club):
 
 
 def _open_modal(page):
-    page.locator("[data-app-modal]", has_text="Print Session Pack").click()
+    page.locator("[data-app-modal]", has_text="Print session pack").click()
     page.wait_for_selector(MODAL_FORM, state="visible")
 
 
