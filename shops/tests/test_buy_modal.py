@@ -135,7 +135,12 @@ def test_buy_modal_shows_vs_base_at_par(
 ):
     # value_cp == 100 and sell_percent == 100 -> unit price equals base value
     body = login(player).get(url(club, shop, stock), **HX).content.decode()
-    assert "vs base: 0 gp" in body
+    assert "Vs base</dt><dd>0 gp</dd>" in body
+    # No stray template comment text
+    assert "{#" not in body
+    assert "#}" not in body
+    # "vs base" label appears exactly once (in the <dt>)
+    assert body.lower().count("vs base") == 1
 
 
 @pytest.mark.story("U33")
@@ -148,7 +153,10 @@ def test_buy_modal_stock_sell_percent_override(
     assert "Shop sell %" in body
     assert "50%" in body
     # unit price 50 cp vs base 100 cp -> -0.5 gp
-    assert "vs base: -0.5 gp" in body
+    assert "Vs base</dt><dd>-0.5 gp</dd>" in body
+    assert "{#" not in body
+    assert "#}" not in body
+    assert body.lower().count("vs base") == 1
 
 
 @pytest.mark.story("U33")
@@ -163,7 +171,10 @@ def test_buy_modal_uses_shop_default_when_stock_percent_none(
     assert "Shop sell %" in body
     assert "60%" in body
     # unit price 60 cp vs base 100 cp -> -0.4 gp
-    assert "vs base: -0.4 gp" in body
+    assert "Vs base</dt><dd>-0.4 gp</dd>" in body
+    assert "{#" not in body
+    assert "#}" not in body
+    assert body.lower().count("vs base") == 1
 
 
 @pytest.mark.story("U33")
@@ -173,7 +184,10 @@ def test_buy_modal_unlimited_stock(
     body = login(player).get(url(club, shop, unlimited_stock), **HX).content.decode()
     assert "Base value" in body
     assert "Shop sell %" in body
-    assert "vs base: 0 gp" in body
+    assert "Vs base</dt><dd>0 gp</dd>" in body
+    assert "{#" not in body
+    assert "#}" not in body
+    assert body.lower().count("vs base") == 1
 
 
 @pytest.mark.story("U33")
@@ -183,7 +197,10 @@ def test_buy_modal_zero_value_item(club, shop, always_open, rich_character, play
     body = login(player).get(url(club, shop, free_stock), **HX).content.decode()
     assert "Base value" in body
     assert "0 cp" in body  # format_coins(0)
-    assert "vs base: 0 gp" in body
+    assert "Vs base</dt><dd>0 gp</dd>" in body
+    assert "{#" not in body
+    assert "#}" not in body
+    assert body.lower().count("vs base") == 1
 
 
 @pytest.mark.story("U33")
@@ -192,10 +209,14 @@ def test_buy_modal_htmx_quantity_keeps_price_comparison(
 ):
     base = login(player).get(url(club, shop, stock), **HX).content.decode()
     altered = login(player).get(url(club, shop, stock) + "?quantity=2", **HX).content.decode()
-    assert "vs base: 0 gp" in base
-    assert "vs base: 0 gp" in altered
+    assert "Vs base</dt><dd>0 gp</dd>" in base
+    assert "Vs base</dt><dd>0 gp</dd>" in altered
     assert "Base value" in altered
     assert "Shop sell %" in altered
+    assert "{#" not in base and "{#" not in altered
+    assert "#}" not in base and "#}" not in altered
+    assert base.lower().count("vs base") == 1
+    assert altered.lower().count("vs base") == 1
 
 
 @pytest.mark.story("U33")
