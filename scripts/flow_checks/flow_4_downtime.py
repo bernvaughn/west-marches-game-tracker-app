@@ -17,6 +17,13 @@ fixed outcome.
 Bug budget: up to 2. Real bugs are filed as CodeHerder bug tasks under the
 epic "Flow check: click every control"; the fix story must add a browser test.
 
+Expected remaining problem: bug 01a224ba-d03b-7114-a859-db45afbeb145
+(Tooltip throws TypeError "Cannot convert undefined or null to object" in
+Bootstrap Tooltip._isWithActiveTrigger after a dashboard downtime spend at
+390 px width). The script leaves that page error reported; Escape itself now
+closes the modal with natural focus (bug 01a224a8 was a probe artifact and
+is cancelled).
+
 Run: ``python scripts/flow_checks/flow_4_downtime.py`` (exit 0 clean, 1 on problems).
 """
 
@@ -276,7 +283,7 @@ class Walker:
         return el.inner_text().strip() if el.count() else None
 
     def close_any_modal(self) -> None:
-        """Close the shared modal if it is open, using the close button (Escape is unreliable)."""
+        """Close the shared modal if it is open, using the close button."""
         if self.page.locator("#app-modal.show").count():
             self.page.locator("#app-modal .btn-close").first.click()
             wait_until(lambda: self.page.locator("#app-modal.show").count() == 0, 5)
@@ -825,8 +832,9 @@ def check_spend_2_dashboard(w: Walker) -> None:
             page.locator("#app-modal [data-bs-dismiss=modal]").count() >= 1
             and page.locator("#app-modal form button[type=submit]").count() == 1,
         )
-        # Escape attempt (recorded honestly; the close button is used to keep the flow going).
-        page.locator("#app-modal .modal-content").focus()
+        # Escape attempt (recorded honestly; the close button keeps the flow going).
+        # Bootstrap moves focus into the modal on .show(); wait for it, then Escape closes it.
+        time.sleep(0.5)
         page.keyboard.press("Escape")
         escape_closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 2)
         w.ck(
