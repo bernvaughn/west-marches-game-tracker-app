@@ -1206,10 +1206,10 @@ Rules for every story in this round:
 
 These stories need play sessions (P1-P4, round 19).
 
-**E5 Session reminder.** As a player, I want an email a few days before a play session, with the date, time, and place, so I do not forget. *(play_sessions, core)* *(Changed by E12, round 25.)* *(Changed by P23, round 28: the reminder no longer names the game master.)*
+**E5 Session reminder.** As a player, I want an email a few days before a play session, with the date, time, and place, so I do not forget. *(play_sessions, core)* *(Changed by E12, round 25.)* *(Changed by P23, round 28: the reminder no longer names the game master.)* *(Changed by P24, round 28: the changed email ends with a note that a subscribed calendar feed (P3) updates by itself after some delay.)*
 - A club admin chooses when reminders go, from a short list: for example 7 days and 2 days before. The default is one reminder, 3 days before.
 - The email says the session's title, date, and time in the club's time zone (P11), and the location. It goes to every member who has a character that has not said "no" to the session.
-- A cancelled session sends a short "cancelled" email to people who were sent a reminder or said "yes". A changed date or time sends one "changed" email.
+- A cancelled session sends a short "cancelled" email to people who were sent a reminder or said "yes". A changed date or time sends one "changed" email. The changed email ends with a short note that a subscribed calendar feed (P3) updates by itself after some delay, with no link.
 - Reminders go out once, even if the job runs twice. A session that is already past never sends one.
 - The server runs the job on a schedule. A site admin can see when it last ran.
 
