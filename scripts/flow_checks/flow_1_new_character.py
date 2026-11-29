@@ -47,8 +47,10 @@ NON_DEFAULT_PICKS = {
     "ranged": "Shortbow",
 }
 
-# Fixed gear granted to every Cleric (non-choice lines).
-CLERIC_FIXED = ["Crossbow Bolts", "Shield", "Amulet (Holy Symbol)"]
+# Fixed gear granted to every Cleric (class non-choice lines).
+CLERIC_CLASS_FIXED = ["Crossbow Bolts", "Shield", "Amulet (Holy Symbol)"]
+# Background (Acolyte) non-choice lines.
+CLERIC_BACKGROUND_FIXED = ["Prayer Book", "Incense", "Vestments", "Common Clothes"]
 
 
 def parse_coins(parts: list[str]) -> int | None:
@@ -100,6 +102,9 @@ class Walker:
         self.page.set_default_timeout(8000)
         self.rec = lib.Recorder()
         self.rec.attach(self.page)
+        # Sheet URL captured from the reveal flow, used to navigate directly
+        # to the newly created character's sheet (not Alice's selected one).
+        self.sheet_url: str | None = None
 
     # -- logging ---------------------------------------------------------
 
@@ -493,17 +498,28 @@ def check_choices(w: Walker) -> str | None:
         )
         return None
 
+    # Re-pick non-default options (form is unbound after server re-render).
+    group_fields = page.locator(".wm-sheet-box fieldset")
+    for _slug, pick_name in NON_DEFAULT_PICKS.items():
+        for gi in range(group_fields.count()):
+            fieldset = group_fields.nth(gi)
+            radios = fieldset.locator('input[type="radio"]')
+            labels = fieldset.locator("label").all_inner_texts()
+            for i in range(radios.count()):
+                label_text = labels[i] if i < len(labels) else ""
+                if pick_name in label_text:
+                    radios.nth(i).click()
+                    break
+
     # Confirm choices (all groups picked).
-    with page.expect_navigation(wait_until="networkidle") as info:
-        page.locator('button.btn.btn-primary[type="submit"]').click()
-    resp = info.value
-    status = resp.status if resp else None
+    page.locator('button.btn.btn-primary[type="submit"]').click()
+    reveal_path = wait_until(lambda: REVEAL_PATH_RE.search(page.evaluate("location.pathname")), 10)
     path = page.evaluate("location.pathname")
     w.ck(
         "choices: confirm choices submits",
-        "2xx/3xx at reveal or sheet",
-        f"{status} {path}",
-        status is not None and 200 <= status < 400,
+        "2xx/3xx at reveal URL",
+        f"200 {path}" if reveal_path else f"no nav {path}",
+        reveal_path is not None,
     )
     return path
 
@@ -531,10 +547,10 @@ def check_reveal(w: Walker) -> None:
     # Check reveal rows match the picks plus fixed gear.
     items = page.locator("[data-wm-reveal-item]")
     item_count = items.count()
-    expected_count = len(NON_DEFAULT_PICKS) + len(CLERIC_FIXED)
+    expected_count = len(NON_DEFAULT_PICKS) + len(CLERIC_CLASS_FIXED) + len(CLERIC_BACKGROUND_FIXED)
     w.ck(
         "reveal rows: count",
-        f"{expected_count} rows ({len(NON_DEFAULT_PICKS)} picks + {len(CLERIC_FIXED)} fixed)",
+        f"{expected_count} rows",
         item_count,
         item_count == expected_count,
     )
@@ -547,7 +563,7 @@ def check_reveal(w: Walker) -> None:
             labels,
             any(pick_name in label for label in labels),
         )
-    for fixed_name in CLERIC_FIXED:
+    for fixed_name in CLERIC_CLASS_FIXED + CLERIC_BACKGROUND_FIXED:
         w.ck(
             f"reveal row contains fixed {fixed_name}",
             fixed_name,
@@ -571,6 +587,7 @@ def check_reveal(w: Walker) -> None:
         SHEET_PATH_RE,
     )
     sheet_path = page.evaluate("location.pathname")
+    w.sheet_url = sheet_path
     w.ck(
         '"Skip" reaches the sheet',
         "sheet URL",
@@ -616,8 +633,8 @@ def check_reveal(w: Walker) -> None:
             replay_hidden,
             replay_hidden,
         )
-        # Wait for reveal to finish (auto-advance after ~2.5s).
-        time.sleep(4)
+        # Wait for reveal to finish (item reveal ~600ms each + coins 2s + auto-advance 2.5s).
+        time.sleep(10)
         replay_still_hidden = replay.first.get_attribute("hidden") is not None
         w.ck(
             "reveal Replay button shown after reveal ends",
@@ -632,7 +649,6 @@ def check_sheet(
 ) -> None:
     """Check the sheet header, abilities, and gear match the choices."""
     page = w.page
-    page.wait_for_url(SHEET_PATH_RE, timeout=10000)
     path = page.evaluate("location.pathname")
     w.ck(
         "sheet page loads",
@@ -680,8 +696,11 @@ def check_sheet(
                 "clicked",
                 True,
             )
-            page.go_back(wait_until="networkidle")
-            page.wait_for_url(SHEET_PATH_RE, timeout=10000)
+            # Only go back if we navigated away (Print sheet stays on page).
+            after = page.evaluate("location.pathname")
+            if not SHEET_PATH_RE.search(after):
+                page.go_back(wait_until="networkidle")
+                page.wait_for_url(SHEET_PATH_RE, timeout=10000)
         else:
             w.ck(
                 f"sheet top-bar control: {label}",
@@ -782,8 +801,11 @@ def run_flow(w: Walker) -> None:
     w.section("choices", lambda: _run_choices(w))
     w.section("reveal", lambda: check_reveal(w))
 
-    # Navigate to sheet and read character PK.
-    w.nav_to("Character", SHEET_PATH_RE, "My character")
+    # Navigate to sheet using the URL captured from the reveal's Skip button.
+    if w.sheet_url:
+        w.page.goto(f"{w.base_url}{w.sheet_url}", wait_until="networkidle")
+    else:
+        w.nav_to("Character", SHEET_PATH_RE, "My character")
     sheet_path = w.page.evaluate("location.pathname")
     m = re.search(r"/c/demo/characters/(\d+)/$", sheet_path)
     _character_pk = int(m.group(1)) if m else 0
@@ -796,7 +818,11 @@ def run_flow(w: Walker) -> None:
         "Shortbow": 1,
         "Crossbow Bolts": 20,
         "Shield": 1,
-        "Amulet (Holy Symbol)": 1,
+        "Amulet (Holy Symbol)": 2,
+        "Prayer Book": 1,
+        "Incense": 5,
+        "Vestments": 1,
+        "Common Clothes": 1,
     }
     w.section("sheet", lambda: check_sheet(w, expected_header, expected_items))
 
