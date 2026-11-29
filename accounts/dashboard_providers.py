@@ -109,7 +109,7 @@ class HeaderDashboardProvider(BaseDashboardProvider):
 
 
 class QuickActionsProvider(BaseDashboardProvider):
-    """Provides 'Quick Actions' section: Sell Junk and Buy Potions buttons with HTMX modals."""
+    """Provides 'Quick actions' section: Sell junk and Buy potions buttons with HTMX modals."""
 
     key = "quick_actions"
     order = 1
@@ -313,7 +313,7 @@ class QuestsDashboardProvider(BaseDashboardProvider):
         if not quest_items:
             quest_items.append(
                 {
-                    "label": "Quest Board",
+                    "label": "Quest board",
                     "url": reverse("quests:index", args=[club.slug]),
                     "icon": "journal-text",
                     "subtext": "Browse available quests",
@@ -336,7 +336,7 @@ class MessagesDashboardProvider(BaseDashboardProvider):
     def get_context(self, request: HttpRequest, club, character, membership) -> dict:
         message_items = [
             {
-                "label": "Message Admins",
+                "label": "Message admins",
                 "url": reverse("accounts:message_new", args=[club.slug]),
                 "icon": "pencil",
                 "subtext": "Send a message to club admins",
@@ -349,7 +349,7 @@ class MessagesDashboardProvider(BaseDashboardProvider):
 
 
 class MapDashboardProvider(BaseDashboardProvider):
-    """Map section with Request Map Credit shortcut for uncredited visits."""
+    """Map section with Request map credit shortcut for uncredited visits."""
 
     key = "map"
     order = 5

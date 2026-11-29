@@ -11,6 +11,7 @@ from accounts.models import Membership
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimeEntry
 from player_characters.models import Character
+from player_items.models import PlayerNotice
 
 
 @pytest.fixture
@@ -179,3 +180,83 @@ def test_dashboard_spend_confirm_primary_button(club, player, character, action,
     assert "Take the job" in body
     assert "btn btn-primary" in body
     assert "wm-chalk-button" not in body
+
+
+# ---------------------------------------------------------------------------
+# Page title
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_dashboard_title_is_dashboard_minus_club(club, player, character, login):
+    """Tab title reads "Dashboard - <club name>"."""
+    c = login(player)
+    resp = _dashboard(c, club.slug)
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    assert f"<title>Dashboard - {club.name}</title>" in html
+
+
+# ---------------------------------------------------------------------------
+# Notices layout
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_dashboard_notice_stacks_badge_above_text(club, player, character, login):
+    """Notice card stacks the badge above the text with the dismiss button top right."""
+    membership = Membership.objects.get(user=player, club=club)
+    notice = PlayerNotice.objects.create(
+        club=club,
+        membership=membership,
+        character=character,
+        kind="item_promoted",
+        text="Your Iron Sword was promoted to uncommon.",
+    )
+    c = login(player)
+    resp = _dashboard(c, club.slug)
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    li_id = f'id="notice-{notice.pk}"'
+    assert li_id in html
+    li_start = html.index(li_id)
+    li_end = html.index("</li>", li_start)
+    li = html[li_start:li_end]
+    # Badge sits above the text within the <li>.
+    badge_index = li.index("text-bg-info")
+    text_index = li.index("Your Iron Sword was promoted")
+    assert badge_index < text_index, "badge should appear before the notice text"
+    # Dismiss button is at the top right, outside the stacked text flow.
+    assert "position-absolute" in li
+    assert "top-0" in li and "end-0" in li
+    # The <li> is no longer a single justify-between flex row.
+    assert "justify-content-between" not in li
+    assert "d-flex align-items-center" not in li
+
+
+# ---------------------------------------------------------------------------
+# Sentence-case guard
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_dashboard_uses_sentence_case_only(club, player, character, login):
+    """No Title Case dashboard labels remain in the rendered dashboard."""
+    c = login(player)
+    resp = _dashboard(c, club.slug)
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    forbidden = [
+        "Sell Junk",
+        "Buy Potions",
+        "Message Admins",
+        "View Response",
+        "Request Map Credit",
+        "Print Session Pack",
+        "Quest Board",
+        "My Messages",
+        "Your Stall",
+        "Quick Actions",
+    ]
+    for label in forbidden:
+        assert label not in html, f"Title Case label '{label}' still present on dashboard"

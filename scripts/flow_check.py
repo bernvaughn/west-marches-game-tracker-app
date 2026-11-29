@@ -294,8 +294,8 @@ def test_flow_9_switch_character(page, base_url):
         else:
             log_control(flow, page_url, name, "find", "shortcut exists", "not found", "fail")
 
-    # Test the Print Session Pack button (modal trigger)
-    print_btn = page.locator("a[data-app-modal]:has-text('Print Session Pack')").first
+    # Test the Print session pack button (modal trigger)
+    print_btn = page.locator("a[data-app-modal]:has-text('Print session pack')").first
     if print_btn.count() > 0:
         print_btn.click()
         wait_for_network_idle(page)
@@ -306,7 +306,7 @@ def test_flow_9_switch_character(page, base_url):
             log_control(
                 flow,
                 page.url,
-                "Print Session Pack button",
+                "Print session pack button",
                 "click",
                 "open modal",
                 "modal opened",
@@ -319,7 +319,7 @@ def test_flow_9_switch_character(page, base_url):
             log_control(
                 flow,
                 page.url,
-                "Print Session Pack button",
+                "Print session pack button",
                 "click",
                 "open modal",
                 "modal did not open",
@@ -329,7 +329,7 @@ def test_flow_9_switch_character(page, base_url):
         log_control(
             flow,
             page.url,
-            "Print Session Pack button",
+            "Print session pack button",
             "find",
             "button exists",
             "not found",
@@ -459,7 +459,7 @@ def test_flow_2_shop(page, base_url):
     # Close any modal before next test
     close_modals(page)
 
-    # Click Sell Junk - has data-app-modal and text 'Sell junk'
+    # Click Sell junk - has data-app-modal and text 'Sell junk'
     sell_junk_btn = page.locator("a[data-app-modal]:has-text('Sell junk')").first
     if sell_junk_btn.count() > 0:
         sell_junk_btn.click()
@@ -470,7 +470,7 @@ def test_flow_2_shop(page, base_url):
             log_control(
                 flow,
                 page.url,
-                "Sell Junk button",
+                "Sell junk button",
                 "click",
                 "open sell junk modal",
                 "modal opened",
@@ -483,7 +483,7 @@ def test_flow_2_shop(page, base_url):
             log_control(
                 flow,
                 page.url,
-                "Sell Junk button",
+                "Sell junk button",
                 "click",
                 "open sell junk modal",
                 "modal did not open",
@@ -494,7 +494,7 @@ def test_flow_2_shop(page, base_url):
             page.wait_for_timeout(500)
     else:
         log_control(
-            flow, page.url, "Sell Junk button", "find", "button exists", "not found", "fail"
+            flow, page.url, "Sell junk button", "find", "button exists", "not found", "fail"
         )
 
 
