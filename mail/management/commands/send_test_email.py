@@ -27,7 +27,6 @@ class Command(BaseCommand):
                 ),
                 from_email=settings.EMAIL_FROM,
                 recipient_list=[email],
-                fail_silently=False,
             )
             self.stdout.write("Result: OK")
         except Exception as e:

@@ -287,6 +287,8 @@ class TestSendTestEmailCommand:
         output = out.getvalue().strip()
         assert output == "Result: OK"
         mock_send_mail.assert_called_once()
+        # Django 6.1: fail_silently is not passed to send_mail.
+        assert "fail_silently" not in mock_send_mail.call_args.kwargs
 
     @override_settings(RESEND_API_KEY="test_key", EMAIL_FROM="from@test.com")
     @patch("mail.management.commands.send_test_email.send_mail")

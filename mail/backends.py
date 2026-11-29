@@ -15,6 +15,8 @@ class DisabledBackend(BaseEmailBackend):
     """Email backend that does nothing and never raises.
 
     Used when no RESEND_API_KEY is set and DEBUG is False.
+    Inherits BaseEmailBackend.__init__, which accepts the `alias` kwarg
+    Django's mailers handler passes. Never raises.
     """
 
     def send_messages(self, email_messages: list[DjangoEmailMessage]) -> int:
@@ -25,11 +27,14 @@ class DisabledBackend(BaseEmailBackend):
 class ResendBackend(BaseEmailBackend):
     """Django email backend that sends via Resend's HTTPS API."""
 
-    def __init__(self, fail_silently: bool = False, **kwargs: Any) -> None:
-        super().__init__(fail_silently=fail_silently, **kwargs)
+    def __init__(self, *, silent_errors: bool = False, **kwargs: Any) -> None:
+        # Django 6.1 builds backends as Backend(alias=alias, **OPTIONS).
+        # Never pass fail_silently to BaseEmailBackend: it is deprecated.
+        super().__init__(**kwargs)
         self.api_key = getattr(settings, "RESEND_API_KEY", "")
         self.from_email = getattr(settings, "EMAIL_FROM", "noreply@localhost")
         self.timeout = 10.0  # seconds
+        self.silent_errors = silent_errors
 
     def send_messages(self, email_messages: list[DjangoEmailMessage]) -> int:
         """Send messages via Resend API.
@@ -46,7 +51,7 @@ class ResendBackend(BaseEmailBackend):
                 self._send_message(message)
                 sent_count += 1
             except Exception as e:
-                if not self.fail_silently:
+                if not self.silent_errors:
                     raise
                 logger.exception("Failed to send email via Resend: %s", e)
         return sent_count
