@@ -769,10 +769,9 @@ def test_calendar_coming_up_show_month_link_appears_when_different_month(client,
         offset = min(5, days_until_end - 1)
         session_in_current_month = now + timedelta(days=offset)
     else:
-        # Current month is ending, use a date we know is in the current month
-        session_in_current_month = core.from_club_local(
-            club, current_month_start + timedelta(days=1)
-        )
+        # Current month is ending. "Upcoming" counts from the start of the club-local
+        # day, so a session at "now" is upcoming and always in the current month.
+        session_in_current_month = now
 
     _session_s1(
         club, starts_at=session_in_current_month, title="This month session", gm=gm_membership
