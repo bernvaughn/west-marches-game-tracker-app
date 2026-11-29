@@ -249,3 +249,46 @@ def test_attendance_hint_model_fields():
     assert {"session", "character", "created"} <= field_names
     hint = AttendanceHint.objects.create(session=session, character=char1)
     assert hint.created is not None
+
+
+def test_migration_0006_schema_no_game_master():
+    """
+    Verify that after migration 0006, the PlaySession table has no game_master_id column
+    and sessions can be created and queried normally.
+    """
+    from django.db import connection
+
+    # Current schema (after 0006) should not have game_master_id
+    with connection.cursor() as cur:
+        cur.execute("PRAGMA table_info(play_sessions_playsession)")
+        cols = [r[1] for r in cur.fetchall()]
+    assert "game_master_id" not in cols, "0006 should remove game_master_id column"
+
+    # Sessions can still be created and queried
+    from django.contrib.auth import get_user_model
+
+    from accounts.models import Membership
+
+    User = get_user_model()
+    user = User.objects.create_user(email="gm@test.com", password="pw")
+    club = Club.objects.create(name="Test Club", slug="test-club")
+    Membership.objects.create(user=user, club=club, is_game_master=True)
+
+    session = PlaySession.objects.create(club=club, title="Test Session", starts_at=timezone.now())
+    assert session.pk is not None
+
+    # Query works
+    fetched = PlaySession.objects.get(pk=session.pk)
+    assert fetched.title == "Test Session"
+
+
+def test_migration_0006_file_on_disk():
+    """Verify the migration file exists on disk."""
+    from pathlib import Path
+
+    migration_path = (
+        Path(__file__).parent.parent / "migrations" / "0006_remove_playsession_game_master.py"
+    )
+    assert migration_path.exists(), (
+        "Migration file 0006_remove_playsession_game_master.py should exist"
+    )

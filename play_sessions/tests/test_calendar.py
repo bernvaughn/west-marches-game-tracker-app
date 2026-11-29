@@ -230,6 +230,17 @@ def test_ics_cancelled_status(club, game_master):
     assert "STATUS:CANCELLED" in ics
 
 
+def test_ics_contains_no_game_master(club, game_master):
+    """The calendar ICS feed does not contain game master references."""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    _session(club, "Test Session", timezone.now() + timedelta(days=1))
+    ics = build_ics(club, timezone.now() + timedelta(days=2))
+    assert "Game master" not in ics
+    assert "game master" not in ics
+
+
 def test_ics_line_folding(club, game_master):
     """Every physical line folds at 75 octets."""
     club.timezone = "UTC"

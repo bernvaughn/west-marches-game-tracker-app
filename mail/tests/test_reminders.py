@@ -740,6 +740,83 @@ def test_cancel_email_contains_session_details():
     assert "The Keep" in text
 
 
+def test_reminder_email_contains_no_game_master():
+    """Reminder email does not contain game master references."""
+    data = _make_club_and_members("22")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    _make_session(club, gm, days_from_now=3, title="My Adventure", location="The Tavern")
+    _enable_reminder(member1_mem)
+
+    send_reminders()
+
+    message = EmailMessage.objects.get(kind=EmailMessage.Kind.REMINDER, user=data["member1_user"])
+    payload = message.payload
+
+    text = payload.text
+    assert "Game master" not in text
+    assert "game master" not in text
+    assert "Game Master" not in text
+
+
+def test_cancel_email_contains_no_game_master():
+    """Cancel email does not contain game master references."""
+    data = _make_club_and_members("23")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    session = _make_session(club, gm, days_from_now=3, title="Cancelled Quest", location="The Keep")
+    _enable_reminder(member1_mem)
+    _enable_notice(member1_mem)
+
+    send_reminders()
+    session.cancelled = True
+    session.save()
+
+    message = EmailMessage.objects.get(kind=EmailMessage.Kind.CANCEL, user=data["member1_user"])
+    payload = message.payload
+
+    text = payload.text
+    assert "Game master" not in text
+    assert "game master" not in text
+    assert "Game Master" not in text
+
+
+def test_change_email_contains_no_game_master():
+    """Change email does not contain game master references."""
+    data = _make_club_and_members("24")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_notice(member1_mem)
+
+    send_reminders()
+
+    from play_sessions.core import from_club_local
+
+    target_date = timezone.now().date() + timedelta(days=3)
+    naive_new = timezone.datetime(target_date.year, target_date.month, target_date.day, 20, 0, 0)
+    new_start = from_club_local(club, naive_new)
+
+    session.starts_at = new_start
+    session.ends_at = new_start + timedelta(hours=3)
+    session.save()
+
+    message = EmailMessage.objects.get(kind=EmailMessage.Kind.CHANGE, user=data["member1_user"])
+    payload = message.payload
+
+    text = payload.text
+    assert "Game master" not in text
+    assert "game master" not in text
+    assert "Game Master" not in text
+
+
 def test_change_email_contains_old_and_new_times():
     """Change email includes both old and new times."""
     data = _make_club_and_members("21")

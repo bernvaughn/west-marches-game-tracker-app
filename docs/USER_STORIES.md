@@ -1041,10 +1041,10 @@ Rules for every story in this round:
 
 ### Play sessions
 
-A **play session** is one scheduled game night run by a game master. The club keeps a calendar of them and a record of who came.
+A **play session** is one scheduled game night. The club keeps a calendar of them and a record of who came.
 
 **P1 Schedule a session.** As a game master or club admin, I want to add a play session to the club calendar with a date, a start time, an optional end time, a title, and notes, so players know when we play. *(sessions)* *(Changed by P23, round 28: a session no longer has a game master.)*
-- A session also has a game master (defaulting to me) and an optional location (a table, a Discord channel, a link).
+- A session has an optional location (a table, a Discord channel, a link).
 - I can change or cancel a session. A cancelled session stays on the calendar, marked cancelled, so nobody turns up.
 - A session in the past can still be edited, to fix its record.
 - Dates and times are entered and shown in the club's time zone (P11).
@@ -1053,7 +1053,7 @@ A **play session** is one scheduled game night run by a game master. The club ke
 - Repeating makes a set of ordinary sessions. Changing or cancelling one does not change the others, and I can cancel the rest of a set in one step.
 
 **P3 The session calendar.** As a player, game master, or club admin, I want a calendar page showing the club's sessions by month, with an upcoming list on phones, so I can see when we play next. *(sessions)* *(Changed by P23, round 28: the calendar no longer shows a game master.)*
-- Each day shows its sessions: title, time, game master, and how many characters said yes.
+- Each day shows its sessions: title, time, and how many characters said yes.
 - The club home page shows the next session (P4).
 - The page offers a link that adds the club's sessions to a phone or desktop calendar app, read-only, that works without signing in to this site. Anyone holding the link can read the schedule, so an admin can reset it.
 - This calendar is separate from the availability agenda (U70), which plans shops, quests, and downtime actions. The agenda may later show sessions too.
@@ -1075,7 +1075,7 @@ A **play session** is one scheduled game night run by a game master. The club ke
 - A dead or archived character (U138-U147) is never offered for new attendance.
 
 **P7 Attendance history.** As a player, I want my character's sheet to list the sessions it played, with dates, so I can see its adventures. *(sessions, player_characters)*
-- The list shows date, title, and game master. It links to nothing private.
+- The list shows date and title. It links to nothing private.
 - A club admin or game master sees the same list for any character.
 
 **P8 Attendance report.** As a club admin, I want a report of how many sessions each character and each player has played in a date range, so I can see who is active and who has drifted. *(sessions)*
@@ -1206,9 +1206,9 @@ Rules for every story in this round:
 
 These stories need play sessions (P1-P4, round 19).
 
-**E5 Session reminder.** As a player, I want an email a few days before a play session, with the date, time, and place, so I do not forget. *(play_sessions, core)* *(Changed by E12, round 25.) *(Changed by P23, round 28: the reminder no longer names the game master.)*
+**E5 Session reminder.** As a player, I want an email a few days before a play session, with the date, time, and place, so I do not forget. *(play_sessions, core)* *(Changed by E12, round 25.)* *(Changed by P23, round 28: the reminder no longer names the game master.)*
 - A club admin chooses when reminders go, from a short list: for example 7 days and 2 days before. The default is one reminder, 3 days before.
-- The email says the session's title, date, and time in the club's time zone (P11), the game master, and the location. It goes to every member who has a character that has not said "no" to the session.
+- The email says the session's title, date, and time in the club's time zone (P11), and the location. It goes to every member who has a character that has not said "no" to the session.
 - A cancelled session sends a short "cancelled" email to people who were sent a reminder or said "yes". A changed date or time sends one "changed" email.
 - Reminders go out once, even if the job runs twice. A session that is already past never sends one.
 - The server runs the job on a schedule. A site admin can see when it last ran.
@@ -1220,14 +1220,14 @@ These stories need play sessions (P1-P4, round 19).
 - The page shows the current answer and lets the person change it.
 - A player can answer more than once; the latest answer wins and is recorded like any RSVP.
 
-**E7 A digest for the game master.** As a game master, I want one email the day before a session, listing who said yes, maybe, no, and who has not answered, so I know the table. *(play_sessions)* *(Changed by E12, round 25: players, not characters.) *(Removed by P23, round 28: sessions have no game master, so the digest is retired.)*
+**E7 A digest for the game master.** As a game master, I want one email the day before a session, listing who said yes, maybe, no, and who has not answered, so I know the table. *(play_sessions)* *(Changed by E12, round 25: players, not characters.)* *(Removed by P23, round 28: sessions have no game master, so the digest is retired.)*
 - It goes to the session's game master only, and only if they opt in (E8).
 - It lists characters with the player's name, like the "Who is coming" page (P5).
 
 ### Preferences
 
-**E8 My email settings.** As a player, I want to choose which emails I get, so I only get the ones I want. *(accounts)*
-- A "My email" page lists the optional kinds: session reminders (E5), cancel and change notices, and the game master digest (E7, game masters only). Each can be turned on or off per club.
+**E8 My email settings.** As a player, I want to choose which emails I get, so I only get the ones I want. *(accounts)* *(Changed by P23, round 28: the game master digest is retired.)*
+- A "My email" page lists the optional kinds: session reminders (E5), and cancel and change notices. Each can be turned on or off per club.
 - Welcome and password emails (E3, E4) are not optional, because they are things the person asked for. The page says so.
 - Every optional email has a one-click "unsubscribe" link at the bottom. It opens a confirm page and turns off that kind only, with no sign-in needed.
 - Players with no email address on file see a short note that email is off for them.
@@ -1239,7 +1239,7 @@ These stories need play sessions (P1-P4, round 19).
 
 **E10 Club contact email.** As a club admin, I want to set an optional contact email for my club, so replies to the club's emails reach me or my game masters and not nobody. *(accounts, core)*
 - The club settings page gets an optional "Contact email" field. It must be a valid address and is shown to club admins only.
-- When it is set, every email the app sends for that club (E3, E4, E5, E7) carries it as the reply-to. The "from" address stays the site's address, so delivery is unchanged.
+- When it is set, every email the app sends for that club (E3, E4, E5) carries it as the reply-to. The "from" address stays the site's address, so delivery is unchanged.
 - When it is blank, those emails have no reply-to. The email footer says replies are not read and names the club.
 - Emails about an account that is not tied to one club, such as a password reset (E4) for a person in several clubs, have no reply-to.
 - The contact email is never shown to players, other clubs, or agents. It is only used as the reply-to header.
@@ -1499,11 +1499,11 @@ Rules for every story in this round:
 - The calendar feed (P3) is unchanged. Phones show times in the viewer's own zone.
 - This changes how times are shown only. No stored time changes.
 
-**E12 Reminder emails for players, not characters.** As a player, I want the session reminder, the one-click answer, and the game master digest to talk about me and not my characters, so they match the new RSVP. *(play_sessions, mail)*
+**E12 Reminder emails for players, not characters.** As a player, I want the session reminder and the one-click answer to talk about me and not my characters, so they match the new RSVP. *(play_sessions, mail)* *(Removed by P23, round 28: the game master digest is retired.)*
 - The reminder (E5) goes to every member who has not said "no" to the session, and to members who have not answered. It no longer depends on having a character.
 - The one-click answer (E6) has three buttons, "Yes / Maybe / No", one set per person. A link answers that one session for that one person. Everything else about it stays: a confirm page before anything changes, expiry at the session start, and no answer by a plain page load.
-- The game master digest (E7) lists players by name in yes, maybe, no, and not answered, like P14.
-- This changes E5, E6 and E7 where they mention characters.
+- The game master digest (E7) listed players by name in yes, maybe, no, and not answered, like P14. *(Removed by P23, round 28: the digest is retired.)*
+- This changes E5 and E6 where they mention characters.
 
 ## Round 26: upcoming sessions (2026-11-26)
 
@@ -1511,7 +1511,7 @@ The sessions page (P3) shows one month at a time, and the dashboards show only a
 
 **P18 See the upcoming sessions.** As a player, game master, or club admin, I want the sessions page and my dashboards to show a short list of upcoming sessions, whatever month the calendar is showing, so I always see when we play next and what is cancelled. *(play_sessions, accounts)* *(Changed by P20, round 27: the dashboard card has the answer buttons.)*
 - A "Coming up" list sits above the month calendar on the sessions page, on wide screens and on phones. It shows the next 5 sessions in order across any months, and stays the same whichever month the calendar shows.
-- Each row shows the weekday and date, the time with the zone's short name (P17), the title, the game master, and how many players said yes (P13).
+- Each row shows the weekday and date, the time with the zone's short name (P17), the title, and how many players said yes (P13).
 - Each row shows my own answer as a small badge ("Yes", "Maybe", "No", or "Not answered"), with a link to the session page where I can change it (P13).
 - Cancelled sessions stay in the list, clearly marked "Cancelled" and shown muted, so people see at a glance that a night is off. They do not carry my answer badge.
 - The first session in the list that is not cancelled is marked "Next" and says how far away it is, for example "tomorrow", "in 3 days", or "in 5 weeks". It never marks a cancelled session.
