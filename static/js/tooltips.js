@@ -74,15 +74,56 @@
   }
   function dispose(root) {
     if (!root || !root.querySelectorAll || !window.bootstrap) return;
-    root.querySelectorAll('[data-wm-tooltip]').forEach(function (el) {
+    // Include root itself if it has tooltip attributes (like init does).
+    var els = Array.prototype.slice.call(root.querySelectorAll('[data-wm-tooltip]'));
+    if (root.matches && root.matches('[data-wm-tooltip]')) els.push(root);
+    els.forEach(function (el) {
       var t = window.bootstrap.Tooltip.getInstance(el);
       if (t) t.dispose();
     });
-    root.querySelectorAll('[data-wm-preview-url]').forEach(function (el) {
+    var previewEls = Array.prototype.slice.call(root.querySelectorAll('[data-wm-preview-url]'));
+    if (root.matches && root.matches('[data-wm-preview-url]')) previewEls.push(root);
+    previewEls.forEach(function (el) {
       var t = window.bootstrap.Tooltip.getInstance(el);
       if (t) t.dispose();
     });
   }
+
+  // Patch Bootstrap's tooltip methods to be null-safe on _activeTrigger.
+  // Bootstrap 5.3.3 dispose() sets _activeTrigger=null. Queued show()/hide()
+  // callbacks then call _isWithActiveTrigger() which does Object.values(null)
+  // -> TypeError: Cannot convert undefined or null to object. Or _leave() /
+  // _enter() try to set this._activeTrigger.click = ... on null.
+  // Returning true from _isWithActiveTrigger makes queued callbacks no-ops;
+  // bail-out in _leave/_enter avoids property assignment on null.
+  if (window.bootstrap && window.bootstrap.Tooltip) {
+    var proto = window.bootstrap.Tooltip.prototype;
+
+    var origIsWithActiveTrigger = proto._isWithActiveTrigger;
+    if (typeof origIsWithActiveTrigger === 'function') {
+      proto._isWithActiveTrigger = function () {
+        if (!this._activeTrigger) return true;
+        return origIsWithActiveTrigger.call(this);
+      };
+    }
+
+    var origLeave = proto._leave;
+    if (typeof origLeave === 'function') {
+      proto._leave = function (t) {
+        if (!this._activeTrigger) return;
+        return origLeave.call(this, t);
+      };
+    }
+
+    var origEnter = proto._enter;
+    if (typeof origEnter === 'function') {
+      proto._enter = function (t) {
+        if (!this._activeTrigger) return;
+        return origEnter.call(this, t);
+      };
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () { init(document); });
   document.addEventListener('htmx:load', function (e) { init(e.detail.elt); });
   document.addEventListener('htmx:beforeSwap', function (e) { dispose(e.detail.target); });
@@ -91,6 +132,8 @@
     var t = window.bootstrap && window.bootstrap.Tooltip.getInstance(target);
     if (t) t.hide();
   });
+  // Expose dispose for other modules (e.g., modal.js) to safely dispose tooltips.
+  window.wmTooltips = { dispose: dispose };
 })();
 
 // Character selector dropdown item click handler
