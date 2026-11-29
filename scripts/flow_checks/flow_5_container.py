@@ -216,9 +216,11 @@ class Walker:
 
 def pack_row(w: Walker):
     page = w.page
-    return page.locator("tr").filter(
-        has=page.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack")
-    ).first
+    return (
+        page.locator("tr")
+        .filter(has=page.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
+        .first
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -330,8 +332,10 @@ def check_open_and_reveal(w: Walker) -> int:
     # Reveal controls: both Replay buttons + sound toggle. They are added by
     # client-side init after the modal swap, so wait for them to land.
     wait_until(
-        lambda: page.locator("#app-modal button:has-text('Replay')").count() >= 1
-        and page.locator("#app-modal [data-wm-fanfare-sound]").count() >= 1,
+        lambda: (
+            page.locator("#app-modal button:has-text('Replay')").count() >= 1
+            and page.locator("#app-modal [data-wm-fanfare-sound]").count() >= 1
+        ),
         10,
         0.2,
     )
@@ -378,9 +382,7 @@ def check_open_and_reveal(w: Walker) -> int:
     # Chest after the reveal settles (observed behaviour, logged not asserted).
     chests = page.locator("#app-modal .wm-chest")
     chest_display = (
-        chests.first.evaluate("el => getComputedStyle(el).display")
-        if chests.count()
-        else "absent"
+        chests.first.evaluate("el => getComputedStyle(el).display") if chests.count() else "absent"
     )
     w.ck(
         "chest after reveal settles (observed)",
@@ -519,9 +521,11 @@ def check_stale_second_open(w: Walker) -> None:
     try:
         tab2.goto(w.base_url + w.sheet_url, wait_until="networkidle")
         tab2.wait_for_load_state("networkidle")
-        row = tab2.locator("tr").filter(
-            has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack")
-        ).first
+        row = (
+            tab2.locator("tr")
+            .filter(has=tab2.locator(".wm-sheet-item-name").filter(has_text="Explorer's Pack"))
+            .first
+        )
         open_btn = row.locator("form button:has-text('Open')")
         w.ck("stale test: tab2 Open button present", "1", open_btn.count(), open_btn.count() == 1)
         if open_btn.count():
@@ -556,9 +560,7 @@ def check_stale_second_open(w: Walker) -> None:
             alert_text = ""
             if alert_count:
                 alert_text = (
-                    page.locator("#app-modal.show .alert-danger")
-                    .first.inner_text()
-                    .strip()
+                    page.locator("#app-modal.show .alert-danger").first.inner_text().strip()
                 )
             w.ck(
                 "stale test: old form submits error alert",
@@ -725,8 +727,7 @@ def main() -> int:
             print(f"  {p}")
         return 1
     print(
-        f"Flow 5 container check: clean, browser={browser_name}, "
-        f"controls tried={total} ({counts})"
+        f"Flow 5 container check: clean, browser={browser_name}, controls tried={total} ({counts})"
     )
     return 0
 
