@@ -1,3 +1,4 @@
+import os
 import pytest
 from django.core.management import call_command
 from django.test import Client
@@ -161,8 +162,9 @@ def test_nav_links_for_gm_not_player(login, game_master, player, club):
 
 
 def test_seed_demo_agent_data_is_idempotent(db):
-    call_command("seed_demo", stdout=open("/dev/null", "w"))
-    call_command("seed_demo", stdout=open("/dev/null", "w"))
+    with open(os.devnull, "w") as out:
+        call_command("seed_demo", stdout=out)
+        call_command("seed_demo", stdout=out)
     assert AgentConnection.objects.filter(label="Demo agent").count() == 1
     batch = ProposedBatch.objects.get()
     assert batch.status == "pending"
