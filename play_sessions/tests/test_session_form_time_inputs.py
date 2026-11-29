@@ -40,7 +40,7 @@ def test_time_inputs_carry_form_control(client, page):
     if page == "create":
         url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
     else:
-        gm_membership = Membership.objects.get(user__email="gm@test.com", club=club)
+        Membership.objects.get(user__email="gm@test.com", club=club)
         session = PlaySession.objects.create(
             club=club,
             title="Old session",
@@ -134,7 +134,7 @@ def test_time_inputs_match_other_fields_on_phone_and_desktop(
     edit_pk = None
     if form_page == "edit":
         club = Club.objects.get(slug=DEMO_CLUB_SLUG)
-        gm_membership = Membership.objects.get(user=user, club=club)
+        Membership.objects.get(user=user, club=club)
         session = PlaySession.objects.create(
             club=club,
             title="Browser edit session",

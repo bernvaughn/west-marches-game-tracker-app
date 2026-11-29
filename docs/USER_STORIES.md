@@ -1043,7 +1043,7 @@ Rules for every story in this round:
 
 A **play session** is one scheduled game night run by a game master. The club keeps a calendar of them and a record of who came.
 
-**P1 Schedule a session.** As a game master or club admin, I want to add a play session to the club calendar with a date, a start time, an optional end time, a title, and notes, so players know when we play. *(sessions)*
+**P1 Schedule a session.** As a game master or club admin, I want to add a play session to the club calendar with a date, a start time, an optional end time, a title, and notes, so players know when we play. *(sessions)* *(Changed by P23, round 28: a session no longer has a game master.)*
 - A session also has a game master (defaulting to me) and an optional location (a table, a Discord channel, a link).
 - I can change or cancel a session. A cancelled session stays on the calendar, marked cancelled, so nobody turns up.
 - A session in the past can still be edited, to fix its record.
@@ -1052,7 +1052,7 @@ A **play session** is one scheduled game night run by a game master. The club ke
 **P2 Repeat sessions.** As a game master or club admin, I want to make a session repeat weekly or every two weeks, so I do not add every Friday by hand. *(sessions)* *(Removed by P12, round 25.)*
 - Repeating makes a set of ordinary sessions. Changing or cancelling one does not change the others, and I can cancel the rest of a set in one step.
 
-**P3 The session calendar.** As a player, game master, or club admin, I want a calendar page showing the club's sessions by month, with an upcoming list on phones, so I can see when we play next. *(sessions)*
+**P3 The session calendar.** As a player, game master, or club admin, I want a calendar page showing the club's sessions by month, with an upcoming list on phones, so I can see when we play next. *(sessions)* *(Changed by P23, round 28: the calendar no longer shows a game master.)*
 - Each day shows its sessions: title, time, game master, and how many characters said yes.
 - The club home page shows the next session (P4).
 - The page offers a link that adds the club's sessions to a phone or desktop calendar app, read-only, that works without signing in to this site. Anyone holding the link can read the schedule, so an admin can reset it.
@@ -1206,7 +1206,7 @@ Rules for every story in this round:
 
 These stories need play sessions (P1-P4, round 19).
 
-**E5 Session reminder.** As a player, I want an email a few days before a play session, with the date, time, and place, so I do not forget. *(play_sessions, core)* *(Changed by E12, round 25.)*
+**E5 Session reminder.** As a player, I want an email a few days before a play session, with the date, time, and place, so I do not forget. *(play_sessions, core)* *(Changed by E12, round 25.) *(Changed by P23, round 28: the reminder no longer names the game master.)*
 - A club admin chooses when reminders go, from a short list: for example 7 days and 2 days before. The default is one reminder, 3 days before.
 - The email says the session's title, date, and time in the club's time zone (P11), the game master, and the location. It goes to every member who has a character that has not said "no" to the session.
 - A cancelled session sends a short "cancelled" email to people who were sent a reminder or said "yes". A changed date or time sends one "changed" email.
@@ -1220,7 +1220,7 @@ These stories need play sessions (P1-P4, round 19).
 - The page shows the current answer and lets the person change it.
 - A player can answer more than once; the latest answer wins and is recorded like any RSVP.
 
-**E7 A digest for the game master.** As a game master, I want one email the day before a session, listing who said yes, maybe, no, and who has not answered, so I know the table. *(play_sessions)* *(Changed by E12, round 25: players, not characters.)*
+**E7 A digest for the game master.** As a game master, I want one email the day before a session, listing who said yes, maybe, no, and who has not answered, so I know the table. *(play_sessions)* *(Changed by E12, round 25: players, not characters.) *(Removed by P23, round 28: sessions have no game master, so the digest is retired.)*
 - It goes to the session's game master only, and only if they opt in (E8).
 - It lists characters with the player's name, like the "Who is coming" page (P5).
 
@@ -1561,6 +1561,14 @@ Rules for every story in this round:
 - "New" mark for 7 days after the session that reached it.
 - Hidden when no session has ended.
 - No inline style. Does not print.
+
+## Round 28: sessions have no game master (2026-11-27)
+
+**P23 Sessions have no game master.** As a club admin or game master, I want sessions to stop carrying a game master, so scheduling is simpler and any game master can run any session. *(play_sessions)*
+- A play session no longer has a game master field; the session form and the game master admin column are gone.
+- Session reminder, cancel, and change emails (E5) no longer name a game master.
+- The game master digest (E7) is retired; old digest unsubscribe links show a "no longer sent" page.
+- The `is_game_master` permission on members is unchanged: game masters still run sessions and see game master pages.
 
 **Q6 Quest turn-in celebration.** *(quests)*
 - After a turn-in, reward items animate with the existing loot fanfare. A coin-only reward still celebrates. A failed turn-in does not.

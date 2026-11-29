@@ -89,7 +89,7 @@ def test_two_characters_one_player_count_once_for_player():
     player_user = _make_user("player@test.com")
     player_mem = _make_membership(player_user, club)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
 
     char_a = _make_character("Char A", club, player_mem)
     char_b = _make_character("Char B", club, player_mem)
@@ -113,7 +113,7 @@ def test_played_false_and_cancelled_never_count():
     player_user = _make_user("player@test.com")
     player_mem = _make_membership(player_user, club)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
 
     char = _make_character("Char", club, player_mem)
 
@@ -147,15 +147,13 @@ def test_range_filter_inclusive_and_dst():
     player_user = _make_user("player@test.com")
     player_mem = _make_membership(player_user, club)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
     char = _make_character("Char", club, player_mem)
 
     # 2024-03-10 23:30 ET (EDT, UTC-4) = 2024-03-11 03:30 UTC
-    end_day_session = _make_session(
-        club, "End day", datetime(2024, 3, 11, 3, 30, tzinfo=UTC))
+    end_day_session = _make_session(club, "End day", datetime(2024, 3, 11, 3, 30, tzinfo=UTC))
     # 2024-03-11 00:30 ET (EDT, UTC-4) = 2024-03-11 04:30 UTC
-    next_day_session = _make_session(
-        club, "Next day", datetime(2024, 3, 11, 4, 30, tzinfo=UTC))
+    next_day_session = _make_session(club, "Next day", datetime(2024, 3, 11, 4, 30, tzinfo=UTC))
     _make_attendance(end_day_session, char, played=True)
     _make_attendance(next_day_session, char, played=True)
 
@@ -174,11 +172,12 @@ def test_range_filter_start_inclusive():
     player_user = _make_user("player@test.com")
     player_mem = _make_membership(player_user, club)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
     char = _make_character("Char", club, player_mem)
 
     session = _make_session(
-        club, "Session", datetime(2024, 3, 10, 5, 0, tzinfo=UTC))  # 2024-03-10 00:00 ET
+        club, "Session", datetime(2024, 3, 10, 5, 0, tzinfo=UTC)
+    )  # 2024-03-10 00:00 ET
     _make_attendance(session, char, played=True)
 
     start = date(2024, 3, 10)
@@ -253,7 +252,7 @@ def test_report_view_another_club_hidden(client):
     player_user = _make_user("player@test.com")
     player_mem = _make_membership(player_user, other_club)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, other_club, is_gm=True)
+    _make_membership(gm_user, other_club, is_gm=True)
 
     char = _make_character("Char", other_club, player_mem)
     session = _make_session(other_club, "Other Session", timezone.now())
@@ -310,7 +309,7 @@ def test_csv_columns_and_rows(client):
     player_user = _make_user("player@test.com")
     player_mem = _make_membership(player_user, club)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
 
     char_a = _make_character("Char A", club, player_mem)
     char_b = _make_character("Char B", club, player_mem)
@@ -338,7 +337,7 @@ def test_csv_respects_filter(client):
     player_user = _make_user("player@test.com")
     player_mem = _make_membership(player_user, club)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
     char = _make_character("Char", club, player_mem)
 
     session = _make_session(club, "Session", datetime(2024, 3, 11, 3, 30, tzinfo=UTC))
@@ -370,7 +369,7 @@ def test_csv_formula_injection_escaped(client):
     player_user = _make_user("player@test.com")
     player_mem = _make_membership(player_user, club)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
 
     char = _make_character("=EVIL", club, player_mem)
     session = _make_session(club, "Session", timezone.now())
@@ -398,7 +397,7 @@ def test_sheet_history_owner_gm_admin_same_rows(client):
     _make_membership(admin_user, club, is_admin=True)
     char = _make_character("Char", club, owner_mem)
     gm_user2 = _make_user("gm2@test.com")
-    gm_mem2 = _make_membership(gm_user2, club, is_gm=True)
+    _make_membership(gm_user2, club, is_gm=True)
     session = _make_session(club, "Session 1", timezone.now())
     _make_attendance(session, char, played=True)
 
@@ -420,11 +419,12 @@ def test_sheet_history_private_fields_absent(client):
     _make_membership(_make_user("admin@test.com"), club, is_admin=True)
     char = _make_character("Char", club, owner_mem)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
     session = _make_session(
         club,
         "Session",
-        timezone.now(), location="The Tavern",
+        timezone.now(),
+        location="The Tavern",
         notes="Player notes",
         recap="We fought dragons",
         gm_notes="Secret GM notes",
@@ -447,7 +447,7 @@ def test_sheet_history_newest_first(client):
     owner_mem = _make_membership(owner_user, club)
     char = _make_character("Char", club, owner_mem)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
 
     s1 = _make_session(club, "Old", timezone.now() - timedelta(days=2))
     s2 = _make_session(club, "New", timezone.now() - timedelta(days=1))
@@ -482,7 +482,7 @@ def test_sheet_history_no_print_wrapper(client):
     owner_mem = _make_membership(owner_user, club)
     char = _make_character("Char", club, owner_mem)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
     session = _make_session(club, "Session", timezone.now())
     _make_attendance(session, char, played=True)
 
@@ -500,7 +500,7 @@ def test_sheet_history_total_cap(client):
     owner_mem = _make_membership(owner_user, club)
     char = _make_character("Char", club, owner_mem)
     gm_user = _make_user("gm@test.com")
-    gm_mem = _make_membership(gm_user, club, is_gm=True)
+    _make_membership(gm_user, club, is_gm=True)
 
     for i in range(55):
         s = _make_session(club, f"Session {i}", timezone.now() - timedelta(days=i))

@@ -210,7 +210,7 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 ### play_sessions
 
 - **SessionSeries**: a recurring series of play sessions (weekly or every two weeks). Belongs to a club; created by a membership (GM). Rule is `weekly` or `every_two_weeks`. Only a grouping so "cancel the rest" works.
-- **PlaySession**: a single scheduled play session. Club, title, starts_at (aware UTC), ends_at (nullable), game_master (Membership), location, notes, recap (shown to players), gm_notes (GM only), cancelled (bool), series (nullable FK to SessionSeries), created/updated. Ordering by starts_at. Index on (club, starts_at). Check constraint: ends_at >= starts_at.
+- **PlaySession**: a single scheduled play session. Club, title, starts_at (aware UTC), ends_at (nullable), location, notes, recap (shown to players), gm_notes (GM only), cancelled (bool), series (nullable FK to SessionSeries), created/updated. Ordering by starts_at. Index on (club, starts_at). Check constraint: ends_at >= starts_at.
 - **SessionRSVP**: a character's RSVP to a session. Session, character, answer (yes/maybe/no), answered_by (User), answered_at. Unique per session and character.
 - **SessionAttendance**: a character's attendance at a session. Session, character, played (bool), confirmed_by (User), confirmed_at. Unique per session and character.
 - **AttendanceChange**: append-only history of attendance corrections. Session, character, old_played (nullable), new_played, changed_by (User), changed_at (auto). Extends AppendOnlyModel; update/delete raise error.
@@ -225,9 +225,9 @@ All models are club-scoped with `club_path` set and use `ClubScopedManager`. Chi
 - **EmailPayload**: one-to-one with EmailMessage. text, html, reply_to, expires_at. Deleted once the message is sent or failed for good.
 - **DoNotEmail**: an address that must never receive email. address (lower case, unique), reason (bounce, complaint, manual), created.
 - **OneTimeToken**: a single-use, expiring token. purpose (welcome, password_reset, rsvp, unsubscribe, email_change), user, club (nullable), token_hash (unique, SHA-256), expires_at, used_at, extra (JSON). Only the hash is stored; the raw token is returned once on issue.
-- **EmailPreference**: per-membership preference for a kind (reminder, notice, digest). Unique per (membership, kind). No row means default (on for reminders and notices, OFF for digest).
+- **EmailPreference**: per-membership preference for a kind (reminder, notice). Unique per (membership, kind). No row means default (on for reminders and notices).
 - **ClubMailSettings**: one-to-one with Club. contact_email (blank), reminder_days (JSON list, default [3]).
-- **NoticeSent**: deduplication table for notices (reminders, cancel, change, digests). kind, key (string), user. Unique on (kind, key, user). Key holds ids and start time as text, never a link.
+- **NoticeSent**: deduplication table for notices (reminders, cancel, change). kind, key (string), user. Unique on (kind, key, user). Key holds ids and start time as text, never a link.
 - **JobRun**: tracks job executions. name (unique), last_run_at, ok (bool), note.
 
 ### player_items

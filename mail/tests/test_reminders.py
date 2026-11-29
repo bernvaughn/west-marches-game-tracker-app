@@ -711,7 +711,6 @@ def test_reminder_email_contains_session_details():
     text = payload.text
     assert "My Adventure" in text
     assert "The Tavern" in text
-    assert gm.user.display_name in text
     assert "3 days before" in text
 
 
@@ -739,7 +738,6 @@ def test_cancel_email_contains_session_details():
     text = payload.text
     assert "Cancelled Quest" in text
     assert "The Keep" in text
-    assert gm.user.display_name in text
 
 
 def test_change_email_contains_old_and_new_times():

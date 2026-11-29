@@ -138,7 +138,7 @@ def unsubscribe(request, token):
 
     # Retired or unknown kind (for example an old "digest" link): no longer sent.
     # Consume nothing and write no preference row.
-    if kind not in ("reminder", "cancel", "change"):
+    if kind not in ("reminder", "notice"):
         ctx = {"retired": True, "kind": kind}
         response = render(request, "mail/unsubscribe.html", ctx)
         add_never_cache_headers(response)

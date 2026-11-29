@@ -48,7 +48,7 @@ _ADMIN_MODELS = [
 def _instance(model_name, club, game_master, character, player):
     now = timezone.now()
     # game_master fixture returns a User; get the Membership for this club
-    gm_membership = Membership.objects.get(user=game_master, club=club)
+    Membership.objects.get(user=game_master, club=club)
     # player fixture returns a User; get the Membership for this club
     player_membership = Membership.objects.get(user=player, club=club)
 
@@ -152,7 +152,7 @@ def test_playsession_change_form_fieldsets_and_inlines(
     login, site_admin, club, game_master, character, player
 ):
     """PlaySession change form renders the three fieldsets and three inlines."""
-    gm_membership = Membership.objects.get(user=game_master, club=club)
+    Membership.objects.get(user=game_master, club=club)
     session = PlaySession.objects.create(
         club=club,
         title="Fieldset Session",
@@ -180,7 +180,7 @@ def test_playsession_admin_change_saves_with_inlines(
     login, site_admin, club, game_master, character, player
 ):
     """POSTing a valid PlaySession change with empty inline formsets saves."""
-    gm_membership = Membership.objects.get(user=game_master, club=club)
+    Membership.objects.get(user=game_master, club=club)
     session = PlaySession.objects.create(
         club=club,
         title="Original Title",

@@ -40,7 +40,7 @@ def _make_club_and_users():
 
 
 def _make_session(club, gm_user):
-    membership = Membership.objects.get(user=gm_user, club=club)
+    Membership.objects.get(user=gm_user, club=club)
     return PlaySession.objects.create(
         club=club,
         title="Test Session",

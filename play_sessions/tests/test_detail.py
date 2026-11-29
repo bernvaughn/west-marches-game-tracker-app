@@ -19,7 +19,7 @@ def club_and_session():
     membership = Membership.objects.create(
         user=User.objects.create_user(email="gm@test.com", password="pass12345678"),
         club=club,
-        is_
+        is_game_master=True,
     )
     character = Character.objects.create(name="Hero", club=club, owner=membership)
     session = PlaySession.objects.create(
@@ -148,7 +148,7 @@ def test_detail_time_shows_in_club_zone_across_dst(client):
     membership = Membership.objects.create(
         user=User.objects.create_user(email="gm@test.com", password="pass12345678"),
         club=club,
-        is_
+        is_game_master=True,
     )
     client.force_login(membership.user)
 
@@ -197,7 +197,7 @@ def test_detail_gm_notes_never_in_shell_for_player(client):
     club = Club.objects.create(name="GM Notes Club", slug="gm-notes")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
     player_user = User.objects.create_user(email="player@test.com", password="pass12345678")
-    gm_membership = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     Membership.objects.create(user=player_user, club=club)
 
     session = PlaySession.objects.create(

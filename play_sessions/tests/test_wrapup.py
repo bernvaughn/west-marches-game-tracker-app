@@ -72,7 +72,7 @@ def test_wrapup_session_without_ends_at(wrapup_club_and_session):
 def test_wrapup_session_14_day_edge():
     club = Club.objects.create(name="Edge Club", slug="edge-club", timezone="UTC")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
-    gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     # Session ended on 2024-06-01 22:00
     session = PlaySession.objects.create(
         club=club,
@@ -94,7 +94,7 @@ def test_wrapup_session_14_day_edge():
 def test_wrapup_session_future_session_excluded():
     club = Club.objects.create(name="Future Club", slug="future-club", timezone="UTC")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
-    gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     PlaySession.objects.create(
         club=club,
         title="Future Session",
@@ -109,7 +109,7 @@ def test_wrapup_session_future_session_excluded():
 def test_wrapup_session_cancelled_excluded():
     club = Club.objects.create(name="Cancelled Club", slug="cancelled-club", timezone="UTC")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
-    gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     PlaySession.objects.create(
         club=club,
         title="Cancelled Session",
@@ -125,7 +125,7 @@ def test_wrapup_session_cancelled_excluded():
 def test_wrapup_session_older_when_newer_exists():
     club = Club.objects.create(name="Multi Club", slug="multi-club", timezone="UTC")
     gm_user = User.objects.create_user(email="gm@test.com", password="pass12345678")
-    gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
+    Membership.objects.create(user=gm_user, club=club, is_game_master=True)
     # Older session
     PlaySession.objects.create(
         club=club,

@@ -69,10 +69,6 @@ class TestWants:
         """Default for notice is True (no row)."""
         assert wants(membership, "notice") is True
 
-    def test_wants_default_digest_off(self, membership):
-        """Default for digest is False (opt-in)."""
-        assert wants(membership, "digest") is False
-
     def test_wants_stored_row_enabled(self, membership):
         """Stored row with enabled=True returns True."""
         EmailPreference.objects.create(membership=membership, kind="reminder", enabled=True)
@@ -82,11 +78,6 @@ class TestWants:
         """Stored row with enabled=False returns False."""
         EmailPreference.objects.create(membership=membership, kind="reminder", enabled=False)
         assert wants(membership, "reminder") is False
-
-    def test_wants_digest_enabled_for_gm(self, gm_membership):
-        """GM digest can be enabled via stored row."""
-        EmailPreference.objects.create(membership=gm_membership, kind="digest", enabled=True)
-        assert wants(gm_membership, "digest") is True
 
     def test_wants_per_club_isolation(self, user):
         """Preferences are per club (per membership)."""
@@ -139,7 +130,7 @@ class TestUnsubscribeLink:
     def test_unsubscribe_link_different_kinds_different_tokens(self, membership):
         """Different kinds produce different tokens."""
         url1 = unsubscribe_link(membership.user, membership.club, "reminder")
-        url2 = unsubscribe_link(membership.user, membership.club, "digest")
+        url2 = unsubscribe_link(membership.user, membership.club, "cancel")
 
         assert url1 != url2
         assert OneTimeToken.objects.filter(purpose="unsubscribe").count() == 2
@@ -172,25 +163,6 @@ class TestUnsubscribeExtra:
         assert text == ""
         assert html == ""
 
-    def test_extra_returns_empty_for_digest_default_off(self, gm_membership):
-        """Extra returns empty for digest when default off (no row)."""
-        extra_fn = unsubscribe_extra("digest")
-        context = {"membership": gm_membership, "game_master": gm_membership}
-        text, html = extra_fn(context)
-
-        assert text == ""
-        assert html == ""
-
-    def test_extra_returns_footer_for_digest_when_enabled(self, gm_membership):
-        """Extra returns footer for digest when enabled."""
-        EmailPreference.objects.create(membership=gm_membership, kind="digest", enabled=True)
-        extra_fn = unsubscribe_extra("digest")
-        context = {"membership": gm_membership, "game_master": gm_membership}
-        text, html = extra_fn(context)
-
-        assert "GM digests" in text
-        assert "unsubscribe here" in html
-
     def test_extra_resolves_membership_from_user_club(self, membership):
         """Extra resolves membership from user + club in context."""
         extra_fn = unsubscribe_extra("reminder")
@@ -198,15 +170,6 @@ class TestUnsubscribeExtra:
         text, html = extra_fn(context)
 
         assert "session reminders" in text
-
-    def test_extra_resolves_membership_from_game_master(self, gm_membership):
-        """Extra resolves membership from game_master in context."""
-        extra_fn = unsubscribe_extra("digest")
-        EmailPreference.objects.create(membership=gm_membership, kind="digest", enabled=True)
-        context = {"game_master": gm_membership}
-        text, html = extra_fn(context)
-
-        assert "GM digests" in text
 
     def test_extra_returns_empty_when_no_membership_found(self):
         """Extra returns empty when no membership can be resolved."""
@@ -218,11 +181,9 @@ class TestUnsubscribeExtra:
         assert html == ""
 
     def test_extra_registered_for_canonical_kinds(self):
-        """Extras are registered for reminder, cancel, change, digest."""
+        """Extras are registered for reminder, cancel, change."""
 
-        # The hooks_preferences.register() should have been called during test setup
-        # but we can also test the factory directly
-        for kind in ("reminder", "cancel", "change", "digest"):
+        for kind in ("reminder", "cancel", "change"):
             extra_fn = unsubscribe_extra(kind)
             assert callable(extra_fn)
 
@@ -270,33 +231,6 @@ class TestPreferencesPage:
         # Should have "Turn off" button for reminder and notice
         assert "Turn off" in content
 
-    def test_digest_default_off(self, client, gm_membership):
-        """GM digest defaults to off (shows 'Off' badge and 'Turn on' button)."""
-        client.force_login(gm_membership.user)
-        url = reverse("mail:preferences", kwargs={"club_slug": gm_membership.club.slug})
-        response = client.get(url)
-
-        content = response.content.decode()
-        # Digest should show "Off" badge and "Turn on" button
-        assert "Off" in content
-        assert "Turn on" in content
-
-    def test_digest_shown_only_to_gm(self, client, gm_membership, membership):
-        """GM digest row only shown to game masters."""
-        client.force_login(gm_membership.user)
-        url = reverse("mail:preferences", kwargs={"club_slug": gm_membership.club.slug})
-        response = client.get(url)
-
-        content = response.content.decode()
-        assert "GM session digest" in content
-
-        # For non-GM (same club)
-        client.force_login(membership.user)
-        response = client.get(url)
-        content = response.content.decode()
-        # Non-GM in same club should NOT see GM digest
-        assert "GM session digest" not in content
-
     def test_post_toggles_one_kind_only(self, client, membership):
         """POST toggles exactly one kind for that membership."""
         client.force_login(membership.user)
@@ -329,29 +263,6 @@ class TestPreferencesPage:
         notice_pref = EmailPreference.objects.get(membership=membership, kind="notice")
         assert reminder_pref.enabled is False
         assert notice_pref.enabled is True
-
-    def test_gm_can_toggle_digest(self, client, gm_membership):
-        """GM can toggle digest preference."""
-        client.force_login(gm_membership.user)
-        url = reverse("mail:preferences", kwargs={"club_slug": gm_membership.club.slug})
-
-        # Enable digest
-        response = client.post(url, {"kind": "digest", "enabled": "on"})
-        assert response.status_code == 302
-
-        pref = EmailPreference.objects.get(membership=gm_membership, kind="digest")
-        assert pref.enabled is True
-
-    def test_non_gm_cannot_toggle_digest(self, client, membership):
-        """Non-GM cannot toggle digest (not shown, but also blocked if forced)."""
-        client.force_login(membership.user)
-        url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
-
-        # Try to force POST for digest
-        response = client.post(url, {"kind": "digest", "enabled": "on"})
-        # Should redirect but not create preference (view blocks it)
-        assert response.status_code == 302
-        assert not EmailPreference.objects.filter(membership=membership, kind="digest").exists()
 
     def test_suppressed_shows_email_off_message(self, client, membership):
         """Suppressed email shows 'email is off for you' with no switches."""
@@ -485,38 +396,6 @@ class TestPreferencesPage:
         assert reminder_pref.enabled is False
         assert wants(membership, "notice") is True
 
-    def test_post_digest_form_saves_correctly(self, client, gm_membership):
-        """POST with digest form data (enabled=on) saves only digest."""
-        client.force_login(gm_membership.user)
-        url = reverse("mail:preferences", kwargs={"club_slug": gm_membership.club.slug})
-
-        # Get the page and verify digest form has enabled=on
-        response = client.get(url)
-        content = response.content.decode()
-
-        import re
-
-        digest_form_match = re.search(
-            r'<form method="post"[^>]*>.*?name="kind" value="digest".*?</form>',
-            content,
-            re.DOTALL,
-        )
-        assert digest_form_match is not None
-        digest_form = digest_form_match.group()
-
-        # The digest form (default off) should have enabled=on (for turning on)
-        assert 'name="enabled" value="on"' in digest_form
-
-        # Submit the form data (kind=digest, enabled=on)
-        response = client.post(url, {"kind": "digest", "enabled": "on"})
-        assert response.status_code == 302
-
-        # Only digest should be enabled
-        digest_pref = EmailPreference.objects.get(membership=gm_membership, kind="digest")
-        assert digest_pref.enabled is True
-        assert wants(gm_membership, "reminder") is True
-        assert wants(gm_membership, "notice") is True
-
 
 # =============================================================================
 # Unsubscribe view tests
@@ -633,8 +512,8 @@ class TestUnsubscribeView:
         pref = EmailPreference.objects.get(membership=membership, kind="notice")
         assert pref.enabled is False
 
-    def test_unsubscribe_works_for_digest_kind(self, client, gm_membership):
-        """Unsubscribe works for digest kind (GM)."""
+    def test_unsubscribe_retired_digest_link_is_harmless(self, client, gm_membership):
+        """An old digest unsubscribe link shows 'no longer sent' and writes no row."""
         EmailPreference.objects.create(membership=gm_membership, kind="digest", enabled=True)
 
         url = unsubscribe_link(gm_membership.user, gm_membership.club, "digest")
@@ -642,9 +521,26 @@ class TestUnsubscribeView:
 
         response = client.post(reverse("mail_public:unsubscribe", kwargs={"token": token}))
         assert response.status_code == 200
+        content = response.content.decode()
+        assert "No longer sent" in content
 
+        # The retired kind is not touched: no row written, existing row unchanged
         pref = EmailPreference.objects.get(membership=gm_membership, kind="digest")
-        assert pref.enabled is False
+        assert pref.enabled is True
+
+    def test_old_digest_row_does_not_break_preferences_page(self, client, gm_membership):
+        """An old digest preference row does not crash the 'My email' page."""
+        # Simulate a leftover digest preference from before the digest was removed
+        EmailPreference.objects.create(membership=gm_membership, kind="digest", enabled=True)
+
+        client.force_login(gm_membership.user)
+        url = reverse("mail:preferences", kwargs={"club_slug": gm_membership.club.slug})
+        response = client.get(url)
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert "GM session digest" not in content
+        # Reminder and notice switches still render
+        assert "Session reminders" in content
 
 
 # =============================================================================
@@ -691,13 +587,3 @@ class TestExtrasRegistry:
 
         text, html = render_extras("change", {"membership": membership})
         assert "session change notices" in text
-
-    def test_extra_rendered_for_digest_kind(self, gm_membership):
-        """Extra is rendered for 'digest' kind when enabled."""
-        from mail.builders import render_extras
-
-        EmailPreference.objects.create(membership=gm_membership, kind="digest", enabled=True)
-
-        context = {"membership": gm_membership, "game_master": gm_membership}
-        text, html = render_extras("digest", context)
-        assert "GM digests" in text

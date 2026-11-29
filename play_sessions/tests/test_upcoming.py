@@ -54,7 +54,7 @@ def test_today_or_later_filter_starts_or_ends():
     club = _club()
     today = datetime(2024, 7, 15).date()
     now = _ny(today, 10)  # 10:00 EDT
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
 
     ended_today = _session(
         club,
@@ -89,7 +89,7 @@ def test_seven_pm_session_listed_at_eleven_pm_dropped_after_midnight():
     # Fixed clock, club zone on the far side of UTC midnight (America/New_York).
     club = _club()
     today = datetime(2024, 7, 15).date()
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     session = _session(
         club,
         starts_at=_ny(today, 19),
@@ -107,7 +107,7 @@ def test_seven_pm_session_listed_at_eleven_pm_dropped_after_midnight():
 def test_session_ending_after_midnight_counts_through_end_day():
     club = _club()
     today = datetime(2024, 7, 15).date()
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     session = _session(
         club,
         starts_at=_ny(today, 23),  # 23:00 EDT today = 03:00 UTC tomorrow
@@ -124,7 +124,7 @@ def test_cancelled_sessions_included_marked_no_answer():
     club = _club()
     now = _ny(datetime(2024, 7, 15).date(), 10)
     membership = _membership(club, "player@test.com")
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     cancelled = _session(
         club,
         starts_at=_ny(datetime(2024, 7, 17).date(), 10),
@@ -143,7 +143,7 @@ def test_cancelled_sessions_included_marked_no_answer():
 def test_ordering_by_starts_at_then_id_and_limit():
     club = _club()
     now = _ny(datetime(2024, 7, 15).date(), 10)
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     today = datetime(2024, 7, 15).date()
     late = _session(club, starts_at=_ny(today, 20), title="Late")
     early = _session(club, starts_at=_ny(today, 12), title="Early")
@@ -161,7 +161,7 @@ def test_yes_count_annotated_and_one_query_for_all_answers():
     club = _club()
     now = _ny(datetime(2024, 7, 15).date(), 10)
     membership = _membership(club, "player@test.com")
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     today = datetime(2024, 7, 15).date()
     s1 = _session(club, starts_at=_ny(today, 12), title="S1")
     s2 = _session(club, starts_at=_ny(today, 14), title="S2")
@@ -184,7 +184,7 @@ def test_my_answer_values_yes_maybe_no_none_none_for_cancelled():
     club = _club()
     now = _ny(datetime(2024, 7, 15).date(), 10)
     membership = _membership(club, "player@test.com")
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     today = datetime(2024, 7, 15).date()
     s_yes = _session(club, starts_at=_ny(today, 12), title="Yes")
     s_maybe = _session(club, starts_at=_ny(today, 13), title="Maybe")
@@ -213,7 +213,7 @@ def test_is_next_and_when_text():
     club = _club()
     today = datetime(2024, 7, 15).date()
     now = _ny(today, 10)
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     cancelled_first = _session(
         club,
         starts_at=_ny(today, 12),
@@ -257,7 +257,7 @@ def test_is_next_and_when_text():
 
     # When the first non-cancelled session is today.
     today_club = _club(slug="today-club")
-    gm_t = _membership(today_club, "gt@test.com", is_game_master=True)
+    _membership(today_club, "gt@test.com", is_game_master=True)
     _session(
         today_club,
         starts_at=_ny(today, 16),
@@ -269,7 +269,7 @@ def test_is_next_and_when_text():
 
     # In N days / in N weeks (14+ days) when that row is first.
     days_club = _club(slug="days-club")
-    gm_d = _membership(days_club, "gd@test.com", is_game_master=True)
+    _membership(days_club, "gd@test.com", is_game_master=True)
     _session(
         days_club,
         starts_at=_ny(today + timedelta(days=3), 10),
@@ -279,7 +279,7 @@ def test_is_next_and_when_text():
     assert result["sessions"][0]["when_text"] == "in 3 days"
 
     weeks_club = _club(slug="weeks-club")
-    gm_w = _membership(weeks_club, "gw@test.com", is_game_master=True)
+    _membership(weeks_club, "gw@test.com", is_game_master=True)
     _session(
         weeks_club,
         starts_at=_ny(today + timedelta(days=14), 10),
@@ -288,7 +288,7 @@ def test_is_next_and_when_text():
     result = upcoming_sessions(weeks_club, now, None, 10)
     assert result["sessions"][0]["when_text"] == "in 2 weeks"
     weeks2_club = _club(slug="weeks2-club")
-    gm_w2 = _membership(weeks2_club, "gw2@test.com", is_game_master=True)
+    _membership(weeks2_club, "gw2@test.com", is_game_master=True)
     _session(
         weeks2_club,
         starts_at=_ny(today + timedelta(days=15), 10),
@@ -314,7 +314,7 @@ def test_is_next_and_when_text():
 def test_first_month_returned_or_none():
     club = _club()
     now = _ny(datetime(2024, 7, 15).date(), 10)
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     _session(
         club,
         starts_at=_ny(datetime(2024, 7, 15).date(), 10),
@@ -339,7 +339,7 @@ def test_club_scoped_other_clubs_excluded():
     club = _club()
     other = _club(slug="other", name="Other")
     now = _ny(datetime(2024, 7, 15).date(), 10)
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     _session(
         club,
         starts_at=_ny(datetime(2024, 7, 15).date(), 10),
@@ -359,7 +359,7 @@ def test_club_scoped_other_clubs_excluded():
 def test_zone_label_uses_club_zone_key():
     club = _club()
     now = _ny(datetime(2024, 7, 15).date(), 10)
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     _session(club, starts_at=_ny(datetime(2024, 7, 15).date(), 10), title="S")
 
     result = upcoming_sessions(club, now, None, 10)
@@ -368,7 +368,7 @@ def test_zone_label_uses_club_zone_key():
 
 def test_partial_renders_rows_and_empty_state():
     club = _club()
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     membership = _membership(club, "player@test.com")
     today = datetime(2024, 7, 15).date()
     session = _session(club, starts_at=_ny(today, 16), title="Next session")
@@ -397,7 +397,6 @@ def test_partial_renders_rows_and_empty_state():
     assert "Cancelled session" in html
     assert "Cancelled" in html
     assert "You: Yes" in html
-    assert "GM:" in html
 
     # Empty state.
     html = render_to_string(
@@ -432,12 +431,10 @@ def test_can_rsvp_true_for_false_for_cancelled_and_started():
     club = _club(timezone_name="UTC")
     now = datetime(2024, 7, 15, 10, tzinfo=UTC)
     membership = _membership(club, "player@test.com")
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
 
     future = _session(club, starts_at=now + timedelta(days=1), title="Future")
-    cancelled = _session(
-        club, starts_at=now + timedelta(days=2), title="Cancelled", cancelled=True
-    )
+    cancelled = _session(club, starts_at=now + timedelta(days=2), title="Cancelled", cancelled=True)
     started = _session(club, starts_at=now - timedelta(hours=1), title="Started")
 
     result = upcoming_sessions(club, now, membership, 10)
@@ -450,7 +447,7 @@ def test_can_rsvp_true_for_false_for_cancelled_and_started():
 def test_partial_shows_rsvp_form_only_when_show_rsvp():
     """The partial renders the RSVP form only when show_rsvp is set."""
     club = _club(timezone_name="UTC")
-    gm = _membership(club, "gm@test.com", is_game_master=True)
+    _membership(club, "gm@test.com", is_game_master=True)
     membership = _membership(club, "player@test.com")
     _session(club, starts_at=datetime(2024, 7, 15, 16, tzinfo=UTC), title="Next session")
 
@@ -484,10 +481,8 @@ def test_club_home_and_calendar_have_no_rsvp_form(client, club, game_master):
     """Club home and the sessions page keep badge and link only, no RSVP form."""
     club.timezone = "UTC"
     club.save()
-    gm_membership = Membership.objects.get(user=game_master, club=club)
-    session = _session(
-        club, starts_at=timezone.now() + timedelta(days=2), title="Soon"
-    )
+    Membership.objects.get(user=game_master, club=club)
+    session = _session(club, starts_at=timezone.now() + timedelta(days=2), title="Soon")
     rsvp_action = reverse(
         "play_sessions:rsvp_set", kwargs={"club_slug": club.slug, "pk": session.pk}
     )

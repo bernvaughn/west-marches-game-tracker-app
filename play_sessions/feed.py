@@ -85,9 +85,7 @@ def build_ics(club, now):
     """
     window_start = now - timedelta(days=180)
     sessions = (
-        PlaySession.objects.for_club(club)
-        .filter(starts_at__gte=window_start)
-        .order_by("starts_at")
+        PlaySession.objects.for_club(club).filter(starts_at__gte=window_start).order_by("starts_at")
     )
     lines = [
         "BEGIN:VCALENDAR",

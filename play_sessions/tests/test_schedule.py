@@ -21,9 +21,9 @@ def make_club(slug="test-club", timezone="America/New_York"):
     return Club.objects.create(name="Test Club", slug=slug, timezone=timezone)
 
 
-def make_membership(user, club, is_is_admin=False):
+def make_membership(user, club, is_gm=False, is_admin=False):
     return Membership.objects.create(
-        user=user, club=club, is_is_club_admin=is_admin
+        user=user, club=club, is_game_master=is_gm, is_club_admin=is_admin
     )
 
 
@@ -100,7 +100,7 @@ def test_anonymous_redirect_to_login(client):
 def test_create_stores_utc_and_shows_club_zone(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -136,7 +136,7 @@ def test_create_stores_utc_and_shows_club_zone(client):
 def test_create_default_game_master_is_me(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -152,10 +152,12 @@ def test_create_default_game_master_is_me(client):
     # No game master is stored on a session anymore.
     assert session.title == "Session"
     assert not hasattr(session, "game_master")
+
+
 def test_create_makes_one_session_no_series(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -195,7 +197,7 @@ def test_single_session_dst_spring_forward(client):
     """Single session across DST start March 8, 2026 (NY)."""
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -230,7 +232,7 @@ def test_single_session_dst_fall_back(client):
     """Single session across November DST end, 2026 (NY)."""
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -270,7 +272,7 @@ def test_edit_past_session(client):
     """A past session can still be edited."""
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     session = PlaySession.objects.create(
@@ -298,7 +300,7 @@ def test_edit_past_session(client):
 def test_edit_session_leaves_others(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     # Create two separate sessions
@@ -349,7 +351,7 @@ def test_edit_session_leaves_others(client):
 def test_cancel_one_session_leaves_others(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -399,7 +401,7 @@ def test_cancel_one_session_leaves_others(client):
 def test_cancel_keeps_row_and_marks_cancelled(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     session = PlaySession.objects.create(
@@ -439,7 +441,7 @@ def test_cancel_keeps_row_and_marks_cancelled(client):
 def test_end_time_before_start_time_refused(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
@@ -479,7 +481,7 @@ def test_session_form_has_no_game_master_field(client):
 def test_manage_section_shows_for_gm_not_player(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     player = make_user("player@test.com")
     make_membership(player, club)
 
@@ -508,7 +510,7 @@ def test_manage_section_shows_for_gm_not_player(client):
 def test_manage_section_no_series_link(client):
     club = make_club(timezone="America/New_York")
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     # Create a single session
@@ -536,7 +538,7 @@ def test_manage_section_no_series_link(client):
 def test_manage_section_keeps_edit_link_on_cancelled_session(client):
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     session = PlaySession.objects.create(
@@ -596,7 +598,7 @@ def test_series_cancel_url_404(client):
     """The old series_cancel URL should 404."""
     club = make_club()
     gm = make_user("gm@test.com")
-    gm_membership = make_membership(gm, club, is_gm=True)
+    make_membership(gm, club, is_gm=True)
     login_client(client, gm)
 
     session = PlaySession.objects.create(
