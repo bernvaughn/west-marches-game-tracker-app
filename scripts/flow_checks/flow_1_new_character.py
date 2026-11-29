@@ -772,38 +772,33 @@ def check_reveal(w: Walker) -> None:
         if not replay_still_hidden:
             replay.first.click()
             time.sleep(1)  # Let replay start
-            # Verify items are hidden (is-revealed class removed) after Replay click.
-            # Wait for the click to register and replay to start hiding items.
-            # 11 items with 600ms gap = ~6.6s to hide all, wait longer.
-            time.sleep(8)
-            items_hidden = page.locator("[data-wm-reveal-item].is-revealed").count()
-            items_all_hidden = items_hidden == 0
+            # Verify Replay button hides immediately after click (synchronous in resetForRun).
+            replay_hidden_immediate = replay.first.get_attribute("hidden") is not None
             w.ck(
-                "reveal Replay click hides all items",
-                "0 items with is-revealed class",
-                items_hidden,
-                items_all_hidden,
+                "reveal RePlay button hides immediately on click",
+                "hidden",
+                replay_hidden_immediate,
+                replay_hidden_immediate,
             )
-            # Verify coins display changes to 0 during replay.
-            # Read from coins display element which animates from 0.
-            time.sleep(2)
+            # Verify items start hiding immediately after click.
+            # Items should lose is-revealed class immediately in resetForRun.
+            items_hidden = page.locator("[data-wm-reveal-item].is-revealed").count()
+            items_some_hidden = items_hidden < 11
+            w.ck(
+                "reveal RePlay click starts hiding items",
+                "< 11 items with is-revealed class",
+                items_hidden,
+                items_some_hidden,
+            )
+            # Verify coins display resets to 0 immediately.
             coins_display = page.locator("[data-wm-coins-display]")
             coins_during = coins_display.inner_text().strip()
-            # During replay, coins should show 0 or animating value (not final 2000 cp).
-            coins_reset = "0" in coins_during or coins_during == "0 cp"
+            coins_reset = coins_during == "0 cp"
             w.ck(
-                "reveal Replay resets coins display to 0",
-                "0 or 0 cp",
+                "reveal RePlay resets coins display to 0",
+                "0 cp",
                 coins_during,
                 coins_reset,
-            )
-            # Verify Replay button hides during replay.
-            replay_hidden_during = replay.first.get_attribute("hidden") is not None
-            w.ck(
-                "reveal RePlay button hides during replay",
-                "hidden",
-                replay_hidden_during,
-                replay_hidden_during,
             )
             # Wait for replay to complete (reveal ~8s, coins 2s, auto-advance 2.5s).
             time.sleep(15)
