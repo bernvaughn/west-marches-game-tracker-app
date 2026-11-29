@@ -641,8 +641,11 @@ def test_bringing_view_session_detail_shows_badge_and_button(client):
     assert response.status_code == 200
 
     page = response.content.decode()
-    assert "Bringing" in page
-    assert "Bring this character" in page
+    # Exactly one Bringing badge for the hinted character
+    assert page.count("badge bg-success") == 1
+    assert 'title="This character is being brought to the session"' in page
+    # Exactly one Bring button for the unhinted character
+    assert page.count("Bring this character") == 1
 
 
 @pytest.mark.story("P6")
@@ -665,8 +668,11 @@ def test_bringing_view_attendance_page_shows_badge_and_button(client):
     assert response.status_code == 200
 
     page = response.content.decode()
-    assert "Bringing" in page
-    assert "Bring this character" in page
+    # Exactly one Bringing badge for the hinted character
+    assert page.count("badge bg-success") == 1
+    assert 'title="This character is being brought to the session"' in page
+    # Exactly one Bring button for the unhinted character
+    assert page.count("Bring this character") == 1
 
 
 @pytest.mark.story("P6")
