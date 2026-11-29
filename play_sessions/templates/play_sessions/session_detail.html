@@ -2,15 +2,15 @@
 {% load accounts_tags play_sessions_tags %}
 
 {% block content %}
-{% url 'play_sessions:calendar' as calendar_url %}
-{% include "components/page_header.html" with title=session.title back_url=calendar_url back_label="Calendar" %}
+{% url 'play_sessions:calendar' club.slug as calendar_url %}
+{% include "components/page_header.html" with title=session.title back_url=calendar_url back_label="Back to Sessions" %}
 
 <div class="card mb-3">
   <div class="card-body">
     <dl class="row mb-0">
       <dt class="col-sm-2">Date</dt>
       <dd class="col-sm-10">
-        {{ starts_local|date:"l, F j, Y" }} at {{ starts_local|session_time:club }}
+        {{ starts_local|date:"l, j M Y" }} at {{ starts_local|session_time:club }}
         {% if ends_local %}–{{ ends_local|session_time:club }}{% endif %}
       </dd>
 
