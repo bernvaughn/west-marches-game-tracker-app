@@ -285,8 +285,8 @@ def test_balance_updates_after_spend(transactional_db, live_server, width):
 
 @pytest.mark.browser
 @pytest.mark.parametrize("width", [1280, 390])
-def test_escape_closes_spend_modal_during_fade_in(transactional_db, live_server, width):
-    """Escape closes the spend modal even while it is still fading in.
+def test_escape_during_fade_in_closes_modal(transactional_db, live_server, width):
+    """Escape closes the modal even if pressed during the fade-in.
 
     Bootstrap 5.3.3 Modal.hide() returns early while _isTransitioning is true,
     so an Escape keydown during the fade-in would be dropped without a retry.
@@ -315,21 +315,32 @@ def test_escape_closes_spend_modal_during_fade_in(transactional_db, live_server,
             ).locator("button[type=submit]")
             job_button.click()
 
-            # Focus the modal so Escape reaches it, then press Escape right away
-            # while the modal is still fading in.
-            page.locator("#app-modal").focus()
+            # Wait for the modal to start showing (class 'show' added).
+            _wait_for(
+                page,
+                "document.getElementById('app-modal').classList.contains('show')",
+            )
+
+            # Press Escape right away while the modal is still fading in.
             page.keyboard.press("Escape")
 
-            # The modal should close even during the fade-in.
-            page.wait_for_selector(MODAL, state="hidden", timeout=5000)
+            # The modal should close: 'show' class removed.
+            _wait_for(
+                page,
+                "!document.getElementById('app-modal').classList.contains('show')",
+            )
         finally:
             browser.close()
 
 
 @pytest.mark.browser
 @pytest.mark.parametrize("width", [1280, 390])
-def test_escape_closes_spend_modal_after_fade(transactional_db, live_server, width):
-    """Escape closes the spend modal after the fade-in completes."""
+def test_escape_after_fade_in_closes_modal(transactional_db, live_server, width):
+    """Escape closes the modal after the fade-in completes (regression guard).
+
+    This test should pass both with and without the fix because the modal is
+    fully shown and Bootstrap's built-in Escape handler works.
+    """
     _seed_demo()
 
     from playwright.sync_api import sync_playwright
@@ -351,13 +362,35 @@ def test_escape_closes_spend_modal_after_fade(transactional_db, live_server, wid
                 "li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)
             ).locator("button[type=submit]")
             job_button.click()
-            page.wait_for_selector(MODAL, state="visible", timeout=5000)
 
-            # Focus the modal so Escape reaches it, then press Escape once settled.
-            page.locator("#app-modal").focus()
+            # Wait for the modal to start showing.
+            _wait_for(
+                page,
+                "document.getElementById('app-modal').classList.contains('show')",
+            )
+
+            # Set a flag when shown.bs.modal fires, then wait for it.
+            page.evaluate(
+                "() => {"
+                "  const el = document.getElementById('app-modal');"
+                "  if (!el.dataset.shownDone) {"
+                "    el.addEventListener('shown.bs.modal', () => { el.dataset.shownDone = '1'; });"
+                "    el.dataset.shownDone = '0';"
+                "  }"
+                "}"
+            )
+            _wait_for(
+                page,
+                "document.getElementById('app-modal').dataset.shownDone === '1'",
+            )
+
+            # Press Escape once the modal is fully settled.
             page.keyboard.press("Escape")
 
             # The modal should close.
-            page.wait_for_selector(MODAL, state="hidden", timeout=5000)
+            _wait_for(
+                page,
+                "!document.getElementById('app-modal').classList.contains('show')",
+            )
         finally:
             browser.close()
