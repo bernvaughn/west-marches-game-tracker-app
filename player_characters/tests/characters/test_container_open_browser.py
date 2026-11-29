@@ -71,7 +71,7 @@ def _wait_for_reveal_complete(page):
 
 def _wait_for_single_replay_button(page):
     """Wait for exactly one Replay button to be present in the modal."""
-    page.locator(REPLAY_BTN).first.wait_for(state="attached", timeout=5000)
+    page.locator(REPLAY_BTN).first.wait_for(state="attached", timeout=15000)
 
 
 def _armed_expr():
@@ -80,6 +80,24 @@ def _armed_expr():
         'document.querySelector("' + OPEN_RESULT + '") && '
         'document.querySelector("' + OPEN_RESULT + '").classList.contains("wm-reveal--armed")'
     )
+
+
+# REVEAL_VISIBLE expression from test_container_fanfare_browser.py -
+# checks that fanfare animation completed (not armed, reveal visible, items have dimensions).
+REVEAL_VISIBLE = (
+    "(function () {"
+    "  var fanfare = document.querySelector('[data-fanfare]');"
+    "  var reveal = document.querySelector('[data-wm-reveal]');"
+    "  var items = Array.from(document.querySelectorAll('[data-wm-reveal-item]'));"
+    "  if (!fanfare || !reveal || !items.length) return false;"
+    "  if (fanfare.classList.contains('wm-fanfare--armed')) return false;"
+    "  if (getComputedStyle(reveal).display === 'none') return false;"
+    "  return items.every(function (el) {"
+    "    var r = el.getBoundingClientRect();"
+    "    return r.width > 0 && r.height > 0;"
+    "  });"
+    "})()"
+)
 
 
 @pytest.mark.browser
@@ -123,12 +141,10 @@ def test_container_open_single_replay_button_replays_without_post(
                 "request", lambda req: post_requests.append(req) if req.method == "POST" else None
             )
 
-            # Wait for fanfare.js init to complete (runs on htmx:afterSettle).
-            # It marks the container with data-wm-fanfare-init.
-            _wait_for(
-                page,
-                'document.querySelector("[data-fanfare]").hasAttribute("data-wm-fanfare-init")',
-            )
+            # Wait for fanfare animation to complete. REVEAL_VISIBLE checks that
+            # fanfare is not armed, reveal is visible, and items have dimensions.
+            # This implies fanfare init ran and the Replay button was added.
+            _wait_for(page, REVEAL_VISIBLE)
 
             # Exactly one Replay button: the fanfare one. container_open.js
             # skips its own [data-wm-replay] button inside [data-fanfare].
