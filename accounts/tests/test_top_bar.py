@@ -173,7 +173,12 @@ def test_hamburger_first_club_name_second_no_brand(login, club, player):
     b = bar(body)
     assert b.index("wm-hamburger") < b.index("club-switcher") < b.index("wm-shortcuts")
     assert "Downtime Market" not in b and "West Marches" not in b
-    assert "<title>" in body and "Downtime Market" in body[: body.index("</title>")]
+    # Title block now includes club name (e.g., "Dashboard - Club A")
+    title_start = body.index("<title>") + len("<title>")
+    title_end = body.index("</title>")
+    title_text = body[title_start:title_end]
+    assert title_text.strip() != ""
+    assert club.name in title_text
     assert 'id="site-menu-title">Downtime Market<' in body
 
 
