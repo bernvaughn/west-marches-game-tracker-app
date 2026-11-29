@@ -120,6 +120,13 @@ def first_int(text: str | None) -> int | None:
     return int(match.group(0).replace(",", "")) if match else None
 
 
+def coin_texts_equal(a: str | None, b: str | None) -> bool:
+    """True if two coin texts (for example "5 gp" and "500 cp") denote the same copper total."""
+    if a is None or b is None:
+        return a is None and b is None
+    return parse_coins([a]) == parse_coins([b])
+
+
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
     """Poll a Python callable until it returns something truthy, else return None."""
     end = time.time() + timeout
@@ -391,7 +398,7 @@ def check_board(w: Walker) -> str:
             page.locator("h1").first.inner_text().strip(),
             page.locator("h1").first.inner_text().strip() == "Quests",
         )
-    return reward_coin
+    return {PELTS: reward_coin, MAPS: maps_coin}
 
 
 def check_pack_detail(w: Walker) -> None:
@@ -759,6 +766,370 @@ def check_reload_and_sheet(
     return after
 
 
+GM_QUEST_NAME = "GM Flow Check Quest"
+
+
+def wait_for_modal_open(page, timeout: float = 10.0) -> bool:
+    return bool(wait_until(lambda: page.locator("#app-modal.show").count() == 1, timeout))
+
+
+def wait_for_modal_closed(page, timeout: float = 10.0) -> bool:
+    return bool(wait_until(lambda: page.locator("#app-modal.show").count() == 0, timeout))
+
+
+def body_scroll_locked(page) -> bool:
+    return bool(page.evaluate("document.body.classList.contains('modal-open')"))
+
+
+def pick_gm_item(w: Walker, label_text: str) -> None:
+    """Pick an item in the first item picker on the page (the requirement row)."""
+    page = w.page
+    search = page.locator(".wm-item-picker").first.locator("input[type=search]")
+    search.click()
+    search.fill(label_text.split()[0].lower())
+    result = page.locator(".wm-item-picker-result").filter(has_text=label_text).first
+    wait_until(lambda: result.count() > 0, 10)
+    result.click()
+
+
+def wait_for_scroll_lock_released(page, timeout: float = 5.0) -> bool:
+    return bool(wait_until(lambda: not body_scroll_locked(page), timeout))
+
+
+def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
+    """Open the quest turn-in modal from the dashboard quest card.
+
+    Tests every close path (Escape, header X, Cancel, backdrop), checks the
+    modal shows the reward rows and a coin amount equal to the board amount,
+    then turns in through the modal. Returns the copper gained for the sheet
+    check that follows.
+    """
+    page = w.page
+    gained = parse_coins([pelts_reward]) or 0
+    mark = w.rec.mark()
+
+    w.goto("/c/demo/", "club home")
+    card = page.locator("#dashboard-card-quests")
+    w.ck("dashboard quest card present", "1", card.count(), card.count() == 1)
+
+    # Details link: open the quest detail page from the card.
+    detail_link = card.get_by_role("link", name=PELTS, exact=True)
+    w.click_nav(detail_link, f"'Details' link for {PELTS}", re.compile(r"/c/demo/quests/\d+/$"))
+    w.ck(
+        f"detail heading from card: {PELTS}",
+        PELTS,
+        page.locator("h1").first.inner_text().strip(),
+        page.locator("h1").first.inner_text().strip() == PELTS,
+    )
+    # Return to the club home (dashboard) for the Turn in button.
+    w.goto("/c/demo/", "club home")
+    card = page.locator("#dashboard-card-quests")
+
+    def open_modal() -> None:
+        card.locator("button:has-text('Turn in')").first.click(force=True)
+        wait_for_modal_open(page)
+        # The Turn in button re-fetches the modal via HTMX; wait for fresh content.
+        wait_until(
+            lambda: page.locator("#app-modal .modal-content .modal-title").count() > 0,
+            10,
+        )
+
+    def modal_closed() -> bool:
+        return page.locator("#app-modal.show").count() == 0
+
+    def closed_and_unlocked() -> bool:
+        return modal_closed() and not body_scroll_locked(page)
+
+    # Close paths: Escape, header X, Cancel, backdrop. Re-open after each.
+    open_modal()
+    page.keyboard.press("Escape")
+    closed = wait_until(closed_and_unlocked, 10)
+    w.ck(
+        "modal closes with Escape",
+        "closed, no scroll lock",
+        "closed" if closed else "still open or locked",
+        closed,
+    )
+
+    open_modal()
+    page.locator("#app-modal .btn-close").first.click()
+    closed = wait_until(closed_and_unlocked, 10)
+    w.ck(
+        "modal closes with header X",
+        "closed, no scroll lock",
+        "closed" if closed else "still open or locked",
+        closed,
+    )
+
+    open_modal()
+    page.locator("#app-modal button:has-text('Cancel')").first.click()
+    closed = wait_until(closed_and_unlocked, 10)
+    w.ck(
+        "modal closes with Cancel",
+        "closed, no scroll lock",
+        "closed" if closed else "still open or locked",
+        closed,
+    )
+
+    if w.width >= 576:
+        open_modal()
+        # Programmatic click on the backdrop element itself (not a pointer click
+        # that the centered dialog could intercept).
+        page.evaluate("document.querySelector('.modal-backdrop')?.click()")
+        closed = wait_until(closed_and_unlocked, 10)
+        w.ck(
+            "modal closes on backdrop click",
+            "closed",
+            "closed" if closed else "still open or locked",
+            closed,
+        )
+    else:
+        w.ck(
+            "modal closes on backdrop click",
+            "skipped (fullscreen modal at this width)",
+            "skipped",
+            True,
+        )
+
+    # Leave the modal open for the content checks.
+    open_modal()
+    content = page.locator("#app-modal .modal-content")
+    title = content.locator(".modal-title").first.inner_text().strip()
+    w.ck(
+        "modal title",
+        f"Turn in: {PELTS}",
+        title,
+        title == f"Turn in: {PELTS}",
+    )
+    table = content.locator("table.wm-data-table")
+    w.ck(
+        "modal requirement table",
+        "visible with Needed / Has / OK",
+        table.is_visible(),
+        table.is_visible(),
+    )
+    rewards = content.locator(".wm-reward-list")
+    reward_text = rewards.inner_text().replace("\n", " ").strip()
+    w.ck(
+        "modal reward rows",
+        f"{pelts_reward} reward row",
+        reward_text,
+        pelts_reward in reward_text,
+    )
+    modal_coin = content.locator(".wm-reward-item .coin").first.inner_text().strip()
+    w.ck(
+        "modal coin amount equals board amount",
+        pelts_reward,
+        modal_coin,
+        coin_texts_equal(modal_coin, pelts_reward),
+    )
+    turnin_button = content.locator("button.btn-primary[type=submit]").first
+    w.ck(
+        "modal turn-in button",
+        "enabled 'Turn in as Aria Windrunner'",
+        f"enabled={turnin_button.is_enabled()} {turnin_button.inner_text().strip()!r}",
+        turnin_button.is_enabled() and "Turn in as Aria Windrunner" in turnin_button.inner_text(),
+    )
+
+    # Turn in through the modal: POST to quests:turn_in, 204, redirect to board.
+    quest_path = page.locator("#app-modal .modal-content form").first.get_attribute("action")
+    w.ck(
+        f"modal turn-in form action: {PELTS}",
+        "quests:turn_in URL",
+        quest_path,
+        quest_path is not None and quest_path.endswith("/turn-in/"),
+    )
+    with page.expect_response(
+        lambda r: r.request.method == "POST" and r.url.endswith(quest_path)
+    ) as info:
+        turnin_button.click()
+    status = info.value.status
+    w.ck(f"modal turn-in POST: {PELTS}", "2xx/3xx", status, 200 <= status < 400)
+    landed = wait_until(lambda: page.evaluate("location.pathname") == BOARD_PATH, 15)
+    page.wait_for_load_state("networkidle")
+    w.ck(
+        f"modal turn-in redirects to the board: {PELTS}",
+        BOARD_PATH,
+        page.evaluate("location.pathname"),
+        landed,
+    )
+    expected_toast = (
+        f"✦ Aria Windrunner completed {PELTS}! Reward: {pelts_reward}, 1 Healing potion"
+    )
+    toast = w.toast_text()
+    w.ck(f"modal turn-in toast: {PELTS}", expected_toast, toast, toast == expected_toast)
+    fanfare = page.locator("[data-fanfare]")
+    w.ck(
+        f"modal turn-in celebration: {PELTS}",
+        "fanfare present",
+        fanfare.count(),
+        fanfare.count() == 1,
+    )
+    if fanfare.count():
+        w.ck(
+            f"modal turn-in celebration text: {PELTS}",
+            f"'Quest complete: {PELTS}'",
+            fanfare.first.inner_text().strip()[:80],
+            f"Quest complete: {PELTS}" in fanfare.first.inner_text(),
+        )
+
+    # Reload the dashboard and check the card updated (Pelts is exhausted, so
+    # it leaves the "Ready to turn in" list).
+    w.goto("/c/demo/", "club home")
+    page.wait_for_load_state("networkidle")
+    card = page.locator("#dashboard-card-quests")
+    pelts_still_ready = card.get_by_role("link", name=PELTS, exact=True).count() > 0
+    w.ck(
+        f"dashboard card updated after turn-in: {PELTS}",
+        "Pelts no longer listed as ready",
+        f"pelts_ready={pelts_still_ready}",
+        not pelts_still_ready,
+    )
+    # Back on the quest board for the follow-up sections.
+    w.goto("/c/demo/quests/", "quest board")
+
+    new_problems = w.rec.since(mark)
+    w.ck(
+        "modal section clean",
+        "no console or http errors",
+        "; ".join(new_problems) if new_problems else "none",
+        not new_problems,
+    )
+    return gained
+
+
+def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
+    """Check the game master quest manage pages: list, new, edit, delete, coin field.
+
+    Creates a quest with a 5 gp coin reward, verifies the coin amount round-trips
+    to the player board as alice, then deletes the never-completed quest.
+    """
+    page = w.page
+    lib.login(w.page, w.base_url, "gm")
+    w.goto("/c/demo/quests/manage/", "GM quest list")
+    w.ck(
+        "GM quest list heading",
+        "Manage quests",
+        page.locator("h1").first.inner_text().strip(),
+        page.locator("h1").first.inner_text().strip() == "Manage quests",
+    )
+    new_button = page.get_by_role("link", name="New quest")
+    w.ck("GM 'New quest' button present", "1", new_button.count(), new_button.count() == 1)
+    if not new_button.count():
+        return
+    w.click_nav(new_button, "'New quest' link", re.compile(r"/c/demo/quests/manage/new/$"))
+
+    w.ck(
+        "on GM create page",
+        "/c/demo/quests/manage/new/",
+        page.evaluate("location.pathname"),
+        page.evaluate("location.pathname") == "/c/demo/quests/manage/new/",
+    )
+    page.locator('input[name="name"]').fill(GM_QUEST_NAME)
+    page.locator('textarea[name="description"]').fill("Flow check quest")
+    pick_gm_item(w, "Wolf pelt")
+    page.locator('input[name="req-0-quantity"]').fill("1")
+    page.locator('input[name="rew-0-coins_gp"]').fill("5")
+    save_button = page.locator(
+        'form.wm-form:has(input[name="name"]) button.btn-primary[type=submit]:has-text("Save")'
+    ).first
+    w.ck("GM create form Save button present", "1", save_button.count(), save_button.count() == 1)
+    if not save_button.count():
+        return
+    w.ck(
+        "GM create Save button text",
+        "Save",
+        save_button.inner_text().strip(),
+        save_button.inner_text().strip() == "Save",
+    )
+    with page.expect_navigation(wait_until="networkidle") as info:
+        save_button.click(force=True)
+    resp = info.value
+    status = resp.status if resp else None
+    w.ck(
+        "GM create form Save",
+        "2xx/3xx",
+        status,
+        status is not None and 200 <= status < 400,
+    )
+    w.ck(
+        "back on GM quest list",
+        "/c/demo/quests/manage/",
+        page.evaluate("location.pathname"),
+        "/c/demo/quests/manage/" in page.evaluate("location.pathname"),
+    )
+
+    row = (
+        page.locator("tr")
+        .filter(has=page.get_by_role("link", name=GM_QUEST_NAME, exact=True))
+        .first
+    )
+    w.ck(f"GM quest {GM_QUEST_NAME} appears in the list", "1", row.count(), row.count() == 1)
+    if not row.count():
+        return
+
+    # Edit: the coin field round-trips the saved value.
+    w.click_nav(
+        row.locator("a[aria-label='Edit quest']").first,
+        f"GM edit pencil for {GM_QUEST_NAME}",
+        re.compile(r"/c/demo/quests/manage/\d+/edit/$"),
+    )
+    gp_input = page.locator('input[name="rew-0-coins_gp"]').first
+    w.ck(
+        f"GM edit coin field kept: {GM_QUEST_NAME}",
+        "5",
+        gp_input.input_value(),
+        gp_input.input_value() == "5",
+    )
+    w.click_nav(
+        page.get_by_role("link", name="Cancel").first,
+        "GM edit Cancel",
+        re.compile(r"/c/demo/quests/manage/$"),
+    )
+
+    # Player board: alice sees the same coin amount.
+    lib.login(w.page, w.base_url, "player")
+    w.goto("/c/demo/quests/", "player quest board")
+    gm_notice = page.locator("article.wm-notice").filter(
+        has=page.get_by_role("link", name=GM_QUEST_NAME, exact=True)
+    )
+    w.ck(
+        f"GM quest on player board: {GM_QUEST_NAME}",
+        "1",
+        gm_notice.count(),
+        gm_notice.count() == 1,
+    )
+    if gm_notice.count():
+        board_coin = gm_notice.locator("dd .coin").first.inner_text().strip()
+        w.ck(
+            f"GM quest coin amount on player board: {GM_QUEST_NAME}",
+            maps_reward,
+            board_coin,
+            coin_texts_equal(board_coin, maps_reward),
+        )
+
+    # Delete the never-completed quest.
+    lib.login(w.page, w.base_url, "gm")
+    w.goto("/c/demo/quests/manage/", "GM quest list")
+    row = (
+        page.locator("tr")
+        .filter(has=page.get_by_role("link", name=GM_QUEST_NAME, exact=True))
+        .first
+    )
+    if row.count():
+        w.click_nav(
+            row.locator("button[title='Delete quest']").first,
+            f"GM delete trash for {GM_QUEST_NAME}",
+            re.compile(r"/c/demo/quests/manage/$"),
+        )
+        w.ck(
+            f"GM quest {GM_QUEST_NAME} deleted",
+            "gone from the list",
+            page.locator(f"text={GM_QUEST_NAME}").count(),
+            0,
+        )
+
+
 def run_flow(w: Walker) -> None:
     lib.login(w.page, w.base_url, "player")
     w.goto("/c/demo/", "club home")
@@ -774,25 +1145,25 @@ def run_flow(w: Walker) -> None:
     base = state.get("base")
     if base is None or base["cp"] is None:
         return
-    w.section("board", lambda: state.setdefault("reward", check_board(w)))
+    w.section("board", lambda: state.setdefault("board_rewards", check_board(w)))
+    board_rewards = state.get("board_rewards") or {}
+    pelts_reward = board_rewards.get(PELTS) or "10 gp"
+    maps_reward = board_rewards.get(MAPS) or "5 gp"
     w.section("pack detail", lambda: check_pack_detail(w))
     w.section("pelts detail", lambda: check_pelts_detail(w))
     w.section("character switch", lambda: check_wren(w))
     w.section("header controls", lambda: check_header_controls(w))
 
-    reward = state.get("reward") or "10 gp"
     w.section(
-        "pelts turn-in",
-        lambda: (
-            w.click_nav(
-                w.notice(PELTS).get_by_role("link", name=PELTS, exact=True),
-                "title link before turn-in",
-                re.compile(r"/c/demo/quests/\d+/$"),
-            ),
-            turn_in(w, PELTS, f"{reward}, 1 Healing potion", [reward, "1 Healing potion"]),
-            check_board_after_pelts(w),
-            check_pelts_detail_after(w),
+        "dashboard modal turn-in (Pelts)",
+        lambda: state.setdefault(
+            "modal_gained",
+            check_dashboard_modal(w, pelts_reward),
         ),
+    )
+    w.section(
+        "pelts turn-in after checks",
+        lambda: (check_board_after_pelts(w), check_pelts_detail_after(w)),
     )
     w.section(
         "pelts reload and sheet",
@@ -822,7 +1193,7 @@ def run_flow(w: Walker) -> None:
                 "title link before turn-in",
                 re.compile(r"/c/demo/quests/\d+/$"),
             ),
-            turn_in(w, MAPS, "5 gp", ["5 gp"]),
+            turn_in(w, MAPS, f"{maps_reward}", [maps_reward]),
         ),
     )
     w.section(
@@ -830,7 +1201,7 @@ def run_flow(w: Walker) -> None:
         lambda: check_reload_and_sheet(
             w,
             mid,
-            500,
+            parse_coins([maps_reward]) or 500,
             {
                 "Parchment": (15, "10 handed in"),
                 "Wolf pelt": (0, "unchanged"),
@@ -838,6 +1209,7 @@ def run_flow(w: Walker) -> None:
             },
         ),
     )
+    w.section("game master quests", lambda: check_gm_quests(w, maps_reward))
 
 
 def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
