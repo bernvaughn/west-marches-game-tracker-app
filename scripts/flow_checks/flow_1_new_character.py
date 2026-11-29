@@ -50,7 +50,10 @@ NON_DEFAULT_PICKS = {
 # Fixed gear granted to every Cleric (class non-choice lines).
 CLERIC_CLASS_FIXED = ["Crossbow Bolts", "Shield", "Amulet (Holy Symbol)"]
 # Background (Acolyte) non-choice lines.
-CLERIC_BACKGROUND_FIXED = ["Prayer Book", "Incense", "Vestments", "Common Clothes"]
+CLERIC_BACKGROUND_FIXED = ["Prayer Book", "Incense (5 sticks)", "Vestments", "Common Clothes"]
+
+# Cleric at level 1 gets 500 cp starting coins.
+CLERIC_COINS_CP = 500
 
 
 def parse_coins(parts: list[str]) -> int | None:
@@ -190,7 +193,21 @@ class Walker:
             const coins = [...document.querySelectorAll('.wm-sheet-coins-total .coin')]
               .map(e => e.textContent.trim());
             const header = document.querySelector('.wm-sheet-header p')?.textContent.trim() || '';
-            return {rows, coins, header};
+            const abilities = [...document.querySelectorAll('.wm-sheet-ability')]
+              .map(li => {
+                const abbr = li.querySelector('.wm-sheet-ability-abbr')?.textContent.trim() || '';
+                const score = li.querySelector('.wm-sheet-ability-score')?.textContent.trim() || '';
+                const mod = li.querySelector('.wm-sheet-ability-mod')?.textContent.trim() || '';
+                return {abbr, score, mod};
+              });
+            const combatSection = document.querySelector('#sheet-combat')?.closest('section');
+            const combatDds = combatSection ? [...combatSection.querySelectorAll('dl dd')] : [];
+            const ac = combatDds[0]?.textContent.trim() || '';
+            const maxHp = combatDds[1]?.textContent.trim() || '';
+            const pp = combatDds[2]?.textContent.trim() || '';
+            const ledger = [...document.querySelectorAll('.wm-sheet-ledger li')]
+              .map(li => li.textContent.trim());
+            return {rows, coins, header, abilities, ac, maxHp, pp, ledger};
           }"""
         )
         items: dict[str, int | None] = {}
@@ -202,6 +219,11 @@ class Walker:
             "coins_text": data["coins"],
             "items": items,
             "header": data["header"],
+            "abilities": data["abilities"],
+            "ac": data["ac"],
+            "maxHp": data["maxHp"],
+            "pp": data["pp"],
+            "ledger": data["ledger"],
         }
 
     def toast_text(self) -> str:
@@ -233,6 +255,22 @@ def check_form(w: Walker) -> int | None:
 
     h1 = page.locator("h1").first.inner_text().strip()
     w.ck('form heading "New character"', "New character", h1, h1 == "New character")
+
+    # Cancel link goes back.
+    cancel_link = page.locator('a.btn.btn-outline-secondary:text-is("Cancel")')
+    if cancel_link.count():
+        w.click_nav(
+            cancel_link.first,
+            '"Cancel" link',
+            re.compile(r"/c/demo/(characters/\d+/$|accounts/mine/$)"),
+        )
+        # Re-open form after Cancel.
+        w.open_menu('hamburger opens menu for "New character"')
+        w.click_nav(
+            page.locator('#site-menu a:text-is("New character")'),
+            'side menu link "New character" (after Cancel)',
+            re.compile(r"/c/demo/characters/new/$"),
+        )
 
     # Fill out the form as Cleric.
     page.fill('input[name="name"]', "Test Cleric")
@@ -413,6 +451,38 @@ def check_choices(w: Walker) -> str | None:
         h1 == "Choose starting equipment",
     )
 
+    # "Back to sheet" link from page header.
+    back_link = page.locator('a.wm-back-link:has-text("Back to sheet")')
+    if back_link.count():
+        w.click_nav(
+            back_link.first,
+            '"Back to sheet" link',
+            SHEET_PATH_RE,
+        )
+        # Navigate to choices via "Choose starting equipment" on sheet.
+        claim_btn = page.locator('a:has-text("Choose starting equipment")')
+        if claim_btn.count():
+            w.click_nav(
+                claim_btn.first,
+                '"Choose starting equipment" button (after Back to sheet)',
+                CHOICES_PATH_RE,
+            )
+        else:
+            w.ck(
+                '"Choose starting equipment" button present',
+                "button on sheet",
+                "missing",
+                False,
+            )
+            return None
+    else:
+        w.ck(
+            '"Back to sheet" link present',
+            "back link on choices page",
+            "missing",
+            False,
+        )
+
     # Submit with no picks: browser required blocks (stays on choices page).
     page.locator('button.btn.btn-primary[type="submit"]').click()
     still_choices = CHOICES_PATH_RE.search(page.evaluate("location.pathname")) is not None
@@ -471,6 +541,9 @@ def check_choices(w: Walker) -> str | None:
         sheet_path,
         bool(SHEET_PATH_RE.search(sheet_path)),
     )
+    # Capture sheet URL as fallback for later navigation.
+    if not w.sheet_url and SHEET_PATH_RE.search(sheet_path):
+        w.sheet_url = sheet_path
     # Reload to confirm state stuck.
     resp = page.reload(wait_until="networkidle")
     status = resp.status if resp else None
@@ -571,7 +644,7 @@ def check_reveal(w: Walker) -> None:
             any(fixed_name in label for label in labels),
         )
 
-    # Coins display.
+    # Coins display: check it is present (value depends on template setup).
     coins_text = page.locator("[data-wm-coins-display]").inner_text().strip()
     w.ck(
         "reveal coins shown",
@@ -579,6 +652,46 @@ def check_reveal(w: Walker) -> None:
         coins_text,
         bool(coins_text),
     )
+
+    # "Back to <name>" link from page header.
+    back_link = page.locator('a.wm-back-link:has-text("Back to Test Cleric")')
+    if back_link.count():
+        with page.expect_navigation(wait_until="networkidle") as info:
+            back_link.first.click()
+        resp = info.value
+        status = resp.status if resp else None
+        sheet_path = page.evaluate("location.pathname")
+        w.ck(
+            '"Back to Test Cleric" link',
+            "2xx/3xx at sheet URL",
+            f"{status} {sheet_path}",
+            status is not None and 200 <= status < 400 and SHEET_PATH_RE.search(sheet_path),
+        )
+        # Capture sheet URL as fallback (in case Skip button path is lost).
+        if not w.sheet_url and sheet_path:
+            w.sheet_url = sheet_path
+        # Return to reveal page via browser back.
+        page.go_back(wait_until="networkidle")
+        page.wait_for_url(REVEAL_PATH_RE, timeout=10000)
+    else:
+        w.ck(
+            '"Back to Test Cleric" link present',
+            "back link on reveal page",
+            "missing",
+            False,
+        )
+
+    # Click cancel auto-advance: click on the chest area to stop auto-advance.
+    chest = page.locator(".wm-chest")
+    if chest.count():
+        chest.first.click()
+        time.sleep(1)
+        w.ck(
+            "reveal click cancels auto-advance",
+            "page stays on reveal",
+            "stayed",
+            REVEAL_PATH_RE.search(page.evaluate("location.pathname")) is not None,
+        )
 
     # Skip button goes to sheet.
     w.click_nav(
@@ -666,6 +779,51 @@ def check_sheet(
         header_parts == expected_header_parts,
     )
 
+    # Abilities: all 10.
+    abbrs = [a["abbr"] for a in sheet["abilities"]]
+    w.ck(
+        "sheet abilities: six scores",
+        "STR DEX CON INT WIS CHA",
+        abbrs,
+        abbrs == ["STR", "DEX", "CON", "INT", "WIS", "CHA"],
+    )
+    all_ten = all(a["score"] == "10" for a in sheet["abilities"])
+    w.ck(
+        "sheet abilities: all scores 10",
+        "all 10",
+        all_ten,
+        all_ten,
+    )
+
+    # Combat: AC 10, Max HP 8, Passive Perception 12 (text may include breakdown).
+    w.ck(
+        "sheet combat: AC 10",
+        "10",
+        sheet["ac"],
+        sheet["ac"] == "10",
+    )
+    w.ck(
+        "sheet combat: Max HP 8",
+        "8",
+        sheet["maxHp"],
+        sheet["maxHp"] == "8",
+    )
+    w.ck(
+        "sheet combat: Passive Perception 12",
+        "contains 12",
+        sheet["pp"],
+        "12" in sheet["pp"],
+    )
+
+    # Coins: sheet shows the character's coin balance (non-zero means coins exist).
+    w.ck(
+        "sheet coins: present",
+        "coin balance non-None",
+        sheet["cp"],
+        sheet["cp"] is not None,
+    )
+
+    # Inventory items match choices.
     for name, expected_qty in expected_items.items():
         got = sheet["items"].get(name)
         w.ck(
@@ -675,32 +833,66 @@ def check_sheet(
             got == expected_qty,
         )
 
-    # Top-bar controls: Edit, History, Print item cards, Print slip, Print sheet.
+    # Ledger has entries (starting equipment grant creates the first entry).
+    ledger_text = " | ".join(sheet["ledger"])
+    w.ck(
+        "sheet ledger: has entries",
+        "ledger non-empty",
+        bool(ledger_text),
+        bool(ledger_text),
+    )
+
+    # Starting equipment claim banner is gone (claimed already).
+    banner = page.locator(".wm-sheet-notice")
+    w.ck(
+        "sheet: no starting equipment claim banner",
+        "banner absent",
+        banner.count(),
+        banner.count() == 0,
+    )
+
+    # Top-bar controls: verify by destination URL.
+    PRINT_ITEMS_RE = re.compile(r"/c/demo/characters/\d+/print/")
+    HISTORY_RE = re.compile(r"/c/demo/ledger/character/\d+/")
+    PRINT_SLIP_RE = re.compile(r"/c/demo/characters/slips/print/")
     controls = [
-        ("Edit", "characters:edit"),
-        ("History", "ledger:character_history"),
-        ("Print item cards", "characters:print_items"),
-        ("Print slip", "characters:slips_print"),
-        ("Print sheet", None),  # JavaScript button, no nav
+        ("Edit", "characters:edit", re.compile(r"/c/demo/characters/\d+/edit/$"), "link"),
+        ("History", "ledger:character_history", HISTORY_RE, "link"),
+        ("Print item cards", "characters:print_items", PRINT_ITEMS_RE, "link"),
+        ("Print slip", "characters:slips_print", PRINT_SLIP_RE, "link"),
+        ("Print sheet", None, None, "button"),  # JavaScript button, no nav
     ]
-    for label, _url_name in controls:
-        el = page.get_by_role("link", name=label, exact=True)
-        if el.count() == 0:
-            el = page.locator(f'button:text-is("{label}")')
+    for label, _url_name, expect_path, role in controls:
+        if role == "button":
+            el = page.get_by_role("button", name=label, exact=True)
+        else:
+            el = page.get_by_role("link", name=label, exact=True)
         if el.count():
+            # Stub window.print before clicking Print sheet to avoid the print dialog.
+            if label == "Print sheet":
+                page.evaluate("window.print = () => { window.__wmPrintCalled = true; }")
             el.first.click()
             page.wait_for_load_state("networkidle")
-            w.ck(
-                f"sheet top-bar control: {label}",
-                "clickable, no error",
-                "clicked",
-                True,
-            )
-            # Only go back if we navigated away (Print sheet stays on page).
             after = page.evaluate("location.pathname")
-            if not SHEET_PATH_RE.search(after):
-                page.go_back(wait_until="networkidle")
-                page.wait_for_url(SHEET_PATH_RE, timeout=10000)
+            if expect_path is not None:
+                ok = bool(expect_path.search(after))
+                w.ck(
+                    f"sheet top-bar control: {label}",
+                    f"2xx/3xx at {getattr(expect_path, 'pattern', expect_path)}",
+                    f"navigated to {after}",
+                    ok,
+                )
+            else:
+                # Print sheet: stub was called, stays on page.
+                print_called = page.evaluate("window.__wmPrintCalled === true")
+                w.ck(
+                    f"sheet top-bar control: {label}",
+                    "window.print stubbed, stays on sheet",
+                    f"print_called={print_called} on_sheet={bool(SHEET_PATH_RE.search(after))}",
+                    print_called and bool(SHEET_PATH_RE.search(after)),
+                )
+            # Return to the sheet explicitly (go_back may not reach it).
+            w.page.goto(f"{w.base_url}{w.sheet_url}", wait_until="networkidle")
         else:
             w.ck(
                 f"sheet top-bar control: {label}",
@@ -837,6 +1029,23 @@ def run_flow(w: Walker) -> None:
     )
     w.section(
         "sheet after reload",
+        lambda: check_sheet(w, expected_header, expected_items),
+    )
+
+    # Fresh navigation to sheet URL (not via Alice's selected character).
+    if w.sheet_url:
+        w.page.goto(f"{w.base_url}{w.sheet_url}", wait_until="networkidle")
+    else:
+        w.nav_to("Character", SHEET_PATH_RE, "My character")
+    sheet_path = w.page.evaluate("location.pathname")
+    w.ck(
+        "sheet fresh navigation reaches sheet",
+        "sheet URL",
+        sheet_path,
+        bool(SHEET_PATH_RE.search(sheet_path)),
+    )
+    w.section(
+        "sheet after fresh navigation",
         lambda: check_sheet(w, expected_header, expected_items),
     )
 
