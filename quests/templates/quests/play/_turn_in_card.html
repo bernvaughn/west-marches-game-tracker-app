@@ -56,7 +56,6 @@
   {% endif %}
   {% endwith %}
   {% else %}
-  {% if not in_modal %}<h2 id="turn-in-title" class="h4">Turn in</h2>{% endif %}
   {% url 'characters:create' club.slug as create_url %}
   {% include "components/empty_state.html" with text="You have no character in this club." icon="person" action_url=create_url action_label="Create a character" %}
   {% endif %}

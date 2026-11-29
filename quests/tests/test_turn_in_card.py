@@ -76,8 +76,8 @@ def test_no_character(login, other_player, club, quest):
     card = body.split('id="turn-in"')[1]
     assert "You have no character in this club." in card
     assert "Turn in as" not in card
-    # Detail page still has the h2 title even with no character
-    assert '<h2 id="turn-in-title" class="h4">Turn in</h2>' in card
+    # Detail page has the h2 title exactly once even with no character
+    assert card.count('<h2 id="turn-in-title" class="h4">Turn in</h2>') == 1
 
 
 @pytest.mark.story("U55")
@@ -277,8 +277,8 @@ def test_detail_page_dead_character_still_has_heading(login, player, quest, char
     c = login(player)
     body = _body(c, quest)
     card = body.split('id="turn-in"')[1]
-    # Heading still present on detail page
-    assert '<h2 id="turn-in-title" class="h4">Turn in</h2>' in card
+    # Heading present exactly once on detail page
+    assert card.count('<h2 id="turn-in-title" class="h4">Turn in</h2>') == 1
     # No form/button (blocked by buy_block_reason)
     assert 'type="submit"' not in card
 
@@ -298,5 +298,6 @@ def test_detail_page_unchanged_still_has_card_and_in_card_button(
     # Has the in-card form and button
     assert 'hx-post="/c/club-a/quests/1/turn-in/"' in body
     assert "Turn in as" in body
-    # Has the h2 title
-    assert '<h2 id="turn-in-title" class="h4">Turn in</h2>' in body
+    # Has the h2 title exactly once
+    card = body.split('id="turn-in"')[1]
+    assert card.count('<h2 id="turn-in-title" class="h4">Turn in</h2>') == 1
