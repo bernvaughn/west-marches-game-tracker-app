@@ -18,7 +18,11 @@ TAGLINE = "Spend your loot between sessions."
 def test_club_home_title_and_menu(login, club, player):
     # Follow redirect for players (dashboard)
     body = login(player).get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
-    assert NAME in body[: body.index("</title>")]
+    title_start = body.index("<title>") + len("<title>")
+    title_end = body.index("</title>")
+    title_text = body[title_start:title_end]
+    assert title_text.strip() != ""
+    assert club.name in title_text
     assert f'id="site-menu-title">{NAME}<' in body
     assert OLD not in body
 

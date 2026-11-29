@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load accounts_tags play_sessions_tags %}
 
+{% block title %}Take attendance - {{ club.name }}{% endblock %}
 {% block content %}
 {% url 'play_sessions:session_detail' club_slug=club.slug pk=session.pk as detail_url %}
 {% include "components/page_header.html" with title="Take attendance" back_url=detail_url back_label=session.title %}

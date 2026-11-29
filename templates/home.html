@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}Your clubs - {{ APP_NAME }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Your clubs" subtitle="Pick a club to open it." %}
 {% if user.is_superuser %}<p class="wm-toolbar no-print"><a class="btn btn-outline-secondary" href="{% url 'site_clubs' %}">Clubs</a> <a class="btn btn-outline-secondary" href="{% url 'site_settings' %}">Site settings</a></p>{% endif %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load accounts_tags %}
+{% block title %}Dashboard - {{ club.name }}{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Dashboard" subtitle="Select a character to get started" %}
 

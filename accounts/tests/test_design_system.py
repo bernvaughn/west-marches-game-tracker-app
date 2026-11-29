@@ -45,6 +45,21 @@ MODAL_PAGE_NAMES = {
     "items-references",
 }
 
+# Templates that extend base.html but are allowed to have no title block.
+# Each entry: (relative_path_from_ROOT, reason)
+DASHBOARD_TITLE_REASON = "sibling task (dashboard words) adds title; remove when it lands"
+CHANGE_EMAIL_TITLE_REASON = "sibling task (change email page) adds title; remove when it lands"
+MODAL_TITLE_REASON = (
+    "modal-first fallback page rendered into the shared modal; the page title is not shown"
+)
+
+TITLE_BLOCK_ALLOWLIST = {
+    "templates/accounts/dashboard.html": DASHBOARD_TITLE_REASON,
+    "mail/templates/mail/change_email.html": CHANGE_EMAIL_TITLE_REASON,
+    "templates/accounts/modals/buy_potions.html": MODAL_TITLE_REASON,
+    "templates/accounts/modals/sell_junk.html": MODAL_TITLE_REASON,
+}
+
 # Templates that are widgets/partials and don't extend base.html
 TEMPLATE_SKIP_EXTENDS = {
     "templates/forms/",
@@ -194,6 +209,71 @@ def test_every_page_has_exactly_one_h1(client, login, site_admin, demo):
                 msg = "h1 not in wm-page-header (not using page_header component)"
                 problems.append(f"{page_def.name}: {msg}")
 
+    assert not problems, "\n".join(problems)
+
+
+def test_every_full_page_sets_a_title():
+    """Every template extending base.html has a non-empty title block, unless allowlisted."""
+    problems = []
+    for template in _all_template_paths():
+        if _is_skipped_template(template):
+            continue
+        if template.name == "base.html":
+            continue
+        content = template.read_text()
+        # Check that the first extends is base.html
+        extends_match = re.search(r'{%\s*extends\s+["\']([^"\']+)["\']', content)
+        if not extends_match or extends_match.group(1) != "base.html":
+            continue
+        rel = str(template.relative_to(ROOT))
+        # Check for title block
+        title_match = re.search(
+            r"{%\s*block\s+title\s*%}(.*?){%\s*endblock\s*%}", content, re.DOTALL
+        )
+        title_tag = "{% block title %}"
+        if not title_match:
+            if rel not in TITLE_BLOCK_ALLOWLIST:
+                problems.append(
+                    f"{rel}: extends base.html but has no {title_tag}. "
+                    "Add a title or allowlist with a reason."
+                )
+            continue
+        title_text = title_match.group(1).strip()
+        if not title_text and rel not in TITLE_BLOCK_ALLOWLIST:
+            problems.append(f"{rel}: title block is empty. Add a title or allowlist with a reason.")
+    assert not problems, "\n".join(problems)
+
+
+def test_page_titles_use_plain_hyphen():
+    """Page titles in base.html templates use plain hyphen, not en dash or em dash."""
+    problems = []
+    for template in _all_template_paths():
+        if _is_skipped_template(template):
+            continue
+        if template.name == "base.html":
+            continue
+        content = template.read_text()
+        # Check that the first extends is base.html
+        extends_match = re.search(r'{%\s*extends\s+["\']([^"\']+)["\']', content)
+        if not extends_match or extends_match.group(1) != "base.html":
+            continue
+        # Check title block for en dash (–) or em dash (—)
+        title_match = re.search(
+            r"{%\s*block\s+title\s*%}(.*?){%\s*endblock\s*%}", content, re.DOTALL
+        )
+        if not title_match:
+            continue
+        title_text = title_match.group(1)
+        if "–" in title_text:
+            problems.append(
+                str(template.relative_to(ROOT))
+                + ": title block contains en dash (–). Use plain hyphen (-)."
+            )
+        if "—" in title_text:
+            problems.append(
+                str(template.relative_to(ROOT))
+                + ": title block contains em dash (—). Use plain hyphen (-)."
+            )
     assert not problems, "\n".join(problems)
 
 
