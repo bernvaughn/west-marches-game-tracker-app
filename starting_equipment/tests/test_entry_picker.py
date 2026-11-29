@@ -23,6 +23,7 @@ pytestmark = pytest.mark.django_db
 
 def u(name, club, *ids):
     keys = {
+        "class_entry_create": ["template_pk"],
         "class_entry_edit": ["template_pk", "pk"],
         "background_entry_edit": ["template_pk", "pk"],
         "magic_option_create": ["template_pk"],
@@ -258,6 +259,25 @@ def test_magic_option_form_page_renders_picker_widget(admin_client, club, templa
     assert 'name="item"' in html
     assert 'type="hidden"' in html
     assert "Browse catalogue" in html
+
+
+@pytest.mark.story("S5")
+def test_entry_form_has_back_link_and_cancel_href(admin_client, club, template, class_entry):
+    """Back link and Cancel button point to the entry list URL."""
+    cases = [
+        (u("class_entry_create", club, template.pk), "class_entry_list"),
+        (u("class_entry_edit", club, template.pk, class_entry.pk), "class_entry_list"),
+        (u("magic_option_create", club, template.pk), "magic_option_list"),
+    ]
+    for entry_url, list_name in cases:
+        list_url = reverse(f"starting_equipment:{list_name}", args=[club.slug, template.pk])
+        response = admin_client.get(entry_url)
+        assert response.status_code == 200, entry_url
+        html = response.content.decode()
+        assert f'href="{list_url}"' in html, f"no Back link to {list_url} in {entry_url}"
+        assert f'<a class="btn btn-outline-secondary" href="{list_url}">Cancel</a>' in html, (
+            f"no Cancel link to {list_url} in {entry_url}"
+        )
 
 
 @pytest.mark.story("S5")
