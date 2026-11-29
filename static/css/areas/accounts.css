@@ -377,12 +377,24 @@
 
 /* Club settings cards: visual hierarchy across the time zone, contact email and test email cards.
    Primary card = page purpose (time zone). Secondary/utility cards = subtler. */
-.wm-settings-card--primary > .wm-card {
-  border: 2px solid var(--wm-accent);
-}
 .wm-settings-card--secondary > .wm-card,
 .wm-settings-card--utility > .wm-card {
   box-shadow: none;
+}
+
+/* Checkbox label layout at small widths: let the label wrap and the help text take full width. */
+@media (max-width: 575.98px) {
+  .wm-settings-card--secondary .form-check {
+    flex-wrap: wrap;
+  }
+  .wm-settings-card--secondary .form-check-label {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .wm-settings-card--secondary .form-text {
+    flex-basis: 100%;
+    margin-top: var(--wm-space-1);
+  }
 }
 
 /* Phone-only summary cell: text wraps, no clipping, small gap between children. */

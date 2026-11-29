@@ -2,7 +2,7 @@
 {% url 'mail:contact_email' club.slug as contact_url %}
 {% include "components/card_open.html" with title="Contact email" subtitle="Optional email shown as reply-to on outgoing club emails." %}
 {% if not email_on %}
-  {% include "components/alert.html" with level="warning" title="Email is disabled" text=disabled_reason %}
+  {% include "components/alert.html" with level="warning" title="Email is disabled" text="Email is turned off for this site. A site admin can turn it on." %}
 {% endif %}
 {% if saved %}
   {% if settings.contact_email %}
@@ -13,13 +13,6 @@
 {% endif %}
 <form method="post" action="{{ contact_url }}" class="wm-form" hx-post="{{ contact_url }}" hx-target="closest .wm-card" hx-swap="outerHTML">
   {% csrf_token %}
-  {% if settings.contact_email %}
-  <div class="mb-3">
-    <label class="form-label">Current contact email</label>
-    <input type="email" class="form-control" value="{{ settings.contact_email }}" readonly>
-    <div class="form-text">Stored in database table <code>ClubMailSettings</code> (field <code>contact_email</code>).</div>
-  </div>
-  {% endif %}
   <div class="mb-3">
     <label for="id_contact_email" class="form-label">Contact email</label>
     <input type="email" name="contact_email" id="id_contact_email" class="form-control" value="{{ settings.contact_email }}" placeholder="club@example.com">
@@ -29,7 +22,7 @@
     <div class="form-text">Leave blank to clear. This email is used as the reply-to address on emails sent by the club. It is never shown to players or agents.</div>
   </div>
   <div class="wm-form-actions">
-    <button type="submit" class="btn btn-primary">Save</button>
+    <button type="submit" class="btn btn-outline-secondary">Save</button>
   </div>
 </form>
 {% include "components/card_close.html" %}

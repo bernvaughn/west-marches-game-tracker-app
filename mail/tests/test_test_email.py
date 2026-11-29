@@ -411,7 +411,8 @@ def test_test_email_no_api_key_returns_400_no_row(club_admin, login, club, setti
     r = c.post(url, {"recipient": recipient_id}, HTTP_HX_REQUEST="true")
     assert r.status_code == 400
     body = r.content.decode()
-    assert "No RESEND_API_KEY is set" in body
+    assert "No RESEND_API_KEY is set" not in body
+    assert "Test email is not available on this site" in body
 
     # No failed row is written when a test email cannot be delivered.
     assert EmailMessage.objects.filter(club=club, kind="test").count() == 0
