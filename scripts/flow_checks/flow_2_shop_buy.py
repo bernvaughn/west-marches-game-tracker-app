@@ -169,8 +169,15 @@ class Walker:
         return self.ck(control, "side menu visible", "visible" if shown else "hidden", shown)
 
     def close_menu(self, control: str) -> bool:
-        self.page.locator("#site-menu .btn-close").click()
-        gone = wait_until(lambda: self.page.locator("#site-menu.show").count() == 0)
+        # Best-effort: the offcanvas close animation can detach the close button
+        # mid-click, so never let a click failure fail the whole section.
+        try:
+            btn = self.page.locator("#site-menu .btn-close")
+            if btn.count() and btn.first.is_visible():
+                btn.first.click(force=True)
+        except Exception:
+            pass
+        gone = wait_until(lambda: self.page.locator("#site-menu.show").count() == 0, 8)
         return self.ck(control, "side menu closed", "closed" if gone else "still open", gone)
 
     def nav_to(self, label: str, expect_path, menu_label: str | None = None) -> bool:
@@ -294,7 +301,7 @@ def check_sheet_baseline(w: Walker) -> dict:
 def check_shop_index(w: Walker) -> dict | None:
     """Use every control on the shop index. Returns the first shop lot's detail path + name."""
     page = w.page
-    ok = w.nav_to("Shops", re.compile(re.escape(SHOP_INDEX)), "Shops")
+    w.nav_to("Shops", re.compile(re.escape(SHOP_INDEX)), "Shops")
     page.get_by_role("heading", name="Shops", exact=True).first.wait_for()
     w.ck(
         "index heading",
@@ -351,11 +358,13 @@ def check_shop_index(w: Walker) -> dict | None:
         lot = stall_link.locator("xpath=ancestor::li[1]")
         stall_name = lot.locator("span.wm-street-name").first.inner_text().strip()
         w.click_nav(
-            stall_link, f"player-stall lot link: {stall_name}", re.compile(r"/c/demo/shops/stall/\d+/$")
+            stall_link,
+            f"player-stall lot link: {stall_name}",
+            re.compile(r"/c/demo/shops/stall/\d+/$"),
         )
-        page.get_by_role("heading", name=re.compile(stall_name.split(" ")[0]), exact=False).first.wait_for(
-            timeout=5000
-        )
+        page.get_by_role(
+            "heading", name=re.compile(stall_name.split(" ")[0]), exact=False
+        ).first.wait_for(timeout=5000)
         w.ck(
             f"player-stall page: {stall_name}",
             "reached the player's shop",
@@ -376,7 +385,7 @@ def check_shop_index(w: Walker) -> dict | None:
     name_el = lot.locator("span.wm-street-name")
     shop_name = name_el.first.inner_text().strip() if name_el.count() else ""
     shop_path = shop_link.get_attribute("href")
-    w.click_nav(shop_link, f'shop lot link: {shop_name}', SHOP_DETAIL_RE)
+    w.click_nav(shop_link, f"shop lot link: {shop_name}", SHOP_DETAIL_RE)
     return {"path": shop_path, "name": shop_name}
 
 
@@ -409,7 +418,6 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
     if desc_btn.count():
         box = page.locator("#shop-about")
         before = desc_btn.get_attribute("aria-expanded")
-        before_hidden = box.get_attribute("hidden")
         desc_btn.click()
         opened = wait_until(lambda: desc_btn.get_attribute("aria-expanded") == "true", 5)
         after = desc_btn.get_attribute("aria-expanded")
@@ -458,7 +466,7 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
     if switcher.count():
         toggle = switcher.locator(".dropdown-toggle")
         toggle.click()
-        menu_shown = wait_until(lambda: switcher.locator(".dropdown-menu.show").count() > 0, 5)
+        wait_until(lambda: switcher.locator(".dropdown-menu.show").count() > 0, 5)
         items = switcher.locator(".dropdown-menu .dropdown-item")
         target = None
         target_name = ""
@@ -471,9 +479,7 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
             break
         if target:
             target.click()
-            new_loaded = wait_until(
-                lambda: target_name in page.locator("h1").first.inner_text(), 5
-            )
+            new_loaded = wait_until(lambda: target_name in page.locator("h1").first.inner_text(), 5)
             btn = page.locator("button.wm-shop-about-toggle")
             toggle_works = None
             if btn.count():
@@ -497,9 +503,7 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
                     break
             if back:
                 back.click()
-                wait_until(
-                    lambda: shop["name"] in page.locator("h1").first.inner_text(), 5
-                )
+                wait_until(lambda: shop["name"] in page.locator("h1").first.inner_text(), 5)
                 w.ck(
                     "shop switcher: switch back",
                     f"back to {shop['name']}",
@@ -516,8 +520,7 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
     # Leave-the-shop link back to the index.
     leave = page.locator('.wm-shop-actions a[aria-label="Leave the shop"]')
     if leave.count():
-        leave_path = leave.get_attribute("href")
-        w.click_nav(leave, 'leave-the-shop link', re.compile(re.escape(SHOP_INDEX)))
+        w.click_nav(leave, "leave-the-shop link", re.compile(re.escape(SHOP_INDEX)))
         w.ck(
             "back on index after leaving",
             SHOP_INDEX,
@@ -590,7 +593,10 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
 
     # Weight column hidden at 390: Buy button on screen without sideways scroll.
     scroll = page.evaluate(
-        "() => ({scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth})"
+        "() => ({"
+        "scroll: document.documentElement.scrollWidth, "
+        "client: document.documentElement.clientWidth"
+        "})"
     )
     no_scroll = scroll["scroll"] <= scroll["client"] + 2
     buy_buttons = page.locator("table.wm-shop-stock td.actions a.btn-primary")
@@ -605,10 +611,7 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
         }"""
         )
         on_screen = bool(
-            box
-            and box["width"] > 0
-            and box["x"] >= -1
-            and box["right"] <= box["inner"] + 2
+            box and box["width"] > 0 and box["x"] >= -1 and box["right"] <= box["inner"] + 2
         )
     w.ck(
         "Buy button on screen at 390 (no sideways scroll)",
@@ -710,16 +713,22 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
                     page.locator(".character-name-text").first.inner_text().strip() == current,
                 )
             else:
-                w.ck(f"character switch back to {current}", "current char in menu", "not found", False)
+                w.ck(
+                    f"character switch back to {current}",
+                    "current char in menu",
+                    "not found",
+                    False,
+                )
     else:
         w.ck("character selector", "multiple characters offered", "0 found", True)
 
     # Choose the item to buy: cheapest alice can afford, prefer limited stock.
-    base = w.read_sheet() if False else None
     return {"rows": rows}
 
 
-def check_buy_modal(w: Walker, buy_href: str, item_name: str, price_cp: int, bundle_units: int, available_cp: int) -> dict:
+def check_buy_modal(
+    w: Walker, buy_href: str, item_name: str, price_cp: int, bundle_units: int, available_cp: int
+) -> dict:
     """Open the buy modal, exercise the bundles input, then buy. Returns result info."""
     page = w.page
 
@@ -828,7 +837,7 @@ def check_buy_modal(w: Walker, buy_href: str, item_name: str, price_cp: int, bun
     submit_text = submit.inner_text().strip() if submit.count() else ""
     w.ck(
         "buy submit button present",
-        f"'Buy as <name>' enabled",
+        "'Buy as <name>' enabled",
         f"{submit_text} enabled={submit.is_enabled() if submit.count() else False}",
         submit.count() == 1 and submit.is_enabled(),
     )
@@ -850,7 +859,9 @@ def check_buy_modal(w: Walker, buy_href: str, item_name: str, price_cp: int, bun
         )
         # Success message on the detail page.
         alert_shown = wait_until(lambda: page.locator(".wm-alert.alert-success").count() > 0, 10)
-        alert_text = page.locator(".wm-alert.alert-success").first.inner_text() if alert_shown else ""
+        alert_text = (
+            page.locator(".wm-alert.alert-success").first.inner_text() if alert_shown else ""
+        )
         w.ck(
             "buy success message",
             f"alert confirms {item_name}",
@@ -974,11 +985,16 @@ def check_unaffordable_buy(w: Walker, rows: list[dict], after: dict, shop_path: 
     candidates = [
         r
         for r in rows
-        if r["has_buy"] and r["price_cp"] is not None and 0 < r["price_cp"] and r["price_cp"] > available_cp
+        if r["has_buy"]
+        and r["price_cp"] is not None
+        and 0 < r["price_cp"]
+        and r["price_cp"] > available_cp
     ]
     if not candidates:
         # Any affordable item bought in huge quantity is unaffordable.
-        candidates = [r for r in rows if r["has_buy"] and r["price_cp"] is not None and r["price_cp"] > 0]
+        candidates = [
+            r for r in rows if r["has_buy"] and r["price_cp"] is not None and r["price_cp"] > 0
+        ]
     if not candidates:
         w.ck("unaffordable second buy", "an item with a price exists", "0 found", False)
         return
@@ -996,13 +1012,16 @@ def check_unaffordable_buy(w: Walker, rows: list[dict], after: dict, shop_path: 
     qty_input = page.locator('#app-modal input[name="quantity"]')
     qty_input.fill("999999")
     page.wait_for_timeout(400)
-    vals = page.evaluate(
-        """() => {
+    vals = (
+        page.evaluate(
+            """() => {
       const dl = document.querySelector("#buy-summary dl.wm-shop-sums");
       if (!dl) return null;
       return [...dl.querySelectorAll("dd")].map(d => d.textContent.trim());
     }"""
-    ) or []
+        )
+        or []
+    )
     after_text = vals[3] if len(vals) >= 4 else ""
     w.ck(
         "unaffordable buy shows not enough coins",
@@ -1014,10 +1033,20 @@ def check_unaffordable_buy(w: Walker, rows: list[dict], after: dict, shop_path: 
     if submit.count() and submit.is_enabled():
         submit.click()
         error_shown = wait_until(
-            lambda: page.locator("#app-modal .modal-content .error, #app-modal .modal-content .alert-danger").count() > 0,
+            lambda: (
+                page.locator(
+                    "#app-modal .modal-content .error, #app-modal .modal-content .alert-danger"
+                ).count()
+                > 0
+            ),
             5,
         )
-        w.ck("unaffordable buy submit shows error", "error message in modal", error_shown, error_shown)
+        w.ck(
+            "unaffordable buy submit shows error",
+            "error message in modal",
+            error_shown,
+            error_shown,
+        )
         page.locator("#app-modal .modal-content button[data-bs-dismiss=modal]").last.click()
         wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
     # Reload the shop page: coins unchanged.
@@ -1041,8 +1070,8 @@ def check_header_and_menu_shops(w: Walker) -> None:
     links = page.locator("#site-menu a").all_inner_texts()
     has_shops = any(t.strip() == "Shops" for t in links)
     w.ck("side menu lists Shops", "Shops link present", has_shops, has_shops)
-    w.close_menu("side menu close button")
     if has_shops:
+        # Click the Shops link while the menu is still open (navigation closes it).
         shop_link = page.locator('#site-menu a:text-is("Shops")').first
         w.click_nav(shop_link, 'side menu link "Shops"', re.compile(re.escape(SHOP_INDEX)))
         w.ck(
@@ -1051,6 +1080,7 @@ def check_header_and_menu_shops(w: Walker) -> None:
             page.evaluate("location.pathname"),
             page.evaluate("location.pathname") == SHOP_INDEX,
         )
+    w.close_menu("side menu close button")
 
 
 def run_flow(w: Walker) -> None:
@@ -1076,7 +1106,6 @@ def run_flow(w: Walker) -> None:
     if shop is None:
         return
     shop_path = shop["path"]
-    shop_name = shop["name"]
 
     w.section("shop detail", lambda: state.setdefault("detail", check_shop_detail(w, shop)))
     detail = state.get("detail") or {}
@@ -1099,7 +1128,9 @@ def run_flow(w: Walker) -> None:
         "buy modal",
         lambda: state.setdefault(
             "buy",
-            check_buy_modal(w, target["buy_href"], target["item"], price_cp, bundle_units, available_cp),
+            check_buy_modal(
+                w, target["buy_href"], target["item"], price_cp, bundle_units, available_cp
+            ),
         ),
     )
     buy = state.get("buy") or {}
@@ -1175,7 +1206,9 @@ def main() -> int:
         for p in problems:
             print(f"  {p}")
         return 1
-    print(f"Flow 2 shop buy check: clean, browser={browser_name}, controls tried={total} ({counts})")
+    print(
+        f"Flow 2 shop buy check: clean, browser={browser_name}, controls tried={total} ({counts})"
+    )
     return 0
 
 
