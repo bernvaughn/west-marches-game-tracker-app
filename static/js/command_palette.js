@@ -62,6 +62,14 @@ document.addEventListener("alpine:init", function () {
           .join("");
       },
 
+      get paletteClass() {
+        return this.open ? "wm-command-palette-open" : "";
+      },
+
+      get emptyClass() {
+        return this.isEmpty ? "wm-command-empty-show" : "";
+      },
+
       get isEmpty() {
         return this.filtered.length === 0 && this.query !== "";
       },
