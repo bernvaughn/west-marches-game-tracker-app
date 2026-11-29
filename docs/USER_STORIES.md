@@ -1349,7 +1349,7 @@ A **player-written item** is a free-text entry on a character's inventory. It ha
 
 **U159 Add a player-written item.** As a player, I want to add something to my character's inventory by typing its name, without waiting for an admin, so my sheet matches what happened in play. *(player_characters)*
 - The form asks for a name, a quantity (whole number, 1 or more), and an optional note. Names are at most 80 characters.
-- The item shows on the sheet, marked "Player-written", in the same list as other items.
+- The item shows at the top of the Inventory list on the sheet, marked "Player-written", above catalogue items.
 - A player-written item is **unsellable**. It cannot be sold to a shop, listed in a player stall (U64), turned in to a quest (Q1), or used as a reward. It can be edited and removed by its owner, and a game master or club admin can edit or remove it too.
 - It does not count in carrying weight and it has no value.
 - Each add, edit, and remove is recorded in the character's history with the date. No coins are involved.
