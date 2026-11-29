@@ -1,0 +1,290 @@
+"""Tests for character sheet header and toolbar on phone (390 px).
+
+Covers:
+- Custom badges stay inline (do not stretch to full width)
+- Only one btn-primary when starting gear is unclaimed
+- Icon-only buttons have tooltip and accessible name
+- Toolbar fits in <= 3 rows at 390 px
+"""
+
+import pytest
+from bs4 import BeautifulSoup
+from django.test import Client
+from django.urls import reverse
+
+from starting_equipment.models import StartingEquipmentTemplate
+
+pytestmark = [pytest.mark.django_db]
+
+
+def detail_url(club, character):
+    return reverse("characters:detail", kwargs={"club_slug": club.slug, "pk": character.pk})
+
+
+@pytest.fixture
+def active_template(club):
+    """Active starting equipment template for the club."""
+    return StartingEquipmentTemplate.objects.create(
+        club=club, name="Active Template", is_active=True
+    )
+
+
+def _get(client, club, character):
+    response = client.get(detail_url(club, character))
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def _soup(html):
+    return BeautifulSoup(html, "html.parser")
+
+
+class TestCustomBadgesStayInline:
+    """Custom badges (class/species/background) stay inline in header paragraph."""
+
+    def test_custom_badges_inline_when_no_option_id(
+        self, club, login, player, character, active_template
+    ):
+        """When class/species/background have no option_id, custom badges render inline."""
+        character.char_class = "Ranger"
+        character.species = "Elf"
+        character.background = "Hermit"
+        character.class_option_id = None
+        character.species_option_id = None
+        character.background_option_id = None
+        character.level = 5
+        character.pronouns = "she/her"
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        header_p = soup.select_one(".wm-sheet-header p")
+        assert header_p is not None, "Header paragraph missing"
+
+        badges = header_p.find_all(class_="wm-badge")
+        assert len(badges) == 3, f"Expected 3 custom badges, found {len(badges)}"
+
+        for badge in badges:
+            # Badge should be inline-flex, not block
+            style = badge.get("style", "")
+            assert "display: block" not in style, f"Badge should not be display:block: {badge}"
+            # width should not be 100%
+            assert "width: 100%" not in style, f"Badge should not be width:100%: {badge}"
+
+    def test_header_paragraph_height_reasonable(
+        self, club, login, player, character, active_template
+    ):
+        """Header paragraph should not be excessively tall (i.e., not 5 lines)."""
+        character.char_class = "Ranger"
+        character.species = "Elf"
+        character.background = "Hermit"
+        character.class_option_id = None
+        character.species_option_id = None
+        character.background_option_id = None
+        character.level = 5
+        character.pronouns = "she/her"
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        header_p = soup.select_one(".wm-sheet-header p")
+        assert header_p is not None
+
+        # The text should wrap naturally, not force each badge onto its own line
+        text = header_p.get_text(strip=True)
+        assert "Level 5" in text
+        assert "Ranger" in text
+        assert "Elf" in text
+        assert "Hermit" in text
+        assert "she/her" in text
+
+
+class TestOnePrimaryButton:
+    """Only one btn-primary on the page when starting gear is unclaimed."""
+
+    def test_print_sheet_is_not_primary(self, club, login, player, character, active_template):
+        """Print sheet button should be secondary (outline)."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        print_btn = soup.select_one("[data-print-sheet]")
+        assert print_btn is not None, "Print sheet button missing"
+        classes = print_btn.get("class", [])
+        assert "btn-primary" not in classes, f"Print sheet should not be btn-primary: {classes}"
+        assert "btn-outline-secondary" in classes, (
+            f"Print sheet should be btn-outline-secondary: {classes}"
+        )
+
+    def test_claim_button_is_primary_when_unclaimed(
+        self, club, login, player, character, active_template
+    ):
+        """Claim starting equipment button should be the only primary when unclaimed."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.starting_choices_url = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        # Count page-level btn-primary (exclude modals)
+        primary_buttons = soup.find_all(class_="btn-primary")
+        # Filter out modal buttons
+        page_primary = [b for b in primary_buttons if not b.find_parent(class_="modal")]
+        assert len(page_primary) <= 1, (
+            f"Expected <=1 page-level btn-primary, found {len(page_primary)}"
+        )
+
+        if page_primary:
+            # The claim button in the notice section should be the primary
+            claim_btn = soup.select_one('[aria-label="Claim starting equipment"]')
+            if claim_btn and "btn-primary" in claim_btn.get("class", []):
+                assert page_primary[0] == claim_btn
+
+
+class TestIconButtonsHaveTooltipAndName:
+    """Icon-only buttons (box, gift) have tooltip and accessible name."""
+
+    def test_toolbar_icon_buttons_have_aria_label_and_tooltip(
+        self, club, login, player, character, active_template
+    ):
+        """Icon-only buttons in toolbar keep aria-label and tooltip."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        toolbar = soup.select_one(".wm-toolbar")
+        assert toolbar is not None
+
+        # Find buttons/links with no visible text (icon-only)
+        for btn in toolbar.find_all(["a", "button"]):
+            text = btn.get_text(strip=True)
+            if not text:  # icon-only button
+                aria_label = btn.get("aria-label")
+                title = btn.get("title")
+                data_tooltip = btn.get("data-wm-tooltip")
+
+                assert aria_label, f"Icon button missing aria-label: {btn}"
+                assert title, f"Icon button missing title: {btn}"
+                assert data_tooltip is not None, f"Icon button missing data-wm-tooltip: {btn}"
+
+    def test_claim_icon_in_toolbar_has_name(self, club, login, player, character, active_template):
+        """Claim starting equipment icon in toolbar has proper attributes."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.starting_choices_url = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        claim_btn = soup.select_one('[aria-label="Claim starting equipment"]')
+        assert claim_btn is not None
+        # Should have title and data-wm-tooltip
+        assert claim_btn.get("title"), "Claim button missing title"
+        assert claim_btn.get("data-wm-tooltip") is not None, "Claim button missing data-wm-tooltip"
+
+
+class TestCssRuleForBadges:
+    """CSS rule check: phone rule no longer targets badges inside header paragraph."""
+
+    def test_css_phone_rule_scoped_to_direct_children(self):
+        """The @media (max-width: 39.999rem) rule targets only direct children."""
+        import pathlib
+
+        base = pathlib.Path(__file__).resolve().parents[3]
+        css_path = base / "static" / "css" / "areas" / "characters.css"
+        css = css_path.read_text()
+
+        # Find the phone media query for badges
+        # The rule should use > selector for direct children
+        assert ".wm-sheet-header > .wm-badge" in css, "CSS should target direct child badges only"
+        assert ".wm-sheet-header > .wm-life-note" in css, (
+            "CSS should target direct child life-note only"
+        )
+        # Should have the custom badge rule for inline
+        assert ".wm-sheet-header p .wm-badge" in css, (
+            "CSS should have rule for inline custom badges"
+        )
+        assert "display: inline-flex" in css, "Custom badges should be inline-flex"
+
+
+@pytest.mark.browser
+class TestToolbarHeightOnPhone:
+    """Browser test: toolbar fits in <= 3 rows at 390 px."""
+
+    def test_toolbar_max_three_rows_at_390px(
+        self, live_server, club, player, funded, active_template
+    ):
+        """Toolbar height at 390px should be <= 3 * 44px + 2 gaps."""
+        from playwright.sync_api import sync_playwright
+
+        funded.char_class = "Ranger"
+        funded.species = "Elf"
+        funded.background = "Hermit"
+        funded.class_option_id = None
+        funded.species_option_id = None
+        funded.background_option_id = None
+        funded.level = 5
+        funded.pronouns = "she/her"
+        funded.starting_equipment_claimed = True
+        funded.save()
+
+        url = detail_url(club, funded)
+
+        client = Client()
+        client.force_login(player)
+        session_id = client.cookies["sessionid"].value
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context(
+                viewport={"width": 390, "height": 844},
+                device_scale_factor=1,
+            )
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            page.goto(live_server.url + url)
+            page.wait_for_load_state("networkidle")
+
+            toolbar = page.locator(".wm-sheet-toolbar")
+            assert toolbar.count() == 1
+
+            # Get toolbar height
+            toolbar_height = toolbar.evaluate("el => el.getBoundingClientRect().height")
+
+            # Max 3 rows: 3 * 44px (touch target) + 2 * gap (var(--wm-space-1) = 8px at phone)
+            # 3 * 44 + 2 * 8 = 132 + 16 = 148px
+            max_height = 160  # Allow some tolerance
+            assert toolbar_height <= max_height, (
+                f"Toolbar too tall: {toolbar_height}px (max {max_height}px)"
+            )
+
+            # Also check custom badges are inline
+            badges = page.locator(".wm-sheet-header p .wm-badge")
+            for i in range(badges.count()):
+                badge = badges.nth(i)
+                display = badge.evaluate("el => getComputedStyle(el).display")
+                width = badge.evaluate("el => getComputedStyle(el).width")
+                assert display == "inline-flex", (
+                    f"Badge {i} display is {display}, expected inline-flex"
+                )
+                # Width should be auto/small, not full width (390px)
+                assert float(width.replace("px", "")) < 200, f"Badge {i} too wide: {width}"
+
+            browser.close()

@@ -81,13 +81,32 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 39.999rem) {
-  /* Phone: badge and note wrap under the name; the sheet header is a block column. */
-  .wm-sheet-header .wm-badge,
-  .wm-sheet-header .wm-life-note {
+  /* Phone: the "Died" badge and its note wrap under the name; they are direct
+     children of .wm-sheet-header. The custom badges sit inside a <p> and stay inline. */
+  .wm-sheet-header > .wm-badge,
+  .wm-sheet-header > .wm-life-note {
     display: block;
     width: 100%;
   }
+  /* Custom badges inside the header paragraph stay inline. */
+  .wm-sheet-header p .wm-badge {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-left: var(--wm-space-1);
+    width: auto;
+  }
 }
+
+/* Toolbar on the sheet page: tighter gap on phones so actions fit in <= 3 rows. */
+.wm-sheet-toolbar {
+  gap: var(--wm-space-2);
+}
+@media (max-width: 39.999rem) {
+  .wm-sheet-toolbar {
+    gap: var(--wm-space-1);
+  }
+}
+
 /* Forms with a formset of item rows (adjust, consume, transfer). */
 .wm-compact-list { max-width: var(--wm-size-narrow); }
 .wm-recent-changes .wm-compact-list { max-width: none; }
