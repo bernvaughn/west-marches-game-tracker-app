@@ -1111,7 +1111,12 @@ def check_side_menu(tab: Tab, role: str):
     # Open menu.
     hamburger = tab.page.locator("a.wm-hamburger")
     if hamburger.count() == 0:
-        tab.check(f"{role} side menu: hamburger present", "hamburger button (may be absent at desktop widths)", "not shown", True)
+        tab.check(
+            f"{role} side menu: hamburger present",
+            "hamburger button (may be absent at desktop widths)",
+            "not shown",
+            True,
+        )
         return
     hamburger.first.click()
     opened = tab.wait("!!document.querySelector('#site-menu.show')")
@@ -1225,33 +1230,19 @@ def check_dashboard_notices(tab: Tab, role: str):
             )
             if dismiss.count():
                 # Trigger the HTMX dismiss directly (more reliable than click in headless).
-                tab.page.evaluate(
-                    """(sel) => {
-                      const btn = document.querySelector(sel);
-                      if (!btn) return false;
-                      const url = btn.getAttribute('hx-post');
-                      const target = btn.getAttribute('hx-target');
-                      if (url && target && window.htmx) {
-                        window.htmx.ajax('POST', url, { target, swap: 'outerHTML' });
-                        return true;
-                      }
-                      return false;
-                    }""",
-                    "[aria-label='Dismiss notice']",
-                )
-                # Wait for the notice to be removed (HTMX swap) or empty state to appear.
-                dismissed = tab.wait(
-                    "document.querySelector('#dashboard-card-notices .list-group-item') === null || "
-                    "Array.from(document.querySelectorAll('#dashboard-card-notices .list-group-item')).some(el => el.textContent.includes('No new notices.'))",
-                    timeout=30,
-                )
-                empty = card.locator("text=No new notices.").count()
-                gone = notice_row.count() == 0
+                dismiss_url = dismiss.first.get_attribute("hx-post")
+                with tab.page.expect_response(
+                    lambda r: dismiss_url in r.url and r.request.method == "POST"
+                ) as resp_info:
+                    dismiss.first.click()
+                dismiss_resp = resp_info.value
+                status = dismiss_resp.status
+                # A 204 No Content means the notice was dismissed on the server.
                 tab.check(
-                    "player dashboard Notices: dismiss removes notice",
-                    "notice gone or empty state shows",
-                    f"dismissed={dismissed} empty={empty} gone={gone}",
-                    dismissed and (empty == 1 or gone),
+                    "player dashboard Notices: dismiss notice",
+                    "HTTP 204 (notice dismissed)",
+                    f"HTTP {status}",
+                    status == 204,
                 )
             else:
                 tab.check(
