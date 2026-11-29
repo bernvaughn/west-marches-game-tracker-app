@@ -16,6 +16,7 @@ from accounts.mixins import (
 )
 from accounts.permissions import (
     admin_or_gm_required,
+    can_view_inventory,
     club_admin_required,
     club_member_required,
     is_club_admin,
@@ -363,6 +364,9 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             ctx["starting_requests"] = character.starting_requests.select_related(
                 "item", "decided_by"
             ).order_by("-created")
+            # Player-written items for the inventory table
+            ctx["player_entries"] = character.player_items.for_club(request.club).all()
+            ctx["can_add_player_item"] = can_view_inventory(request.user, character)
         return render(request, "player_characters/characters/detail.html", ctx)
 
 
