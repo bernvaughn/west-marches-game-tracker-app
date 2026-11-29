@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -60,6 +61,6 @@ def test_no_box_or_toggle_without_descriptions(login, player, club, open_shop):
 
 @pytest.mark.story("U45")
 def test_css_and_js_exist():
-    css = open(finders.find("css/areas/catalogue.css")).read()
+    css = Path(finders.find("css/areas/catalogue.css")).read_text()
     assert ".wm-shop-about-box[hidden]" in css and '"about about"' in css
     assert finders.find("js/shop_banner.js")

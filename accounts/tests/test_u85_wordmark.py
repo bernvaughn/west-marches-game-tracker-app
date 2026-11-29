@@ -1,4 +1,5 @@
 import re
+from contextlib import closing
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -20,8 +21,8 @@ def test_font_and_licence_found_and_served(settings):
     assert finders.find("fonts/OFL.txt")
     assert finders.find(FONT)
     settings.DEBUG = True
-    r = serve(RequestFactory().get("/static/" + FONT), FONT)
-    assert r.status_code == 200
+    with closing(serve(RequestFactory().get("/static/" + FONT), FONT)) as r:
+        assert r.status_code == 200
 
 
 def test_tokens_define_wordmark():

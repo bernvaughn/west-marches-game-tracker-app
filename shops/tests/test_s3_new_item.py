@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -50,7 +51,7 @@ def test_stock_form_has_link_and_script(club, club_admin, shop, stock, login):
     assert "next=" in html and "stock_new_item.js" in html
     edit = reverse("shops:stock_edit", args=[club.slug, shop.pk, stock.pk])
     assert _create(club) not in c.get(edit).content.decode()
-    src = open(finders.find("js/stock_new_item.js")).read()
+    src = Path(finders.find("js/stock_new_item.js")).read_text()
     assert "itemCreated" in src
 
 

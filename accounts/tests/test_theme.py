@@ -1,3 +1,5 @@
+from contextlib import closing
+
 import pytest
 from django import forms
 from django.contrib.staticfiles import finders
@@ -42,13 +44,14 @@ def test_password_pages_use_theme(player, login):
 
 
 @pytest.mark.story("U23")
+@pytest.mark.django_db
 @pytest.mark.parametrize("path", FILES)
 def test_vendored_files_found_and_served(path, settings):
     assert finders.find(path)
     if path.endswith(("css", "js")):
         settings.DEBUG = True
-        r = serve(RequestFactory().get("/static/" + path), path)
-        assert r.status_code == 200
+        with closing(serve(RequestFactory().get("/static/" + path), path)) as r:
+            assert r.status_code == 200
 
 
 @pytest.mark.story("U23")

@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -26,7 +27,7 @@ def test_dialog_is_scrollable(login, player, club):
 
 
 def test_css_makes_form_a_flex_column():
-    css = open(finders.find("css/components.css")).read()
+    css = Path(finders.find("css/components.css")).read_text()
     rule = css.split(".modal-content > form {")[1].split("}")[0]
     assert "display: flex" in rule and "min-height: 0" in rule
     assert "overflow-y: auto" in css.split(".modal-content > form > .modal-body {")[1].split("}")[0]

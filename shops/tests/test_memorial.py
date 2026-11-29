@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -144,7 +145,7 @@ def test_base_links_memorial_css(settings):
 def test_memorial_css_has_no_raw_hex():
     path = finders.find("css/areas/memorial.css")
     assert path is not None
-    text = open(path).read()
+    text = Path(path).read_text()
     import re
 
     assert not re.findall(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b", text)
