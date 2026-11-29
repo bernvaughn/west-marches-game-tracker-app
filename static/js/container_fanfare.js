@@ -25,6 +25,7 @@
   var IN_FLIGHT = new Map(); // root => {timer, items, handler} for the in-flight run
   var AUDIO_CTX = null;
   var mq = window.matchMedia && window.matchMedia(REDUCED_MQ);
+  var OPEN_RESULT_ATTR = 'data-wm-open-result';
 
   function soundOn() {
     try { return localStorage.getItem(SOUND_KEY) === "on"; } catch (e) { return false; }
@@ -227,6 +228,12 @@
     button.textContent = "Replay";
     button.addEventListener("click", function () {
       animateFanfare(root);
+      var openResult = root.closest('[' + OPEN_RESULT_ATTR + ']');
+      if (openResult) {
+        /* container_open.js owns the chest-shake reveal inside
+         * [data-wm-open-result]; ask it to re-run via custom event, no inline script. */
+        openResult.dispatchEvent(new CustomEvent('wm:replay', { bubbles: true }));
+      }
     });
     var reveal = root.querySelector("[" + REVEAL_ATTR + "]");
     if (reveal) reveal.after(button);

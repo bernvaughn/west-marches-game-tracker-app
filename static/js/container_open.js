@@ -11,6 +11,7 @@
   var ITEM_ATTR = "data-wm-reveal-item";
   var LIVE_ATTR = "data-wm-live";
   var REPLAY_ATTR = "data-wm-replay";
+  var FANFARE_ATTR = "data-fanfare";
   var ARMED_CLASS = "wm-reveal--armed";
   var MODAL_ID = "app-modal";
   var REDUCED_MQ = "(prefers-reduced-motion: reduce)";
@@ -143,7 +144,11 @@
           liveText(container, messageFor(container));
           return;
         }
-        addReplayButton(container);
+        /* Inside [data-fanfare] the fanfare Replay button owns the Replay
+           control; container_open.js only re-runs its reveal on replay. */
+        if (!container.querySelector('[' + FANFARE_ATTR + ']')) {
+          addReplayButton(container);
+        }
         animateReveal(container);
       };
 
@@ -158,6 +163,16 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     init(document);
+  });
+
+  /* The fanfare Replay button owns the Replay control inside
+   * [data-wm-open-result]; it asks container_open.js to re-run the
+   * chest-shake reveal via this bubbling custom event, no inline script. */
+  document.addEventListener('wm:replay', function (event) {
+    var root = event.target;
+    if (root instanceof Element && root.hasAttribute('data-wm-open-result')) {
+      animateReveal(root);
+    }
   });
   /* htmx swaps the result into #app-modal .modal-content; hook both swap and
    * settle so the reveal is armed regardless of swap timing. */
