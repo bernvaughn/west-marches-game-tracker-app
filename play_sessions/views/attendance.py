@@ -146,9 +146,13 @@ def bringing(request, club_slug, pk):
 
     AttendanceHint.objects.get_or_create(session=session, character=character)
 
+    hinted_pks = set(
+        AttendanceHint.objects.filter(session=session).values_list("character_id", flat=True)
+    )
+
     html = render_to_string(
         "play_sessions/_bringing_button.html",
-        {"session": session, "character": character, "hinted": True},
+        {"session": session, "character": character, "hinted_pks": hinted_pks},
         request=request,
     )
     return HttpResponse(html)
