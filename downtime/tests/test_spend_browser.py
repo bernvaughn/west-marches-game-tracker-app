@@ -281,3 +281,119 @@ def test_balance_updates_after_spend(transactional_db, live_server, width):
     # Verify server state matches
     character.refresh_from_db()
     assert services.balance(character) == 0
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [1280, 390])
+def test_escape_during_fade_in_closes_modal(transactional_db, live_server, width):
+    """Escape closes the modal even if pressed during the fade-in.
+
+    Bootstrap 5.3.3 Modal.hide() returns early while _isTransitioning is true,
+    so an Escape keydown during the fade-in would be dropped without a retry.
+    The modal.js keydown handler remembers the Escape and retries hide() on
+    shown.bs.modal.
+    """
+    _seed_demo()
+
+    from playwright.sync_api import sync_playwright
+
+    user = User.objects.get(email=DEMO_PLAYER_EMAIL)
+    session_id = _session_id(user)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
+            page.wait_for_load_state("networkidle")
+
+            # Open the spend modal.
+            job_button = page.locator(
+                "li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)
+            ).locator("button[type=submit]")
+            job_button.click()
+
+            # Wait for the modal to start showing (class 'show' added).
+            _wait_for(
+                page,
+                "document.getElementById('app-modal').classList.contains('show')",
+            )
+
+            # Ensure the modal has focus so Escape reaches it.
+            page.locator("#app-modal").focus()
+
+            # Press Escape right away while the modal is still fading in.
+            page.keyboard.press("Escape")
+
+            # The modal should close: 'show' class removed.
+            _wait_for(
+                page,
+                "!document.getElementById('app-modal').classList.contains('show')",
+            )
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [1280, 390])
+def test_escape_after_fade_in_closes_modal(transactional_db, live_server, width):
+    """Escape closes the modal after the fade-in completes (regression guard).
+
+    This test should pass both with and without the fix because the modal is
+    fully shown and Bootstrap's built-in Escape handler works.
+    """
+    _seed_demo()
+
+    from playwright.sync_api import sync_playwright
+
+    user = User.objects.get(email=DEMO_PLAYER_EMAIL)
+    session_id = _session_id(user)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
+            page.wait_for_load_state("networkidle")
+
+            # Open the spend modal.
+            job_button = page.locator(
+                "li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)
+            ).locator("button[type=submit]")
+            job_button.click()
+
+            # Wait for the modal to start showing.
+            _wait_for(
+                page,
+                "document.getElementById('app-modal').classList.contains('show')",
+            )
+
+            # Set a flag when shown.bs.modal fires, then wait for it.
+            page.evaluate(
+                "() => {"
+                "  const el = document.getElementById('app-modal');"
+                "  if (!el.dataset.shownDone) {"
+                "    el.addEventListener('shown.bs.modal', () => { el.dataset.shownDone = '1'; });"
+                "    el.dataset.shownDone = '0';"
+                "  }"
+                "}"
+            )
+            _wait_for(
+                page,
+                "document.getElementById('app-modal').dataset.shownDone === '1'",
+            )
+
+            # Press Escape once the modal is fully settled.
+            page.keyboard.press("Escape")
+
+            # The modal should close.
+            _wait_for(
+                page,
+                "!document.getElementById('app-modal').classList.contains('show')",
+            )
+        finally:
+            browser.close()
