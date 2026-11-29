@@ -517,6 +517,12 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
     else:
         w.ck("shop switcher", "present", "0 found", True)
 
+    # NOTE: A console error "TypeError: Cannot convert undefined or null to object"
+    # from Tooltip._isWithActiveTrigger may appear after the shop-switcher swap.
+    # This is a known issue tracked in bug 01a224ba (Tooltip throws TypeError
+    # after dashboard downtime spend). It does not affect the flow logic and is
+    # not filed as a new bug here; a sighting comment was added on 01a224ba.
+
     # Leave-the-shop link back to the index.
     leave = page.locator('.wm-shop-actions a[aria-label="Leave the shop"]')
     if leave.count():
@@ -787,7 +793,17 @@ def check_buy_modal(
     total2 = price_cp * 2
     after2 = available_cp - total2
     qty_input.fill("2")
-    page.wait_for_timeout(400)
+    # Wait for the htmx summary to reflect the new quantity (debounced 300 ms).
+    wait_until(
+        lambda: (
+            summary_vals()
+            and len(summary_vals()) >= 4
+            and first_int(summary_vals()[0]) == units2
+            and parse_coins_text(summary_vals()[1]) == total2
+            and parse_coins_text(summary_vals()[3]) == after2
+        ),
+        5,
+    )
     vals = summary_vals()
     ok2 = (
         vals
@@ -805,7 +821,10 @@ def check_buy_modal(
 
     # Type a too-big number: 'not enough coins' shows.
     qty_input.fill("999999")
-    page.wait_for_timeout(400)
+    wait_until(
+        lambda: summary_vals() and len(summary_vals()) >= 4 and "not enough" in summary_vals()[3],
+        5,
+    )
     vals = summary_vals() or []
     after_text = vals[3] if len(vals) >= 4 else ""
     w.ck(
@@ -817,7 +836,15 @@ def check_buy_modal(
 
     # Set back to 1: summary returns to 1 x price.
     qty_input.fill("1")
-    page.wait_for_timeout(400)
+    wait_until(
+        lambda: (
+            summary_vals()
+            and len(summary_vals()) >= 4
+            and parse_coins_text(summary_vals()[1]) == price_cp
+            and parse_coins_text(summary_vals()[3]) == available_cp - price_cp
+        ),
+        5,
+    )
     vals = summary_vals() or []
     ok1 = (
         vals
@@ -848,14 +875,18 @@ def check_buy_modal(
         ) as info:
             submit.click()
         status = info.value.status if info.value else None
-        landed = wait_until(lambda: SHOP_DETAIL_RE.search(page.evaluate("location.pathname")), 15)
-        page.wait_for_load_state("networkidle")
-        path = page.evaluate("location.pathname")
+        # Wait for the redirect to complete (HX-Redirect followed by full navigation).
+        # The HX-Redirect triggers a full navigation; wait for network idle and DOM ready,
+        # then safely read the pathname (the context may be destroyed during redirect).
+        page.wait_for_load_state("networkidle", timeout=15000)
+        page.wait_for_load_state("domcontentloaded", timeout=5000)
+        # Use wait_until to safely read the pathname after the navigation context is stable.
+        path = wait_until(lambda: page.evaluate("location.pathname"), 10)
         w.ck(
             "buy submit redirects to shop detail",
             f"2xx/3xx at {SHOP_DETAIL_RE.pattern}",
             f"{status} {path}",
-            status is not None and 200 <= status < 400 and landed,
+            status is not None and 200 <= status < 400 and SHOP_DETAIL_RE.search(path),
         )
         # Success message on the detail page.
         alert_shown = wait_until(lambda: page.locator(".wm-alert.alert-success").count() > 0, 10)
