@@ -184,13 +184,17 @@ SITE_URL = os.environ.get("SITE_URL", f"https://{_allowed}")
 # Mail enabled: true when key is set or DEBUG
 MAIL_ENABLED = bool(RESEND_API_KEY) or DEBUG
 
-# Email backend selection (lazy import via dotted path)
+# Mailers (Django 6.1): replaces the deprecated EMAIL_BACKEND setting.
+# Same three-way choice as before: Resend when a key is set, the console
+# backend in DEBUG, and the disabled backend otherwise.
 if RESEND_API_KEY:
-    EMAIL_BACKEND = "mail.backends.ResendBackend"
+    default_mail_backend = "mail.backends.ResendBackend"
 elif DEBUG:
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    default_mail_backend = "django.core.mail.backends.console.EmailBackend"
 else:
-    EMAIL_BACKEND = "mail.backends.DisabledBackend"
+    default_mail_backend = "mail.backends.DisabledBackend"
+
+MAILERS = {"default": {"BACKEND": default_mail_backend, "OPTIONS": {}}}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Cache configuration

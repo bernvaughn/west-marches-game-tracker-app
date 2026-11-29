@@ -100,5 +100,10 @@ MIDDLEWARE = [m for m in MIDDLEWARE if "debug_toolbar" not in m]  # noqa: F405
 # Speed up static files
 STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"
 
-# Disable email backend overhead
-EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+# Mailers (Django 6.1): locmem backend for tests, replaces EMAIL_BACKEND.
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.locmem.EmailBackend",
+        "OPTIONS": {},
+    }
+}

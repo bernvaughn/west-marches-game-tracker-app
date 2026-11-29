@@ -1,11 +1,20 @@
 """Tests for the Resend email backend."""
 
 import logging
+import warnings
 from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
-from django.core.mail import EmailMessage, EmailMultiAlternatives
+from django.core.mail import (
+    EmailMessage,
+    EmailMultiAlternatives,
+    InvalidMailer,
+    mailers,
+)
+from django.test import override_settings
+from django.utils.deprecation import RemovedInDjango2028Warning
+from django.utils.module_loading import import_string
 
 from mail.backends import DisabledBackend, ResendBackend
 
@@ -24,7 +33,7 @@ class TestDisabledBackend:
 
     def test_send_messages_never_raises(self):
         """DisabledBackend never raises exceptions."""
-        backend = DisabledBackend(fail_silently=False)
+        backend = DisabledBackend()
         messages = [EmailMessage("Subject", "Body", "from@test.com", ["to@test.com"])]
         # Should not raise
         count = backend.send_messages(messages)
@@ -112,10 +121,10 @@ class TestResendBackend:
         assert count == 0
         assert "no RESEND_API_KEY configured" in caplog.text
 
-    def test_send_messages_fails_silently(self, settings):
-        """ResendBackend with fail_silently=True doesn't raise on error."""
+    def test_send_messages_silent_errors_logs_and_continues(self, settings, caplog):
+        """ResendBackend with silent_errors=True logs and continues on error."""
         settings.RESEND_API_KEY = "test_key"
-        backend = ResendBackend(fail_silently=True)
+        backend = ResendBackend(silent_errors=True)
         message = EmailMessage("Test", "Body", "from@test.com", ["to@test.com"])
 
         with patch("httpx.Client") as mock_client_class:
@@ -127,10 +136,10 @@ class TestResendBackend:
             count = backend.send_messages([message])
             assert count == 0
 
-    def test_send_messages_raises_when_not_fail_silently(self, settings):
-        """ResendBackend with fail_silently=False raises on error."""
+    def test_send_messages_raises_on_error(self, settings):
+        """ResendBackend with silent_errors=False raises on error."""
         settings.RESEND_API_KEY = "test_key"
-        backend = ResendBackend(fail_silently=False)
+        backend = ResendBackend()
         message = EmailMessage("Test", "Body", "from@test.com", ["to@test.com"])
 
         with patch("httpx.Client") as mock_client_class:
@@ -185,10 +194,105 @@ class TestBackendSelection:
         assert backend.api_key == "key_from_settings"
 
     def test_disabled_backend_never_raises(self):
-        """DisabledBackend never raises even with fail_silently=False."""
-        backend = DisabledBackend(fail_silently=False)
+        """DisabledBackend never raises."""
+        backend = DisabledBackend()
         messages = [
             EmailMultiAlternatives("Subject", "Body", "from@test.com", ["to@test.com"]),
         ]
         count = backend.send_messages(messages)
         assert count == 1
+
+
+@pytest.mark.django_db
+class TestBackendViaMailers:
+    """Backends built through django.core.mail.mailers (Django 6.1)."""
+
+    @override_settings(
+        MAILERS={
+            "default": {
+                "BACKEND": "mail.backends.DisabledBackend",
+                "OPTIONS": {},
+            }
+        }
+    )
+    def test_disabled_backend_via_mailers(self):
+        """mailers["default"] builds the DisabledBackend with an alias."""
+        backend = mailers["default"]
+        assert isinstance(backend, DisabledBackend)
+        assert backend.alias == "default"
+
+    @override_settings(
+        MAILERS={
+            "default": {
+                "BACKEND": "mail.backends.ResendBackend",
+                "OPTIONS": {},
+            }
+        }
+    )
+    def test_resend_backend_via_mailers(self):
+        """mailers["default"] builds the ResendBackend with an alias."""
+        backend = mailers["default"]
+        assert isinstance(backend, ResendBackend)
+        assert backend.alias == "default"
+
+    @override_settings(
+        MAILERS={
+            "default": {
+                "BACKEND": "mail.backends.ResendBackend",
+                "OPTIONS": {"bogus_option": True},
+            }
+        }
+    )
+    def test_unknown_mailer_option_raises_invalid_mailer(self):
+        """Unknown OPTIONS passed to a mailer raise InvalidMailer."""
+        with pytest.raises(InvalidMailer):
+            mailers["default"]
+
+    def test_resend_backend_never_reads_fail_silently(self, settings):
+        """ResendBackend never reads the deprecated fail_silently attribute."""
+        settings.RESEND_API_KEY = "test_key"
+        backend = ResendBackend(silent_errors=True)
+        message = EmailMessage("Test", "Body", "from@test.com", ["to@test.com"])
+
+        with patch("httpx.Client") as mock_client_class:
+            mock_client = MagicMock()
+            mock_client_class.return_value.__enter__.return_value = mock_client
+            mock_client.post.side_effect = httpx.RequestError("Network error")
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", RemovedInDjango2028Warning)
+                # The silent path must log instead of reading fail_silently.
+                count = backend.send_messages([message])
+
+        assert count == 0
+
+
+class TestMailersSettings:
+    """MAILERS replaces the deprecated EMAIL_BACKEND setting."""
+
+    def test_no_email_backend_setting_remains(self):
+        """EMAIL_BACKEND is gone; MAILERS defines the default mailer."""
+        from django.conf import settings
+
+        assert not hasattr(settings, "EMAIL_BACKEND")
+        assert "default" in settings.MAILERS
+
+    def test_settings_module_defines_mailers(self):
+        """config.settings defines MAILERS, never EMAIL_BACKEND."""
+        import config.settings as settings_module
+
+        assert not hasattr(settings_module, "EMAIL_BACKEND")
+        assert "default" in settings_module.MAILERS
+        assert settings_module.MAILERS["default"]["BACKEND"] in {
+            "mail.backends.ResendBackend",
+            "django.core.mail.backends.console.EmailBackend",
+            "mail.backends.DisabledBackend",
+        }
+
+    def test_mailers_backend_paths_resolve(self):
+        """Every configured MAILERS BACKEND dotted path imports."""
+        from django.conf import settings
+
+        for config in settings.MAILERS.values():
+            backend_class = import_string(config["BACKEND"])
+            assert backend_class is not None
