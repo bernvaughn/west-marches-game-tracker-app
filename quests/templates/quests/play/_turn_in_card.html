@@ -1,5 +1,5 @@
-<section id="turn-in" class="wm-quest-turnin card" aria-labelledby="turn-in-title">
-  <h2 id="turn-in-title" class="h4">Turn in</h2>
+<section id="turn-in" class="wm-quest-turnin{% if in_modal %} wm-quest-turnin--modal{% else %} card{% endif %}"{% if not in_modal %} aria-labelledby="turn-in-title"{% endif %}>
+  {% if not in_modal %}<h2 id="turn-in-title" class="h4">Turn in</h2>{% endif %}
   {% load coins units life_tags %}
   {% if character %}
   {% with reason=character|buy_block_reason %}
@@ -42,15 +42,17 @@
     </ul>
   </div>
   {% endif %}
+  {% if blocked_reason %}<p class="wm-sheet-note" id="turn-in-reason">{{ blocked_reason }}</p>{% endif %}
+  {% if not in_modal %}
   <form method="post" 
         action="{% url 'quests:turn_in' club.slug quest.pk %}"
         hx-post="{% url 'quests:turn_in' club.slug quest.pk %}"
         hx-target="body"
         hx-swap="none">
     {% csrf_token %}
-    {% if blocked_reason %}<p class="wm-sheet-note" id="turn-in-reason">{{ blocked_reason }}</p>{% endif %}
     <button class="btn btn-primary" type="submit"{% if blocked_reason %} disabled aria-describedby="turn-in-reason"{% endif %}>Turn in as {{ character.name }}</button>
   </form>
+  {% endif %}
   {% endif %}
   {% endwith %}
   {% else %}

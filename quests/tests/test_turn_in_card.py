@@ -72,9 +72,12 @@ def test_no_character(login, other_player, club, quest):
 
     user = User.objects.create_user("nochar@example.com", password="x", display_name="N")
     Membership.objects.create(user=user, club=club)
-    card = _body(login(user), quest).split('id="turn-in"')[1]
+    body = _body(login(user), quest)
+    card = body.split('id="turn-in"')[1]
     assert "You have no character in this club." in card
     assert "Turn in as" not in card
+    # Detail page has the h2 title exactly once even with no character
+    assert card.count('<h2 id="turn-in-title" class="h4">Turn in</h2>') == 1
 
 
 @pytest.mark.story("U55")
@@ -177,3 +180,124 @@ def test_detail_page_shows_item_names_in_requirements_rewards(
     assert "wm-item-info" in body
     assert f'href="{reverse("items:detail", args=["club-a", item.pk])}"' in body
     assert f'hx-get="{reverse("items:details_modal", args=["club-a", item.pk])}"' in body
+
+
+def _dashboard_turnin_url(quest_pk):
+    return reverse("accounts:dashboard_quest_turnin", args=["club-a", quest_pk])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("S4")
+def test_dashboard_modal_has_header_close_and_cancel(login, player, quest, character, item, give):
+    """Dashboard turn-in modal has modal-header, btn-close,
+    modal-footer, title, and Cancel button."""
+    give(character, item, 2)
+    c = login(player)
+    response = c.get(_dashboard_turnin_url(quest.pk))
+    assert response.status_code == 200
+    body = response.content.decode()
+
+    # Modal frame elements
+    assert "modal-header" in body
+    assert "btn-close" in body
+    assert "modal-footer" in body
+
+    # Title includes quest name
+    assert "Turn in: Pelts for the Tanner" in body
+
+    # Cancel button with data-bs-dismiss
+    assert 'data-bs-dismiss="modal"' in body
+    assert "Cancel" in body
+
+    # No nested card border on the turn-in section
+    turn_in_section = body.split('id="turn-in"')[1]
+    assert 'class="wm-quest-turnin wm-quest-turnin--modal"' in turn_in_section
+    assert " card " not in turn_in_section  # no .card class
+
+
+@pytest.mark.django_db
+@pytest.mark.story("S4")
+def test_dashboard_modal_submit_button_in_footer_disabled_when_blocked(
+    login, player, quest, character
+):
+    """Submit button is in modal footer and disabled when blocked."""
+    c = login(player)
+    response = c.get(_dashboard_turnin_url(quest.pk))
+    assert response.status_code == 200
+    body = response.content.decode()
+
+    # Blocked reason shown
+    assert "Missing" in body
+    # Submit button in footer, disabled with aria-describedby
+    assert (
+        'class="btn btn-primary" type="submit" disabled aria-describedby="turn-in-reason"' in body
+    )
+    assert "Turn in as" in body
+
+
+@pytest.mark.django_db
+@pytest.mark.story("S4")
+def test_dashboard_modal_submit_enabled_when_ready(login, player, quest, character, item, give):
+    """Submit button is enabled when character has required items."""
+    give(character, item, 2)
+    c = login(player)
+    response = c.get(_dashboard_turnin_url(quest.pk))
+    assert response.status_code == 200
+    body = response.content.decode()
+
+    # Submit button in footer, enabled (no disabled attr)
+    assert 'class="btn btn-primary" type="submit">' in body
+    assert "Turn in as" in body
+
+
+@pytest.mark.django_db
+@pytest.mark.story("S4")
+def test_dashboard_modal_no_submit_for_dead_character(login, player, quest, character, item, give):
+    """Dead character gives modal with no submit button (like the old card)."""
+    character.died_on = timezone.localdate()
+    character.save(update_fields=["died_on"])
+    c = login(player)
+    response = c.get(_dashboard_turnin_url(quest.pk))
+    assert response.status_code == 200
+    body = response.content.decode()
+
+    # Dead character reason shown
+    assert "died" in body.lower()
+    # No submit button - only Cancel
+    assert 'type="submit"' not in body
+    assert "Cancel" in body
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U55")
+def test_detail_page_dead_character_still_has_heading(login, player, quest, character, item, give):
+    """Dead character on detail page still shows the Turn in heading."""
+    character.died_on = timezone.localdate()
+    character.save(update_fields=["died_on"])
+    c = login(player)
+    body = _body(c, quest)
+    card = body.split('id="turn-in"')[1]
+    # Heading present exactly once on detail page
+    assert card.count('<h2 id="turn-in-title" class="h4">Turn in</h2>') == 1
+    # No form/button (blocked by buy_block_reason)
+    assert 'type="submit"' not in card
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U55")
+def test_detail_page_unchanged_still_has_card_and_in_card_button(
+    login, player, quest, character, item, give
+):
+    """Quest detail page /quests/<id>/ still renders the card with in-card button."""
+    give(character, item, 2)
+    c = login(player)
+    body = _body(c, quest)
+
+    # Detail page has the card class
+    assert 'class="wm-quest-turnin card"' in body
+    # Has the in-card form and button
+    assert 'hx-post="/c/club-a/quests/1/turn-in/"' in body
+    assert "Turn in as" in body
+    # Has the h2 title exactly once
+    card = body.split('id="turn-in"')[1]
+    assert card.count('<h2 id="turn-in-title" class="h4">Turn in</h2>') == 1

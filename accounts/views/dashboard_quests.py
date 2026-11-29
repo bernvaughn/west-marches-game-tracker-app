@@ -20,7 +20,7 @@ from quests.turnin import turnin_context
 def dashboard_quest_turnin(request, club_slug, quest_pk):
     """HTMX partial endpoint for quest turn-in modal.
 
-    GET: Returns the turn-in modal fragment (reusing quests/play/_turn_in_card.html)
+    GET: Returns the turn-in modal fragment (quests/play/_turn_in_modal.html)
     POST: Processes the turn-in using quests.services.turn_in(), returns HX-Trigger
           to close modal, show toast, and refresh dashboard
     """
@@ -62,7 +62,7 @@ def dashboard_quest_turnin(request, club_slug, quest_pk):
         context["blocked_reason"] = _missing_text(missing)
 
     if request.method == "GET":
-        html = render_to_string("quests/play/_turn_in_card.html", context, request=request)
+        html = render_to_string("quests/play/_turn_in_modal.html", context, request=request)
         return HttpResponse(html)
 
     # POST - process turn-in
@@ -71,7 +71,7 @@ def dashboard_quest_turnin(request, club_slug, quest_pk):
     except InsufficientItems:
         # Re-render modal with error
         context["blocked_reason"] = _missing_text(services.missing_items(quest, character))
-        html = render_to_string("quests/play/_turn_in_card.html", context, request=request)
+        html = render_to_string("quests/play/_turn_in_modal.html", context, request=request)
         response = HttpResponse(html)
         response.status_code = 400
         return response
@@ -82,7 +82,7 @@ def dashboard_quest_turnin(request, club_slug, quest_pk):
         )
     except services.QuestError as e:
         context["blocked_reason"] = str(e)
-        html = render_to_string("quests/play/_turn_in_card.html", context, request=request)
+        html = render_to_string("quests/play/_turn_in_modal.html", context, request=request)
         response = HttpResponse(html)
         response.status_code = 400
         return response
