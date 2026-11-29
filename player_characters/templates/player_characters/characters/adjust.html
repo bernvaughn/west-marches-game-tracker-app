@@ -2,7 +2,8 @@
 {% block title %}Adjust {{ character.name }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Adjust "|add:character.name %}
+{% url "characters:detail" club_slug=request.club.slug pk=character.pk as sheet_url %}
+{% include "components/page_header.html" with title="Adjust "|add:character.name back_url=sheet_url back_label="Back to sheet" %}
 {% if character.is_archived %}
 {% include "components/alert.html" with level="warning" title="Archived character." text=character.name|add:" is archived. It cannot act or shop. Your adjustment still saves." %}
 {% endif %}

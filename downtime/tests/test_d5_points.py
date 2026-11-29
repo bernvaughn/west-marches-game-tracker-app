@@ -1,6 +1,7 @@
 import re
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from accounts.models import Membership, User
@@ -111,3 +112,27 @@ def test_cross_club_award_refused(club, login, game_master, foreign):
     )
     assert resp.status_code == 200
     assert DowntimePointEntry.objects.count() == 0
+
+
+def test_points_award_has_back_to_downtime_and_cancel(club, login, game_master):
+    c = login(game_master)
+    resp = c.get(award_url(club))
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    play_url = reverse("downtime:play", args=[club.slug])
+    soup = BeautifulSoup(html, "html.parser")
+    back_links = [
+        a for a in soup.select(".wm-back-link") if "Back to downtime" in a.get_text(" ", strip=True)
+    ]
+    assert back_links, "no 'Back to downtime' link"
+    assert back_links[0].get("href") == play_url
+    h1s = soup.find_all("h1")
+    assert len(h1s) == 1, f"expected exactly one h1, found {len(h1s)}"
+    all_tags = soup.find_all()
+    assert all_tags.index(back_links[0]) < all_tags.index(h1s[0]), "back link before h1"
+    actions = soup.select_one(".wm-form-actions")
+    assert actions is not None, "no .wm-form-actions"
+    cancel = actions.find("a", href=play_url)
+    assert cancel is not None and "Cancel" in cancel.get_text(), "no Cancel link in actions"
+    primary = soup.select(".btn-primary")
+    assert len(primary) == 1, f"expected exactly one btn-primary, found {len(primary)}"
