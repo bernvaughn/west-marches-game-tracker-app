@@ -167,8 +167,6 @@ class Walker:
         try:
             fn()
         except Exception as exc:
-            import traceback as _tb
-            _tb.print_exc()
             self.ck(f"section {name}", "completes", f"{type(exc).__name__}: {exc}"[:300], False)
 
     # -- navigation ------------------------------------------------------
@@ -1068,11 +1066,7 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
         "/c/demo/quests/manage/" in page.evaluate("location.pathname"),
     )
 
-    row = (
-        page.locator("tr")
-        .filter(has=page.get_by_role("link", name=GM_QUEST_NAME, exact=True))
-        .first
-    )
+    row = page.locator("tr").filter(has_text=GM_QUEST_NAME).first
     w.ck(f"GM quest {GM_QUEST_NAME} appears in the list", "1", row.count(), row.count() == 1)
     if not row.count():
         return
@@ -1120,22 +1114,26 @@ def check_gm_quests(w: Walker, maps_reward: str = "5 gp") -> None:
     # Delete the never-completed quest.
     lib.login(w.page, w.base_url, "gm")
     w.goto("/c/demo/quests/manage/", "GM quest list")
-    row = (
-        page.locator("tr")
-        .filter(has=page.get_by_role("link", name=GM_QUEST_NAME, exact=True))
-        .first
-    )
+    row = page.locator("tr").filter(has_text=GM_QUEST_NAME).first
     if row.count():
-        w.click_nav(
-            row.locator("button[title='Delete quest']").first,
+        with page.expect_navigation(wait_until="networkidle") as info:
+            row.locator("button[aria-label='Delete quest']").first.click(force=True)
+        resp = info.value
+        status = resp.status if resp else None
+        path = page.evaluate("location.pathname")
+        ok = status is not None and 200 <= status < 400 and path == "/c/demo/quests/manage/"
+        w.ck(
             f"GM delete trash for {GM_QUEST_NAME}",
-            re.compile(r"/c/demo/quests/manage/$"),
+            "2xx/3xx at /c/demo/quests/manage/",
+            f"{status} {path}",
+            ok,
         )
+        remaining = page.locator("tr").filter(has_text=GM_QUEST_NAME).count()
         w.ck(
             f"GM quest {GM_QUEST_NAME} deleted",
             "gone from the list",
-            page.locator(f"text={GM_QUEST_NAME}").count(),
-            0,
+            remaining,
+            remaining == 0,
         )
 
 
