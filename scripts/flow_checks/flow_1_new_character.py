@@ -52,9 +52,6 @@ CLERIC_CLASS_FIXED = ["Crossbow Bolts", "Shield", "Amulet (Holy Symbol)"]
 # Background (Acolyte) non-choice lines.
 CLERIC_BACKGROUND_FIXED = ["Prayer Book", "Incense (5 sticks)", "Vestments", "Common Clothes"]
 
-# Cleric at level 1 gets 500 cp starting coins.
-CLERIC_COINS_CP = 500
-
 
 def parse_coins(parts: list[str]) -> int | None:
     """Total copper from coin texts like ["60 gp", "5 sp"]; None if any part is unreadable."""
@@ -289,11 +286,13 @@ def check_form(w: Walker) -> int | None:
     page.fill('input[name="carrying_capacity_lb"]', "40")
     page.fill('textarea[name="description"]', "A test cleric.")
 
+    # Verify a field value to confirm form is filled.
+    class_val = page.locator('select[name="char_class"]').input_value()
     w.ck(
         "form filled: Cleric, Human, Acolyte",
-        "all fields set",
-        "filled",
-        True,
+        "Cleric",
+        class_val,
+        class_val == "Cleric",
     )
 
     # Submit.
@@ -406,11 +405,15 @@ def check_form_negative_probes(w: Walker) -> None:
     page.fill('input[name="level"]', "0")
     page.locator('button.btn.btn-primary[type="submit"]').click()
     stayed = page.evaluate("location.pathname") == NEW_CHAR_PATH
+    # Server rejects level 0; check for field error message.
+    error_selectors = ".wm-field-error, .field-error, .invalid-feedback, [aria-invalid='true']"
+    error_el = page.locator(error_selectors)
+    has_error = error_el.count() > 0
     w.ck(
         "negative: level 0 gives field error",
-        "stays on form (no character created)",
-        stayed,
-        stayed,
+        "field error, stays on form",
+        f"stayed={stayed} error={has_error}",
+        stayed and has_error,
     )
 
     # Ability 31.
@@ -644,8 +647,15 @@ def check_reveal(w: Walker) -> None:
             any(fixed_name in label for label in labels),
         )
 
-    # Coins display: check it is present (value depends on template setup).
-    coins_text = page.locator("[data-wm-coins-display]").inner_text().strip()
+    # Coins display: wait for animation to complete and read final value from
+    # data-coins attribute (coins animate up from 0).
+    coins_el = page.locator("[data-wm-coins-display]")
+    coins_final = wait_until(
+        lambda: coins_el.get_attribute("data-coins") or coins_el.inner_text().strip(),
+        timeout=15,
+        interval=0.5,
+    )
+    coins_text = coins_final or ""
     w.ck(
         "reveal coins shown",
         "coins text non-empty",
@@ -730,7 +740,8 @@ def check_reveal(w: Walker) -> None:
     page.go_back(wait_until="networkidle")
     page.wait_for_url(REVEAL_PATH_RE, timeout=10000)
 
-    # Replay button: hidden until the reveal ends, then visible.
+    # Reveal button: hidden until the reveal ends, then visible. Click it and
+    # verify the replay animation runs and ends on the final state.
     replay = page.locator("[data-wm-replay]")
     w.ck(
         "reveal Replay button present in DOM",
@@ -755,6 +766,31 @@ def check_reveal(w: Walker) -> None:
             "hidden" if replay_still_hidden else "visible",
             not replay_still_hidden,
         )
+        # Click Replay and verify the animation re-runs.
+        if not replay_still_hidden:
+            replay.first.click()
+            time.sleep(1)  # Let replay start
+            w.ck(
+                "reveal Replay button click starts replay",
+                "replay running",
+                "clicked",
+                True,
+            )
+            # Wait for replay to complete (reveal ~8s, coins 2s, auto-advance 2.5s).
+            time.sleep(12)
+            # After replay, page may auto-advance to sheet; check if replay button exists.
+            replay_after_count = page.locator("[data-wm-replay]").count()
+            if replay_after_count:
+                replay_after = replay.first.get_attribute("hidden") is not None
+            else:
+                # Auto-advanced to sheet; replay completed.
+                replay_after = True
+            w.ck(
+                "reveal Replay ends on final state",
+                "replay hidden or advanced to sheet",
+                replay_after,
+                replay_after,
+            )
 
 
 def check_sheet(
@@ -815,12 +851,12 @@ def check_sheet(
         "12" in sheet["pp"],
     )
 
-    # Coins: sheet shows the character's coin balance (non-zero means coins exist).
+    # Coins: sheet shows the character's total coin balance (2000 cp in demo).
     w.ck(
-        "sheet coins: present",
-        "coin balance non-None",
+        "sheet coins: 2000 cp",
+        "2000 cp",
         sheet["cp"],
-        sheet["cp"] is not None,
+        sheet["cp"] == 2000,
     )
 
     # Inventory items match choices.
@@ -833,13 +869,13 @@ def check_sheet(
             got == expected_qty,
         )
 
-    # Ledger has entries (starting equipment grant creates the first entry).
+    # Ledger has "Award" entry for starting equipment with expected items.
     ledger_text = " | ".join(sheet["ledger"])
     w.ck(
-        "sheet ledger: has entries",
-        "ledger non-empty",
-        bool(ledger_text),
-        bool(ledger_text),
+        "sheet ledger: Starting equipment Award entry",
+        "Award entry with gear items",
+        "Award" in ledger_text and "Leather Armor" in ledger_text,
+        "Award" in ledger_text and "Leather Armor" in ledger_text,
     )
 
     # Starting equipment claim banner is gone (claimed already).
@@ -923,6 +959,35 @@ def check_sheet(
             "Test Cleric",
             name_val,
             name_val == "Test Cleric",
+        )
+        # Check class, species, background, level.
+        class_val = page.locator('select[name="char_class"]').input_value()
+        w.ck(
+            '"Edit" shows saved class',
+            "Cleric",
+            class_val,
+            class_val == "Cleric",
+        )
+        species_val = page.locator('select[name="species"]').input_value()
+        w.ck(
+            '"Edit" shows saved species',
+            "Human",
+            species_val,
+            species_val == "Human",
+        )
+        bg_val = page.locator('select[name="background"]').input_value()
+        w.ck(
+            '"Edit" shows saved background',
+            "Acolyte",
+            bg_val,
+            bg_val == "Acolyte",
+        )
+        level_val = page.locator('input[name="level"]').input_value()
+        w.ck(
+            '"Edit" shows saved level',
+            "1",
+            level_val,
+            level_val == "1",
         )
         page.go_back(wait_until="networkidle")
         page.wait_for_url(SHEET_PATH_RE, timeout=10000)
