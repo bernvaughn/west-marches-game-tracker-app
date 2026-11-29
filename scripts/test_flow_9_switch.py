@@ -67,7 +67,9 @@ def test_select_current_pk_is_noop_then_switch_changes_selection(login, club, pl
     url = reverse("characters:select", args=[club.slug])
     aria, wren = two
 
-    # Re-selecting the current character works and redirects home.
+    # Re-selecting the current character is a no-op that redirects home;
+    # it does not switch to a different character (the dashboard Switch
+    # button has this same dead-control behavior, tracked as a bug).
     r = client.post(url, {"character": aria.pk})
     assert r.status_code == 302
     assert r.url == reverse("club_home", args=[club.slug])

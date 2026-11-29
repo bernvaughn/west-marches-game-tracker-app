@@ -39,6 +39,17 @@ SHEET_RE = re.compile(r"^/c/demo/characters/\d+/$")
 ARIA = "Aria Windrunner"
 WREN = "Wren Thistledown"
 
+# Bug excused per review: the dashboard "Switch" button re-selects the current
+# character and does nothing. Tracked as bug 01a224b6-1fb9-7703-9604-184dc5689fc2
+# under epic 01a22463-c721-7dae-a482-1b1d0ebaac6d. Do not fix the template here.
+EXCUSED_BUG_ID = "01a224b6-1fb9-7703-9604-184dc5689fc2"
+
+
+def is_excused(problem: str) -> bool:
+    """True if a problem is the known Switch-button bug, excused by id."""
+    return EXCUSED_BUG_ID in problem
+
+
 # One dashboard read captures every stat label once, so baselines compare like
 # for like across characters and widths.
 HEADER_JS = """() => {
@@ -74,6 +85,9 @@ HEADER_JS = """() => {
 
 # Stats the dashboard header shows for the acting character; the plan asks to
 # compare coins, downtime and junk against a per-character baseline.
+# NOTE: in the seed data both Aria and Wren have all-zero stats, so the
+# "stats follow" check can only distinguish characters by the heading, not by
+# stat values. The heading check in section_switch_to_wren covers that.
 STAT_LABELS = ("Coins (available)", "Downtime Points", "Junk Items", "Junk Value")
 
 
@@ -447,9 +461,11 @@ def section_sheet_follows(w: Walker) -> None:
 def section_dashboard_switch_button(w: Walker) -> None:
     """Dashboard 'Switch' button: it posts the current character's own pk.
 
-    Expected: the dashboard is refreshed in place and stays a sane dashboard.
-    Suspected: the htmx POST is redirected to club home and swapped into body,
-    replacing the dashboard.
+    Expected: clicking Switch changes the acting character (or opens a picker).
+    Actual: it re-selects the current character and nothing changes — a dead
+    control. The "changes the acting character" check is logged as failed and
+    excused under bug 01a224b6-1fb9-7703-9604-184dc5689fc2. Do not fix the
+    template here.
     """
     page = w.page
     w.goto(DASHBOARD, "dashboard before Switch button")
@@ -460,21 +476,18 @@ def section_dashboard_switch_button(w: Walker) -> None:
         return
     btn.click()
     page.wait_for_load_state("networkidle")
-    switch_obs_js = (
-        "() => ({"
-        "path: location.pathname,"
-        "heading: (document.querySelector('h1')?.textContent || '').trim(),"
-        "hasDashboardHeader: !!document.querySelector('.wm-dashboard-header')"
-        "})"
-    )
-    obs = page.evaluate(switch_obs_js)
+    # Real expectation: the acting character changes (or a picker opens).
+    # It does not: Switch re-selects the current character. Failed control,
+    # excused under bug 01a224b6-1fb9-7703-9604-184dc5689fc2.
+    h_after = w.header()
     w.ck(
-        "dashboard Switch button keeps the dashboard",
-        "path /c/demo/accounts/dashboard/, heading Dashboard, header present",
-        f"path={obs['path']} heading={obs['heading']!r} header={obs['hasDashboardHeader']}",
-        obs["path"] == "/c/demo/accounts/dashboard/"
-        and "Dashboard" in obs["heading"]
-        and obs["hasDashboardHeader"],
+        "dashboard Switch button changes the acting character",
+        f"acting character differs from {h_before['name']}",
+        (
+            f"still acting as {h_after['acting']} "
+            f"(known bug {EXCUSED_BUG_ID}: Switch re-selects the current character)"
+        ),
+        h_after["acting"] != h_before["acting"],
     )
     resp = page.reload(wait_until="networkidle")
     status = resp.status if resp else None
@@ -484,12 +497,13 @@ def section_dashboard_switch_button(w: Walker) -> None:
         status,
         status is not None and 200 <= status < 400,
     )
-    h_after = w.header()
+    final_path = page.evaluate("location.pathname")
+    h_final = w.header()
     w.ck(
-        "choice stuck after reload (same character re-selected)",
-        f'aria-label="Acting as {h_before["name"]}"',
-        h_after["acting"],
-        h_after["acting"] == h_before["acting"] and h_after["name"] == h_before["name"],
+        "dashboard still loads after Switch button",
+        "dashboard path and header present after reload",
+        f"path={final_path} header={bool(h_final['name'])}",
+        final_path == DASHBOARD and bool(h_final["name"]),
     )
 
 
@@ -686,10 +700,9 @@ def section_bob(browser, w: Walker, base_url: str) -> None:
         h_alice = w.header()
         w.ck(
             "alice's session unaffected by bob's switch",
-            f"alice still acting as {h_alice['name']}",
+            f"alice still acting as {WREN}",
             h_alice["acting"],
-            h_alice["acting"].startswith(f"Acting as {ARIA}")
-            or h_alice["acting"].startswith(f"Acting as {WREN}"),
+            h_alice["acting"].startswith(f"Acting as {WREN}"),
         )
     finally:
         ctx.close()
@@ -758,15 +771,26 @@ def main() -> int:
 
     total = sum(per_width.values())
     counts = ", ".join(f"{w}px={n}" for w, n in per_width.items())
-    if problems:
+    unexcused = [p for p in problems if not is_excused(p)]
+    excused = [p for p in problems if is_excused(p)]
+    if unexcused:
         print(
-            f"Flow 9 switch check: PROBLEMS ({len(problems)}), browser={browser_name}, "
+            f"Flow 9 switch check: PROBLEMS ({len(unexcused)}), browser={browser_name}, "
             f"controls tried={total} ({counts})"
         )
-        for p in problems:
+        for p in unexcused:
             print(f"  {p}")
+        if excused:
+            print("  (known problems excused by bug id):")
+            for p in excused:
+                print(f"  {p}")
         return 1
-    print(f"Flow 9 switch check: clean, browser={browser_name}, controls tried={total} ({counts})")
+    status = "clean"
+    if excused:
+        status = f"clean ({len(excused)} known problem(s) excused by bug id)"
+    print(
+        f"Flow 9 switch check: {status}, browser={browser_name}, controls tried={total} ({counts})"
+    )
     return 0
 
 
