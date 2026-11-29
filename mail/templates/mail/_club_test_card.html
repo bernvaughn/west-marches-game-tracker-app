@@ -19,7 +19,11 @@
       {% endfor %}
     </select>
     {% if email_on and not can_send %}
-    <div class="text-danger mt-1">Test email is not available on this site.</div>
+      {% if not error or error == send_blocked_reason %}
+      <div class="text-danger mt-1">Test email is not available on this site.</div>
+      {% elif error %}
+      <div class="text-danger mt-1">{{ error }}</div>
+      {% endif %}
     {% elif error %}
     <div class="text-danger mt-1">{{ error }}</div>
     {% endif %}
