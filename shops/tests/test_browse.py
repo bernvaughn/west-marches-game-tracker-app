@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -113,7 +114,7 @@ def test_look(login, player, club, shop, always_open):
 
 @pytest.mark.story("U10")
 def test_css_has_all_colors():
-    css = open(finders.find("css/areas/catalogue.css")).read()
+    css = Path(finders.find("css/areas/catalogue.css")).read_text()
     for color in Shop.Color.values:
         assert f".wm-shop-banner--{color}" in css
         assert f".wm-shop-card--{color}" in css

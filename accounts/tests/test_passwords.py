@@ -1,3 +1,5 @@
+from contextlib import closing
+
 import pytest
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
@@ -43,8 +45,8 @@ def test_flagged_user_redirected_everywhere(club, player, login):
         r = client.get(url)
         assert r.status_code == 302 and r.url == change, url
     assert client.get(change).status_code == 200
-    static = client.get("/static/css/components.css")
-    assert static.status_code != 302 or static.url != change
+    with closing(client.get("/static/css/components.css")) as static:
+        assert static.status_code != 302 or static.url != change
 
 
 @pytest.mark.story("U20")

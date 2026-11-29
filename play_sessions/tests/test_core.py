@@ -135,7 +135,8 @@ def test_discovery_module_is_in_sys_modules_and_runs_once(tmp_path, monkeypatch)
     (pkg_dir / "__init__.py").write_text("")
     counter = tmp_path / "counter.txt"
     (pkg_dir / "urls_a.py").write_text(
-        f"open({str(counter)!r}, 'a').write('x')\nurlpatterns = ['u']\npublic_urlpatterns = ['p']\n"
+        f"with open({str(counter)!r}, 'a') as f: f.write('x')\n"
+        f"urlpatterns = ['u']\npublic_urlpatterns = ['p']\n"
     )
     monkeypatch.syspath_prepend(str(tmp_path))
     for name in ("once_pkg", "once_pkg.urls_a"):

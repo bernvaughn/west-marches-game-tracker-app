@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -22,7 +23,7 @@ def test_logout_in_footer_outside_body(django_user_model):
 
 
 def test_css_scrolls_body():
-    css = open(finders.find("css/components.css")).read()
+    css = Path(finders.find("css/components.css")).read_text()
     assert re.search(r"\.wm-side-menu \.offcanvas-body \{[^}]*overflow-y: auto", css)
 
 

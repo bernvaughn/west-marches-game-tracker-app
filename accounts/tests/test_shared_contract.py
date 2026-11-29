@@ -51,7 +51,7 @@ def test_base_has_modal_and_assets(login, player, club):
     assert 'id="app-modal"' in html and "modal-content" in html
     assert "css/coins.css" in html and "js/modal.js" in html
     assert finders.find("js/modal.js") and finders.find("css/coins.css")
-    js = open(finders.find("js/modal.js")).read()
+    js = Path(finders.find("js/modal.js")).read_text()
     for text in ("appModalClose", "htmx:afterSwap", "app-modal"):
         assert text in js
 

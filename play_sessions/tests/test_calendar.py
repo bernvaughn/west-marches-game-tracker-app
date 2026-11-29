@@ -203,7 +203,7 @@ def test_ics_content(club, game_master):
     assert "DTEND:20240616T010000Z" in ics
 
     # Escaping of , ; \ and newline in title/notes
-    assert "Title\, with \; semi \\\\ backslash\\nand newline" in ics
+    assert r"Title\, with \; semi \\ backslash\nand newline" in ics
     assert "Bring dice\\,\\nand snacks" in ics
 
     # recap / gm_notes never in the feed
