@@ -281,3 +281,83 @@ def test_balance_updates_after_spend(transactional_db, live_server, width):
     # Verify server state matches
     character.refresh_from_db()
     assert services.balance(character) == 0
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [1280, 390])
+def test_escape_closes_spend_modal_during_fade_in(transactional_db, live_server, width):
+    """Escape closes the spend modal even while it is still fading in.
+
+    Bootstrap 5.3.3 Modal.hide() returns early while _isTransitioning is true,
+    so an Escape keydown during the fade-in would be dropped without a retry.
+    The modal.js keydown handler remembers the Escape and retries hide() on
+    shown.bs.modal.
+    """
+    _seed_demo()
+
+    from playwright.sync_api import sync_playwright
+
+    user = User.objects.get(email=DEMO_PLAYER_EMAIL)
+    session_id = _session_id(user)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
+            page.wait_for_load_state("networkidle")
+
+            # Open the spend modal.
+            job_button = page.locator(
+                "li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)
+            ).locator("button[type=submit]")
+            job_button.click()
+
+            # Focus the modal so Escape reaches it, then press Escape right away
+            # while the modal is still fading in.
+            page.locator("#app-modal").focus()
+            page.keyboard.press("Escape")
+
+            # The modal should close even during the fade-in.
+            page.wait_for_selector(MODAL, state="hidden", timeout=5000)
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [1280, 390])
+def test_escape_closes_spend_modal_after_fade(transactional_db, live_server, width):
+    """Escape closes the spend modal after the fade-in completes."""
+    _seed_demo()
+
+    from playwright.sync_api import sync_playwright
+
+    user = User.objects.get(email=DEMO_PLAYER_EMAIL)
+    session_id = _session_id(user)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
+            page.wait_for_load_state("networkidle")
+
+            # Open the spend modal.
+            job_button = page.locator(
+                "li.wm-chalk-job", has=page.locator("h3", has_text=BAKERY_NAME)
+            ).locator("button[type=submit]")
+            job_button.click()
+            page.wait_for_selector(MODAL, state="visible", timeout=5000)
+
+            # Focus the modal so Escape reaches it, then press Escape once settled.
+            page.locator("#app-modal").focus()
+            page.keyboard.press("Escape")
+
+            # The modal should close.
+            page.wait_for_selector(MODAL, state="hidden", timeout=5000)
+        finally:
+            browser.close()

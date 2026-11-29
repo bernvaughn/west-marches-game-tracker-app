@@ -10,6 +10,9 @@ document.addEventListener("DOMContentLoaded", function () {
   var modalEl = document.getElementById("app-modal");
   if (!modalEl) return;
   var content = modalEl.querySelector(".modal-content");
+  var pendingEscape = false;
+  var shownDone = false;
+
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     if (evt.detail.target === content) {
       bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -19,8 +22,27 @@ document.addEventListener("DOMContentLoaded", function () {
     var instance = bootstrap.Modal.getInstance(modalEl);
     if (instance) instance.hide();
   });
+  modalEl.addEventListener("show.bs.modal", function () {
+    shownDone = false;
+    pendingEscape = false;
+  });
+  modalEl.addEventListener("shown.bs.modal", function () {
+    shownDone = true;
+    if (pendingEscape) {
+      pendingEscape = false;
+      var instance = bootstrap.Modal.getInstance(modalEl);
+      if (instance) instance.hide();
+    }
+  });
   modalEl.addEventListener("hidden.bs.modal", function () {
     content.innerHTML = "";
+    pendingEscape = false;
+    shownDone = false;
+  });
+  modalEl.addEventListener("keydown", function (evt) {
+    if (evt.key === "Escape" && modalEl.classList.contains("show") && !shownDone) {
+      pendingEscape = true;
+    }
   });
 });
 
