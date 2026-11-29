@@ -820,7 +820,7 @@ def run_flow(w: Walker) -> None:
         "Shield": 1,
         "Amulet (Holy Symbol)": 2,
         "Prayer Book": 1,
-        "Incense": 5,
+        "Incense (5 sticks)": 5,
         "Vestments": 1,
         "Common Clothes": 1,
     }
