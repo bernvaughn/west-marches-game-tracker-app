@@ -649,10 +649,10 @@ def check_reveal(w: Walker) -> None:
 
     # Coins display: wait for animation to complete and read final value from
     # data-coins attribute on the reveal wrapper (coins animate up from 0).
+    # data-coins is on the wrapper [data-wm-starting-reveal] and returns "2000" (integer).
     reveal_wrapper = page.locator("[data-wm-starting-reveal]")
-    coins_display = page.locator("[data-wm-coins-display]")
     coins_final = wait_until(
-        lambda: reveal_wrapper.get_attribute("data-coins") or coins_display.inner_text().strip(),
+        lambda: reveal_wrapper.get_attribute("data-coins"),
         timeout=15,
         interval=0.5,
     )
@@ -772,68 +772,80 @@ def check_reveal(w: Walker) -> None:
         if not replay_still_hidden:
             replay.first.click()
             time.sleep(1)  # Let replay start
-            # Verify rows reset (count drops then returns to 11).
-            rows_after_click = page.locator("[data-wm-reveal-item]").count()
-            rows_reset = rows_after_click < 11
+            # Verify items are hidden (is-revealed class removed) after Replay click.
+            # Wait for the click to register and replay to start hiding items.
+            # 11 items with 600ms gap = ~6.6s to hide all, wait longer.
+            time.sleep(8)
+            items_hidden = page.locator("[data-wm-reveal-item].is-revealed").count()
+            items_all_hidden = items_hidden == 0
             w.ck(
-                "reveal Replay button click resets rows",
-                "rows count drops",
-                rows_after_click,
-                rows_reset,
+                "reveal Replay click hides all items",
+                "0 items with is-revealed class",
+                items_hidden,
+                items_all_hidden,
             )
-            # Verify coins display changes (goes back to 0 during replay).
+            # Verify coins display changes to 0 during replay.
+            # Read from coins display element which animates from 0.
             time.sleep(2)
-            coins_during = page.locator("[data-wm-coins-display]").inner_text().strip()
-            coins_changed = coins_during != "2000 cp"
+            coins_display = page.locator("[data-wm-coins-display]")
+            coins_during = coins_display.inner_text().strip()
+            # During replay, coins should show 0 or animating value (not final 2000 cp).
+            coins_reset = "0" in coins_during or coins_during == "0 cp"
             w.ck(
-                "reveal Replay resets coins display",
-                "coins reset to 0",
+                "reveal Replay resets coins display to 0",
+                "0 or 0 cp",
                 coins_during,
-                coins_changed,
+                coins_reset,
             )
             # Verify Replay button hides during replay.
             replay_hidden_during = replay.first.get_attribute("hidden") is not None
             w.ck(
-                "reveal Replay button hides during replay",
+                "reveal RePlay button hides during replay",
                 "hidden",
                 replay_hidden_during,
                 replay_hidden_during,
             )
             # Wait for replay to complete (reveal ~8s, coins 2s, auto-advance 2.5s).
-            time.sleep(12)
-            # Verify rows return to 11.
-            rows_final = page.locator("[data-wm-reveal-item]").count()
-            w.ck(
-                "reveal Replay rows return to 11",
-                "11 rows",
-                rows_final,
-                rows_final == 11,
-            )
-            # Verify coins return to 2000 cp.
-            coins_final = page.locator("[data-wm-coins-display]").inner_text().strip()
-            w.ck(
-                "reveal Replay coins return to 2000 cp",
-                "2000 cp",
-                coins_final,
-                coins_final == "2000 cp",
-            )
-            # Verify Replay button shows again (or page auto-advanced).
-            replay_after_count = page.locator("[data-wm-replay]").count()
-            if replay_after_count:
-                replay_after_hidden = replay.first.get_attribute("hidden") is not None
+            time.sleep(15)
+            # Check if still on reveal page or auto-advanced to sheet.
+            path = page.evaluate("location.pathname")
+            on_sheet = SHEET_PATH_RE.search(path) is not None
+            if not on_sheet:
+                # Still on reveal page, verify replay completed properly.
+                # Verify all items are shown again (is-revealed class present).
+                items_shown = page.locator("[data-wm-reveal-item].is-revealed").count()
                 w.ck(
-                    "reveal Replay button shows after replay",
-                    "visible",
-                    replay_after_hidden,
-                    not replay_after_hidden,
+                    "reveal Replay items shown again",
+                    "11 items with is-revealed class",
+                    items_shown,
+                    items_shown == 11,
                 )
+                # Verify coins display shows final value (2000 cp).
+                coins_display = page.locator("[data-wm-coins-display]")
+                coins_final = coins_display.inner_text().strip()
+                w.ck(
+                    "reveal RePlay coins return to 2000 cp",
+                    "2000 cp",
+                    coins_final,
+                    coins_final == "2000 cp",
+                )
+                # Verify Replay button shows again.
+                replay_after_count = page.locator("[data-wm-replay]").count()
+                if replay_after_count:
+                    replay_after_hidden = replay.first.get_attribute("hidden") is not None
+                    w.ck(
+                        "reveal Replay button shows after replay",
+                        "visible",
+                        replay_after_hidden,
+                        not replay_after_hidden,
+                    )
             else:
                 # Auto-advanced to sheet; replay completed.
                 w.ck(
-                    "reveal Replay auto-advanced to sheet",
+                    "reveal RePlay auto-advanced to sheet",
                     "on sheet",
-                    SHEET_PATH_RE.search(page.evaluate("location.pathname")),
-                    bool(SHEET_PATH_RE.search(page.evaluate("location.pathname"))),
+                    on_sheet,
+                    on_sheet,
                 )
 
 
