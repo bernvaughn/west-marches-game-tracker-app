@@ -710,8 +710,11 @@ def check_shop_detail(w: Walker, shop: dict) -> dict | None:
                     back = opts.nth(i)
                     break
             if back:
-                back.click()
-                wait_until(lambda: menu.locator(".dropdown-menu.show").count() == 0, 5)
+                w.click_nav(
+                    back,
+                    f"character switch back to {current}",
+                    re.compile(re.escape(shop["path"])),
+                )
                 w.ck(
                     f"character switched back to {current}",
                     "header shows alice's main character again",
@@ -737,9 +740,15 @@ def check_buy_modal(
 ) -> dict:
     """Open the buy modal, exercise the bundles input, then buy. Returns result info."""
     page = w.page
+    # Make sure the page is fully loaded before opening the modal (the character
+    # switch-back reloads the page; waiting avoids clicking on a stale page).
+    page.wait_for_load_state("networkidle", timeout=10000)
 
     def open_modal() -> bool:
         page.locator(f'a[href="{buy_href}"]').click()
+        if not wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5):
+            # Retry once: the click may have landed on a page still settling.
+            page.locator(f'a[href="{buy_href}"]').click()
         return wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5) is not None
 
     def modal_submit_text() -> str:
