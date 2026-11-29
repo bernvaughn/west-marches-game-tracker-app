@@ -321,6 +321,9 @@ def test_escape_during_fade_in_closes_modal(transactional_db, live_server, width
                 "document.getElementById('app-modal').classList.contains('show')",
             )
 
+            # Ensure the modal has focus so Escape reaches it.
+            page.locator("#app-modal").focus()
+
             # Press Escape right away while the modal is still fading in.
             page.keyboard.press("Escape")
 
