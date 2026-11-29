@@ -1,5 +1,6 @@
-{% load coins humanize %}
+{% load coins humanize character_tags life_tags %}
 {% comment %}Dashboard header: character summary with key stats{% endcomment %}
+{% all_selector_context as chars_ctx %}
 <div class="wm-dashboard-header card wm-card-raised mb-4 no-print">
   <div class="card-body">
     <div class="row align-items-center g-3">
@@ -17,18 +18,30 @@
         </div>
       </div>
       <div class="col-auto">
-        {% if membership.characters.count > 1 %}
-        <form action="{% url 'characters:select' club.slug %}" method="post" class="d-inline">
-          {% csrf_token %}
-          <input type="hidden" name="character" value="{{ character.pk }}">
-          <button type="submit" class="btn btn-sm btn-outline-secondary"
-                  hx-post="{% url 'characters:select' club.slug %}"
-                  hx-target="body"
-                  hx-swap="outerHTML"
-                  hx-include="[name='character']">
+        {% if chars_ctx|length > 1 %}
+        <div class="dropdown d-inline">
+          <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Switch acting character">
             {% include "components/icon.html" with name="person" %} Switch
           </button>
-        </form>
+          <ul class="dropdown-menu dropdown-menu-end" role="menu">
+            {% for c, ctx in chars_ctx %}
+            {% if c != character %}
+            <li>
+              <form action="{% url 'characters:select' club.slug %}" method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="character" value="{{ c.pk }}">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="dropdown-item d-flex align-items-center gap-2 w-100 text-start" role="menuitem">
+                  <span class="wm-avatar wm-avatar-sm" aria-hidden="true">{{ c.name|first|upper }}</span>
+                  <span class="flex-grow-1">{{ c.name }}</span>
+                  {% include "player_characters/characters/_life_badge.html" with character=c %}
+                </button>
+              </form>
+            </li>
+            {% endif %}
+            {% endfor %}
+          </ul>
+        </div>
         {% endif %}
         <a class="btn btn-sm btn-primary ms-2"
            hx-get="{% url 'accounts:print_session_pack_modal' club.slug character.pk %}"
