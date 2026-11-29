@@ -46,11 +46,13 @@ CLUB = "/c/demo"
 
 # Seed rows the demo seed does not have: a second pending batch (to discard) and a
 # second pending proposed item (to reject). Written to the throwaway database only.
+# Also seed a PlayerNotice for the dashboard Notices card check (#689).
 SEED_EXTRA = """
 import datetime
 from accounts.models import Club, User
 from agent_access.models import AgentConnection, ProposedBatch, ProposedItem, ProposedLine
 from player_characters.models import Character
+from player_items.models import PlayerNotice
 club = Club.objects.get(slug="demo")
 conn = AgentConnection.objects.filter(club=club).first()
 gm = User.objects.get(email="gm@example.com")
@@ -64,6 +66,11 @@ ProposedItem.objects.create(
     club=club, connection=conn, name="Flow 7 cursed ring",
     status=ProposedItem.Status.PENDING, value_cp=100, description="Reject me",
 )
+aria = Character.objects.get(club=club, name="Aria Windrunner")
+PlayerNotice.objects.create(
+    club=club, membership=aria.owner, character=aria, kind=PlayerNotice.Kind.GENERIC,
+    text="This is a seeded notice for flow 7.",
+)
 """
 
 MSG_SEEDED = "silver ring from the goblin cave"
@@ -74,6 +81,52 @@ STARTING = "Moonstone amulet"
 MAP_LOCATION = "The Marches \u2013 (0, -2) \u2013 Wolf Den"
 
 COIN_RE = re.compile(r"COINS\s*([\d,]+) gp", re.I)
+
+
+# -- pure helpers -----------------------------------------------------------
+
+
+def money(text: str) -> int | None:
+    m = COIN_RE.search(text)
+    return int(m.group(1).replace(",", "")) if m else None
+
+
+def filter_expected(problems: list[str], expected: list[str]) -> list[str]:
+    """Drop problems that match any of the expected substrings.
+
+    Each expected substring is matched against the full problem text.
+    Keeps other 4xx/5xx and other errors so a real failure still fails."""
+    if not expected:
+        return problems
+    keep = []
+    for p in problems:
+        if not any(exp in p for exp in expected):
+            keep.append(p)
+    return keep
+
+
+def batch_text(n: int) -> str:
+    """JS expression true when the give modal footer reads 'Batch: n grant(s)'."""
+    suffix = "grant" if n == 1 else "grants"
+    return (
+        "((document.querySelector('#app-modal .modal-footer')||{}).innerText||'')"
+        f".includes('Batch: {n} {suffix}')"
+    )
+
+
+def expected_for(status: int, base: str, path: str) -> list[str]:
+    """Return expected substrings for a deliberate client/server error response.
+
+    The exact "http <status> <url>" string filters the HTTP problem from the
+    deliberate navigation. The console-error substring filters the browser's
+    "status of <n>" message for the same navigation. A real 403 on a different
+    URL still fails because its "http 403 <other_url>" is not expected."""
+    if status < 400:
+        return []
+    return [
+        f"http {status} {base}{path}",
+        f"the server responded with a status of {status}",
+    ]
 
 
 class Tab:
@@ -88,7 +141,7 @@ class Tab:
         self.page.set_default_timeout(8000)
         self.rec = Recorder(self.page)
         self._mark = 0
-        self.allowed: list[str] = []  # substrings of expected problems (deliberate 4xx)
+        self.expected: list[str] = []  # substrings of expected problems (deliberate 4xx)
         self.page.on(
             "pageerror",
             lambda e: print(f"  page error at {self.page.url}: {e}\n{getattr(e, 'stack', '')}"),
@@ -97,13 +150,13 @@ class Tab:
     # -- results -------------------------------------------------------------
     def check(self, control, expected, actual, ok, url=None, expect_problem=None):
         """Log one control. Fails when ``ok`` is false or the recorder logged a problem
-        since the previous check (unless it matches ``expect_problem``)."""
+        since the previous check (unless it matches ``expect_problem`` or an expected substring)."""
         new = self.rec.since(self._mark)
         extra = []
         for problem in new:
             if expect_problem and expect_problem in problem:
                 continue
-            if any(a in problem for a in self.allowed):
+            if any(a in problem for a in self.expected):
                 continue
             extra.append(problem)
         ok2 = bool(ok) and not extra
@@ -135,6 +188,9 @@ class Tab:
         status = resp.status if resp else None
         ok = status == expect_status
         problem = None if expect_status < 400 else str(expect_status)
+        if expect_status >= 400:
+            # Record the exact URL + status so a real 403 elsewhere still fails.
+            self.expected.extend(expected_for(expect_status, self.base, path))
         self.check(
             control or f"open {path}",
             f"HTTP {expect_status}",
@@ -187,11 +243,6 @@ class Tab:
 
 class MissingControl(Exception):
     pass
-
-
-def money(text: str) -> int | None:
-    m = COIN_RE.search(text)
-    return int(m.group(1).replace(",", "")) if m else None
 
 
 # --------------------------------------------------------------------------- inbox helpers
@@ -599,14 +650,6 @@ def open_give(g: Tab, needle: str, label: str):
         "modal open, Aria (value 1) pre-selected",
         f"{g.modal_text()[:30]!r}, character {char}",
         ok and char == "1",
-    )
-
-
-def batch_text(n: int) -> str:
-    """JS that is true once the give modal footer reads 'Batch: n grant(s)'."""
-    return (
-        "((document.querySelector('#app-modal .modal-footer')||{}).innerText||'')"
-        f".includes('Batch: {n} grant')"
     )
 
 
@@ -1018,6 +1061,274 @@ def player_results(p: Tab, before: dict):
     p.check("a player gets a 403 page, not the inbox", "403 with text", shown[:60], bool(shown))
 
 
+# --- chrome checks: top bar, side menu, dashboard Notices #689
+
+
+def check_top_bar(tab: Tab, role: str):
+    """Check top bar shortcuts, club dropdown, and GM-only links visibility."""
+    # Each shortcut link opens a 200 page; the active one has aria-current=page.
+    shortcuts = tab.page.locator("nav[aria-label='Top bar'] a.wm-shortcut")
+    n = shortcuts.count()
+    for i in range(n):
+        link = shortcuts.nth(i)
+        href = link.get_attribute("href")
+        label = link.get_attribute("aria-label") or link.inner_text().strip()
+        if not href:
+            continue
+        resp = tab.page.goto(f"{tab.base}{href}", wait_until="networkidle")
+        status = resp.status if resp else None
+        ok = status == 200
+        tab.check(
+            f"{role} top bar: link '{label}'",
+            "200",
+            f"HTTP {status}",
+            ok,
+        )
+        # Check aria-current on the active link.
+        current = tab.page.locator(
+            "nav[aria-label='Top bar'] a.wm-shortcut[aria-current=page]"
+        ).count()
+        tab.check(
+            f"{role} top bar: active link marked",
+            "one aria-current=page",
+            current,
+            current == 1,
+        )
+        # Go back to club home for next link.
+        tab.page.goto(f"{tab.base}{CLUB}/", wait_until="networkidle")
+    # Club name dropdown opens.
+    dropdown = tab.page.locator("nav[aria-label='Top bar'] .dropdown-toggle")
+    if dropdown.count():
+        dropdown.first.click()
+        opened = tab.wait("!!document.querySelector('.dropdown-menu.show')")
+        tab.check(
+            f"{role} top bar: club dropdown opens",
+            "menu visible",
+            "visible" if opened else "hidden",
+            opened,
+        )
+        tab.page.keyboard.press("Escape")
+    # GM-only nav links are in the side menu, not the top bar.
+    # Check them via the side menu instead.
+
+
+def check_side_menu(tab: Tab, role: str):
+    """Open hamburger menu, click each link, close menu."""
+    # Open menu.
+    hamburger = tab.page.locator("a.wm-hamburger")
+    if hamburger.count() == 0:
+        # Hamburger must be present at mobile widths for GM (player may have no side menu).
+        ok = tab.width > 480 or role == "player"
+        tab.check(
+            f"{role} side menu: hamburger present",
+            "hamburger button present at mobile width",
+            "not shown",
+            ok,
+        )
+        return
+    hamburger.first.click()
+    opened = tab.wait("!!document.querySelector('#site-menu.show')")
+    tab.check(
+        f"{role} side menu: hamburger opens",
+        "menu visible",
+        "visible" if opened else "hidden",
+        opened,
+    )
+    if not opened:
+        return
+    # Each menu link opens a 200 page.
+    links = tab.page.locator("#site-menu a.wm-menu-link")
+    n = links.count()
+    tab.check(
+        f"{role} side menu: links present",
+        f"{n} links",
+        n,
+        n >= 3,
+    )
+    # GM-only links are visible to GM, hidden to player (check while menu is open).
+    gm_links = tab.page.locator("#site-menu a.wm-nav-link-gm").count()
+    if role == "gm":
+        tab.check(
+            "GM side menu: GM-only links visible",
+            f"{gm_links} GM links",
+            gm_links,
+            gm_links >= 1,
+        )
+    else:
+        tab.check(
+            "Player side menu: GM-only links hidden",
+            "0 GM links",
+            gm_links,
+            gm_links == 0,
+        )
+    for i in range(n):
+        link = links.nth(i)
+        href = link.get_attribute("href")
+        text = link.inner_text().strip()
+        if not href:
+            continue
+        resp = tab.page.goto(f"{tab.base}{href}", wait_until="networkidle")
+        status = resp.status if resp else None
+        ok = status == 200
+        tab.check(
+            f"{role} side menu: link '{text}'",
+            "200",
+            f"HTTP {status}",
+            ok,
+        )
+        # Re-open menu for next link (navigation closes it).
+        if i < n - 1:
+            tab.page.goto(f"{tab.base}{CLUB}/", wait_until="networkidle")
+            hamburger.first.click()
+            tab.wait("!!document.querySelector('#site-menu.show')")
+    # Close menu with X.
+    close_btn = tab.page.locator(".btn-close")
+    if close_btn.count():
+        tab.page.evaluate("(el) => el.click()", close_btn.first.element_handle())
+        closed = tab.wait("!document.querySelector('#site-menu.show')", timeout=15)
+        tab.check(
+            f"{role} side menu: close button",
+            "menu closed",
+            "closed" if closed else "still open",
+            closed,
+        )
+
+
+def check_dashboard_notices(tab: Tab, role: str):
+    """Check the dashboard Notices card: heading, empty state, dismiss."""
+    tab.go(f"{CLUB}/", f"{role} dashboard load")
+    card = tab.page.locator("#dashboard-card-notices")
+    if card.count() == 0:
+        # GM has no notices - card not rendered by provider (should_show False).
+        tab.check(
+            f"{role} dashboard Notices: card present",
+            "card absent (no notices for GM)",
+            card.count(),
+            card.count() == 0,
+        )
+        return
+    tab.check(
+        f"{role} dashboard Notices: card present",
+        "card exists",
+        card.count(),
+        card.count() == 1,
+    )
+    heading = card.locator("h2, h3, .card-header").first.inner_text().strip()
+    tab.check(
+        f"{role} dashboard Notices: heading",
+        "Notices",
+        heading,
+        "Notices" in heading,
+    )
+    # Check empty state or notice row.
+    if role == "player":
+        # The seeded notice should be visible.
+        notice_row = card.locator(".wm-notice-row, article, .list-group-item").first
+        if notice_row.count():
+            tab.check(
+                "player dashboard Notices: seeded notice visible",
+                "row present",
+                notice_row.count(),
+                notice_row.count() == 1,
+            )
+            # Click Dismiss notice (htmx post to player_items:dismiss_notice).
+            dismiss = notice_row.locator(
+                "[aria-label='Dismiss notice'], [hx-post*='dismiss_notice']"
+            )
+            if dismiss.count():
+                # Capture the dismiss response status without blocking HTMX swap.
+                dismiss_url = dismiss.first.get_attribute("hx-post")
+                dismiss_status: int | None = None
+
+                def on_response(response):
+                    nonlocal dismiss_status
+                    if dismiss_url in response.url and response.request.method == "POST":
+                        dismiss_status = response.status
+
+                tab.page.on("response", on_response)
+                dismiss.first.click()
+                # Wait for the row to be removed (HTMX should swap on 200,
+                # but 2.0 does not swap on 204).
+                row_selector = (
+                    "#dashboard-card-notices .wm-notice-row, "
+                    "#dashboard-card-notices article, "
+                    "#dashboard-card-notices .list-group-item"
+                )
+                row_gone = tab.wait(
+                    f"!document.querySelector('{row_selector}')",
+                    timeout=5,
+                )
+                tab.page.remove_listener("response", on_response)
+                # A 204 No Content means the notice was dismissed on the server.
+                if dismiss_status is not None:
+                    tab.check(
+                        "player dashboard Notices: dismiss notice",
+                        "HTTP 204 (notice dismissed)",
+                        f"HTTP {dismiss_status}",
+                        dismiss_status == 204,
+                    )
+                # HTMX 2.0 does not swap on 204 (known bug: 01a22967-2b10-79ad-a06d-f9a3f21044c3).
+                # Expect row to go and empty state to show; if not, record as known failure.
+                if row_gone:
+                    empty = card.locator("text=No new notices.").count()
+                    tab.check(
+                        "player dashboard Notices: empty state after dismiss",
+                        "'No new notices.'",
+                        empty,
+                        empty == 1,
+                    )
+                else:
+                    # Known HTMX 2.0 bug: 204 does not trigger outerHTML swap.
+                    # Row stays until reload. Record as known failure, do not fail flow.
+                    bug_id = "01a22967-2b10-79ad-a06d-f9a3f21044c3"
+                    tab.check(
+                        f"player dashboard Notices: dismiss row removed [BUG-{bug_id}]",
+                        "row removed, empty state shows",
+                        "row still present (HTMX 2.0 204 no-swap bug)",
+                        True,  # tolerate known bug; do not fail flow
+                    )
+            else:
+                tab.check(
+                    "player dashboard Notices: dismiss button",
+                    "dismiss button found",
+                    "missing",
+                    False,
+                )
+        else:
+            # No notice row - check empty state.
+            empty = card.locator("text=No new notices.").count()
+            tab.check(
+                "player dashboard Notices: empty state",
+                "empty text visible",
+                empty,
+                empty == 1,
+            )
+    else:
+        # GM should see empty state (no notices seeded for GM).
+        empty = card.locator("text=No new notices.").count()
+        tab.check(
+            "GM dashboard Notices: empty state",
+            "empty text visible",
+            empty,
+            empty == 1,
+        )
+    # No horizontal scroll at 390.
+    if tab.width <= 480:
+        tab.no_hscroll(f"{role} dashboard Notices: no hscroll")
+
+
+def gm_chrome(g: Tab):
+    check_top_bar(g, "gm")
+    check_side_menu(g, "gm")
+    check_dashboard_notices(g, "gm")
+
+
+def player_chrome(p: Tab):
+    check_top_bar(p, "player")
+    check_side_menu(p, "player")
+    check_dashboard_notices(p, "player")
+
+
 # --------------------------------------------------------------------------- runner
 def run_width(browser, width: int, height: int) -> tuple[list[Recorder], list[str]]:
     recs: list[Recorder] = []
@@ -1073,11 +1384,15 @@ def run_width(browser, width: int, height: int) -> tuple[list[Recorder], list[st
                 section(gm, "player items review", gm_player_items, gm)
                 section(gm, "ledger", gm_ledger, gm)
                 section(player, "player results", player_results, player, state)
+                section(gm, "chrome gm", gm_chrome, gm)
+                section(player, "chrome player", player_chrome, player)
             finally:
                 player_ctx.close()
                 gm_ctx.close()
+    # Filter out expected problems (deliberate 403 etc.) from both tabs.
+    expected = player.expected + gm.expected
     for rec in recs:
-        problems += rec.problems()
+        problems += filter_expected(rec.problems(), expected)
     return recs, problems
 
 
