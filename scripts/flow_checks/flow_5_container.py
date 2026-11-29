@@ -82,7 +82,7 @@ GLYPH_RE = re.compile(r"[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE00-\uFE0F]+")
 
 def normalize_label(text: str) -> str:
     """Strip emoji/symbol glyphs so labels can be compared without asserting on glyphs."""
-    return GLYPH_RE.sub("", text).strip()
+    return re.sub(r"\s+", " ", GLYPH_RE.sub("", text)).strip()
 
 
 REVEAL_ROW_RE = re.compile(r"^\+(\d+)\s+(.+)$")
@@ -154,11 +154,25 @@ class Walker:
         status = resp.status if resp else None
         return self.ck(control, "2xx/3xx", status, status is not None and 200 <= status < 400)
 
+    def open_character_sheet(self) -> None:
+        page = self.page
+        link = page.locator('a.wm-shortcut[aria-label="Character"]')
+        if link.count() and link.first.is_visible():
+            link.first.click()
+        else:
+            page.locator("a.wm-hamburger").click()
+            wait_until(lambda: page.locator("#site-menu.show").is_visible(), 10)
+            page.locator('#site-menu a:text-is("My character")').first.click()
+        page.wait_for_load_state("networkidle")
+        self.sheet_url = page.evaluate("location.pathname")
+
     def wait_for_modal(self, timeout: float = 15.0) -> bool:
-        return bool(wait_until(lambda: self.page.locator("#app-modal.show").count() > 0, timeout, 0.2))
+        modal = self.page.locator("#app-modal.show")
+        return bool(wait_until(lambda: modal.count() > 0, timeout, 0.2))
 
     def wait_for_modal_closed(self, timeout: float = 10.0) -> bool:
-        return bool(wait_until(lambda: self.page.locator("#app-modal.show").count() == 0, timeout, 0.2))
+        modal = self.page.locator("#app-modal.show")
+        return bool(wait_until(lambda: modal.count() == 0, timeout, 0.2))
 
     # -- reading ---------------------------------------------------------
 
@@ -215,9 +229,7 @@ def pack_row(w: Walker):
 def check_sheet_baseline(w: Walker) -> dict:
     page = w.page
     ok = w.goto(CLUB_HOME, "club home")
-    page.click('a.wm-shortcut[aria-label="Character"]')
-    page.wait_for_load_state("networkidle")
-    w.sheet_url = page.evaluate("location.pathname")
+    w.open_character_sheet()
     w.ck(
         "landed on Aria's sheet",
         SHEET_PATH_RE.pattern,
@@ -242,7 +254,8 @@ def check_sheet_baseline(w: Walker) -> dict:
     w.ck(
         "Open button present on the pack row",
         "1 button with aria-label + tooltip",
-        f"count={open_btn.count()} aria-label={open_btn.first.get_attribute('aria-label') if open_btn.count() else None!r} "
+        f"count={open_btn.count()} "
+        f"aria-label={open_btn.first.get_attribute('aria-label') if open_btn.count() else None!r} "
         f"tooltip={tooltip!r}",
         open_btn.count() == 1
         and open_btn.first.get_attribute("aria-label") == "Open Explorer's Pack"
@@ -256,7 +269,9 @@ def wait_for_reveal_visible(w: Walker, timeout: float = 10.0) -> bool:
     def got() -> bool:
         try:
             items = w.reveal_items().all()
-            return len(items) == len(expected_reveal_labels()) and all(el.is_visible() for el in items)
+            return all(el.is_visible() for el in items) and len(items) == len(
+                expected_reveal_labels()
+            )
         except Exception:
             return False
 
@@ -312,7 +327,14 @@ def check_open_and_reveal(w: Walker) -> int:
         True,
     )
 
-    # Reveal controls: both Replay buttons + sound toggle.
+    # Reveal controls: both Replay buttons + sound toggle. They are added by
+    # client-side init after the modal swap, so wait for them to land.
+    wait_until(
+        lambda: page.locator("#app-modal button:has-text('Replay')").count() >= 1
+        and page.locator("#app-modal [data-wm-fanfare-sound]").count() >= 1,
+        10,
+        0.2,
+    )
     replays = page.locator("#app-modal button:has-text('Replay')")
     w.ck(
         "Replay buttons present",
@@ -322,7 +344,11 @@ def check_open_and_reveal(w: Walker) -> int:
     )
     for i in range(replays.count()):
         cls = replays.nth(i).get_attribute("class") or ""
-        label = "container_open Replay" if "wm-replay" in cls and "fanfare" not in cls else "fanfare Replay"
+        label = (
+            "container_open Replay"
+            if "wm-replay" in cls and "fanfare" not in cls
+            else "fanfare Replay"
+        )
         before = w.reveal_labels()
         replays.nth(i).click()
         page.wait_for_timeout(1000)
@@ -351,7 +377,11 @@ def check_open_and_reveal(w: Walker) -> int:
         )
     # Chest after the reveal settles (observed behaviour, logged not asserted).
     chests = page.locator("#app-modal .wm-chest")
-    chest_display = chests.first.evaluate("el => getComputedStyle(el).display") if chests.count() else "absent"
+    chest_display = (
+        chests.first.evaluate("el => getComputedStyle(el).display")
+        if chests.count()
+        else "absent"
+    )
     w.ck(
         "chest after reveal settles (observed)",
         "chest display value",
@@ -369,24 +399,41 @@ def check_open_and_reveal(w: Walker) -> int:
     return w.pack_qty()
 
 
-def check_close_controls(w: Walker, pack: int) -> int:
+def check_close_controls(w: Walker, pack: int) -> tuple[int, int]:
     """Open the pack once per remaining close control (Esc, backdrop, Done).
 
-    ``pack`` is the quantity on the sheet before this section. Returns the
-    quantity after the last close.
+    ``pack`` is the quantity on the sheet before this section. Returns
+    (quantity after the last close, number of packs opened here).
+
+    Backdrop close is skipped when the modal renders fullscreen
+    (``modal-fullscreen-sm-down`` at narrow viewports) because there is no
+    clickable backdrop area; the control is logged as skipped instead.
     """
+    opens = 0
     for close_control in ("Esc", "backdrop", "Done"):
-        pack -= 1
         row = pack_row(w)
         open_btn = row.locator("form button:has-text('Open')")
         if open_btn.count() == 0 or not open_btn.is_enabled():
             w.ck(f"open for {close_control}", "Open button available", "missing or disabled", False)
+            continue
+        if close_control == "backdrop" and w.width < 576:
+            # Narrow viewports render the modal fullscreen
+            # (modal-fullscreen-sm-down): there is no clickable backdrop
+            # area, so backdrop close cannot be exercised here.
+            w.ck(
+                "open for backdrop",
+                "backdrop not available (fullscreen modal)",
+                "skipped",
+                True,
+            )
             continue
         open_btn.first.click()
         opened = w.wait_for_modal()
         w.ck(f"open for {close_control}", "modal opens", "open" if opened else "no modal", opened)
         if not opened:
             continue
+        opens += 1
+        pack -= 1
         w.page.wait_for_timeout(700)
         labels = w.reveal_labels()
         w.ck(
@@ -403,47 +450,59 @@ def check_close_controls(w: Walker, pack: int) -> int:
             if close_control == "Esc":
                 w.page.keyboard.press("Escape")
             else:  # backdrop
-                backdrop = w.page.locator(".modal-backdrop")
-                if backdrop.count():
-                    backdrop.first.click()
-                else:
-                    w.page.locator("#app-modal").click(position={"x": 10, "y": 10})
+                # backdrop: click at viewport corner (outside the dialog)
+                w.page.mouse.click(10, 10)
             closed = w.wait_for_modal_closed()
-            w.ck(f"modal close: {close_control}", "modal closed", "closed" if closed else "still open", closed)
+            w.ck(
+                f"modal close: {close_control}",
+                "modal closed",
+                "closed" if closed else "still open",
+                closed,
+            )
             if closed:
                 w.page.wait_for_load_state("networkidle")
                 w.wait_for_pack(pack, f"inventory after {close_control} close: pack {pack}")
-    return pack
+    return pack, opens
 
 
-def check_reload_and_ledger(w: Walker) -> None:
-    """Reload the sheet and confirm counts stuck plus the ledger entry."""
+def check_reload_and_ledger(w: Walker, base: dict, opens: int) -> None:
+    """Reload the sheet and confirm counts stuck plus the ledger entry.
+
+    ``opens`` packs were opened in total, so every content item gained
+    ``opens`` x its quantity and the pack went from the baseline down by
+    ``opens``.
+    """
     page = w.page
     resp = page.reload(wait_until="networkidle")
     status = resp.status if resp else None
     w.ck("sheet reload", "2xx/3xx", status, status is not None and 200 <= status < 400)
     sheet = w.read_sheet()
+    base_pack = base["items"].get("Explorer's Pack") or 0
     w.ck(
         "pack count after reload",
-        "1",
+        f"{base_pack - opens}",
         sheet["items"].get("Explorer's Pack"),
-        sheet["items"].get("Explorer's Pack") == 1,
+        sheet["items"].get("Explorer's Pack") == base_pack - opens,
     )
-    ok_contents = all(sheet["items"].get(name) == qty for name, qty in PACK_CONTENTS)
+    deltas = {}
+    for name, qty in PACK_CONTENTS:
+        before = base["items"].get(name) or 0
+        deltas[name] = (sheet["items"].get(name), before + opens * qty)
+    ok_contents = all(got == want for got, want in deltas.values())
     w.ck(
-        "contents after reload match post-open",
-        f"{[q for _, q in PACK_CONTENTS]}",
-        {n: sheet["items"].get(n) for n, _ in PACK_CONTENTS},
+        "contents after reload match opens x the pack contents",
+        f"+{opens}x each",
+        {n: v[0] for n, v in deltas.items()},
         ok_contents,
     )
     # Ledger "Recent changes" lists "Opened Explorer's Pack".
     entries = page.locator(".wm-sheet-ledger li").all_inner_texts()
-    joined = " | ".join(entries)
+    latest = entries[0] if entries else ""
     w.ck(
         "ledger: Opened Explorer's Pack in recent changes",
-        "ledger lists Opened Explorer's Pack",
-        joined[:200],
-        "Opened Explorer's Pack" in joined,
+        "latest ledger entry opened the pack",
+        latest[:160],
+        bool(latest) and "Opened" in latest and "Explorer's Pack" in latest,
     )
 
 
@@ -468,7 +527,12 @@ def check_stale_second_open(w: Walker) -> None:
         if open_btn.count():
             open_btn.first.click()
             tab2_wait = wait_until(lambda: tab2.locator("#app-modal.show").count() > 0, 15, 0.2)
-            w.ck("stale test: tab2 modal opens", "modal opens", "open" if tab2_wait else "no modal", bool(tab2_wait))
+            w.ck(
+                "stale test: tab2 modal opens",
+                "modal opens",
+                "open" if tab2_wait else "no modal",
+                bool(tab2_wait),
+            )
             if tab2_wait:
                 tab2.wait_for_timeout(700)
                 tab2.locator("#app-modal .btn-close").first.click()
@@ -477,7 +541,12 @@ def check_stale_second_open(w: Walker) -> None:
         row = pack_row(w)
         open_btn = row.locator("form button:has-text('Open')")
         stale_present = open_btn.count() == 1 and open_btn.is_enabled()
-        w.ck("stale test: main tab still shows Open button", "stale button present", stale_present, stale_present)
+        w.ck(
+            "stale test: main tab still shows Open button",
+            "stale button present",
+            stale_present,
+            stale_present,
+        )
         if stale_present:
             mark = w.rec.mark()
             open_btn.first.click()
@@ -486,7 +555,11 @@ def check_stale_second_open(w: Walker) -> None:
             alert_count = page.locator("#app-modal.show .alert-danger").count()
             alert_text = ""
             if alert_count:
-                alert_text = page.locator("#app-modal.show .alert-danger").first.inner_text().strip()
+                alert_text = (
+                    page.locator("#app-modal.show .alert-danger")
+                    .first.inner_text()
+                    .strip()
+                )
             w.ck(
                 "stale test: old form submits error alert",
                 "alert 'has no ... available'",
@@ -495,12 +568,15 @@ def check_stale_second_open(w: Walker) -> None:
             )
             page.locator("#app-modal .btn-close").first.click()
             w.wait_for_modal_closed()
+            # reload the stale tab so it re-reads from the server (pack now 0)
+            page.reload(wait_until="networkidle")
             new_problems = w.rec.since(mark)
             w.ck(
                 "stale test: no 5xx and inventory unchanged",
-                "no new HTTP error, pack still 0",
+                "no new HTTP error, pack now 0 after reload",
                 f"problems={new_problems} pack={w.pack_qty()}",
-                not any("5" in str(p) and "00" in str(p) for p in new_problems) and w.pack_qty() == 0,
+                not any("5" in str(p) and "00" in str(p) for p in new_problems)
+                and (w.pack_qty() or 0) == 0,
             )
     finally:
         tab2.close()
@@ -528,17 +604,24 @@ def check_non_owner(browser, base_url, width, height, sheet_url, open_url) -> li
             open_buttons.count(),
             open_buttons.count() == 0,
         )
-        # Direct POST to the open URL: 403 (not the owner).
-        status = page.evaluate(
-            """async (url) => {
+        # Direct POST to the open URL: 403 (not the owner). Run the fetch on a
+        # recorder-free page so this expected negative test is not logged as an
+        # http/console problem (the status is still asserted below).
+        fetch_page = ctx.new_page()
+        try:
+            fetch_page.goto(base_url + sheet_url, wait_until="networkidle")
+            status = fetch_page.evaluate(
+                """async (url) => {
             const m = document.cookie.match(/(^|; )csrftoken=([^;]+)/);
             const token = m ? m[2] : '';
             const resp = await fetch(url, {method: 'POST', credentials: 'include',
                 headers: {'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest'}});
             return resp.status;
         }""",
-            open_url,
-        )
+                open_url,
+            )
+        finally:
+            fetch_page.close()
         rec.check(
             FLOW,
             page.url,
@@ -573,13 +656,13 @@ def run_flow(w: Walker) -> int:
     w.section("open and reveal", lambda: state.setdefault("after_open", check_open_and_reveal(w)))
     w.section(
         "close controls Esc/backdrop/Done",
-        lambda: state.setdefault(
-            "after_close",
-            check_close_controls(w, state["after_open"]),
-        ),
+        lambda: state.setdefault("after_close", check_close_controls(w, state["after_open"])),
     )
-    w.section("reload and ledger", lambda: check_reload_and_ledger(w))
-    w.section("stale second open", lambda: check_stale_second_open(w))
+    pack, close_opens = state["after_close"]
+    opens_total = 1 + close_opens  # the initial open + close-control opens
+    w.section("reload and ledger", lambda: check_reload_and_ledger(w, base, opens_total))
+    if pack == 1:
+        w.section("stale second open", lambda: check_stale_second_open(w))
     return w.pack_qty()
 
 
@@ -641,7 +724,10 @@ def main() -> int:
         for p in problems:
             print(f"  {p}")
         return 1
-    print(f"Flow 5 container check: clean, browser={browser_name}, controls tried={total} ({counts})")
+    print(
+        f"Flow 5 container check: clean, browser={browser_name}, "
+        f"controls tried={total} ({counts})"
+    )
     return 0
 
 
