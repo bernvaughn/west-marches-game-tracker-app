@@ -185,9 +185,7 @@ def _dashboard_turnin_url(quest_pk):
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
-def test_dashboard_modal_has_header_close_and_cancel(
-    login, player, quest, character, item, give
-):
+def test_dashboard_modal_has_header_close_and_cancel(login, player, quest, character, item, give):
     """Dashboard turn-in modal has modal-header, btn-close,
     modal-footer, title, and Cancel button."""
     give(character, item, 2)
@@ -247,6 +245,24 @@ def test_dashboard_modal_submit_enabled_when_ready(login, player, quest, charact
     # Submit button in footer, enabled (no disabled attr)
     assert 'class="btn btn-primary" type="submit">' in body
     assert "Turn in as" in body
+
+
+@pytest.mark.django_db
+@pytest.mark.story("S4")
+def test_dashboard_modal_no_submit_for_dead_character(login, player, quest, character, item, give):
+    """Dead character gives modal with no submit button (like the old card)."""
+    character.died_on = timezone.localdate()
+    character.save(update_fields=["died_on"])
+    c = login(player)
+    response = c.get(_dashboard_turnin_url(quest.pk))
+    assert response.status_code == 200
+    body = response.content.decode()
+
+    # Dead character reason shown
+    assert "died" in body.lower()
+    # No submit button - only Cancel
+    assert 'type="submit"' not in body
+    assert "Cancel" in body
 
 
 @pytest.mark.django_db

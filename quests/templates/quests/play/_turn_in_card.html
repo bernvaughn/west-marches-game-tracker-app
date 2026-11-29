@@ -1,4 +1,4 @@
-<section id="turn-in" class="wm-quest-turnin{% if in_modal %} wm-quest-turnin--modal{% else %} card{% endif %}" aria-labelledby="turn-in-title">
+<section id="turn-in" class="wm-quest-turnin{% if in_modal %} wm-quest-turnin--modal{% else %} card{% endif %}"{% if not in_modal %} aria-labelledby="turn-in-title"{% endif %}>
   {% load coins units life_tags %}
   {% if character %}
   {% with reason=character|buy_block_reason %}
