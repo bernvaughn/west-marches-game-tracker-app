@@ -94,7 +94,7 @@ def test_scanner_flags_javascript_url():
 
 def test_scanner_keeps_line_numbers_after_multiline_comment():
     """Stripped multi-line comments must not shift the reported line."""
-    source = "{% comment %}\none\ntwo\n{% endcomment %}\n<a href=\"javascript:x()\">bad</a>"
+    source = '{% comment %}\none\ntwo\n{% endcomment %}\n<a href="javascript:x()">bad</a>'
     assert scan_source(source, "fake.html") == [
         "fake.html:5: javascript: URL in href or src attribute"
     ]
