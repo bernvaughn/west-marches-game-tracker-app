@@ -16,7 +16,21 @@ def club_settings(request, club_slug):
     weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=club)
 
     if request.method == "POST":
-        if "timezone" in request.POST:
+        form_key = request.POST.get("form")
+        if form_key == "weight" or "count_coin_weight" in request.POST:
+            # Weight tracking card ("Save weight settings"). An unchecked
+            # checkbox sends no field, so POST alone cannot identify the
+            # card; the hidden "form" marker does. "count_coin_weight" is
+            # the fallback for old clients that do not send the marker.
+            form = ClubSettingsForm(instance=club)
+            weight_form = ClubWeightSettingsForm(request.POST, instance=weight_settings)
+            if weight_form.is_valid():
+                weight_form.save()
+                messages.success(request, "Weight settings saved.")
+                return redirect("accounts:club_settings", club_slug=club.slug)
+        elif form_key == "timezone" or "timezone" in request.POST:
+            # Time zone card ("Save time zone") — the default branch for any
+            # other card POST.
             form = ClubSettingsForm(request.POST, instance=club)
             weight_form = ClubWeightSettingsForm(instance=weight_settings)
             if form.is_valid():
@@ -24,13 +38,11 @@ def club_settings(request, club_slug):
                 club.save(update_fields=["timezone"])
                 messages.success(request, "Time zone saved.")
                 return redirect("accounts:club_settings", club_slug=club.slug)
-        elif "count_coin_weight" in request.POST:
+        else:
+            # No recognised card marker: re-render without saving. Both
+            # context vars stay bound so rendering never raises.
             form = ClubSettingsForm(instance=club)
-            weight_form = ClubWeightSettingsForm(request.POST, instance=weight_settings)
-            if weight_form.is_valid():
-                weight_form.save()
-                messages.success(request, "Weight settings saved.")
-                return redirect("accounts:club_settings", club_slug=club.slug)
+            weight_form = ClubWeightSettingsForm(instance=weight_settings)
     else:
         form = ClubSettingsForm(instance=club)
         weight_form = ClubWeightSettingsForm(instance=weight_settings)
