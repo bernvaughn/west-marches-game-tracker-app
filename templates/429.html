@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Too many attempts - {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  {% include "components/page_header.html" with title="Too many attempts" %}
+
+  <div class="card wm-card">
+    <div class="card-body">
+      <p>You have made too many requests in a short time. Please wait {{ wait_text }} before trying again.</p>
+      <p class="mb-0">
+        <a href="{% if club %}{% url 'club_home' club.slug %}{% else %}{% url 'home' %}{% endif %}"
+           class="btn btn-primary">
+          {% include "components/icon.html" with name="arrow-left" %} Back
+        </a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

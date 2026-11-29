@@ -89,6 +89,8 @@ def _queue_welcome_email(club, user, request_user):
     limit=settings.RATELIMIT_PASSWORD_ATTEMPTS,
     window=settings.RATELIMIT_PASSWORD_WINDOW,
     key_func=lambda req, club_slug: str(req.user.id),
+    count_methods=("POST",),
+    html_429=True,
 )
 def whitelist(request, club_slug):
     if request.method != "POST":

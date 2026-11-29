@@ -21,6 +21,7 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
     ratelimit_limit = settings.RATELIMIT_LOGIN_ATTEMPTS
     ratelimit_window = settings.RATELIMIT_LOGIN_WINDOW
     ratelimit_key_func = staticmethod(get_client_ip)
+    ratelimit_html_429 = True
     template_name = "registration/login.html"
     authentication_form = CaseInsensitiveEmailAuthenticationForm
 
