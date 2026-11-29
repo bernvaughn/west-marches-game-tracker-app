@@ -295,7 +295,8 @@ a.wm-chip:hover { color: var(--wm-accent); }
 .site-header .wm-shortcut .wm-icon { width: 1.1em; height: 1.1em; }
 .wm-shortcut-label { display: none; }
 @media (min-width: 992px) { .wm-shortcut-rank-1 .wm-shortcut-label { display: inline; } }
-@media (min-width: 1280px) { .wm-shortcut-label { display: inline; } }
+/* Labels for all shortcuts show from 1600 px; below that only Dashboard keeps its label. */
+@media (min-width: 1600px) { .wm-shortcut-label { display: inline; } }
 .site-header .site-header-fixed { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
 .site-header-fixed > * { min-width: 0; }
 /* When space runs out, the user name gives way first, then the club and character names. */
