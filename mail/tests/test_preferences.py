@@ -416,6 +416,21 @@ class TestUnsubscribeView:
         assert "Yes, unsubscribe" in content
         assert "Cancel" in content
 
+    def test_cancel_link_has_real_url(self, client, membership):
+        """Cancel link uses a real URL, not javascript:."""
+        url = unsubscribe_link(membership.user, membership.club, "reminder")
+        token = url.split("/mail/unsubscribe/")[1].rstrip("/")
+
+        response = client.get(reverse("mail_public:unsubscribe", kwargs={"token": token}))
+        assert response.status_code == 200
+        soup = BeautifulSoup(response.content, "html.parser")
+        cancel_link = soup.find("a", string="Cancel")
+        assert cancel_link is not None, "Cancel link not found"
+        href = cancel_link.get("href", "")
+        assert not href.startswith("javascript:"), f"Cancel link uses javascript: URL: {href}"
+        # Should point to home page
+        assert href == reverse("home"), f"Cancel link href is {href}, expected {reverse('home')}"
+
     def test_post_consumes_token_disables_preference(self, client, membership):
         """POST consumes token and disables the preference."""
         # Enable reminder first
