@@ -3,17 +3,28 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 {% url 'club_home' club.slug as club_url %}
-{% include "components/page_header.html" with title="Club settings" subtitle="Set the club time zone and weight options." %}
+{% include "components/page_header.html" with title="Club settings" subtitle="Set the club time zone and weight options." back_url=club_url back_label="Back to club home" %}
 <div class="wm-narrow-block wm-settings-card--primary">
-{% include "components/card_open.html" %}
+{% include "components/card_open.html" with title="Time zone" %}
 {% include "components/alert.html" with level="warning" title="Changing the time zone shifts sessions on the clock" text="Changing the time zone keeps the moment of every session. Sessions can shift on the clock, for example 19:00 can become 16:00. Dates elsewhere in the app do not change." %}
-{% include "components/form_layout.html" with form=form submit_label="Save time zone" cancel_url=club_url %}
+<form method="post" action="" class="wm-form">
+  {% csrf_token %}
+  {{ form }}
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-primary">Save time zone</button>
+  </div>
+</form>
 {% include "components/card_close.html" %}
 </div>
 <div class="wm-narrow-block wm-settings-card--secondary">
-{% include "components/card_open.html" %}
-<h3 class="wm-card-title">Weight tracking</h3>
-{% include "components/form_layout.html" with form=weight_form submit_label="Save weight settings" cancel_url=club_url %}
+{% include "components/card_open.html" with title="Weight tracking" %}
+<form method="post" action="" class="wm-form">
+  {% csrf_token %}
+  {{ weight_form }}
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-outline-secondary">Save weight settings</button>
+  </div>
+</form>
 {% include "components/card_close.html" %}
 </div>
 <div class="wm-narrow-block wm-settings-card--secondary">

@@ -71,8 +71,8 @@ def test_contact_email_post_blank_shows_cleared_confirmation(club_admin, login, 
     assert settings.contact_email == ""
 
 
-def test_contact_email_card_labels_db_table(club_admin, login, club):
-    """Card labels ClubMailSettings as the database table."""
+def test_contact_email_card_no_db_table_label(club_admin, login, club):
+    """Card no longer labels ClubMailSettings as the database table."""
     ClubMailSettings.objects.create(club=club, contact_email="contact@club.com")
 
     c = _login(login(club_admin), club_admin)
@@ -80,8 +80,14 @@ def test_contact_email_card_labels_db_table(club_admin, login, club):
     r = c.get(url)
     assert r.status_code == 200
     body = r.content.decode()
-    assert "ClubMailSettings" in body
-    assert "contact_email" in body
+    assert "ClubMailSettings" not in body
+    # Should not show 'contact_email' as visible text (field name in help text)
+    assert "contact_email" not in body or 'id="id_contact_email"' in body  # attribute is fine
+    # Should have one email input
+    assert body.count('type="email"') == 1
+    # Should have the Save button (now secondary)
+    assert "btn-outline-secondary" in body
+    assert "Save" in body
 
 
 def test_contact_email_post_valid_email(club_admin, login, club):

@@ -2,9 +2,9 @@
 {% url 'mail:test_email' club.slug as test_url %}
 {% include "components/card_open.html" with title="Send a test email" subtitle="Send a test email to yourself or another admin of this club." %}
 {% if not email_on %}
-  {% include "components/alert.html" with level="warning" title="Email is disabled" text=disabled_reason %}
+  {% include "components/alert.html" with level="warning" title="Email is disabled" text="Email is turned off for this site. A site admin can turn it on." %}
 {% elif not can_send %}
-  {% include "components/alert.html" with level="info" title="Test email unavailable" text=send_blocked_reason %}
+  {% include "components/alert.html" with level="info" title="Test email unavailable" text="Test email is not available on this site yet. Ask a site admin to finish email setup." %}
 {% endif %}
 <form method="post" action="{{ test_url }}" class="wm-form" hx-post="{{ test_url }}" hx-target="closest .wm-card" hx-swap="outerHTML">
   {% csrf_token %}
@@ -20,11 +20,13 @@
     </select>
     {% if error %}
     <div class="text-danger mt-1">{{ error }}</div>
+    {% elif email_on and not can_send %}
+    <div class="text-danger mt-1">Test email is not available on this site.</div>
     {% endif %}
     <div class="form-text">Only club admins can receive test emails.</div>
   </div>
   <div class="wm-form-actions">
-    <button type="submit" class="btn btn-primary" {% if not email_on or not can_send %}disabled{% endif %}>Send test email</button>
+    <button type="submit" class="btn btn-outline-secondary" {% if not email_on or not can_send %}disabled{% endif %}>Send test email</button>
   </div>
 </form>
 

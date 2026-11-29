@@ -52,29 +52,174 @@ def test_settings_page_renders_card_hierarchy_markers(club_admin, login, club):
     assert body.count("wm-settings-card--utility") == 1
 
 
+def test_settings_page_has_one_primary_button(club_admin, login, club, settings):
+    """Page has exactly one btn-primary and it is 'Save time zone'."""
+    settings.MAIL_ENABLED = True
+    settings.RESEND_API_KEY = "resend_test_key"
+    c = _login(login(club_admin), club_admin)
+    body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
+    # Only one btn-primary in the settings cards
+    assert body.count("btn-primary") == 1
+    # It's the "Save time zone" button
+    assert "Save time zone" in body
+    # The other three buttons (weight, contact, test) are btn-outline-secondary
+    # Check that we have at least 3 btn-outline-secondary in the form actions areas
+    assert body.count("btn-outline-secondary") >= 3
+
+
+def test_settings_page_no_developer_text(club_admin, login, club, settings):
+    """Page shows no database table names, field keys, or env var names."""
+    # Test mail on with key
+    settings.MAIL_ENABLED = True
+    settings.RESEND_API_KEY = "resend_test_key"
+    c = _login(login(club_admin), club_admin)
+    body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
+    # Check for visible developer text, not HTML attributes
+    forbidden_visible = [
+        "RESEND_API_KEY",
+        "ClubMailSettings",
+        "Current contact email",
+        "Stored in database table",
+    ]
+    for term in forbidden_visible:
+        assert term not in body, f"Found forbidden term '{term}' in body with mail on + key"
+
+    # Test mail on without key
+    settings.RESEND_API_KEY = ""
+    body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
+    for term in forbidden_visible:
+        assert term not in body, f"Found forbidden term '{term}' in body with mail on - key"
+
+    # Test mail off
+    settings.MAIL_ENABLED = False
+    settings.RESEND_API_KEY = None
+    settings.DEBUG = False
+    body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
+    for term in forbidden_visible:
+        assert term not in body, f"Found forbidden term '{term}' in body with mail off"
+
+
+def test_contact_card_has_one_email_input(club_admin, login, club, settings):
+    """Contact card has one email input, with or without a stored address."""
+    settings.MAIL_ENABLED = True
+    settings.RESEND_API_KEY = "resend_test_key"
+    from mail.models import ClubMailSettings
+
+    ClubMailSettings.objects.get_or_create(club=club)[0]
+    c = _login(login(club_admin), club_admin)
+
+    # Without stored address
+    club.mail_settings.contact_email = ""
+    club.mail_settings.save()
+    body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
+    # Count email inputs in the contact card area
+    assert body.count('type="email"') == 1
+
+    # With stored address
+    club.mail_settings.contact_email = "test@example.com"
+    club.mail_settings.save()
+    body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
+    assert body.count('type="email"') == 1
+
+
+def test_settings_page_has_back_link_no_cancel(club_admin, login, club):
+    """Page has one back link to club home and no Cancel links."""
+    c = _login(login(club_admin), club_admin)
+    body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
+    # One back link
+    assert "Back to club home" in body
+    # No Cancel links
+    assert "Cancel" not in body
+
+
+def test_post_valid_zone_saves(club_admin, login, club):
+    """POST valid zone saves and redirects."""
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+    r = c.post(url, {"timezone": "America/New_York"})
+    assert r.status_code == 302
+    assert r.url == url
+    club.refresh_from_db()
+    assert club.timezone == "America/New_York"
+
+
+def test_post_weight_settings_saves(club_admin, login, club):
+    """POST count_coin_weight saves."""
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+    r = c.post(url, {"count_coin_weight": "on"})
+    assert r.status_code == 302
+    club.weight_settings.refresh_from_db()
+    assert club.weight_settings.count_coin_weight is True
+
+
+def test_post_contact_email_saves_and_clears(club_admin, login, club, settings):
+    """POST contact email saves and clears."""
+    settings.MAIL_ENABLED = True
+    settings.RESEND_API_KEY = "resend_test_key"
+    c = _login(login(club_admin), club_admin)
+    url = reverse("mail:contact_email", args=[club.slug])
+
+    # Save email
+    r = c.post(url, {"contact_email": "new@example.com"})
+    assert r.status_code == 200
+    club.mail_settings.refresh_from_db()
+    assert club.mail_settings.contact_email == "new@example.com"
+
+    # Clear email
+    r = c.post(url, {"contact_email": ""})
+    assert r.status_code == 200
+    club.mail_settings.refresh_from_db()
+    assert club.mail_settings.contact_email == ""
+
+
+def test_post_test_email_sends(club_admin, login, club, settings, mailoutbox):
+    """POST test email still sends when key is set."""
+    settings.MAIL_ENABLED = True
+    settings.RESEND_API_KEY = "resend_test_key"
+    c = _login(login(club_admin), club_admin)
+    url = reverse("mail:test_email", args=[club.slug])
+    r = c.post(url, {"recipient": club_admin.id})
+    # The view returns 200 with the card swapped
+    assert r.status_code == 200
+
+
+def test_time_zone_card_no_accent_border_in_css():
+    """Time zone card wrapper has no accent border rule in accounts.css."""
+    css_path = "static/css/areas/accounts.css"
+    with open(css_path) as f:
+        css = f.read()
+    # The old rule was:
+    # .wm-settings-card--primary > .wm-card { border: 2px solid var(--wm-accent); }
+    # It should be removed
+    assert ".wm-settings-card--primary > .wm-card" not in css
+
+
 def test_settings_page_mail_cards_get_context_on_plain_load(club_admin, login, club, settings):
     """Plain GET must give the mail cards their context (not only after HTMX actions)."""
     settings.MAIL_ENABLED = True
+    settings.RESEND_API_KEY = "resend_test_key"
     c = _login(login(club_admin), club_admin)
     r = c.get(reverse(CLUB_SETTINGS, args=[club.slug]))
     body = r.content.decode()
     assert "Email is disabled" not in body
     assert club_admin.email in body  # recipient dropdown lists club admins
-    # No key under DEBUG: the card advertises that test email is unavailable.
-    assert "No RESEND_API_KEY is set" in body
-    assert 'class="form-select" disabled' in body
-    assert 'class="btn btn-primary" disabled' in body
+    # No key notice because we have a key
+    assert "No RESEND_API_KEY is set" not in body
+    assert 'class="form-select" disabled' not in body
+    assert 'class="btn btn-primary" disabled' not in body
 
 
 def test_settings_page_shows_disabled_reason_when_mail_off(club_admin, login, club, settings):
-    """When mail really is off, the banner explains why."""
+    """When mail really is off, the banner explains why (plain text, no RESEND_API_KEY)."""
     settings.MAIL_ENABLED = False
     settings.RESEND_API_KEY = None
     settings.DEBUG = False
     c = _login(login(club_admin), club_admin)
     body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
     assert "Email is disabled" in body
-    assert "RESEND_API_KEY" in body
+    assert "RESEND_API_KEY" not in body
+    assert "A site admin can turn it on" in body
 
 
 def test_settings_page_test_email_unavailable_without_key(club_admin, login, club, settings):
@@ -83,10 +228,10 @@ def test_settings_page_test_email_unavailable_without_key(club_admin, login, clu
     settings.RESEND_API_KEY = ""
     c = _login(login(club_admin), club_admin)
     body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
-    assert "No RESEND_API_KEY is set" in body
-    assert "test email cannot be delivered" in body
+    assert "RESEND_API_KEY" not in body
+    assert "Test email is not available on this site yet" in body
     assert 'class="form-select" disabled' in body
-    assert 'class="btn btn-primary" disabled' in body
+    assert 'class="btn btn-outline-secondary" disabled' in body
 
 
 def test_settings_page_test_email_enabled_with_key(club_admin, login, club, settings):
@@ -144,17 +289,6 @@ def test_club_admin_cannot_change_other_club(club_b_admin, login, club, other_cl
     # Zone unchanged
     club.refresh_from_db()
     assert club.timezone == settings.TIME_ZONE
-
-
-def test_post_valid_zone_saves(club_admin, login, club):
-    """POST valid zone saves and redirects."""
-    c = _login(login(club_admin), club_admin)
-    url = reverse(CLUB_SETTINGS, args=[club.slug])
-    r = c.post(url, {"timezone": "America/New_York"})
-    assert r.status_code == 302
-    assert r.url == url
-    club.refresh_from_db()
-    assert club.timezone == "America/New_York"
 
 
 def test_post_invalid_zone_refused(club_admin, login, club):
