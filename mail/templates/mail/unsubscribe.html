@@ -44,7 +44,7 @@
                 {% csrf_token %}
                 <button type="submit" class="btn btn-danger btn-lg px-5">Yes, unsubscribe</button>
               </form>
-              <a href="javascript:history.back()" class="btn btn-outline-secondary btn-lg px-5 ms-2">Cancel</a>
+              <a href="{% url 'home' %}" class="btn btn-outline-secondary btn-lg px-5 ms-2">Cancel</a>
             </div>
 
           {% else %}
