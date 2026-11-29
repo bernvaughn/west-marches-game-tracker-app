@@ -1,6 +1,6 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_3_quest.py."""
 
-from scripts.flow_checks.flow_3_quest import first_int, parse_coins, wait_until
+from scripts.flow_checks.flow_3_quest import coin_texts_equal, first_int, parse_coins, wait_until
 
 
 def test_parse_coins_sums_units_to_copper():
@@ -25,3 +25,20 @@ def test_first_int_reads_quantity_not_substrings():
 def test_wait_until_returns_value_or_none():
     assert wait_until(lambda: "ok", timeout=1) == "ok"
     assert wait_until(lambda: False, timeout=0.2, interval=0.05) is None
+
+
+def test_coin_texts_equal_same_amount_different_units():
+    assert coin_texts_equal("5 gp", "500 cp") is True
+    assert coin_texts_equal("10 gp", "1000 cp") is True
+    assert coin_texts_equal("1 pp", "1000 cp") is True
+
+
+def test_coin_texts_equal_rejects_mismatched_amounts():
+    assert coin_texts_equal("5 gp", "50 gp") is False
+    assert coin_texts_equal("5 gp", "5000 cp") is False
+
+
+def test_coin_texts_equal_handles_none():
+    assert coin_texts_equal(None, None) is True
+    assert coin_texts_equal("5 gp", None) is False
+    assert coin_texts_equal(None, "500 cp") is False

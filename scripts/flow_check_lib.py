@@ -153,9 +153,12 @@ def login(page, base_url: str, role: str) -> None:
     """Log in as a demo role and wait until the browser leaves the login page."""
     email = ROLE_EMAILS.get(role, role)
     page.goto(f"{base_url}/accounts/login/", wait_until="networkidle")
+    # The login page also renders the site navigation. When already logged in as
+    # another role its "Log out" form button precedes the login submit in the
+    # DOM, so target the login form's own "Log in" button explicitly.
     page.fill("input[name=username]", email)
     page.fill("input[name=password]", DEMO_PASSWORD)
-    page.locator("form button[type=submit]").first.click()
+    page.get_by_role("button", name="Log in").click()
     try:
         poll(page, "window.location.pathname !== '/accounts/login/'", timeout=15)
     except TimeoutError as exc:
