@@ -89,7 +89,8 @@ def test_my_shops_filter_buy_flow(live_server):
                 qty_input.fill("1")
 
             # Submit the form using native form.submit() to avoid HTMX interception
-            buy_form.evaluate("form => form.submit()")
+            with page.expect_navigation():
+                buy_form.evaluate("form => form.submit()")
             page.wait_for_load_state("networkidle")
 
             # Should be redirected back to shop detail
@@ -175,7 +176,8 @@ def test_my_shops_filter_sell_flow(live_server):
             tick_checkbox.check()
 
             # Submit the form using native form.submit() to avoid HTMX interception
-            sell_form.evaluate("form => form.submit()")
+            with page.expect_navigation():
+                sell_form.evaluate("form => form.submit()")
             page.wait_for_load_state("networkidle")
 
             # Should be redirected back to shop detail
@@ -262,7 +264,8 @@ def test_recent_badge_on_all_shops_tab(live_server):
                 qty_input.fill("1")
 
             # Submit the form using native form.submit() to avoid HTMX interception
-            buy_form.evaluate("form => form.submit()")
+            with page.expect_navigation():
+                buy_form.evaluate("form => form.submit()")
             page.wait_for_load_state("networkidle")
 
             # Go back to shop street (All Shops tab is default)
