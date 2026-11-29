@@ -2,7 +2,7 @@
 
 from django.contrib import messages
 from django.shortcuts import redirect, render
-from django.urls import NoReverseMatch, reverse
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_or_gm_required
@@ -32,10 +32,7 @@ def session_create(request, club_slug):
     else:
         form = SessionForm(club, membership)
 
-    try:
-        back_url = reverse("play_sessions:calendar")
-    except NoReverseMatch:
-        back_url = ""
+    back_url = reverse("play_sessions:calendar", args=[club.slug])
 
     return render(
         request,

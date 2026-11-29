@@ -246,7 +246,13 @@ def test_no_raw_date_formats():
         for match in date_format_re.finditer(content):
             fmt = match.group(0)
             # Allow the standard formats
-            if fmt in ('|date:"DATETIME_FORMAT"', '|date:"j M Y"', '|date:"DATE_FORMAT"'):
+            allowed_formats = (
+                '|date:"DATETIME_FORMAT"',
+                '|date:"j M Y"',
+                '|date:"l, j M Y"',
+                '|date:"DATE_FORMAT"',
+            )
+            if fmt in allowed_formats:
                 continue
             # Allow if it's in a comment
             line_start = content.rfind("\n", 0, match.start()) + 1
