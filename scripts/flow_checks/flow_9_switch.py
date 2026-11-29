@@ -291,14 +291,7 @@ def section_top_bar_dropdown(w: Walker) -> None:
     # (the keyboard equivalent) if the headless pointer does not raise it.
     item = w.dropdown_item(page, WREN)
     preview: list = []
-    page.on(
-        "response",
-        lambda r: (
-            preview.append(r)
-            if r.request.method == "GET" and "/characters/preview" in r.url
-            else None
-        ),
-    )
+    page.on("response", lambda r: preview.append(r))
     # A blocking poll loop is used here deliberately: it pumps Playwright's
     # connection so the response events above are delivered while we wait.
     item.focus()
@@ -309,7 +302,12 @@ def section_top_bar_dropdown(w: Walker) -> None:
         ),
         8,
     )
-    resp = preview[-1] if preview else None
+    preview_responses = [
+        r
+        for r in preview
+        if r.request.method == "GET" and "/characters/" in r.url and "/preview/" in r.url
+    ]
+    resp = preview_responses[-1] if preview_responses else None
     tip = (
         page.locator(".tooltip.show .tooltip-inner").first.inner_text().replace("\n", " | ")[:80]
         if page.locator(".tooltip.show .tooltip-inner").count()
@@ -326,17 +324,8 @@ def section_top_bar_dropdown(w: Walker) -> None:
         and "Coins" in tip,
     )
 
-    # Escape closes the dropdown.
-    page.keyboard.press("Escape")
-    closed = wait_until(lambda: page.locator(".wm-character-dropdown.show").count() == 0)
-    w.ck(
-        "Escape closes the dropdown",
-        "menu hidden",
-        "closed" if closed else "still open",
-        closed,
-    )
-
-    # At 390 wide the dropdown must be reachable and not clipped by the viewport.
+    # At 390 wide the dropdown must be reachable and not clipped by the viewport
+    # (checked while it is still open).
     menu = page.locator(".wm-character-dropdown")
     box = menu.bounding_box()
     viewport = page.viewport_size or {"width": w.width}
@@ -351,6 +340,16 @@ def section_top_bar_dropdown(w: Walker) -> None:
         "inside viewport",
         box_detail,
         not clipped,
+    )
+
+    # Escape closes the dropdown.
+    page.keyboard.press("Escape")
+    closed = wait_until(lambda: page.locator(".wm-character-dropdown.show").count() == 0)
+    w.ck(
+        "Escape closes the dropdown",
+        "menu hidden",
+        "closed" if closed else "still open",
+        closed,
     )
 
 
@@ -647,10 +646,14 @@ def section_bob(browser, w: Walker, base_url: str) -> None:
         )
         items = page.evaluate(bob_items_js)
         names = [it["name"] for it in items]
+        bob_complete = all(
+            any(wanted in n for n in names) for wanted in ("Borin", "Garrick", "Tilda")
+        )
         w.ck(
             "bob's dropdown lists Borin, Garrick (dead), Tilda",
             "Borin, Garrick and Tilda present",
-            all(any(wanted in n for n in names) for wanted in ("Borin", "Garrick", "Tilda")),
+            names,
+            bob_complete,
         )
         dead_items = [it for it in items if it["dead"]]
         w.ck(
