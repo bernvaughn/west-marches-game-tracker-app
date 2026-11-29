@@ -129,3 +129,17 @@ def test_player_shop_card_has_no_inventory_sell(
     start = c.index('id="your-inventory"')
     c = c[start:]
     assert "wm-inventory-sell" not in c
+
+
+@pytest.mark.story("U46")
+def test_your_inventory_card_disinherits_htmx_attributes(
+    login, player, club, open_shop, character, item
+):
+    """The inventory card disinherits hx-select/hx-swap/hx-target so modal triggers work."""
+    record(character, "award", [Line(item=item, quantity=1)])
+    c = card(login(player), club, open_shop)
+    # The card function returns from id="your-inventory", so the opening tag starts there
+    # Find the end of the opening tag
+    start = c.index('id="your-inventory"')
+    opening = c[start : c.index(">", start) + 1]
+    assert 'hx-disinherit="hx-select hx-swap hx-target"' in opening
