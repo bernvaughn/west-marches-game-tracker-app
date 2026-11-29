@@ -167,6 +167,8 @@ class Walker:
         try:
             fn()
         except Exception as exc:
+            import traceback as _tb
+            _tb.print_exc()
             self.ck(f"section {name}", "completes", f"{type(exc).__name__}: {exc}"[:300], False)
 
     # -- navigation ------------------------------------------------------
@@ -873,9 +875,16 @@ def check_dashboard_modal(w: Walker, pelts_reward: str) -> int:
 
     if w.width >= 576:
         open_modal()
-        # Programmatic click on the backdrop element itself (not a pointer click
-        # that the centered dialog could intercept).
-        page.evaluate("document.querySelector('.modal-backdrop')?.click()")
+        # Let the show transition finish: bootstrap's hide() is a no-op while
+        # _isTransitioning is set, so dismissing immediately after open can be
+        # swallowed.
+        page.wait_for_timeout(350)
+        # Bootstrap 5.3.3 dismisses the modal on mousedown+mouseup both
+        # targeting the #app-modal element itself (the backdrop region).
+        # #app-modal (z-index 1055) sits on top of .modal-backdrop (1050) and
+        # covers the viewport, so a real click on the backdrop margin reaches it.
+        size = page.evaluate("() => ({ w: window.innerWidth, h: window.innerHeight })")
+        page.mouse.click(size["w"] * 0.08, size["h"] * 0.5)
         closed = wait_until(closed_and_unlocked, 10)
         w.ck(
             "modal closes on backdrop click",
