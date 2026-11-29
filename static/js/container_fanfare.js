@@ -307,9 +307,15 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  /* This script can arrive inside an htmx swap, after the swap and settle
+     events already fired and after DOMContentLoaded. Init what is on the page now. */
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      init(document);
+    });
+  } else {
     init(document);
-  });
+  }
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     init(evt.detail.target || document);
   });

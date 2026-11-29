@@ -13,12 +13,25 @@ from django.test import Client
 from django.urls import reverse
 
 from accounts.models import User
+from items import opening
 from items.models import Item
 from items.tests.factories import add_slot, make_container
 from ledger.services import Line, record
 from player_characters.models import Character
 
 DEMO_CLUB_SLUG = "demo"
+
+
+class _AlwaysMissRNG:
+    """Make every slot chance check fail, so a roll comes back empty."""
+
+    def randint(self, a, b):
+        return b + 1
+
+    def randrange(self, n):
+        return 0
+
+
 MODAL_CONTENT = "#app-modal .modal-content"
 FANFARE_CONTAINER = "[data-fanfare]"
 REVEAL_ITEMS = "[data-wm-reveal-item]"
@@ -222,7 +235,8 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
     container.save()
     sword = Item.objects.create(club=character.club, name="Sword", symbol="⚔️", value_cp=100)
     add_slot(container, [(sword, 1, 1, 1)], chance_pct=100)
-    record(character, "award", [Line(item=container, quantity=1)], actor=character.owner.user)
+    # Two packs: the test opens one before the reload and one after.
+    record(character, "award", [Line(item=container, quantity=2)], actor=character.owner.user)
 
     detail_url = reverse(
         "characters:detail", kwargs={"club_slug": DEMO_CLUB_SLUG, "pk": character.pk}
@@ -253,8 +267,9 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
             assert sound_toggle.get_attribute("aria-pressed") == "false"
 
             # Verify localStorage is initially off
+            # The key is written only on toggle, so it is unset (None) or "off".
             sound_state = page.evaluate("localStorage.getItem('containerFanfareSound')")
-            assert sound_state == "off"
+            assert sound_state != "on"
 
             # Click to enable sound
             sound_toggle.click()
@@ -294,7 +309,9 @@ def test_fanfare_sound_toggle_persists_across_reloads(transactional_db, live_ser
 
 
 @pytest.mark.browser
-def test_fanfare_empty_result_shows_message_no_animation(transactional_db, live_server):
+def test_fanfare_empty_result_shows_message_no_animation(
+    transactional_db, live_server, monkeypatch
+):
     """Empty result shows friendly message with no animation."""
     _seed_demo()
 
@@ -312,7 +329,14 @@ def test_fanfare_empty_result_shows_message_no_animation(transactional_db, live_
     container = make_container(character.club, "Empty Box")
     container.symbol = "📦"
     container.save()
-    # No slots added = always empty
+    # A container with no slots cannot be opened (the view shows an error). Give it
+    # a slot and force every chance check to miss, so the result is empty.
+    nothing = Item.objects.create(club=character.club, name="Nothing", value_cp=1)
+    add_slot(container, [(nothing, 1, 1, 1)], chance_pct=50)
+    real_roll = opening.roll_container
+    monkeypatch.setattr(
+        opening, "roll_container", lambda c, rng=None: real_roll(c, _AlwaysMissRNG())
+    )
     record(character, "award", [Line(item=container, quantity=1)], actor=character.owner.user)
 
     detail_url = reverse(

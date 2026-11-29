@@ -89,6 +89,10 @@ def test_spin_again_enabled_at_zero_points(transactional_db, live_server, width)
     assert action.cost == 1, "Test expects a 1-point action"
 
     session_id = _session_id(user)
+    # Demo session attendance can award extra points, so set the balance to exactly 1.
+    extra = services.balance(character) - 1
+    if extra > 0:
+        services.award(character, -extra, "Test setup: trim to 1 point", kind="remove")
     initial_balance = services.balance(character)
     assert initial_balance == 1, "Borin should start with 1 point"
     initial_results = DowntimeResult.objects.filter(character=character).count()
