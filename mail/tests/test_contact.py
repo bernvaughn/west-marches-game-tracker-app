@@ -81,8 +81,8 @@ def test_contact_email_card_no_db_table_label(club_admin, login, club):
     assert r.status_code == 200
     body = r.content.decode()
     assert "ClubMailSettings" not in body
-    # Should not show 'contact_email' as visible text (field name in help text)
-    assert "contact_email" not in body or 'id="id_contact_email"' in body  # attribute is fine
+    assert "database table" not in body
+    assert "<code>contact_email</code>" not in body
     # Should have one email input
     assert body.count('type="email"') == 1
     # Should have the Save button (now secondary)

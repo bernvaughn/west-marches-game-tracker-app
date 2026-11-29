@@ -132,6 +132,19 @@ def test_settings_page_has_back_link_no_cancel(club_admin, login, club):
     assert "Cancel" not in body
 
 
+def test_settings_page_test_email_post_no_key_shows_plain_text(club_admin, login, club, settings):
+    """POST test email with mail on but no key shows plain text, not RESEND_API_KEY."""
+    settings.MAIL_ENABLED = True
+    settings.RESEND_API_KEY = ""
+    c = _login(login(club_admin), club_admin)
+    url = reverse("mail:test_email", args=[club.slug])
+    r = c.post(url, {"recipient": club_admin.id}, HTTP_HX_REQUEST="true")
+    assert r.status_code == 400
+    body = r.content.decode()
+    assert "No RESEND_API_KEY is set" not in body
+    assert "Test email is not available on this site" in body
+
+
 def test_post_valid_zone_saves(club_admin, login, club):
     """POST valid zone saves and redirects."""
     c = _login(login(club_admin), club_admin)

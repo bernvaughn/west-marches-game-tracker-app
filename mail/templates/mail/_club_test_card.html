@@ -18,10 +18,10 @@
         </option>
       {% endfor %}
     </select>
-    {% if error %}
-    <div class="text-danger mt-1">{{ error }}</div>
-    {% elif email_on and not can_send %}
+    {% if email_on and not can_send %}
     <div class="text-danger mt-1">Test email is not available on this site.</div>
+    {% elif error %}
+    <div class="text-danger mt-1">{{ error }}</div>
     {% endif %}
     <div class="form-text">Only club admins can receive test emails.</div>
   </div>
