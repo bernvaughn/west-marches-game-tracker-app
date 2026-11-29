@@ -1,6 +1,11 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_7_gm.py."""
 
-from scripts.flow_checks.flow_7_gm import batch_text, filter_expected, money
+from scripts.flow_checks.flow_7_gm import (
+    batch_text,
+    expected_for,
+    filter_expected,
+    money,
+)
 
 
 def test_money_reads_coins_with_commas_and_no_match():
@@ -36,6 +41,37 @@ def test_filter_expected_drops_matching_problems_keeps_others():
     # Other errors are kept.
     assert "console error: something else broke" in filtered
     assert "csp violation: script-src" in filtered
+
+
+def test_expected_for_builds_url_status_match():
+    assert expected_for(403, "http://localhost:1", "/c/demo/foo/") == [
+        "http 403 http://localhost:1/c/demo/foo/",
+        "the server responded with a status of 403",
+    ]
+    assert expected_for(500, "http://localhost:1", "/c/demo/foo/") == [
+        "http 500 http://localhost:1/c/demo/foo/",
+        "the server responded with a status of 500",
+    ]
+    assert expected_for(200, "http://localhost:1", "/c/demo/foo/") == []
+
+
+def test_filter_expected_keeps_other_403_and_500_on_same_url():
+    problems = [
+        "http 403 http://localhost:1/c/demo/foo/",
+        "http 403 http://localhost:1/c/demo/bar/",
+        "http 500 http://localhost:1/c/demo/foo/",
+        "console error: Failed to load resource: status 500",
+    ]
+    expected = expected_for(403, "http://localhost:1", "/c/demo/foo/")
+    filtered = filter_expected(problems, expected)
+    # The deliberate 403 on foo/ is dropped.
+    assert "http 403 http://localhost:1/c/demo/foo/" not in filtered
+    # A 403 on a different URL survives.
+    assert "http 403 http://localhost:1/c/demo/bar/" in filtered
+    # A 500 on the same URL survives (bare URL would have hidden it).
+    assert "http 500 http://localhost:1/c/demo/foo/" in filtered
+    # Other console errors survive.
+    assert "console error: Failed to load resource: status 500" in filtered
 
 
 def test_filter_expected_empty_expected_returns_all():

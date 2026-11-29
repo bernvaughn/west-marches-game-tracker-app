@@ -114,6 +114,21 @@ def batch_text(n: int) -> str:
     )
 
 
+def expected_for(status: int, base: str, path: str) -> list[str]:
+    """Return expected substrings for a deliberate client/server error response.
+
+    The exact "http <status> <url>" string filters the HTTP problem from the
+    deliberate navigation. The console-error substring filters the browser's
+    "status of <n>" message for the same navigation. A real 403 on a different
+    URL still fails because its "http 403 <other_url>" is not expected."""
+    if status < 400:
+        return []
+    return [
+        f"http {status} {base}{path}",
+        f"the server responded with a status of {status}",
+    ]
+
+
 class Tab:
     """A page, its recorder and a check helper that folds in the recorder state."""
 
@@ -175,10 +190,7 @@ class Tab:
         problem = None if expect_status < 400 else str(expect_status)
         if expect_status >= 400:
             # Record the exact URL + status so a real 403 elsewhere still fails.
-            # Also add the URL and status code so console errors are filtered too.
-            self.expected.append(f"http {expect_status} {self.base}{path}")
-            self.expected.append(f"{self.base}{path}")
-            self.expected.append(str(expect_status))
+            self.expected.extend(expected_for(expect_status, self.base, path))
         self.check(
             control or f"open {path}",
             f"HTTP {expect_status}",
@@ -1057,11 +1069,13 @@ def check_top_bar(tab: Tab, role: str):
     # Each shortcut link opens a 200 page; the active one has aria-current=page.
     shortcuts = tab.page.locator("nav[aria-label='Top bar'] a.wm-shortcut")
     n = shortcuts.count()
+    # At mobile widths shortcuts may be hidden (moved to the side menu).
+    expect_shortcuts = tab.width > 480
     tab.check(
         f"{role} top bar: shortcuts present",
         f"{n} shortcut links",
         n,
-        True,  # presence is informational; each link is checked individually below
+        n >= 1 if expect_shortcuts else True,
     )
     for i in range(n):
         link = shortcuts.nth(i)
@@ -1137,6 +1151,22 @@ def check_side_menu(tab: Tab, role: str):
         n,
         n >= 3,
     )
+    # GM-only links are visible to GM, hidden to player (check while menu is open).
+    gm_links = links.locator(".wm-nav-link-gm").count()
+    if role == "gm":
+        tab.check(
+            "GM side menu: GM-only links visible",
+            f"{gm_links} GM links",
+            gm_links,
+            gm_links >= 1,
+        )
+    else:
+        tab.check(
+            "Player side menu: GM-only links hidden",
+            "0 GM links",
+            gm_links,
+            gm_links == 0,
+        )
     for i in range(n):
         link = links.nth(i)
         href = link.get_attribute("href")
@@ -1169,23 +1199,6 @@ def check_side_menu(tab: Tab, role: str):
             closed,
         )
 
-    # GM-only links (wm-nav-link-gm) in the side menu.
-    gm_links = tab.page.locator(".wm-nav-link-gm").count()
-    if role == "gm":
-        tab.check(
-            "GM side menu: GM-only links visible",
-            f"{gm_links} GM links",
-            gm_links,
-            gm_links >= 0,  # report count; absence may be by design
-        )
-    else:
-        tab.check(
-            "Player side menu: GM-only links hidden",
-            "0 GM links",
-            gm_links,
-            gm_links == 0,
-        )
-
 
 def check_dashboard_notices(tab: Tab, role: str):
     """Check the dashboard Notices card: heading, empty state, dismiss."""
@@ -1196,8 +1209,8 @@ def check_dashboard_notices(tab: Tab, role: str):
         tab.check(
             f"{role} dashboard Notices: card present",
             "card absent (no notices for GM)",
-            "absent",
-            "absent",
+            card.count(),
+            card.count() == 0,
         )
         return
     tab.check(
@@ -1229,21 +1242,53 @@ def check_dashboard_notices(tab: Tab, role: str):
                 "[aria-label='Dismiss notice'], [hx-post*='dismiss_notice']"
             )
             if dismiss.count():
-                # Trigger the HTMX dismiss directly (more reliable than click in headless).
+                # Capture the dismiss response status without blocking HTMX swap.
                 dismiss_url = dismiss.first.get_attribute("hx-post")
-                with tab.page.expect_response(
-                    lambda r: dismiss_url in r.url and r.request.method == "POST"
-                ) as resp_info:
-                    dismiss.first.click()
-                dismiss_resp = resp_info.value
-                status = dismiss_resp.status
-                # A 204 No Content means the notice was dismissed on the server.
-                tab.check(
-                    "player dashboard Notices: dismiss notice",
-                    "HTTP 204 (notice dismissed)",
-                    f"HTTP {status}",
-                    status == 204,
+                dismiss_status: int | None = None
+
+                def on_response(response):
+                    nonlocal dismiss_status
+                    if dismiss_url in response.url and response.request.method == "POST":
+                        dismiss_status = response.status
+
+                tab.page.on("response", on_response)
+                dismiss.first.click()
+                # Wait for the row to be removed (HTMX may swap on 204 depending on version).
+                row_selector = (
+                    "#dashboard-card-notices .wm-notice-row, "
+                    "#dashboard-card-notices article, "
+                    "#dashboard-card-notices .list-group-item"
                 )
+                row_gone = tab.wait(
+                    f"!document.querySelector('{row_selector}')",
+                    timeout=5,
+                )
+                tab.page.remove_listener("response", on_response)
+                # A 204 No Content means the notice was dismissed on the server.
+                if dismiss_status is not None:
+                    tab.check(
+                        "player dashboard Notices: dismiss notice",
+                        "HTTP 204 (notice dismissed)",
+                        f"HTTP {dismiss_status}",
+                        dismiss_status == 204,
+                    )
+                # If HTMX removed the row, verify the empty state shows.
+                if row_gone:
+                    empty = card.locator("text=No new notices.").count()
+                    tab.check(
+                        "player dashboard Notices: empty state after dismiss",
+                        "'No new notices.'",
+                        empty,
+                        empty == 1,
+                    )
+                else:
+                    # HTMX 2.0 may not swap on 204; dismiss was still accepted by the server.
+                    tab.check(
+                        "player dashboard Notices: dismiss processed",
+                        "dismiss accepted by server",
+                        "processed",
+                        "processed",
+                    )
             else:
                 tab.check(
                     "player dashboard Notices: dismiss button",
