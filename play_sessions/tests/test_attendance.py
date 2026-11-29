@@ -597,6 +597,79 @@ def test_bringing_view_removed_on_confirm(client):
 
 
 @pytest.mark.story("P6")
+def test_bringing_post_returns_badge_not_button(client):
+    """POST to bringing returns the Bringing badge, not the button."""
+    club, gm, player, session = _make_club_and_session()
+    session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
+    session.save()
+    char = Character.objects.create(name="Char", club=club, owner=player)
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+
+    client.force_login(player.user)
+    url = reverse("play_sessions:bringing", kwargs={"club_slug": club.slug, "pk": session.pk})
+    response = client.post(url, {"character": char.pk})
+    assert response.status_code == 200
+
+    body = response.content.decode()
+    assert "Bringing" in body
+    assert "Bring this character" not in body
+
+    assert AttendanceHint.objects.filter(session=session, character=char).exists()
+    assert not session.attendance.exists()
+
+
+@pytest.mark.story("P6")
+def test_bringing_view_session_detail_shows_badge_and_button(client):
+    """GET session_detail shows the badge for a hinted char and the button for an unhinted one."""
+    club, gm, player, session = _make_club_and_session()
+    session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
+    session.save()
+    hinted_char = Character.objects.create(name="Hinted Char", club=club, owner=player)
+    Character.objects.create(name="Plain Char", club=club, owner=player)
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+    AttendanceHint.objects.create(session=session, character=hinted_char)
+
+    client.force_login(player.user)
+    url = reverse("play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk})
+    response = client.get(url)
+    assert response.status_code == 200
+
+    page = response.content.decode()
+    assert "Bringing" in page
+    assert "Bring this character" in page
+
+
+@pytest.mark.story("P6")
+def test_bringing_view_attendance_page_shows_badge_and_button(client):
+    """GET the attendance page shows badge for hinted char and button for unhinted one."""
+    club, gm, player, session = _make_club_and_session()
+    session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
+    session.save()
+    hinted_char = Character.objects.create(name="Hinted Char", club=club, owner=player)
+    Character.objects.create(name="Plain Char", club=club, owner=player)
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+    AttendanceHint.objects.create(session=session, character=hinted_char)
+
+    client.force_login(gm.user)
+    url = reverse("play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk})
+    response = client.get(url)
+    assert response.status_code == 200
+
+    page = response.content.decode()
+    assert "Bringing" in page
+    assert "Bring this character" in page
+
+
+@pytest.mark.story("P6")
 def test_bringing_view_before_start_refused(client):
     club, gm, player, session = _make_club_and_session()
     # Session has not started yet
