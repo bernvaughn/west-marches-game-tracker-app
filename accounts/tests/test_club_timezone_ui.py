@@ -166,6 +166,32 @@ def test_post_weight_settings_saves(club_admin, login, club):
     assert club.weight_settings.count_coin_weight is True
 
 
+def test_post_weight_form_marker_saves_unchecked(club_admin, login, club):
+    """POST with only the weight marker saves count_coin_weight=False and redirects."""
+    from items.models import ClubWeightSettings
+
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+    weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=club)
+    weight_settings.count_coin_weight = True
+    weight_settings.save()
+    r = c.post(url, {"form": "weight"})
+    assert r.status_code == 302
+    assert r.url == url
+    weight_settings.refresh_from_db()
+    assert weight_settings.count_coin_weight is False
+
+
+def test_post_no_form_key_renders_instead_of_500(club_admin, login, club):
+    """POST with no form keys re-renders the page instead of raising 500."""
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+    r = c.post(url, {})
+    assert r.status_code == 200
+    body = r.content.decode()
+    assert "Weight tracking" in body
+
+
 def test_post_contact_email_saves_and_clears(club_admin, login, club, settings):
     """POST contact email saves and clears."""
     settings.MAIL_ENABLED = True
