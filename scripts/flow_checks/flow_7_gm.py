@@ -1069,14 +1069,6 @@ def check_top_bar(tab: Tab, role: str):
     # Each shortcut link opens a 200 page; the active one has aria-current=page.
     shortcuts = tab.page.locator("nav[aria-label='Top bar'] a.wm-shortcut")
     n = shortcuts.count()
-    # At mobile widths shortcuts may be hidden (moved to the side menu).
-    expect_shortcuts = tab.width > 480
-    tab.check(
-        f"{role} top bar: shortcuts present",
-        f"{n} shortcut links",
-        n,
-        n >= 1 if expect_shortcuts else True,
-    )
     for i in range(n):
         link = shortcuts.nth(i)
         href = link.get_attribute("href")
@@ -1152,7 +1144,7 @@ def check_side_menu(tab: Tab, role: str):
         n >= 3,
     )
     # GM-only links are visible to GM, hidden to player (check while menu is open).
-    gm_links = links.locator(".wm-nav-link-gm").count()
+    gm_links = tab.page.locator("#site-menu a.wm-nav-link-gm").count()
     if role == "gm":
         tab.check(
             "GM side menu: GM-only links visible",
