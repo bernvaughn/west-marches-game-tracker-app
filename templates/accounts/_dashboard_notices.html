@@ -32,11 +32,10 @@
           {% include "components/icon.html" with name="x" label="Dismiss" %}
         </button>
       </li>
-      {% empty %}
-      <li class="list-group-item text-center py-4 text-muted small">
+      {% endfor %}
+      <li class="list-group-item text-center py-4 text-muted small wm-notices-empty">
         No new notices.
       </li>
-      {% endfor %}
     </ul>
   </div>
 </div>

@@ -15,7 +15,7 @@ def dismiss_notice(request, club_slug, pk):
     """POST: dismiss a PlayerNotice owned by the current membership.
 
     Only the notice's own membership may dismiss it. HTMX requests get an
-    empty 204 so the calling page can swap the notice row out; other
+    empty 200 so the calling page can swap the notice row out; other
     requests redirect to the dashboard.
     """
     if request.method != "POST":
@@ -28,5 +28,5 @@ def dismiss_notice(request, club_slug, pk):
     notice.dismiss()
 
     if is_htmx(request):
-        return HttpResponse(status=204)
+        return HttpResponse("")
     return redirect(reverse("accounts:player_dashboard", args=[request.club.slug]))
