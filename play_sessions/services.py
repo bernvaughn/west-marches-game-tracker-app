@@ -26,13 +26,11 @@ def create_sessions(club, membership, data):
     else:
         ends_at = None
 
-    game_master = data.get("game_master") or membership
     session = PlaySession.objects.create(
         club=club,
         title=data["title"],
         starts_at=starts_at,
         ends_at=ends_at,
-        game_master=game_master,
         location=data.get("location", ""),
         notes=data.get("notes", ""),
     )
@@ -54,7 +52,6 @@ def update_session(session, data):
         )
     else:
         session.ends_at = None
-    session.game_master = data.get("game_master") or session.game_master
     session.location = data.get("location", "")
     session.notes = data.get("notes", "")
     session.save()

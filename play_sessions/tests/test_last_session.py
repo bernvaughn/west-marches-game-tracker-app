@@ -56,7 +56,6 @@ def _make_session(
         title="Test Session",
         starts_at=starts_at,
         ends_at=ends_at,
-        game_master=gm_membership,
         recap=recap,
         gm_notes=gm_notes,
         cancelled=cancelled,

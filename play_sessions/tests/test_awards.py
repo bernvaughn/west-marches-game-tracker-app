@@ -45,7 +45,6 @@ def _make_session(club, gm_user):
         club=club,
         title="Test Session",
         starts_at=timezone.make_aware(datetime(2024, 6, 15, 18, 0)),
-        game_master=membership,
     )
 
 
@@ -445,7 +444,6 @@ class TestCrossSession:
             club=club,
             title="Session Two",
             starts_at=timezone.make_aware(datetime(2024, 6, 22, 18, 0)),
-            game_master=Membership.objects.get(user=gm_user, club=club),
         )
         char1, _ = _make_characters(club, gm_user)
 

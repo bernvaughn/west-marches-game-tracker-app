@@ -36,15 +36,15 @@ class SessionAwardInline(admin.TabularInline):
 
 @admin.register(PlaySession)
 class PlaySessionAdmin(admin.ModelAdmin):
-    list_display = ["id", "club", "title", "starts_at", "game_master", "cancelled"]
+    list_display = ["id", "club", "title", "starts_at", "cancelled"]
     list_filter = ["cancelled", "club"]
     search_fields = ["title", "club__name", "location"]
-    autocomplete_fields = ["club", "game_master"]
-    list_select_related = ["club", "game_master__user"]
+    autocomplete_fields = ["club"]
+    list_select_related = ["club"]
     readonly_fields = ["created", "updated"]
     inlines = [PlayerRSVPInline, SessionAttendanceInline, SessionAwardInline]
     fieldsets = (
-        ("Main", {"fields": ("club", "title", "game_master", "cancelled")}),
+        ("Main", {"fields": ("club", "title", "cancelled")}),
         ("Schedule", {"fields": ("starts_at", "ends_at", "location", "created", "updated")}),
         ("Notes", {"fields": ("notes", "recap", "gm_notes"), "classes": ("collapse",)}),
     )

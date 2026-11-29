@@ -57,7 +57,6 @@ def test_unique_constraints():
         club=club,
         title="Session 1",
         starts_at=timezone.now(),
-        game_master=membership,
     )
 
     # Unique session + member for PlayerRSVP
@@ -90,7 +89,7 @@ def test_attendance_change_append_only():
     membership = Membership.objects.create(user=user, club=club, is_game_master=True)
     character = Character.objects.create(name="Hero2", club=club, owner=membership)
     session = PlaySession.objects.create(
-        club=club, title="Session 2", starts_at=timezone.now(), game_master=membership
+        club=club, title="Session 2", starts_at=timezone.now()
     )
 
     change = AttendanceChange.objects.create(
@@ -140,7 +139,7 @@ def test_moment_stored_utc_shown_in_club_zone_across_dst():
     # March 9, 2024 19:00 EST (UTC-5) -> 2024-03-10 00:00 UTC
     starts_est = timezone.datetime(2024, 3, 10, 0, 0, tzinfo=UTC)
     session1 = PlaySession.objects.create(
-        club=club, title="Before DST", starts_at=starts_est, game_master=membership
+        club=club, title="Before DST", starts_at=starts_est
     )
     local1 = core.to_club_local(club, session1.starts_at)
     assert local1.utcoffset().total_seconds() == -5 * 3600
@@ -149,7 +148,7 @@ def test_moment_stored_utc_shown_in_club_zone_across_dst():
     # March 10, 2024 19:00 EDT (UTC-4) -> 2024-03-10 23:00 UTC
     starts_edt = timezone.datetime(2024, 3, 10, 23, 0, tzinfo=UTC)
     session2 = PlaySession.objects.create(
-        club=club, title="After DST", starts_at=starts_edt, game_master=membership
+        club=club, title="After DST", starts_at=starts_edt
     )
     local2 = core.to_club_local(club, session2.starts_at)
     assert local2.utcoffset().total_seconds() == -4 * 3600
@@ -166,7 +165,7 @@ def test_changing_club_zone_keeps_moment_changes_display():
 
     utc_moment = timezone.datetime(2024, 6, 15, 12, 0, tzinfo=UTC)
     session = PlaySession.objects.create(
-        club=club, title="Zone Test", starts_at=utc_moment, game_master=membership
+        club=club, title="Zone Test", starts_at=utc_moment
     )
 
     # Display in NY (EDT, UTC-4)
@@ -212,7 +211,7 @@ def _rsvp_merge_setup():
     char1 = Character.objects.create(name="Hero One", club=club, owner=owner)
     char2 = Character.objects.create(name="Hero Two", club=club, owner=owner)
     session = PlaySession.objects.create(
-        club=club, title="Merge Session", starts_at=timezone.now(), game_master=owner
+        club=club, title="Merge Session", starts_at=timezone.now()
     )
     return club, owner, other, char1, char2, session
 

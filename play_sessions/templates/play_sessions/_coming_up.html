@@ -9,7 +9,7 @@
      show_rsvp        - optional; true when the host card offers inline RSVP buttons
      rsvp_next        - optional; URL to redirect to after saving an RSVP
    Each session dict: id, title, local_start (aware, club zone), zone_label,
-   gm_name, yes_count, my_answer (yes/maybe/no/none, None when cancelled),
+   yes_count, my_answer (yes/maybe/no/none, None when cancelled),
    can_rsvp (true when the member may answer), cancelled, detail_url, is_next,
    when_text.
 {% endcomment %}
@@ -28,9 +28,6 @@
           <span class="coming-up-when-text">{{ session.when_text }}</span>
         {% endif %}
       </time>
-      {% if session.gm_name %}
-      <span class="coming-up-gm">GM: {{ session.gm_name }}</span>
-      {% endif %}
       <span class="coming-up-yes">{{ session.yes_count }} yes</span>
       {% if not session.cancelled %}
         {% if show_rsvp and session.can_rsvp %}

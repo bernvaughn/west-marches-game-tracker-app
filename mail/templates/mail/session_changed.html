@@ -10,7 +10,6 @@
   <strong>Old date:</strong> {{ local_old_start|date:"l, F j, Y" }} at {{ local_old_start|session_time:club }}<br>
   <strong>New date:</strong> {{ local_new_start|date:"l, F j, Y" }} at {{ local_new_start|session_time:club }}
   {% if local_new_end %} - {{ local_new_end|session_time:club }}{% endif %}<br>
-  <strong>Game Master:</strong> {{ gm_name }}<br>
   <strong>Location:</strong> {{ location }}
 </p>
 {% endblock %}

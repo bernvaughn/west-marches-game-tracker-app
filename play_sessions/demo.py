@@ -52,7 +52,6 @@ def seed(club):
         defaults={
             "starts_at": past1_start,
             "ends_at": past1_end,
-            "game_master": gm,
             "location": "The old goblin warren east of the ford",
             "recap": "The party cleared the upper warren and found a silver ring.",
             "notes": "First session of the campaign.",
@@ -67,7 +66,6 @@ def seed(club):
         defaults={
             "starts_at": past2_start,
             "ends_at": past2_end,
-            "game_master": gm,
             "location": "Karth ruins, three miles north",
             "recap": "",
             "notes": "Second session.",
@@ -83,7 +81,6 @@ def seed(club):
         defaults={
             "starts_at": upcoming1_start,
             "ends_at": upcoming1_end,
-            "game_master": gm,
             "location": "Cellar beneath the ruined manor",
             "recap": "",
             "notes": "Upcoming session.",
@@ -98,7 +95,6 @@ def seed(club):
         defaults={
             "starts_at": upcoming2_start,
             "ends_at": upcoming2_end,
-            "game_master": gm,
             "location": "Caves near the old well",
             "recap": "",
             "notes": "Far-future session.",

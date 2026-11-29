@@ -80,11 +80,11 @@ def test_attendance_saved_signal_delivers_kwargs():
         membership = Membership.objects.create(
             user=User.objects.create_user(email="gm@test.com", password="pass12345678"),
             club=club,
-            is_game_master=True,
+            is_
         )
         character = Character.objects.create(name="Hero", club=club, owner=membership)
         session = PlaySession.objects.create(
-            club=club, title="Session", starts_at=timezone.now(), game_master=membership
+            club=club, title="Session", starts_at=timezone.now()
         )
 
         core.attendance_saved.send(

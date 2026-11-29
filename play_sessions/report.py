@@ -144,28 +144,23 @@ def sheet_history(character):
     """Return ``(rows, total)`` of a character's played sessions, newest first.
 
     Rows are capped at 50. Each row holds the local date, session title,
-    GM name, and session id. Private fields (location, notes, recap,
-    gm_notes, RSVPs, awards) are never read.
+    and session id. Private fields (location, notes, recap, gm_notes,
+    RSVPs, awards) are never read.
     """
     qs = (
         SessionAttendance.objects.for_club(character.club)
         .filter(character=character, played=True, session__cancelled=False)
-        .select_related("session", "session__game_master__user")
+        .select_related("session")
         .order_by("-session__starts_at")
     )
     total = qs.count()
     rows = []
     for a in qs[:50]:
         local = core.to_club_local(character.club, a.session.starts_at)
-        gm = a.session.game_master
-        gm_name = ""
-        if gm is not None:
-            gm_name = gm.user.display_name or gm.user.email
         rows.append(
             {
                 "date": local.date(),
                 "title": a.session.title,
-                "gm": gm_name,
                 "session_id": a.session.pk,
             }
         )

@@ -89,7 +89,7 @@ class EmailPreferenceAdmin(ReadOnlyAdmin):
 
 @admin.register(NoticeSent)
 class NoticeSentAdmin(ReadOnlyAdmin):
-    """Which reminder, cancel, change and digest notices were already sent, to avoid resending."""
+    """Which reminder, cancel and change notices were already sent, to avoid resending."""
 
     list_display = ["kind", "key", "user", "created"]
     list_filter = ["kind"]

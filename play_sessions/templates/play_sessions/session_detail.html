@@ -19,11 +19,6 @@
       <dd class="col-sm-10">{{ session.location }}</dd>
       {% endif %}
 
-      {% if session.game_master %}
-      <dt class="col-sm-2">Game Master</dt>
-      <dd class="col-sm-10">{{ session.game_master.user.display_name|default:session.game_master.user.email }}</dd>
-      {% endif %}
-
       {% if session.notes %}
       <dt class="col-sm-2">Notes</dt>
       <dd class="col-sm-10">{{ session.notes|linebreaks }}</dd>

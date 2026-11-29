@@ -145,7 +145,6 @@ class EmailPreference(models.Model):
     class Kind(models.TextChoices):
         REMINDER = "reminder", "Reminder"
         NOTICE = "notice", "Notice"
-        DIGEST = "digest", "Digest"
 
     membership = models.ForeignKey(
         "accounts.Membership",
@@ -185,13 +184,12 @@ class ClubMailSettings(models.Model):
 
 
 class NoticeSent(models.Model):
-    """Deduplication table for notices (reminders, cancel, change, digests)."""
+    """Deduplication table for notices (reminders, cancel, change)."""
 
     class Kind(models.TextChoices):
         REMINDER = "reminder", "Reminder"
         CANCEL = "cancel", "Cancelled"
         CHANGE = "change", "Changed"
-        DIGEST = "digest", "Digest"
 
     kind = models.CharField(max_length=10, choices=Kind.choices)
     key = models.CharField(max_length=200)

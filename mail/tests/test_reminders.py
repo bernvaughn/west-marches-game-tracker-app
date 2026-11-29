@@ -83,7 +83,6 @@ def _make_session(
         title=title,
         starts_at=starts_at,
         ends_at=ends_at,
-        game_master=gm_membership,
         location=location,
         cancelled=cancelled,
     )

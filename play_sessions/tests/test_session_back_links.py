@@ -55,7 +55,6 @@ def test_session_detail_has_back_link_and_short_date_format(gm_client_with_club)
         club=club,
         title="Test Session",
         starts_at=timezone.datetime(2026, 11, 26, 19, 0, tzinfo=UTC),
-        game_master=gm_membership,
     )
 
     url = reverse("play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk})
@@ -92,7 +91,6 @@ def test_dashboard_last_session_uses_short_date_format(gm_client_with_club):
         title="Past Session",
         starts_at=timezone.datetime(2026, 11, 26, 19, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2026, 11, 26, 23, 0, tzinfo=UTC),
-        game_master=gm_membership,
         recap="Session recap",
     )
     from play_sessions.models import SessionAttendance
@@ -124,7 +122,6 @@ def test_edit_session_page_has_back_link_to_detail(gm_client_with_club):
         club=club,
         title="Test Session",
         starts_at=timezone.datetime(2026, 11, 26, 19, 0, tzinfo=UTC),
-        game_master=gm_membership,
     )
 
     url = reverse("play_sessions:session_edit", kwargs={"club_slug": club.slug, "pk": session.pk})

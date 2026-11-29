@@ -81,14 +81,12 @@ def build_ics(club, now):
     """Build the iCalendar text for the club's sessions.
 
     Window: sessions starting from 180 days ago onward, cancelled ones included.
-    Times are UTC. DESCRIPTION carries "Game master: X" plus notes; never recap
-    or gm_notes.
+    Times are UTC. DESCRIPTION carries notes; never recap or gm_notes.
     """
     window_start = now - timedelta(days=180)
     sessions = (
         PlaySession.objects.for_club(club)
         .filter(starts_at__gte=window_start)
-        .select_related("game_master__user")
         .order_by("starts_at")
     )
     lines = [
@@ -113,9 +111,6 @@ def build_ics(club, now):
         if session.location:
             parts.append(_line("LOCATION", session.location))
         desc_parts = []
-        gm = session.game_master
-        if gm:
-            desc_parts.append(f"Game master: {gm.user.display_name or gm.user.email}")
         if session.notes:
             desc_parts.append(session.notes)
         if desc_parts:

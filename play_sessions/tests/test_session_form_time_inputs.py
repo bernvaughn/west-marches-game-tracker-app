@@ -46,7 +46,6 @@ def test_time_inputs_carry_form_control(client, page):
             title="Old session",
             starts_at=timezone.now(),
             ends_at=timezone.now(),
-            game_master=gm_membership,
         )
         url = reverse(
             "play_sessions:session_edit", kwargs={"club_slug": club.slug, "pk": session.pk}
@@ -141,7 +140,6 @@ def test_time_inputs_match_other_fields_on_phone_and_desktop(
             title="Browser edit session",
             starts_at=timezone.now(),
             ends_at=timezone.now(),
-            game_master=gm_membership,
         )
         edit_pk = session.pk
 

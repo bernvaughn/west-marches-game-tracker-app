@@ -1,7 +1,7 @@
 {% comment %}_month_grid: calendar month grid, Sunday first.
    Context: grid (weeks), today, club, zone_name, class. Month nav lives in calendar.html.
    Each day holds date, in_month, is_today, sessions. Each session has local_start
-   (aware, club zone), title, game_master, yes_count, cancelled, pk.
+   (aware, club zone), title, yes_count, cancelled, pk.
 {% endcomment %}
 {% load play_sessions_tags %}
 <div class="sessions-grid {{ class|default:'' }}">
@@ -25,9 +25,6 @@
         <a class="sessions-title" href="{% url 'play_sessions:session_detail' club.slug s.pk %}">{{ s.title }}</a>
         <span class="sessions-time">
           {{ s.local_start|session_time:club }}
-        </span>
-        <span class="sessions-gm">
-          {% if s.game_master %}{{ s.game_master.user.display_name|default:s.game_master.user.email }}{% endif %}
         </span>
         <span class="sessions-yes">{{ s.yes_count }} yes</span>
         {% if s.cancelled %}

@@ -19,19 +19,12 @@ def build_reminder(club, session, days: int, membership=None) -> tuple[str, str,
     local_start = to_club_local(club, session.starts_at)
     local_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    gm_name = (
-        session.game_master.user.display_name
-        if session.game_master and session.game_master.user.display_name
-        else (session.game_master.user.email if session.game_master else "TBA")
-    )
-
     context = {
         "club": club,
         "session": session,
         "local_start": local_start,
         "local_end": local_end,
         "days": days,
-        "gm_name": gm_name,
         "location": session.location or "Not specified",
         "membership": membership,
         "user": membership.user if membership is not None else None,
@@ -54,18 +47,11 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
     local_start = to_club_local(club, session.starts_at)
     local_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    gm_name = (
-        session.game_master.user.display_name
-        if session.game_master and session.game_master.user.display_name
-        else (session.game_master.user.email if session.game_master else "TBA")
-    )
-
     context = {
         "club": club,
         "session": session,
         "local_start": local_start,
         "local_end": local_end,
-        "gm_name": gm_name,
         "location": session.location or "Not specified",
         "subject": f"Session cancelled: {session.title}",
     }
@@ -89,19 +75,12 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
     local_new_start = to_club_local(club, new_start)
     local_new_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    gm_name = (
-        session.game_master.user.display_name
-        if session.game_master and session.game_master.user.display_name
-        else (session.game_master.user.email if session.game_master else "TBA")
-    )
-
     context = {
         "club": club,
         "session": session,
         "local_old_start": local_old_start,
         "local_new_start": local_new_start,
         "local_new_end": local_new_end,
-        "gm_name": gm_name,
         "location": session.location or "Not specified",
         "subject": f"Session changed: {session.title}",
     }

@@ -8,9 +8,8 @@ def register():
     from mail.preferences import unsubscribe_extra
 
     # Register unsubscribe footer extras for the canonical email kinds
-    # used by M6 (reminders: "reminder"), M8 (digest: "digest"),
-    # and M6/M7 (notices: "cancel", "change")
-    for kind in ("reminder", "cancel", "change", "digest"):
+    # used by M6 (reminders: "reminder") and M6/M7 (notices: "cancel", "change")
+    for kind in ("reminder", "cancel", "change"):
         register_email_extra(kind, unsubscribe_extra(kind))
 
     # Register navigation entry: "mail" group, "My email preferences", url "mail:preferences"

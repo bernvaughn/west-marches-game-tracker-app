@@ -335,7 +335,7 @@ sudo systemctl enable --now downtime-mail.timer
 
 This runs `run_mail_jobs` which:
 1. Sends due queued emails (`send_queued_email`)
-2. Runs all registered mail jobs (reminders, digests, etc.)
+2. Runs all registered mail jobs (reminders, etc.)
 3. Records each job run in the `JobRun` table
 
 ### Manual commands

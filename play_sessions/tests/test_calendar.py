@@ -23,7 +23,6 @@ def _session(
     starts_at,
     ends_at=None,
     cancelled=False,
-    gm=None,
     location="",
     notes="",
     recap="",
@@ -35,7 +34,6 @@ def _session(
         starts_at=starts_at,
         ends_at=ends_at,
         cancelled=cancelled,
-        game_master=gm,
         location=location,
         notes=notes,
         recap=recap,
@@ -62,14 +60,12 @@ def test_month_grid_groups_by_club_zone_day(club, game_master):
         club,
         "Late night",
         timezone.datetime(2025, 6, 16, 3, 30, tzinfo=UTC),
-        gm=gm_membership,
     )
     # 00:30 NY on June 16 = June 16 04:30 UTC -> club-local date June 16
     _session(
         club,
         "After midnight",
         timezone.datetime(2025, 6, 16, 4, 30, tzinfo=UTC),
-        gm=gm_membership,
     )
 
     grid = month_grid(club, 2025, 6, datetime(2025, 6, 10).date())
@@ -87,7 +83,7 @@ def test_month_grid_excludes_other_club(club, game_master):
     other_club.timezone = "UTC"
     other_club.save()
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    _session(club, "Club A", timezone.datetime(2025, 6, 15, 20, 0, tzinfo=UTC), gm=gm_membership)
+    _session(club, "Club A", timezone.datetime(2025, 6, 15, 20, 0, tzinfo=UTC))
     _session(other_club, "Club B", timezone.datetime(2025, 6, 15, 20, 0, tzinfo=UTC))
 
     grid = month_grid(club, 2025, 6, datetime(2025, 6, 10).date())
@@ -103,9 +99,9 @@ def test_month_grid_dst_week(club, game_master):
     gm_membership = Membership.objects.get(user=game_master, club=club)
 
     # Nov 3 2024 01:30 NY (DST fall-back, fold=0) = Nov 3 05:30 UTC
-    _session(club, "Fall back", timezone.datetime(2024, 11, 3, 5, 30, tzinfo=UTC), gm=gm_membership)
+    _session(club, "Fall back", timezone.datetime(2024, 11, 3, 5, 30, tzinfo=UTC))
     # Nov 10 2024 14:00 NY (EST, UTC-5) = Nov 10 19:00 UTC
-    _session(club, "Std time", timezone.datetime(2024, 11, 10, 19, 0, tzinfo=UTC), gm=gm_membership)
+    _session(club, "Std time", timezone.datetime(2024, 11, 10, 19, 0, tzinfo=UTC))
 
     grid = month_grid(club, 2024, 11, datetime(2024, 11, 10).date())
     by_date = {day["date"]: day["sessions"] for week in grid["weeks"] for day in week}
@@ -121,9 +117,9 @@ def test_next_session_skips_cancelled_and_past(club, game_master):
     gm_membership = Membership.objects.get(user=game_master, club=club)
     now = timezone.now()
 
-    _session(club, "Cancelled", now + timedelta(days=1), cancelled=True, gm=gm_membership)
-    _session(club, "Past", now - timedelta(days=2), gm=gm_membership)
-    _session(club, "Upcoming", now + timedelta(days=3), gm=gm_membership)
+    _session(club, "Cancelled", now + timedelta(days=1), cancelled=True)
+    _session(club, "Past", now - timedelta(days=2))
+    _session(club, "Upcoming", now + timedelta(days=3))
 
     result = next_session(club, now)
     assert result is not None
@@ -140,8 +136,8 @@ def test_next_session_is_club_scoped(club, game_master):
     other_club = Club.objects.create(name="Other Club", slug="other-club")
     other_club.timezone = "UTC"
     other_club.save()
-    _session(club, "Club A", now + timedelta(days=1), gm=gm_membership)
-    _session(other_club, "Club B", now + timedelta(days=1), gm=gm_membership)
+    _session(club, "Club A", now + timedelta(days=1))
+    _session(other_club, "Club B", now + timedelta(days=1))
     assert next_session(club, now)["title"] == "Club A"
 
 
@@ -154,7 +150,7 @@ def test_yes_count_counts_only_yes(club, game_master, player, other_player):
     Character.objects.create(club=club, owner=owner, name="C1")
     Character.objects.create(club=club, owner=other_owner, name="C2")
 
-    session = _session(club, "RSVP session", timezone.now() + timedelta(days=1), gm=gm_membership)
+    session = _session(club, "RSVP session", timezone.now() + timedelta(days=1))
     PlayerRSVP.objects.create(
         session=session, member=owner, answer=PlayerRSVP.Answer.YES, answered_by=player
     )
@@ -186,7 +182,6 @@ def test_ics_content(club, game_master):
         "Title, with ; semi \\ backslash\nand newline",
         timezone.datetime(2024, 6, 15, 22, 0, tzinfo=UTC),
         ends_at=timezone.datetime(2024, 6, 16, 1, 0, tzinfo=UTC),
-        gm=gm_membership,
         location="The Tavern",
         notes="Bring dice,\nand snacks",
         recap="secret recap",
@@ -233,7 +228,6 @@ def test_ics_cancelled_status(club, game_master):
         "Cancelled session",
         timezone.datetime(2024, 6, 15, 22, 0, tzinfo=UTC),
         cancelled=True,
-        gm=gm_membership,
     )
     ics = build_ics(club, timezone.datetime(2024, 6, 20, 12, 0, tzinfo=UTC))
     assert "STATUS:CANCELLED" in ics
@@ -244,7 +238,7 @@ def test_ics_line_folding(club, game_master):
     club.timezone = "UTC"
     club.save()
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    _session(club, "A" * 200, timezone.datetime(2024, 6, 15, 22, 0, tzinfo=UTC), gm=gm_membership)
+    _session(club, "A" * 200, timezone.datetime(2024, 6, 15, 22, 0, tzinfo=UTC))
     ics = build_ics(club, timezone.datetime(2024, 6, 20, 12, 0, tzinfo=UTC))
     for raw in ics.split("\r\n"):
         if raw:
@@ -255,7 +249,7 @@ def test_public_feed_logged_out(client, club, game_master):
     club.timezone = "UTC"
     club.save()
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    _session(club, "Public session", timezone.now() + timedelta(days=1), gm=gm_membership)
+    _session(club, "Public session", timezone.now() + timedelta(days=1))
     token = get_or_create_token(club)
     response = Client().get(reverse("play_sessions_public:feed", args=[token]))
     assert response.status_code == 200
@@ -277,7 +271,7 @@ def test_feed_token_created_once_and_stable(club, game_master):
     club.timezone = "UTC"
     club.save()
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    _session(club, "S", timezone.now() + timedelta(days=1), gm=gm_membership)
+    _session(club, "S", timezone.now() + timedelta(days=1))
     t1 = get_or_create_token(club)
     t2 = get_or_create_token(club)
     assert t1 == t2
@@ -295,7 +289,7 @@ def test_feed_reset_admin_invalidates(client, club, game_master, club_admin):
     club.timezone = "UTC"
     club.save()
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    _session(club, "S", timezone.now() + timedelta(days=1), gm=gm_membership)
+    _session(club, "S", timezone.now() + timedelta(days=1))
     token = get_or_create_token(club)
     feed_url = reverse("play_sessions_public:feed", args=[token])
     assert client.get(feed_url).status_code == 200
@@ -327,7 +321,7 @@ def test_calendar_page_shows_grid_and_list(client, club, game_master):
     club.timezone = "UTC"
     club.save()
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    _session(club, "Grid session", timezone.now() + timedelta(days=1), gm=gm_membership)
+    _session(club, "Grid session", timezone.now() + timedelta(days=1))
     client.force_login(game_master)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
     response = client.get(url)
@@ -346,7 +340,7 @@ def test_calendar_prev_next_month_links(client, club, game_master):
     club.timezone = "UTC"
     club.save()
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    _session(club, "S", timezone.now() + timedelta(days=1), gm=gm_membership)
+    _session(club, "S", timezone.now() + timedelta(days=1))
     client.force_login(game_master)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
     response = client.get(url)
@@ -359,7 +353,7 @@ def test_calendar_prev_next_month_links(client, club, game_master):
 def test_nav_sessions_present_for_member(client, club, player, game_master):
     client.force_login(player)
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    session = _session(club, "S", timezone.now() + timedelta(days=1), gm=gm_membership)
+    session = _session(club, "S", timezone.now() + timedelta(days=1))
     url = reverse("play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk})
     response = client.get(url)
     assert response.status_code == 200
@@ -370,7 +364,7 @@ def test_club_home_next_session_block_gm_and_admin(client, club, game_master, cl
     club.timezone = "UTC"
     club.save()
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    _session(club, "Coming up", timezone.now() + timedelta(days=2), gm=gm_membership)
+    _session(club, "Coming up", timezone.now() + timedelta(days=2))
     for user in (game_master, club_admin):
         client.force_login(user)
         response = client.get(reverse("club_home", kwargs={"club_slug": club.slug}))
@@ -393,7 +387,7 @@ def test_player_dashboard_next_session_card(client, club, player, character):
     if gm is None:
         gm_user = User.objects.create_user(email="gm2@test.com", password="pw", display_name="Gm2")
         gm = Membership.objects.create(user=gm_user, club=club, is_game_master=True)
-    _session(club, "Dashboard session", timezone.now() + timedelta(days=2), gm=gm)
+    _session(club, "Dashboard session", timezone.now() + timedelta(days=2))
     client.force_login(player)
     response = client.get(reverse("accounts:player_dashboard", kwargs={"club_slug": club.slug}))
     assert response.status_code == 200
@@ -413,9 +407,9 @@ def test_player_dashboard_shows_upcoming_list_up_to_three(client, club, player, 
     club.save()
     gm = _gm_membership(club)
     today = timezone.now()
-    _session(club, "Session One", today + timedelta(days=1), gm=gm)
-    _session(club, "Session Two", today + timedelta(days=2), gm=gm)
-    _session(club, "Session Three", today + timedelta(days=3), gm=gm)
+    _session(club, "Session One", today + timedelta(days=1))
+    _session(club, "Session Two", today + timedelta(days=2))
+    _session(club, "Session Three", today + timedelta(days=3))
     client.force_login(player)
     response = client.get(reverse("accounts:player_dashboard", kwargs={"club_slug": club.slug}))
     assert response.status_code == 200
@@ -429,7 +423,7 @@ def test_player_dashboard_shows_fewer_than_three_and_empty(client, club, player,
     club.timezone = "UTC"
     club.save()
     gm = _gm_membership(club)
-    _session(club, "Lone session", timezone.now() + timedelta(days=1), gm=gm)
+    _session(club, "Lone session", timezone.now() + timedelta(days=1))
     client.force_login(player)
     response = client.get(reverse("accounts:player_dashboard", kwargs={"club_slug": club.slug}))
     assert response.status_code == 200
@@ -453,7 +447,6 @@ def test_player_dashboard_cancelled_marked_no_answer_badge(client, club, player,
         "Cancelled session",
         timezone.now() + timedelta(days=1),
         cancelled=True,
-        gm=gm,
     )
     PlayerRSVP.objects.create(session=cancelled, member=player_membership, answer="yes")
     client.force_login(player)
@@ -472,9 +465,9 @@ def test_dashboard_list_matches_upcoming_sessions_query(client, club, player, ch
     gm = _gm_membership(club)
     membership = Membership.objects.get(user=player, club=club)
     today = timezone.now()
-    s_one = _session(club, "Session One", today + timedelta(days=1), gm=gm)
-    s_two = _session(club, "Session Two", today + timedelta(days=3), gm=gm)
-    _session(club, "Session Three", today + timedelta(days=5), gm=gm)
+    s_one = _session(club, "Session One", today + timedelta(days=1))
+    s_two = _session(club, "Session Two", today + timedelta(days=3))
+    _session(club, "Session Three", today + timedelta(days=5))
 
     from play_sessions.upcoming import upcoming_sessions
 
@@ -500,7 +493,7 @@ def test_club_home_shows_upcoming_list_gm_and_admin(client, club, game_master, c
     club.timezone = "UTC"
     club.save()
     gm = _gm_membership(club)
-    _session(club, "Club home session", timezone.now() + timedelta(days=2), gm=gm)
+    _session(club, "Club home session", timezone.now() + timedelta(days=2))
     calendar_url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
     for user in (game_master, club_admin):
         client.force_login(user)
@@ -519,8 +512,8 @@ def test_isolation_club_b_not_in_club_a(client, club, game_master):
     other_club.timezone = "UTC"
     other_club.save()
     gm_membership = Membership.objects.get(user=game_master, club=club)
-    _session(club, "Club A session", timezone.now() + timedelta(days=1), gm=gm_membership)
-    _session(other_club, "Club B session", timezone.now() + timedelta(days=1), gm=gm_membership)
+    _session(club, "Club A session", timezone.now() + timedelta(days=1))
+    _session(other_club, "Club B session", timezone.now() + timedelta(days=1))
 
     client.force_login(game_master)
     # Club A page
@@ -548,7 +541,6 @@ def test_ics_crlf_notes_do_not_leak_bare_cr(club, game_master):
         club,
         "Crlf",
         datetime(2024, 6, 15, 22, 0, tzinfo=UTC),
-        gm=gm_membership,
         notes="line1\r\nline2\rline3",
     )
     ics = build_ics(club, datetime(2024, 6, 20, 12, 0, tzinfo=UTC))
@@ -599,14 +591,13 @@ def _membership(club, email, **flags):
     return Membership.objects.create(user=user, club=club, **flags)
 
 
-def _session_s1(club, starts_at, ends_at=None, title="Session", cancelled=False, gm=None):
+def _session_s1(club, starts_at, ends_at=None, title="Session", cancelled=False):
     return PlaySession.objects.create(
         club=club,
         title=title,
         starts_at=starts_at,
         ends_at=ends_at,
         cancelled=cancelled,
-        game_master=gm,
     )
 
 
@@ -617,12 +608,12 @@ def test_calendar_coming_up_list_renders_above_grid(client, club, game_master):
     gm_membership = Membership.objects.get(user=game_master, club=club)
     now = timezone.now()
 
-    _session_s1(club, starts_at=now + timedelta(hours=2), title="S1", gm=gm_membership)
-    _session_s1(club, starts_at=now + timedelta(days=1), title="S2", gm=gm_membership)
-    _session_s1(club, starts_at=now + timedelta(days=2), title="S3", gm=gm_membership)
-    _session_s1(club, starts_at=now + timedelta(days=3), title="S4", gm=gm_membership)
-    _session_s1(club, starts_at=now + timedelta(days=4), title="S5", gm=gm_membership)
-    _session_s1(club, starts_at=now + timedelta(days=5), title="S6", gm=gm_membership)
+    _session_s1(club, starts_at=now + timedelta(hours=2), title="S1")
+    _session_s1(club, starts_at=now + timedelta(days=1), title="S2")
+    _session_s1(club, starts_at=now + timedelta(days=2), title="S3")
+    _session_s1(club, starts_at=now + timedelta(days=3), title="S4")
+    _session_s1(club, starts_at=now + timedelta(days=4), title="S5")
+    _session_s1(club, starts_at=now + timedelta(days=5), title="S6")
 
     client.force_login(game_master)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
@@ -651,8 +642,8 @@ def test_calendar_coming_up_identical_across_month_nav(client, club, game_master
 
     aug = now + timedelta(days=10)
     sep = now + timedelta(days=40)
-    _session_s1(club, starts_at=aug, title="August session", gm=gm_membership)
-    _session_s1(club, starts_at=sep, title="September session", gm=gm_membership)
+    _session_s1(club, starts_at=aug, title="August session")
+    _session_s1(club, starts_at=sep, title="September session")
 
     client.force_login(game_master)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
@@ -687,9 +678,8 @@ def test_calendar_coming_up_cancelled_marked_and_no_answer_badge(client, club, g
         starts_at=now + timedelta(days=2),
         title="Cancelled session",
         cancelled=True,
-        gm=gm_membership,
     )
-    _session_s1(club, starts_at=now + timedelta(days=3), title="Normal session", gm=gm_membership)
+    _session_s1(club, starts_at=now + timedelta(days=3), title="Normal session")
     PlayerRSVP.objects.create(session=cancelled, member=membership, answer="yes")
 
     client.force_login(player)
@@ -715,9 +705,9 @@ def test_calendar_coming_up_first_non_cancelled_has_next_badge(client, club, gam
     cancelled_first = now + timedelta(days=1)
     tomorrow = now + timedelta(days=2)
     _session_s1(
-        club, starts_at=cancelled_first, title="Cancelled first", cancelled=True, gm=gm_membership
+        club, starts_at=cancelled_first, title="Cancelled first", cancelled=True
     )
-    _session_s1(club, starts_at=tomorrow, title="Tomorrow session", gm=gm_membership)
+    _session_s1(club, starts_at=tomorrow, title="Tomorrow session")
 
     client.force_login(player)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
@@ -751,7 +741,7 @@ def test_calendar_coming_up_show_month_link_appears_when_different_month(client,
 
     # First session is in a different month (use 60 days to ensure next month)
     next_month = now + timedelta(days=60)
-    _session_s1(club, starts_at=next_month, title="Next month session", gm=gm_membership)
+    _session_s1(club, starts_at=next_month, title="Next month session")
 
     client.force_login(game_master)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
@@ -774,7 +764,7 @@ def test_calendar_coming_up_show_month_link_appears_when_different_month(client,
         session_in_current_month = now
 
     _session_s1(
-        club, starts_at=session_in_current_month, title="This month session", gm=gm_membership
+        club, starts_at=session_in_current_month, title="This month session"
     )
 
     response = client.get(url)
@@ -791,7 +781,7 @@ def test_calendar_coming_up_show_month_link_navigates_to_that_month(client, club
     now = timezone.now()
 
     next_month = now + timedelta(days=30)
-    _session_s1(club, starts_at=next_month, title="Next month session", gm=gm_membership)
+    _session_s1(club, starts_at=next_month, title="Next month session")
 
     client.force_login(game_master)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
@@ -852,8 +842,8 @@ def test_calendar_coming_up_club_scoped_other_clubs_excluded(client, club, game_
     other_gm = _membership(other_club, "gm2@test.com", is_game_master=True)
     now = timezone.now()
 
-    _session_s1(club, starts_at=now + timedelta(days=1), title="Our session", gm=gm_membership)
-    _session_s1(other_club, starts_at=now + timedelta(days=1), title="Their session", gm=other_gm)
+    _session_s1(club, starts_at=now + timedelta(days=1), title="Our session")
+    _session_s1(other_club, starts_at=now + timedelta(days=1), title="Their session")
 
     client.force_login(game_master)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
@@ -874,7 +864,7 @@ def test_calendar_coming_up_capped_at_five(client, club, game_master):
 
     for i in range(7):
         _session_s1(
-            club, starts_at=now + timedelta(days=i + 1), title=f"S{i + 1}", gm=gm_membership
+            club, starts_at=now + timedelta(days=i + 1), title=f"S{i + 1}"
         )
 
     client.force_login(game_master)
@@ -900,7 +890,7 @@ def test_player_dashboard_loads_sessions_css_and_card(client, club, player, char
     club.timezone = "UTC"
     club.save()
     gm = _gm_membership(club)
-    _session(club, "Styled session", timezone.now() + timedelta(days=2), gm=gm)
+    _session(club, "Styled session", timezone.now() + timedelta(days=2))
     client.force_login(player)
     response = client.get(reverse("accounts:player_dashboard", kwargs={"club_slug": club.slug}))
     html = response.content.decode()
@@ -917,7 +907,7 @@ def test_club_home_loads_sessions_css(client, club, game_master):
     club.timezone = "UTC"
     club.save()
     gm = Membership.objects.get(user=game_master, club=club)
-    _session(club, "Desk session", timezone.now() + timedelta(days=2), gm=gm)
+    _session(club, "Desk session", timezone.now() + timedelta(days=2))
     client.force_login(game_master)
     response = client.get(reverse("club_home", kwargs={"club_slug": club.slug}))
     html = response.content.decode()

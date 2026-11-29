@@ -18,6 +18,21 @@
               <a href="{% url 'login' %}" class="btn btn-primary mt-3">Sign in to manage other preferences</a>
             </div>
 
+          {% elif retired %}
+            <div class="wm-unsubscribe-error">
+              {% include "components/icon.html" with name="x-circle-fill" size="48" class="text-danger mb-3" %}
+              <h2 class="wm-unsubscribe-title">No longer sent</h2>
+              <p class="lead mb-3">
+                {% if kind == "digest" %}
+                  This kind of email (game master digest) is no longer sent.
+                {% else %}
+                  This kind of email is no longer sent.
+                {% endif %}
+              </p>
+              <p class="text-muted">No preference was changed. You will not receive it again.</p>
+              <a href="{% url 'login' %}" class="btn btn-primary mt-3">Sign in</a>
+            </div>
+
           {% elif valid %}
             <div class="wm-unsubscribe-confirm">
               {% include "components/icon.html" with name="question-circle-fill" size="48" class="text-warning mb-3" %}
