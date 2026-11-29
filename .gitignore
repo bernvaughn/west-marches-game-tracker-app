@@ -26,6 +26,9 @@ staticfiles/
 /handoff_review.md
 /implementation_plan.md
 /plan_items.md
+/plan.md
+/S[0-9]*_acceptance.md
+/S[0-9]*_plan.md
 /pr_body.md
 /review_handoff_comment.md
 /artifact.json
