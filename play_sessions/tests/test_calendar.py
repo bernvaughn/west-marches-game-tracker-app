@@ -253,6 +253,47 @@ def test_ics_line_folding(club, game_master):
             assert len(raw.encode("utf-8")) <= 75, raw
 
 
+def test_ics_has_daily_refresh_hint(club, game_master):
+    """The ICS feed includes REFRESH-INTERVAL and X-PUBLISHED-TTL for daily refresh."""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    _session(club, "Test Session", timezone.datetime(2024, 6, 15, 22, 0, tzinfo=UTC))
+    ics = build_ics(club, timezone.datetime(2024, 6, 20, 12, 0, tzinfo=UTC))
+
+    lines = ics.split("\r\n")
+
+    # Both lines appear exactly once
+    assert lines.count("REFRESH-INTERVAL;VALUE=DURATION:P1D") == 1
+    assert lines.count("X-PUBLISHED-TTL:P1D") == 1
+
+    # Find positions
+    x_wr_calname_idx = next(i for i, line in enumerate(lines) if line.startswith("X-WR-CALNAME:"))
+    vevent_idx = next(i for i, line in enumerate(lines) if line == "BEGIN:VEVENT")
+    refresh_idx = lines.index("REFRESH-INTERVAL;VALUE=DURATION:P1D")
+    ttl_idx = lines.index("X-PUBLISHED-TTL:P1D")
+
+    # Both after X-WR-CALNAME and before first BEGIN:VEVENT
+    assert refresh_idx > x_wr_calname_idx
+    assert ttl_idx > x_wr_calname_idx
+    assert refresh_idx < vevent_idx
+    assert ttl_idx < vevent_idx
+
+    # CRLF line ends and folding under 75 octets
+    assert ics.endswith("\r\n")
+    for raw in lines:
+        if raw:
+            assert len(raw.encode("utf-8")) <= 75, raw
+    assert "\n" not in ics.replace("\r\n", "")
+
+    # Empty club (no sessions) still has the lines
+    PlaySession.objects.filter(club=club).delete()
+    ics_empty = build_ics(club, timezone.datetime(2024, 6, 20, 12, 0, tzinfo=UTC))
+    lines_empty = ics_empty.split("\r\n")
+    assert lines_empty.count("REFRESH-INTERVAL;VALUE=DURATION:P1D") == 1
+    assert lines_empty.count("X-PUBLISHED-TTL:P1D") == 1
+
+
 def test_public_feed_logged_out(client, club, game_master):
     club.timezone = "UTC"
     club.save()
