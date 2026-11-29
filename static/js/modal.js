@@ -39,7 +39,7 @@ document.addEventListener("DOMContentLoaded", function () {
     pendingEscape = false;
     shownDone = false;
   });
-  modalEl.addEventListener("keydown", function (evt) {
+  document.addEventListener("keydown", function (evt) {
     if (evt.key === "Escape" && modalEl.classList.contains("show") && !shownDone) {
       pendingEscape = true;
     }
