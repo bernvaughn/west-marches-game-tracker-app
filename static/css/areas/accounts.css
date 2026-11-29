@@ -226,7 +226,7 @@
 
 /* Notices empty state: show when list has no notice rows. */
 .wm-notices-empty { display: none; }
-.list-group-flush:not(:has(> li[id^="notice-"])) > .wm-notices-empty { display: list-item; }
+#dashboard-card-notices .list-group-flush:not(:has(> li[id^="notice-"])) > .wm-notices-empty { display: block; }
 
 /* Session desk (GM/admin club home) */
 .wm-session-desk {
