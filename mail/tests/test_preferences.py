@@ -3,12 +3,20 @@
 from datetime import timedelta
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from accounts.models import Club, Membership
 from mail.models import DoNotEmail, EmailPreference, OneTimeToken
 from mail.preferences import unsubscribe_extra, unsubscribe_link, wants
 from mail.tokens import peek
+
+
+def preference_forms(content):
+    """Return BeautifulSoup forms that have a hidden kind input (preference forms only)."""
+    soup = BeautifulSoup(content, "html.parser")
+    return [f for f in soup.find_all("form") if f.find("input", {"name": "kind"})]
+
 
 pytestmark = [pytest.mark.django_db]
 
@@ -247,37 +255,31 @@ class TestPreferencesPage:
         content = response.content.decode()
         # Welcome and password should have "Always on" badge, no checkbox
         assert content.count("Always on") == 2
-        # Should have switches only for reminder and notice (2) - digest not shown for non-GM
-        assert content.count('type="checkbox"') == 2
+        # Should have one preference form per switchable kind (2 for member)
+        assert len(preference_forms(content)) == 2
 
     def test_reminder_and_notice_default_on(self, client, membership):
-        """Reminder and notice default to on (checked)."""
+        """Reminder and notice default to on (show 'On' badge and 'Turn off' button)."""
         client.force_login(membership.user)
         url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
         response = client.get(url)
 
         content = response.content.decode()
-        # Should have checked checkboxes for reminder and notice
-        # Each checkbox has id="pref-reminder" and id="pref-notice" with checked attribute
-        assert 'id="pref-reminder"' in content and "checked" in content
-        assert 'id="pref-notice"' in content and "checked" in content
+        # Should have "On" badge for reminder and notice
+        assert content.count("On") >= 2
+        # Should have "Turn off" button for reminder and notice
+        assert "Turn off" in content
 
     def test_digest_default_off(self, client, gm_membership):
-        """GM digest defaults to off (unchecked) for GM."""
+        """GM digest defaults to off (shows 'Off' badge and 'Turn on' button)."""
         client.force_login(gm_membership.user)
         url = reverse("mail:preferences", kwargs={"club_slug": gm_membership.club.slug})
         response = client.get(url)
 
         content = response.content.decode()
-        # Digest checkbox should exist and be unchecked
-        assert 'id="pref-digest"' in content
-        # Should not have checked attribute for digest
-        # Find the digest checkbox and verify it's not checked
-        import re
-
-        digest_checkbox = re.search(r'id="pref-digest"[^>]*', content)
-        assert digest_checkbox is not None
-        assert "checked" not in digest_checkbox.group()
+        # Digest should show "Off" badge and "Turn on" button
+        assert "Off" in content
+        assert "Turn on" in content
 
     def test_digest_shown_only_to_gm(self, client, gm_membership, membership):
         """GM digest row only shown to game masters."""
@@ -301,7 +303,7 @@ class TestPreferencesPage:
         url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
 
         # Turn off reminders
-        response = client.post(url, {"kind": "reminder", "enabled": "off"})
+        response = client.post(url, {"kind": "reminder"})  # No 'enabled' means off
         assert response.status_code == 302
 
         membership.refresh_from_db()
@@ -321,7 +323,7 @@ class TestPreferencesPage:
         EmailPreference.objects.create(membership=membership, kind="notice", enabled=True)
 
         # Turn off reminders only
-        client.post(url, {"kind": "reminder", "enabled": "off"})
+        client.post(url, {"kind": "reminder"})  # No 'enabled' means off
 
         reminder_pref = EmailPreference.objects.get(membership=membership, kind="reminder")
         notice_pref = EmailPreference.objects.get(membership=membership, kind="notice")
@@ -363,8 +365,8 @@ class TestPreferencesPage:
         content = response.content.decode()
         assert "Email is off for you" in content
         assert "suppression list" in content
-        # No switches should be present
-        assert 'type="checkbox"' not in content
+        # No preference forms should be present
+        assert len(preference_forms(content)) == 0
 
     def test_invalid_suffix_shows_email_off(self, client, membership):
         """.invalid email suffix shows email off message."""
@@ -377,6 +379,124 @@ class TestPreferencesPage:
 
         content = response.content.decode()
         assert "Email is off for you" in content
+
+    def test_page_header_with_back_link(self, client, membership):
+        """Page uses page_header with back link, no breadcrumb, no manual h1."""
+        client.force_login(membership.user)
+        url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
+        response = client.get(url)
+
+        content = response.content.decode()
+        soup = BeautifulSoup(content, "html.parser")
+        # Back link present
+        assert "Back to Test Club" in content
+        # No breadcrumb
+        assert "wm-breadcrumb" not in content
+        # h1 is "My email settings"
+        assert soup.find("h1").get_text(strip=True) == "My email settings"
+        # No btn-primary on preference forms (only outline buttons)
+        for form in preference_forms(content):
+            assert not form.find("button", class_="btn-primary")
+
+    def test_every_button_has_accessible_name(self, client, membership):
+        """Every preference button has non-empty text content (visible or visually-hidden)."""
+        client.force_login(membership.user)
+        url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
+        response = client.get(url)
+
+        content = response.content.decode()
+        # Only check buttons inside preference forms (those with a hidden kind input)
+        for form in preference_forms(content):
+            for button in form.find_all("button"):
+                text = " ".join(button.get_text(strip=True).split())
+                assert len(text) > 0, f"Button has no accessible name: {button}"
+
+    def test_no_form_switch_class(self, client, membership):
+        """Page does not use form-switch (bootstrap switch) class."""
+        client.force_login(membership.user)
+        url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
+        response = client.get(url)
+
+        content = response.content.decode()
+        assert "form-switch" not in content
+
+    def test_one_form_per_card(self, client, membership):
+        """Each switchable kind has its own form with its own kind hidden input."""
+        client.force_login(membership.user)
+        url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
+        response = client.get(url)
+
+        content = response.content.decode()
+        # Two preference forms for member (reminder, notice)
+        forms = preference_forms(content)
+        assert len(forms) == 2
+        # Each form has a hidden kind input
+        kind_values = [f.find("input", {"name": "kind"})["value"] for f in forms]
+        assert set(kind_values) == {"reminder", "notice"}
+
+    def test_post_from_rendered_form_saves_correct_kind(self, client, membership):
+        """POST with the data from a rendered form saves only that kind."""
+        client.force_login(membership.user)
+        url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
+
+        # Get the page and parse the form for reminder (which is on by default)
+        response = client.get(url)
+        content = response.content.decode()
+
+        # Parse the reminder form - should have kind=reminder, no enabled (turn off)
+        import re
+
+        reminder_form_match = re.search(
+            r'<form method="post"[^>]*>.*?name="kind" value="reminder".*?</form>',
+            content,
+            re.DOTALL,
+        )
+        assert reminder_form_match is not None
+        reminder_form = reminder_form_match.group()
+
+        # The reminder form should NOT have enabled=on (it's for turning off)
+        assert 'name="enabled" value="on"' not in reminder_form
+
+        # Submit the form data (kind=reminder, no enabled)
+        response = client.post(url, {"kind": "reminder"})
+        assert response.status_code == 302
+
+        # Only reminder should be turned off
+        reminder_pref = EmailPreference.objects.get(membership=membership, kind="reminder")
+        assert reminder_pref.enabled is False
+        assert wants(membership, "notice") is True
+
+    def test_post_digest_form_saves_correctly(self, client, gm_membership):
+        """POST with digest form data (enabled=on) saves only digest."""
+        client.force_login(gm_membership.user)
+        url = reverse("mail:preferences", kwargs={"club_slug": gm_membership.club.slug})
+
+        # Get the page and verify digest form has enabled=on
+        response = client.get(url)
+        content = response.content.decode()
+
+        import re
+
+        digest_form_match = re.search(
+            r'<form method="post"[^>]*>.*?name="kind" value="digest".*?</form>',
+            content,
+            re.DOTALL,
+        )
+        assert digest_form_match is not None
+        digest_form = digest_form_match.group()
+
+        # The digest form (default off) should have enabled=on (for turning on)
+        assert 'name="enabled" value="on"' in digest_form
+
+        # Submit the form data (kind=digest, enabled=on)
+        response = client.post(url, {"kind": "digest", "enabled": "on"})
+        assert response.status_code == 302
+
+        # Only digest should be enabled
+        digest_pref = EmailPreference.objects.get(membership=gm_membership, kind="digest")
+        assert digest_pref.enabled is True
+        assert wants(gm_membership, "reminder") is True
+        assert wants(gm_membership, "notice") is True
 
 
 # =============================================================================
