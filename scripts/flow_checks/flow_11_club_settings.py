@@ -660,9 +660,9 @@ def check_width(server, width, spec, browser):
         back_href = player_page.locator("a.wm-back-link").first.get_attribute("href")
         pctrl(
             "preferences back link points at club home",
-            club_home,
+            CLUB_HOME_PATH,
             back_href,
-            ok=back_href == club_home,
+            ok=back_href == CLUB_HOME_PATH,
         )
         player_page.locator("a.wm-back-link").first.click()
         player_page.wait_for_load_state("networkidle")
