@@ -7,7 +7,6 @@ show their error texts when the server returns 400.
 """
 
 import time
-from unittest.mock import patch
 
 import pytest
 from django.test import Client, override_settings
@@ -68,7 +67,11 @@ def _open_club_settings(pw, live_server, session_id, club):
     console_messages = []
 
     def on_console(message):
-        if message.type == "error" and not _init_script_noise(message) and not _is_expected_400_error(message):
+        if (
+            message.type == "error"
+            and not _init_script_noise(message)
+            and not _is_expected_400_error(message)
+        ):
             errors.append(message.text)
         console_messages.append(f"[{message.type}] {message.text}")
 
@@ -85,7 +88,7 @@ def _open_club_settings(pw, live_server, session_id, club):
 
 def _contact_card(page):
     """Return the contact email card form locator."""
-    return page.locator("form", has_text="Contact email")
+    return page.locator(".wm-card", has_text="Contact email").locator("form")
 
 
 def _contact_card_container(page):
@@ -95,7 +98,7 @@ def _contact_card_container(page):
 
 def _test_card(page):
     """Return the test email card form locator."""
-    return page.locator("form", has_text="Send a test email")
+    return page.locator(".wm-card", has_text="Send a test email").locator("form")
 
 
 def _test_card_container(page):
@@ -109,15 +112,15 @@ def _error_text(card, text):
 
 
 @pytest.mark.browser
-def test_contact_email_invalid_shows_error(
-    transactional_db, live_server, club, club_admin
-):
+def test_contact_email_invalid_shows_error(transactional_db, live_server, club, club_admin):
     """Invalid contact email shows 'Enter a valid email address.' on 400."""
     from playwright.sync_api import sync_playwright
 
     session_id = _session_id(club_admin)
     with sync_playwright() as pw:
-        browser, page, errors, console_messages = _open_club_settings(pw, live_server, session_id, club)
+        browser, page, errors, console_messages = _open_club_settings(
+            pw, live_server, session_id, club
+        )
         try:
             # First submission: invalid email -> 400 -> error should appear
             contact = _contact_card(page)
@@ -169,7 +172,7 @@ def test_contact_email_invalid_shows_error(
             error = _error_text(contact, "Enter a valid email address.")
             assert not error.is_visible()
             assert errors == []
-        except Exception as e:
+        except Exception:
             for msg in console_messages:
                 print(f"CONSOLE: {msg}")
             raise
@@ -177,27 +180,26 @@ def test_contact_email_invalid_shows_error(
             browser.close()
 
 
+@override_settings(
+    MAIL_ENABLED=True,
+    RESEND_API_KEY="resend_test_key",
+    CACHES=RATELIMIT_CACHE_SETTINGS,
+)
 @pytest.mark.browser
-def test_test_email_no_recipient_shows_error(
-    transactional_db, live_server, club, club_admin
-):
+def test_test_email_no_recipient_shows_error(transactional_db, live_server, club, club_admin):
     """Test email with no recipient shows 'Select a recipient.' on 400."""
+    from django.core.cache import caches
+
+    caches["default"].clear()
+
     from playwright.sync_api import sync_playwright
 
     session_id = _session_id(club_admin)
     with sync_playwright() as pw:
-        browser, page, errors, console_messages = _open_club_settings(pw, live_server, session_id, club)
+        browser, page, errors, console_messages = _open_club_settings(
+            pw, live_server, session_id, club
+        )
         try:
-            # Debug: check what's in the page
-            page_content = page.evaluate("""() => {
-                const cards = Array.from(document.querySelectorAll('.wm-card'));
-                return {
-                    cardsCount: cards.length,
-                    cards: cards.map(c => c.outerHTML.substring(0, 300))
-                };
-            }""")
-            print(f"Page content: {page_content}")
-
             test_card = _test_card(page)
             test_card.wait_for(state="visible")
             # Verify button is not disabled
@@ -205,12 +207,13 @@ def test_test_email_no_recipient_shows_error(
             btn.wait_for(state="visible")
             assert not btn.is_disabled()
 
-            # First submission: no recipient -> 400 -> error should appear
+            # First submission: no recipient (select empty option) -> 400 -> error should appear
+            test_card.locator("#id_recipient").select_option(value="")
             with page.expect_response(
-                lambda r: r.request.method == "POST" and "test_email" in r.url
+                lambda r: r.request.method == "POST" and "test-email" in r.url
             ) as resp_info:
                 page.evaluate("""() => {
-                    const form = document.querySelector('form[hx-post*="test_email"]');
+                    const form = document.querySelector('form[hx-post*="test-email"]');
                     if (form) form.submit();
                 }""")
             assert resp_info.value.status == 400
@@ -227,10 +230,10 @@ def test_test_email_no_recipient_shows_error(
             # Second submission: select recipient -> 200 -> error gone
             test_card.locator("#id_recipient").select_option(index=1)
             with page.expect_response(
-                lambda r: r.request.method == "POST" and "test_email" in r.url
+                lambda r: r.request.method == "POST" and "test-email" in r.url
             ) as resp_info2:
                 page.evaluate("""() => {
-                    const form = document.querySelector('form[hx-post*="test_email"]');
+                    const form = document.querySelector('form[hx-post*="test-email"]');
                     if (form) form.submit();
                 }""")
             assert resp_info2.value.status == 200
@@ -242,7 +245,7 @@ def test_test_email_no_recipient_shows_error(
             # Error gone
             assert not error.is_visible()
             assert errors == []
-        except Exception as e:
+        except Exception:
             for msg in console_messages:
                 print(f"CONSOLE: {msg}")
             raise
@@ -251,9 +254,7 @@ def test_test_email_no_recipient_shows_error(
 
 
 @pytest.mark.browser
-def test_club_settings_mobile_width(
-    transactional_db, live_server, club, club_admin
-):
+def test_club_settings_mobile_width(transactional_db, live_server, club, club_admin):
     """Error messages appear at mobile width (390px)."""
     from playwright.sync_api import sync_playwright
 
@@ -266,7 +267,11 @@ def test_club_settings_mobile_width(
         errors = []
 
         def on_console(message):
-            if message.type == "error" and not _init_script_noise(message) and not _is_expected_400_error(message):
+            if (
+                message.type == "error"
+                and not _init_script_noise(message)
+                and not _is_expected_400_error(message)
+            ):
                 errors.append(message.text)
 
         page.on("console", on_console)
