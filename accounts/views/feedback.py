@@ -44,6 +44,8 @@ def _club_for_path(path):
     limit=FEEDBACK_LIMIT,
     window=FEEDBACK_WINDOW,
     key_func=lambda req: str(req.user.id),
+    count_methods=("POST",),
+    html_429=True,
 )
 def feedback_new(request):
     page_url = _safe_page_url(request)

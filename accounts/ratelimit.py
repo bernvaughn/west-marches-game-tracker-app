@@ -6,6 +6,7 @@ from functools import wraps
 from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpRequest, HttpResponse
+from django.shortcuts import render
 
 
 def get_client_ip(request: HttpRequest) -> str:
@@ -82,11 +83,50 @@ def add_rate_limit_headers(
     response["Retry-After"] = str(retry_after)
 
 
+def _build_429_response(
+    request: HttpRequest,
+    limit: int,
+    remaining: int,
+    retry_after: int,
+    html_429: bool = False,
+) -> HttpResponse:
+    """Build a 429 response, optionally as a styled HTML page."""
+    if html_429:
+        # Format wait time for display
+        if retry_after < 60:
+            wait_text = f"{retry_after} second{'s' if retry_after != 1 else ''}"
+        elif retry_after < 3600:
+            minutes = (retry_after + 59) // 60
+            wait_text = f"{minutes} minute{'s' if minutes != 1 else ''}"
+        else:
+            hours = (retry_after + 3599) // 3600
+            wait_text = f"{hours} hour{'s' if hours != 1 else ''}"
+
+        response = render(
+            request,
+            "429.html",
+            {
+                "retry_after": retry_after,
+                "wait_text": wait_text,
+            },
+            status=429,
+        )
+    else:
+        response = HttpResponse(
+            "Rate limit exceeded. Please try again later.",
+            status=429,
+        )
+    add_rate_limit_headers(response, limit, remaining, retry_after)
+    return response
+
+
 def rate_limit(
     prefix: str,
     limit: int | Callable[[], int],
     window: int | Callable[[], int],
     key_func: Callable[..., str] | None = None,
+    count_methods: tuple[str, ...] | None = None,
+    html_429: bool = False,
 ):
     """
     Decorator to apply rate limiting to a view.
@@ -102,6 +142,11 @@ def rate_limit(
         key_func: Optional function to extract the rate limit key from the request.
                   Can accept the request and any view kwargs.
                   Defaults to client IP.
+        count_methods: Optional tuple of HTTP methods to count toward the limit.
+                       If None (default), all methods are counted (current behaviour).
+                       Example: ("POST",) counts only POST requests.
+        html_429: If True, return a styled HTML page extending base.html for 429 responses.
+                  If False (default), return a bare text response.
     """
     if key_func is None:
         key_func = get_client_ip
@@ -110,6 +155,10 @@ def rate_limit(
         @wraps(view_func)
         def wrapped(request: HttpRequest, *args, **kwargs) -> HttpResponse:
 
+            # Skip rate limit check for methods not in count_methods
+            if count_methods is not None and request.method not in count_methods:
+                return view_func(request, *args, **kwargs)
+
             limit_value = limit() if callable(limit) else limit
             window_value = window() if callable(window) else window
             identifier = key_func(request, *args, **kwargs)
@@ -117,12 +166,7 @@ def rate_limit(
             allowed, remaining, retry_after = check_rate_limit(cache_key, limit_value, window_value)
 
             if not allowed:
-                response = HttpResponse(
-                    "Rate limit exceeded. Please try again later.",
-                    status=429,
-                )
-                add_rate_limit_headers(response, limit_value, remaining, retry_after)
-                return response
+                return _build_429_response(request, limit_value, remaining, retry_after, html_429)
 
             response = view_func(request, *args, **kwargs)
             add_rate_limit_headers(response, limit_value, remaining, retry_after)
@@ -142,15 +186,29 @@ class RateLimitMixin:
         ratelimit_limit: int - max requests allowed
         ratelimit_window: int - time window in seconds
         ratelimit_key_func: Optional[Callable] - function to extract key from request
+
+    Optional attributes:
+        ratelimit_count_methods: Optional[tuple[str, ...]] - HTTP methods to count.
+            If None (default), all methods are counted.
+        ratelimit_html_429: bool - if True, return styled HTML page for 429.
     """
 
     ratelimit_prefix: str = ""
     ratelimit_limit: int = 5
     ratelimit_window: int = 60
     ratelimit_key_func: Callable[[HttpRequest], str] | None = None
+    ratelimit_count_methods: tuple[str, ...] | None = None
+    ratelimit_html_429: bool = False
 
     def dispatch(self, request, *args, **kwargs):
         if not self.ratelimit_prefix:
+            return super().dispatch(request, *args, **kwargs)
+
+        # Skip rate limit check for methods not in count_methods
+        if (
+            self.ratelimit_count_methods is not None
+            and request.method not in self.ratelimit_count_methods
+        ):
             return super().dispatch(request, *args, **kwargs)
 
         if self.ratelimit_key_func is None:
@@ -165,12 +223,13 @@ class RateLimitMixin:
         )
 
         if not allowed:
-            response = HttpResponse(
-                "Rate limit exceeded. Please try again later.",
-                status=429,
+            return _build_429_response(
+                request,
+                self.ratelimit_limit,
+                remaining,
+                retry_after,
+                self.ratelimit_html_429,
             )
-            add_rate_limit_headers(response, self.ratelimit_limit, remaining, retry_after)
-            return response
 
         response = super().dispatch(request, *args, **kwargs)
         add_rate_limit_headers(response, self.ratelimit_limit, remaining, retry_after)

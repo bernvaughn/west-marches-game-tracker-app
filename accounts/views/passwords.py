@@ -17,6 +17,8 @@ class ClearFlagPasswordChangeView(RateLimitMixin, PasswordChangeView):
     ratelimit_prefix = "password_change"
     ratelimit_limit = settings.RATELIMIT_PASSWORD_ATTEMPTS
     ratelimit_window = settings.RATELIMIT_PASSWORD_WINDOW
+    ratelimit_count_methods = ("POST",)
+    ratelimit_html_429 = True
 
     def form_valid(self, form):
         form.user.must_change_password = False
@@ -42,6 +44,8 @@ password_change = login_required(ClearFlagPasswordChangeView.as_view())
     limit=settings.RATELIMIT_PASSWORD_ATTEMPTS,
     window=settings.RATELIMIT_PASSWORD_WINDOW,
     key_func=lambda req, club_slug, membership_id: str(membership_id),
+    count_methods=("POST",),
+    html_429=True,
 )
 def reset_password(request, club_slug, membership_id):
     membership = club_get_object_or_404(request, Membership, pk=membership_id)
