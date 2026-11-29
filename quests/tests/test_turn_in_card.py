@@ -72,9 +72,12 @@ def test_no_character(login, other_player, club, quest):
 
     user = User.objects.create_user("nochar@example.com", password="x", display_name="N")
     Membership.objects.create(user=user, club=club)
-    card = _body(login(user), quest).split('id="turn-in"')[1]
+    body = _body(login(user), quest)
+    card = body.split('id="turn-in"')[1]
     assert "You have no character in this club." in card
     assert "Turn in as" not in card
+    # Detail page still has the h2 title even with no character
+    assert '<h2 id="turn-in-title" class="h4">Turn in</h2>' in card
 
 
 @pytest.mark.story("U55")
@@ -263,6 +266,21 @@ def test_dashboard_modal_no_submit_for_dead_character(login, player, quest, char
     # No submit button - only Cancel
     assert 'type="submit"' not in body
     assert "Cancel" in body
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U55")
+def test_detail_page_dead_character_still_has_heading(login, player, quest, character, item, give):
+    """Dead character on detail page still shows the Turn in heading."""
+    character.died_on = timezone.localdate()
+    character.save(update_fields=["died_on"])
+    c = login(player)
+    body = _body(c, quest)
+    card = body.split('id="turn-in"')[1]
+    # Heading still present on detail page
+    assert '<h2 id="turn-in-title" class="h4">Turn in</h2>' in card
+    # No form/button (blocked by buy_block_reason)
+    assert 'type="submit"' not in card
 
 
 @pytest.mark.django_db

@@ -1,4 +1,5 @@
 <section id="turn-in" class="wm-quest-turnin{% if in_modal %} wm-quest-turnin--modal{% else %} card{% endif %}"{% if not in_modal %} aria-labelledby="turn-in-title"{% endif %}>
+  {% if not in_modal %}<h2 id="turn-in-title" class="h4">Turn in</h2>{% endif %}
   {% load coins units life_tags %}
   {% if character %}
   {% with reason=character|buy_block_reason %}
@@ -6,7 +7,6 @@
   <p class="wm-quest-turnin-name"><strong>{{ character.name }}</strong></p>
   <p class="wm-sheet-note" role="status">{{ reason }}</p>
   {% else %}
-  {% if not in_modal %}<h2 id="turn-in-title" class="h4">Turn in</h2>{% endif %}
   <p class="wm-quest-turnin-name"><strong>{{ character.name }}</strong></p>
   <div class="wm-table-scroll">
     <table class="table table-sm wm-data-table">
@@ -56,6 +56,7 @@
   {% endif %}
   {% endwith %}
   {% else %}
+  {% if not in_modal %}<h2 id="turn-in-title" class="h4">Turn in</h2>{% endif %}
   {% url 'characters:create' club.slug as create_url %}
   {% include "components/empty_state.html" with text="You have no character in this club." icon="person" action_url=create_url action_label="Create a character" %}
   {% endif %}
