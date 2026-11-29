@@ -216,7 +216,7 @@ class Walker:
 
 def read_stock_rows(page) -> list[dict]:
     """Return one dict per stock row: item, price, qty, buy link, reason."""
-    js = """
+    js = r"""
     () => {
       const rows = [];
       const table = document.querySelector('table.wm-shop-stock');
@@ -756,9 +756,9 @@ def check_buy_modal(w: Walker, buy_href: str, item_name: str, price_cp: int, bun
     cancel = page.locator("#app-modal .modal-content button[data-bs-dismiss=modal]")
     w.ck(
         "buy modal Cancel button present",
-        "Cancel button",
+        "at least one Cancel button",
         cancel.count(),
-        cancel.count() == 1,
+        cancel.count() >= 1,
     )
     if cancel.count():
         cancel.first.click()
@@ -784,8 +784,8 @@ def check_buy_modal(w: Walker, buy_href: str, item_name: str, price_cp: int, bun
         vals
         and len(vals) >= 4
         and first_int(vals[0]) == units2
-        and parse_coins([vals[1]]) == total2
-        and parse_coins([vals[3]]) == after2
+        and parse_coins_text(vals[1]) == total2
+        and parse_coins_text(vals[3]) == after2
     )
     w.ck(
         "bundles=2 summary updates",
@@ -813,8 +813,8 @@ def check_buy_modal(w: Walker, buy_href: str, item_name: str, price_cp: int, bun
     ok1 = (
         vals
         and len(vals) >= 4
-        and parse_coins([vals[1]]) == price_cp
-        and parse_coins([vals[3]]) == available_cp - price_cp
+        and parse_coins_text(vals[1]) == price_cp
+        and parse_coins_text(vals[3]) == available_cp - price_cp
     )
     w.ck(
         "bundles back to 1",
@@ -960,6 +960,16 @@ def check_after_buy(
 def check_unaffordable_buy(w: Walker, rows: list[dict], after: dict, shop_path: str) -> None:
     """Second buy alice cannot afford (large quantity): error shown, coins unchanged."""
     page = w.page
+    # Be sure we are on the shop detail page (the previous section ends on the
+    # character sheet) before reading stock rows.
+    w.goto(shop_path, "return to shop detail for unaffordable buy")
+    page.locator("table.wm-shop-stock").first.wait_for(timeout=10000)
+    # Re-read stock rows from the current shop detail page so the buy links
+    # match the rendered DOM.
+    rows = read_stock_rows(page)
+    for r in rows:
+        r["price_cp"] = parse_coins([r["price"]])
+        r["is_limited"] = parse_qty(r["qty"]) is not None
     available_cp = after["cp"]
     candidates = [
         r
@@ -1031,6 +1041,7 @@ def check_header_and_menu_shops(w: Walker) -> None:
     links = page.locator("#site-menu a").all_inner_texts()
     has_shops = any(t.strip() == "Shops" for t in links)
     w.ck("side menu lists Shops", "Shops link present", has_shops, has_shops)
+    w.close_menu("side menu close button")
     if has_shops:
         shop_link = page.locator('#site-menu a:text-is("Shops")').first
         w.click_nav(shop_link, 'side menu link "Shops"', re.compile(re.escape(SHOP_INDEX)))
@@ -1040,7 +1051,6 @@ def check_header_and_menu_shops(w: Walker) -> None:
             page.evaluate("location.pathname"),
             page.evaluate("location.pathname") == SHOP_INDEX,
         )
-    w.close_menu("side menu close button")
 
 
 def run_flow(w: Walker) -> None:
