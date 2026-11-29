@@ -2,13 +2,12 @@
 
 from django.contrib import messages
 from django.contrib.auth import logout
-from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.db import transaction
 from django.shortcuts import render
 from django.views import View
 
 from accounts.permissions import club_member_required
+from mail.forms import ChangeEmailForm
 from mail.service import email_enabled, queue_email
 from mail.tokens import consume, issue, peek
 
@@ -25,26 +24,29 @@ def change_email(request, club_slug):
     current_email = user.email
 
     if request.method == "GET":
+        form = ChangeEmailForm()
         return render(
             request,
             "mail/change_email.html",
-            {"club": club, "current_email": current_email},
+            {"club": club, "current_email": current_email, "form": form},
         )
 
     # POST: process new email
-    new_email = request.POST.get("new_email", "").strip().lower()
+    form = ChangeEmailForm(request.POST)
+    if not form.is_valid():
+        return render(
+            request,
+            "mail/change_email.html",
+            {"club": club, "current_email": current_email, "form": form},
+            status=400,
+        )
+
+    new_email = form.cleaned_data["new_email"].strip().lower()
 
     # Validation
     error = None
-    if not new_email:
-        error = "Enter an email address."
-    elif new_email == current_email.lower():
+    if new_email == current_email.lower():
         error = "This is already your email address."
-    else:
-        try:
-            validate_email(new_email)
-        except ValidationError:
-            error = "Enter a valid email address."
 
     # Check if email is already used by another account (case-insensitive)
     if not error:
@@ -58,17 +60,19 @@ def change_email(request, club_slug):
                 request,
                 "If that email address is not already in use, a confirmation link has been sent.",
             )
+            form = ChangeEmailForm()  # Reset form for neutral answer
             return render(
                 request,
                 "mail/change_email.html",
-                {"club": club, "current_email": current_email},
+                {"club": club, "current_email": current_email, "form": form},
             )
 
     if error:
+        form.add_error("new_email", error)
         return render(
             request,
             "mail/change_email.html",
-            {"club": club, "current_email": current_email, "error": error},
+            {"club": club, "current_email": current_email, "form": form},
             status=400,
         )
 

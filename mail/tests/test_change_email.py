@@ -1,8 +1,10 @@
 """Tests for change email (E9)."""
 
+import re
 from datetime import timedelta
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from accounts.models import Club, Membership, User, WhitelistEntry
@@ -458,6 +460,196 @@ def test_change_email_nav_entry_registered(club_admin, login, club):
     body = r.content.decode()
     assert "My email address" in body
     assert reverse("mail:change_email", args=[club.slug]) in body
+
+
+# ===== Design system tests =====
+
+
+def test_change_email_get_design_system(player, login, club):
+    """GET shows design-system page: title, h1, back link, btn-primary, cancel, warning alert."""
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    r = c.get(url)
+    assert r.status_code == 200
+    body = r.content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+
+    # Title block
+    assert "Change email address - Test Club" in body
+    # Exactly one h1 from page_header
+    h1s = soup.find_all("h1")
+    assert len(h1s) == 1
+    assert h1s[0].get_text(strip=True) == "Change email address"
+    # h1 inside wm-page-header
+    assert h1s[0].find_parent(class_="wm-page-header") is not None
+
+    # Back link
+    back_link = soup.find(class_="wm-back-link")
+    assert back_link is not None
+    assert "Back to email settings" in back_link.get_text(strip=True)
+    assert back_link["href"] == reverse("mail:preferences", args=[club.slug])
+
+    # One btn-primary (Send confirmation link)
+    primary_btns = soup.find_all(class_="btn-primary")
+    visible_primary = [
+        b
+        for b in primary_btns
+        if b.get("style") != "display: none" and "d-none" not in b.get("class", [])
+    ]
+    assert len(visible_primary) == 1
+    assert "Send confirmation link" in visible_primary[0].get_text(strip=True)
+
+    # Cancel button (btn-outline-secondary)
+    cancel_btns = soup.find_all(class_="btn-outline-secondary")
+    cancel_link = None
+    for btn in cancel_btns:
+        if "Cancel" in btn.get_text(strip=True):
+            cancel_link = btn
+            break
+    assert cancel_link is not None
+    assert cancel_link["href"] == reverse("mail:preferences", args=[club.slug])
+
+    # Warning alert for sign-in email note
+    warning_alerts = soup.find_all(class_="wm-alert--warning")
+    assert len(warning_alerts) == 1
+    assert "changes the email you use to sign in" in warning_alerts[0].get_text()
+
+    # No Tailwind-style classes in the main content (excluding base.html framework classes)
+    # Extract main content area to avoid false positives from base.html
+    page_header = soup.find(class_="wm-page-header")
+    main_content = soup.find("main") or page_header.find_parent() if page_header else soup
+    main_html = str(main_content)
+
+    tailwind_patterns = [
+        r"\bpx-\d",
+        r"\bpy-\d",
+        r"\bbg-(blue|gray|amber|red|green)-\d",
+        r"\bborder-(gray|blue)-\d",
+        r"\btext-(gray|blue|white|amber|red|green)-\d",
+        r"\brounded-(md|lg)",
+        r"\bshadow-sm",
+        r"\bfocus:ring-\d",
+        r"\bfocus:border-",
+        r"\bhover:bg-",
+        r"\binline-flex",
+        r"\bitems-center",
+        r"\bjustify-center",
+        r"\bflex\b",
+        r"\bgap-\d",
+        r"\bspace-y-\d",
+        r"\bmax-w-",
+        r"\bcontainer\b",
+        r"\bmx-auto\b",
+    ]
+    for pattern in tailwind_patterns:
+        matches = re.findall(pattern, main_html)
+        assert not matches, f"Tailwind pattern {pattern} found in main content: {matches}"
+
+    # Current email shown in card
+    assert "player@test.com" in body
+    assert "<strong>player@test.com</strong>" in body.replace(" ", "")
+
+    # Confirmation note
+    assert "confirmation link will be sent" in body.lower()
+
+
+def test_change_email_post_invalid_email_shows_inline_error(player, login, club):
+    """POST with invalid email shows inline error in wm-field-error."""
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    r = c.post(url, {"new_email": "not-an-email"})
+    assert r.status_code == 400
+    body = r.content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+
+    # Error should be in wm-field-error
+    field_errors = soup.find_all(class_="wm-field-error")
+    assert len(field_errors) >= 1
+    error_text = " ".join(e.get_text(strip=True) for e in field_errors)
+    assert "valid email" in error_text.lower()
+
+    # Input should have aria-invalid or is-invalid
+    email_input = soup.find("input", {"name": "new_email"})
+    assert email_input is not None
+    assert email_input.get("aria-invalid") == "true" or "is-invalid" in email_input.get("class", [])
+
+
+def test_change_email_post_same_email_shows_inline_error(player, login, club):
+    """POST with same email shows inline error."""
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    r = c.post(url, {"new_email": "player@test.com"})
+    assert r.status_code == 400
+    body = r.content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+
+    field_errors = soup.find_all(class_="wm-field-error")
+    assert len(field_errors) >= 1
+    error_text = " ".join(e.get_text(strip=True) for e in field_errors)
+    assert "already your email" in error_text.lower()
+
+
+def test_change_email_post_success_message_shows_once(player, login, club, settings):
+    """POST success shows success message once."""
+    settings.MAIL_ENABLED = True
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    r = c.post(url, {"new_email": "new@test.com"})
+    assert r.status_code == 200
+    body = r.content.decode()
+
+    # Success message should appear exactly once
+    count = body.lower().count("confirmation link has been sent")
+    assert count == 1
+
+    # Token should exist
+    token = OneTimeToken.objects.filter(user=player.user, purpose="email_change").first()
+    assert token is not None
+
+
+def test_change_email_no_tailwind_classes_in_body(player, login, club):
+    """No Tailwind utility classes remain in the rendered page."""
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    r = c.get(url)
+    assert r.status_code == 200
+    body = r.content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+
+    # Check for common Tailwind patterns that should not be present in main content
+    page_header = soup.find(class_="wm-page-header")
+    main_content = soup.find("main") or page_header.find_parent() if page_header else soup
+    main_html = str(main_content)
+
+    forbidden = [
+        r"\bpx-\d",
+        r"\bpy-\d",
+        r"\bbg-(blue|gray|amber|red|green|slate|zinc|neutral|stone)-\d",
+        r"\bborder-(gray|blue|slate|zinc|neutral|stone)-\d",
+        r"\btext-(gray|blue|white|amber|red|green|slate|zinc|neutral|stone)-\d",
+        r"\brounded-(md|lg|sm|xl)",
+        r"\bshadow-(sm|md|lg|xl)",
+        r"\bfocus:ring-\d",
+        r"\bfocus:border-",
+        r"\bhover:bg-",
+        r"\binline-flex",
+        r"\bmax-w-",
+        r"\bcontainer\b",
+        r"\bmx-auto\b",
+        r"\bspace-y-\d",
+        r"\bgap-\d",
+        r"\bflex\b(?!-)",
+        r"\bgrid\b",
+    ]
+    for pattern in forbidden:
+        matches = re.findall(pattern, main_html)
+        # Allow 'flex' in 'flex-wrap' etc but not standalone utility
+        if pattern == r"\bflex\b(?!-)":
+            # Check for standalone flex utility class
+            standalone_flex = re.findall(r"(?:^|\s)flex(?:\s|$)", main_html)
+            assert not standalone_flex, "Standalone 'flex' utility class found"
+        else:
+            assert not matches, f"Forbidden Tailwind pattern {pattern} found: {matches}"
 
 
 # ===== Token TTL test =====
