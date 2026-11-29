@@ -93,6 +93,8 @@ def build_ics(club, now):
         "PRODID:-//West Marches//Session Calendar//EN",
         "CALSCALE:GREGORIAN",
         _line("X-WR-CALNAME", club.name),
+        "REFRESH-INTERVAL;VALUE=DURATION:P1D",
+        "X-PUBLISHED-TTL:P1D",
     ]
     for session in sessions:
         started = session.starts_at.strftime("%Y%m%dT%H%M%SZ")
