@@ -10,6 +10,8 @@ Covers:
 Run with: uv run pytest -m browser accounts/tests/test_inbox_give_browser.py
 """
 
+import time
+
 import pytest
 from django.core.management import call_command
 from django.test import Client
@@ -18,8 +20,18 @@ from accounts.models import User
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_GM_EMAIL = "gm@example.com"
-DEMO_PASSWORD = "demo-password"
 MODAL = "#app-modal .modal-content"
+MODAL_CLOSED = "document.getElementById('app-modal').classList.contains('show') === false"
+
+
+def _wait_for(page, expression, timeout=5.0):
+    # The app CSP has no unsafe-eval, so page.wait_for_function cannot run.
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if page.evaluate(expression):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"Timed out waiting for: {expression}")
 
 
 def _seed_demo():
@@ -177,5 +189,84 @@ def test_inbox_give_map_only_batch_grants(transactional_db, live_server, width):
             granted = page.locator(".wm-granted:visible").filter(has_text="Discovered")
             granted.first.wait_for(timeout=15000)
             assert granted.count() >= 1
+        finally:
+            browser.close()
+
+
+# (kind, aria label, optional pre-review action, expected error text after Review)
+GIVE_ERROR_CASES = [
+    ('[aria-label="Give coins"]', None, "Enter an amount."),
+    ('[aria-label="Give items"]', None, "Add at least one item."),
+    ('[aria-label="Give map credit"]', 'label[for="id_map_kind_1"]', "Choose a location."),
+]
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("label,pre_action,error", GIVE_ERROR_CASES)
+@pytest.mark.parametrize("width", [1280, 390])
+def test_inbox_give_escape_closes_after_review_error(
+    transactional_db, live_server, label, pre_action, error, width
+):
+    """Escape closes a Give modal after Review re-renders the form with an error.
+
+    The Review click is an htmx POST that swaps #app-modal .modal-content. The
+    focused Review button leaves the DOM, so focus falls to BODY and Escape no
+    longer closes the modal unless focus is moved back into the modal.
+    """
+    _seed_demo()
+    user = User.objects.get(email=DEMO_GM_EMAIL)
+    session_id = _session_id(user)
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
+            page.wait_for_load_state("networkidle")
+
+            page.locator(label).click()
+            page.wait_for_selector(MODAL, state="visible", timeout=5000)
+            if pre_action:
+                page.locator(pre_action).click()
+            page.locator('button:has-text("Review")').click()
+            page.wait_for_selector(f':has-text("{error}")', timeout=5000)
+
+            page.keyboard.press("Escape")
+            _wait_for(page, MODAL_CLOSED)
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [1280, 390])
+def test_inbox_give_escape_closes_after_confirm(transactional_db, live_server, width):
+    """Escape closes the Give coins modal after Review reaches the confirm step."""
+    _seed_demo()
+    user = User.objects.get(email=DEMO_GM_EMAIL)
+    session_id = _session_id(user)
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/accounts/messages/?status=all")
+            page.wait_for_load_state("networkidle")
+
+            page.locator('[aria-label="Give coins"]').click()
+            page.wait_for_selector(MODAL, state="visible", timeout=5000)
+            page.locator('input[name="coins_gp"]').fill("5")
+            page.locator('button:has-text("Review")').click()
+            page.wait_for_selector(':has-text("Aria Windrunner")', timeout=5000)
+
+            page.keyboard.press("Escape")
+            _wait_for(page, MODAL_CLOSED)
         finally:
             browser.close()
