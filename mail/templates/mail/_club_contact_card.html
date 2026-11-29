@@ -11,7 +11,7 @@
     {% include "components/alert.html" with level="success" title="Contact email cleared." text="The contact email has been cleared." %}
   {% endif %}
 {% endif %}
-<form method="post" action="{{ contact_url }}" class="wm-form" hx-post="{{ contact_url }}" hx-target="closest .wm-card" hx-swap="outerHTML">
+<form method="post" action="{{ contact_url }}" class="wm-form" hx-post="{{ contact_url }}" hx-target="closest .wm-card" hx-swap="outerHTML" data-swap-on-400>
   {% csrf_token %}
   <div class="mb-3">
     <label for="id_contact_email" class="form-label">Contact email</label>
