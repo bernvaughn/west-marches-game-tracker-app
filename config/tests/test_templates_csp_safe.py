@@ -215,10 +215,10 @@ _JS_ALLOW_LIST = frozenset(
 )
 
 #: Templates with known Alpine expressions that need eval but are being
-#: fixed by a sibling task (command palette). These are excluded from the
-#: Alpine eval check until that task lands. Do not add to this list without
-#: coordinating with the command palette task.
-_ALPINE_EVAL_SKIP_TEMPLATES = frozenset({"templates/components/command_palette.html"})
+#: fixed by a sibling task. These are excluded from the Alpine eval check
+#: until that task lands. Do not add to this list without coordinating with
+#: the owning task. Leave empty once every fix has landed.
+_ALPINE_EVAL_SKIP_TEMPLATES = frozenset()
 
 #: Inline style attributes are blocked by ``style-src 'self'`` (a nonce does
 #: not cover style attributes). These templates keep them deliberately: the
@@ -332,6 +332,26 @@ def test_scanner_flags_alpine_needs_eval():
     alpine_problems = [p for p in problems if "Alpine expression needs eval" in p]
     # Three bad expressions flagged; the safe ones and skipped ones are not.
     assert len(alpine_problems) == 3
+
+
+def test_scanner_flags_object_and_array_literal_in_class_binding():
+    """The scanner must flag object and array literals in Alpine class
+    bindings (x-bind:class / :class), since the CSP build cannot eval them.
+    A bare name like "paletteClass" is safe and must not be flagged."""
+    source = (
+        '<div x-bind:class="{ active: isActive }">bad1</div>\n'
+        '<div :class="[isActive ? "active" : ""]">bad2</div>\n'
+        '<div x-bind:class="paletteClass">ok</div>\n'
+        '<div x-show="open">ok2</div>\n'
+    )
+    problems = scan_source(source, "fake.html")
+    messages = "\n".join(problems)
+    alpine_problems = [p for p in problems if "Alpine expression needs eval" in p]
+    assert len(alpine_problems) == 2, f"expected 2 flagged, got:\n{messages}"
+    assert "x-bind:class" in alpine_problems[0]
+    assert ":class" in alpine_problems[1]
+    # A bare-name binding must not be flagged.
+    assert not any("paletteClass" in p for p in problems)
 
 
 def test_scanner_keeps_line_numbers_after_multiline_comment():
