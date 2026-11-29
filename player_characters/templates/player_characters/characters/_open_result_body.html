@@ -1,8 +1,10 @@
 {% comment %}_open_result_body: the stored result of opening a container.
    Used by the result modal and the full result page.
    Context: container, rows, error.
-   Slice C adds the .wm-chest stage and the aria-live region; the JS in
-   container_open.js drives the reveal (Replay included).
+   Slice C adds the .wm-chest stage and the aria-live region; container_open.js
+   drives the chest-shake reveal. Inside [data-fanfare] (this modal and the
+   full result page) the fanfare Replay button owns the Replay control and
+   re-runs both animations; container_open.js skips its own button there.
    S1 adds data-fanfare container with container icon for S2 animation.
 {% endcomment %}
 <div data-wm-open-result>

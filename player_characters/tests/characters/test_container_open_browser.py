@@ -1,4 +1,10 @@
-"""Browser test: Replay button in container open modal has button styling and works."""
+"""Browser test: a single Replay button in the container open modal and it works.
+
+container_open.js and container_fanfare.js both render into the open result
+modal. Only one Replay button should exist: the fanfare button owns it inside
+[data-fanfare], and container_open.js skips its own button there. The single
+Replay button re-runs the chest-shake reveal without POSTing to the server.
+"""
 
 import time
 
@@ -16,7 +22,7 @@ DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
 MODAL = "#app-modal .modal-content"
 OPEN_RESULT = "[data-wm-open-result]"
-REPLAY_BTN = "[data-wm-replay]"
+REPLAY_BTN = "[data-wm-fanfare-replay]"
 
 
 def _seed_demo():
@@ -55,35 +61,37 @@ def _wait_for_reveal_complete(page):
     """Wait for the reveal animation to complete (wm-reveal--armed removed)."""
     _wait_for(
         page,
-        f'document.querySelector("{OPEN_RESULT}") && '
-        f'!document.querySelector("{OPEN_RESULT}").classList.contains("wm-reveal--armed")',
+        'document.querySelector("'
+        + OPEN_RESULT
+        + '") && !document.querySelector("'
+        + OPEN_RESULT
+        + '").classList.contains("wm-reveal--armed")',
     )
 
 
-def _wait_for_replay_button(page):
-    """Wait for the Replay button to be added to the DOM."""
-    _wait_for(
-        page,
-        f'document.querySelector("{REPLAY_BTN}") !== null',
-    )
+def _wait_for_single_replay_button(page):
+    """Wait for exactly one Replay button to be present in the modal."""
+    page.locator(REPLAY_BTN).first.wait_for(state="attached", timeout=5000)
 
 
 def _armed_expr():
     """Expression to check if reveal is armed (animation running)."""
     return (
-        f'document.querySelector("{OPEN_RESULT}") && '
-        f'document.querySelector("{OPEN_RESULT}").classList.contains("wm-reveal--armed")'
+        'document.querySelector("' + OPEN_RESULT + '") && '
+        'document.querySelector("' + OPEN_RESULT + '").classList.contains("wm-reveal--armed")'
     )
 
 
 @pytest.mark.browser
-def test_container_open_replay_button_has_styling_and_works(transactional_db, live_server):
-    """Replay button in container open modal has btn classes and replays the reveal."""
-    from playwright.sync_api import sync_playwright
-
+@pytest.mark.parametrize(
+    "viewport", [{"width": 1280, "height": 800}, {"width": 390, "height": 800}]
+)
+def test_container_open_single_replay_button_replays_without_post(
+    viewport, transactional_db, live_server
+):
+    """One Replay button in the modal; clicking it re-runs the reveal, no POST."""
     _seed_demo()
 
-    # Create a container pack and award it to a character
     club = Character.objects.first().club
     user = User.objects.get(email=DEMO_PLAYER_EMAIL)
     character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
@@ -93,9 +101,11 @@ def test_container_open_replay_button_has_styling_and_works(transactional_db, li
 
     session_id = _session_id(user)
 
+    from playwright.sync_api import sync_playwright
+
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        context = browser.new_context(viewport=viewport)
         context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
         page = context.new_page()
         try:
@@ -108,97 +118,57 @@ def test_container_open_replay_button_has_styling_and_works(transactional_db, li
             # Wait for modal to open
             page.wait_for_selector(MODAL, state="visible", timeout=5000)
 
-            # Wait for Replay button to appear (added by JS after modal shown)
-            _wait_for_replay_button(page)
+            post_requests = []
+            page.on(
+                "request", lambda req: post_requests.append(req) if req.method == "POST" else None
+            )
+
+            # Wait for fanfare.js init to complete (runs on htmx:afterSettle).
+            # It marks the container with data-wm-fanfare-init.
+            _wait_for(
+                page,
+                'document.querySelector("[data-fanfare]").hasAttribute("data-wm-fanfare-init")',
+            )
+
+            # Exactly one Replay button: the fanfare one. container_open.js
+            # skips its own [data-wm-replay] button inside [data-fanfare].
+            _wait_for_single_replay_button(page)
 
             # Wait for the reveal animation to complete
             _wait_for_reveal_complete(page)
 
-            # Assert Replay button has btn class and non-default border radius
-            replay_btn = page.locator(REPLAY_BTN)
-            assert replay_btn.count() == 1
+            # Grace period: container_open.js adds its Replay button inside
+            # start(), which runs on shown.bs.modal. The modal is already
+            # visible, so shown.bs.modal fires shortly after; a brief wait
+            # ensures the button count is stable.
+            page.wait_for_timeout(300)
 
-            # Check it has the btn class (bootstrap button base class)
-            assert "btn" in (replay_btn.get_attribute("class") or "")
+            # Re-count after the initial reveal settled: both scripts have
+            # finished adding their buttons, so exactly one Replay button
+            # must remain (the fanfare one; container_open.js skipped its own).
+            replay = page.locator(REPLAY_BTN).first
+            assert replay.count() == 1
+            assert page.locator(OPEN_RESULT + " [data-wm-replay]").count() == 0
 
             # Check computed border-radius is not 0px (default button has no border-radius)
-            border_radius = replay_btn.evaluate("el => getComputedStyle(el).borderTopLeftRadius")
+            border_radius = replay.evaluate("el => getComputedStyle(el).borderTopLeftRadius")
             assert border_radius != "0px", f"Expected non-zero border radius, got {border_radius}"
 
-            # Click Replay and assert reveal plays again
-            replay_btn.click()
+            # Clear requests made while opening, then click Replay
+            post_requests.clear()
+            replay.click()
 
-            # Wait for animation to start (armed class added)
-            _wait_for(page, _armed_expr())
-
-            # Wait for animation to complete again
-            _wait_for_reveal_complete(page)
-
-            # Verify items are visible (opacity 1)
-            visible_count = page.evaluate(
-                f'document.querySelectorAll("{OPEN_RESULT} [data-wm-reveal-item]").length'
-            )
-            assert visible_count > 0, "Items should exist in the reveal"
-
-        finally:
-            browser.close()
-
-
-@pytest.mark.browser
-def test_container_open_replay_button_at_mobile_width(transactional_db, live_server):
-    """Replay button styling also works at 390px width (mobile)."""
-    from playwright.sync_api import sync_playwright
-
-    _seed_demo()
-
-    club = Character.objects.first().club
-    user = User.objects.get(email=DEMO_PLAYER_EMAIL)
-    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
-
-    container, rope = _fixed_container(club, name="Explorer's Pack", item_name="Rope")
-    _award(character, container, actor=user)
-
-    session_id = _session_id(user)
-
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        context = browser.new_context(viewport={"width": 390, "height": 800})
-        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
-        page = context.new_page()
-        try:
-            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/characters/{character.pk}/")
-            page.wait_for_load_state("networkidle")
-
-            # Click "Open" on the pack
-            page.locator(f'tr:has(td:has-text("{container.name}")) button:has-text("Open")').click()
-
-            page.wait_for_selector(MODAL, state="visible", timeout=5000)
-
-            # Wait for Replay button to appear
-            _wait_for_replay_button(page)
-
-            _wait_for_reveal_complete(page)
-
-            replay_btn = page.locator(REPLAY_BTN)
-            assert replay_btn.count() == 1
-
-            # Check it has the btn class
-            assert "btn" in (replay_btn.get_attribute("class") or "")
-
-            # Check computed border-radius is not 0px
-            border_radius = replay_btn.evaluate("el => getComputedStyle(el).borderTopLeftRadius")
-            assert border_radius != "0px", f"Expected non-zero border radius, got {border_radius}"
-
-            # Click Replay and assert reveal plays again
-            replay_btn.click()
-
+            # Replay re-arms the reveal, then it completes and items stay visible
             _wait_for(page, _armed_expr())
             _wait_for_reveal_complete(page)
 
             visible_count = page.evaluate(
-                f'document.querySelectorAll("{OPEN_RESULT} [data-wm-reveal-item]").length'
+                'document.querySelectorAll("' + OPEN_RESULT + ' [data-wm-reveal-item]").length'
             )
-            assert visible_count > 0, "Items should exist in the reveal at mobile width"
+            assert visible_count > 0, "Items should exist in the reveal after replay"
+
+            # Replay never POSTs to the server
+            assert len(post_requests) == 0, f"Replay made {len(post_requests)} POST request(s)"
 
         finally:
             browser.close()

@@ -115,3 +115,18 @@ def test_base_html_loads_both_includes():
     raw = path.read_text()
     assert "css/areas/containers.css" in raw
     assert "js/container_open.js" in raw
+
+
+def test_container_open_skips_replay_button_inside_fanfare():
+    """Inside [data-fanfare] container_open.js yields the Replay button to fanfare."""
+    js = (STATIC_DIR / "js" / "container_open.js").read_text()
+    assert "FANFARE_ATTR" in js
+    assert "container.querySelector(" in js
+
+
+def test_fanfare_replay_replays_container_open_reveal():
+    """The fanfare Replay button asks container_open.js to re-run its reveal."""
+    js = (STATIC_DIR / "js" / "container_fanfare.js").read_text()
+    assert "wm:replay" in js
+    assert "data-wm-open-result" in js
+    assert "dispatchEvent" in js
