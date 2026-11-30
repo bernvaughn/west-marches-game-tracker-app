@@ -1,0 +1,18 @@
+{% comment %}
+form_error_summary: a summary box listing every form error with links to fields/rows.
+Context: error_summary (list of (message, anchor) tuples).
+Renders nothing when empty.
+{% endcomment %}
+{% if error_summary %}
+<div class="alert alert-danger wm-alert wm-alert--danger" role="alert" tabindex="-1" data-error-summary>
+  {% include "components/icon.html" with name="x-octagon-fill" %}
+  <div>
+    <span class="wm-alert-title">Fix {{ error_summary|length }} problem{{ error_summary|length|pluralize:",s" }} to save this quest.</span>
+    <ul class="mb-0">
+      {% for message, anchor in error_summary %}
+        <li><a href="{{ anchor }}">{{ message }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}

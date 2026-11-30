@@ -7,15 +7,36 @@
 {% endblock %}
 {% block title %}{% if quest %}Edit {{ quest.name }}{% else %}New quest{% endif %}{% endblock %}
 {% block body %}
-{{ form }}
-<h3>Requirements</h3>
+{% include "components/form_error_summary.html" with error_summary=error_summary %}
+{{ form.non_field_errors }}
+{% for field in form %}
+  {{ field }}
+  {% if field.errors %}
+    <div class="invalid-feedback d-block wm-field-error" role="alert">
+      {% for e in field.errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
+{% endfor %}
+<h3 id="req-section">Requirements</h3>
 {{ reqs.management_form }}
-{{ reqs.non_form_errors }}
-{% for f in reqs %}<fieldset class="wm-quest-row">{{ f.non_field_errors }}{{ f }}</fieldset>{% endfor %}
-<h3>Rewards</h3>
+{% if reqs.non_form_errors %}
+  <div class="wm-field-error" role="alert">
+    {% for e in reqs.non_form_errors %}<div>{{ e }}</div>{% endfor %}
+  </div>
+{% endif %}
+{% for f in reqs %}
+  {% include "quests/manage/_rows.html" with f=f section_prefix="req" index=forloop.counter0 item_col="col-md-6" quantity_col="col-md-3" value_col="col-md-3" %}
+{% endfor %}
+<h3 id="rew-section">Rewards</h3>
 {{ rews.management_form }}
-{{ rews.non_form_errors }}
-{% for f in rews %}<fieldset class="wm-quest-row">{{ f.non_field_errors }}{{ f }}</fieldset>{% endfor %}
+{% if rews.non_form_errors %}
+  <div class="wm-field-error" role="alert">
+    {% for e in rews.non_form_errors %}<div>{{ e }}</div>{% endfor %}
+  </div>
+{% endif %}
+{% for f in rews %}
+  {% include "quests/manage/_rows.html" with f=f section_prefix="rew" index=forloop.counter0 item_col="col-md-5" quantity_col="col-md-2" coins_col="col-md-2" value_col="col-md-3" %}
+{% endfor %}
 {% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

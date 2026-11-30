@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404
-from quests.forms import QuestForm, RequirementFormSet, RewardFormSet
+from quests.forms import QuestForm, RequirementFormSet, RewardFormSet, error_summary
 from quests.models import Quest
 
 
@@ -103,6 +103,7 @@ def _form_view(request, quest):
             "rews": rews,
             "quest": quest,
             "reward_total_cp": reward_total_cp,
+            "error_summary": error_summary(form, reqs, rews),
         },
     )
 
