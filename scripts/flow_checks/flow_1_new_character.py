@@ -1230,11 +1230,7 @@ def check_sheet_note(w: Walker) -> None:
             False,
         )
         return
-    try:
-        save_btn.click()
-    except Exception:
-        # HTMX may redirect (detach the button) as the save completes.
-        pass
+    save_btn.click()
     # HTMX redirects to the sheet after saving; wait for the sheet URL.
     on_sheet = wait_until(
         lambda: SHEET_PATH_RE.search(page.evaluate("location.pathname")) is not None,
@@ -1298,7 +1294,13 @@ def check_sheet_note(w: Walker) -> None:
             )
             # Cancel to close without clearing the note.
             page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").first.click()
-            wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
+            wait_until(
+                lambda: (
+                    page.locator("#app-modal.show").count() == 0
+                    and page.locator(".modal-backdrop").count() == 0
+                ),
+                5,
+            )
         else:
             w.ck("sheet: note modal reopens", "opens", "failed", False)
     else:
@@ -1317,10 +1319,7 @@ def check_sheet_note(w: Walker) -> None:
         textarea.first.fill("")
         save_btn = page.locator("#app-modal .modal-content button[type='submit']").first
         if save_btn.count():
-            try:
-                save_btn.click()
-            except Exception:
-                pass
+            save_btn.click()
             wait_until(
                 lambda: SHEET_PATH_RE.search(page.evaluate("location.pathname")) is not None,
                 10,
