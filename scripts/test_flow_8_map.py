@@ -168,27 +168,12 @@ def test_find_dead_controls_classifies_rows():
     assert "Name" not in dead_texts
 
 
-def test_give_map_selectors_and_labels():
-    """Constants used by the GM give-map flow are defined."""
-    GM_INBOX = "/c/demo/accounts/messages/?status=all&kind=message"
-    GIVE_MAP_LABEL = "Give map credit"
-    MAP_KIND_EXPLORED_LABEL_FOR = "map_kind_2"
-    LOCATION_SELECT_NAME = "location"
-    REVIEW_BUTTON_VALUE = "review"
-    CONFIRMED_BUTTON_NAME = "confirmed"
-    ESCAPE_KEY = "Escape"
-
-    assert GM_INBOX == "/c/demo/accounts/messages/?status=all&kind=message"
-    assert GIVE_MAP_LABEL == "Give map credit"
-    assert MAP_KIND_EXPLORED_LABEL_FOR.endswith("map_kind_2")
-    assert LOCATION_SELECT_NAME == "location"
-    assert REVIEW_BUTTON_VALUE == "review"
-    assert CONFIRMED_BUTTON_NAME == "confirmed"
-    assert ESCAPE_KEY == "Escape"
-
-
 def test_dead_control_classifier_logic():
-    """find_dead_controls classifies rows correctly based on type and attributes."""
+    """find_dead_controls classifies rows correctly based on type and attributes.
+
+    Note: The JS collector only sends disabled button/input/select/textarea elements,
+    so the classifier only needs to check for missing title/aria on those rows.
+    """
     # Link with href='#' is dead
     rows = [{"type": "link", "text": "X", "href": "#"}]
     assert len(find_dead_controls(rows)) == 1

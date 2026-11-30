@@ -100,6 +100,7 @@ def find_dead_controls(rows: list[dict]) -> list[dict]:
 
     A row is dead if it is a link with href='#', empty href, or javascript: href,
     or a disabled control without title/aria-label/aria-describedby.
+    (The JS collector only sends disabled button/input/select/textarea elements.)
     """
     dead: list[dict] = []
     for row in rows:
@@ -799,6 +800,8 @@ class Walker:
             and location_select.locator("option").count() > 1,
             timeout=15,
         )
+        # The full option label is "The Marches – (0, -2) – Wolf Den"
+        # Select by matching the option containing Wolf Den
         location_select.select_option(label=location_label)
         wait_until(
             lambda: location_select.input_value() != "",
@@ -850,7 +853,8 @@ class Walker:
 
         # --- Second attempt: Full flow with Explored + Wolf Den ---
         if self._open_give_map(note):
-            summary_items, granted = self._fill_map_credit("Wolf Den")
+            # Full option label: "The Marches – (0, -2) – Wolf Den"
+            summary_items, granted = self._fill_map_credit("The Marches – (0, -2) – Wolf Den")
             self._modal_footer_click("button[value=review]")
             # Check summary names character and location
             summary_ok = wait_until(
@@ -930,6 +934,12 @@ class Walker:
                         a.offsetParent !== null &&
                         getComputedStyle(a).visibility !== 'hidden';
                     if (!visible) return;
+                    // Skip Bootstrap dropdown toggles and other interactive triggers
+                    const isDropdownToggle =
+                        a.hasAttribute('data-bs-toggle') ||
+                        a.getAttribute('role') === 'button' ||
+                        a.getAttribute('aria-expanded') !== null;
+                    if (isDropdownToggle) return;
                     if (href === '#' || href === '' || (href && href.startsWith('javascript:'))) {
                         results.push({
                             type: 'link',
