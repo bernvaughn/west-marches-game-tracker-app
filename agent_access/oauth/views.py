@@ -1,10 +1,12 @@
 import json
 from functools import wraps
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
+from oauth2_provider.exceptions import OAuthToolkitError
 from oauth2_provider.models import get_application_model
 from oauth2_provider.views import AuthorizationView, DynamicClientRegistrationView, TokenView
 from oauth2_provider.www_authenticate import build_bearer_challenge
@@ -130,6 +132,57 @@ class PublicClientRegistrationView(DynamicClientRegistrationView):
         return super().post(request, *args, **kwargs)
 
 
+def _get_form_action_origin(request) -> str | None:
+    """
+    Get the origin of the validated redirect URI for the consent page CSP.
+
+    Uses DOT's validate_authorization_request which validates the redirect_uri
+    against the application's registered URIs. Returns the origin
+    (scheme://host[:port]) if valid, None otherwise.
+    """
+    try:
+        _, credentials = request.oauth2_data if hasattr(request, "oauth2_data") else (None, None)
+        if credentials is None:
+            # The GET request hasn't been validated yet, or we're in a POST re-render
+            # where oauth2_data isn't set. validate_authorization_request reads from
+            # request.GET which is preserved in the form's action="".
+            from oauth2_provider.views import AuthorizationView
+
+            view = AuthorizationView()
+            view.request = request
+            _, credentials = view.validate_authorization_request(request)
+    except OAuthToolkitError:
+        # During POST re-render, validate_authorization_request may fail because
+        # the request method is POST. Fall back to using the redirect_uri from
+        # request.GET directly (it was already validated during the initial GET).
+        redirect_uri = request.GET.get("redirect_uri")
+        if not redirect_uri:
+            return None
+        # Validate the redirect_uri using our own validation
+        from .forms import validate_redirect_uris
+
+        errors = validate_redirect_uris([redirect_uri])
+        if errors:
+            return None
+        credentials = {"redirect_uri": redirect_uri}
+
+    redirect_uri = credentials.get("redirect_uri") if credentials else None
+    if not redirect_uri:
+        return None
+
+    parsed = urlsplit(redirect_uri)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return None
+
+    # Build origin: scheme://host[:port]
+    # IPv6 addresses need brackets in the host
+    host = parsed.hostname
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    port = f":{parsed.port}" if parsed.port else ""
+    return f"{parsed.scheme}://{host}{port}"
+
+
 class ConsentView(AuthorizationView):
     template_name = "agent_access/oauth/authorize.html"
     form_class = ConsentForm
@@ -145,6 +198,20 @@ class ConsentView(AuthorizationView):
             request.GET = request.GET.copy()
             del request.GET["approval_prompt"]
         return super().get(request, *args, **kwargs)
+
+    def render_to_response(self, context, **response_kwargs):
+        """
+        Add the redirect URI origin to form-action CSP for this response only.
+        Applies to both GET and POST re-render (form_invalid) when status is 200.
+        """
+        response = super().render_to_response(context, **response_kwargs)
+        # Only add the origin for successful consent form renders (200).
+        # Error pages (400, etc.) should not get the extra origin.
+        if response.status_code == 200:
+            origin = _get_form_action_origin(self.request)
+            if origin:
+                response._csp_update = {"form-action": origin}
+        return response
 
     def form_valid(self, form):
         if not form.cleaned_data.get("allow"):
