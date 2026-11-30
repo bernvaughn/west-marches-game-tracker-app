@@ -455,6 +455,18 @@ class Walker:
             )
             characters.append({"id": self.character_id, "name": name})
 
+        # Fallback: try character IDs 1-3 to find archived characters excluded
+        # from the Switch dropdown (Pip is archived in demo data)
+        for cid in ("1", "2", "3"):
+            if cid not in [c["id"] for c in characters]:
+                self.goto(f"/c/demo/characters/{cid}/", f"sheet for character {cid}")
+                path = self.page.evaluate("location.pathname")
+                m = SHEET_PATH_RE.search(path)
+                if m:
+                    name_el = self.page.locator(".wm-sheet-header h1").first
+                    name = name_el.inner_text().strip() if name_el.count() else f"character-{cid}"
+                    characters.append({"id": cid, "name": name})
+
         return characters
 
 
