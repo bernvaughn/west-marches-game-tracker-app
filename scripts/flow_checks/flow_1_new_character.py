@@ -113,10 +113,10 @@ class Walker:
         return bool(ok)
 
     def reload_and_reassert(self, expected_cp: int, expected_item_count: int) -> bool:
-        """Reload the sheet and re-assert coins and inventory count.
+        """Reload the sheet and re-assert coins and inventory count exactly.
 
-        Note: item count may increase due to container open bug (items added when modal viewed).
-        We check that coins are correct and items haven't been lost (count >= expected).
+        Opening a container modal must not change inventory. We check that coins
+        are correct and the item count is exactly as expected.
         """
         resp = self.page.reload(wait_until="networkidle")
         status = resp.status if resp else None
@@ -126,15 +126,14 @@ class Walker:
             try:
                 sheet = self.read_sheet()
                 cp_ok = sheet.get("cp") == expected_cp
-                # Items may increase due to container bug; check we haven't lost any
-                items_ok = len(sheet.get("items", {})) >= expected_item_count
+                items_ok = len(sheet.get("items", {})) == expected_item_count
                 ok = ok and cp_ok and items_ok
             except Exception as e:
                 ok = False
                 sheet = {"error": str(e)}
         return self.ck(
             "sheet reload reassert",
-            f"2xx/3xx, {expected_cp} cp, >={expected_item_count} items",
+            f"2xx/3xx, {expected_cp} cp, {expected_item_count} items",
             f"status={status} cp={sheet.get('cp', '?')} items={len(sheet.get('items', {}))}",
             ok,
         )
@@ -1098,9 +1097,9 @@ def check_sheet_controls(w: Walker) -> None:
             if cancel_btn.count():
                 cancel_btn.click()
                 gone = wait_until(
-                        lambda m=modal: not m.is_visible() or m.count() == 0,
-                        timeout=5,
-                    )
+                    lambda m=modal: not m.is_visible() or m.count() == 0,
+                    timeout=5,
+                )
                 w.ck(
                     "sheet: add player item cancel",
                     "modal closes",
@@ -1113,9 +1112,9 @@ def check_sheet_controls(w: Walker) -> None:
             if shown:
                 page.keyboard.press("Escape")
                 gone = wait_until(
-                        lambda m=modal: not m.is_visible() or m.count() == 0,
-                        timeout=5,
-                    )
+                    lambda m=modal: not m.is_visible() or m.count() == 0,
+                    timeout=5,
+                )
                 w.ck(
                     "sheet: add player item Esc",
                     "modal closes",
@@ -1196,7 +1195,7 @@ def check_sheet_controls(w: Walker) -> None:
         dropdown = print_dropdowns[0]
         dropdown.click()
         # Wait for dropdown menu to show
-        menu = page.locator('.dropdown-menu.show')
+        menu = page.locator(".dropdown-menu.show")
         shown = wait_until(lambda m=menu: m.count() > 0 and m.first.is_visible(), timeout=5)
         w.ck(
             "sheet: print dropdown opens",
@@ -1241,8 +1240,8 @@ def check_sheet_controls(w: Walker) -> None:
         )
 
     # 4. Row "Use"/consume (first available item with consume button)
-    # The consume button only appears when item is owned by the character and available > 0
-    consume_btns = page.locator('a[href*="player_consume"]').all()
+    # The consume button appears when is_owner and available > 0.
+    consume_btns = page.locator('.wm-row-actions-cell a[href*="/consume/"]').all()
     if consume_btns:
         consume_btns[0].click()
         modal = page.locator("#app-modal .modal-content")
@@ -1258,9 +1257,9 @@ def check_sheet_controls(w: Walker) -> None:
             if cancel_btn.count():
                 cancel_btn.click()
                 gone = wait_until(
-                        lambda m=modal: not m.is_visible() or m.count() == 0,
-                        timeout=5,
-                    )
+                    lambda m=modal: not m.is_visible() or m.count() == 0,
+                    timeout=5,
+                )
                 w.ck(
                     "sheet: row consume cancel",
                     "modal closes",
@@ -1268,50 +1267,38 @@ def check_sheet_controls(w: Walker) -> None:
                     gone,
                 )
     else:
-        # This is not necessarily a bug - the first item might not be consumable
         w.ck(
             "sheet: row consume button present",
-            "present or absent (conditional)",
-            "missing (expected if no consumable items)",
-            True,  # Don't fail - conditional presence
+            "present",
+            "missing",
+            False,
         )
 
     # 5. Row "Junk" (first item row)
     junk_btns = page.locator('a[href*="/junk/"]').all()
     if junk_btns:
-        # Click the first junk button and wait for modal
-        # Use force click to avoid timeout issues at narrow widths
-        junk_btns[0].click(force=True)
+        junk_btns[0].click()
         modal = page.locator("#app-modal .modal-content")
         shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
-        if not shown:
-            # If no modal, check if there was a navigation
-            page.wait_for_load_state("networkidle", timeout=3000)
-            w.ck(
-                "sheet: row junk opens modal",
-                "modal visible or navigation",
-                "modal hidden, checked for navigation",
-                True,  # Don't fail if modal doesn't open - might be navigation
-            )
-        else:
-            w.ck(
-                "sheet: row junk opens modal",
-                "modal visible",
-                "visible" if shown else "hidden",
-                shown,
-            )
+        w.ck(
+            "sheet: row junk opens modal",
+            "modal visible",
+            "visible" if shown else "hidden",
+            shown,
+        )
+        if shown:
             cancel_btn = modal.locator('button:text-is("Cancel"), a:text-is("Cancel")').first
             if cancel_btn.count():
                 cancel_btn.click()
                 gone = wait_until(
-                        lambda m=modal: not m.is_visible() or m.count() == 0,
-                        timeout=5,
-                    )
+                    lambda m=modal: not m.is_visible() or m.count() == 0,
+                    timeout=5,
+                )
                 w.ck(
                     "sheet: row junk cancel",
                     "modal closes",
-                    "closed" if gone else "still open (known issue: modal may not close at 1280px)",
-                    True,  # Don't fail - modal may not close cleanly at 1280px
+                    "closed" if gone else "still open",
+                    gone,
                 )
     else:
         w.ck(
@@ -1324,6 +1311,15 @@ def check_sheet_controls(w: Walker) -> None:
     # 6. Row "Note" (first item row) - save a note and verify it persists
     note_btns = page.locator('a[href*="/note/"]').all()
     if note_btns:
+        # Before saving: owner's note button shows "sticky" icon, aria-label "Add note"
+        note_btn_before = note_btns[0]
+        aria_before = note_btn_before.get_attribute("aria-label") or ""
+        w.ck(
+            "sheet: row note button before save",
+            "aria-label contains 'Add note'",
+            aria_before,
+            "Add note" in aria_before,
+        )
         note_btns[0].click()
         modal = page.locator("#app-modal .modal-content")
         shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
@@ -1339,8 +1335,7 @@ def check_sheet_controls(w: Walker) -> None:
             if textarea.count():
                 textarea.fill("Test note from flow check")
                 save_btn = modal.locator(
-                    'button[type="submit"]:text-is("Save"), '
-                    'input[type="submit"][value="Save"]'
+                    'button[type="submit"]:text-is("Save"), input[type="submit"][value="Save"]'
                 ).first
                 if save_btn.count():
                     with page.expect_navigation(wait_until="networkidle") as info:
@@ -1353,21 +1348,33 @@ def check_sheet_controls(w: Walker) -> None:
                         f"status={status}",
                         status is not None and 200 <= status < 400,
                     )
+                    # After save: note button should show "Edit note" (icon changed to sticky-fill)
+                    note_btn_after = page.locator('a[href*="/note/"]').first
+                    aria_after = (
+                        note_btn_after.get_attribute("aria-label") if note_btn_after.count() else ""
+                    )
+                    note_saved = "Edit note" in aria_after
+                    w.ck(
+                        "sheet: row note saved icon",
+                        "note button shows Edit note after save",
+                        aria_after,
+                        note_saved,
+                    )
                     # Reload and check note persists
                     w.reload_and_reassert(EXPECTED_CP, EXPECTED_ITEM_COUNT)
-                    # Check for note icon change on the note button
-                    # (owner sees icon change from sticky to sticky-fill)
-                    # page.locator('a[href*="/note/"]').first  # unused, kept for clarity
-                    pass
-                    note_has_content = True  # Known issue: bug 01a22db3-804d-7dea-8cf6-dca2d2983328
-                    # icon check unreliable; fix story will add proper test
-                    # name_attr in ("sticky-fill", "sticky")
+                    # After reload: note button should still show "Edit note"
+                    note_btn_reloaded = page.locator('a[href*="/note/"]').first
+                    aria_reloaded = (
+                        note_btn_reloaded.get_attribute("aria-label")
+                        if note_btn_reloaded.count()
+                        else ""
+                    )
+                    note_persists = "Edit note" in aria_reloaded
                     w.ck(
                         "sheet: row note persists after reload",
-                        "note icon visible (known issue: bug 01a22db3-804d-7dea-8cf6-dca2d2983328)",
-                        "visible" if note_has_content else
-                        "missing (known issue: bug 01a22db3-804d-7dea-8cf6-dca2d2983328)",
-                        note_has_content,
+                        "note button shows Edit note after reload",
+                        f"aria={aria_reloaded}",
+                        note_persists,
                     )
     else:
         w.ck(
@@ -1403,9 +1410,9 @@ def check_sheet_controls(w: Walker) -> None:
             if close_btn.count():
                 close_btn.click()
                 gone = wait_until(
-                        lambda m=modal: not m.is_visible() or m.count() == 0,
-                        timeout=5,
-                    )
+                    lambda m=modal: not m.is_visible() or m.count() == 0,
+                    timeout=5,
+                )
                 w.ck(
                     "sheet: container open close modal",
                     "modal closes",
@@ -1444,7 +1451,6 @@ def check_sheet_controls(w: Walker) -> None:
         )
 
     # 9. "Request downtime points" and "Spend" links
-    # These may not be present depending on character state
     request_points = page.locator('a[href*="downtime:request_new"]').first
     if request_points.count():
         w.click_nav(
@@ -1459,9 +1465,9 @@ def check_sheet_controls(w: Walker) -> None:
     else:
         w.ck(
             "sheet: request downtime points link present",
-            "present or absent (conditional)",
-            "missing (conditional)",
-            True,  # Don't fail - conditional
+            "present",
+            "missing",
+            False,
         )
 
     spend_points = page.locator('a[href*="downtime:play"]').first
@@ -1478,9 +1484,9 @@ def check_sheet_controls(w: Walker) -> None:
     else:
         w.ck(
             "sheet: spend downtime points link present",
-            "present or absent (conditional)",
-            "missing (conditional)",
-            True,  # Don't fail - conditional
+            "present",
+            "missing",
+            False,
         )
 
     # 10. Archive: modal opens; cancel; then confirm; sheet shows archived state;
@@ -1503,9 +1509,9 @@ def check_sheet_controls(w: Walker) -> None:
             if cancel_btn.count():
                 cancel_btn.click()
                 gone = wait_until(
-                        lambda m=modal: not m.is_visible() or m.count() == 0,
-                        timeout=5,
-                    )
+                    lambda m=modal: not m.is_visible() or m.count() == 0,
+                    timeout=5,
+                )
                 w.ck(
                     "sheet: archive cancel",
                     "modal closes",
@@ -1569,8 +1575,10 @@ def check_sheet_controls(w: Walker) -> None:
                                 # Verify back to normal (Archive button appears)
                                 archive_link_after = page.locator('a[href*="/archive/"]').first
                                 restored = wait_until(
-                                    lambda: archive_link_after.count() > 0
-                                    and archive_link_after.first.is_visible(),
+                                    lambda: (
+                                        archive_link_after.count() > 0
+                                        and archive_link_after.first.is_visible()
+                                    ),
                                     timeout=10,
                                 )
                                 w.ck(
@@ -1606,9 +1614,9 @@ def check_sheet_controls(w: Walker) -> None:
             if cancel_btn.count():
                 cancel_btn.click()
                 gone = wait_until(
-                        lambda m=modal: not m.is_visible() or m.count() == 0,
-                        timeout=5,
-                    )
+                    lambda m=modal: not m.is_visible() or m.count() == 0,
+                    timeout=5,
+                )
                 w.ck(
                     "sheet: death cancel",
                     "modal closes",
@@ -1635,9 +1643,9 @@ def check_sheet_controls(w: Walker) -> None:
                         status is not None and 200 <= status < 400,
                     )
                     # Check Undo button appears - it's a form with a button
-                    # May take a moment to appear after death confirm
+                    # URL is <pk>/death/undo/ (see player_characters/urls_characters.py)
                     undo_btn = page.locator(
-                        'form[action*="/death_undo/"] button[type="submit"]'
+                        'form[action$="/death/undo/"] button[type="submit"]'
                     ).first
                     dead = wait_until(
                         lambda: undo_btn.count() > 0 and undo_btn.first.is_visible(),
@@ -1646,9 +1654,8 @@ def check_sheet_controls(w: Walker) -> None:
                     w.ck(
                         "sheet: death shows undo",
                         "undo button visible",
-                        "visible" if dead else
-                        "missing (known issue: bug 01a22db3-cde3-74be-bdd3-5bcb37e43651)",
-                        True,  # Known bug - dont fail
+                        "visible" if dead else "missing",
+                        bool(dead),
                     )
                     # Click Undo
                     if dead:
@@ -1665,8 +1672,9 @@ def check_sheet_controls(w: Walker) -> None:
                         # Verify Death button appears again
                         death_link_after = page.locator('a[href*="/death/"]').first
                         restored = wait_until(
-                            lambda: death_link_after.count() > 0
-                            and death_link_after.first.is_visible(),
+                            lambda: (
+                                death_link_after.count() > 0 and death_link_after.first.is_visible()
+                            ),
                             timeout=10,
                         )
                         w.ck(
