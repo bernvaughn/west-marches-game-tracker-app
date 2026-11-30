@@ -18,6 +18,8 @@ Run with: uv run pytest -m browser accounts/tests/test_dashboard_downtime_browse
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
+from conftest import csp_violations
+
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
 DEMO_PASSWORD = "demo-password"
@@ -198,7 +200,20 @@ def _run_tooltip_race_test(live_server, viewport_width, setup_fn, race_fn, test_
             page.wait_for_load_state("networkidle")
 
             # Make tooltip fade real (Bootstrap uses CSS transition).
-            page.add_style_tag(content=".tooltip.fade{transition:opacity .15s linear !important}")
+            # Use CSSStyleSheet + adoptedStyleSheets instead of add_style_tag:
+            # add_style_tag injects a <style> block, which is blocked by
+            # style-src 'self' (no unsafe-inline). CSSStyleSheet is a JS API
+            # call, controlled by script-src 'self', which same-origin scripts
+            # are allowed to use.
+            page.evaluate(
+                """
+                () => {
+                    const sheet = new CSSStyleSheet();
+                    sheet.replaceSync(".tooltip.fade{transition:opacity .15s linear !important}");
+                    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+                }
+                """
+            )
 
             tooltip_el = setup_fn(page)
             race_fn(page, tooltip_el)
@@ -387,3 +402,53 @@ def test_shop_switcher_tooltip_race_no_error(live_server):
         race,
         "Shop switcher tooltip race at 390px",
     )
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_csp_violation_is_detected(live_server, _csp_guard):
+    """Self-test: inline script/style under real CSP triggers a violation.
+
+    Routes a page with an inline <script> and an inline style=, served with a
+    strict CSP header (script-src 'self', style-src 'self'), then asserts the
+    _csp_guard recorder saw a violation. Clears the recorder so the autouse
+    fixture teardown does not fail this test.
+    """
+    _csp_guard.clear()
+
+    csp_header = "script-src 'self'; style-src 'self'; default-src 'self'"
+
+    html = """<!DOCTYPE html>
+<html><body>
+    <script>console.log('inline script')</script>
+    <div style="color:red">inline style</div>
+</body></html>"""
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        try:
+            page.route(
+                f"{live_server.url}/csp-test/",
+                lambda route: route.fulfill(
+                    status=200,
+                    headers={
+                        "Content-Security-Policy": csp_header,
+                        "Content-Type": "text/html",
+                    },
+                    body=html,
+                ),
+            )
+
+            page.goto(f"{live_server.url}/csp-test/")
+            page.wait_for_load_state("networkidle")
+
+            violations = csp_violations(_csp_guard)
+            assert len(violations) > 0, f"Expected CSP violation, got: {_csp_guard}"
+        finally:
+            context.close()
+            browser.close()
+
+    # Clear so the autouse fixture teardown does not fail this test.
+    _csp_guard.clear()

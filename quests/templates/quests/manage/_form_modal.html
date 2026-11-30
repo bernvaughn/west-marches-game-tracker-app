@@ -19,9 +19,7 @@
     {% for e in reqs.non_form_errors %}<div>{{ e }}</div>{% endfor %}
   </div>
 {% endif %}
-{% for f in reqs %}
-  {% include "quests/manage/_rows.html" with f=f section_prefix="req" index=forloop.counter0 item_col="col-md-6" quantity_col="col-md-3" value_col="col-md-3" %}
-{% endfor %}
+{% for f in reqs %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
 <h3 id="rew-section">Rewards</h3>
 {{ rews.management_form }}
 {% if rews.non_form_errors %}
@@ -29,9 +27,7 @@
     {% for e in rews.non_form_errors %}<div>{{ e }}</div>{% endfor %}
   </div>
 {% endif %}
-{% for f in rews %}
-  {% include "quests/manage/_rows.html" with f=f section_prefix="rew" index=forloop.counter0 item_col="col-md-5" quantity_col="col-md-2" coins_col="col-md-2" value_col="col-md-3" %}
-{% endfor %}
+{% for f in rews %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
 {% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

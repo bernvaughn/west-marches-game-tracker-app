@@ -64,8 +64,11 @@ class _ItemRowForm(forms.ModelForm):
         self.fields["item"].queryset = Item.objects.for_club(club).filter(
             Q(retired=False) | Q(pk=current)
         )
-        # Use the shared picker widget
-        self.fields["item"].widget = ItemPickerWidget(club=club)
+        # Use the shared picker widget. A short placeholder keeps the search
+        # input from being clipped on narrow screens (390 px).
+        self.fields["item"].widget = ItemPickerWidget(
+            club=club, attrs={"placeholder": "Search items..."}
+        )
 
 
 class RequirementForm(_ItemRowForm):
@@ -153,6 +156,7 @@ RequirementFormSet = inlineformset_factory(
     formset=BaseRequirementFormSet,
     extra=3,
     can_delete=True,
+    can_delete_extra=False,
 )
 RewardFormSet = inlineformset_factory(
     Quest,
@@ -161,6 +165,7 @@ RewardFormSet = inlineformset_factory(
     formset=BaseRewardFormSet,
     extra=3,
     can_delete=True,
+    can_delete_extra=False,
 )
 
 

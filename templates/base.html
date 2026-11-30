@@ -38,7 +38,14 @@
   <script src="{% static 'js/htmx_errors.js' %}" defer></script>
   <script src="{% static 'js/form_error_focus.js' %}" defer></script>
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if club %}
+  data-wm-shortcut-home="{% url 'club_home' club.slug %}"
+  data-wm-shortcut-character="{% url 'characters:index' club.slug %}"
+  data-wm-shortcut-map="{% url 'map:index' club.slug %}"
+  data-wm-shortcut-quests="{% url 'quests:index' club.slug %}"
+  data-wm-shortcut-shops="{% url 'shops:index' club.slug %}"
+  data-wm-shortcut-downtime="{% url 'downtime:play' club.slug %}"
+{% endif %}>
 <a class="visually-hidden-focusable wm-skip-link no-print" href="#main">Skip to main content</a>
 <nav class="site-header navbar py-1" aria-label="Top bar">
   <div class="container-fluid wm-topbar">
