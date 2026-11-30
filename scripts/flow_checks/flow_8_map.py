@@ -20,7 +20,6 @@ Run: ``python scripts/flow_checks/flow_8_map.py`` (exit 0 clean, 1 on problems).
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 import tempfile
@@ -61,6 +60,8 @@ NOTES = {
 # Message the player sends to ask for map credit (used for GM give-map-credit flow)
 MSG_MAP_CREDIT = "f8-map-credit-request: please grant map credit for Wolf Den"
 
+ERRORS = ".errorlist, .invalid-feedback, .is-invalid"
+
 
 def hex_count(radius: int) -> int:
     """Number of hexes in a hex-shaped window of the given radius."""
@@ -86,52 +87,39 @@ def expected_pan(name: str, q: int, r: int, radius: int) -> tuple[int, int]:
     return q + dq * radius, r + dr * radius
 
 
-ERRORS = ".errorlist, .invalid-feedback, .is-invalid"
-
 # Pure helpers for overflow/dead-control checks (browser-free testable)
 
 
-def has_overflow(page) -> bool:
-    """Return True if the page has horizontal overflow."""
-    return page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
+def has_overflow(scroll_width: int, inner_width: int) -> bool:
+    """Return True if horizontal scroll overflow exists."""
+    return scroll_width > inner_width
 
 
-def find_dead_controls(page) -> list[dict]:
-    """Find visible controls that are likely dead: href='#', javascript:, empty href,
-    or disabled without a title/reason."""
-    return page.evaluate("""
-        () => {
-            const results = [];
-            // Links
-            document.querySelectorAll('a[href]').forEach(a => {
-                const href = a.getAttribute('href');
-                const visible = a.offsetParent !== null && getComputedStyle(a).visibility !== 'hidden';
-                if (!visible) return;
-                if (href === '#' || href === '' || (href && href.startsWith('javascript:'))) {
-                    results.push({
-                        type: 'link',
-                        text: a.innerText.trim().slice(0, 80),
-                        href: href,
-                        reason: 'empty or javascript href'
-                    });
-                }
-            });
-            // Buttons and inputs that are disabled without title/aria-label
-            document.querySelectorAll('button:disabled, input:disabled, select:disabled, textarea:disabled').forEach(el => {
-                const visible = el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
-                if (!visible) return;
-                const title = el.title || el.getAttribute('aria-label') || el.getAttribute('aria-describedby');
-                if (!title) {
-                    results.push({
-                        type: el.tagName.toLowerCase(),
-                        text: (el.innerText || el.value || '').trim().slice(0, 80),
-                        reason: 'disabled without title or aria-label'
-                    });
-                }
-            });
-            return results;
-        }
-    """)
+def find_dead_controls(rows: list[dict]) -> list[dict]:
+    """Classify rows as dead controls based on their attributes.
+
+    A row is dead if it is a link with href='#', empty href, or javascript: href,
+    or a disabled control without title/aria-label/aria-describedby.
+    """
+    dead: list[dict] = []
+    for row in rows:
+        rtype = row.get("type", "")
+        href = row.get("href", "")
+        title = row.get("title", "")
+        aria_label = row.get("aria-label", "")
+        aria_describedby = row.get("aria-describedby", "")
+        if rtype == "link" and (
+            href == "#" or href == "" or href.startswith("javascript:")
+        ):
+            dead.append(row)
+        elif (
+            rtype in ("button", "input", "select", "textarea")
+            and not title
+            and not aria_label
+            and not aria_describedby
+        ):
+            dead.append(row)
+    return dead
 
 
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
@@ -350,6 +338,7 @@ class Walker:
         self.click_nav(page.get_by_role("link", name="Back to maps"), "Back to maps", MAP_INDEX)
         new_map = page.locator("a:has-text('New map')")
         self.ck("no New map button for player", "hidden", new_map.count(), new_map.count() == 0)
+        self.check_layout()
 
     def check_map_detail(self, map_id: int) -> None:
         """Map detail: legend, pan links, cells, visit button, print link, zoom by URL."""
@@ -424,6 +413,7 @@ class Walker:
             "Back to the map from print",
             MAP_DETAIL_RE,
         )
+        self.check_layout()
 
     def check_tile_modal(self, map_id: int) -> None:
         """Hex cells open the shared modal; Close, X, Open full page, tile page."""
@@ -472,6 +462,7 @@ class Walker:
         self.ck("modal hides the Wolf Den name", "0", wolf, wolf == 0)
         page.locator("#app-modal .modal-footer button[data-bs-dismiss=modal]").click()
         self.modal_hidden()
+        self.check_layout()
 
     def request_form(
         self, control: str, kind: str, characters: list[str], toast: str, fix_coords=None
@@ -566,6 +557,7 @@ class Walker:
         self.ck("player has no select checkboxes", "0", boxes, boxes == 0)
         acts = page.locator("tbody form").count()
         self.ck("player has no approve or decline buttons", "0", acts, acts == 0)
+        self.check_layout()
 
     def check_requests_queue_player(self) -> None:
         """Player queue at 1280 and 390: summary cell or optional columns."""
@@ -579,6 +571,7 @@ class Walker:
         else:
             self.ck("queue summary cell hidden", "0", summary, summary == 0)
             self.ck("queue optional columns show", ">=5", optional, optional >= 5)
+        self.check_layout()
 
     def player_send_map_credit_message(self) -> None:
         """Player sends a message asking for map credit (used for GM give-map-credit flow)."""
@@ -595,6 +588,7 @@ class Walker:
         self.ck("map credit request message sent", "Message sent", got, "Message sent" in got)
         # Verify the message appears in the player's sent list
         self.has_text("map credit message in sent list", MSG_MAP_CREDIT, page.locator("tbody"))
+        self.check_layout()
 
     def gm_row(self, kind: str):
         return self.page.locator("tbody tr").filter(has_text=NOTES[kind])
@@ -716,6 +710,7 @@ class Walker:
         left = page.locator("input[name=requests]").count()
         # Bulk approve skips visit requests, so Borin's visit is the one row left.
         self.ck("only Borin's visit is left to tick", 1, left, left == 1)
+        self.check_layout()
 
     def check_gm_map_controls(self, map_id: int) -> None:
         """GM map controls: view tabs, picker, New map and edit links. No data edits."""
@@ -764,6 +759,7 @@ class Walker:
         self.ck("GM sees New map", "1", new_map.count(), new_map.count() == 1)
         if new_map.count():
             self.click_nav(new_map, "GM New map link", re.compile(r"/c/demo/map/new/"))
+        self.check_layout()
 
     # -- GM inbox Give map credit modal ----------------------------------
 
@@ -803,11 +799,7 @@ class Walker:
             and location_select.locator("option").count() > 1,
             timeout=15,
         )
-        # Use keyboard navigation (more reliable for HTMX-loaded selects)
-        location_select.click()
-        page.keyboard.type(location_label, delay=50)
-        page.keyboard.press("Enter")
-        # Verify selection
+        location_select.select_option(label=location_label)
         wait_until(
             lambda: location_select.input_value() != "",
             timeout=5,
@@ -819,9 +811,10 @@ class Walker:
 
     def check_gm_give_map(self, map_id: int) -> None:
         """GM inbox: Give map credit modal.
-        - Open modal, click Review with no kind: browser native validation prevents submit.
-          Press Escape: modal closes (#701 regression check).
-        - Reopen, pick Explored + location, Review, confirm summary, Give.
+        - Open modal, pick Explored but leave location empty, click Review:
+          server returns error (location required for Explored). Wait for focus
+          inside #app-modal, press Escape, modal closes (#701 regression check).
+        - Reopen, pick Explored + Wolf Den location, Review shows summary, Give.
         - Back as player: reload tile page and map; credit shows and survives reload.
         """
         page = self.page
@@ -831,20 +824,20 @@ class Walker:
         # Use the message the player sent asking for map credit
         note = MSG_MAP_CREDIT
 
-        # --- First attempt: Review with no kind -> browser validation prevents submit,
-        # then Escape closes modal (regression check for #701) ---
+        # --- First attempt: Review with no location -> server error, Escape closes ---
         if self._open_give_map(note):
-            # Click Review without picking a kind - browser native validation should prevent submit
+            # Pick Explored kind (requires location) but leave location empty
+            page.locator("#app-modal label[for$='map_kind_2']").first.click()
             self._modal_footer_click("button[value=review]")
-            # Modal should stay open (form not submitted due to required radio)
-            modal_still_open = self.modal_shown()
+            # Server error should appear: location is required for Explored
+            error_ok = wait_until(lambda: page.locator(ERRORS).count() > 0, timeout=8)
             self.ck(
-                "Give map: Review with no kind keeps modal open (browser validation)",
-                "modal stays open",
-                modal_still_open,
-                modal_still_open,
+                "Give map: Review with no location shows server error",
+                "server error visible in modal",
+                bool(error_ok),
+                bool(error_ok),
             )
-            # Press Escape to close modal (regression check for #701)
+            # Wait for focus inside modal, then Escape closes (#701 regression)
             wait_until(lambda: page.locator("#app-modal.show :focus").count() > 0)
             page.keyboard.press("Escape")
             closed = self.modal_hidden()
@@ -855,7 +848,7 @@ class Walker:
                 closed,
             )
 
-        # --- Second attempt: Full flow with Explored + location ---
+        # --- Second attempt: Full flow with Explored + Wolf Den ---
         if self._open_give_map(note):
             summary_items, granted = self._fill_map_credit("Wolf Den")
             self._modal_footer_click("button[value=review]")
@@ -873,86 +866,110 @@ class Walker:
                 summary_ok,
             )
             if summary_ok:
-                # Try to click Give button - if it causes page context issues, log as known issue
-                try:
-                    page.evaluate(
-                        "(() => { const btn = document.querySelector('#app-modal .wm-form-actions button[name=confirmed]'); if (btn) btn.click(); })()"
-                    )
-                    # Wait for Granted list to show the entry (form submits via HTMX and refreshes inbox list)
-                    granted_ok = wait_until(
-                        lambda: note in page.locator("#inbox-list").inner_text()
-                        and "Granted" in page.locator("#inbox-list").inner_text()
-                    )
-                    modal_closed = self.modal_hidden()
-                    self.ck(
-                        "Give map: Give shows Granted entry in inbox list",
-                        "Granted entry visible in inbox list",
-                        f"granted={granted_ok} modal_closed={modal_closed}",
-                        granted_ok,
-                    )
-                except Exception as e:
-                    # Give button click causes page context issues - known app bug
-                    self.ck(
-                        "Give map: Give button click",
-                        "button click works",
-                        f"failed: {type(e).__name__}",
-                        False,
-                    )
+                # Real Playwright click on Give button in modal footer
+                self._modal_footer_click("button[name=confirmed]")
+                closed = self.modal_hidden()
+                granted_ok = wait_until(
+                    lambda: "Granted" in page.locator("#inbox-list").inner_text(),
+                    timeout=8,
+                )
+                self.ck(
+                    "Give map: Give closes modal and shows Granted entry",
+                    "modal closed and Granted in inbox list",
+                    f"closed={closed} granted={granted_ok}",
+                    closed and granted_ok,
+                )
+        self.check_layout()
 
-        # --- Back as player: verify credit on tile page and map ---
+        # --- Back as player: verify credit on Wolf Den tile page and map ---
         self.new_session("player")
-        tile_url = f"/c/demo/map/{map_id}/tile/1/0/"
+        page = self.page
+        tile_url = f"/c/demo/map/{map_id}/tile/0/-2/"
         for label in ("after GM give", "after reload"):
             if label == "after reload":
-                self.reload("OW tile reload")
+                self.reload("Wolf Den tile reload")
             else:
-                self.goto(tile_url, "Old Watchtower tile page")
+                self.goto(tile_url, "Wolf Den tile page")
             text = page.locator("p:has-text('Explored by:')").first.inner_text()
             self.ck(
-                f"credit shows: OW explored by Aria {label}",
+                f"credit shows: Wolf Den explored by Aria {label}",
                 "Aria",
                 text,
                 "Aria" in text,
             )
+            self.check_layout()
 
-        # Map view: Wren should see the tile if it was a found mark, but for explored
-        # it's Aria's tile. Just check the explored credit is on Aria's map.
+        # Map view: explored credit shows on Aria's map
         self.goto(f"/c/demo/map/{map_id}/", "map after GM give")
+        self.check_layout()
         for label in ("after GM give", "after reload"):
             if label == "after reload":
                 self.reload("Aria map reload")
-            # The explored credit doesn't add a new link, but the tile shows explored.
-            # Just verify the page loads and no overflow.
-            pass
+            self.check_layout()
 
     def check_layout(self) -> None:
         """Overflow and dead-control sweep at the current width."""
         page = self.page
         # Check horizontal overflow
-        overflow = has_overflow(page)
+        sw = page.evaluate("document.documentElement.scrollWidth")
+        iw = page.evaluate("window.innerWidth")
+        overflow = has_overflow(sw, iw)
         self.ck(
             f"no horizontal overflow @{self.width}",
             "scrollWidth <= innerWidth",
             f"overflow={overflow}",
             not overflow,
         )
-        # Find dead controls - only report unexpected ones (not navigation links)
-        dead = find_dead_controls(page)
-        # Filter out known navigation links that have valid hrefs but might be caught
-        # (the JS checks for href='#', '', or 'javascript:' so this shouldn't happen,
-        # but just in case)
-        unexpected_dead = [
-            d for d in dead
-            if not any(skip in d.get("text", "").lower() for skip in ["demo marches", "back to", "xp table", "map requests"])
-        ]
+        # Find dead controls
+        rows = page.evaluate("""
+            () => {
+                const results = [];
+                document.querySelectorAll('a[href]').forEach(a => {
+                    const href = a.getAttribute('href');
+                    const visible =
+                        a.offsetParent !== null &&
+                        getComputedStyle(a).visibility !== 'hidden';
+                    if (!visible) return;
+                    if (href === '#' || href === '' || (href && href.startsWith('javascript:'))) {
+                        results.push({
+                            type: 'link',
+                            text: a.innerText.trim().slice(0, 80),
+                            href: href,
+                            reason: 'empty or javascript href',
+                            title: a.title || '',
+                            'aria-label': a.getAttribute('aria-label') || '',
+                            'aria-describedby': a.getAttribute('aria-describedby') || '',
+                        });
+                    }
+                });
+                document.querySelectorAll(
+                    'button:disabled, input:disabled, select:disabled, textarea:disabled'
+                ).forEach(el => {
+                    const visible =
+                        el.offsetParent !== null &&
+                        getComputedStyle(el).visibility !== 'hidden';
+                    if (!visible) return;
+                    results.push({
+                        type: el.tagName.toLowerCase(),
+                        text: (el.innerText || el.value || '').trim().slice(0, 80),
+                        reason: 'disabled without title or aria-label',
+                        title: el.title || '',
+                        'aria-label': el.getAttribute('aria-label') || '',
+                        'aria-describedby': el.getAttribute('aria-describedby') || '',
+                    });
+                });
+                return results;
+            }
+        """)
+        dead = find_dead_controls(rows)
         self.ck(
             f"no dead controls @{self.width}",
             "0",
-            len(unexpected_dead),
-            len(unexpected_dead) == 0,
+            len(dead),
+            len(dead) == 0,
         )
-        if unexpected_dead:
-            for d in unexpected_dead:
+        if dead:
+            for d in dead:
                 print(f"  DEAD CONTROL @{self.width}: {d['type']} '{d['text']}' ({d['reason']})")
 
     def check_player_after_approval(self, map_id: int) -> None:
@@ -968,6 +985,7 @@ class Walker:
         for kind, status in want.items():
             text = page.locator("tbody tr").filter(has_text=NOTES[kind]).inner_text()
             self.ck(f"alice {kind} request {status}", status, status in text, status in text)
+        self.check_layout()
 
         tile = f"/c/demo/map/{map_id}/tile/1/0/"
         for label in ("after approval", "after reload"):
@@ -977,6 +995,7 @@ class Walker:
                 self.goto(tile, "Old Watchtower tile page")
             text = page.locator("p:has-text('Explored by:')").first.inner_text()
             self.ck(f"credit shows: OW explored by Aria {label}", "Aria", text, "Aria" in text)
+            self.check_layout()
 
         # Found mark approved for Wren: her view of the map now has (1, 0) and its name.
         self.goto(f"/c/demo/map/{map_id}/", "map after approval")
@@ -990,6 +1009,7 @@ class Walker:
                 self.reload("Wren map reload")
             link = page.locator('a[aria-label^="Tile (1, 0)"]').count()
             self.ck(f"credit shows: Wren sees (1, 0) {label}", "1", link, link == 1)
+            self.check_layout()
         self.open_tile_modal(1, 0, "Wren hex cell (1, 0) opens modal")
         self.has_text(
             "credit shows: Wren sees Old Watchtower", "Old Watchtower", page.locator("#app-modal")
@@ -1006,6 +1026,7 @@ class Walker:
             self.ck(
                 f"credit shows: visit tile (2, 0) is a link {label}", "1", new_tile, new_tile == 1
             )
+            self.check_layout()
 
 
 def run_flow(w: Walker, map_id: int) -> None:
