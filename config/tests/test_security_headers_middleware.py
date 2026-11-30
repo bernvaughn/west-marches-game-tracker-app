@@ -1,6 +1,7 @@
 """Tests for SecurityHeadersMiddleware."""
 
 import pytest
+from django.conf import settings
 from django.http import HttpResponse
 from django.test import RequestFactory
 
@@ -137,3 +138,32 @@ class TestSecurityHeadersMiddleware:
         assert response["Referrer-Policy"] == "strict-origin-when-cross-origin"
         assert response["Cross-Origin-Opener-Policy"] == "same-origin"
         assert response["X-Custom"] == "test"
+
+
+class TestDeadXssSettingRemoved:
+    """Test the dead SECURE_BROWSER_XSS_FILTER setting is gone."""
+
+    @pytest.fixture
+    def middleware(self):
+        """Create middleware instance with a simple get_response."""
+
+        def get_response(request):
+            return HttpResponse("OK")
+
+        return SecurityHeadersMiddleware(get_response)
+
+    @pytest.fixture
+    def factory(self):
+        """Create a request factory."""
+        return RequestFactory()
+
+    def test_secure_browser_xss_filter_setting_absent(self):
+        """Django 6.1 removed SECURE_BROWSER_XSS_FILTER; it must not be set."""
+        assert not hasattr(settings, "SECURE_BROWSER_XSS_FILTER")
+
+    def test_no_xss_protection_header_on_response(self, middleware, factory):
+        """No X-XSS-Protection header is sent; the header is deprecated."""
+        request = factory.get("/")
+        response = middleware(request)
+
+        assert "X-XSS-Protection" not in response
