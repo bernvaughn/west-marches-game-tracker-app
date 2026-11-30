@@ -442,6 +442,15 @@ main:focus { outline: none; }
 .htmx-request.htmx-indicator { opacity: 1; transition: opacity 200ms ease-in; }
 .wm-command-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--wm-space-3); padding: var(--wm-space-3) var(--wm-space-4); border-top: 1px solid var(--wm-border); background: var(--wm-surface-sunken); border-radius: 0 0 var(--wm-radius-lg) var(--wm-radius-lg); }
 .wm-command-footer kbd { font-family: var(--wm-font-mono, monospace); font-size: var(--wm-text-xs); color: var(--wm-text-muted); background: var(--wm-surface); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); padding: .125rem .375rem; }
+.wm-command-hint { order: -1; color: var(--wm-text-muted); font-size: var(--wm-text-sm); }
+
+/* ---- Keyboard shortcuts help popup (U170) ---- */
+.wm-keyboard-help-table { font-size: var(--wm-text-sm); margin: 0; }
+.wm-keyboard-help-table th { white-space: nowrap; }
+.wm-keyboard-help-key { width: 20%; }
+.wm-keyboard-help-key kbd { font-family: var(--wm-font-mono, monospace); font-size: var(--wm-text-sm); background: var(--wm-surface); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); padding: .125rem .375rem; color: var(--wm-text); }
+.wm-keyboard-help-or { font-size: var(--wm-text-sm); color: var(--wm-text-muted); padding: 0 .25rem; white-space: nowrap; }
+.wm-keyboard-help-mod { font-size: var(--wm-text-sm); color: var(--wm-text-muted); font-style: italic; white-space: nowrap; }
 
 @media (max-width: 575.98px) {
   .wm-command-window { top: 0; border-radius: 0; height: 100vh; max-height: 100vh; }

@@ -193,19 +193,6 @@ def test_shortcut_s_from_body_navigates_to_shops(quest_create_page):
     expect(page).to_have_url(f"{server_url}/c/{club.slug}/shops/")
 
 
-def test_wmShortcuts_getClubSlug_and_buildUrl(quest_create_page):
-    """Unit-style check of wmShortcuts.getClubSlug/buildUrl through page.evaluate."""
-    page, club, server_url = quest_create_page
-
-    slug = page.evaluate("window.wmShortcuts.getClubSlug()")
-    assert slug == club.slug, f"getClubSlug should return {club.slug}, got {slug}"
-
-    url = page.evaluate("window.wmShortcuts.buildUrl('/shops/')")
-    assert url == f"/c/{club.slug}/shops/", (
-        f"buildUrl('/shops/') should return /c/{club.slug}/shops/, got {url}"
-    )
-
-
 def test_no_slug_page_does_not_navigate_on_shortcut(club_admin, live_server):
     """On a page without /c/<slug>/ (e.g. site home), pressing "s" must not navigate."""
     client = Client()

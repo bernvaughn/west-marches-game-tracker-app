@@ -36,16 +36,11 @@
   <script src="{% static 'js/clipboard.js' %}" defer></script>
   <script src="{% static 'js/item_picker.js' %}" defer></script>
   <script src="{% static 'js/htmx_errors.js' %}" defer></script>
+{% keyboard_shortcuts as kb %}
   <script src="{% static 'js/form_error_focus.js' %}" defer></script>
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if club %}
-  data-wm-shortcut-home="{% url 'club_home' club.slug %}"
-  data-wm-shortcut-character="{% url 'characters:index' club.slug %}"
-  data-wm-shortcut-map="{% url 'map:index' club.slug %}"
-  data-wm-shortcut-quests="{% url 'quests:index' club.slug %}"
-  data-wm-shortcut-shops="{% url 'shops:index' club.slug %}"
-  data-wm-shortcut-downtime="{% url 'downtime:play' club.slug %}"
-{% endif %}>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if club %}{% endif %}>
+<div id="wm-keyboard-shortcuts-data" data-shortcuts="{{ kb|json_script_unescaped }}" class="d-none"></div>
 <a class="visually-hidden-focusable wm-skip-link no-print" href="#main">Skip to main content</a>
 <nav class="site-header navbar py-1" aria-label="Top bar">
   <div class="container-fluid wm-topbar">
@@ -75,5 +70,6 @@
 {% include "components/command_palette.html" %}
 {% block extra_scripts %}{% endblock %}
 <div class="modal fade" id="app-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content"></div></div></div>
+{% include "partials/keyboard_help.html" %}
 </body>
 </html>

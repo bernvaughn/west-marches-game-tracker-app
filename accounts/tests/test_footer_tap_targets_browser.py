@@ -70,6 +70,10 @@ def test_footer_tap_targets(transactional_db, live_server, width):
                 assert rects, f"no footer links found at {path}"
 
                 for r in rects:
+                    # Hidden links (e.g. "Keyboard shortcuts" on phones) have
+                    # zero height and are intentionally not tap targets.
+                    if r["height"] == 0:
+                        continue
                     if width == 390:
                         assert r["height"] >= 44, (
                             f"footer link {r['text']!r} is {r['height']}px tall at {path}"

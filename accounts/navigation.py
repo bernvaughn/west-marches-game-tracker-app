@@ -122,18 +122,31 @@ def register(
     return entry
 
 
-def entries_for(request):
-    result = {group: [] for group in GROUPS}
+def _visible_entries(request):
+    """Return a list of (entry, label, url) for nav entries visible to this request.
+
+    Factored out of :func:`entries_for` so :func:`link_url` can reuse the same
+    visibility logic.  The menu and the shortcut registry both use this, so a
+    link is resolvable iff the menu shows it.  Results are cached on the
+    request to avoid re-running the visibility loop when both the menu and
+    the shortcut registry need the same data.  The `active` flag is NOT cached
+    because it depends on ``resolver_match`` which can change per request.
+    The cache key includes the user pk to handle test cases that reuse request
+    objects with different users.
+    """
     user = getattr(request, "user", None)
-    club = getattr(request, "club", None)
+    cache_key = f"_wm_visible_entries_{getattr(user, 'pk', 'anonymous')}"
+    cached = getattr(request, cache_key, None)
+    if cached is not None:
+        return cached
+
     if user is None or not user.is_authenticated:
-        return result
+        setattr(request, cache_key, [])
+        return []
     # For account links, we don't need a club
+    club = getattr(request, "club", None)
     has_club = club is not None
-    match = getattr(request, "resolver_match", None)
-    # Compare full names ("shops:index"), so entries in a namespace can match.
-    current = match.view_name if match else None
-    shortcuts = []
+    result = []
     for entry in sorted(
         _entries, key=lambda e: (e.order, e.label if isinstance(e.label, str) else "")
     ):
@@ -144,11 +157,36 @@ def entries_for(request):
             continue
         # A label may be a callable(request) -> str (dynamic label).
         label = entry.label(request) if callable(entry.label) else entry.label
-        active = current is not None and current in (entry.url_name, *entry.also_current)
         if entry.club_required:
             url = reverse(entry.url_name, args=[club.slug])
         else:
             url = reverse(entry.url_name)
+        result.append((entry, label, url))
+    setattr(request, cache_key, result)
+    return result
+
+
+def link_url(request, url_name):
+    """Return the URL for ``url_name`` if a visible nav entry covers it.
+
+    A nav entry covers ``url_name`` when its own ``url_name`` matches or when
+    ``url_name`` is listed in its ``also_current``.  Returns None when no
+    visible entry covers it (e.g. off a club page, or the user cannot see that
+    page).  This is "the same place the menu does" for URLs.
+    """
+    for entry, _label, url in _visible_entries(request):
+        if entry.url_name == url_name or url_name in entry.also_current:
+            return url
+    return None
+
+
+def entries_for(request):
+    match = getattr(request, "resolver_match", None)
+    current = match.view_name if match else None
+    result = {group: [] for group in GROUPS}
+    shortcuts = []
+    for entry, label, url in _visible_entries(request):
+        active = current is not None and current in (entry.url_name, *entry.also_current)
         link = NavLink(
             label,
             url,
