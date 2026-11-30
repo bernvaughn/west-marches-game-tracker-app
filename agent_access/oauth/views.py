@@ -141,29 +141,33 @@ def _get_form_action_origin(request) -> str | None:
     (scheme://host[:port]) if valid, None otherwise.
     """
     try:
-        _, credentials = request.oauth2_data if hasattr(request, "oauth2_data") else (None, None)
-        if credentials is None:
-            # The GET request hasn't been validated yet, or we're in a POST re-render
-            # where oauth2_data isn't set. validate_authorization_request reads from
-            # request.GET which is preserved in the form's action="".
-            from oauth2_provider.views import AuthorizationView
+        from oauth2_provider.views import AuthorizationView
 
-            view = AuthorizationView()
-            view.request = request
-            _, credentials = view.validate_authorization_request(request)
+        view = AuthorizationView()
+        view.request = request
+        _, credentials = view.validate_authorization_request(request)
     except OAuthToolkitError:
         # During POST re-render, validate_authorization_request may fail because
-        # the request method is POST. Fall back to using the redirect_uri from
-        # request.GET directly (it was already validated during the initial GET).
+        # the request method is POST. Fall back to checking the redirect_uri
+        # against the application's registered URIs.
+        client_id = request.GET.get("client_id")
+        if not client_id:
+            return None
+        application = get_application_model().objects.filter(client_id=client_id).first()
+        if not application:
+            return None
+
         redirect_uri = request.GET.get("redirect_uri")
         if not redirect_uri:
+            # Use the application's default redirect URI
+            redirect_uri = application.default_redirect_uri
+        if not redirect_uri:
             return None
-        # Validate the redirect_uri using our own validation
-        from .forms import validate_redirect_uris
 
-        errors = validate_redirect_uris([redirect_uri])
-        if errors:
+        # Check if this redirect_uri is allowed for this application
+        if not application.redirect_uri_allowed(redirect_uri):
             return None
+
         credentials = {"redirect_uri": redirect_uri}
 
     redirect_uri = credentials.get("redirect_uri") if credentials else None

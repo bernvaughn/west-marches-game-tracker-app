@@ -6,38 +6,7 @@ from urllib.parse import urlencode
 import pytest
 from django.test import Client
 
-REDIRECT = "http://localhost:6274/oauth/callback"
-VERIFIER = "v" * 64
-CHALLENGE = "a" * 43
-
-
-def authorize_params(client_id, **extra):
-    params = {
-        "response_type": "code",
-        "client_id": client_id,
-        "redirect_uri": REDIRECT,
-        "scope": "mcp",
-        "state": "xyz",
-        "code_challenge": CHALLENGE,
-        "code_challenge_method": "S256",
-        "resource": "http://testserver/mcp",
-    }
-    params.update(extra)
-    return params
-
-
-def register(user, auth_method="none", **extra):
-    """Register an OAuth client as the given authenticated user."""
-    client = Client()
-    client.force_login(user)
-    body = {
-        "client_name": "Test Agent",
-        "redirect_uris": [REDIRECT],
-        "token_endpoint_auth_method": auth_method,
-        "grant_types": ["authorization_code", "refresh_token"],
-        **extra,
-    }
-    return client.post("/oauth/register/", json.dumps(body), content_type="application/json")
+from agent_access.tests.test_a1_oauth import authorize_params
 
 
 def _get_form_action_csp(response) -> str:
@@ -52,7 +21,18 @@ def _get_form_action_csp(response) -> str:
 
 @pytest.fixture
 def client_id(game_master):
-    return register(game_master).json()["client_id"]
+    """Register an OAuth client for the game master."""
+    client = Client()
+    client.force_login(game_master)
+    body = {
+        "client_name": "Test Agent",
+        "redirect_uris": ["http://localhost:6274/oauth/callback"],
+        "token_endpoint_auth_method": "none",
+        "grant_types": ["authorization_code", "refresh_token"],
+    }
+    reg = client.post("/oauth/register/", json.dumps(body), content_type="application/json")
+    assert reg.status_code == 201
+    return reg.json()["client_id"]
 
 
 @pytest.fixture
@@ -145,6 +125,37 @@ def test_consent_invalid_redirect_uri_adds_no_origin(gm_client, game_master, clu
     # If it renders an error page, it should not have the evil origin
     form_action = _get_form_action_csp(page)
     assert "evil.test" not in form_action
+
+
+@pytest.mark.django_db
+def test_consent_post_invalid_redirect_uri_re_render_adds_no_origin(gm_client, game_master, club):
+    """POST with unregistered redirect_uri and form error does not add that origin."""
+    client = Client()
+    client.force_login(game_master)
+    body = {
+        "client_name": "Invalid URI Test POST",
+        "redirect_uris": ["https://example.test/callback"],
+        "token_endpoint_auth_method": "none",
+        "grant_types": ["authorization_code", "refresh_token"],
+    }
+    reg = client.post("/oauth/register/", json.dumps(body), content_type="application/json")
+    assert reg.status_code == 201
+    client_id = reg.json()["client_id"]
+
+    # Request with unregistered redirect_uri
+    params = authorize_params(client_id, redirect_uri="https://evil.test/cb")
+    url = "/oauth/authorize/?" + urlencode(params)
+    gm_client.get(url)
+    # POST without club (form error) - should re-render with 200
+    data = {**params, "allow": "true"}
+    response = gm_client.post(url, data)
+    assert response.status_code == 200
+    # Should not have the evil origin in form-action
+    form_action = _get_form_action_csp(response)
+    assert "evil.test" not in form_action
+    # Should still have 'self' only (the registered URI is https://example.test, not https://evil.test)
+    # Since the redirect_uri is not allowed for this app, we add nothing
+    assert form_action == "form-action 'self'"
 
 
 @pytest.mark.django_db
