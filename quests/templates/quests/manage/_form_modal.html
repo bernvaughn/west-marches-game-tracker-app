@@ -7,14 +7,26 @@
 {% endblock %}
 {% block title %}{% if quest %}Edit {{ quest.name }}{% else %}New quest{% endif %}{% endblock %}
 {% block body %}
-{{ form }}
-<h3>Requirements</h3>
+{% include "components/form_error_summary.html" with error_summary=error_summary %}
+{{ form.non_field_errors }}
+{% for field in form %}
+  {{ field.as_field_group }}
+{% endfor %}
+<h3 id="req-section">Requirements</h3>
 {{ reqs.management_form }}
-{{ reqs.non_form_errors }}
+{% if reqs.non_form_errors %}
+  <div class="wm-field-error" role="alert">
+    {% for e in reqs.non_form_errors %}<div>{{ e }}</div>{% endfor %}
+  </div>
+{% endif %}
 {% for f in reqs %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
-<h3>Rewards</h3>
+<h3 id="rew-section">Rewards</h3>
 {{ rews.management_form }}
-{{ rews.non_form_errors }}
+{% if rews.non_form_errors %}
+  <div class="wm-field-error" role="alert">
+    {% for e in rews.non_form_errors %}<div>{{ e }}</div>{% endfor %}
+  </div>
+{% endif %}
 {% for f in rews %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
 {% endblock %}
 {% block footer %}

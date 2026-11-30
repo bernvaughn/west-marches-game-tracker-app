@@ -10,6 +10,13 @@ from .models import Quest, QuestRequirement, QuestReward
 
 LIMIT_ERROR = "Use 1 or more, or leave empty for no limit."
 
+REWARD_RULE_ERROR = "Add at least one reward: an item or coins."
+REQUIREMENT_RULE_ERROR = "Add at least one requirement: an item and how many."
+REWARD_ROW_ERROR = "Give this reward an item or coins."
+REQUIREMENT_ITEM_ERROR = "Choose an item."
+QUANTITY_REQUIRED_ERROR = "Enter a quantity of 1 or more."
+DUPLICATE_ITEM_ERROR = "Each item can appear only once in requirements."
+
 
 class QuestForm(forms.ModelForm):
     max_completions = forms.IntegerField(
@@ -108,7 +115,7 @@ class RewardForm(_ItemRowForm):
         else:
             cleaned["quantity"] = 0
             if coins < 1 and not self.errors:
-                raise forms.ValidationError("Give an item or coins.")
+                raise forms.ValidationError(REWARD_ROW_ERROR)
         return cleaned
 
     def save(self, commit=True):
@@ -129,17 +136,17 @@ class BaseRequirementFormSet(BaseInlineFormSet):
         super().clean()
         live = _live_forms(self)
         if not live:
-            raise forms.ValidationError("Add at least one requirement.")
+            raise forms.ValidationError(REQUIREMENT_RULE_ERROR)
         items = [f.cleaned_data.get("item") for f in live if f.cleaned_data.get("item")]
         if len(items) != len(set(items)):
-            raise forms.ValidationError("Each item can appear only once in requirements.")
+            raise forms.ValidationError(DUPLICATE_ITEM_ERROR)
 
 
 class BaseRewardFormSet(BaseInlineFormSet):
     def clean(self):
         super().clean()
         if not _live_forms(self):
-            raise forms.ValidationError("Add at least one reward.")
+            raise forms.ValidationError(REWARD_RULE_ERROR)
 
 
 RequirementFormSet = inlineformset_factory(
@@ -160,3 +167,45 @@ RewardFormSet = inlineformset_factory(
     can_delete=True,
     can_delete_extra=False,
 )
+
+
+def error_summary(form, reqs, rews):
+    """Return [(message, anchor)] for every error in page order.
+
+    Order: quest fields -> requirements (section, then rows) -> rewards
+    (section, then rows). Skips rows marked DELETE.
+    """
+    entries = []
+
+    # Quest-level fields (form errors first, then each bound field)
+    for field in form:
+        if field.errors:
+            entries.append((field.errors[0], f"#{field.id_for_label}"))
+    if form.non_field_errors():
+        entries.append((form.non_field_errors()[0], "#id_name"))
+
+    # Requirements section
+    if reqs.non_form_errors():
+        entries.append((reqs.non_form_errors()[0], "#req-section"))
+    for i, f in enumerate(reqs.forms):
+        if getattr(f, "cleaned_data", None) and f.cleaned_data.get("DELETE"):
+            continue
+        if f.non_field_errors():
+            entries.append((f"Requirement {i + 1}: {f.non_field_errors()[0]}", f"#req-{i}-row"))
+        for field in f:
+            if field.errors:
+                entries.append((f"Requirement {i + 1}: {field.errors[0]}", f"#req-{i}-row"))
+
+    # Rewards section
+    if rews.non_form_errors():
+        entries.append((rews.non_form_errors()[0], "#rew-section"))
+    for i, f in enumerate(rews.forms):
+        if getattr(f, "cleaned_data", None) and f.cleaned_data.get("DELETE"):
+            continue
+        if f.non_field_errors():
+            entries.append((f"Reward {i + 1}: {f.non_field_errors()[0]}", f"#rew-{i}-row"))
+        for field in f:
+            if field.errors:
+                entries.append((f"Reward {i + 1}: {field.errors[0]}", f"#rew-{i}-row"))
+
+    return entries

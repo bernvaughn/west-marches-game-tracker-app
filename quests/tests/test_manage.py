@@ -90,7 +90,10 @@ def test_non_admins_get_403(request, login, club, quest, who):
 def test_no_requirement(admin_client, club, item):
     resp = _create(admin_client, club, rews=[{"cp": 5}])
     assert resp.status_code == 200
-    assert "Add at least one requirement." in str(resp.context["reqs"].non_form_errors())
+    assert "Add at least one requirement: an item and how many." in str(
+        resp.context["reqs"].non_form_errors()
+    )
+    assert "error_summary" in resp.context
     assert not Quest.objects.exists()
 
 
@@ -98,7 +101,10 @@ def test_no_requirement(admin_client, club, item):
 def test_no_reward(admin_client, club, item):
     resp = _create(admin_client, club, reqs=[(item, 1)])
     assert resp.status_code == 200
-    assert "Add at least one reward." in str(resp.context["rews"].non_form_errors())
+    assert "Add at least one reward: an item or coins." in str(
+        resp.context["rews"].non_form_errors()
+    )
+    assert "error_summary" in resp.context
     assert not Quest.objects.exists()
 
 
@@ -120,7 +126,7 @@ def test_duplicate_requirement_items(admin_client, club, item):
 def test_empty_reward_row_rejected(admin_client, club, item):
     resp = _create(admin_client, club, reqs=[(item, 1)], rews=[{"cp": 5}, {"quantity": 3}])
     assert resp.status_code == 200
-    assert "Give an item or coins." in str(resp.context["rews"].forms[1].errors)
+    assert "Give this reward an item or coins." in str(resp.context["rews"].forms[1].errors)
 
 
 @pytest.mark.story("Q1")
@@ -344,3 +350,123 @@ def test_other_club_items_not_offered_or_accepted(admin_client, club, item, othe
     resp = _create(admin_client, club, reqs=[(item, 1)], rews=[{"item": foreign, "quantity": 1}])
     assert resp.status_code == 200
     assert not Quest.objects.filter(name="Test quest").exists()
+
+
+@pytest.mark.story("Q1")
+def test_error_summary_on_page(admin_client, club, item):
+    """Failed Save on full page includes error_summary in context."""
+    resp = _create(admin_client, club, reqs=[(item, 1)])
+    assert resp.status_code == 200
+    assert "error_summary" in resp.context
+    summary = resp.context["error_summary"]
+    assert len(summary) >= 1
+    assert any("reward" in msg.lower() for msg, _ in summary)
+
+
+@pytest.mark.story("Q1")
+def test_error_summary_on_htmx(admin_client, club, item):
+    """Failed Save via HTMX (modal) includes error_summary in context."""
+    resp = admin_client.post(
+        _url("create", club),
+        _post(reqs=[(item, 1)]),
+        HTTP_HX_Request="true",
+    )
+    assert resp.status_code == 200
+    assert "error_summary" in resp.context
+    summary = resp.context["error_summary"]
+    assert len(summary) >= 1
+    assert any("reward" in msg.lower() for msg, _ in summary)
+
+
+@pytest.mark.story("Q1")
+def test_summary_link_and_field_error_class(admin_client, club, item):
+    """Field error has summary link and wm-field-error class on the field."""
+    resp = _create(
+        admin_client,
+        club,
+        reqs=[(item, 1)],
+        rews=[{"cp": 5}],
+        max_completions=0,
+    )
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    # Summary link points to the field
+    assert 'href="#id_max_completions"' in html
+    # Field has error styling
+    assert "wm-field-error" in html
+
+
+@pytest.mark.story("Q1")
+def test_requirement_row_error_shows_on_page(admin_client, club, item):
+    """Requirement row quantity error shows on full page response."""
+    resp = _create(admin_client, club, reqs=[(item, 0)], rews=[{"cp": 5}])
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    assert "Ensure this value is greater than or equal to 1." in html
+    assert "wm-field-error" in html
+
+
+@pytest.mark.story("Q1")
+def test_reward_row_error_shows_once_in_modal(admin_client, club, item):
+    """Reward row non-field error shows once per row in modal (HTMX) response
+    (not duplicated by {{ f }} as before). Appears in row and in summary."""
+    resp = admin_client.post(
+        _url("create", club),
+        _post(reqs=[(item, 1)], rews=[{"quantity": 3}]),
+        HTTP_HX_Request="true",
+    )
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    count = html.count("Give this reward an item or coins.")
+    assert count == 2, f"Expected 2 occurrences (summary + row), found {count}"
+
+
+@pytest.mark.story("Q1")
+def test_summary_absent_on_valid_get(admin_client, club, item):
+    """Valid GET shows no error_summary."""
+    resp = admin_client.get(_url("create", club))
+    assert resp.status_code == 200
+    assert "error_summary" in resp.context
+    assert resp.context["error_summary"] == []
+
+
+@pytest.mark.story("Q1")
+def test_summary_links_point_to_existing_elements_page(admin_client, club, item):
+    """Every summary link href points to an element in the page HTML."""
+    resp = _create(
+        admin_client,
+        club,
+        reqs=[(item, 0)],
+        rews=[{"item": item, "quantity": 0}],
+        max_completions=0,
+    )
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    for link in soup.select("[data-error-summary] a"):
+        anchor = link.get("href", "").lstrip("#")
+        assert soup.find(id=anchor), f"Summary link #{anchor} not found in page HTML"
+
+
+@pytest.mark.story("Q1")
+def test_summary_links_point_to_existing_elements_modal(admin_client, club, item):
+    """Every summary link href points to an element in the modal (HTMX) HTML."""
+    resp = admin_client.post(
+        _url("create", club),
+        _post(
+            reqs=[(item, 0)],
+            rews=[{"item": item, "quantity": 0}],
+            max_completions=0,
+        ),
+        HTTP_HX_Request="true",
+    )
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    for link in soup.select("[data-error-summary] a"):
+        anchor = link.get("href", "").lstrip("#")
+        assert soup.find(id=anchor), f"Summary link #{anchor} not found in modal HTML"
