@@ -139,6 +139,9 @@ document.addEventListener("DOMContentLoaded", function () {
     // Bare key: skip while the help popup is open.
     if (document.getElementById("wm-keyboard-help")?.classList.contains("show")) return;
 
+    // Bare key: guard against IME composition and keys already handled by another listener.
+    if (e.isComposing || e.defaultPrevented) return;
+
     // Bare key: must not be in an input
     if (inInput) return;
 
