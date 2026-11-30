@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static character_tags %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 {% if character %}{% url 'characters:detail' club.slug character.pk as back %}{% else %}{% url 'characters:mine' club.slug as back %}{% endif %}
@@ -34,13 +34,17 @@
     <div class="wm-sheet-grid mt-3">
       <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-abilities">
         <h2 class="wm-sheet-box-title" id="form-abilities">Abilities</h2>
-        <div class="wm-sheet-abilities-form">
-          {% include "player_characters/characters/_field_current.html" with field=form.strength current=current.strength %}
-          {% include "player_characters/characters/_field_current.html" with field=form.dexterity current=current.dexterity %}
-          {% include "player_characters/characters/_field_current.html" with field=form.constitution current=current.constitution %}
-          {% include "player_characters/characters/_field_current.html" with field=form.intelligence current=current.intelligence %}
-          {% include "player_characters/characters/_field_current.html" with field=form.wisdom current=current.wisdom %}
-          {% include "player_characters/characters/_field_current.html" with field=form.charisma current=current.charisma %}
+        <div class="wm-ability-groups">
+          {% for group_name, fields in form.ability_groups %}
+          <fieldset class="wm-ability-group">
+            <legend class="wm-ability-group-title">{{ group_name }}</legend>
+            <div class="wm-ability-fields">
+              {% for field in fields %}
+              {% include "player_characters/characters/_field_current.html" with field=field current=current|get_item:field.name %}
+              {% endfor %}
+            </div>
+          </fieldset>
+          {% endfor %}
         </div>
       </section>
       <section class="wm-sheet-box wm-sheet-full" aria-labelledby="form-combat">

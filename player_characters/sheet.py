@@ -7,7 +7,7 @@ from items.weights import format_weight, item_weight_total
 from ledger.coins import display_parts, format_coins
 from ledger.services import coin_balance, held_coins, held_items, item_quantities
 
-from .models import ABILITIES
+from .models import ABILITIES, ABILITY_GROUPS
 from .xp_levels import MAX_LEVEL, level_for_xp, next_threshold, progress_fraction
 
 DASH = "—"
@@ -80,6 +80,19 @@ def ability_rows(character):
             }
         )
     return rows
+
+
+def ability_groups(character):
+    """The six ability scores grouped into Physical and Mental, in ABILITIES order.
+
+    Built from ``ability_rows`` so every caller shares one row per ability.
+    Returns [{"name": "Physical", "abilities": [row, row, row]}, ...].
+    """
+    rows = {row["field"]: row for row in ability_rows(character)}
+    groups = []
+    for group_name, fields in ABILITY_GROUPS:
+        groups.append({"name": group_name, "abilities": [rows[field] for field in fields]})
+    return groups
 
 
 def xp_progress(character):
