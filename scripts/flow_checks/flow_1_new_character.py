@@ -1190,6 +1190,164 @@ def check_death_undo(w: Walker) -> None:
     )
 
 
+def check_sheet_note(w: Walker) -> None:
+    """Check the row Note button: save a note, reload, verify it persists per U122.
+
+    U122: the owner sees a filled "Edit note" icon whose `title` holds the note's
+    first line. The inline `.wm-sheet-note` div is only for non-owners
+    (GMs / club admins), so the owner assertion deliberately does not look for it.
+    """
+    page = w.page
+    NOTE_TEXT = "Test note from flow check"
+
+    note_btns = page.locator('a[aria-label="Add note"]').all()
+    if not note_btns:
+        w.ck(
+            "sheet: row note button present",
+            "present",
+            "missing",
+            False,
+        )
+        return
+    note_btns[0].click()
+    textarea = page.locator("#app-modal .modal-content textarea[name='text']")
+    shown = wait_until(lambda: textarea.count() == 1, 5)
+    w.ck(
+        "sheet: row note opens modal",
+        "modal visible with textarea",
+        "visible" if shown else "hidden",
+        shown,
+    )
+    if not shown:
+        return
+    textarea.first.fill(NOTE_TEXT)
+    save_btn = page.locator("#app-modal .modal-content button[type='submit']").first
+    if not save_btn.count():
+        w.ck(
+            "sheet: note save button present",
+            "present",
+            "missing",
+            False,
+        )
+        return
+    try:
+        save_btn.click()
+    except Exception:
+        # HTMX may redirect (detach the button) as the save completes.
+        pass
+    # HTMX redirects to the sheet after saving; wait for the sheet URL.
+    on_sheet = wait_until(
+        lambda: SHEET_PATH_RE.search(page.evaluate("location.pathname")) is not None,
+        10,
+    )
+    # The save confirmation is rendered as a .wm-alert (not a .wm-toast), since
+    # the view queues a plain messages.success().
+    alert_ok = wait_until(
+        lambda: any("Saved note" in el.inner_text() for el in page.locator(".wm-alert").all()),
+        10,
+    )
+    w.ck(
+        "sheet: row note save",
+        "2xx/3xx back on sheet + 'Saved note' alert",
+        f"on_sheet={bool(on_sheet)} alert={'yes' if alert_ok else 'no'}",
+        bool(on_sheet) and bool(alert_ok),
+    )
+
+    # Reload: the note persists. Owner sees the filled icon; tooltip = first line.
+    resp = page.reload(wait_until="networkidle")
+    status = resp.status if resp else None
+    w.ck(
+        "sheet: reload after saving note",
+        "2xx/3xx",
+        status,
+        status is not None and 200 <= status < 400,
+    )
+
+    note_btns = page.locator('a[aria-label="Edit note"]').all()
+    if note_btns:
+        btn = note_btns[0]
+        # Bootstrap moves the title into data-bs-original-title after init.
+        title = btn.get_attribute("data-bs-original-title") or btn.get_attribute("title") or ""
+        w.ck(
+            "sheet: note button filled after reload",
+            "aria-label='Edit note'",
+            btn.get_attribute("aria-label"),
+            btn.get_attribute("aria-label") == "Edit note",
+        )
+        w.ck(
+            "sheet: note tooltip starts with saved text",
+            f"tooltip starts with '{NOTE_TEXT}'",
+            title,
+            title.startswith(NOTE_TEXT),
+        )
+        # Reopen the modal: the saved text should be prefilled.
+        btn.click()
+        shown_again = wait_until(
+            lambda: page.locator("#app-modal .modal-content textarea[name='text']").count() == 1,
+            5,
+        )
+        if shown_again:
+            prefilled = page.locator(
+                "#app-modal .modal-content textarea[name='text']"
+            ).first.input_value()
+            w.ck(
+                "sheet: note modal prefilled on reopen",
+                NOTE_TEXT,
+                prefilled,
+                prefilled == NOTE_TEXT,
+            )
+            # Cancel to close without clearing the note.
+            page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").first.click()
+            wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
+        else:
+            w.ck("sheet: note modal reopens", "opens", "failed", False)
+    else:
+        w.ck(
+            "sheet: note button filled after reload",
+            "Edit note",
+            "missing",
+            False,
+        )
+        return
+
+    # Optional: clear the note (empty Save) and confirm it returns to "Add note".
+    page.locator('a[aria-label="Edit note"]').first.click()
+    textarea = page.locator("#app-modal .modal-content textarea[name='text']")
+    if wait_until(lambda: textarea.count() == 1, 5):
+        textarea.first.fill("")
+        save_btn = page.locator("#app-modal .modal-content button[type='submit']").first
+        if save_btn.count():
+            try:
+                save_btn.click()
+            except Exception:
+                pass
+            wait_until(
+                lambda: SHEET_PATH_RE.search(page.evaluate("location.pathname")) is not None,
+                10,
+            )
+            cleared_ok = wait_until(
+                lambda: any(
+                    "Cleared note" in el.inner_text() or "Saved note" in el.inner_text()
+                    for el in page.locator(".wm-alert").all()
+                ),
+                10,
+            )
+            w.ck(
+                "sheet: clear note alert",
+                "'Cleared note' alert",
+                "yes" if cleared_ok else "no",
+                cleared_ok,
+            )
+            page.reload(wait_until="networkidle")
+            add_btns = page.locator('a[aria-label="Add note"]').all()
+            w.ck(
+                "sheet: cleared note returns to Add note",
+                "aria-label='Add note'",
+                "yes" if add_btns else "no",
+                bool(add_btns),
+            )
+
+
 def check_second_path(w: Walker) -> None:
     """A custom 'Other' class/background has no choice groups: goes straight to sheet."""
     page = w.page
@@ -1293,6 +1451,9 @@ def run_flow(w: Walker) -> None:
         "sheet after reload",
         lambda: check_sheet(w, expected_header, expected_items),
     )
+
+    # Sheet note: save a row note as the player and verify it persists per U122.
+    w.section("sheet note", lambda: check_sheet_note(w))
 
     # Fresh navigation to sheet URL (not via Alice's selected character).
     if w.sheet_url:
