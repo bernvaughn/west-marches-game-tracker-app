@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 
 from items.models import Item
-from items.widgets import ItemPickerWidget
+from items.widgets import ItemMultiPickerWidget, ItemPickerWidget
 from quests.forms import RequirementForm, RewardForm
 from quests.models import Quest, QuestRequirement, QuestReward
 
@@ -152,9 +152,10 @@ def test_quest_create_page_renders_picker_widget(admin_client, club):
     assert response.status_code == 200
 
     html = response.content.decode()
-    # Widget renders search input and hidden input
+    # Widget renders search input and hidden input; the quest rows use a short
+    # placeholder so it is not clipped on narrow screens (390 px).
     assert 'type="search"' in html
-    assert 'placeholder="Search items by name, type, or trait..."' in html
+    assert 'placeholder="Search items..."' in html
     # Multiple item fields (requirements and rewards)
     assert html.count('name="req-0-item"') >= 1
     assert html.count('name="rew-0-item"') >= 1
@@ -170,7 +171,7 @@ def test_quest_edit_page_renders_picker_widget(admin_client, club, quest):
 
     html = response.content.decode()
     assert 'type="search"' in html
-    assert 'placeholder="Search items by name, type, or trait..."' in html
+    assert 'placeholder="Search items..."' in html
 
 
 @pytest.mark.story("S3")
@@ -433,3 +434,193 @@ def test_existing_retired_item_kept_on_edit(admin_client, club, quest, req_item,
     assert QuestRequirement.objects.get(pk=req.pk).quantity == 3
     quest.refresh_from_db()
     assert quest.name == "Renamed"
+
+
+@pytest.mark.story("S3")
+def test_widget_selected_state_shows_selected_item(club):
+    """The widget renders the selected item's name, symbol and value for a saved row."""
+    item = Item.objects.create(club=club, name="Wolf Pelt", symbol="🐺", value_cp=100)
+    widget = ItemPickerWidget(club=club)
+    context = widget.get_context("item", item.pk, {"id": "item_picker_requirement"})
+
+    assert context["widget"]["selected_items"] == [
+        {"pk": item.pk, "name": "Wolf Pelt", "symbol": "🐺", "value": "1 gp"}
+    ]
+
+    html = widget.render("item", item.pk, {"id": "item_picker_requirement"})
+    assert "wm-item-picker-selected" in html
+    assert "Wolf Pelt" in html
+    assert "🐺" in html
+    assert "1 gp" in html
+    # With a single item picked, the search box is hidden
+    assert '<div class="wm-item-picker-search" hidden>' in html
+
+
+@pytest.mark.story("S3")
+def test_widget_selected_state_shows_value_without_symbol(club):
+    """Items without a symbol still show name and value in the selected state."""
+    item = Item.objects.create(club=club, name="Rope", value_cp=100)
+    widget = ItemPickerWidget(club=club)
+    html = widget.render("item", item.pk, {"id": "item_picker"})
+
+    assert "Rope" in html
+    assert "1 gp" in html
+    assert "wm-item-symbol-empty" in html
+
+
+@pytest.mark.story("S3")
+def test_widget_empty_row_shows_search_box(club):
+    """With no item selected, the widget shows the search box and no selected block."""
+    widget = ItemPickerWidget(club=club)
+    context = widget.get_context("item", None, {"id": "item_picker"})
+
+    assert context["widget"]["selected_items"] == []
+    html = widget.render("item", None, {"id": "item_picker"})
+
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    assert soup.select_one(".wm-item-picker-selected") is None
+    search = soup.select_one(".wm-item-picker-search")
+    assert search is not None
+    assert not search.has_attr("hidden")
+
+
+@pytest.mark.story("S3")
+def test_widget_selected_state_includes_retired_current_item(club):
+    """A retired item that is still the current value still shows in the selected state."""
+    item = Item.objects.create(club=club, name="Old Pelt", symbol="🦥", value_cp=10, retired=True)
+    widget = ItemPickerWidget(club=club)
+    context = widget.get_context("item", item.pk, {"id": "item_picker"})
+
+    assert len(context["widget"]["selected_items"]) == 1
+    assert context["widget"]["selected_items"][0]["name"] == "Old Pelt"
+    assert context["widget"]["selected_items"][0]["value"] == "1 sp"
+    # The fallback select still offers the retired current item
+    assert item in context["widget"]["fallback_items"]
+
+
+@pytest.mark.story("S3")
+def test_widget_bad_value_yields_no_selected_state(club):
+    """An unparseable value yields an empty selected state instead of an error."""
+    widget = ItemPickerWidget(club=club)
+    for bad in (None, "", "not-an-id", "5,x", ["not-an-id"]):
+        context = widget.get_context("item", bad, {"id": "item_picker"})
+        assert context["widget"]["selected_items"] == []
+
+
+@pytest.mark.story("S3")
+def test_widget_without_club_does_not_error_or_leak():
+    """A club-less widget renders no selected state and no search URL."""
+    widget = ItemPickerWidget()
+    context = widget.get_context("item", 5, {"id": "item_picker"})
+
+    assert context["widget"]["selected_items"] == []
+    assert context["widget"]["search_url"] == ""
+    assert context["widget"]["fallback_items"] == []
+
+    html = widget.render("item", 5, {"id": "item_picker"})
+    assert "wm-item-picker-selected" not in html
+
+
+@pytest.mark.story("S3")
+def test_multi_widget_selected_items(club):
+    """The multi-pick widget renders one selected entry per selected item."""
+    item1 = Item.objects.create(club=club, name="Wolf Pelt", symbol="🐺", value_cp=100)
+    item2 = Item.objects.create(club=club, name="Bear Pelt", value_cp=200)
+    widget = ItemMultiPickerWidget(club=club)
+
+    context = widget.get_context("items", [item1.pk, item2.pk], {"id": "item_picker_multi"})
+    assert [entry["pk"] for entry in context["widget"]["selected_items"]] == [item1.pk, item2.pk]
+    assert context["widget"]["selected_items"][0]["value"] == "1 gp"
+    assert context["widget"]["selected_items"][1]["value"] == "2 gp"
+
+    # A comma-separated string value (as format_value produces) parses too
+    context = widget.get_context("items", f"{item1.pk},{item2.pk}", {"id": "item_picker_multi"})
+    assert [entry["pk"] for entry in context["widget"]["selected_items"]] == [item1.pk, item2.pk]
+
+    html = widget.render("items", [item1.pk, item2.pk], {"id": "item_picker_multi"})
+    assert html.count("wm-item-picker-chip") == 2
+    assert "Wolf Pelt" in html and "Bear Pelt" in html
+    # Multi-pick keeps the search box visible
+    assert '<div class="wm-item-picker-search" hidden>' not in html
+
+
+@pytest.mark.story("S3")
+def test_nojs_fallback_selects_current_item(club, req_item):
+    """The <noscript> select lists club items with the current one selected."""
+    widget = ItemPickerWidget(club=club)
+    html = widget.render("item", req_item.pk, {"id": "item_picker"})
+
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    select = soup.select_one("noscript select")
+    assert select is not None
+    option = select.find("option", value=str(req_item.pk))
+    assert option is not None
+    assert option.has_attr("selected")
+
+
+@pytest.mark.story("S3")
+def test_quest_edit_page_shows_selected_item(admin_client, club, quest):
+    """The edit page shows the saved requirement item in the picker's selected state."""
+    url = _url("edit", club, quest.pk)
+    response = admin_client.get(url)
+    assert response.status_code == 200
+
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(response.content.decode(), "html.parser")
+    selected = soup.select_one(".wm-item-picker-selected")
+    assert selected is not None
+    assert quest.requirements.first().item.name in selected.get_text(" ", strip=True)
+    assert "1 gp" in selected.get_text(" ", strip=True)
+    # Search box hidden for the picked row
+    search = soup.select_one(".wm-item-picker-search")
+    assert search is not None and search.has_attr("hidden")
+
+
+@pytest.mark.story("S3")
+def test_quest_edit_page_shows_search_box_for_empty_rows(admin_client, club, quest):
+    """A requirement row with no item still shows the search box."""
+    url = _url("edit", club, quest.pk)
+    response = admin_client.get(url)
+    assert response.status_code == 200
+
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(response.content.decode(), "html.parser")
+    # The first picked row hides its search, empty rows keep it visible
+    searches = soup.select(".wm-item-picker-search")
+    assert len(searches) >= 2
+    visible = [s for s in searches if not s.has_attr("hidden")]
+    assert len(visible) >= 1
+
+
+@pytest.mark.story("S3")
+def test_quest_create_page_shows_search_boxes(admin_client, club):
+    """The new quest page shows only search boxes (no saved items yet)."""
+    url = _url("create", club)
+    response = admin_client.get(url)
+    assert response.status_code == 200
+
+    html = response.content.decode()
+    assert "wm-item-picker-selected" not in html
+    assert html.count('placeholder="Search items..."') >= 6
+
+
+@pytest.mark.story("S3")
+def test_quest_edit_modal_shows_selected_item(admin_client, club, quest):
+    """The HTMX-rendered edit modal shows the saved requirement item."""
+    url = _url("edit", club, quest.pk)
+    response = admin_client.get(url, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200
+
+    html = response.content.decode()
+    assert quest.requirements.first().item.name in html
+    assert "wm-item-picker-selected" in html
+    assert "1 gp" in html
+    # Django {# #} comments must not leak into rendered HTML
+    assert "{#" not in html
+    assert "#}" not in html

@@ -21,15 +21,36 @@ Context:
     {% if widget.attrs.required %}required{% endif %}
   >
 
+  {# Selected item state: shown instead of the search box when a single item is picked, or as chips alongside the search box for multi-pick. #}
+  {% if widget.selected_items %}
+    <div class="wm-item-picker-selected" aria-live="polite">
+      {% for item in widget.selected_items %}
+        <div class="wm-item-picker-chip d-flex align-items-center gap-2 flex-wrap" data-item-pk="{{ item.pk }}">
+          {% if item.symbol %}
+            <span class="wm-item-symbol" aria-hidden="true">{{ item.symbol }}</span>
+          {% else %}
+            <span class="wm-item-symbol wm-item-symbol-empty" aria-hidden="true">{% include "components/icon.html" with name="box" %}</span>
+          {% endif %}
+          <span class="fw-medium">{{ item.name }}</span>
+          <span class="wm-item-picker-value"><span class="small text-muted">{{ item.value }}</span></span>
+          {% if not widget.multi %}
+            <button type="button" class="btn btn-sm btn-outline-secondary wm-item-picker-change" aria-label="Change {{ item.name }}">Change</button>
+          {% endif %}
+          <button type="button" class="btn btn-sm btn-outline-danger wm-item-picker-remove" aria-label="Remove {{ item.name }}">Remove</button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   {# Search input #}
-  <div class="wm-item-picker-search">
+  <div class="wm-item-picker-search"{% if widget.selected_items and not widget.multi %} hidden{% endif %}>
     <label class="visually-hidden" for="{{ widget_id }}_search">Search items</label>
     <input
       type="search"
       name="q"
       id="{{ widget_id }}_search"
       class="form-control"
-      placeholder="Search items by name, type, or trait..."
+      placeholder="{{ widget.attrs.placeholder|default:'Search items by name, type, or trait...' }}"
       autocomplete="off"
       aria-controls="{{ widget_id }}_results"
       aria-expanded="false"

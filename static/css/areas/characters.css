@@ -223,10 +223,18 @@
 .wm-sheet-stats { display: grid; grid-template-columns: auto 1fr; gap: var(--wm-space-1) var(--wm-space-3); margin: 0; }
 .wm-sheet-stats dt { font-weight: 400; color: var(--wm-text-muted); }
 .wm-sheet-stats dd { margin: 0; font-weight: 600; }
-@media (min-width: 48rem) { .wm-sheet-abilities { grid-template-columns: repeat(6, 1fr); } }
+/* U169: Physical and Mental ability groups - one column on phones, two side by side above. */
+.wm-sheet-ability-groups { display: grid; gap: var(--wm-space-4); grid-template-columns: 1fr; }
+.wm-sheet-ability-group-title { font-size: var(--wm-text-sm); font-weight: 600; color: var(--wm-text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 var(--wm-space-1); }
 .wm-sheet-ledger-box { margin-top: var(--wm-space-4); }
 .wm-sheet-header-fields, .wm-sheet-abilities-form { display: grid; gap: var(--wm-space-2); grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin-top: var(--wm-space-2); }
 .wm-sheet-abilities-form input[type=number] { max-width: 8rem; }
+/* U169: Physical and Mental fieldsets on the character form. One column on phones,
+   three side by side above 40rem; no browser fieldset border. */
+.wm-ability-group { border: none; padding: 0; margin: 0; }
+.wm-ability-group-title { font-size: var(--wm-text-sm); font-weight: 600; color: var(--wm-text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 var(--wm-space-1); padding: 0; width: auto; }
+.wm-ability-fields { display: grid; gap: var(--wm-space-2); grid-template-columns: 1fr; }
+@media (min-width: 40rem) { .wm-ability-fields { grid-template-columns: repeat(3, 1fr); } }
 .wm-character-form textarea { width: 100%; }
 /* U69: each edit input shows its saved value beside it. */
 .wm-field-pair { display: grid; gap: 0 var(--wm-space-2); grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
@@ -241,7 +249,8 @@
   .wm-field-pair, .wm-field-pair--wide { grid-template-columns: minmax(0, 1fr); }
   .wm-field-current { margin-top: 0; }
 }
-@media print { .wm-sheet-ledger-box { display: none; } .wm-sheet-abilities { grid-template-columns: repeat(6, 1fr); } }
+@media print { .wm-sheet-ledger-box { display: none; } .wm-sheet-ability-groups { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 48rem) { .wm-sheet-ability-groups { grid-template-columns: repeat(2, 1fr); } }
 
 /* Character slips: 2 x 6 per portrait page. Inch sizes are physical paper sizes. Frame is .wm-pass in components.css. */
 .wm-slip-sheet { display: grid; grid-template-columns: repeat(2, 4in); grid-auto-rows: 1.75in; width: 8in; margin-bottom: var(--wm-space-4); }
@@ -257,7 +266,7 @@
 .wm-pill-label { font-size: 7pt; }
 .wm-pill-value { font-size: 8.5pt; font-weight: 700; }
 .wm-slip-foot { margin: auto 0 0; font-size: 7pt; font-variant: small-caps; letter-spacing: 0.08em; }
-.wm-slip-abilities { display: grid; grid-template-columns: repeat(2, 0.55in); grid-template-rows: repeat(3, 1fr); gap: 0.05in; padding-left: 0.1in; align-content: center; }
+.wm-slip-abilities { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, 0.55in); grid-template-rows: repeat(3, 1fr); gap: 0.05in; padding-left: 0.1in; align-content: center; }
 .wm-slip-ability { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 0.05in; }
 .wm-slip-ability-label { font-size: 7pt; font-weight: 700; }
 .wm-slip-ability-score { font-size: 11pt; line-height: 1; }

@@ -421,6 +421,16 @@
     display: grid;
     grid-template-columns: repeat(2, var(--wm-size-touch));
   }
+
+  /* Review page: checkbox labels and sort links reach 44 px tap target. */
+  .wm-data-table .wm-check-tap,
+  .wm-data-table .wm-sort-link {
+    min-height: var(--wm-size-touch);
+    min-width: var(--wm-size-touch);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 /* Wrap-up panel (P21) */

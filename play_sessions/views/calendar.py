@@ -35,9 +35,11 @@ def calendar_page(request, club_slug):
     first_month = coming_up_data["first_month"]
     show_month_link = False
     month_link = None
+    month_link_label = None
     if first_month and (first_month[0] != year or first_month[1] != month):
         show_month_link = True
         month_link = f"{first_month[0]:04d}-{first_month[1]:02d}"
+        month_link_label = f"{cal_module.month_name[first_month[1]]} {first_month[0]}"
 
     token = get_or_create_token(club)  # creates the token on first use
     feed_url = request.build_absolute_uri(reverse("play_sessions_public:feed", args=[token]))
@@ -58,6 +60,7 @@ def calendar_page(request, club_slug):
         "first_month": first_month,
         "show_month_link": show_month_link,
         "month_link": month_link,
+        "month_link_label": month_link_label,
         "membership": membership,
     }
     return render(request, "play_sessions/calendar.html", context)

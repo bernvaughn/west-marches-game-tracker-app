@@ -1,11 +1,11 @@
 {% extends "components/modal_frame.html" %}
 {% load accounts_tags loot_tags static life_tags %}
 
-{% block title %}Request Magic Starting Item{% endblock %}
+{% block title %}Request a magic starting item{% endblock %}
 
 {% block body %}
 <div class="mb-3">
-    <label for="id_item" class="form-label">Magic Item</label>
+    <label for="id_item" class="form-label">Magic item</label>
     <select class="form-select" id="id_item" name="item" required>
         <option value="" disabled selected>Select a magic item...</option>
         {% for option in magic_options %}
@@ -65,7 +65,7 @@
 <p class="wm-sheet-note" role="status">{{ reason }}</p>
 {% else %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-<button type="submit" class="btn btn-primary">Submit Request</button>
+<button type="submit" class="btn btn-primary">Send request</button>
 {% endif %}
 {% endwith %}
 {% endblock %}

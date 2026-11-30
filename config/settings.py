@@ -273,8 +273,10 @@ SECURE_HSTS_PRELOAD = os.environ.get("DJANGO_SECURE_HSTS_PRELOAD", "1") not in (
 )
 
 # Content Security
+# SECURE_CONTENT_TYPE_NOSNIFF sends X-Content-Type-Options: nosniff.
+# SECURE_BROWSER_XSS_FILTER was removed in Django 4.0. Do not set it.
+# The deprecated X-XSS-Protection header is not sent.
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_BROWSER_XSS_FILTER = True
 
 # Secure Cookies
 SESSION_COOKIE_SECURE = os.environ.get("DJANGO_SESSION_COOKIE_SECURE", "1") not in (

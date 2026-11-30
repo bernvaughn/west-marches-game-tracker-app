@@ -1,6 +1,7 @@
 """Browser-free tests for the pure helpers in scripts/flow_checks/flow_10_admin_message.py."""
 
 from scripts.flow_checks.flow_10_admin_message import (
+    approvals_count,
     coins_to_cp,
     detail_pk,
     message_pk,
@@ -53,3 +54,19 @@ def test_coins_to_cp_sums_every_coin_part():
     assert coins_to_cp("no coins") is None
     assert coins_to_cp("") is None
     assert coins_to_cp(None) is None
+
+
+def test_coins_to_cp_handles_the_multi_coin_grant():
+    assert coins_to_cp("1 gp 5 sp") == 150
+    assert coins_to_cp("5 sp 1 gp") == 150
+
+
+def test_approvals_count_reads_the_badge():
+    html = (
+        '<button class="approvals-menu">Approvals '
+        '<span class="badge text-bg-danger approvals-total">3</span></button>'
+    )
+    assert approvals_count(html) == 3
+    assert approvals_count("<button>Approvals</button>") is None
+    assert approvals_count("") is None
+    assert approvals_count(None) is None

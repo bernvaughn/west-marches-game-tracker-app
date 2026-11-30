@@ -11,11 +11,11 @@
 <h3>Requirements</h3>
 {{ reqs.management_form }}
 {{ reqs.non_form_errors }}
-{% for f in reqs %}<fieldset class="wm-quest-row">{{ f.non_field_errors }}{{ f }}</fieldset>{% endfor %}
+{% for f in reqs %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
 <h3>Rewards</h3>
 {{ rews.management_form }}
 {{ rews.non_form_errors }}
-{% for f in rews %}<fieldset class="wm-quest-row">{{ f.non_field_errors }}{{ f }}</fieldset>{% endfor %}
+{% for f in rews %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
 {% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

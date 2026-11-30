@@ -14,19 +14,19 @@
   <table class="table table-sm table-striped wm-data-table">
     <thead>
       <tr>
-        <th class="wm-col-w-40px"><input type="checkbox" id="select-all" aria-label="Select all groups"></th>
-        <th><a href="?sort=name&dir={{ next_dir.name }}&q={{ q }}">Name{% if sort == "name" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</a></th>
-        <th class="num"><a href="?sort=quantity&dir={{ next_dir.quantity }}&q={{ q }}">Total qty{% if sort == "quantity" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</a></th>
-        <th class="num"><a href="?sort=holders&dir={{ next_dir.holders }}&q={{ q }}">Holders{% if sort == "holders" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</a></th>
-        <th><a href="?sort=first&dir={{ next_dir.first }}&q={{ q }}">First added{% if sort == "first" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</a></th>
-        <th><a href="?sort=last&dir={{ next_dir.last }}&q={{ q }}">Last added{% if sort == "last" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</a></th>
+        <th class="wm-col-w-40px"><label class="d-inline-flex align-items-center justify-content-center p-2 wm-check-tap"><input type="checkbox" id="select-all" class="form-check-input wm-check-sm" aria-label="Select all groups"></label></th>
+        <th{% if sort == "name" %} aria-sort="{% if direction == "desc" %}descending{% else %}ascending{% endif %}"{% endif %}><a class="wm-sort-link" href="?sort=name&dir={{ next_dir.name }}&q={{ q|urlencode }}" title="Sort by name">Name<span aria-hidden="true">{% if sort == "name" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</span></a></th>
+        <th class="num"{% if sort == "quantity" %} aria-sort="{% if direction == "desc" %}descending{% else %}ascending{% endif %}"{% endif %}><a class="wm-sort-link" href="?sort=quantity&dir={{ next_dir.quantity }}&q={{ q|urlencode }}" title="Sort by total quantity">Total qty<span aria-hidden="true">{% if sort == "quantity" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</span></a></th>
+        <th class="num"{% if sort == "holders" %} aria-sort="{% if direction == "desc" %}descending{% else %}ascending{% endif %}"{% endif %}><a class="wm-sort-link" href="?sort=holders&dir={{ next_dir.holders }}&q={{ q|urlencode }}" title="Sort by holders">Holders<span aria-hidden="true">{% if sort == "holders" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</span></a></th>
+        <th{% if sort == "first" %} aria-sort="{% if direction == "desc" %}descending{% else %}ascending{% endif %}"{% endif %}><a class="wm-sort-link" href="?sort=first&dir={{ next_dir.first }}&q={{ q|urlencode }}" title="Sort by first added">First added<span aria-hidden="true">{% if sort == "first" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</span></a></th>
+        <th{% if sort == "last" %} aria-sort="{% if direction == "desc" %}descending{% else %}ascending{% endif %}"{% endif %}><a class="wm-sort-link" href="?sort=last&dir={{ next_dir.last }}&q={{ q|urlencode }}" title="Sort by last added">Last added<span aria-hidden="true">{% if sort == "last" %}{% if direction == "asc" %} ▲{% else %} ▼{% endif %}{% endif %}</span></a></th>
         <th class="actions">Action</th>
       </tr>
     </thead>
     <tbody>
     {% for g in groups %}
       <tr>
-        <td><input type="checkbox" name="name_keys" value="{{ g.name_key }}" class="group-checkbox" data-name="{{ g.display_name }}"></td>
+        <td><label class="d-inline-flex align-items-center justify-content-center p-2 wm-check-tap"><input type="checkbox" name="name_keys" value="{{ g.name_key }}" class="form-check-input wm-check-sm group-checkbox" data-name="{{ g.display_name }}" aria-label="Select {{ g.display_name }}"></label></td>
         <td>{{ g.display_name }}</td>
         <td class="num">{{ g.total_quantity }}</td>
         <td class="num">{{ g.holder_count }}</td>
@@ -66,10 +66,11 @@
   </table>
   </div>
 
-  <div class="mt-3 d-flex gap-2 no-print">
-    <button type="submit" id="merge-selected-btn" class="btn btn-primary" disabled>
+  <div class="mt-3 d-flex gap-2 align-items-center no-print">
+    <button type="submit" id="merge-selected-btn" class="btn btn-primary" disabled aria-describedby="merge-help">
       Merge selected
     </button>
+    <p id="merge-help" class="form-text mb-0 align-self-center">Tick two or more items to merge.</p>
   </div>
 </form>
 <script src="/static/js/player_items_review.js" defer></script>

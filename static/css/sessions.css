@@ -1,7 +1,7 @@
 /* Sessions calendar (P3): month grid and phone list. Colours come from tokens only. */
-.sessions-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+.sessions-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--wm-space-2); }
 .sessions-month { margin: 0; font-size: 1.125rem; font-weight: 600; }
-.sessions-nav-link { text-decoration: none; color: var(--wm-text); padding: .25rem .5rem; border: 1px solid var(--wm-border); border-radius: .375rem; }
+.sessions-nav-link { text-decoration: none; color: var(--wm-text); padding: var(--wm-space-1) var(--wm-space-2); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-md); display: inline-flex; align-items: center; justify-content: center; }
 .sessions-nav-link:hover, .sessions-nav-link:focus { background: var(--wm-neutral-bg); }
 .sessions-week { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--wm-border); }
 .sessions-cell { min-height: 1.75rem; padding: .125rem .375rem; border-left: 1px solid var(--wm-border); border-bottom: 1px solid var(--wm-border); display: flex; flex-direction: column; gap: 2px; }
@@ -35,19 +35,29 @@
 .coming-up-row { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; padding: .625rem 0; border-bottom: 1px solid var(--wm-border); text-decoration: none; color: var(--wm-text); }
 .coming-up-row--cancelled { opacity: .6; }
 .coming-up-row--cancelled .coming-up-title { text-decoration: line-through; }
-.coming-up-row--next { border-color: var(--wm-accent); background: var(--wm-neutral-bg); border-radius: .375rem; }
+.coming-up-row--next { border-color: var(--wm-accent); background: var(--wm-neutral-bg); border-radius: var(--wm-radius-md); }
 .coming-up-title { font-weight: 600; }
 .coming-up-title:hover { text-decoration: underline; }
 .coming-up-when { color: var(--wm-text-muted); font-size: var(--wm-text-sm); line-height: 1.5; overflow-wrap: anywhere; }
 .coming-up-when-text { color: var(--wm-text-muted); }
 .coming-up-gm, .coming-up-yes, .coming-up-answer { font-size: var(--wm-text-sm); color: var(--wm-text-muted); }
-.coming-up-badge { font-size: var(--wm-text-xs); font-weight: 700; padding: .125rem .375rem; border-radius: .375rem; background: var(--wm-accent); color: #fff; }
+.coming-up-badge { font-size: var(--wm-text-xs); font-weight: 700; padding: var(--wm-space-1); border-radius: var(--wm-radius-md); background: var(--wm-accent); color: #fff; }
 .coming-up-badge--next { background: var(--wm-accent); color: #fff; }
+@media (max-width: 575.98px) {
+  .sessions-nav-link {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .coming-up-show-month-link {
+    min-height: 44px;
+  }
+}
+
 @media print { .coming-up { display: none !important; } }
 
 /* Show that month link below the coming-up list */
-.coming-up-show-month { margin: .25rem 0 0; }
-.coming-up-show-month-link { font-size: var(--wm-text-sm); color: var(--wm-accent); text-decoration: none; }
+.coming-up-show-month { margin: var(--wm-space-3) 0; }
+.coming-up-show-month-link { font-size: var(--wm-text-sm); color: var(--wm-accent); text-decoration: none; display: inline-flex; align-items: center; }
 .coming-up-show-month-link:hover, .coming-up-show-month-link:focus { text-decoration: underline; }
 
 /* Last session card (P22): milestone badges and print hiding. Colours from tokens only. */

@@ -43,7 +43,7 @@
           </ul>
         </div>
         {% endif %}
-        <a class="btn btn-sm btn-primary ms-2"
+        <a class="btn btn-sm btn-outline-secondary ms-2"
            hx-get="{% url 'accounts:print_session_pack_modal' club.slug character.pk %}"
            hx-target="#app-modal .modal-content"
            data-app-modal>

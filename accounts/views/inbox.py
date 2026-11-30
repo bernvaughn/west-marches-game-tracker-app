@@ -663,9 +663,13 @@ def message_detail(request, club_slug, pk):
 
     # Check permissions: only sender or club admins/GM can view
     membership = request.membership
-    if msg.sender_id != membership.id:
-        if not (membership.is_game_master or membership.is_club_admin):
-            raise Http404
+    # For superusers without membership, membership is None
+    is_sender = membership is not None and msg.sender_id == membership.id
+    is_admin = request.user.is_superuser or (
+        membership is not None and (membership.is_game_master or membership.is_club_admin)
+    )
+    if not is_sender and not is_admin:
+        raise Http404
 
     return render(
         request,
@@ -673,7 +677,7 @@ def message_detail(request, club_slug, pk):
         {
             "msg": msg,
             "page_title": f"Message #{msg.pk}",
-            "is_sender": msg.sender_id == membership.id,
-            "is_admin": membership.is_game_master or membership.is_club_admin,
+            "is_sender": is_sender,
+            "is_admin": is_admin,
         },
     )

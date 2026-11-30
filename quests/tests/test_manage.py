@@ -1,11 +1,14 @@
 from datetime import timedelta
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 from django.utils import timezone
 
 from items.models import Item
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
+
+HX = {"HTTP_HX_REQUEST": "true"}
 
 TODAY = timezone.localdate
 
@@ -138,6 +141,43 @@ def test_untouched_extra_reward_row_is_ignored(admin_client, club, item):
 
 
 @pytest.mark.story("Q1")
+def test_quest_manage_rows_have_labels(admin_client, club, quest):
+    """Rows show Item and Quantity labels (Coins on rewards), a Remove label
+    only on saved rows, the quantity help text, and no inline styles.
+    Rows render in formset order: requirement rows first, then reward rows."""
+    for url in (_url("create", club), _url("edit", club, quest.pk)):
+        for headers in ({}, HX):
+            resp = admin_client.get(url, **headers)
+            assert resp.status_code == 200, resp.content.decode()
+            html = resp.content.decode()
+            assert "Units for stacked items" in html
+            soup = BeautifulSoup(html, "html.parser")
+            rows = soup.select("fieldset.wm-quest-row")
+            assert rows, f"no quest rows on {url}"
+            saved = 0
+            row_idx = 0
+            for formset in (resp.context["reqs"], resp.context["rews"]):
+                for f in formset.forms:
+                    row = rows[row_idx]
+                    row_idx += 1
+                    assert not row.select_one("[style]"), f"inline style in a row on {url}"
+                    labels = {label.get_text(" ", strip=True) for label in row.select("label")}
+                    assert "Item" in labels, f"missing Item label on {url}"
+                    assert "Quantity" in labels, f"missing Quantity label on {url}"
+                    is_reward = bool(row.select_one('[name^="rew-"][name$="-coins_pp"]'))
+                    if is_reward:
+                        assert "Coins" in labels, f"missing Coins label on {url}"
+                    else:
+                        assert "Coins" not in labels
+                    if f.instance.pk:
+                        assert "Remove" in labels, f"missing Remove label on saved row ({url})"
+                        saved += 1
+                    else:
+                        assert "Remove" not in labels, f"spare row shows Remove on {url}"
+            assert row_idx == len(rows)
+
+
+@pytest.mark.story("Q1")
 def test_delete_without_completions(admin_client, club, quest):
     resp = admin_client.post(_url("delete", club, quest.pk))
     assert resp.status_code == 302
@@ -207,7 +247,7 @@ def test_future_quest_listed_upcoming(admin_client, club, item):
     )
     assert resp.status_code == 302
     html = admin_client.get(_url("manage", club)).content.decode()
-    assert "upcoming" in html
+    assert '<span class="wm-badge wm-badge--info">Upcoming</span>' in html
 
 
 @pytest.mark.story("Q2")

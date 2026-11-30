@@ -15,6 +15,14 @@ ABILITIES = [
     ("charisma", "CHA", "Charisma"),
 ]
 
+# The six abilities split into two labelled groups, Physical then Mental.
+# Flattening the groups must keep the ABILITIES order (STR, DEX, CON, INT, WIS, CHA).
+# A test enforces this; no model field, migration or saved value changes come with it.
+ABILITY_GROUPS = [
+    ("Physical", ["strength", "dexterity", "constitution"]),
+    ("Mental", ["intelligence", "wisdom", "charisma"]),
+]
+
 
 OTHER = "Other"
 
