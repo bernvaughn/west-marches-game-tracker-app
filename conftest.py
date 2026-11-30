@@ -202,3 +202,84 @@ def mcp(mcp_raw):
         return response.status_code, data.get("result", data)
 
     return call
+
+
+def csp_violations(texts):
+    """Return texts that look like CSP violations.
+
+    Matches "Content Security Policy" (inline script/style violations) and
+    "Refused to" (blocked loads, form-action, etc.), case-sensitive.
+    """
+    return [t for t in texts if "Content Security Policy" in t or "Refused to" in t]
+
+
+@pytest.fixture(autouse=True)
+def _csp_guard(request, monkeypatch):
+    """Fail browser tests on any CSP violation in console messages or page errors.
+
+    Only active for tests marked ``@pytest.mark.browser``. Patches
+    ``Browser.new_context`` and ``Browser.new_page`` to attach console and
+    pageerror listeners that record every message. On teardown, fails the test
+    if any recorded text contains "Content Security Policy" or "Refused to".
+
+    Yields the list of recorded texts so a self-test can read and clear it.
+    """
+    if request.node.get_closest_marker("browser") is None:
+        yield []
+        return
+
+    from playwright.sync_api import Browser, BrowserContext
+
+    violations = []
+
+    def _console_handler(msg):
+        violations.append(msg.text)
+
+    def _pageerror_handler(err):
+        violations.append(str(err))
+
+    # Patch Browser.new_context: attach console listener at context level
+    # (catches console from all pages in the context) and track new pages
+    # for pageerror.
+    orig_new_context = Browser.new_context
+
+    def _patched_new_context(self, *args, **kwargs):
+        context = orig_new_context(self, *args, **kwargs)
+        context.on("console", _console_handler)
+
+        def _on_page(page):
+            page.on("pageerror", _pageerror_handler)
+
+        context.on("page", _on_page)
+        return context
+
+    monkeypatch.setattr(Browser, "new_context", _patched_new_context)
+
+    # Patch Browser.new_page: attach console and pageerror listeners.
+    orig_new_page = Browser.new_page
+
+    def _patched_new_page(self, *args, **kwargs):
+        page = orig_new_page(self, *args, **kwargs)
+        page.on("console", _console_handler)
+        page.on("pageerror", _pageerror_handler)
+        return page
+
+    monkeypatch.setattr(Browser, "new_page", _patched_new_page)
+
+    # Patch BrowserContext.new_page: attach console and pageerror listeners.
+    orig_context_new_page = BrowserContext.new_page
+
+    def _patched_context_new_page(self, *args, **kwargs):
+        page = orig_context_new_page(self, *args, **kwargs)
+        page.on("console", _console_handler)
+        page.on("pageerror", _pageerror_handler)
+        return page
+
+    monkeypatch.setattr(BrowserContext, "new_page", _patched_context_new_page)
+
+    yield violations
+
+    bad = csp_violations(violations)
+    if bad:
+        joined = "\n  ".join(bad)
+        pytest.fail(f"CSP violation detected:\n  {joined}")

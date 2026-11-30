@@ -6,6 +6,7 @@ from django.http import HttpResponse
 from django.test import RequestFactory
 
 from config.middleware import SecurityHeadersMiddleware
+from conftest import csp_violations
 
 
 class TestSecurityHeadersMiddleware:
@@ -167,3 +168,71 @@ class TestDeadXssSettingRemoved:
         response = middleware(request)
 
         assert "X-XSS-Protection" not in response
+
+
+class TestCspSettingsStrict:
+    """Test that the real CSP settings contain no unsafe-inline."""
+
+    def test_script_src_has_no_unsafe_inline(self):
+        """script-src must not contain 'unsafe-inline' (real production CSP)."""
+        directives = settings.CONTENT_SECURITY_POLICY["DIRECTIVES"]
+        script_src = directives.get("script-src", ())
+        assert "'unsafe-inline'" not in script_src, (
+            f"script-src contains 'unsafe-inline': {script_src}"
+        )
+
+    def test_style_src_has_no_unsafe_inline(self):
+        """style-src must not contain 'unsafe-inline' (real production CSP)."""
+        directives = settings.CONTENT_SECURITY_POLICY["DIRECTIVES"]
+        style_src = directives.get("style-src", ())
+        assert "'unsafe-inline'" not in style_src, (
+            f"style-src contains 'unsafe-inline': {style_src}"
+        )
+
+    def test_default_src_has_no_unsafe_inline(self):
+        """default-src must not contain 'unsafe-inline' (real production CSP)."""
+        directives = settings.CONTENT_SECURITY_POLICY["DIRECTIVES"]
+        default_src = directives.get("default-src", ())
+        assert "'unsafe-inline'" not in default_src, (
+            f"default-src contains 'unsafe-inline': {default_src}"
+        )
+
+
+class TestCspViolationsHelper:
+    """Unit tests for the csp_violations() helper in conftest.py."""
+
+    def test_csp_violations_matches_csp_text(self):
+        """'Content Security Policy' text is flagged."""
+        texts = [
+            "Executing inline script violates the following Content Security Policy directive",
+            "ordinary console message",
+        ]
+        result = csp_violations(texts)
+        assert len(result) == 1
+        assert "Content Security Policy" in result[0]
+
+    def test_csp_violations_matches_refused_to(self):
+        """'Refused to' text is flagged."""
+        texts = [
+            "Refused to load the script because it violates the CSP",
+            "ordinary console message",
+        ]
+        result = csp_violations(texts)
+        assert len(result) == 1
+        assert "Refused to" in result[0]
+
+    def test_csp_violations_case_sensitive(self):
+        """Match is case-sensitive: 'refused to' (lowercase) is not flagged."""
+        texts = ["refused to load the script", "CONTENT SECURITY POLICY violation"]
+        result = csp_violations(texts)
+        assert result == []
+
+    def test_csp_violations_no_match(self):
+        """Ordinary console messages are not flagged."""
+        texts = ["page loaded", "click handler fired", "API response received"]
+        result = csp_violations(texts)
+        assert result == []
+
+    def test_csp_violations_empty(self):
+        """Empty input returns empty list."""
+        assert csp_violations([]) == []
