@@ -17,6 +17,9 @@ Context:
           {% for e in f.item.errors %}<div>{{ e }}</div>{% endfor %}
         </div>
       {% endif %}
+      {% if f.instance.item %}
+      <p class="wm-quest-row-value">Value: {{ f.instance.item|item_value }}</p>
+      {% endif %}
     </div>
     <div class="wm-quest-row-qty">
       <label class="form-label mb-1" for="{{ f.quantity.id_for_label }}">Quantity</label>
@@ -25,9 +28,6 @@ Context:
         <div class="invalid-feedback d-block wm-field-error" role="alert">
           {% for e in f.quantity.errors %}<div>{{ e }}</div>{% endfor %}
         </div>
-      {% endif %}
-      {% if f.quantity.field.help_text %}
-      <p class="form-text">{{ f.quantity.field.help_text }}</p>
       {% endif %}
     </div>
     {% if kind == "rew" %}
@@ -43,9 +43,6 @@ Context:
     {% endif %}
   </div>
   <div class="wm-quest-row-footer">
-    {% if f.instance.item %}
-    <span class="wm-quest-row-value text-muted small">Value: {{ f.instance.item|item_value }}</span>
-    {% endif %}
     {% if f.DELETE %}
     <span class="form-check wm-quest-row-remove">
       {{ f.DELETE }}

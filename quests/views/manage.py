@@ -93,6 +93,8 @@ def _form_view(request, quest):
             if is_htmx(request):
                 return hx_response(trigger={"appModalClose": True, "agendaChanged": True})
             return redirect("quests:manage", club_slug=club.slug)
+    reqs_visible, reqs_more, reqs_more_open = _spare_split(reqs)
+    rews_visible, rews_more, rews_more_open = _spare_split(rews)
     return render_modal_or_page(
         request,
         "quests/manage/_form_modal.html",
@@ -101,11 +103,32 @@ def _form_view(request, quest):
             "form": form,
             "reqs": reqs,
             "rews": rews,
+            "reqs_visible": reqs_visible,
+            "reqs_more": reqs_more,
+            "reqs_more_open": reqs_more_open,
+            "rews_visible": rews_visible,
+            "rews_more": rews_more,
+            "rews_more_open": rews_more_open,
             "quest": quest,
             "reward_total_cp": reward_total_cp,
             "error_summary": error_summary(form, reqs, rews),
         },
     )
+
+
+def _spare_split(formset):
+    """Split a formset's forms into (visible, more, more_open).
+
+    The filled rows plus the first spare row stay visible. The remaining
+    spare rows hide in a `<details>` block that opens when one of them is
+    bound or has errors. The fields still submit while the block is closed.
+    """
+    filled = [f for f in formset.forms if f.instance.pk]
+    spares = [f for f in formset.forms if not f.instance.pk]
+    visible = filled + spares[:1]
+    more = spares[1:]
+    more_open = any(f.is_bound or f.errors for f in more)
+    return visible, more, more_open
 
 
 @club_admin_required

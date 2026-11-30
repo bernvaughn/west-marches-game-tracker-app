@@ -105,13 +105,6 @@
   .wm-reward-list { display: none; }
 }
 
-/* Quest manage form: prevent Value text from overlapping adjacent columns. */
-.wm-quest-row .col-md-3 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Q6: quest turn-in celebration panel. The animation itself comes from the
    loot fanfare (container_fanfare.js / container_fanfare.css, reused as-is);
    these styles are tokens only and never fight prefers-reduced-motion. */
@@ -157,7 +150,10 @@
 }
 .wm-quest-row-value {
   color: var(--wm-text-muted);
-  font-size: var(--wm-text-xs);
+  font-size: var(--wm-text-sm);
+}
+.wm-quest-row .wm-coin-input {
+  max-width: none;
 }
 .wm-quest-row-remove .form-check-input {
   margin-top: 0;
@@ -172,7 +168,7 @@
    36rem ≈ 576px. Below that, stack Quantity and Coins full width. */
 @container (min-width: 36rem) {
   .wm-quest-row-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr);
   }
   .wm-quest-row-item {
     grid-row: 1;
@@ -194,4 +190,17 @@
   .wm-quest-row .wm-coin-input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* "Add another" block: spare rows beyond the first one in each section
+   hide here until the GM opens them (or one of them has an error). */
+.wm-quest-more {
+  margin-top: var(--wm-space-2);
+}
+.wm-quest-more summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--wm-text-sm);
+  color: var(--wm-text);
+  padding: var(--wm-space-1) 0;
 }
