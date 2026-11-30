@@ -803,10 +803,10 @@ class Walker:
             and location_select.locator("option").count() > 1,
             timeout=15,
         )
-        # Use fill + keyboard to select option (more reliable than select_option for HTMX-loaded content)
+        # Use keyboard navigation (more reliable for HTMX-loaded selects)
         location_select.click()
-        location_select.fill(location_label)
-        location_select.press("Enter")
+        page.keyboard.type(location_label, delay=50)
+        page.keyboard.press("Enter")
         # Verify selection
         wait_until(
             lambda: location_select.input_value() != "",
@@ -873,7 +873,12 @@ class Walker:
                 summary_ok,
             )
             if summary_ok:
-                self._modal_footer_click("button[name=confirmed]")
+                # Wait for Give button to be visible and enabled, then click by text
+                wait_until(
+                    lambda: page.locator("#app-modal .modal-footer button:has-text('Give')").is_visible(),
+                    timeout=10,
+                )
+                page.locator("#app-modal .modal-footer button:has-text('Give')").first.click()
                 closed = self.modal_hidden()
                 # Wait for Granted list to show the entry
                 granted_ok = wait_until(
