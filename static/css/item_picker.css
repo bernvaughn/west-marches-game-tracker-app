@@ -108,3 +108,56 @@
 .wm-item-picker select[multiple] {
   min-height: 150px;
 }
+
+/* Selected item state */
+.wm-item-picker-selected {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.wm-item-picker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.wm-item-picker-chip .wm-item-symbol {
+  font-size: 1.25rem;
+  line-height: 1;
+  min-width: 1.5rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.wm-item-picker-chip .wm-item-symbol-empty {
+  color: var(--bs-secondary-color);
+  opacity: 0.5;
+}
+
+.wm-item-picker-chip .fw-medium {
+  font-size: 0.9375rem;
+}
+
+.wm-item-picker-chip .wm-item-picker-value {
+  flex-shrink: 0;
+  min-width: 6rem;
+  text-align: right;
+}
+
+.wm-item-picker-chip .wm-item-picker-value .small {
+  font-variant-numeric: tabular-nums;
+}
+
+.wm-item-picker-chip .btn {
+  font-size: 0.875rem;
+}
+
+/* 44 px phone tap targets for Change/Remove */
+@media (max-width: 576px) {
+  .wm-item-picker-chip .btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
