@@ -1,29 +1,83 @@
-/* Keyboard shortcuts (Contract): standard web conventions.
-   g = go to (command palette), i = inventory/character, m = map,
-   h = home, c = character sheet, j/k = next/prev
+/* Keyboard shortcuts (Contract).
+   One registry in accounts/keyboard_shortcuts.py feeds both this file and the
+   help popup.  shortcuts.js reads the resolved list from the json_script
+   element that base.html renders.  Match on e.key (typed letter), not e.code,
+   so ? (Shift+/) opens the help popup and / opens the command palette.
+   Ctrl+K / Cmd+K opens the command palette directly (standard convention).
+   The help modal is shown/hidden without Bootstrap's JS API so that Escape
+   handling works reliably regardless of focus position.
 */
 document.addEventListener("DOMContentLoaded", function () {
-  // Shortcut definitions
-  const shortcuts = {
-    // Global shortcuts (work everywhere)
-    "KeyG": { meta: true, action: "commandPalette" },  // Cmd/Ctrl+G
-    "Slash": { meta: false, input: false, action: "commandPalette" },  // / when not in input
-    
-    // Navigation shortcuts (when not in input field). The URL is read from the
-    // matching data-wm-shortcut-* attribute on <body>, which base.html renders
-    // with reverse URLs only on club pages.
-    "KeyH": { meta: false, input: false, action: "nav", dataset: "wmShortcutHome", label: "Home" },
-    "KeyI": { meta: false, input: false, action: "nav", dataset: "wmShortcutCharacter", label: "Inventory/Character" },
-    "KeyM": { meta: false, input: false, action: "nav", dataset: "wmShortcutMap", label: "Map" },
-    "KeyC": { meta: false, input: false, action: "nav", dataset: "wmShortcutCharacter", label: "Character" },
-    "KeyQ": { meta: false, input: false, action: "nav", dataset: "wmShortcutQuests", label: "Quests" },
-    "KeyS": { meta: false, input: false, action: "nav", dataset: "wmShortcutShops", label: "Shops" },
-    "KeyT": { meta: false, input: false, action: "nav", dataset: "wmShortcutDowntime", label: "Downtime" },
-    
-    // Next/prev for lists
-    "KeyJ": { meta: false, input: false, action: "nextItem" },
-    "KeyK": { meta: false, input: false, action: "prevItem" },
+  // Read the resolved shortcut list from the json_script block in base.html.
+  const script = document.getElementById("wm-keyboard-shortcuts");
+  const shortcuts = script ? JSON.parse(script.textContent) : [];
+
+  // Build key -> entry map from `keys` (bare) and `aliases` (mod+x).
+  const keyMap = new Map();
+  for (const sc of shortcuts) {
+    for (const key of sc.keys) {
+      keyMap.set(key.toLowerCase(), sc);
+    }
+    if (sc.aliases) {
+      for (const alias of sc.aliases) {
+        keyMap.set(alias.toLowerCase(), sc);
+      }
+    }
+  }
+
+  // HANDLERS: one function per action.  shortcuts.js owns all of them.
+  const HANDLERS = {
+    nav(shortcut, e) {
+      e.preventDefault();
+      window.location.href = shortcut.url;
+    },
+    nextItem(shortcut, e) {
+      e.preventDefault();
+      focusNextItem();
+    },
+    prevItem(shortcut, e) {
+      e.preventDefault();
+      focusPrevItem();
+    },
+    commandPalette(shortcut, e) {
+      e.preventDefault();
+      const palette = document.querySelector('[x-data*="wmCommandPalette"]');
+      if (palette && palette._x_dataStack) {
+        palette._x_dataStack[0].openPalette();
+      }
+    },
+    help(shortcut, e) {
+      const el = document.getElementById("wm-keyboard-help");
+      if (!el) return;
+      // Remember the element that had focus so we can return to it on close.
+      lastFocusedElement = e.target || document.activeElement || document.body;
+      // Show the modal manually (avoid Bootstrap JS so Escape always works).
+      el.setAttribute("aria-modal", "true");
+      el.setAttribute("role", "dialog");
+      el.classList.add("show");
+      el.style.display = "block";
+      el.removeAttribute("aria-hidden");
+      document.body.classList.add("modal-open");
+      // Add a backdrop if none exists.
+      if (!document.querySelector(".modal-backdrop")) {
+        const backdrop = document.createElement("div");
+        backdrop.className = "modal-backdrop fade show";
+        document.body.appendChild(backdrop);
+      }
+      // Trap focus inside the modal: focus the close button.
+      const closeBtn = el.querySelector('[data-bs-dismiss="modal"], .btn-close');
+      if (closeBtn) closeBtn.focus();
+    },
   };
+
+  // Open the command palette on Ctrl+K / Cmd+K (not registry-driven; standard).
+  function openCommandPalette(e) {
+    e.preventDefault();
+    const palette = document.querySelector('[x-data*="wmCommandPalette"]');
+    if (palette && palette._x_dataStack) {
+      palette._x_dataStack[0].openPalette();
+    }
+  }
 
   // Check if element is an input-like element
   function isInputElement(el) {
@@ -38,115 +92,29 @@ document.addEventListener("DOMContentLoaded", function () {
     );
   }
 
-  // Get the club slug from the current URL (/c/<slug>/...).
-  function getClubSlug() {
-    const match = window.location.pathname.match(/\/c\/([^/]+)/);
-    return match ? match[1] : null;
-  }
-
-  // Build full URL with club slug.
-  function buildUrl(path) {
-    const clubSlug = getClubSlug();
-    if (clubSlug && !path.startsWith("http")) {
-      return `/c/${clubSlug}${path}`;
-    }
-    return path;
-  }
-
-  // Handle keyboard events
-  document.addEventListener("keydown", function (e) {
-    // Don't trigger shortcuts in input fields (except for specific ones)
-    const inInput = isInputElement(document.activeElement);
-    
-    // Build key identifier
-    let key = e.code;
-    if (e.metaKey || e.ctrlKey) {
-      key = (e.metaKey ? "Meta+" : "Ctrl+") + key;
-    }
-    
-    // Check for exact match first
-    let shortcut = shortcuts[e.code];
-    
-    // Check for meta/ctrl combinations
-    if (!shortcut && (e.metaKey || e.ctrlKey)) {
-      shortcut = shortcuts[(e.metaKey ? "Meta+" : "Ctrl+") + e.code];
-    }
-    
-    if (!shortcut) return;
-
-    // A shortcut that requires a modifier (Cmd/Ctrl) must not fire on the bare key.
-    // Without this, pressing plain "g" in an input field triggers the command
-    // palette and swallows the keystroke.
-    if (shortcut.meta && !(e.metaKey || e.ctrlKey)) {
-      return;
-    }
-
-    // A modifier (Cmd/Ctrl) plus a bare-key nav or next/prev shortcut must not
-    // also move focus or navigate; leave it to the command palette (Ctrl+K, Ctrl+G).
-    if ((e.metaKey || e.ctrlKey) && ["nav", "nextItem", "prevItem"].includes(shortcut.action)) {
-      return;
-    }
-    
-    // Check input restrictions
-    if (shortcut.input !== undefined && shortcut.input !== inInput) {
-      return;
-    }
-    
-    // Prevent default for navigation shortcuts
-    if (shortcut.action === "nav") {
-      const url = shortcut.dataset && document.body.dataset[shortcut.dataset];
-      // No club in the URL: do nothing and do not prevent the keystroke.
-      if (!url) return;
-      e.preventDefault();
-      window.location.href = url;
-      return;
-    }
-    
-    if (shortcut.action === "commandPalette") {
-      e.preventDefault();
-      // Trigger Alpine command palette
-      const palette = document.querySelector('[x-data*="wmCommandPalette"]');
-      if (palette && palette._x_dataStack) {
-        palette._x_dataStack[0].openPalette();
-      }
-      return;
-    }
-    
-    if (shortcut.action === "nextItem") {
-      e.preventDefault();
-      focusNextItem();
-      return;
-    }
-    
-    if (shortcut.action === "prevItem") {
-      e.preventDefault();
-      focusPrevItem();
-      return;
-    }
-  });
-
   // Focusable items for j/k navigation
   function getFocusableItems() {
     return Array.from(document.querySelectorAll(
       'a.wm-menu-link, .wm-card a, .table tbody tr td:first-child a, .wm-data-table tbody tr'
-    )).filter(el => el.offsetParent !== null); // visible only
+    )).filter(el => el.checkVisibility
+      ? el.checkVisibility({ visibilityProperty: true })
+      : el.offsetParent !== null);
   }
 
   let currentFocusIndex = -1;
-  
+  let lastFocusedElement = null;
+
   function focusNextItem() {
     const items = getFocusableItems();
     if (items.length === 0) return;
-    
     currentFocusIndex = (currentFocusIndex + 1) % items.length;
     items[currentFocusIndex].focus();
     items[currentFocusIndex].scrollIntoView({ behavior: "smooth", block: "center" });
   }
-  
+
   function focusPrevItem() {
     const items = getFocusableItems();
     if (items.length === 0) return;
-    
     currentFocusIndex = (currentFocusIndex - 1 + items.length) % items.length;
     items[currentFocusIndex].focus();
     items[currentFocusIndex].scrollIntoView({ behavior: "smooth", block: "center" });
@@ -157,10 +125,70 @@ document.addEventListener("DOMContentLoaded", function () {
     currentFocusIndex = -1;
   });
 
+  // Handle keyboard events
+  document.addEventListener("keydown", function (e) {
+    // Don't trigger shortcuts in input fields
+    const inInput = isInputElement(document.activeElement);
+
+    // No Alt key
+    if (e.altKey) return;
+
+    // Escape: close the help modal if open (capture phase below handles this).
+    if (e.key === "Escape") return;
+
+    // Ctrl+K / Cmd+K: command palette (standard convention, direct)
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      openCommandPalette(e);
+      return;
+    }
+
+    // Build the key from e.key (lower-case)
+    const key = e.key.toLowerCase();
+
+    // With modifier: only mod+aliases fire (e.g. Ctrl+G -> command palette)
+    if (e.metaKey || e.ctrlKey) {
+      const shortcut = keyMap.get(key);
+      if (shortcut && shortcut.aliases && shortcut.aliases.includes(key)) {
+        const handler = HANDLERS[shortcut.action];
+        if (handler) handler(shortcut, e);
+      }
+      return;
+    }
+
+    // Bare key: must not be in an input
+    if (inInput) return;
+
+    const shortcut = keyMap.get(key);
+    if (!shortcut) return;
+
+    const handler = HANDLERS[shortcut.action];
+    if (handler) handler(shortcut, e);
+  });
+
+  // Capture-phase Escape handler: closes the help modal if open.  Runs in
+  // capture phase so it fires before Bootstrap's bubble-phase dismiss handler
+  // (which calls stopPropagation).  Also refocuses the opener on close.
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    const el = document.getElementById("wm-keyboard-help");
+    if (!el || !el.classList.contains("show")) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    el.classList.remove("show");
+    el.style.display = "none";
+    el.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("modal-open");
+    const backdrop = document.querySelector(".modal-backdrop");
+    if (backdrop) backdrop.remove();
+    if (lastFocusedElement) {
+      lastFocusedElement.focus();
+      lastFocusedElement = null;
+    }
+  }, true);
+
   // Export for testing
   window.wmShortcuts = {
-    getClubSlug,
-    buildUrl,
     shortcuts,
+    handlers: HANDLERS,
   };
 });

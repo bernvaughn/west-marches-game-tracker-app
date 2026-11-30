@@ -122,18 +122,22 @@ def register(
     return entry
 
 
-def entries_for(request):
-    result = {group: [] for group in GROUPS}
+def _visible_entries(request):
+    """Yield (entry, label, url) for nav entries visible to this request.
+
+    Factored out of :func:`entries_for` so :func:`link_url` can reuse the same
+    visibility logic.  The menu and the shortcut registry both use this, so a
+    link is resolvable iff the menu shows it.
+    """
     user = getattr(request, "user", None)
     club = getattr(request, "club", None)
     if user is None or not user.is_authenticated:
-        return result
+        return
     # For account links, we don't need a club
     has_club = club is not None
     match = getattr(request, "resolver_match", None)
     # Compare full names ("shops:index"), so entries in a namespace can match.
     current = match.view_name if match else None
-    shortcuts = []
     for entry in sorted(
         _entries, key=lambda e: (e.order, e.label if isinstance(e.label, str) else "")
     ):
@@ -149,6 +153,27 @@ def entries_for(request):
             url = reverse(entry.url_name, args=[club.slug])
         else:
             url = reverse(entry.url_name)
+        yield entry, label, url, active
+
+
+def link_url(request, url_name):
+    """Return the URL for ``url_name`` if a visible nav entry covers it.
+
+    A nav entry covers ``url_name`` when its own ``url_name`` matches or when
+    ``url_name`` is listed in its ``also_current``.  Returns None when no
+    visible entry covers it (e.g. off a club page, or the user cannot see that
+    page).  This is "the same place the menu does" for URLs.
+    """
+    for entry, _label, url, _active in _visible_entries(request):
+        if entry.url_name == url_name or url_name in entry.also_current:
+            return url
+    return None
+
+
+def entries_for(request):
+    result = {group: [] for group in GROUPS}
+    shortcuts = []
+    for entry, label, url, active in _visible_entries(request):
         link = NavLink(
             label,
             url,

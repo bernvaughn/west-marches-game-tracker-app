@@ -82,25 +82,21 @@ document.addEventListener("alpine:init", function () {
         this.entries = collectNavEntries();
         this.filtered = [...this.entries];
 
-        // Keyboard shortcut: Cmd/Ctrl+K
+        // Keyboard navigation while the palette is open.
+        // (Ctrl+K / Cmd+K to open is handled by shortcuts.js.)
         document.addEventListener("keydown", (e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+          if (!this.open) return;
+          if (e.key === "Escape") {
+            this.closePalette();
+          } else if (e.key === "ArrowDown") {
             e.preventDefault();
-            this.openPalette();
-          }
-          if (this.open) {
-            if (e.key === "Escape") {
-              this.closePalette();
-            } else if (e.key === "ArrowDown") {
-              e.preventDefault();
-              this.selectNext();
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              this.selectPrev();
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              this.selectCurrent();
-            }
+            this.selectNext();
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            this.selectPrev();
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            this.selectCurrent();
           }
         });
 

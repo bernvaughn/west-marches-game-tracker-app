@@ -83,6 +83,14 @@ def nav_entries(context):
     return navigation.entries_for(context["request"])
 
 
+@register.simple_tag(takes_context=True)
+def keyboard_shortcuts(context):
+    """Return the shortcuts that work on this page for this user."""
+    from ..keyboard_shortcuts import shortcuts_for
+
+    return shortcuts_for(context["request"])
+
+
 @register.filter
 def menu_sections(nav):
     """Non-empty Menu groups as (key, heading, icon, links), in display order (U60).

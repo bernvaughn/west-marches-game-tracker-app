@@ -27,7 +27,7 @@
     {% endif %}
     {% if user.is_authenticated %}
     <p class="wm-site-footer-links">
-      <a href="{% url 'feedback_new' %}?kind=bug&from={{ request.path|urlencode }}">Report a bug</a><span class="wm-site-footer-sep" aria-hidden="true"> · </span><a href="{% url 'feedback_new' %}?kind=feature&from={{ request.path|urlencode }}">Suggest a feature</a>
+      <a href="{% url 'feedback_new' %}?kind=bug&from={{ request.path|urlencode }}">Report a bug</a><span class="wm-site-footer-sep" aria-hidden="true"> · </span><a href="{% url 'feedback_new' %}?kind=feature&from={{ request.path|urlencode }}">Suggest a feature</a><span class="wm-site-footer-sep" aria-hidden="true"> · </span><span class="d-none d-sm-inline"><a href="#wm-keyboard-help" role="button" data-bs-toggle="modal" data-bs-target="#wm-keyboard-help">Keyboard shortcuts</a></span>
     </p>
     {% endif %}
     {% if APP_VERSION %}<p class="wm-site-footer-version">{{ APP_VERSION }}</p>{% endif %}
