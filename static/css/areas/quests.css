@@ -130,3 +130,68 @@
   margin: 0 0 var(--wm-space-4);
   color: var(--wm-text-muted);
 }
+
+/* Quest manage rows: one shared row layout for the manage page and the modal.
+   Tokens only; no inline styles (the CSP blocks them). */
+.wm-quest-row {
+  container-type: inline-size;
+}
+.wm-quest-row-grid {
+  display: grid;
+  gap: var(--wm-space-2) var(--wm-space-3);
+  align-items: end;
+  min-width: 0;
+}
+.wm-quest-row-item,
+.wm-quest-row-qty,
+.wm-quest-row-coins {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.wm-quest-row-footer {
+  margin-top: var(--wm-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wm-space-2);
+  align-items: baseline;
+}
+.wm-quest-row-value {
+  color: var(--wm-text-muted);
+  font-size: var(--wm-text-xs);
+}
+.wm-quest-row-remove .form-check-input {
+  margin-top: 0;
+}
+.wm-quest-row.wm-quest-row--spare {
+  border-style: dashed;
+  background-color: var(--wm-surface-sunken);
+  opacity: 0.95;
+}
+
+/* Two-column layout (Quantity | Coins) when the row has enough width.
+   36rem ≈ 576px. Below that, stack Quantity and Coins full width. */
+@container (min-width: 36rem) {
+  .wm-quest-row-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .wm-quest-row-item {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  .wm-quest-row-qty {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .wm-quest-row-coins {
+    grid-row: 2;
+    grid-column: 2;
+  }
+}
+
+/* In a narrow row, make the coin widget wrap 2x2 so all four boxes
+   and their labels stay visible inside the modal body. */
+@container (max-width: 34rem) {
+  .wm-quest-row .wm-coin-input {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

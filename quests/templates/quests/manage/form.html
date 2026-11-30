@@ -8,34 +8,11 @@
   <h2>Requirements</h2>
   {{ reqs.management_form }}
   {{ reqs.non_form_errors }}
-  {% for f in reqs %}
-  <fieldset class="wm-quest-row">{{ f.non_field_errors }}
-    <div class="row g-2 align-items-end">
-      <div class="col-md-6">{{ f.item }}</div>
-      <div class="col-md-3">{{ f.quantity }}</div>
-      <div class="col-md-3">
-        {% if f.instance.item %}Value: {{ f.instance.item|item_value }}{% endif %}
-      </div>
-    </div>
-    {% if f.DELETE %}{{ f.DELETE }}{% endif %}
-  </fieldset>
-  {% endfor %}
+  {% for f in reqs %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
   <h2>Rewards</h2>
   {{ rews.management_form }}
   {{ rews.non_form_errors }}
-  {% for f in rews %}
-  <fieldset class="wm-quest-row">{{ f.non_field_errors }}
-    <div class="row g-2 align-items-end">
-      <div class="col-md-5">{{ f.item }}</div>
-      <div class="col-md-2">{{ f.quantity }}</div>
-      <div class="col-md-2">{{ f.coins }}</div>
-      <div class="col-md-3">
-        {% if f.instance.item %}Value: {{ f.instance.item|item_value }}{% endif %}
-      </div>
-    </div>
-    {% if f.DELETE %}{{ f.DELETE }}{% endif %}
-  </fieldset>
-  {% endfor %}
+  {% for f in rews %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
   {% if reward_total_cp > 0 %}
   <div class="wm-reward-total mt-3">
     <strong>Reward total:</strong> {{ reward_total_cp|coins }}
