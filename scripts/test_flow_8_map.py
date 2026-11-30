@@ -5,6 +5,8 @@ from scripts.flow_checks.flow_8_map import (
     OPPOSITE,
     TILE_PAGE_RE,
     expected_pan,
+    find_dead_controls,
+    has_overflow,
     hex_count,
     parse_window_url,
     wait_until,
@@ -61,3 +63,132 @@ def test_tile_page_regex():
     assert TILE_PAGE_RE.search("/c/demo/map/12/tile/-5/10/")
     assert not TILE_PAGE_RE.search("/c/demo/map/1/tile/0/-2")
     assert not TILE_PAGE_RE.search("/c/demo/map/1/")
+
+
+# --- Pure helper tests ------------------------------------------------
+
+
+def test_has_overflow_detects_overflow():
+    """has_overflow returns True when scrollWidth > innerWidth."""
+    assert has_overflow(1200, 800) is True
+    assert has_overflow(1000, 1000) is False
+    assert has_overflow(999, 1000) is False
+    assert has_overflow(0, 0) is False
+
+
+def test_find_dead_controls_classifies_rows():
+    """find_dead_controls returns dead links and disabled controls without title/aria."""
+    rows = [
+        # Dead link: href='#'
+        {
+            "type": "link",
+            "text": "Home",
+            "href": "#",
+            "title": "",
+            "aria-label": "",
+            "aria-describedby": "",
+        },
+        # Dead link: empty href
+        {
+            "type": "link",
+            "text": "Blank",
+            "href": "",
+            "title": "",
+            "aria-label": "",
+            "aria-describedby": "",
+        },
+        # Dead link: javascript: href
+        {
+            "type": "link",
+            "text": "JS",
+            "href": "javascript:void(0)",
+            "title": "",
+            "aria-label": "",
+            "aria-describedby": "",
+        },
+        # Live link: valid href
+        {
+            "type": "link",
+            "text": "Maps",
+            "href": "/map/",
+            "title": "",
+            "aria-label": "",
+            "aria-describedby": "",
+        },
+        # Dead disabled button without title/aria
+        {
+            "type": "button",
+            "text": "Submit",
+            "href": "",
+            "title": "",
+            "aria-label": "",
+            "aria-describedby": "",
+        },
+        # Live disabled button with aria-label
+        {
+            "type": "button",
+            "text": "Save",
+            "href": "",
+            "title": "",
+            "aria-label": "Save changes",
+            "aria-describedby": "",
+        },
+        # Live disabled button with title
+        {
+            "type": "input",
+            "text": "Name",
+            "href": "",
+            "title": "Enter name",
+            "aria-label": "",
+            "aria-describedby": "",
+        },
+        # Non-link, non-disabled type
+        {
+            "type": "div",
+            "text": "Span",
+            "href": "",
+            "title": "",
+            "aria-label": "",
+            "aria-describedby": "",
+        },
+    ]
+
+    dead = find_dead_controls(rows)
+    assert len(dead) == 4
+    dead_types = [d["type"] for d in dead]
+    dead_texts = [d["text"] for d in dead]
+    assert dead_types.count("link") == 3
+    assert dead_types.count("button") == 1
+    assert "Home" in dead_texts
+    assert "Blank" in dead_texts
+    assert "JS" in dead_texts
+    assert "Submit" in dead_texts
+    assert "Maps" not in dead_texts
+    assert "Save" not in dead_texts
+    assert "Name" not in dead_texts
+
+
+def test_dead_control_classifier_logic():
+    """find_dead_controls classifies rows correctly based on type and attributes.
+
+    Note: The JS collector only sends disabled button/input/select/textarea elements,
+    so the classifier only needs to check for missing title/aria on those rows.
+    """
+    # Link with href='#' is dead
+    rows = [{"type": "link", "text": "X", "href": "#"}]
+    assert len(find_dead_controls(rows)) == 1
+
+    # Link with valid href is not dead
+    rows = [{"type": "link", "text": "X", "href": "/map/"}]
+    assert len(find_dead_controls(rows)) == 0
+
+    # Disabled button without title/aria is dead
+    rows = [{"type": "button", "text": "X"}]
+    assert len(find_dead_controls(rows)) == 1
+
+    # Disabled button with aria-label is not dead
+    rows = [{"type": "button", "text": "X", "aria-label": "foo"}]
+    assert len(find_dead_controls(rows)) == 0
+
+    # Empty list returns empty
+    assert find_dead_controls([]) == []
