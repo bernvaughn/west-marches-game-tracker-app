@@ -10,6 +10,7 @@ from django.utils import timezone
 from accounts.models import Membership
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimeEntry
+from map.models import HexMap, Location, Tile, TileVisit
 from player_characters.models import Character
 from player_items.models import PlayerNotice
 
@@ -180,6 +181,59 @@ def test_dashboard_spend_confirm_primary_button(club, player, character, action,
     assert "Take the job" in body
     assert "btn btn-primary" in body
     assert "wm-chalk-button" not in body
+
+
+# ---------------------------------------------------------------------------
+# Header & Map card buttons
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_dashboard_header_and_map_buttons_are_outline(club, player, character, login):
+    """Print session pack and Request map credit are outline buttons; no btn-primary."""
+    # Seed an uncredited tile so the Map card renders.
+    hex_map = HexMap.objects.create(club=club, name="Test Map")
+    tile = Tile.objects.create(map=hex_map, q=1, r=0)
+    Location.objects.create(tile=tile, name="Test Location")
+    TileVisit.objects.create(map=hex_map, q=1, r=0, character=character)
+
+    c = login(player)
+    resp = _dashboard(c, club.slug)
+    assert resp.status_code == 200
+    html = resp.content.decode()
+
+    # Map card must be present.
+    assert "Request map credit" in html
+
+    # Print session pack button is outline-secondary.
+    print_btn_re = re.compile(
+        r'<a[^>]*class="[^"]*btn-outline-secondary[^"]*"[^>]*>.*?Print session pack.*?</a>',
+        re.S,
+    )
+    assert print_btn_re.search(html), "Print session pack not in btn-outline-secondary"
+    # Still has the modal trigger attributes.
+    assert "data-app-modal" in html
+    assert 'hx-get="' in html
+    assert "print-session-pack-modal" in html
+
+    # Request map credit button is outline-primary.
+    map_btn_re = re.compile(
+        r'<a[^>]*class="[^"]*btn-outline-primary[^"]*"[^>]*>.*?Request map credit.*?</a>',
+        re.S,
+    )
+    match = map_btn_re.search(html)
+    assert match, "Request map credit not in btn-outline-primary"
+    # Href includes the expected query params (map URLs are under /map/).
+    # HTML encodes & as &.
+    assert f"/c/{club.slug}/map/{hex_map.pk}/" in html
+    assert f"characters={character.pk}" in html
+    assert "view=mine" in html
+
+    # No solid btn-primary anywhere in the rendered dashboard.
+    assert "btn-primary" not in html, f"btn-primary found in dashboard: {html}"
+
+    # Badge on map button has border for readability.
+    assert "badge text-bg-light border" in html
 
 
 # ---------------------------------------------------------------------------
