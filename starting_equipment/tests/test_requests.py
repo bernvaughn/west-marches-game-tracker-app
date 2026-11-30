@@ -50,7 +50,8 @@ class TestRequestNewGet:
 
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Request Magic Starting Item" in content
+        assert "Request a magic starting item" in content
+        assert "Request Magic Starting Item" not in content
         assert magic_option.item.name in content
         assert str(magic_option.max_per_character) in content
 
@@ -147,8 +148,40 @@ class TestRequestNewGet:
 
         assert response.status_code == 200
         content = response.content.decode()
-        assert "Request Magic Starting Item" in content
+        assert "Request a magic starting item" in content
         assert "<html" in content.lower()  # Full page has html tag
+
+        soup = BeautifulSoup(content, "html.parser")
+        # Exactly one h1, produced by page_header
+        headings = soup.find_all("h1")
+        assert len(headings) == 1
+        assert headings[0].get_text(strip=True) == "Request a magic starting item"
+        character_url = reverse(
+            "characters:detail",
+            kwargs={"club_slug": club.slug, "pk": character_with_class_bg.pk},
+        )
+        # Back to character link
+        back_links = [
+            a
+            for a in soup.find_all("a")
+            if a.get("href") == character_url and "Back to character" in a.get_text(strip=True)
+        ]
+        assert len(back_links) == 1
+        # One primary button and a Cancel button
+        primary_buttons = soup.find_all("button", class_="btn-primary")
+        assert len(primary_buttons) == 1
+        assert primary_buttons[0].get_text(strip=True) == "Send request"
+        cancels = [a for a in soup.find_all("a") if a.get_text(strip=True) == "Cancel"]
+        assert len(cancels) == 1
+        assert cancels[0].get("href") == character_url
+        # "Based on template" help text sits above the buttons in document order
+        strings = [t.strip() for t in soup.strings if t.strip()]
+        template_idx = next(i for i, t in enumerate(strings) if t.startswith("Based on template"))
+        submit_idx = next(i for i, t in enumerate(strings) if t == "Send request")
+        assert template_idx < submit_idx
+        # No hand-built wrappers
+        assert "container py-4" not in content
+        assert "col-md-8" not in content
 
     @pytest.mark.parametrize("htmx", [True, False], ids=["modal", "page"])
     def test_submit_button_is_inside_posting_form(
@@ -165,10 +198,10 @@ class TestRequestNewGet:
 
         soup = BeautifulSoup(response.content, "html.parser")
         button = next(
-            b for b in soup.find_all("button") if b.get_text(strip=True) == "Submit Request"
+            b for b in soup.find_all("button") if b.get_text(strip=True) == "Send request"
         )
         form = button.find_parent("form")
-        assert form is not None, "Submit Request button is outside any <form>"
+        assert form is not None, "Send request button is outside any <form>"
         url = request_new_url(club, character_with_class_bg)
         assert url in (form.get("hx-post"), form.get("action"))
         assert form.find("select", attrs={"name": "item"}) is not None
