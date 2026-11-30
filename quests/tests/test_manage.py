@@ -428,3 +428,45 @@ def test_summary_absent_on_valid_get(admin_client, club, item):
     assert resp.status_code == 200
     assert "error_summary" in resp.context
     assert resp.context["error_summary"] == []
+
+
+@pytest.mark.story("Q1")
+def test_summary_links_point_to_existing_elements_page(admin_client, club, item):
+    """Every summary link href points to an element in the page HTML."""
+    resp = _create(
+        admin_client,
+        club,
+        reqs=[(item, 0)],
+        rews=[{"item": item, "quantity": 0}],
+        max_completions=0,
+    )
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    for link in soup.select("[data-error-summary] a"):
+        anchor = link.get("href", "").lstrip("#")
+        assert soup.find(id=anchor), f"Summary link #{anchor} not found in page HTML"
+
+
+@pytest.mark.story("Q1")
+def test_summary_links_point_to_existing_elements_modal(admin_client, club, item):
+    """Every summary link href points to an element in the modal (HTMX) HTML."""
+    resp = admin_client.post(
+        _url("create", club),
+        _post(
+            reqs=[(item, 0)],
+            rews=[{"item": item, "quantity": 0}],
+            max_completions=0,
+        ),
+        HTTP_HX_Request="true",
+    )
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    for link in soup.select("[data-error-summary] a"):
+        anchor = link.get("href", "").lstrip("#")
+        assert soup.find(id=anchor), f"Summary link #{anchor} not found in modal HTML"

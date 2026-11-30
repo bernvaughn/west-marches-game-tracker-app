@@ -6,7 +6,7 @@ Context:
 - kind: "req" or "rew"; "rew" rows also show the Coins field
 {% endcomment %}
 {% load units %}
-<fieldset class="wm-quest-row{% if not f.instance.pk %} wm-quest-row--spare{% endif %}">
+<fieldset class="wm-quest-row{% if not f.instance.pk %} wm-quest-row--spare{% endif %}" id="{{ f.prefix }}-row">
   {{ f.non_field_errors }}
   <div class="wm-quest-row-grid">
     <div class="wm-quest-row-item">
