@@ -1,3 +1,5 @@
+import json
+
 from django import template
 from django.utils.safestring import mark_safe
 
@@ -21,6 +23,15 @@ register = template.Library()
 
 _FLASH_KEY = "wm_flash_slot"
 _FLASH_TEMPLATE = "components/messages.html"
+
+
+@register.filter
+def json_script_unescaped(value):
+    """Return JSON-encoded value safe for use in a data attribute (no script tags).
+    Django will HTML-escape the value for the attribute; the browser decodes it
+    when reading via dataset API.
+    """
+    return json.dumps(value)
 
 
 class FlashSlotNode(template.Node):

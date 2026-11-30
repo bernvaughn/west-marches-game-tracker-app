@@ -449,8 +449,8 @@ main:focus { outline: none; }
 .wm-keyboard-help-table th { white-space: nowrap; }
 .wm-keyboard-help-key { width: 20%; }
 .wm-keyboard-help-key kbd { font-family: var(--wm-font-mono, monospace); font-size: var(--wm-text-sm); background: var(--wm-surface); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); padding: .125rem .375rem; color: var(--wm-text); }
-.wm-keyboard-help-or { font-size: var(--wm-text-sm); color: var(--wm-text-muted); padding: 0 .25rem; }
-.wm-keyboard-help-mod { font-size: var(--wm-text-sm); color: var(--wm-text-muted); font-style: italic; }
+.wm-keyboard-help-or { font-size: var(--wm-text-sm); color: var(--wm-text-muted); padding: 0 .25rem; white-space: nowrap; }
+.wm-keyboard-help-mod { font-size: var(--wm-text-sm); color: var(--wm-text-muted); font-style: italic; white-space: nowrap; }
 
 @media (max-width: 575.98px) {
   .wm-command-window { top: 0; border-radius: 0; height: 100vh; max-height: 100vh; }

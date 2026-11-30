@@ -1,16 +1,17 @@
 /* Keyboard shortcuts (Contract).
    One registry in accounts/keyboard_shortcuts.py feeds both this file and the
-   help popup.  shortcuts.js reads the resolved list from the json_script
-   element that base.html renders.  Match on e.key (typed letter), not e.code,
-   so ? (Shift+/) opens the help popup and / opens the command palette.
-   Ctrl+K / Cmd+K opens the command palette directly (standard convention).
-   The help modal is shown with Bootstrap's JS API so that Escape, focus trap,
-   backdrop and close buttons all work correctly.
+   help popup.  shortcuts.js reads the resolved list from a data attribute
+   on a hidden div in base.html (avoids inline script for CSP).  Match on
+   e.key (typed letter), not e.code, so ? (Shift+/) opens the help popup
+   and / opens the command palette.  Ctrl+K / Cmd+K opens the command
+   palette directly (standard convention).  The help modal is shown with
+   Bootstrap's JS API so that Escape, focus trap, backdrop and close buttons
+   all work correctly.
 */
 document.addEventListener("DOMContentLoaded", function () {
-  // Read the resolved shortcut list from the json_script block in base.html.
-  const script = document.getElementById("wm-keyboard-shortcuts");
-  const shortcuts = script ? JSON.parse(script.textContent) : [];
+  // Read the resolved shortcut list from the data attribute in base.html.
+  const dataEl = document.getElementById("wm-keyboard-shortcuts-data");
+  const shortcuts = dataEl ? JSON.parse(dataEl.dataset.shortcuts) : [];
 
   // Build two maps: bare keys (no modifier) and aliases (with Ctrl/Cmd).
   const bareKeyMap = new Map();
@@ -137,7 +138,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   // Modal focus management: remember opener, hide j/k rows when no list items,
-  // refocus opener on close.
+  // refocus opener on close.  Focus the close button on open for accessibility.
   const helpModalEl = document.getElementById("wm-keyboard-help");
   if (helpModalEl) {
     helpModalEl.addEventListener("show.bs.modal", function (evt) {
@@ -147,6 +148,12 @@ document.addEventListener("DOMContentLoaded", function () {
       rows.forEach(row => {
         row.style.display = items.length === 0 ? "none" : "";
       });
+    });
+
+    helpModalEl.addEventListener("shown.bs.modal", function () {
+      // Focus the close button for accessibility (focus trap entry point).
+      const closeBtn = helpModalEl.querySelector('[data-bs-dismiss="modal"], .btn-close');
+      if (closeBtn) closeBtn.focus();
     });
 
     helpModalEl.addEventListener("hidden.bs.modal", function () {

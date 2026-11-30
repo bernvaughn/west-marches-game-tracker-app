@@ -158,17 +158,15 @@ def test_modal_markup_in_partial():
     assert 'id="wm-keyboard-help"' in text, "keyboard_help.html missing modal id"
     assert 'aria-labelledby="wm-keyboard-help-label"' in text, "missing aria-labelledby"
     assert "Keyboard shortcuts" in text, "missing title text"
-    assert 'aria-label="Close"' in text, "missing close button aria-label"
+    assert 'aria-label="Close keyboard shortcuts"' in text, "missing close button aria-label"
 
 
 def test_base_includes_keyboard_help():
-    """base.html includes the keyboard_help partial and emits json_script."""
+    """base.html includes the keyboard_help partial and emits shortcuts data."""
     base = Path(__file__).resolve().parents[2] / "templates" / "base.html"
     text = base.read_text()
     assert "keyboard_help.html" in text, "base.html missing keyboard_help include"
-    assert 'json_script:"wm-keyboard-shortcuts"' in text, (
-        "base.html missing json_script for shortcuts"
-    )
+    assert 'id="wm-keyboard-shortcuts-data"' in text, "base.html missing shortcuts data element"
     assert "data-wm-shortcut-home" not in text, "base.html still has old data-wm-shortcut-home"
     assert "data-wm-shortcut-character" not in text, (
         "base.html still has old data-wm-shortcut-character"

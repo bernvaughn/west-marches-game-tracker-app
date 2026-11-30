@@ -39,8 +39,7 @@
 {% keyboard_shortcuts as kb %}
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if club %}{% endif %}>
-{{ kb|json_script:"wm-keyboard-shortcuts" }}
-{% include "partials/keyboard_help.html" %}
+<div id="wm-keyboard-shortcuts-data" data-shortcuts="{{ kb|json_script_unescaped }}" class="d-none"></div>
 <a class="visually-hidden-focusable wm-skip-link no-print" href="#main">Skip to main content</a>
 <nav class="site-header navbar py-1" aria-label="Top bar">
   <div class="container-fluid wm-topbar">
@@ -70,5 +69,6 @@
 {% include "components/command_palette.html" %}
 {% block extra_scripts %}{% endblock %}
 <div class="modal fade" id="app-modal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content"></div></div></div>
+{% include "partials/keyboard_help.html" %}
 </body>
 </html>
