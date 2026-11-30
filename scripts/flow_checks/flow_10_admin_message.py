@@ -432,6 +432,31 @@ class Tab:
             ok,
         )
 
+    def approvals_dropdown_counts(self):
+        """Open the Approvals dropdown; return (total, item-count sum,
+        messages count, messages href).
+
+        The badge aggregates every waiting provider (messages, map requests,
+        downtime requests, agent batches, proposed items); the "Messages"
+        item carries the Open message count.
+        """
+        self.page.locator("button.approvals-menu").first.click()
+        if not self.wait("!!document.querySelector('.dropdown-menu.show')", timeout=5):
+            raise MissingControl("Approvals dropdown did not open")
+        total_el = self.page.locator(".approvals-total")
+        total = int(total_el.first.inner_text()) if total_el.count() else 0
+        item_sum = 0
+        badges = self.page.locator(".dropdown-menu.show .dropdown-item .badge")
+        for i in range(badges.count()):
+            item_sum += int(badges.nth(i).inner_text())
+        msg = self.page.locator(".dropdown-menu.show .dropdown-item:has-text('Messages')").first
+        msg_count, msg_href = None, None
+        if msg.count():
+            badge = msg.locator(".badge").first
+            msg_count = int(badge.inner_text()) if badge.count() else None
+            msg_href = msg.get_attribute("href")
+        return total, item_sum, msg_count, msg_href
+
 
 # --------------------------------------------------------------------------- player steps
 
@@ -550,37 +575,37 @@ def admin_reads_inbox(a: Tab, state: dict) -> None:
     else:
         a.goto(INBOX, "open inbox")
 
-    # The Approvals badge equals the number of Open messages in the inbox.
+    # The Approvals badge aggregates every waiting provider; its "Messages"
+    # item carries the Open message count.
     state["open_count"] = a.open_rows()
-    badge_el = a.page.locator(".approvals-total")
-    badge_ok = badge_el.count() == 1
-    badge_text = badge_el.first.inner_text() if badge_ok else ""
-    a.check(
-        "top bar Approvals badge equals the Open message count",
-        str(state["open_count"]),
-        badge_text or "no badge",
-        badge_ok and badge_text == str(state["open_count"]),
-    )
-
-    # Open the dropdown: its "Messages" item links to the inbox.
-    approvals = a.page.locator("button.approvals-menu")
+    total, item_sum, msg_count, msg_href = a.approvals_dropdown_counts()
+    state["approvals_total"] = total
+    btn_visible = a.page.locator("button.approvals-menu").first.is_visible()
     a.check(
         "Approvals button visible in the top bar",
         "visible",
-        approvals.count() and approvals.first.is_visible(),
-        approvals.count() and approvals.first.is_visible(),
+        btn_visible,
+        btn_visible,
     )
-    approvals.first.click()
-    if not a.wait("!!document.querySelector('.dropdown-menu.show')", timeout=5):
-        raise MissingControl("Approvals dropdown did not open")
-    msg_item = a.page.locator(".dropdown-menu.show .dropdown-item:has-text('Messages')").first
-    href = msg_item.get_attribute("href") if msg_item.count() else ""
     a.check(
-        "Approvals dropdown 'Messages' item links to the inbox",
-        INBOX,
-        href or "missing",
-        href == INBOX,
+        "Approvals 'Messages' item count equals the Open row count",
+        str(state["open_count"]),
+        str(msg_count),
+        msg_count == state["open_count"],
     )
+    a.check(
+        "Approvals 'Messages' item links to the inbox",
+        INBOX,
+        msg_href or "missing",
+        msg_href == INBOX,
+    )
+    a.check(
+        "Approvals total badge equals the sum of the dropdown counts",
+        str(total),
+        f"{total} vs {item_sum}",
+        total == item_sum,
+    )
+    msg_item = a.page.locator(".dropdown-menu.show .dropdown-item:has-text('Messages')").first
     msg_item.first.click()
     a.page.wait_for_load_state("networkidle")
     path = a.pathname()
@@ -739,18 +764,28 @@ def admin_answers(a: Tab, state: dict) -> None:
     pk = state["pk"]
     a.set_status(pk, "open", "Mark handled", "Mark handled")
 
-    # After a full reload the navbar Approvals badge drops by one and the Open
-    # row count matches it.
+    # After a full reload the navbar Approvals total drops by one and the
+    # "Messages" item count matches the Open row count.
     a.goto(INBOX, "reload the inbox after marking Alice handled")
     n_open = a.open_rows()
-    badge_el = a.page.locator(".approvals-total")
-    badge_ok = badge_el.count() == 1
-    badge_text = badge_el.first.inner_text() if badge_ok else ""
+    total, item_sum, msg_count, msg_href = a.approvals_dropdown_counts()
     a.check(
-        "Approvals badge drops after a message is handled",
+        "Approvals 'Messages' count drops after a message is handled",
         str(state["open_count"] - 1),
-        badge_text or "no badge",
-        badge_ok and badge_text == str(state["open_count"] - 1) == str(n_open),
+        str(msg_count),
+        msg_count == state["open_count"] - 1,
+    )
+    a.check(
+        "Approvals total badge drops by one after a message is handled",
+        str(state["approvals_total"] - 1),
+        str(total),
+        total == state["approvals_total"] - 1,
+    )
+    a.check(
+        "Open row count matches the Messages count",
+        str(n_open),
+        str(msg_count),
+        n_open == msg_count,
     )
 
     a.goto(f"{INBOX}{pk}/")
@@ -868,8 +903,8 @@ def player_dismiss_notice(p: Tab, site: Tab, state: dict) -> None:
     p.check(
         "dismissed notice row is gone",
         "row removed",
-        p.page.locator(f"#notice-{notice_pk}").count(),
-        0,
+        f"rows={p.page.locator(f'#notice-{notice_pk}').count()}",
+        p.page.locator(f"#notice-{notice_pk}").count() == 0,
     )
     empty = p.page.locator("#dashboard-card-notices .wm-notices-empty")
     empty_ok = empty.count() == 1
