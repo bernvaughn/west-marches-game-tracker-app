@@ -1045,6 +1045,151 @@ def check_sheet(
         page.wait_for_url(SHEET_PATH_RE, timeout=10000)
 
 
+def check_death_undo(w: Walker) -> None:
+    """Test the death mark and undo flow on the character sheet."""
+    page = w.page
+
+    # Ensure we're on the Cleric character's sheet.
+    path = page.evaluate("location.pathname")
+    w.ck(
+        "death undo: starting on sheet",
+        "sheet URL",
+        path,
+        bool(SHEET_PATH_RE.search(path)),
+    )
+
+    # Click "Mark as dead" button in toolbar (opens modal via HTMX).
+    mark_dead_btn = page.locator('a[aria-label="Mark as dead"]')
+    if mark_dead_btn.count() == 0:
+        w.ck(
+            "death undo: Mark as dead button present",
+            "button in toolbar",
+            "missing",
+            False,
+        )
+        return
+
+    # Click the button to open the modal.
+    mark_dead_btn.first.click()
+    modal_shown = wait_until(lambda: page.locator("#app-modal.show").count() > 0, timeout=5)
+    w.ck(
+        "death undo: modal opens",
+        "modal visible",
+        "visible" if modal_shown else "hidden",
+        modal_shown,
+    )
+    if not modal_shown:
+        return
+
+    # In the modal, click the "Mark as dead" submit button.
+    submit_btn = page.locator('#app-modal button[type="submit"]:has-text("Mark as dead")')
+    if submit_btn.count() == 0:
+        w.ck(
+            "death undo: modal submit button present",
+            "submit button",
+            "missing",
+            False,
+        )
+        # Close modal
+        page.locator('#app-modal .btn-close, #app-modal [data-bs-dismiss="modal"]').first.click()
+        wait_until(lambda: page.locator("#app-modal.show").count() == 0, timeout=3)
+        return
+
+    with page.expect_navigation(wait_until="networkidle") as info:
+        submit_btn.first.click()
+    resp = info.value
+    status = resp.status if resp else None
+    after_path = page.evaluate("location.pathname")
+    w.ck(
+        "death undo: confirm death submits",
+        "2xx/3xx at sheet",
+        f"{status} {after_path}",
+        status is not None and 200 <= status < 400 and SHEET_PATH_RE.search(after_path),
+    )
+
+    # After death confirmation, the Undo button should appear in the toolbar.
+    # The form action is /death/undo/ (URL name characters:death_undo).
+    undo_form = page.locator('form[action$="/death/undo/"]')
+    undo_btn = page.locator('button[aria-label="Undo death"]')
+    w.ck(
+        "death undo: Undo button appears after death",
+        "Undo button visible",
+        f"form={undo_form.count()} btn={undo_btn.count()}",
+        undo_form.count() == 1 and undo_btn.count() == 1 and undo_btn.first.is_visible(),
+    )
+
+    # Check for "died" badge on the sheet (character shows as dead).
+    # The badge is rendered by _life_badge.html with class .wm-badge.wm-badge--danger
+    died_badge = page.locator('.wm-badge.wm-badge--danger:has-text("Died")')
+    has_died_badge = died_badge.count() > 0
+    w.ck(
+        "death undo: died badge shows on sheet",
+        "died badge present",
+        "yes" if has_died_badge else "no",
+        has_died_badge,
+    )
+
+    # Reload and confirm Undo button persists.
+    resp = page.reload(wait_until="networkidle")
+    status = resp.status if resp else None
+    w.ck(
+        "death undo: sheet reload after death",
+        "2xx/3xx",
+        status,
+        status is not None and 200 <= status < 400,
+    )
+    undo_form = page.locator('form[action$="/death/undo/"]')
+    undo_btn = page.locator('button[aria-label="Undo death"]')
+    w.ck(
+        "death undo: Undo button persists after reload",
+        "Undo button visible",
+        f"form={undo_form.count()} btn={undo_btn.count()}",
+        undo_form.count() == 1 and undo_btn.count() == 1 and undo_btn.first.is_visible(),
+    )
+
+    # Click Undo button.
+    if undo_btn.count():
+        with page.expect_navigation(wait_until="networkidle") as info:
+            undo_btn.first.click()
+        resp = info.value
+        status = resp.status if resp else None
+        after_undo_path = page.evaluate("location.pathname")
+        w.ck(
+            "death undo: undo submits",
+            "2xx/3xx at sheet",
+            f"{status} {after_undo_path}",
+            status is not None and 200 <= status < 400 and SHEET_PATH_RE.search(after_undo_path),
+        )
+
+    # After undo, "Mark as dead" should be back, Undo gone.
+    mark_dead_back = page.locator('a[aria-label="Mark as dead"]')
+    undo_gone = page.locator('form[action$="/death/undo/"]').count() == 0
+    w.ck(
+        "death undo: Mark as dead returns after undo",
+        "Mark as dead button visible",
+        f"mark_dead={mark_dead_back.count()} undo_form={undo_gone}",
+        mark_dead_back.count() == 1 and undo_gone,
+    )
+
+    # Reload and confirm state stuck (Mark as dead present, no Undo).
+    resp = page.reload(wait_until="networkidle")
+    status = resp.status if resp else None
+    w.ck(
+        "death undo: sheet reload after undo",
+        "2xx/3xx",
+        status,
+        status is not None and 200 <= status < 400,
+    )
+    mark_dead_back = page.locator('a[aria-label="Mark as dead"]')
+    undo_gone = page.locator('form[action$="/death/undo/"]').count() == 0
+    w.ck(
+        "death undo: state persists after undo reload",
+        "Mark as dead button, no Undo",
+        f"mark_dead={mark_dead_back.count()} undo_form={undo_gone}",
+        mark_dead_back.count() == 1 and undo_gone,
+    )
+
+
 def check_second_path(w: Walker) -> None:
     """A custom 'Other' class/background has no choice groups: goes straight to sheet."""
     page = w.page
@@ -1165,6 +1310,9 @@ def run_flow(w: Walker) -> None:
         "sheet after fresh navigation",
         lambda: check_sheet(w, expected_header, expected_items),
     )
+
+    # --- Death / Undo ---
+    w.section("death undo", lambda: check_death_undo(w))
 
     # --- Negative probes ---
     w.section("form negative probes", lambda: check_form_negative_probes(w))
