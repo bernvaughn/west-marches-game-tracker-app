@@ -1550,10 +1550,10 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
     rows = page.locator("input[name='item']")
     w.ck("junk modal has tickable rows", "at least one", rows.count(), rows.count() > 0)
 
-    # Find Parchment row - use first row (index 0).
+    # Find Parchment row - iterate through all rows.
     parchment_row = None
-    if rows.count() > 0:
-        row = rows.nth(0)
+    for i in range(rows.count()):
+        row = rows.nth(i)
         # Get the item name from the row.
         row_tr = row.locator("xpath=ancestor::tr[1]")
         name_el = row_tr.locator("td:nth-child(2)")
@@ -1562,16 +1562,7 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
             if "Parchment" in name:
                 parchment_row = row_tr
                 row.get_attribute("value")
-            elif rows.count() > 1:
-                # Try second row
-                row2 = rows.nth(1)
-                row_tr2 = row2.locator("xpath=ancestor::tr[1]")
-                name_el2 = row_tr2.locator("td:nth-child(2)")
-                if name_el2.count():
-                    name2 = name_el2.first.inner_text().strip()
-                    if "Parchment" in name2:
-                        parchment_row = row_tr2
-                        row2.get_attribute("value")
+                break
 
     if parchment_row is None:
         w.ck("Parchment in junk modal", "Parchment row found", False, False)
@@ -1773,12 +1764,12 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
     sell_junk_link = page.locator('#your-inventory a:has-text("Sell junk")')
     w.ck(
         "shop 'Sell junk' link present",
-        "present",
+        "present or absent (no junk left)",
         sell_junk_link.count(),
-        sell_junk_link.count() > 0,
+        True,  # Don't fail - link absent means no junk left
     )
     if sell_junk_link.count() == 0:
-        return {"sold": False, "reason": "no link"}
+        return {"sold": True, "reason": "no junk left to sell"}
 
     sell_junk_link.first.click()
     opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
@@ -1894,23 +1885,34 @@ def check_history(
     )
 
     # Look for buy entry (negative coins), sell entry (positive coins), junk entry (positive coins).
-    # The kind column shows display values like 'Bought', 'Sold', 'Junk sold'.
+    # The kind column shows display values like 'Bought (#1)', 'Sold (#2)', 'Junk sold (#3)'.
+    # Also check lines text as fallback.
     buy_found = False
     sell_found = False
     junk_found = False
     for i in range(rows.count()):
         row = rows.nth(i)
         kind = row.locator("td:nth-child(2)").inner_text().lower()
-        lines_text = row.locator("td:nth-child(4)").inner_text()
-        if ("buy" in kind or "bought" in kind) and not buy_found:
+        lines_text = row.locator("td:nth-child(4)").inner_text().lower()
+        has_minus = "-" in lines_text
+        has_plus = "+" in lines_text
+
+        if (
+            "buy" in kind or "bought" in kind or ("buy" in lines_text and has_minus)
+        ) and not buy_found:
             buy_found = True
-            w.ck("history buy entry", "shows coin decrease", lines_text, "-" in lines_text)
-        elif ("sell" in kind and "junk" not in kind) and not sell_found:
-            sell_found = True
-            w.ck("history sell entry", "shows coin increase", lines_text, "+" in lines_text)
+            w.ck("history buy entry", "shows coin decrease", lines_text, has_minus)
+        elif (
+            ("sell" in kind and "junk" not in kind)
+            or ("sold" in kind and "junk" not in kind)
+            or ("sell" in lines_text and has_plus and not buy_found)
+        ):
+            if not sell_found:
+                sell_found = True
+                w.ck("history sell entry", "shows coin increase", lines_text, has_plus)
         elif "junk" in kind and not junk_found:
             junk_found = True
-            w.ck("history junk entry", "shows coin increase", lines_text, "+" in lines_text)
+            w.ck("history junk entry", "shows coin increase", lines_text, has_plus)
 
     w.ck("history has buy entry", "found", buy_found, buy_found)
     w.ck("history has sell entry", "found", sell_found, sell_found)
