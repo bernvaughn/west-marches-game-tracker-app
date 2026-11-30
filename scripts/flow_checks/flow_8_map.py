@@ -109,9 +109,7 @@ def find_dead_controls(rows: list[dict]) -> list[dict]:
         title = row.get("title", "")
         aria_label = row.get("aria-label", "")
         aria_describedby = row.get("aria-describedby", "")
-        if rtype == "link" and (
-            href == "#" or href == "" or href.startswith("javascript:")
-        ):
+        if rtype == "link" and (href == "#" or href == "" or href.startswith("javascript:")):
             dead.append(row)
         elif (
             rtype in ("button", "input", "select", "textarea")
@@ -796,8 +794,7 @@ class Walker:
         # Wait for location dropdown to be enabled and have options
         location_select = page.locator("#app-modal select[name=location]")
         wait_until(
-            lambda: location_select.is_enabled()
-            and location_select.locator("option").count() > 1,
+            lambda: location_select.is_enabled() and location_select.locator("option").count() > 1,
             timeout=15,
         )
         # The full option label is "The Marches – (0, -2) – Wolf Den"
