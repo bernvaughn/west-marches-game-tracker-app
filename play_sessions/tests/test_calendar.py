@@ -1,14 +1,17 @@
 """Tests for the session calendar, next-session block and calendar feed (P3)."""
 
+import calendar as cal_module
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.conf import settings
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
+from play_sessions import core
 from play_sessions.calendar import month_grid, next_session, parse_month
 from play_sessions.feed import build_ics, get_or_create_token
 from play_sessions.models import PlayerRSVP, PlaySession
@@ -788,6 +791,8 @@ def test_calendar_coming_up_show_month_link_appears_when_different_month(client,
 
     # First session is in a different month (use 60 days to ensure next month)
     next_month = now + timedelta(days=60)
+    next_month_local = core.to_club_local(club, next_month)
+    expected_label = f"{cal_module.month_name[next_month_local.month]} {next_month_local.year}"
     _session_s1(club, starts_at=next_month, title="Next month session")
 
     client.force_login(game_master)
@@ -796,7 +801,10 @@ def test_calendar_coming_up_show_month_link_appears_when_different_month(client,
 
     assert response.status_code == 200
     content = response.content.decode()
-    assert "Show that month" in content
+    # The link names the month it opens
+    assert f"Show {expected_label}" in content
+    assert "Show that month" not in content
+    assert response.context["month_link_label"] == expected_label
 
     # Now add a session in the current month (use a date in the current month)
     # Find a date in the current month that's in the future
@@ -826,20 +834,59 @@ def test_calendar_coming_up_show_month_link_navigates_to_that_month(client, club
     now = timezone.now()
 
     next_month = now + timedelta(days=30)
+    next_month_local = core.to_club_local(club, next_month)
+    month_param = f"{next_month_local.year}-{next_month_local.month:02d}"
+    expected_label = f"{cal_module.month_name[next_month_local.month]} {next_month_local.year}"
     _session_s1(club, starts_at=next_month, title="Next month session")
 
     client.force_login(game_master)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
-    # Follow the show month link
-    month_param = next_month.strftime("%Y-%m")
-    response = client.get(url + "?month=" + month_param)
-
+    response = client.get(url)
     assert response.status_code == 200
     content = response.content.decode()
-    # Calendar should now show that month
+    # The link names the month it opens and links to that month
+    assert f"Show {expected_label}" in content
+    assert f'href="?month={month_param}"' in content
+    # Following the link moves the calendar to that month
+    response = client.get(url + "?month=" + month_param)
+    assert response.status_code == 200
+    content = response.content.decode()
     assert "Next month session" in content
-    # Coming up list still shows the same sessions
-    assert "Next month session" in content
+
+
+def test_calendar_feed_input_has_accessible_name(client, club, game_master):
+    """The feed address box has an accessible name and stays readonly."""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    client.force_login(game_master)
+    response = client.get(reverse("play_sessions:calendar", kwargs={"club_slug": club.slug}))
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert 'aria-label="Calendar feed link"' in content
+    assert "readonly" in content
+    assert "data-select-on-focus" in content
+
+
+def test_calendar_month_nav_links_keep_aria_labels(client, club, game_master):
+    """The previous/next month arrows keep their accessible names."""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    client.force_login(game_master)
+    response = client.get(reverse("play_sessions:calendar", kwargs={"club_slug": club.slug}))
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert 'aria-label="Previous month"' in content
+    assert 'aria-label="Next month"' in content
+
+
+def test_sessions_css_gives_phone_nav_links_44px_tap_target():
+    """sessions.css gives the month arrows a 44 px phone tap target."""
+    css = (settings.BASE_DIR / "static/css/sessions.css").read_text()
+    assert "@media (max-width: 575.98px)" in css
+    assert "min-width: 44px" in css
+    assert "min-height: 44px" in css
 
 
 def test_calendar_coming_up_empty_state_with_add_session_link(

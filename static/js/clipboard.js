@@ -40,3 +40,20 @@
   document.addEventListener("DOMContentLoaded", initClipboardButtons);
   document.body.addEventListener("htmx:afterSwap", initClipboardButtons);
 })();
+
+/**
+ * Select an input's text when it receives focus.
+ * Inputs with data-select-on-focus opt in (no inline handler: CSP is script-src 'self').
+ */
+(function () {
+  function initSelectOnFocus() {
+    document.querySelectorAll("input[data-select-on-focus]").forEach(function (input) {
+      input.addEventListener("focus", function () {
+        this.select();
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", initSelectOnFocus);
+  document.body.addEventListener("htmx:afterSwap", initSelectOnFocus);
+})();
