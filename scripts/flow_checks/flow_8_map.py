@@ -873,12 +873,12 @@ class Walker:
                 summary_ok,
             )
             if summary_ok:
-                # Wait for Give button to be visible and enabled
-                wait_until(
-                    lambda: page.locator("#app-modal .modal-footer button[name=confirmed]").is_visible(),
-                    timeout=10,
+                # Click Give button with force (bypass locator wait)
+                page.locator("#app-modal .wm-form-actions button[name=confirmed]").first.click(
+                    force=True, no_wait_after=True
                 )
-                page.locator("#app-modal .modal-footer button[name=confirmed]").first.click(force=True)
+                # Wait for modal to close
+                self.modal_hidden()
                 closed = self.modal_hidden()
                 # Wait for Granted list to show the entry
                 granted_ok = wait_until(
