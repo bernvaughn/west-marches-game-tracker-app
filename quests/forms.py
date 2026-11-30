@@ -187,8 +187,7 @@ def error_summary(form, reqs, rews):
             continue
         if f.non_field_errors():
             entries.append((f"Requirement {i + 1}: {f.non_field_errors()[0]}", f"#req-{i}-row"))
-        for field_name in ("item", "quantity"):
-            field = f[field_name]
+        for field in f:
             if field.errors:
                 entries.append((f"Requirement {i + 1}: {field.errors[0]}", f"#req-{i}-row"))
 
@@ -200,8 +199,7 @@ def error_summary(form, reqs, rews):
             continue
         if f.non_field_errors():
             entries.append((f"Reward {i + 1}: {f.non_field_errors()[0]}", f"#rew-{i}-row"))
-        for field_name in ("item", "quantity"):
-            field = f[field_name]
+        for field in f:
             if field.errors:
                 entries.append((f"Reward {i + 1}: {field.errors[0]}", f"#rew-{i}-row"))
 

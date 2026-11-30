@@ -10,12 +10,7 @@
 {% include "components/form_error_summary.html" with error_summary=error_summary %}
 {{ form.non_field_errors }}
 {% for field in form %}
-  {{ field }}
-  {% if field.errors %}
-    <div class="invalid-feedback d-block wm-field-error" role="alert">
-      {% for e in field.errors %}<div>{{ e }}</div>{% endfor %}
-    </div>
-  {% endif %}
+  {{ field.as_field_group }}
 {% endfor %}
 <h3 id="req-section">Requirements</h3>
 {{ reqs.management_form }}

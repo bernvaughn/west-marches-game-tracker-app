@@ -23,7 +23,13 @@ Shows non_field_errors once and each field's errors under its field.
       {% endif %}
     </div>
     {% if coins_col %}
-    <div class="{{ coins_col }}">{{ f.coins }}</div>
+    <div class="{{ coins_col }}">{{ f.coins }}
+      {% if f.coins.errors %}
+        <div class="invalid-feedback d-block wm-field-error" role="alert">
+          {% for e in f.coins.errors %}<div>{{ e }}</div>{% endfor %}
+        </div>
+      {% endif %}
+    </div>
     {% endif %}
     <div class="{{ value_col|default:'col-md-3' }}">
       {% if f.instance.item %}Value: {{ f.instance.item|item_value }}{% endif %}
