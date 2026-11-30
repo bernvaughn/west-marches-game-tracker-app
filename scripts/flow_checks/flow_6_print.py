@@ -1029,10 +1029,10 @@ def get_sheet_reference(w: Walker, character_id: str) -> dict:
     m = SHEET_PATH_RE.search(path)
     if not m:
         return {}
-    name_el = w.page.locator("h1.wm-wordmark").first
+    name_el = w.page.locator(".wm-sheet-header h1").first
     name = name_el.inner_text().strip() if name_el.count() else ""
     coins = w.get_coins_text()
-    inv_count = len(w.read_sheet_items())
+    inv_count = w.page.locator(".wm-sheet-inventory tbody tr:not(.no-print)").count()
     return {"name": name, "coins": coins, "inv_count": inv_count}
 
 
