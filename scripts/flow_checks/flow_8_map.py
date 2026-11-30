@@ -873,12 +873,12 @@ class Walker:
                 summary_ok,
             )
             if summary_ok:
-                # Wait for Give button to be visible and enabled, then click by text
+                # Wait for Give button to be visible and enabled
                 wait_until(
-                    lambda: page.locator("#app-modal .modal-footer button:has-text('Give')").is_visible(),
+                    lambda: page.locator("#app-modal .modal-footer button[name=confirmed]").is_visible(),
                     timeout=10,
                 )
-                page.locator("#app-modal .modal-footer button:has-text('Give')").first.click()
+                page.locator("#app-modal .modal-footer button[name=confirmed]").first.click(force=True)
                 closed = self.modal_hidden()
                 # Wait for Granted list to show the entry
                 granted_ok = wait_until(
