@@ -10,7 +10,7 @@ Context:
   {{ f.non_field_errors }}
   <div class="wm-quest-row-grid">
     <div class="wm-quest-row-item">
-      <label class="form-label mb-1" for="{{ f.item.id_for_label }}">Item</label>
+      <label class="form-label mb-1" for="{{ f.item.auto_id }}_search">Item</label>
       {{ f.item }}
       {{ f.item.errors }}
     </div>
@@ -36,7 +36,7 @@ Context:
     {% endif %}
     {% if f.DELETE %}
     <span class="form-check wm-quest-row-remove">
-      <input type="checkbox" class="form-check-input" name="{{ f.DELETE.html_name }}" id="{{ f.DELETE.id_for_label }}">
+      {{ f.DELETE }}
       <label class="form-check-label" for="{{ f.DELETE.id_for_label }}">Remove</label>
     </span>
     {% endif %}
