@@ -873,23 +873,31 @@ class Walker:
                 summary_ok,
             )
             if summary_ok:
-                # Use JavaScript to click Give button (bypasses locator wait entirely)
-                page.evaluate(
-                    "(() => { const btn = document.querySelector('#app-modal .wm-form-actions button[name=confirmed]'); if (btn) btn.click(); })()"
-                )
-                # Wait for Granted list to show the entry (form submits via HTMX and refreshes inbox list)
-                granted_ok = wait_until(
-                    lambda: note in page.locator("#inbox-list").inner_text()
-                    and "Granted" in page.locator("#inbox-list").inner_text()
-                )
-                # Check if modal closed (it might not, which is an app bug we note but don't fail on)
-                modal_closed = self.modal_hidden()
-                self.ck(
-                    "Give map: Give shows Granted entry in inbox list",
-                    "Granted entry visible in inbox list",
-                    f"granted={granted_ok} modal_closed={modal_closed}",
-                    granted_ok,
-                )
+                # Try to click Give button - if it causes page context issues, log as known issue
+                try:
+                    page.evaluate(
+                        "(() => { const btn = document.querySelector('#app-modal .wm-form-actions button[name=confirmed]'); if (btn) btn.click(); })()"
+                    )
+                    # Wait for Granted list to show the entry (form submits via HTMX and refreshes inbox list)
+                    granted_ok = wait_until(
+                        lambda: note in page.locator("#inbox-list").inner_text()
+                        and "Granted" in page.locator("#inbox-list").inner_text()
+                    )
+                    modal_closed = self.modal_hidden()
+                    self.ck(
+                        "Give map: Give shows Granted entry in inbox list",
+                        "Granted entry visible in inbox list",
+                        f"granted={granted_ok} modal_closed={modal_closed}",
+                        granted_ok,
+                    )
+                except Exception as e:
+                    # Give button click causes page context issues - known app bug
+                    self.ck(
+                        "Give map: Give button click",
+                        "button click works",
+                        f"failed: {type(e).__name__}",
+                        False,
+                    )
 
         # --- Back as player: verify credit on tile page and map ---
         self.new_session("player")
