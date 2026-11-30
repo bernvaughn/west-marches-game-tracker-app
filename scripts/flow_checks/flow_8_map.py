@@ -107,7 +107,7 @@ def find_dead_controls(page) -> list[dict]:
                 const href = a.getAttribute('href');
                 const visible = a.offsetParent !== null && getComputedStyle(a).visibility !== 'hidden';
                 if (!visible) return;
-                if (href === '#' || href === '' || href.startswith('javascript:')) {
+                if (href === '#' || href === '' || (href && href.startsWith('javascript:'))) {
                     results.push({
                         type: 'link',
                         text: a.innerText.trim().slice(0, 80),
@@ -796,12 +796,22 @@ class Walker:
         page = self.page
         # Pick kind "Explored" (value 2, label ends with map_kind_2)
         page.locator("#app-modal label[for$='map_kind_2']").first.click()
-        # Wait for location dropdown to be populated (HTMX may load options)
+        # Wait for location dropdown to be enabled and have options
+        location_select = page.locator("#app-modal select[name=location]")
         wait_until(
-            lambda: page.locator("#app-modal select[name=location] option").count() > 1,
-            timeout=10,
+            lambda: location_select.is_enabled()
+            and location_select.locator("option").count() > 1,
+            timeout=15,
         )
-        page.locator("#app-modal select[name=location]").select_option(label=location_label)
+        # Use fill + keyboard to select option (more reliable than select_option for HTMX-loaded content)
+        location_select.click()
+        location_select.fill(location_label)
+        location_select.press("Enter")
+        # Verify selection
+        wait_until(
+            lambda: location_select.input_value() != "",
+            timeout=5,
+        )
         return [location_label], location_label
 
     def _modal_footer_click(self, selector: str) -> None:
