@@ -607,7 +607,7 @@ def test_quest_create_page_shows_search_boxes(admin_client, club):
 
     html = response.content.decode()
     assert "wm-item-picker-selected" not in html
-    assert html.count('placeholder="Search items by name, type, or trait..."') >= 6
+    assert html.count('placeholder="Search items..."') >= 6
 
 
 @pytest.mark.story("S3")
