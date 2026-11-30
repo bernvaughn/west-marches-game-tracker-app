@@ -29,7 +29,7 @@ Context:
       name="q"
       id="{{ widget_id }}_search"
       class="form-control"
-      placeholder="Search items by name, type, or trait..."
+      placeholder="{{ widget.attrs.placeholder|default:'Search items by name, type, or trait...' }}"
       autocomplete="off"
       aria-controls="{{ widget_id }}_results"
       aria-expanded="false"

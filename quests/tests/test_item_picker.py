@@ -152,9 +152,10 @@ def test_quest_create_page_renders_picker_widget(admin_client, club):
     assert response.status_code == 200
 
     html = response.content.decode()
-    # Widget renders search input and hidden input
+    # Widget renders search input and hidden input; the quest rows use a short
+    # placeholder so it is not clipped on narrow screens (390 px).
     assert 'type="search"' in html
-    assert 'placeholder="Search items by name, type, or trait..."' in html
+    assert 'placeholder="Search items..."' in html
     # Multiple item fields (requirements and rewards)
     assert html.count('name="req-0-item"') >= 1
     assert html.count('name="rew-0-item"') >= 1
@@ -170,7 +171,7 @@ def test_quest_edit_page_renders_picker_widget(admin_client, club, quest):
 
     html = response.content.decode()
     assert 'type="search"' in html
-    assert 'placeholder="Search items by name, type, or trait..."' in html
+    assert 'placeholder="Search items..."' in html
 
 
 @pytest.mark.story("S3")
