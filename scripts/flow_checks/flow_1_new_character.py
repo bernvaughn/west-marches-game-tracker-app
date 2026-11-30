@@ -1235,9 +1235,9 @@ def check_sheet_controls(w: Walker) -> None:
                         "missing",
                         False,
                     )
-            # Close dropdown by clicking elsewhere
-            page.click("body")
-            page.wait_for_timeout(200)
+            # Close dropdown by pressing Escape (more reliable than clicking body at narrow widths)
+            page.keyboard.press("Escape")
+            gone = wait_until(lambda: page.locator(".dropdown-menu.show").count() == 0, timeout=5)
     else:
         w.ck(
             "sheet: print dropdown present",
@@ -1250,37 +1250,46 @@ def check_sheet_controls(w: Walker) -> None:
     # The consume button appears when is_owner and available > 0.
     consume_btns = page.locator('.wm-row-actions-cell a[href*="/consume/"]').all()
     if consume_btns:
-        consume_btns[0].scroll_into_view_if_needed()
-        consume_btns[0].click()
-        modal = page.locator("#app-modal .modal-content")
-        shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
+        btn = consume_btns[0]
+        visible = btn.is_visible()
         w.ck(
-            "sheet: row consume opens modal",
-            "modal visible",
-            "visible" if shown else "hidden",
-            shown,
+            "sheet: row consume button visible",
+            "visible",
+            "visible" if visible else "hidden",
+            visible,
         )
-        if shown:
-            cancel_btn = modal.locator('button:text-is("Cancel"), a:text-is("Cancel")').first
-            if cancel_btn.count():
-                cancel_btn.click()
-                gone = wait_until(
-                    lambda m=modal: not m.is_visible() or m.count() == 0,
-                    timeout=5,
-                )
-                if not gone:
-                    # Fallback: Escape key should close any Bootstrap modal
-                    page.keyboard.press("Escape")
+        if visible:
+            btn.scroll_into_view_if_needed()
+            btn.click()
+            modal = page.locator("#app-modal .modal-content")
+            shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
+            w.ck(
+                "sheet: row consume opens modal",
+                "modal visible",
+                "visible" if shown else "hidden",
+                shown,
+            )
+            if shown:
+                cancel_btn = modal.locator('button:text-is("Cancel"), a:text-is("Cancel")').first
+                if cancel_btn.count():
+                    cancel_btn.click()
                     gone = wait_until(
                         lambda m=modal: not m.is_visible() or m.count() == 0,
                         timeout=5,
                     )
-                w.ck(
-                    "sheet: row consume cancel",
-                    "modal closes",
-                    "closed" if gone else "still open",
-                    gone,
-                )
+                    if not gone:
+                        # Fallback: Escape key should close any Bootstrap modal
+                        page.keyboard.press("Escape")
+                        gone = wait_until(
+                            lambda m=modal: not m.is_visible() or m.count() == 0,
+                            timeout=5,
+                        )
+                    w.ck(
+                        "sheet: row consume cancel",
+                        "modal closes",
+                        "closed" if gone else "still open",
+                        gone,
+                    )
     else:
         w.ck(
             "sheet: row consume button present",
@@ -1441,7 +1450,7 @@ def check_sheet_controls(w: Walker) -> None:
                     "closed" if gone else "still open",
                     gone,
                 )
-            # Reload and verify inventory changed (container open adds items - product bug)
+            # Reload and verify container contents added to inventory (Explorer's Pack adds 7 items)
             w.reload_and_reassert(EXPECTED_CP, 18)
             expected_item_count = 18
     else:
@@ -1485,14 +1494,6 @@ def check_sheet_controls(w: Walker) -> None:
             page.goto(f"{w.base_url}{w.sheet_url}", wait_until="networkidle")
         else:
             page.go_back(wait_until="networkidle")
-    else:
-        w.ck(
-            "sheet: request downtime points link present",
-            "absent",
-            "absent",
-            True,
-        )
-
     spend_points = page.locator('a[href*="downtime:play"]').first
     if spend_points.count():
         w.click_nav(
@@ -1504,14 +1505,6 @@ def check_sheet_controls(w: Walker) -> None:
             page.goto(f"{w.base_url}{w.sheet_url}", wait_until="networkidle")
         else:
             page.go_back(wait_until="networkidle")
-    else:
-        w.ck(
-            "sheet: spend downtime points link present",
-            "absent",
-            "absent",
-            True,
-        )
-
     # 10. Archive: modal opens; cancel; then confirm; sheet shows archived state;
     # reload keeps it; Unarchive restores
     # Check if Archive button is present (not archived yet)
