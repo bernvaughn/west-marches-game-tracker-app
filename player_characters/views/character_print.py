@@ -16,7 +16,7 @@ from ..inventory import coin_summary, inventory_rows
 from ..item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
 from ..junk import junk_rows
 from ..models import Character
-from ..sheet import ability_modifier, ability_rows, passive_perception
+from ..sheet import ability_groups, ability_modifier, ability_rows, passive_perception
 
 LAYOUTS = ("full", "grid")
 COPIES = ("type", "item")
@@ -154,6 +154,7 @@ def print_session_pack(request, club_slug, pk):
 
     # Abilities (using shared sheet helper)
     abilities = ability_rows(character)
+    ability_groups_val = ability_groups(character)
     passive_perception_val = passive_perception(ability_modifier(character.wisdom))
 
     # Item cards data
@@ -196,6 +197,7 @@ def print_session_pack(request, club_slug, pk):
             "junk": junk,
             "junk_value": junk_val,
             "abilities": abilities,
+            "ability_groups": ability_groups_val,
             "passive_perception": passive_perception_val,
             "item_sheets": item_sheets,
             "too_many": over,

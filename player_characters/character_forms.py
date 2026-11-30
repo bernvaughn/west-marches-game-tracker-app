@@ -6,6 +6,7 @@ from character_options.services import match_option
 
 from .models import (
     ABILITIES,
+    ABILITY_GROUPS,
     ALIGNMENT_CHOICES,
     OTHER,
     PRONOUNS_CHOICES,
@@ -124,6 +125,18 @@ class CharacterForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"rows": 6}),
             "carrying_capacity_lb": forms.NumberInput(attrs={"min": 1}),
         }
+
+    @property
+    def ability_groups(self):
+        """The six ability fields grouped into Physical then Mental, in ABILITIES order.
+
+        Used by the form template to render one fieldset per group; tab order stays
+        strength, dexterity, constitution, intelligence, wisdom, charisma.
+        """
+        groups = []
+        for group_name, fields in ABILITY_GROUPS:
+            groups.append((group_name, [self[field] for field in fields]))
+        return groups
 
     def __init__(self, *args, club, choose_owner=False, **kwargs):
         super().__init__(*args, **kwargs)

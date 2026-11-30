@@ -45,6 +45,7 @@ from ..notes import item_notes
 from ..player_shop import listed_quantity
 from ..selection import selected_character
 from ..sheet import (
+    ability_groups,
     ability_rows,
     edit_current_values,
     inventory_values,
@@ -295,6 +296,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             char_ctx = self.get_character_context(character)
             junk_summary = get_junk_summary(character)
             ctx["abilities"] = ability_rows(character)
+            ctx["ability_groups"] = ability_groups(character)
             ctx["passive_perception"] = passive_perception_label(character.perception_bonus)
             ctx["xp_progress"] = xp_progress(character)
             rows = char_ctx["inventory_rows"]

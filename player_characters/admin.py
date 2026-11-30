@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import Character, CharacterStatusChange, ItemNote, JunkMark, SelectedCharacter
+from .models import (
+    ABILITY_GROUPS,
+    Character,
+    CharacterStatusChange,
+    ItemNote,
+    JunkMark,
+    SelectedCharacter,
+)
 
 
 @admin.register(Character)
@@ -17,6 +24,11 @@ class CharacterAdmin(admin.ModelAdmin):
         "background_option",
     ]
     readonly_fields = ["last_printed_at", "created"]
+
+    def _ability_fieldsets():
+        """Physical and Mental fieldsets built from the one ABILITY_GROUPS source."""
+        return [(name, {"fields": list(fields)}) for name, fields in ABILITY_GROUPS]
+
     fieldsets = [
         ("Identity", {"fields": ["club", "owner", "name", "pronouns", "alignment", "description"]}),
         (
@@ -31,12 +43,6 @@ class CharacterAdmin(admin.ModelAdmin):
                     "background",
                     "level",
                     "xp",
-                    "strength",
-                    "dexterity",
-                    "constitution",
-                    "intelligence",
-                    "wisdom",
-                    "charisma",
                     "armor_class",
                     "max_hp",
                     "carrying_capacity_lb",
@@ -44,6 +50,7 @@ class CharacterAdmin(admin.ModelAdmin):
                 ]
             },
         ),
+        *_ability_fieldsets(),
         (
             "Status",
             {
