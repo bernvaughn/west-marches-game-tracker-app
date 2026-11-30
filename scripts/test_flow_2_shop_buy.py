@@ -4,6 +4,8 @@ from scripts.flow_checks.flow_2_shop_buy import (
     first_int,
     parse_coins,
     parse_coins_text,
+    parse_history_coin_delta,
+    parse_junk_total_text,
     parse_qty,
     pick_buy_target,
 )
@@ -79,3 +81,22 @@ def test_pick_buy_target_returns_none_when_nothing_affordable():
     assert pick_buy_target(rows, 50) is None
     assert pick_buy_target([], 5000) is None
     assert pick_buy_target(rows, None) is None
+
+
+# Tests for junk total parsing (using module-level function)
+def test_parse_junk_total_text():
+    assert parse_junk_total_text("Total for ticked rows: 5 sp") == 50
+    assert parse_junk_total_text("Total for ticked rows: 1 gp 5 sp") == 150
+    assert parse_junk_total_text("Total for ticked rows: 100 cp") == 100
+    assert parse_junk_total_text("Total for ticked rows: 2 pp") == 2000
+    assert parse_junk_total_text("No total here") is None
+    assert parse_junk_total_text("") is None
+
+
+# Test for parsing coin delta from history lines (using module-level function)
+def test_parse_history_coin_delta():
+    assert parse_history_coin_delta("+5 sp") == 50
+    assert parse_history_coin_delta("-1 gp") == -100
+    assert parse_history_coin_delta("+2 pp") == 2000
+    assert parse_history_coin_delta("-10 cp") == -10
+    assert parse_history_coin_delta("no coins") is None
