@@ -4,23 +4,24 @@
    element that base.html renders.  Match on e.key (typed letter), not e.code,
    so ? (Shift+/) opens the help popup and / opens the command palette.
    Ctrl+K / Cmd+K opens the command palette directly (standard convention).
-   The help modal is shown/hidden without Bootstrap's JS API so that Escape
-   handling works reliably regardless of focus position.
+   The help modal is shown with Bootstrap's JS API so that Escape, focus trap,
+   backdrop and close buttons all work correctly.
 */
 document.addEventListener("DOMContentLoaded", function () {
   // Read the resolved shortcut list from the json_script block in base.html.
   const script = document.getElementById("wm-keyboard-shortcuts");
   const shortcuts = script ? JSON.parse(script.textContent) : [];
 
-  // Build key -> entry map from `keys` (bare) and `aliases` (mod+x).
-  const keyMap = new Map();
+  // Build two maps: bare keys (no modifier) and aliases (with Ctrl/Cmd).
+  const bareKeyMap = new Map();
+  const aliasMap = new Map();
   for (const sc of shortcuts) {
     for (const key of sc.keys) {
-      keyMap.set(key.toLowerCase(), sc);
+      bareKeyMap.set(key.toLowerCase(), sc);
     }
     if (sc.aliases) {
       for (const alias of sc.aliases) {
-        keyMap.set(alias.toLowerCase(), sc);
+        aliasMap.set(alias.toLowerCase(), sc);
       }
     }
   }
@@ -49,35 +50,10 @@ document.addEventListener("DOMContentLoaded", function () {
     help(shortcut, e) {
       const el = document.getElementById("wm-keyboard-help");
       if (!el) return;
-      // Remember the element that had focus so we can return to it on close.
-      lastFocusedElement = e.target || document.activeElement || document.body;
-      // Show the modal manually (avoid Bootstrap JS so Escape always works).
-      el.setAttribute("aria-modal", "true");
-      el.setAttribute("role", "dialog");
-      el.classList.add("show");
-      el.style.display = "block";
-      el.removeAttribute("aria-hidden");
-      document.body.classList.add("modal-open");
-      // Add a backdrop if none exists.
-      if (!document.querySelector(".modal-backdrop")) {
-        const backdrop = document.createElement("div");
-        backdrop.className = "modal-backdrop fade show";
-        document.body.appendChild(backdrop);
-      }
-      // Trap focus inside the modal: focus the close button.
-      const closeBtn = el.querySelector('[data-bs-dismiss="modal"], .btn-close');
-      if (closeBtn) closeBtn.focus();
+      const modal = bootstrap.Modal.getOrCreateInstance(el);
+      modal.show();
     },
   };
-
-  // Open the command palette on Ctrl+K / Cmd+K (not registry-driven; standard).
-  function openCommandPalette(e) {
-    e.preventDefault();
-    const palette = document.querySelector('[x-data*="wmCommandPalette"]');
-    if (palette && palette._x_dataStack) {
-      palette._x_dataStack[0].openPalette();
-    }
-  }
 
   // Check if element is an input-like element
   function isInputElement(el) {
@@ -133,58 +109,53 @@ document.addEventListener("DOMContentLoaded", function () {
     // No Alt key
     if (e.altKey) return;
 
-    // Escape: close the help modal if open (capture phase below handles this).
+    // Escape: Bootstrap handles closing the help modal.  Do nothing here so
+    // Bootstrap's own dismiss handler fires.
     if (e.key === "Escape") return;
 
-    // Ctrl+K / Cmd+K: command palette (standard convention, direct)
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-      openCommandPalette(e);
-      return;
-    }
-
-    // Build the key from e.key (lower-case)
-    const key = e.key.toLowerCase();
-
-    // With modifier: only mod+aliases fire (e.g. Ctrl+G -> command palette)
+    // With modifier: only mod+aliases fire (e.g. Ctrl+K -> command palette)
     if (e.metaKey || e.ctrlKey) {
-      const shortcut = keyMap.get(key);
-      if (shortcut && shortcut.aliases && shortcut.aliases.includes(key)) {
+      const shortcut = aliasMap.get(e.key.toLowerCase());
+      if (shortcut) {
         const handler = HANDLERS[shortcut.action];
         if (handler) handler(shortcut, e);
       }
       return;
     }
 
+    // Bare key: skip while the help popup is open.
+    if (document.getElementById("wm-keyboard-help")?.classList.contains("show")) return;
+
     // Bare key: must not be in an input
     if (inInput) return;
 
-    const shortcut = keyMap.get(key);
+    const shortcut = bareKeyMap.get(e.key.toLowerCase());
     if (!shortcut) return;
 
     const handler = HANDLERS[shortcut.action];
     if (handler) handler(shortcut, e);
   });
 
-  // Capture-phase Escape handler: closes the help modal if open.  Runs in
-  // capture phase so it fires before Bootstrap's bubble-phase dismiss handler
-  // (which calls stopPropagation).  Also refocuses the opener on close.
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape") return;
-    const el = document.getElementById("wm-keyboard-help");
-    if (!el || !el.classList.contains("show")) return;
-    e.stopImmediatePropagation();
-    e.preventDefault();
-    el.classList.remove("show");
-    el.style.display = "none";
-    el.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("modal-open");
-    const backdrop = document.querySelector(".modal-backdrop");
-    if (backdrop) backdrop.remove();
-    if (lastFocusedElement) {
-      lastFocusedElement.focus();
-      lastFocusedElement = null;
-    }
-  }, true);
+  // Modal focus management: remember opener, hide j/k rows when no list items,
+  // refocus opener on close.
+  const helpModalEl = document.getElementById("wm-keyboard-help");
+  if (helpModalEl) {
+    helpModalEl.addEventListener("show.bs.modal", function (evt) {
+      lastFocusedElement = evt.relatedTarget || document.activeElement || document.body;
+      const items = getFocusableItems();
+      const rows = helpModalEl.querySelectorAll("[data-wm-needs-list]");
+      rows.forEach(row => {
+        row.style.display = items.length === 0 ? "none" : "";
+      });
+    });
+
+    helpModalEl.addEventListener("hidden.bs.modal", function () {
+      if (lastFocusedElement) {
+        lastFocusedElement.focus();
+        lastFocusedElement = null;
+      }
+    });
+  }
 
   // Export for testing
   window.wmShortcuts = {

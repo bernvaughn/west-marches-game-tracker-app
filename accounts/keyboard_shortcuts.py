@@ -15,7 +15,8 @@ class KeyboardShortcut(NamedTuple):
     label: str  # human-readable label, e.g. "Home"
     action: str  # key into HANDLERS in shortcuts.js
     url_name: str | None = None  # nav URL name to resolve (None = no URL)
-    aliases: tuple[str, ...] = ()  # hidden aliases, e.g. ("g",) for Ctrl+K
+    aliases: tuple[str, ...] = ()  # all working modifier aliases (Ctrl/Cmd+x)
+    visible_aliases: tuple[str, ...] = ()  # aliases shown in the help popup
     needs_list: bool = False  # j/k: only show if page has list items
     needs_user: bool = False  # palette: only show when signed in
 
@@ -79,11 +80,12 @@ SHORTCUTS = (
     ),
     KeyboardShortcut(
         id="command_palette",
-        keys=("/"),
+        keys=("/",),
         label="Command palette",
         action="commandPalette",
         needs_user=True,
-        aliases=("g",),  # Ctrl/Cmd+G hidden alias
+        aliases=("g", "k"),  # Ctrl/Cmd+G hidden (test alias); Ctrl/Cmd+K visible
+        visible_aliases=("k",),  # only Ctrl/Cmd+K shown in popup
     ),
     KeyboardShortcut(
         id="help",
@@ -123,6 +125,7 @@ def shortcuts_for(request):
             "url": None,
             "needs_list": sc.needs_list,
             "aliases": list(sc.aliases),
+            "visible_aliases": list(sc.visible_aliases),
         }
 
         if sc.url_name is not None:

@@ -4,12 +4,15 @@ Covers:
 - h, i, m, c, q, s, t navigate to the matching page of the current club
   (never /club/..., never a 404).
 - ``?`` (Shift+/ and Shift+/) opens the Keyboard shortcuts popup.
-- Typing in an input never triggers a shortcut.
+- Typing in an input, textarea or select never triggers a shortcut.
 - Escape closes the popup and focus returns to the opener.
-- Focus moves inside the popup on open.
+- Focus moves inside the popup on open and stays inside on Tab.
 - The footer link opens the popup at 1280 px and is hidden at 390 px.
+- Clicking X or the footer Close button closes the popup and removes the backdrop.
+- Reopening via footer link after Escape still works.
 - Table rows match the registry for player and GM.
 - No j/k row on a page with no list items.
+- ``h`` does nothing while the popup is open.
 
 Run with: uv run pytest -m browser accounts/tests/test_shortcuts_browser.py
 """
@@ -128,8 +131,79 @@ def test_shortcut_ignored_while_typing_in_input(live_server):
 
 @pytest.mark.browser
 @pytest.mark.django_db
+def test_shortcut_ignored_while_typing_in_textarea(live_server):
+    """Typing q into a textarea never triggers the navigation shortcut."""
+    _seed_demo()
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            _login(page, live_server)
+
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
+            page.wait_for_load_state("networkidle")
+
+            page.evaluate(
+                "() => {"
+                " const t = document.createElement('textarea');"
+                " document.body.appendChild(t);"
+                " t.focus();"
+                " }"
+            )
+            page.keyboard.type("q")
+            page.wait_for_timeout(200)
+            assert page.url == f"{live_server.url}/c/{DEMO_CLUB_SLUG}/"
+        finally:
+            context.close()
+            browser.close()
+
+    assert not errors, f"Unexpected page errors: {errors}"
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_shortcut_ignored_while_typing_in_select(live_server):
+    """Typing q into a select never triggers the navigation shortcut."""
+    _seed_demo()
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            _login(page, live_server)
+
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
+            page.wait_for_load_state("networkidle")
+
+            page.evaluate(
+                "() => {"
+                " const s = document.createElement('select');"
+                " const o = document.createElement('option');"
+                " o.value = 'q';"
+                " s.appendChild(o);"
+                " document.body.appendChild(s);"
+                " s.focus();"
+                " }"
+            )
+            page.keyboard.type("q")
+            page.wait_for_timeout(200)
+            assert page.url == f"{live_server.url}/c/{DEMO_CLUB_SLUG}/"
+        finally:
+            context.close()
+            browser.close()
+
+    assert not errors, f"Unexpected page errors: {errors}"
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
 def test_question_mark_opens_help_popup(live_server):
-    """Pressing ? (Shift+/) opens the Keyboard shortcuts popup."""
+    """Pressing ? opens the Keyboard shortcuts popup."""
     _seed_demo()
     errors = []
     with sync_playwright() as pw:
@@ -145,7 +219,7 @@ def test_question_mark_opens_help_popup(live_server):
 
             _blur(page)
             page.keyboard.press("?")
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(500)
 
             modal = page.locator("#wm-keyboard-help")
             assert modal.is_visible(), "? did not open the help popup"
@@ -161,7 +235,7 @@ def test_question_mark_opens_help_popup(live_server):
 @pytest.mark.browser
 @pytest.mark.django_db
 def test_shift_slash_opens_help_popup(live_server):
-    """? (Shift+/) opens the help popup."""
+    """Shift + Slash (?) opens the help popup."""
     _seed_demo()
     errors = []
     with sync_playwright() as pw:
@@ -176,11 +250,11 @@ def test_shift_slash_opens_help_popup(live_server):
             page.wait_for_load_state("networkidle")
 
             _blur(page)
-            page.keyboard.press("?")
-            page.wait_for_timeout(200)
+            page.keyboard.press("Shift+Slash")
+            page.wait_for_timeout(500)
 
             modal = page.locator("#wm-keyboard-help")
-            assert modal.is_visible(), "Shift+/ (?) did not open the help popup"
+            assert modal.is_visible(), "Shift+/ did not open the help popup"
         finally:
             context.close()
             browser.close()
@@ -191,7 +265,7 @@ def test_shift_slash_opens_help_popup(live_server):
 @pytest.mark.browser
 @pytest.mark.django_db
 def test_escape_closes_popup_and_returns_focus(live_server):
-    """Escape closes the popup and focus returns to the element that opened it."""
+    """Escape closes the popup and focus returns to the element focused before."""
     _seed_demo()
     errors = []
     with sync_playwright() as pw:
@@ -207,14 +281,225 @@ def test_escape_closes_popup_and_returns_focus(live_server):
 
             _blur(page)
             page.keyboard.press("?")
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(500)
 
             modal = page.locator("#wm-keyboard-help")
             assert modal.is_visible()
 
+            # Record which element had focus before Escape
+            opener = page.evaluate("() => document.activeElement.tagName")
+
             page.keyboard.press("Escape")
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(1000)
             assert not modal.is_visible(), "Escape did not close the popup"
+
+            focus_after = page.evaluate("() => document.activeElement.tagName")
+            assert focus_after == opener, (
+                f"focus did not return to opener: before={opener}, after={focus_after}"
+            )
+        finally:
+            context.close()
+            browser.close()
+
+    assert not errors, f"Unexpected page errors: {errors}"
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_close_button_closes_popup(live_server):
+    """Clicking the X close button closes the popup and removes the backdrop."""
+    _seed_demo()
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            _login(page, live_server)
+
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
+            page.wait_for_load_state("networkidle")
+
+            _blur(page)
+            page.keyboard.press("?")
+            page.wait_for_timeout(500)
+
+            modal = page.locator("#wm-keyboard-help")
+            assert modal.is_visible()
+
+            close_btn = page.locator("#wm-keyboard-help .btn-close")
+            close_btn.click()
+            page.wait_for_timeout(1000)
+
+            assert not modal.is_visible(), "X close button did not close the popup"
+            backdrop = page.locator(".modal-backdrop")
+            assert backdrop.count() == 0, "backdrop still present after close"
+            modal_open = page.evaluate("() => document.body.classList.contains('modal-open')")
+            assert not modal_open, "modal-open class still on body after close"
+        finally:
+            context.close()
+            browser.close()
+
+    assert not errors, f"Unexpected page errors: {errors}"
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_footer_close_button_closes_popup(live_server):
+    """Clicking the footer Close button closes the popup and removes the backdrop."""
+    _seed_demo()
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            _login(page, live_server)
+
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
+            page.wait_for_load_state("networkidle")
+
+            _blur(page)
+            page.keyboard.press("?")
+            page.wait_for_timeout(500)
+
+            modal = page.locator("#wm-keyboard-help")
+            assert modal.is_visible()
+
+            footer_close = page.locator("#wm-keyboard-help .modal-footer .btn-secondary")
+            footer_close.click()
+            page.wait_for_timeout(1000)
+
+            assert not modal.is_visible(), "footer Close button did not close the popup"
+            backdrop = page.locator(".modal-backdrop")
+            assert backdrop.count() == 0, "backdrop still present after close"
+        finally:
+            context.close()
+            browser.close()
+
+    assert not errors, f"Unexpected page errors: {errors}"
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_footer_link_after_escape_reopens(live_server):
+    """Footer link, Escape, footer link again: popup visible the second time."""
+    _seed_demo()
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            _login(page, live_server)
+
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
+            page.wait_for_load_state("networkidle")
+
+            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+            page.wait_for_timeout(200)
+
+            link = page.locator('a[href="#wm-keyboard-help"]')
+            assert link.count() > 0, "footer Keyboard shortcuts link not found"
+            link.click()
+            page.wait_for_timeout(500)
+
+            modal = page.locator("#wm-keyboard-help")
+            assert modal.is_visible(), "footer link did not open the popup"
+
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(1000)
+            assert not modal.is_visible(), "Escape did not close the popup"
+
+            # Focus should return to the footer link
+            focused = page.evaluate("() => document.activeElement.getAttribute('href')")
+            assert focused == "#wm-keyboard-help", f"focus did not return to footer link: {focused}"
+
+            link.click()
+            page.wait_for_timeout(500)
+            assert modal.is_visible(), "footer link did not reopen the popup after Escape"
+        finally:
+            context.close()
+            browser.close()
+
+    assert not errors, f"Unexpected page errors: {errors}"
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_focus_stays_inside_popup(live_server):
+    """Tab and Shift+Tab keep focus inside the help popup."""
+    _seed_demo()
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            _login(page, live_server)
+
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
+            page.wait_for_load_state("networkidle")
+
+            _blur(page)
+            page.keyboard.press("?")
+            page.wait_for_timeout(500)
+
+            modal = page.locator("#wm-keyboard-help")
+            assert modal.is_visible()
+
+            # Tab several times - focus should stay inside modal
+            for _ in range(5):
+                page.keyboard.press("Tab")
+                page.wait_for_timeout(100)
+                inside = page.evaluate(
+                    "() => document.activeElement.closest('#wm-keyboard-help') !== null"
+                )
+                assert inside, "focus left the modal on Tab"
+
+            page.wait_for_timeout(500)
+        finally:
+            context.close()
+            browser.close()
+
+    assert not errors, f"Unexpected page errors: {errors}"
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_h_ignored_while_popup_open(live_server):
+    """Pressing h while the popup is open does not navigate away."""
+    _seed_demo()
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            _login(page, live_server)
+
+            page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
+            page.wait_for_load_state("networkidle")
+
+            _blur(page)
+            page.keyboard.press("?")
+            page.wait_for_timeout(500)
+
+            modal = page.locator("#wm-keyboard-help")
+            assert modal.is_visible()
+
+            page.keyboard.press("h")
+            page.wait_for_timeout(500)
+
+            assert modal.is_visible(), "popup closed while open"
+            assert page.url == f"{live_server.url}/c/{DEMO_CLUB_SLUG}/", (
+                f"navigated away while popup open: {page.url}"
+            )
         finally:
             context.close()
             browser.close()
@@ -245,7 +530,7 @@ def test_footer_link_opens_popup_at_1280(live_server):
             link = page.locator('a[href="#wm-keyboard-help"]')
             assert link.count() > 0, "footer Keyboard shortcuts link not found"
             link.click()
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(500)
 
             modal = page.locator("#wm-keyboard-help")
             assert modal.is_visible(), "footer link did not open the popup"

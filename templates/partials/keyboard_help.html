@@ -23,7 +23,15 @@
             {% for sc in kb %}
             <tr{% if sc.needs_list %} data-wm-needs-list{% endif %}>
               <td class="wm-keyboard-help-key">
-                {% for key in sc.keys %}<kbd>{{ key|upper }}</kbd>{% endfor %}
+                {% for key in sc.keys %}
+                  {% if not forloop.first %}<span class="wm-keyboard-help-or"> or </span>{% endif %}
+                  <kbd>{{ key|upper }}</kbd>
+                {% endfor %}
+                {% if sc.visible_aliases %}
+                  {% for alias in sc.visible_aliases %}
+                  <span class="wm-keyboard-help-mod">Ctrl/⌘ {{ alias|upper }}</span>
+                  {% endfor %}
+                {% endif %}
               </td>
               <td>{{ sc.label }}</td>
             </tr>
