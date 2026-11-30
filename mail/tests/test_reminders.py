@@ -683,6 +683,63 @@ def test_settings_page_post_blank_disables_reminders():
     assert settings_obj.reminder_days == []
 
 
+def test_settings_page_uses_design_system_classes():
+    """GET page uses design-system classes, not undefined ones."""
+    from django.test import Client
+
+    data = _make_club_and_members("25")
+    club = data["club"]
+    admin_user = data["admin_user"]
+
+    client = Client()
+    client.force_login(admin_user)
+
+    response = client.get(f"/c/{club.slug}/mail/reminders/")
+    assert response.status_code == 200
+    content = response.content.decode()
+
+    # Undefined classes must not appear
+    for bad_class in (
+        "wm-checkbox-group",
+        "wm-checkbox-label",
+        "wm-form-hint",
+        "wm-fieldset-legend",
+    ):
+        assert bad_class not in content
+
+    # Design-system classes must appear
+    for good_class in ("wm-fieldset", "wm-check-list", "form-check-input", "form-text"):
+        assert good_class in content
+
+    # Exactly 5 form-check rows (one per allowed day)
+    assert content.count('class="form-check"') == 5
+
+    # Each checkbox input id has a matching label for
+    for day in (1, 2, 3, 5, 7):
+        assert f'id="reminder-day-{day}"' in content
+        assert f'for="reminder-day-{day}"' in content
+
+
+def test_settings_page_post_shows_saved_message():
+    """POST saves days and shows 'Reminder days saved.' on the page."""
+    from django.test import Client
+
+    data = _make_club_and_members("26")
+    club = data["club"]
+    admin_user = data["admin_user"]
+
+    client = Client()
+    client.force_login(admin_user)
+
+    response = client.post(
+        f"/c/{club.slug}/mail/reminders/",
+        {"reminder_days": ["1", "5"]},
+        follow=True,
+    )
+    assert response.status_code == 200
+    assert b"Reminder days saved." in response.content
+
+
 def test_cancel_notice_no_email_preference_opt_out():
     """Cancel notice has no EmailPreference opt-out filter (recipients already engaged)."""
     data = _make_club_and_members("17")
