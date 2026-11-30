@@ -8,16 +8,16 @@ document.addEventListener("DOMContentLoaded", function () {
     // Global shortcuts (work everywhere)
     "KeyG": { meta: true, action: "commandPalette" },  // Cmd/Ctrl+G
     "Slash": { meta: false, input: false, action: "commandPalette" },  // / when not in input
-    
+
     // Navigation shortcuts (when not in input field)
-    "KeyH": { meta: false, input: false, action: "nav", url: "/club/", label: "Home" },
-    "KeyI": { meta: false, input: false, action: "nav", url: "/club/character/", label: "Inventory/Character" },
-    "KeyM": { meta: false, input: false, action: "nav", url: "/club/map/", label: "Map" },
-    "KeyC": { meta: false, input: false, action: "nav", url: "/club/character/", label: "Character" },
-    "KeyQ": { meta: false, input: false, action: "nav", url: "/club/quests/", label: "Quests" },
-    "KeyS": { meta: false, input: false, action: "nav", url: "/club/shops/", label: "Shops" },
-    "KeyT": { meta: false, input: false, action: "nav", url: "/club/downtime/", label: "Downtime" },
-    
+    "KeyH": { meta: false, input: false, action: "nav", url: "/", label: "Home" },
+    "KeyI": { meta: false, input: false, action: "nav", url: "/characters/", label: "Characters" },
+    "KeyM": { meta: false, input: false, action: "nav", url: "/map/", label: "Map" },
+    "KeyC": { meta: false, input: false, action: "nav", url: "/characters/", label: "Character" },
+    "KeyQ": { meta: false, input: false, action: "nav", url: "/quests/", label: "Quests" },
+    "KeyS": { meta: false, input: false, action: "nav", url: "/shops/", label: "Shops" },
+    "KeyT": { meta: false, input: false, action: "nav", url: "/downtime/", label: "Downtime" },
+
     // Next/prev for lists
     "KeyJ": { meta: false, input: false, action: "nextItem" },
     "KeyK": { meta: false, input: false, action: "prevItem" },
@@ -27,49 +27,75 @@ document.addEventListener("DOMContentLoaded", function () {
   function isInputElement(el) {
     if (!el) return false;
     const tag = el.tagName.toLowerCase();
-    return (
+    if (
       tag === "input" ||
       tag === "textarea" ||
       tag === "select" ||
       el.isContentEditable ||
       el.closest('[contenteditable="true"]') !== null
-    );
+    ) {
+      return true;
+    }
+    // role=combobox|textbox|searchbox means the element is an input field
+    const role = el.getAttribute("role");
+    if (role && /^(combobox|textbox|searchbox)$/.test(role)) {
+      return true;
+    }
+    // Inside a modal/dialog text field
+    if (el.closest("[role=dialog], .modal") && (tag === "input" || tag === "textarea")) {
+      return true;
+    }
+    return false;
   }
 
-  // Get the club slug from the current URL
+  // Get the club slug from the current URL.
+  // Real URLs are /c/<slug>/..., not /club/<slug>/...
   function getClubSlug() {
-    const match = window.location.pathname.match(/\/club\/([^/]+)/);
+    const match = window.location.pathname.match(/\/c\/([^/]+)/);
     return match ? match[1] : null;
   }
 
-  // Build full URL with club slug
+  // Build full URL with club slug.
+  // Returns /c/<slug><path> if a club slug is found, otherwise the path unchanged.
   function buildUrl(path) {
     const clubSlug = getClubSlug();
     if (clubSlug && !path.startsWith("http")) {
-      return `/club/${clubSlug}${path}`;
+      return `/c/${clubSlug}${path}`;
     }
     return path;
   }
 
   // Handle keyboard events
   document.addEventListener("keydown", function (e) {
-    // Don't trigger shortcuts in input fields (except for specific ones)
-    const inInput = isInputElement(document.activeElement);
-    
+    // Input guard: never fire shortcuts while focus is in any input field,
+    // including type=search boxes inside modals, or when the event is
+    // modified/altered in a way that means it isn't a plain keystroke.
+    const target = e.target;
+    const active = document.activeElement;
+    if (
+      e.altKey ||
+      e.isComposing ||
+      e.defaultPrevented ||
+      isInputElement(target) ||
+      isInputElement(active)
+    ) {
+      return;
+    }
+
     // Build key identifier
     let key = e.code;
     if (e.metaKey || e.ctrlKey) {
       key = (e.metaKey ? "Meta+" : "Ctrl+") + key;
     }
-    
+
     // Check for exact match first
     let shortcut = shortcuts[e.code];
-    
+
     // Check for meta/ctrl combinations
     if (!shortcut && (e.metaKey || e.ctrlKey)) {
       shortcut = shortcuts[(e.metaKey ? "Meta+" : "Ctrl+") + e.code];
     }
-    
+
     if (!shortcut) return;
 
     // A shortcut that requires a modifier (Cmd/Ctrl) must not fire on the bare key.
@@ -84,19 +110,19 @@ document.addEventListener("DOMContentLoaded", function () {
     if ((e.metaKey || e.ctrlKey) && ["nav", "nextItem", "prevItem"].includes(shortcut.action)) {
       return;
     }
-    
+
     // Check input restrictions
-    if (shortcut.input !== undefined && shortcut.input !== inInput) {
+    if (shortcut.input !== undefined && shortcut.input !== false) {
       return;
     }
-    
+
     // Prevent default for navigation shortcuts
     if (shortcut.action === "nav") {
       e.preventDefault();
       window.location.href = buildUrl(shortcut.url);
       return;
     }
-    
+
     if (shortcut.action === "commandPalette") {
       e.preventDefault();
       // Trigger Alpine command palette
@@ -106,13 +132,13 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       return;
     }
-    
+
     if (shortcut.action === "nextItem") {
       e.preventDefault();
       focusNextItem();
       return;
     }
-    
+
     if (shortcut.action === "prevItem") {
       e.preventDefault();
       focusPrevItem();
@@ -128,20 +154,20 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   let currentFocusIndex = -1;
-  
+
   function focusNextItem() {
     const items = getFocusableItems();
     if (items.length === 0) return;
-    
+
     currentFocusIndex = (currentFocusIndex + 1) % items.length;
     items[currentFocusIndex].focus();
     items[currentFocusIndex].scrollIntoView({ behavior: "smooth", block: "center" });
   }
-  
+
   function focusPrevItem() {
     const items = getFocusableItems();
     if (items.length === 0) return;
-    
+
     currentFocusIndex = (currentFocusIndex - 1 + items.length) % items.length;
     items[currentFocusIndex].focus();
     items[currentFocusIndex].scrollIntoView({ behavior: "smooth", block: "center" });

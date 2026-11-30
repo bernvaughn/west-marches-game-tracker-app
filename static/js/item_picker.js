@@ -87,6 +87,9 @@
 
     function refreshResultButtons() {
       resultButtons = Array.from(resultsContainer.querySelectorAll(".wm-item-picker-result"));
+      resultButtons.forEach((btn) => {
+        btn.setAttribute("tabindex", "-1");
+      });
       updateResultSelection();
     }
 
@@ -99,18 +102,38 @@
       resultsContainer.classList.remove("show");
       searchInput.setAttribute("aria-expanded", "false");
       selectedIndex = -1;
+      searchInput.removeAttribute("aria-activedescendant");
+    }
+
+    function getOptionId(index) {
+      return `${searchInput.id}_opt_${index}`;
+    }
+
+    function ensureOptionIds() {
+      resultButtons.forEach((btn, i) => {
+        if (!btn.id) {
+          btn.id = getOptionId(i);
+        }
+      });
     }
 
     function highlightIndex(index) {
       resultButtons.forEach((btn, i) => {
         if (i === index) {
           btn.classList.add("active");
-          btn.focus({ preventScroll: true });
+          btn.setAttribute("aria-selected", "true");
+          btn.scrollIntoView({ block: "nearest" });
         } else {
           btn.classList.remove("active");
+          btn.setAttribute("aria-selected", "false");
         }
       });
       selectedIndex = index;
+      if (index >= 0) {
+        searchInput.setAttribute("aria-activedescendant", resultButtons[index].id);
+      } else {
+        searchInput.removeAttribute("aria-activedescendant");
+      }
     }
 
     function pickHighlighted() {
@@ -120,12 +143,24 @@
         if (isMulti) {
           toggleSelectedId(itemId);
           updateResultSelection();
+          // Keep focus in the search box for multi-pick.
+          searchInput.focus();
         } else {
           addSelectedId(itemId);
           updateResultSelection();
           hideResults();
           searchInput.value = "";
-          searchInput.blur();
+          // Move focus to the quantity field in the same row if present,
+          // otherwise back to the search box.
+          const row = searchInput.closest("tr, .form-row, .picker-row, [class*='row']");
+          const qtyField = row
+            ? row.querySelector('input[name$="quantity"]')
+            : null;
+          if (qtyField) {
+            qtyField.focus();
+          } else {
+            searchInput.focus();
+          }
         }
       }
     }
@@ -140,12 +175,16 @@
           event.preventDefault();
           if (selectedIndex < resultButtons.length - 1) {
             highlightIndex(selectedIndex + 1);
+          } else if (resultButtons.length > 0) {
+            highlightIndex(0);
           }
           break;
         case "ArrowUp":
           event.preventDefault();
           if (selectedIndex > 0) {
             highlightIndex(selectedIndex - 1);
+          } else if (resultButtons.length > 0) {
+            highlightIndex(resultButtons.length - 1);
           }
           break;
         case "Enter":
@@ -154,12 +193,13 @@
           break;
         case "Escape":
           hideResults();
-          searchInput.blur();
+          searchInput.focus();
           break;
         case "Tab":
           // Let browser handle tab, but close results
           hideResults();
           break;
+        // Space: do not handle. It must type a space in the search box.
       }
     }
 
@@ -177,6 +217,11 @@
       }
     }
 
+    function handleResultMousedown(event) {
+      // Prevent mousedown from blurring the search box when clicking a result.
+      event.preventDefault();
+    }
+
     function handleResultClick(event) {
       const btn = event.target.closest(".wm-item-picker-result");
       if (!btn) return;
@@ -185,20 +230,34 @@
       if (isMulti) {
         toggleSelectedId(itemId);
         updateResultSelection();
+        // Keep focus in the search box for multi-pick.
+        searchInput.focus();
       } else {
         addSelectedId(itemId);
         updateResultSelection();
         hideResults();
         searchInput.value = "";
-        searchInput.blur();
+        // Move focus to the quantity field in the same row if present,
+        // otherwise back to the search box.
+        const row = searchInput.closest("tr, .form-row, .picker-row, [class*='row']");
+        const qtyField = row
+          ? row.querySelector('input[name$="quantity"]')
+          : null;
+        if (qtyField) {
+          qtyField.focus();
+        } else {
+          searchInput.focus();
+        }
       }
     }
 
     // Listen for htmx:afterSwap on results container to update buttons
     resultsContainer.addEventListener("htmx:afterSwap", () => {
       refreshResultButtons();
+      ensureOptionIds();
       if (resultButtons.length > 0) {
         showResults();
+        // Set initial highlight without moving focus.
         highlightIndex(0);
       } else {
         hideResults();
@@ -208,6 +267,7 @@
     // Listen for htmx:beforeSwap to know when new results are coming
     resultsContainer.addEventListener("htmx:beforeSwap", () => {
       selectedIndex = -1;
+      searchInput.removeAttribute("aria-activedescendant");
     });
 
     // Initial button scan
@@ -221,6 +281,7 @@
         showResults();
       }
     });
+    resultsContainer.addEventListener("mousedown", handleResultMousedown);
     resultsContainer.addEventListener("click", handleResultClick);
     document.addEventListener("click", handleClickOutside);
 
