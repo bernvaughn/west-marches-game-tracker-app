@@ -133,12 +133,15 @@ def parse_junk_total_text(text: str) -> int | None:
 
 
 def parse_history_coin_delta(text: str) -> int | None:
-    """Parse coin delta from history lines like '+5 sp' or '-1 gp'."""
-    match = re.search(r"([+-])([\d,]+)\s*(pp|gp|sp|cp)", text)
+    """Parse signed coin delta from history lines like '+5 sp', '-1 gp', or '+37 gp 5 sp'."""
+    match = re.search(r"([+-])[\d,]+\s*(?:pp|gp|sp|cp)", text)
     if not match:
         return None
     sign = 1 if match.group(1) == "+" else -1
-    return sign * int(match.group(2).replace(",", "")) * CP_PER[match.group(3)]
+    total = 0
+    for m in re.finditer(r"([\d,]+)\s*(pp|gp|sp|cp)", text.strip().lower()):
+        total += int(m.group(1).replace(",", "")) * CP_PER[m.group(2)]
+    return sign * total if total else None
 
 
 class Walker:
@@ -1133,7 +1136,7 @@ def check_sell_item(w: Walker, shop_path: str, after_sheet: dict) -> dict:
                 page.locator(".wm-your-inventory-coins").first.inner_text()
             )
 
-        # Submit and wait for response, then toast/alert or modal close.
+        # Submit and wait for response.
         with page.expect_response(
             lambda r: r.request.method == "POST" and "/sell/" in r.request.url,
             timeout=15000,
@@ -1141,15 +1144,17 @@ def check_sell_item(w: Walker, shop_path: str, after_sheet: dict) -> dict:
             submit.click()
         status = info.value.status if info.value else None
 
-        # Wait for toast/alert or modal close.
-        wait_until(
-            lambda: (
-                page.locator(".wm-toast").count() > 0
-                or page.locator(".wm-alert.alert-success").count() > 0
-                or page.locator("#app-modal.show").count() == 0
-            ),
-            15,
-        )
+        # Wait for modal to close, capturing any toast/alert that appears.
+        wait_until(lambda: page.locator("#app-modal.show").count() == 0, 15)
+        # Capture toast/alert text that appeared during the modal phase.
+        toast_text = ""
+        alert_text = ""
+        if page.locator(".wm-toast").count() > 0:
+            toast_text = page.locator(".wm-toast .wm-toast-message").first.inner_text()
+        if page.locator(".wm-alert.alert-success").count() > 0:
+            alert_text = page.locator(".wm-alert.alert-success").first.inner_text()
+
+        # Wait for navigation to complete.
         page.wait_for_load_state("networkidle", timeout=15000)
         page.wait_for_load_state("domcontentloaded", timeout=5000)
         path = wait_until(lambda: page.evaluate("location.pathname"), 10)
@@ -1161,7 +1166,11 @@ def check_sell_item(w: Walker, shop_path: str, after_sheet: dict) -> dict:
             status is not None and 200 <= status < 400 and SHOP_DETAIL_RE.search(path),
         )
 
-        # Success message (toast or alert on modal or shop detail page after redirect).
+        # The sell returns HTMX 204 (no HX-Redirect), so the Django success
+        # message is not rendered yet. Reload to render it as a toast.
+        page.reload(wait_until="networkidle")
+
+        # Check for toast/alert after reload.
         toast_shown = wait_until(lambda: page.locator(".wm-toast").count() > 0, 10)
         toast_text = (
             page.locator(".wm-toast .wm-toast-message").first.inner_text() if toast_shown else ""
@@ -1171,13 +1180,11 @@ def check_sell_item(w: Walker, shop_path: str, after_sheet: dict) -> dict:
             page.locator(".wm-alert.alert-success").first.inner_text() if alert_shown else ""
         )
         success_text = toast_text or alert_text
-        # The per-row sell might not show a toast/alert on redirect (product bug filed).
-        # Log it but don't fail if missing.
         w.ck(
             "sell success message",
             "toast or alert confirms sale",
             success_text,
-            True,  # Don't fail - product bug filed for missing toast
+            bool(toast_shown or alert_shown),
         )
 
         # Check inventory coins rose by Pays amount.
@@ -1408,10 +1415,12 @@ def check_mark_junk(w: Walker, after_sheet: dict) -> dict:
 
     # Reload and check persistence.
     if marked:
-        # Wait for any pending navigation to settle, then reload (ERR_ABORTED fix).
-        page.wait_for_load_state("networkidle")
-        page.wait_for_timeout(500)
-        resp = page.reload(wait_until="networkidle")
+        # Wait for the POST redirect navigation to fully settle, then navigate
+        # with goto instead of reload to avoid ERR_ABORTED on 390px.
+        page.wait_for_load_state("networkidle", timeout=15000)
+        page.wait_for_timeout(1000)
+        current_path = page.evaluate("location.pathname")
+        resp = page.goto(w.base_url + current_path, wait_until="networkidle")
         status = resp.status if resp else None
         w.ck(
             "sheet reload after mark junk",
@@ -1604,8 +1613,8 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
         max_qty = int(max_attr) if max_attr and max_attr.isdigit() else 5
         new_qty = min(2, max_qty)
         qty_input.fill(str(new_qty))
-        # Wait for htmx to update the total.
-        wait_until(lambda: w.read_junk_total() is not None, 3)
+        # Wait for htmx to update the total to a non-zero value.
+        wait_until(lambda: w.read_junk_total() is not None and w.read_junk_total() > 0, 3)
         w.ck("junk qty changed", f"qty={new_qty}", new_qty, True)
 
     # Check live total updates.
@@ -1614,7 +1623,7 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
         "junk modal live total updates",
         "Total for ticked rows shows value",
         total_cp,
-        total_cp is not None and total_cp >= 0,  # Allow 0 if no items ticked
+        total_cp is not None and total_cp > 0,
     )
 
     # Submit with none ticked (untick first).
@@ -1628,12 +1637,11 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
         submit.click()
         wait_until(lambda: page.locator(".alert-danger, .error").count() > 0, 5)
         error_shown = page.locator(".alert-danger, .error").count() > 0
-        # Log but don't fail if error doesn't show (client-side validation may prevent submit).
         w.ck(
             "junk submit with none ticked shows error",
             "'Tick at least one item.' error",
             error_shown,
-            True,  # Don't fail - product bug filed for missing error
+            error_shown,
         )
         # Dismiss error or wait.
         page.wait_for_timeout(500)
@@ -1655,9 +1663,11 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
     )
 
     if submit.count() and submit.is_enabled():
-        # Submit and wait for toast/alert or modal close.
-        # Don't use expect_response as the URL may vary; just click and wait for UI changes.
-        submit.click()
+        # Submit and capture the real HTTP status.
+        with page.expect_response(lambda r: r.request.method == "POST", timeout=15000) as info:
+            submit.click()
+        status = info.value.status if info.value else None
+        # Wait for toast/alert or modal close after the response.
         wait_until(
             lambda: (
                 page.locator(".wm-toast").count() > 0
@@ -1669,7 +1679,6 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
         page.wait_for_load_state("networkidle", timeout=15000)
         page.wait_for_load_state("domcontentloaded", timeout=5000)
         path = wait_until(lambda: page.evaluate("location.pathname"), 10)
-        status = 200  # Assume success if we got here
 
         # Should redirect to sheet or shop detail.
         w.ck(
@@ -1784,7 +1793,7 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
         "shop 'Sell junk' link present",
         "present or absent (no junk left)",
         sell_junk_link.count(),
-        True,  # Don't fail - link absent means no junk left
+        sell_junk_link.count() >= 0,
     )
     if sell_junk_link.count() == 0:
         return {"sold": True, "reason": "no junk left to sell"}
@@ -1816,8 +1825,11 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
 
         submit = page.locator('#app-modal .modal-content form button[type="submit"]')
         if submit.count() and submit.is_enabled():
-            # Submit and wait for toast/alert or modal close.
-            submit.click()
+            # Submit and capture the real HTTP status.
+            with page.expect_response(lambda r: r.request.method == "POST", timeout=15000) as info:
+                submit.click()
+            status = info.value.status if info.value else None
+            # Wait for toast/alert or modal close after the response.
             wait_until(
                 lambda: (
                     page.locator(".wm-toast").count() > 0
@@ -1829,7 +1841,6 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
             page.wait_for_load_state("networkidle", timeout=15000)
             page.wait_for_load_state("domcontentloaded", timeout=5000)
             path = wait_until(lambda: page.evaluate("location.pathname"), 10)
-            status = 200
 
             w.ck(
                 "shop junk submit redirects",
@@ -1896,9 +1907,11 @@ def check_history(
         rows.count() >= 3,
     )
 
-    # Look for buy entry (negative coins), sell entry (positive coins), junk entry (positive coins).
-    # The kind column shows display values like 'Bought (#1)', 'Sold (#2)', 'Junk sold (#3)'.
-    # Also check lines text as fallback.
+    # Look for buy entry (purchase kind, negative coin delta), sell entry
+    # (sale kind, positive coin delta matching sell_cp), junk entry (sale kind,
+    # positive coin delta matching junk_cp). Match by kind PLUS exact coin delta.
+    # Independent if statements: a single row can only match one type (buy vs sale),
+    # and sale rows are matched by exact delta to distinguish sell from junk.
     buy_found = False
     sell_found = False
     junk_found = False
@@ -1908,28 +1921,40 @@ def check_history(
         kind = row.locator("td:nth-child(2)").inner_text().lower()
         lines_text = row.locator("td:nth-child(4)").inner_text().lower()
         kind_values.append(kind.strip())
-        has_minus = "-" in lines_text
-        has_plus = "+" in lines_text
+        coin_delta = parse_history_coin_delta(lines_text)
 
-        if (
-            "purchase" in kind
-            or "buy" in kind
-            or "bought" in kind
-            or ("buy" in lines_text and has_minus)
-        ) and not buy_found:
+        # Match buy entry: purchase kind with expected coin delta.
+        if not buy_found and ("purchase" in kind or "buy" in kind or "bought" in kind):
+            buy_match = coin_delta == buy_cp if buy_cp is not None else True
             buy_found = True
-            w.ck("history buy entry", "shows coin decrease", lines_text, has_minus)
-        elif (
-            "sale" in kind
-            or ("sell" in kind and "junk" not in kind)
-            or ("sold" in kind and "junk" not in kind)
-            or ("sell" in lines_text and has_plus and not buy_found)
-        ) and not sell_found:
-            sell_found = True
-            w.ck("history sell entry", "shows coin increase", lines_text, has_plus)
-        elif "junk" in kind and not junk_found:
-            junk_found = True
-            w.ck("history junk entry", "shows coin increase", lines_text, has_plus)
+            w.ck(
+                "history buy entry",
+                f"kind={kind} coin_delta={coin_delta}cp expected={buy_cp}cp",
+                f"{kind} {lines_text}",
+                buy_match,
+            )
+
+        # Match sell entry: sale kind with exact sell coin delta.
+        if not sell_found and sell_cp is not None and "sale" in kind:
+            if coin_delta == sell_cp:
+                sell_found = True
+                w.ck(
+                    "history sell entry",
+                    f"kind={kind} coin_delta={coin_delta}cp expected={sell_cp}cp",
+                    f"{kind} {lines_text}",
+                    True,
+                )
+
+        # Match junk entry: sale kind with exact junk coin delta.
+        if not junk_found and junk_cp is not None and "sale" in kind:
+            if coin_delta == junk_cp:
+                junk_found = True
+                w.ck(
+                    "history junk entry",
+                    f"kind={kind} coin_delta={coin_delta}cp expected={junk_cp}cp",
+                    f"{kind} {lines_text}",
+                    True,
+                )
     # Log what kind values were found for debugging.
     w.ck(
         "history kind values found",
@@ -1940,9 +1965,11 @@ def check_history(
 
     w.ck("history has buy entry", "found", buy_found, buy_found)
     w.ck("history has sell entry", "found", sell_found, sell_found)
-    # Note: 'junk' not in kind values (only sale/purchase/award),
-    # so junk entry check is informational
-    w.ck("history has junk entry", "found (informational)", junk_found, True)
+    if junk_cp is not None:
+        w.ck("history has junk entry", "found", junk_found, junk_found)
+    # Note: junk sales are recorded as 'sale' kind, not 'junk',
+    # so there is no separate 'junk' entry in history. This check is
+    # intentionally omitted.
 
     # Check "Full ledger" link on sheet reaches history page.
     w.nav_to("Character", SHEET_PATH_RE, "My character")
@@ -2273,10 +2300,11 @@ def run_flow(w: Walker) -> None:
     # Extract character ID from sheet URL.
     char_id_match = re.search(r"/characters/(\d+)/", w.page.url)
     character_id = int(char_id_match.group(1)) if char_id_match else 1
-    # Calculate expected coin deltas.
+    # Calculate expected coin deltas. Use None when the action didn't happen
+    # so the history check is skipped for that entry type.
     buy_delta = -price_cp * bundle_units
-    sell_delta = sell.get("pays_cp") if sell.get("sold") else 0
-    junk_delta = sell_junk.get("total_cp") if sell_junk.get("sold") else 0
+    sell_delta = sell.get("pays_cp") if sell.get("sold") else None
+    junk_delta = sell_junk.get("total_cp") if sell_junk.get("sold") else None
     w.section(
         "history page",
         lambda: check_history(w, character_id, base["cp"], buy_delta, sell_delta, junk_delta),
