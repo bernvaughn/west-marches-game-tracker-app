@@ -111,7 +111,7 @@ Low-value column: class="wm-col-optional" on the th and the td (hidden below 576
   <h3>status_badge</h3>
   <pre tabindex="0">{% verbatim %}{% include "components/status_badge.html" with value=obj.status text=obj.get_status_display %}{% endverbatim %}</pre>
   <div class="wm-toolbar">{% for s in status_values %}{% include "components/status_badge.html" with value=s text=s|capfirst %}{% endfor %}</div>
-  <p class="wm-muted-line">One status-to-tone map: warning (pending, open, requested, accepted), success (approved, confirmed, completed, handled), danger (declined), info (reversed), neutral (the rest).</p>
+  <p class="wm-muted-line">One status-to-tone map: warning (pending, open, requested, accepted, full), success (approved, confirmed, completed, handled, live), danger (declined), info (reversed, upcoming), neutral (the rest).</p>
 </section>
 
 <section id="component-page-header-pair" class="wm-section">

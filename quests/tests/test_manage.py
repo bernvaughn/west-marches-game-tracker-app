@@ -207,7 +207,7 @@ def test_future_quest_listed_upcoming(admin_client, club, item):
     )
     assert resp.status_code == 302
     html = admin_client.get(_url("manage", club)).content.decode()
-    assert "upcoming" in html
+    assert '<span class="wm-badge wm-badge--info">Upcoming</span>' in html
 
 
 @pytest.mark.story("Q2")

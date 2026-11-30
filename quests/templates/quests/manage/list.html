@@ -5,17 +5,21 @@
 {% url 'quests:create' club.slug as create_url %}
 {% include "components/page_header.html" with title="Manage quests" action_url=create_url action_label="New quest" action_icon="plus-lg" %}
 {% if rows %}
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Name</th><th class="wm-date">Start</th><th class="wm-date">End</th><th class="num wm-col-optional">Max total</th><th class="num wm-col-optional">Max per character</th><th>Status</th><th class="num wm-col-optional">Completions</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table align-middle">
+  <thead><tr><th class="d-sm-none">Quest</th><th class="d-none d-sm-table-cell">Name</th><th class="wm-date wm-col-optional">Start</th><th class="wm-date wm-col-optional">End</th><th class="num wm-col-optional">Max total</th><th class="num wm-col-optional">Max per character</th><th class="wm-col-optional">Status</th><th class="num wm-col-optional">Completions</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>
   {% for row in rows %}
     <tr>
-      <td>{{ row.quest.name }}</td>
-      <td class="wm-date">{{ row.quest.start_date|default:"-" }}</td>
-      <td class="wm-date">{{ row.quest.end_date|default:"-" }}</td>
+      <td class="d-sm-none wm-req-summary">
+        <div>{{ row.quest.name }}</div>
+        <div>{% include "components/status_badge.html" with value=row.status text=row.status|capfirst %}</div>
+      </td>
+      <td class="d-none d-sm-table-cell">{{ row.quest.name }}</td>
+      <td class="wm-date wm-col-optional">{% if row.quest.start_date %}{{ row.quest.start_date|date }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
+      <td class="wm-date wm-col-optional">{% if row.quest.end_date %}{{ row.quest.end_date|date }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
       <td class="num wm-col-optional">{{ row.quest.max_completions|default:"No limit" }}</td>
       <td class="num wm-col-optional">{{ row.quest.max_per_character|default:"No limit" }}</td>
-      <td>{{ row.status }}</td>
+      <td class="wm-col-optional">{% include "components/status_badge.html" with value=row.status text=row.status|capfirst %}</td>
       <td class="num wm-col-optional">{{ row.count }}</td>
       <td class="actions">
         <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ row.quest.name }}">
