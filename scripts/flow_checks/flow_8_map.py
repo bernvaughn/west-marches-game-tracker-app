@@ -107,7 +107,7 @@ def find_dead_controls(page) -> list[dict]:
                 const href = a.getAttribute('href');
                 const visible = a.offsetParent !== null && getComputedStyle(a).visibility !== 'hidden';
                 if (!visible) return;
-                if (href === '#' || href === '' || href.startsWith('javascript:')) {
+                if (href === '#' || href === '' || href.startswith('javascript:')) {
                     results.push({
                         type: 'link',
                         text: a.innerText.trim().slice(0, 80),
@@ -587,12 +587,14 @@ class Walker:
         # Fill the message body
         page.fill("textarea[name=body]", MSG_MAP_CREDIT)
         self.click_nav(
-            page.get_by_role("button", name="Send message"),
+            page.locator("#message-form button[type=submit]"),
             "send map credit request message",
             re.compile(r"/c/demo/accounts/messages/"),
         )
         got = self.toast_text()
         self.ck("map credit request message sent", "Message sent", got, "Message sent" in got)
+        # Verify the message appears in the player's sent list
+        self.has_text("map credit message in sent list", MSG_MAP_CREDIT, page.locator("tbody"))
 
     def gm_row(self, kind: str):
         return self.page.locator("tbody tr").filter(has_text=NOTES[kind])
@@ -794,6 +796,11 @@ class Walker:
         page = self.page
         # Pick kind "Explored" (value 2, label ends with map_kind_2)
         page.locator("#app-modal label[for$='map_kind_2']").first.click()
+        # Wait for location dropdown to be populated (HTMX may load options)
+        wait_until(
+            lambda: page.locator("#app-modal select[name=location] option").count() > 1,
+            timeout=10,
+        )
         page.locator("#app-modal select[name=location]").select_option(label=location_label)
         return [location_label], location_label
 
@@ -802,7 +809,8 @@ class Walker:
 
     def check_gm_give_map(self, map_id: int) -> None:
         """GM inbox: Give map credit modal.
-        - Open modal, click Review with no kind: error shows. Press Escape: modal closes (#701).
+        - Open modal, click Review with no kind: browser native validation prevents submit.
+          Press Escape: modal closes (#701 regression check).
         - Reopen, pick Explored + location, Review, confirm summary, Give.
         - Back as player: reload tile page and map; credit shows and survives reload.
         """
@@ -813,22 +821,20 @@ class Walker:
         # Use the message the player sent asking for map credit
         note = MSG_MAP_CREDIT
 
-        # --- First attempt: Review with no kind -> error, then Escape closes modal ---
+        # --- First attempt: Review with no kind -> browser validation prevents submit,
+        # then Escape closes modal (regression check for #701) ---
         if self._open_give_map(note):
-            # Click Review without picking a kind
+            # Click Review without picking a kind - browser native validation should prevent submit
             self._modal_footer_click("button[value=review]")
-            # Error should appear in the modal
-            error_shown = wait_until(
-                lambda: page.locator("#app-modal .errorlist, #app-modal .invalid-feedback").count() > 0
-            )
+            # Modal should stay open (form not submitted due to required radio)
+            modal_still_open = self.modal_shown()
             self.ck(
-                "Give map: Review with no kind shows error",
-                "error visible",
-                error_shown,
-                error_shown,
+                "Give map: Review with no kind keeps modal open (browser validation)",
+                "modal stays open",
+                modal_still_open,
+                modal_still_open,
             )
             # Press Escape to close modal (regression check for #701)
-            # Wait until focus is inside the modal first
             wait_until(lambda: page.locator("#app-modal.show :focus").count() > 0)
             page.keyboard.press("Escape")
             closed = self.modal_hidden()
