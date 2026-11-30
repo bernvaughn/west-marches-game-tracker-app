@@ -156,7 +156,10 @@ def test_quest_manage_rows_have_labels(admin_client, club, quest):
             resp = admin_client.get(url, **headers)
             assert resp.status_code == 200, resp.content.decode()
             html = resp.content.decode()
-            assert "Units for stacked items" in html
+            # The quantity help text appears once per section, never inside a row.
+            assert html.count("It matters for stacked items.") == 2, (
+                f"expected the quantity help text once per section on {url}"
+            )
             soup = BeautifulSoup(html, "html.parser")
             rows = soup.select("fieldset.wm-quest-row")
             assert rows, f"no quest rows on {url}"
@@ -167,6 +170,9 @@ def test_quest_manage_rows_have_labels(admin_client, club, quest):
                     row = rows[row_idx]
                     row_idx += 1
                     assert not row.select_one("[style]"), f"inline style in a row on {url}"
+                    assert not row.select_one(".form-text"), (
+                        f"help text repeated inside a row on {url}"
+                    )
                     labels = {label.get_text(" ", strip=True) for label in row.select("label")}
                     assert "Item" in labels, f"missing Item label on {url}"
                     assert "Quantity" in labels, f"missing Quantity label on {url}"
@@ -181,6 +187,73 @@ def test_quest_manage_rows_have_labels(admin_client, club, quest):
                     else:
                         assert "Remove" not in labels, f"spare row shows Remove on {url}"
             assert row_idx == len(rows)
+
+
+@pytest.mark.story("Q1")
+def test_one_spare_row_per_section_outside_details(admin_client, club, quest):
+    """Only the first spare row of each section shows outside
+    <details class="wm-quest-more">; the rest hide in it. The block is closed
+    on a valid GET, on the page and in the HTMX modal."""
+    for url in (_url("create", club), _url("edit", club, quest.pk)):
+        for headers in ({}, HX):
+            resp = admin_client.get(url, **headers)
+            assert resp.status_code == 200, resp.content.decode()
+            soup = BeautifulSoup(resp.content.decode(), "html.parser")
+            details = soup.select_one("details.wm-quest-more")
+            assert details is not None, f"missing details block on {url}"
+            assert not details.has_attr("open"), f"details open on a valid GET on {url}"
+            spares = [
+                row
+                for row in soup.select("fieldset.wm-quest-row")
+                if "wm-quest-row--spare" in (row.get("class") or [])
+            ]
+            visible = [
+                row for row in spares if row.find_parent("details", class_="wm-quest-more") is None
+            ]
+            inside = [
+                row
+                for row in spares
+                if row.find_parent("details", class_="wm-quest-more") is not None
+            ]
+            assert len(visible) == 2, f"expected one visible spare row per section on {url}"
+            assert len(inside) == 4, f"expected four spare rows in details on {url}"
+            for row in visible:
+                labels = {label.get_text(" ", strip=True) for label in row.select("label")}
+                assert "Remove" not in labels, f"spare row shows Remove on {url}"
+
+
+@pytest.mark.story("Q1")
+def test_value_text_not_in_footer(admin_client, club, quest):
+    """The "Value: ..." text sits under the item picker, away from the
+    Remove checkbox in the row footer. Page and HTMX modal."""
+    for url in (_url("edit", club, quest.pk),):
+        for headers in ({}, HX):
+            resp = admin_client.get(url, **headers)
+            assert resp.status_code == 200, resp.content.decode()
+            html = resp.content.decode()
+            assert "Value:" in html, f"no value text on {url}"
+            soup = BeautifulSoup(html, "html.parser")
+            for footer in soup.select(".wm-quest-row-footer"):
+                assert "Value:" not in footer.get_text(" ", strip=True), (
+                    f"value text inside the footer on {url}"
+                )
+
+
+@pytest.mark.story("Q1")
+def test_details_open_when_spare_row_has_errors(admin_client, club, item):
+    """A spare row inside <details> that fails validation opens the block, so
+    the GM sees the error. Page and HTMX modal."""
+    # rews[1] has a quantity but no item and no coins -> row error; form index
+    # 1 is the second reward form, i.e. inside <details>.
+    data = _post(reqs=[(item, 1)], rews=[{"cp": 5}, {"quantity": 3}])
+    for url in (_url("create", club),):
+        for headers in ({}, HX):
+            resp = admin_client.post(url, data, **headers)
+            assert resp.status_code == 200, resp.content.decode()
+            soup = BeautifulSoup(resp.content.decode(), "html.parser")
+            details = soup.select_one("details.wm-quest-more")
+            assert details is not None, f"missing details block on {url}"
+            assert details.has_attr("open"), f"details did not open on {url}"
 
 
 @pytest.mark.story("Q1")

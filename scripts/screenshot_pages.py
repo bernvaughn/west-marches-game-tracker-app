@@ -28,6 +28,7 @@ MODAL_SELECTORS = {
     "buy_modal": "a[data-app-modal]",
     "tile_modal": "svg a[data-app-modal]",
     "grant_modal": 'a[data-app-modal][href*="/give/coins/"]',
+    "quests-create-modal": 'a[data-app-modal][href*="/quests/manage/new/"]',
     "sell_junk_modal": 'a[data-app-modal][href*="/sell-junk/"]',
     "junk_modal": 'a[data-app-modal][href*="/junk/"]',
     "note_modal": 'a[data-app-modal][href*="/note/"]',
@@ -605,6 +606,14 @@ def _build_pages() -> list[Page]:
         P("quests-manage", "gm", _c("quests:manage")),
         P("quests-create", "gm", _c("quests:create")),
         P("quests-edit", "gm", _c("quests:edit", "quest.pk")),
+        P(
+            "quests-create-modal",
+            "gm",
+            _c("downtime:agenda"),
+            action="quests-create-modal",
+            modal_url=_c("quests:create"),
+            widths=(1280,),
+        ),
         # agent access
         P("agent-index", "gm", _c("agent_access:index")),
         P("agent-connections", "gm", _c("agent_access:connections")),

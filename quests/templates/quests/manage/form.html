@@ -10,21 +10,35 @@
     {{ field.as_field_group }}
   {% endfor %}
   <h2 id="req-section">Requirements</h2>
+  <p class="form-text">Quantity is the number of units. It matters for stacked items.</p>
   {{ reqs.management_form }}
   {% if reqs.non_form_errors %}
     <div class="wm-field-error" role="alert">
       {% for e in reqs.non_form_errors %}<div>{{ e }}</div>{% endfor %}
     </div>
   {% endif %}
-  {% for f in reqs %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
+  {% for f in reqs_visible %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
+  {% if reqs_more %}
+  <details class="wm-quest-more"{% if reqs_more_open %} open{% endif %}>
+    <summary>Add another requirement</summary>
+    {% for f in reqs_more %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
+  </details>
+  {% endif %}
   <h2 id="rew-section">Rewards</h2>
+  <p class="form-text">Quantity is the number of units. It matters for stacked items.</p>
   {{ rews.management_form }}
   {% if rews.non_form_errors %}
     <div class="wm-field-error" role="alert">
       {% for e in rews.non_form_errors %}<div>{{ e }}</div>{% endfor %}
     </div>
   {% endif %}
-  {% for f in rews %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
+  {% for f in rews_visible %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
+  {% if rews_more %}
+  <details class="wm-quest-more"{% if rews_more_open %} open{% endif %}>
+    <summary>Add another reward</summary>
+    {% for f in rews_more %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
+  </details>
+  {% endif %}
   {% if reward_total_cp > 0 %}
   <div class="wm-reward-total mt-3">
     <strong>Reward total:</strong> {{ reward_total_cp|coins }}

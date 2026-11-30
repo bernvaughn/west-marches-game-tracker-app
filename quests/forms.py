@@ -72,7 +72,7 @@ class _ItemRowForm(forms.ModelForm):
 
 
 class RequirementForm(_ItemRowForm):
-    quantity = forms.IntegerField(min_value=1, help_text="Units for stacked items")
+    quantity = forms.IntegerField(min_value=1)
 
     class Meta:
         model = QuestRequirement
@@ -80,7 +80,7 @@ class RequirementForm(_ItemRowForm):
 
 
 class RewardForm(_ItemRowForm):
-    quantity = forms.IntegerField(min_value=0, required=False, help_text="Units for stacked items")
+    quantity = forms.IntegerField(min_value=0, required=False)
     coins = CoinsField(required=False, label="Coins")
 
     class Meta:
