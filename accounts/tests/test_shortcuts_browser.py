@@ -280,14 +280,13 @@ def test_escape_closes_popup_and_returns_focus(live_server):
             page.wait_for_load_state("networkidle")
 
             _blur(page)
+            # Record opener BEFORE opening the modal
+            opener = page.evaluate("() => document.activeElement.tagName")
             page.keyboard.press("?")
             page.wait_for_timeout(500)
 
             modal = page.locator("#wm-keyboard-help")
             assert modal.is_visible()
-
-            # Record which element had focus before Escape
-            opener = page.evaluate("() => document.activeElement.tagName")
 
             page.keyboard.press("Escape")
             page.wait_for_timeout(1000)
