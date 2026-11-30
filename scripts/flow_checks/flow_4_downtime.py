@@ -771,6 +771,21 @@ def check_result_vs_state(w: Walker, state: dict, sheet_before: dict) -> None:
         points_text[:200],
         "Spend" in points_text and "-1" in points_text and BAKERY in points_text,
     )
+    # Points section: the Filter button is a real click control on the section.
+    page = w.page
+    filter_btn = page.locator("#points-section button[type='submit']").first
+    if filter_btn.count():
+        with page.expect_navigation(wait_until="networkidle") as info:
+            filter_btn.click()
+        resp = info.value
+        status = resp.status if resp else None
+        points_text2 = w.points_section_text()
+        w.ck(
+            "points section: Filter button click",
+            "2xx, points section still readable",
+            f"{status} {points_text2[:120]}",
+            200 <= status < 400 and "-1" in points_text2 and BAKERY in points_text2,
+        )
     w.nav_to("Downtime", re.compile(r"/c/demo/downtime/"))
 
 
