@@ -415,42 +415,45 @@ class Walker:
         return ok
 
     def get_player_characters(self) -> list[dict]:
-        """Get all characters belonging to the player from the dashboard switch dropdown.
+        """Get all characters belonging to the player from the dashboard.
 
-        Returns a list of dicts with 'id' and 'name' keys. The currently selected
-        character is included from w.character_id; the rest come from the Switch
-        dropdown on the dashboard.
+        Uses JavaScript evaluation to read character IDs and names from the
+        Switch dropdown forms on the dashboard page, plus falls back to
+        w.character_id for the currently selected character.
         """
         characters: list[dict] = []
 
-        # Current character from sheet navigation
-        if self.character_id:
-            name_el = self.page.locator("h1.wm-wordmark, h1").first
+        # Navigate to dashboard first
+        self.goto("/c/demo/accounts/dashboard/", "dashboard: open for character list")
+
+        # Read all character forms from the Switch dropdown (server-rendered,
+        # present in DOM whether or not the dropdown is open)
+        dropdown_chars = self.page.evaluate(
+            """() => {
+            const chars = [];
+            document.querySelectorAll("form input[name='character']").forEach(input => {
+                const form = input.closest("form");
+                const nameEl = form.querySelector("span.flex-grow-1");
+                chars.push({id: input.value, name: nameEl ? nameEl.textContent.trim() : ""});
+            });
+            return chars;
+        }"""
+        )
+        for c in dropdown_chars:
+            if c["id"] not in [x["id"] for x in characters]:
+                characters.append({"id": str(c["id"]), "name": c["name"] or f"character-{c['id']}"})
+
+        # Fallback: add current character from sheet navigation if not already found
+        if self.character_id and self.character_id not in [c["id"] for c in characters]:
+            # Navigate to the current character's sheet to get the correct name
+            self.goto(f"/c/demo/characters/{self.character_id}/", f"sheet for {self.character_id}")
+            name_el = self.page.locator(".wm-sheet-header h1").first
             name = (
                 name_el.inner_text().strip()
                 if name_el.count()
                 else f"character-{self.character_id}"
             )
             characters.append({"id": self.character_id, "name": name})
-
-        # Navigate to dashboard to get other characters from the Switch dropdown
-        self.goto("/c/demo/accounts/dashboard/", "dashboard: open for character list")
-
-        # Open Switch dropdown
-        switch_btn = self.page.locator("button[aria-label='Switch acting character']")
-        if switch_btn.count():
-            switch_btn.click()
-            wait_until(lambda: self.page.locator(".dropdown-menu.show").count() > 0)
-
-            forms = self.page.locator("form:has(input[name='character'])").all()
-            for form in forms:
-                char_id = form.locator("input[name='character']").get_attribute("value")
-                name_el = form.locator("span.flex-grow-1").first
-                char_name = (
-                    name_el.inner_text().strip() if name_el.count() else f"character-{char_id}"
-                )
-                if char_id not in [c["id"] for c in characters]:
-                    characters.append({"id": char_id, "name": char_name})
 
         return characters
 
@@ -1173,14 +1176,18 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
     w.check_pdf_pages("pack view")
 
     # --- sections: compare pack with character sheet reference ---
+    # Use expected_sections() to know what should be visible for default flags
+    exp = expected_sections({"sheet": 1, "items": 1, "quests": 1, "map": 0})
+
     sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").first
+    sheet_count = sheet_section.count()
     w.ck(
-        "pack view: Character Sheet section",
-        "present",
-        "present" if sheet_section.count() else "missing",
-        sheet_section.count() == 1,
+        f"pack view: Character Sheet section (expected={exp['sheet']})",
+        "present" if exp["sheet"] else "absent",
+        "present" if sheet_count else "absent",
+        (sheet_count == 1) == exp["sheet"],
     )
-    if sheet_section.count() and ref:
+    if sheet_count and ref:
         # Name matches sheet
         pack_name = sheet_section.locator("h1").first.inner_text().strip()
         w.ck(
@@ -1207,18 +1214,53 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
             pack_inv_rows == ref["inv_count"],
         )
 
-    # Ready quests section (only when include_quests=1)
-    ready_quests = w.page.locator("article.wm-notice").count()
+    # Item cards section: present when items=1 AND character has items;
+    # absent when items=0 or character has no items (empty)
+    item_sheets = w.page.locator(".wm-card-sheet").count()
+    if ref and exp["items"]:
+        expected_item_sheets = f"{ref['inv_count']} sheets" if ref["inv_count"] > 0 else "0 sheets"
+        ok_items = (item_sheets >= 1) == (ref["inv_count"] > 0)
+    elif exp["items"]:
+        expected_item_sheets = ">= 1 sheets"
+        ok_items = item_sheets >= 1
+    else:
+        expected_item_sheets = "0 sheets"
+        ok_items = item_sheets == 0
     w.ck(
-        "pack view: Ready quests shown",
-        "present if any",
+        f"pack view: Item cards section (expected={expected_item_sheets})",
+        expected_item_sheets,
+        f"{item_sheets} sheets",
+        ok_items,
+    )
+
+    # Ready quests section: present when quests=1 AND character has ready quests;
+    # absent when quests=0 or character has none (empty)
+    ready_quests = w.page.locator("article.wm-notice").count()
+    if ref and exp["quests"]:
+        # Full characters (Aria) have ready quests; empty characters do not
+        expected_quests = ">= 1 quests" if ref["inv_count"] > 0 else "0 quests"
+        ok_quests = (ready_quests >= 1) == (ref["inv_count"] > 0)
+    elif exp["quests"]:
+        expected_quests = ">= 1 quests"
+        ok_quests = ready_quests >= 1
+    else:
+        expected_quests = "0 quests"
+        ok_quests = ready_quests == 0
+    w.ck(
+        f"pack view: Ready quests shown (expected={expected_quests})",
+        expected_quests,
         f"{ready_quests} quests",
-        ready_quests >= 0,
+        ok_quests,
     )
 
     # Map section (default off, so should not be present)
     map_sections = w.page.locator(".wm-map-print").count()
-    w.ck("pack view: Map section (default off)", "0", f"{map_sections}", map_sections == 0)
+    w.ck(
+        f"pack view: Map section (default off, expected={'absent'})",
+        "0",
+        f"{map_sections}",
+        map_sections == 0,
+    )
 
     # --- option combinations ---
     # map=1&items=0
@@ -1227,23 +1269,108 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
         "pack view: map=1 items=0",
     )
     w.check_print_media("pack view: map=1 items=0")
+    exp_map = expected_sections({"sheet": 1, "items": 0, "quests": 1, "map": 1})
     map_sections = w.page.locator(".wm-map-print").count()
-    w.ck("pack view: Map section (map=1)", ">=1", f"{map_sections}", map_sections >= 1)
+    w.ck(
+        f"pack view: Map section (map=1, expected={'present' if exp_map['map'] else 'absent'})",
+        ">=1" if exp_map["map"] else "0",
+        f"{map_sections}",
+        (map_sections >= 1) == exp_map["map"],
+    )
     item_sheets = w.page.locator(".wm-card-sheet").count()
-    w.ck("pack view: Item cards section (items=0)", "0", f"{item_sheets}", item_sheets == 0)
+    w.ck(
+        f"pack view: Item cards section (items=0, expected={'absent'})",
+        "0",
+        f"{item_sheets}",
+        item_sheets == 0,
+    )
 
     # sheet=0 (no character sheet section)
     w.goto(
         f"{pack_path}?sheet=0&items=1&quests=1&map=0",
         "pack view: sheet=0",
     )
+    exp_sheet_off = expected_sections({"sheet": 0, "items": 1, "quests": 1, "map": 0})
     sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").count()
-    w.ck("pack view: Sheet section (sheet=0)", "0", f"{sheet_section}", sheet_section == 0)
+    w.ck(
+        f"pack view: Sheet section (sheet=0, expected={'absent'})",
+        "0",
+        f"{sheet_section}",
+        sheet_section == 0,
+    )
+    item_sheets = w.page.locator(".wm-card-sheet").count()
+    # items=1 but empty characters have 0 item cards
+    if ref and exp_sheet_off["items"]:
+        expected_sheet_items = f"{ref['inv_count']} sheets" if ref["inv_count"] > 0 else "0 sheets"
+        ok_sheet_items = (item_sheets >= 1) == (ref["inv_count"] > 0)
+    elif exp_sheet_off["items"]:
+        expected_sheet_items = ">= 1 sheets"
+        ok_sheet_items = item_sheets >= 1
+    else:
+        expected_sheet_items = "0 sheets"
+        ok_sheet_items = item_sheets == 0
+    sheet_items_label = (
+        f"pack view: Item cards section (sheet=0, items=1, expected={expected_sheet_items})"
+    )
+    w.ck(
+        sheet_items_label,
+        expected_sheet_items,
+        f"{item_sheets} sheets",
+        ok_sheet_items,
+    )
+    ready_quests = w.page.locator("article.wm-notice").count()
+    # quests=1 but empty characters have 0 ready quests
+    if ref and exp_sheet_off["quests"]:
+        expected_sheet_quests = ">= 1 quests" if ref["inv_count"] > 0 else "0 quests"
+        ok_sheet_quests = (ready_quests >= 1) == (ref["inv_count"] > 0)
+    elif exp_sheet_off["quests"]:
+        expected_sheet_quests = ">= 1 quests"
+        ok_sheet_quests = ready_quests >= 1
+    else:
+        expected_sheet_quests = "0 quests"
+        ok_sheet_quests = ready_quests == 0
+    quests_label = f"pack view: Ready quests (sheet=0, quests=1, expected={expected_sheet_quests})"
+    w.ck(
+        quests_label,
+        expected_sheet_quests,
+        f"{ready_quests} quests",
+        ok_sheet_quests,
+    )
 
     # quests=0 (no ready quests section)
     w.goto(
         f"{pack_path}?sheet=1&items=1&quests=0&map=0",
         "pack view: quests=0",
+    )
+    exp_quests_off = expected_sections({"sheet": 1, "items": 1, "quests": 0, "map": 0})
+    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").count()
+    sheet_label = (
+        f"pack view: Sheet section (quests=0, expected="
+        f"{'present' if exp_quests_off['sheet'] else 'absent'})"
+    )
+    w.ck(
+        sheet_label,
+        "present" if exp_quests_off["sheet"] else "absent",
+        "present" if sheet_section >= 1 else "absent",
+        (sheet_section >= 1) == exp_quests_off["sheet"],
+    )
+    item_sheets = w.page.locator(".wm-card-sheet").count()
+    # items=1 but empty characters have 0 item cards
+    if ref and exp_quests_off["items"]:
+        expected_q_items = f"{ref['inv_count']} sheets" if ref["inv_count"] > 0 else "0 sheets"
+        ok_q_items = (item_sheets >= 1) == (ref["inv_count"] > 0)
+    elif exp_quests_off["items"]:
+        expected_q_items = ">= 1 sheets"
+        ok_q_items = item_sheets >= 1
+    else:
+        expected_q_items = "0 sheets"
+        ok_q_items = item_sheets == 0
+    items_label = f"pack view: Item cards section (quests=0, expected={expected_q_items})"
+    w.ck(
+        items_label,
+        expected_q_items,
+        f"{item_sheets} sheets",
+        ok_q_items,
     )
     quest_notices = w.page.locator("article.wm-notice").count()
     w.ck("pack view: Ready quests (quests=0)", "0", f"{quest_notices}", quest_notices == 0)
@@ -1257,9 +1384,24 @@ def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
     item_sheets = w.page.locator(".wm-card-sheet").count()
     quest_notices = w.page.locator("article.wm-notice").count()
     map_sections = w.page.locator(".wm-map-print").count()
-    w.ck("pack view: all-off sheet section", "0", f"{sheet_section}", sheet_section == 0)
-    w.ck("pack view: all-off item cards", "0", f"{item_sheets}", item_sheets == 0)
-    w.ck("pack view: all-off ready quests", "0", f"{quest_notices}", quest_notices == 0)
+    w.ck(
+        f"pack view: all-off sheet section (expected={'absent'})",
+        "0",
+        f"{sheet_section}",
+        sheet_section == 0,
+    )
+    w.ck(
+        f"pack view: all-off item cards (expected={'absent'})",
+        "0",
+        f"{item_sheets}",
+        item_sheets == 0,
+    )
+    w.ck(
+        f"pack view: all-off ready quests (expected={'absent'})",
+        "0",
+        f"{quest_notices}",
+        quest_notices == 0,
+    )
     w.ck("pack view: all-off map section", "0", f"{map_sections}", map_sections == 0)
 
 
@@ -1294,9 +1436,9 @@ def run_flow(w: Walker) -> None:
     chars = w.get_player_characters()
     w.ck(
         "pack: characters found",
-        ">= 1",
-        f"{len(chars)} characters",
-        len(chars) > 0,
+        ">= 3",
+        f"{len(chars)} characters: " + ", ".join(f"{c['name']} (id={c['id']})" for c in chars),
+        len(chars) >= 3,
     )
     for c in chars:
         check_pack_for_character(w, c["id"], c["name"])
