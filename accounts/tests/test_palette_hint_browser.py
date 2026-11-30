@@ -11,11 +11,9 @@ import pytest
 from playwright.sync_api import sync_playwright
 
 from accounts.tests.test_shortcuts_browser import (
-    _seed_demo,
-    _login,
     DEMO_CLUB_SLUG,
-    DEMO_PLAYER_EMAIL,
-    DEMO_PASSWORD,
+    _login,
+    _seed_demo,
 )
 
 
@@ -50,7 +48,9 @@ def test_palette_hint_hidden_at_390(live_server):
 
             # Verify hint is not clipped (bounding box inside palette)
             hint_box = hint.bounding_box()
-            assert hint_box is None or hint_box.width == 0, "hint should have zero width when hidden"
+            assert hint_box is None or hint_box.width == 0, (
+                "hint should have zero width when hidden"
+            )
         finally:
             context.close()
             browser.close()
@@ -89,7 +89,11 @@ def test_palette_hint_visible_at_1280(live_server):
 
             # Hint text should be present
             hint_text = hint.inner_text()
-            assert "Press" in hint_text and "?" in hint_text and "keyboard shortcuts" in hint_text.lower()
+            assert (
+                "Press" in hint_text
+                and "?" in hint_text
+                and "keyboard shortcuts" in hint_text.lower()
+            )
         finally:
             context.close()
             browser.close()
