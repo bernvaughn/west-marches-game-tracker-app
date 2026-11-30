@@ -1,4 +1,7 @@
+import json
+
 import pytest
+from django.contrib.messages import get_messages
 from django.urls import reverse
 
 from items.models import Item
@@ -109,3 +112,42 @@ def test_non_member_404(club, other_club, login, shop, always_open, site_admin, 
 
     stranger = User.objects.create_user("x@example.com", password="pw", display_name="X")
     assert login(stranger).post(url(club, shop, loot), {"quantity": 1}).status_code == 404
+
+
+def test_htmx_post_sends_toast_not_queued_message(
+    club, player, login, character, shop, always_open, loot
+):
+    """An HTMX per-row sell returns the toast in HX-Trigger and queues no message."""
+    c = login(player)
+    r = c.post(
+        url(club, shop, loot),
+        {"character": character.id, "quantity": 1, "confirmed": "1"},
+        HTTP_HX_REQUEST="true",
+    )
+    assert r.status_code == 204
+    trigger = json.loads(r.headers["HX-Trigger"])
+    assert trigger["toast"]["type"] == "success"
+    assert "Sold" in trigger["toast"]["message"]
+    assert loot.name in trigger["toast"]["message"]
+    assert str(shop) in trigger["toast"]["message"]
+    # No session message is queued for an HTMX sale (it would show up stale
+    # on the next full page load).
+    assert list(get_messages(r.wsgi_request)) == []
+
+
+def test_htmx_post_your_inventory_sends_toast_not_queued_message(
+    club, player, login, character, shop, always_open, loot
+):
+    """An HTMX sell targeted at #your-inventory also returns the toast header."""
+    c = login(player)
+    r = c.post(
+        url(club, shop, loot),
+        {"character": character.id, "quantity": 1, "confirmed": "1"},
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET="#your-inventory",
+    )
+    assert r.status_code == 200
+    assert b'id="your-inventory"' in r.content
+    trigger = json.loads(r.headers["HX-Trigger"])
+    assert trigger["toast"]["type"] == "success"
+    assert list(get_messages(r.wsgi_request)) == []

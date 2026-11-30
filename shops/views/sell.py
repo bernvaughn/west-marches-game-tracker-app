@@ -5,7 +5,13 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.htmx import htmx_or_redirect, hx_response, is_htmx, render_modal_or_page
+from accounts.htmx import (
+    htmx_or_redirect,
+    hx_response,
+    is_htmx,
+    render_modal_or_page,
+    set_hx_headers,
+)
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
@@ -101,13 +107,19 @@ def sell_item(request, club_slug, shop_id, item_id):
                 else:
                     total = sum(line.coins for line in entry.lines.all())
                     unit_text = StackedPricingService.unit_label(item, quantity)
-                    messages.success(
-                        request,
-                        f"Sold {unit_text} to {shop} for {format_coins(total)}.",
-                    )
+                    toast_message = f"Sold {unit_text} to {shop} for {format_coins(total)}."
                     add_recent_shop(request, shop.pk)
                     if is_htmx(request):
+                        # Do not queue a session message: an HTMX 204/fragment
+                        # response never renders the flash slot, so the message
+                        # would stay queued until the next full page load and
+                        # appear stale. Show a toast via HX-Trigger instead.
                         hx_target = request.headers.get("HX-Target")
+                        trigger = {
+                            "shopStockChanged": True,
+                            "appModalClose": True,
+                            "toast": {"message": toast_message, "type": "success"},
+                        }
                         if hx_target == "#your-inventory":
                             context = {
                                 "shop": shop,
@@ -115,17 +127,16 @@ def sell_item(request, club_slug, shop_id, item_id):
                                 "club": club,
                             }
                             context.update(_inventory_context(character, shop))
-                            return render(
+                            response = render(
                                 request,
                                 "shops/browse/_your_inventory.html",
                                 context,
                             )
+                            return set_hx_headers(response, trigger=trigger)
                         # For modal submissions, return 204 with triggers to
                         # refresh inventory and close modal
-                        return hx_response(
-                            trigger={"shopStockChanged": True, "appModalClose": True},
-                            status=204,
-                        )
+                        return hx_response(trigger=trigger, status=204)
+                    messages.success(request, toast_message)
     if error:
         messages.error(request, error)
     return htmx_or_redirect(request, target)
