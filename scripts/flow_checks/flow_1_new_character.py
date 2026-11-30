@@ -86,6 +86,20 @@ def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
     return None
 
 
+def close_app_modal(page) -> None:
+    """Close the app modal via its Cancel/dismiss button and wait until it is fully gone.
+
+    Raises TimeoutError if the modal or backdrop does not disappear. Body must
+    no longer carry the ``modal-open`` class once we return.
+    """
+    page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").first.click()
+    page.wait_for_selector("#app-modal", state="hidden", timeout=10000)
+    page.wait_for_selector(".modal-backdrop", state="detached", timeout=10000)
+    body_class = page.locator("body").get_attribute("class") or ""
+    if "modal-open" in body_class.split():
+        raise TimeoutError("body still has modal-open class after modal closed")
+
+
 def parse_header_line(text: str) -> list[str]:
     """Split the sheet header ``Level · Class · Species · ...`` on `` · ``."""
     return [part.strip() for part in text.split("·")]
@@ -1293,16 +1307,9 @@ def check_sheet_note(w: Walker) -> None:
                 prefilled == NOTE_TEXT,
             )
             # Cancel to close without clearing the note.
-            page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").first.click()
-            wait_until(
-                lambda: page.locator("#app-modal.show").count() == 0,
-                5,
-            )
-            # Bootstrap backdrop fade can take longer; wait for it to fully disappear.
-            wait_until(
-                lambda: page.locator(".modal-backdrop").count() == 0,
-                10,
-            )
+            close_app_modal(page)
+            # Reload to drop any leftover modal/tooltip state before the clear step.
+            page.reload(wait_until="networkidle")
         else:
             w.ck("sheet: note modal reopens", "opens", "failed", False)
     else:
