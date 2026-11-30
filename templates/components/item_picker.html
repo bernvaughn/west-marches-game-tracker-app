@@ -21,8 +21,7 @@ Context:
     {% if widget.attrs.required %}required{% endif %}
   >
 
-  {# Selected item state: shown instead of the search box when a single item is picked,
-     or as chips alongside the search box for multi-pick. #}
+  {# Selected item state: shown instead of the search box when a single item is picked, or as chips alongside the search box for multi-pick. #}
   {% if widget.selected_items %}
     <div class="wm-item-picker-selected" aria-live="polite">
       {% for item in widget.selected_items %}

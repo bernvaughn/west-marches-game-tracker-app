@@ -105,6 +105,13 @@
   .wm-reward-list { display: none; }
 }
 
+/* Quest manage form: prevent Value text from overlapping adjacent columns. */
+.wm-quest-row .col-md-3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Q6: quest turn-in celebration panel. The animation itself comes from the
    loot fanfare (container_fanfare.js / container_fanfare.css, reused as-is);
    these styles are tokens only and never fight prefers-reduced-motion. */

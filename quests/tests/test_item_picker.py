@@ -620,3 +620,6 @@ def test_quest_edit_modal_shows_selected_item(admin_client, club, quest):
     assert quest.requirements.first().item.name in html
     assert "wm-item-picker-selected" in html
     assert "1 gp" in html
+    # Django {# #} comments must not leak into rendered HTML
+    assert "{#" not in html
+    assert "#}" not in html
