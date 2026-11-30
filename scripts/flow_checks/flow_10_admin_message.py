@@ -4,23 +4,38 @@ As a player (alice, Aria Windrunner): send a message to the club admins, check
 it shows as Open, then check the admin's answer arrives (Handled status, the
 grant, the dashboard preview and the coins on the sheet).
 
-As a club admin (gm): open the inbox, find the message, read it, mark it
-Handled, and give a 1 gp coin grant. Those admin actions are SETUP only: flow 7
-(``flow_7_gm.py``) already checks the status modals, the inbox filters, bulk
-Apply and Give. This flow checks only what is new:
+As a club admin (gm): open the inbox from the header, check the Approvals
+badge, use bulk Apply, mark Alice's message Handled and give a 1 gp 5 sp coin
+grant. Those admin actions are partly SETUP and partly checked here:
 
 * the sent message appears for the player and for the admin;
-* the admin outcome (Handled status, the grant) arrives in the player's views;
-* the Handled status and the grant survive a reload;
-* permissions (a player cannot open the inbox or another player's message);
-* the player's "Back to inbox" link, the site admin detail page, and 390 layout.
+* the top bar Approvals badge equals the Open message count and its dropdown
+  links to the inbox; the count drops by one after a message is handled;
+* bulk Apply with nothing ticked shows the "Tick at least one message." toast
+  and changes nothing; bulk Apply with a tick moves the row to Handled;
+* filter pills update aria.current and the query string;
+* the Handled status and the 1 gp 5 sp grant survive a reload;
+* the player sees the answer on the dashboard card, the detail page and the
+  sheet coin total;
+* the player dismisses a seeded notice (HTTP 200, row gone, empty state,
+  survives reload) and Bob sees the empty state;
+* permissions: a player cannot open the inbox or another player's message.
+
+As a site admin (no club membership): opening a message detail returns 500 -
+that is a real app bug (membership.id read when membership is None), filed as
+[Flow 10: 500 when a site admin opens a message detail page]
+(01a229f9-e3fd-75f3-a1c4-4a0169d83de8). The check stays in the script and
+fails until the bug fix lands.
 
 The product has no reply box and no read/unread mark: the "answer" is a status
 change or a grant. Nothing to click for those, so nothing is filed for them.
+There is no "Back" link on the message form page by design; the player detail
+page links "Back to messages" (the form) and the admin detail page links
+"Back to inbox".
 
 Runs at 1280 and 390 wide. Each width gets its own fresh seeded demo database
-and server (RESEND_API_KEY is stripped, so email is off). Firefox is used if it
-launches, else Chromium; the browser name is printed.
+and server (RESEND_API_KEY is stripped, so email is off). Firefox is used if
+it launches, else Chromium; the browser name is printed.
 
 Every control is logged through ``Tab.check`` (a visible result, a 2xx/3xx
 answer where one is expected, and a clean recorder: no console error, CSP
@@ -51,30 +66,45 @@ FLOW = "flow_10_admin_message"
 CLUB = "/c/demo"
 INBOX = f"{CLUB}/accounts/messages/"
 FORM = f"{CLUB}/accounts/messages/new/"
+BULK_STATUS = "/accounts/messages/bulk-status/"
+NOTICES_DISMISS = "/characters/notices/"
 
 MSG_BODY = "Flow 10: can the admins check the goblin cave loot?"
 NEEDLE = MSG_BODY[:30]
 BOB_BODY = "Flow 10 bob: please look at my map credit."
+BOB_NEEDLE = BOB_BODY[:25]
 MSG_LONG = "x" * 2001  # one over the 2000-char model limit
 GRANT_GP = 1
+GRANT_SP = 5
+GRANT_CP = 150  # 1 gp 5 sp
 CP_PER = {"cp": 1, "sp": 10, "gp": 100, "pp": 1000}
 
 DETAIL_PATH_RE = re.compile(r"/c/demo/accounts/messages/(\d+)/$")
+FORM_PATH_RE = re.compile(r"/c/demo/accounts/messages/new/$")
 SHEET_PATH_RE = re.compile(r"/c/demo/characters/\d+/$")
 CHECKBOX_RE = re.compile(r'name="message_ids"\s+value="(\d+)"')
 COINS_RE = re.compile(r"([\d,]+)\s*(pp|gp|sp|cp)\b")
+APPROVALS_BADGE_RE = re.compile(r'<span class="badge text-bg-danger approvals-total">(\d+)</span>')
+NOTICE_TEXT = "Flow 10 notice: please dismiss me."
 
 # Seed extras: a second player (bob) with a message of his own, so the
-# permission checks use a real message owned by someone else. Plain seed data;
+# permission checks use a real message owned by someone else, plus a PlayerNotice
+# for Alice so the dismiss-notice flow can be checked. Plain seed data;
 # nothing here gives the admin extra access.
 SEED_EXTRAS = """
-from accounts.models import Club, Membership, Message
+from accounts.models import Club, Membership
 from player_characters.models import Character
+from player_items.models import PlayerNotice
 club = Club.objects.get(slug="demo")
 bob = Membership.objects.get(user__email="bob@example.com", club=club)
 brin, _ = Character.objects.get_or_create(club=club, owner=bob, name="Brin Stoneback")
 Message.objects.get_or_create(club=club, sender=bob, character=brin,
     body="Flow 10 bob: please look at my map credit.")
+alice = Membership.objects.get(user__email="alice@example.com", club=club)
+aria = Character.objects.get(club=club, owner=alice, name="Aria Windrunner")
+PlayerNotice.objects.get_or_create(club=club, membership=alice, character=aria,
+    kind=PlayerNotice.Kind.GENERIC,
+    defaults={"text": "Flow 10 notice: please dismiss me."})
 """
 
 
@@ -109,6 +139,12 @@ def coins_to_cp(text: str) -> int | None:
     if not parts:
         return None
     return sum(int(n.replace(",", "")) * CP_PER[unit] for n, unit in parts)
+
+
+def approvals_count(button_html: str) -> int | None:
+    """Approvals badge count from the dropdown button's HTML, else None."""
+    match = APPROVALS_BADGE_RE.search(button_html or "")
+    return int(match.group(1)) if match else None
 
 
 # --------------------------------------------------------------------------- Tab
@@ -168,6 +204,19 @@ class Tab:
             return True
         except TimeoutError:
             return False
+
+    def wait_locator(self, locator, present: bool = True, timeout: float = 8) -> bool:
+        """Wait until ``locator`` matches something (or nothing when present is False)."""
+        end = time.time() + timeout
+        while time.time() < end:
+            if (locator.count() > 0) == present:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def url_contains(self, fragment: str) -> bool:
+        """True if the current URL query contains ``fragment``."""
+        return fragment in self.page.evaluate("location.search")
 
     # -- navigation ----------------------------------------------------------
 
@@ -281,6 +330,10 @@ class Tab:
         pk = next((message_pk(html) for text, html in rows if text in texts), None)
         return texts, pk
 
+    def open_rows(self) -> int:
+        """Number of ticked inbox rows currently listed."""
+        return self.page.locator("#inbox-list tbody tr:has(input[name=message_ids])").count()
+
     def badge_of(self, scope) -> str:
         """Status value shown by the first badge inside ``scope`` (a locator or selector)."""
         loc = self.page.locator(scope) if isinstance(scope, str) else scope
@@ -337,17 +390,47 @@ class Tab:
         self.row_action(pk, label, expect_text)
         self.confirm_modal()
 
-    def give_coins(self, pk: int, gp: int) -> None:
-        """Give coins through the real Give modal: fill, Review, Confirm (setup, no checks)."""
+    def give_coins(self, pk: int, gp: int, sp: int = 0) -> str:
+        """Give coins through the real Give modal: fill, Review, Confirm (setup).
+
+        Returns the review summary text so callers can assert the amounts.
+        """
         self.goto(f"{INBOX}?status=open&kind=all")
         self.row_action(pk, "Give coins", "Give coins")
         self.page.fill("#app-modal input[name=coins_gp]", str(gp))
+        if sp:
+            self.page.fill("#app-modal input[name=coins_sp]", str(sp))
         self.page.locator("#app-modal button[value=review]").first.click()
         if not self.modal_has("Give this from"):
             raise MissingControl("Give coins Review summary did not show")
+        return self.page.locator("#app-modal .modal-content").inner_text()
+
+    def confirm_give(self) -> None:
         self.page.locator("#app-modal button[name=confirmed]").first.click()
         if not self.modal_closed():
             raise MissingControl("Give coins modal did not close after confirm")
+
+    # -- filter pills ----------------------------------------------------------
+
+    def check_pill(self, nav_aria: str, label: str, fragment: str, control: str) -> None:
+        """Click one filter pill and check aria.current plus the URL query."""
+        nav = f'.wm-filter-pills[aria-label="{nav_aria}"]'
+        link = self.page.locator(f'{nav} a:has-text("{label}")').first
+        if link.count() == 0:
+            self.check(control, "pill present", "missing", False)
+            return
+        link.click()
+        search = ""
+        if self.wait(f'location.search.includes("{fragment}")', timeout=8):
+            search = self.page.evaluate("location.search")
+        cur = self.page.locator(f'{nav} a[aria-current="page"]').first
+        ok = cur.count() == 1 and fragment in search and "kind=" in search
+        self.check(
+            control,
+            f"aria-current page and URL contains {fragment}",
+            f"text={cur.first.inner_text() if cur.count() else 'missing'} search={search}",
+            ok,
+        )
 
 
 # --------------------------------------------------------------------------- player steps
@@ -440,16 +523,16 @@ def player_before_answer(p: Tab, state: dict) -> None:
         and "Admin Response" not in text,
     )
 
-    # The player's own "Back" link. A player cannot open the inbox.
-    back = p.page.locator("a:has-text('Back to inbox')")
+    # The player's own "Back" link: "Back to messages" -> the message form.
+    # A player cannot open the inbox.
+    back = p.page.locator("a:has-text('Back to messages')")
     p.check("detail page has a Back link", "one link", back.count(), back.count() == 1)
-    p.click_through(back.first)
-    path = p.pathname()
-    status = p.status_for("/accounts/messages/")
+    p.click_nav(back.first, "player detail link: Back to messages", FORM_PATH_RE)
+    status = p.status_for("/messages/new/")
     p.check(
-        "player's 'Back to inbox' link leads to a working page",
+        "player's 'Back to messages' link leads to a working page",
         "2xx page (not an error page)",
-        f"HTTP {status} at {path}",
+        f"HTTP {status} at {p.pathname()}",
         status is not None and status < 400,
         expect_problem=str(status) if status and status >= 400 else None,
     )
@@ -466,6 +549,64 @@ def admin_reads_inbox(a: Tab, state: dict) -> None:
         a.click_nav(inbox_link.first, "header link: Inbox", re.compile(r"/accounts/messages/$"))
     else:
         a.goto(INBOX, "open inbox")
+
+    # The Approvals badge equals the number of Open messages in the inbox.
+    state["open_count"] = a.open_rows()
+    badge_el = a.page.locator(".approvals-total")
+    badge_ok = badge_el.count() == 1
+    badge_text = badge_el.first.inner_text() if badge_ok else ""
+    a.check(
+        "top bar Approvals badge equals the Open message count",
+        str(state["open_count"]),
+        badge_text or "no badge",
+        badge_ok and badge_text == str(state["open_count"]),
+    )
+
+    # Open the dropdown: its "Messages" item links to the inbox.
+    approvals = a.page.locator("button.approvals-menu")
+    a.check(
+        "Approvals button visible in the top bar",
+        "visible",
+        approvals.count() and approvals.first.is_visible(),
+        approvals.count() and approvals.first.is_visible(),
+    )
+    approvals.first.click()
+    if not a.wait("!!document.querySelector('.dropdown-menu.show')", timeout=5):
+        raise MissingControl("Approvals dropdown did not open")
+    msg_item = a.page.locator(".dropdown-menu.show .dropdown-item:has-text('Messages')").first
+    href = msg_item.get_attribute("href") if msg_item.count() else ""
+    a.check(
+        "Approvals dropdown 'Messages' item links to the inbox",
+        INBOX,
+        href or "missing",
+        href == INBOX,
+    )
+    msg_item.first.click()
+    a.page.wait_for_load_state("networkidle")
+    path = a.pathname()
+    a.check(
+        "Approvals dropdown: Messages item opens the inbox",
+        INBOX,
+        path,
+        path == INBOX.rstrip("/") + "/",
+    )
+
+    # Filter pills: each status/kind pill sets aria.current and the query string.
+    for label, fragment in (
+        ("Open", "status=open"),
+        ("Handled", "status=handled"),
+        ("Closed", "status=closed"),
+        ("All", "status=all"),
+    ):
+        a.check_pill("Filter by status", label, fragment, f"status pill {label}")
+    for label, fragment in (
+        ("All", "kind=all"),
+        ("Messages", "kind=message"),
+        ("Stock requests", "kind=stock_request"),
+        ("Starting requests", "kind=starting_request"),
+    ):
+        a.check_pill("Filter by kind", label, fragment, f"kind pill {label}")
+    a.goto(INBOX, "reset the inbox to Open / All")
 
     mine, state["admin_pk"] = a.inbox_find(NEEDLE)
     shows_character = bool(mine) and "Aria Windrunner" in mine[0]
@@ -501,33 +642,145 @@ def admin_reads_inbox(a: Tab, state: dict) -> None:
         NEEDLE in text and "Aria Windrunner" in text,
     )
 
+    # The admin's own "Back" link on the detail page.
+    back = a.page.locator("a:has-text('Back to inbox')")
+    a.check("admin detail page has a Back link", "one link", back.count(), back.count() == 1)
+    a.click_nav(
+        back.first, "admin detail link: Back to inbox", re.compile(r"/c/demo/accounts/messages/$")
+    )
+
+
+def admin_bulk_apply(a: Tab, state: dict) -> None:
+    """Bulk Apply: nothing ticked (toast, no change), then a tick on Bob's message."""
+    a.goto(INBOX, "open the inbox (Open)")
+
+    # "Select all" is revealed by check_all.js once the page loads.
+    if not a.wait_locator(a.page.locator("#inbox-select-all:not([hidden])"), timeout=8):
+        raise MissingControl("'Select all' checkbox was not revealed by check_all.js")
+    a.check(
+        "'Select all' checkbox is visible",
+        "visible",
+        a.page.locator("#inbox-select-all").first.is_visible(),
+        a.page.locator("#inbox-select-all").first.is_visible(),
+    )
+
+    n_before = a.open_rows()
+    # Nothing ticked: Apply shows the warning toast and changes nothing.
+    a.page.locator("#inbox-bulk-form button[type=submit]").first.click()
+    toast = a.page.locator(".wm-toast-message:has-text('Tick at least one message.')")
+    toast_ok = a.wait_locator(toast, timeout=8)
+    n_after = a.open_rows()
+    status = a.status_for(BULK_STATUS)
+    a.check(
+        "bulk Apply with nothing ticked shows the warning toast",
+        "toast 'Tick at least one message.'",
+        f"toast={toast_ok}",
+        toast_ok,
+    )
+    a.check(
+        "bulk Apply with nothing ticked changes no row",
+        f"{n_before} rows still",
+        f"{n_after} rows",
+        n_after == n_before,
+    )
+    a.check(
+        "bulk Apply with nothing ticked answers HTTP 200",
+        "HTTP 200",
+        f"HTTP {status}",
+        status == 200,
+    )
+
+    # With a tick on Bob's message: Mark handled, Apply -> row leaves the Open list.
+    bob_rows, bob_pk = a.inbox_find(BOB_NEEDLE)
+    a.check(
+        "admin finds bob's message in the Open inbox", "one row", len(bob_rows), bob_pk is not None
+    )
+    if bob_pk is None:
+        raise MissingControl("bob's message is not in the Open inbox")
+    state["bob_pk"] = bob_pk
+    box = a.page.locator(f"#inbox-list tbody tr input[name=message_ids][value='{bob_pk}']")
+    if box.count() == 0:
+        raise MissingControl(f"bob's row #{bob_pk} has no tick box")
+    box.first.check()
+    a.page.locator("#inbox-bulk-form button[type=submit]").first.click()
+    gone = a.wait_locator(
+        a.page.locator(f"#inbox-list tbody tr:has(input[name=message_ids][value='{bob_pk}'])"),
+        present=False,
+        timeout=8,
+    )
+    a.check(
+        "bulk Apply with a tick removes Bob's row from Open",
+        "row gone",
+        gone,
+        gone,
+    )
+    a.goto(f"{INBOX}?status=handled&kind=all")
+    handled_rows, _ = a.inbox_find(BOB_NEEDLE)
+    a.check(
+        "Bob's row shows under ?status=handled",
+        "one row",
+        len(handled_rows),
+        len(handled_rows) == 1,
+    )
+    status = a.reload()
+    handled_rows, _ = a.inbox_find(BOB_NEEDLE)
+    a.check(
+        "handled result survives reload",
+        "row still present, HTTP 200",
+        f"rows={len(handled_rows)} HTTP {status}",
+        len(handled_rows) == 1 and status == 200,
+    )
+    # Reopen Bob so later sections see an Open inbox.
+    a.set_status(bob_pk, "handled", "Reopen", "Reopen")
+
 
 def admin_answers(a: Tab, state: dict) -> None:
-    """Mark Handled, then give 1 gp. Setup only; the checks are on the outcome."""
+    """Mark Handled (Approvals drops by one), then give 1 gp 5 sp. Setup + checks."""
     pk = state["pk"]
     a.set_status(pk, "open", "Mark handled", "Mark handled")
+
+    # After a full reload the navbar Approvals badge drops by one and the Open
+    # row count matches it.
+    a.goto(INBOX, "reload the inbox after marking Alice handled")
+    n_open = a.open_rows()
+    badge_el = a.page.locator(".approvals-total")
+    badge_ok = badge_el.count() == 1
+    badge_text = badge_el.first.inner_text() if badge_ok else ""
+    a.check(
+        "Approvals badge drops after a message is handled",
+        str(state["open_count"] - 1),
+        badge_text or "no badge",
+        badge_ok and badge_text == str(state["open_count"] - 1) == str(n_open),
+    )
+
     a.goto(f"{INBOX}{pk}/")
     a.reload()
+    text = a.main_text()
     a.check(
         "Handled status survives a reload (admin detail page)",
         "Handled badge and Admin Response section",
-        f"badge={a.badge_of('main')!r} response={'Admin Response' in a.main_text()}",
-        a.badge_of("main") == "handled" and "Admin Response" in a.main_text(),
+        f"badge={a.badge_of('main')!r} response={'Admin Response' in text}",
+        a.badge_of("main") == "handled" and "Admin Response" in text,
     )
 
     a.set_status(pk, "handled", "Reopen", "Reopen")
-    a.give_coins(pk, GRANT_GP)
+    summary = a.give_coins(pk, GRANT_GP, GRANT_SP)
+    a.check(
+        "Give coins review shows the multi-coin grant",
+        f"{GRANT_GP} gp {GRANT_SP} sp",
+        f"summary={summary[:80]!r}",
+        f"{GRANT_GP} gp {GRANT_SP} sp" in summary,
+    )
+    a.confirm_give()
     a.goto(f"{INBOX}{pk}/")
     a.reload()
     text = a.main_text()
     cp = coins_to_cp(text.split("Items & Coins Granted")[-1])
     a.check(
         "the grant survives a reload (admin detail page)",
-        f"Handled, Items & Coins Granted, {GRANT_GP} gp",
+        f"Handled, Items & Coins Granted, {GRANT_GP} gp {GRANT_SP} sp ({GRANT_CP} cp)",
         f"badge={a.badge_of('main')!r} granted_heading={'Items & Coins Granted' in text} cp={cp}",
-        a.badge_of("main") == "handled"
-        and "Items & Coins Granted" in text
-        and cp == GRANT_GP * CP_PER["gp"],
+        a.badge_of("main") == "handled" and "Items & Coins Granted" in text and cp == GRANT_CP,
     )
 
 
@@ -552,11 +805,9 @@ def player_sees_answer(p: Tab, state: dict) -> None:
     cp = coins_to_cp(text.split("Items & Coins Granted")[-1])
     p.check(
         "detail page shows the admin's answer",
-        f"Handled badge, Admin Response, {GRANT_GP} gp granted",
+        f"Handled badge, Admin Response, {GRANT_GP} gp {GRANT_SP} sp granted",
         f"badge={p.badge_of('main')!r} response={'Admin Response' in text} cp={cp}",
-        p.badge_of("main") == "handled"
-        and "Admin Response" in text
-        and cp == GRANT_GP * CP_PER["gp"],
+        p.badge_of("main") == "handled" and "Admin Response" in text and cp == GRANT_CP,
     )
 
     p.goto(FORM, "open the message form again")
@@ -572,12 +823,90 @@ def player_sees_answer(p: Tab, state: dict) -> None:
     after = p.sheet_coins_cp()
     before = state.get("coins_before")
     p.check(
-        f"sheet coin total rose by {GRANT_GP} gp",
-        f"{before} cp + {GRANT_GP * CP_PER['gp']} cp"
-        if before is not None
-        else "a coin total before and after",
+        f"sheet coin total rose by {GRANT_CP} cp",
+        f"{before} cp + {GRANT_CP} cp" if before is not None else "a coin total before and after",
         after,
-        before is not None and after == before + GRANT_GP * CP_PER["gp"],
+        before is not None and after == before + GRANT_CP,
+    )
+
+
+# --------------------------------------------------------------------------- dismiss notice
+
+
+def player_dismiss_notice(p: Tab, site: Tab, state: dict) -> None:
+    """Alice dismisses her seeded notice; Bob sees the empty state."""
+    p.goto(f"{CLUB}/", "Alice's club home")
+    js = (
+        "Array.from(document.querySelectorAll('#dashboard-card-notices li[id^=\"notice-\"]'))"
+        ".map(li => ({ id: li.id.slice(7), text: li.innerText }))"
+    )
+    notices = p.page.evaluate(js)
+    target = [n for n in notices if NOTICE_TEXT in n["text"]]
+    p.check(
+        "Alice's Notices card shows the seeded notice",
+        "one matching row",
+        len(target),
+        len(target) == 1,
+    )
+    if not target:
+        raise MissingControl("Alice's seeded notice is not on the dashboard")
+    notice_pk = target[0]["id"]
+
+    btn = p.page.locator(f"#notice-{notice_pk} button[aria-label='Dismiss notice']")
+    btn_visible = btn.count() and btn.first.is_visible()
+    p.check("dismiss notice button visible", "visible", btn_visible, btn_visible)
+    btn.first.click()
+    p.wait_locator(p.page.locator(f"#notice-{notice_pk}"), present=False, timeout=8)
+    status = p.status_for(f"{NOTICES_DISMISS}{notice_pk}/dismiss/")
+    p.check(
+        "dismiss notice answers HTTP 200",
+        "HTTP 200",
+        f"HTTP {status}",
+        status == 200,
+        expect_problem="500" if status and status >= 400 else None,
+    )
+    p.check(
+        "dismissed notice row is gone",
+        "row removed",
+        p.page.locator(f"#notice-{notice_pk}").count(),
+        0,
+    )
+    empty = p.page.locator("#dashboard-card-notices .wm-notices-empty")
+    empty_ok = empty.count() == 1
+    empty_text = empty.first.inner_text() if empty_ok else ""
+    p.check(
+        "'No new notices.' empty state shows",
+        "visible",
+        empty_text,
+        empty_ok and "No new notices" in empty_text,
+    )
+    status = p.reload()
+    p.check(
+        "dashboard reload after dismiss",
+        "HTTP 200",
+        f"HTTP {status}",
+        status == 200,
+    )
+    p.check(
+        "dismissal survives reload",
+        "row still gone, empty state shows",
+        f"rows={p.page.locator(f'#notice-{notice_pk}').count()} empty={empty_text!r}",
+        p.page.locator(f"#notice-{notice_pk}").count() == 0
+        and empty_ok
+        and "No new notices" in empty_text,
+    )
+
+    # Bob (no notices): the Notices card shows the empty state.
+    lib.login(site.page, site.base, "player2")
+    site.goto(f"{CLUB}/", "Bob's club home")
+    empty = site.page.locator("#dashboard-card-notices .wm-notices-empty")
+    empty_ok = empty.count() == 1
+    empty_text = empty.first.inner_text() if empty_ok else ""
+    site.check(
+        "Bob's Notices card shows the empty state",
+        "'No new notices.' visible",
+        empty_text,
+        empty_ok and "No new notices" in empty_text,
     )
 
 
@@ -586,8 +915,9 @@ def player_sees_answer(p: Tab, state: dict) -> None:
 
 def check_permissions(p: Tab, a: Tab, site: Tab, state: dict) -> None:
     """A player cannot open the inbox or another player's message."""
+    lib.login(site.page, site.base, "admin")  # the dismiss section used this tab as Bob
     a.goto(f"{INBOX}?status=all&kind=all")
-    bob_rows, bob_pk = a.inbox_find(BOB_BODY[:25])
+    bob_rows, bob_pk = a.inbox_find(BOB_NEEDLE)
     a.check("admin finds bob's message in the inbox", "one row", len(bob_rows), bob_pk is not None)
     if bob_pk is None:
         raise MissingControl("bob's message is not in the inbox")
@@ -608,8 +938,8 @@ def check_permissions(p: Tab, a: Tab, site: Tab, state: dict) -> None:
     p.check(
         "another player's message stays closed",
         "HTTP 404 and bob's text not shown",
-        f"HTTP {status}, bob_text_shown={BOB_BODY[:25] in shown}",
-        status == 404 and BOB_BODY[:25] not in shown,
+        f"HTTP {status}, bob_text_shown={BOB_NEEDLE in shown}",
+        status == 404 and BOB_NEEDLE not in shown,
     )
 
     # A site admin has no club membership. The detail view reads membership.id.
@@ -676,8 +1006,10 @@ def run_width(browser, width: int, height: int) -> tuple[int, list[str]]:
                 section(player, "player sends", player_send_message, player, state)
                 section(player, "player before answer", player_before_answer, player, state)
                 section(admin, "admin reads inbox", admin_reads_inbox, admin, state)
+                section(admin, "admin bulk apply", admin_bulk_apply, admin, state)
                 section(admin, "admin answers", admin_answers, admin, state)
                 section(player, "player sees answer", player_sees_answer, player, state)
+                section(player, "player dismiss notice", player_dismiss_notice, player, site, state)
                 section(player, "permissions", check_permissions, player, admin, site, state)
                 if width <= 480:
                     section(player, "layout 390", layout_390, player, admin, state)
