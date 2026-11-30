@@ -9,14 +9,16 @@ document.addEventListener("DOMContentLoaded", function () {
     "KeyG": { meta: true, action: "commandPalette" },  // Cmd/Ctrl+G
     "Slash": { meta: false, input: false, action: "commandPalette" },  // / when not in input
     
-    // Navigation shortcuts (when not in input field)
-    "KeyH": { meta: false, input: false, action: "nav", url: "/club/", label: "Home" },
-    "KeyI": { meta: false, input: false, action: "nav", url: "/club/character/", label: "Inventory/Character" },
-    "KeyM": { meta: false, input: false, action: "nav", url: "/club/map/", label: "Map" },
-    "KeyC": { meta: false, input: false, action: "nav", url: "/club/character/", label: "Character" },
-    "KeyQ": { meta: false, input: false, action: "nav", url: "/club/quests/", label: "Quests" },
-    "KeyS": { meta: false, input: false, action: "nav", url: "/club/shops/", label: "Shops" },
-    "KeyT": { meta: false, input: false, action: "nav", url: "/club/downtime/", label: "Downtime" },
+    // Navigation shortcuts (when not in input field). The URL is read from the
+    // matching data-wm-shortcut-* attribute on <body>, which base.html renders
+    // with reverse URLs only on club pages.
+    "KeyH": { meta: false, input: false, action: "nav", dataset: "wmShortcutHome", label: "Home" },
+    "KeyI": { meta: false, input: false, action: "nav", dataset: "wmShortcutCharacter", label: "Inventory/Character" },
+    "KeyM": { meta: false, input: false, action: "nav", dataset: "wmShortcutMap", label: "Map" },
+    "KeyC": { meta: false, input: false, action: "nav", dataset: "wmShortcutCharacter", label: "Character" },
+    "KeyQ": { meta: false, input: false, action: "nav", dataset: "wmShortcutQuests", label: "Quests" },
+    "KeyS": { meta: false, input: false, action: "nav", dataset: "wmShortcutShops", label: "Shops" },
+    "KeyT": { meta: false, input: false, action: "nav", dataset: "wmShortcutDowntime", label: "Downtime" },
     
     // Next/prev for lists
     "KeyJ": { meta: false, input: false, action: "nextItem" },
@@ -36,17 +38,17 @@ document.addEventListener("DOMContentLoaded", function () {
     );
   }
 
-  // Get the club slug from the current URL
+  // Get the club slug from the current URL (/c/<slug>/...).
   function getClubSlug() {
-    const match = window.location.pathname.match(/\/club\/([^/]+)/);
+    const match = window.location.pathname.match(/\/c\/([^/]+)/);
     return match ? match[1] : null;
   }
 
-  // Build full URL with club slug
+  // Build full URL with club slug.
   function buildUrl(path) {
     const clubSlug = getClubSlug();
     if (clubSlug && !path.startsWith("http")) {
-      return `/club/${clubSlug}${path}`;
+      return `/c/${clubSlug}${path}`;
     }
     return path;
   }
@@ -92,8 +94,11 @@ document.addEventListener("DOMContentLoaded", function () {
     
     // Prevent default for navigation shortcuts
     if (shortcut.action === "nav") {
+      const url = shortcut.dataset && document.body.dataset[shortcut.dataset];
+      // No club in the URL: do nothing and do not prevent the keystroke.
+      if (!url) return;
       e.preventDefault();
-      window.location.href = buildUrl(shortcut.url);
+      window.location.href = url;
       return;
     }
     
