@@ -16,6 +16,9 @@ document.addEventListener("DOMContentLoaded", function () {
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     if (evt.detail.target === content) {
       bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      if (!modalEl.contains(document.activeElement)) {
+        modalEl.focus({ preventScroll: true });
+      }
     }
   });
   document.body.addEventListener("appModalClose", function () {
