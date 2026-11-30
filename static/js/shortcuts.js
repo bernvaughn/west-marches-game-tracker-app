@@ -60,13 +60,25 @@ document.addEventListener("DOMContentLoaded", function () {
   function isInputElement(el) {
     if (!el) return false;
     const tag = el.tagName.toLowerCase();
-    return (
+    if (
       tag === "input" ||
       tag === "textarea" ||
       tag === "select" ||
       el.isContentEditable ||
       el.closest('[contenteditable="true"]') !== null
-    );
+    ) {
+      return true;
+    }
+    // role=combobox|textbox|searchbox means the element is an input field
+    const role = el.getAttribute("role");
+    if (role && /^(combobox|textbox|searchbox)$/.test(role)) {
+      return true;
+    }
+    // Inside a modal/dialog text field
+    if (el.closest("[role=dialog], .modal") && (tag === "input" || tag === "textarea")) {
+      return true;
+    }
+    return false;
   }
 
   // Focusable items for j/k navigation

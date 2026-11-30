@@ -169,16 +169,19 @@
         const itemId = parseInt(btn.dataset.itemId, 10);
         if (selectedIds.has(itemId)) {
           btn.classList.add("selected");
-          btn.setAttribute("aria-selected", "true");
+          btn.setAttribute("aria-checked", "true");
         } else {
           btn.classList.remove("selected");
-          btn.setAttribute("aria-selected", "false");
+          btn.setAttribute("aria-checked", "false");
         }
       });
     }
 
     function refreshResultButtons() {
       resultButtons = Array.from(resultsContainer.querySelectorAll(".wm-item-picker-result"));
+      resultButtons.forEach((btn) => {
+        btn.setAttribute("tabindex", "-1");
+      });
       updateResultSelection();
     }
 
@@ -191,18 +194,38 @@
       resultsContainer.classList.remove("show");
       searchInput.setAttribute("aria-expanded", "false");
       selectedIndex = -1;
+      searchInput.removeAttribute("aria-activedescendant");
+    }
+
+    function getOptionId(index) {
+      return `${searchInput.id}_opt_${index}`;
+    }
+
+    function ensureOptionIds() {
+      resultButtons.forEach((btn, i) => {
+        if (!btn.id) {
+          btn.id = getOptionId(i);
+        }
+      });
     }
 
     function highlightIndex(index) {
       resultButtons.forEach((btn, i) => {
         if (i === index) {
           btn.classList.add("active");
-          btn.focus({ preventScroll: true });
+          btn.setAttribute("aria-selected", "true");
+          btn.scrollIntoView({ block: "nearest" });
         } else {
           btn.classList.remove("active");
+          btn.setAttribute("aria-selected", "false");
         }
       });
       selectedIndex = index;
+      if (index >= 0) {
+        searchInput.setAttribute("aria-activedescendant", resultButtons[index].id);
+      } else {
+        searchInput.removeAttribute("aria-activedescendant");
+      }
     }
 
     function pickHighlighted() {
@@ -222,12 +245,28 @@
       const name = btn.dataset.itemName || "";
       const symbol = btn.dataset.itemSymbol || "";
       const value = btn.dataset.itemValue || "";
+
+      // Find the quantity field before hiding the search wrapper.
+      // Walk up from the picker root to find a form row containing a quantity field.
+      let qtyField = null;
+      let ancestor = searchInput.closest(".wm-item-picker");
+      while (ancestor && ancestor !== document.body) {
+        const candidate = ancestor.querySelector('input[name$="quantity"]');
+        if (candidate) {
+          qtyField = candidate;
+          break;
+        }
+        ancestor = ancestor.parentElement;
+      }
+
       setSelectedIds([pk]);
       hideResults();
       searchInput.value = "";
       if (isMulti) {
         ensureSelectedBlock();
         selectedBlock.appendChild(buildChip(pk, name, symbol, value, true));
+        // Keep focus in the search box for multi-pick.
+        searchInput.focus();
       } else {
         // Replace any existing selected block so a Change-then-pick cycle leaves
         // exactly one chip (the new choice), never a stale old chip.
@@ -237,9 +276,10 @@
         searchWrapper.hidden = true;
         selectedBlock = buildSelectedBlock([{ pk, name, symbol, value }], false);
         root.insertBefore(selectedBlock, searchWrapper);
-        const changeBtn = selectedBlock.querySelector(".wm-item-picker-change");
-        if (changeBtn) {
-          changeBtn.focus({ preventScroll: true });
+        if (qtyField) {
+          qtyField.focus();
+        } else {
+          searchInput.focus();
         }
       }
     }
@@ -284,6 +324,8 @@
           }
         }
       }
+      // Keep focus in the search box for multi-pick.
+      searchInput.focus();
     }
 
     function handleKeyDown(event) {
@@ -296,12 +338,16 @@
           event.preventDefault();
           if (selectedIndex < resultButtons.length - 1) {
             highlightIndex(selectedIndex + 1);
+          } else if (resultButtons.length > 0) {
+            highlightIndex(0);
           }
           break;
         case "ArrowUp":
           event.preventDefault();
           if (selectedIndex > 0) {
             highlightIndex(selectedIndex - 1);
+          } else if (resultButtons.length > 0) {
+            highlightIndex(resultButtons.length - 1);
           }
           break;
         case "Enter":
@@ -310,12 +356,13 @@
           break;
         case "Escape":
           hideResults();
-          searchInput.blur();
+          searchInput.focus();
           break;
         case "Tab":
           // Let browser handle tab, but close results
           hideResults();
           break;
+        // Space: do not handle. It must type a space in the search box.
       }
     }
 
@@ -333,11 +380,15 @@
       }
     }
 
+    function handleResultMousedown(event) {
+      // Prevent mousedown from blurring the search box when clicking a result.
+      event.preventDefault();
+    }
+
     function handleResultClick(event) {
       const btn = event.target.closest(".wm-item-picker-result");
       if (!btn) return;
 
-      const itemId = parseInt(btn.dataset.itemId, 10);
       if (isMulti) {
         handleMultiPick(btn);
       } else {
@@ -382,8 +433,10 @@
     // Listen for htmx:afterSwap on results container to update buttons
     resultsContainer.addEventListener("htmx:afterSwap", () => {
       refreshResultButtons();
+      ensureOptionIds();
       if (resultButtons.length > 0) {
         showResults();
+        // Set initial highlight without moving focus.
         highlightIndex(0);
       } else {
         hideResults();
@@ -393,6 +446,7 @@
     // Listen for htmx:beforeSwap to know when new results are coming
     resultsContainer.addEventListener("htmx:beforeSwap", () => {
       selectedIndex = -1;
+      searchInput.removeAttribute("aria-activedescendant");
     });
 
     // Initial button scan
@@ -406,6 +460,7 @@
         showResults();
       }
     });
+    resultsContainer.addEventListener("mousedown", handleResultMousedown);
     resultsContainer.addEventListener("click", handleResultClick);
     document.addEventListener("click", handleClickOutside);
 

@@ -3,15 +3,27 @@
 {% block title %}{% if quest %}Edit {{ quest.name }}{% else %}New quest{% endif %}{% endblock %}
 {% block content %}
 {% if quest %}{% include "components/page_header.html" with title="Edit "|add:quest.name %}{% else %}{% include "components/page_header.html" with title="New quest" %}{% endif %}
+{% include "components/form_error_summary.html" with error_summary=error_summary %}
 <form method="post" class="wm-form">{% csrf_token %}
-  {{ form }}
-  <h2>Requirements</h2>
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    {{ field.as_field_group }}
+  {% endfor %}
+  <h2 id="req-section">Requirements</h2>
   {{ reqs.management_form }}
-  {{ reqs.non_form_errors }}
+  {% if reqs.non_form_errors %}
+    <div class="wm-field-error" role="alert">
+      {% for e in reqs.non_form_errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
   {% for f in reqs %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
-  <h2>Rewards</h2>
+  <h2 id="rew-section">Rewards</h2>
   {{ rews.management_form }}
-  {{ rews.non_form_errors }}
+  {% if rews.non_form_errors %}
+    <div class="wm-field-error" role="alert">
+      {% for e in rews.non_form_errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
   {% for f in rews %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
   {% if reward_total_cp > 0 %}
   <div class="wm-reward-total mt-3">

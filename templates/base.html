@@ -37,6 +37,7 @@
   <script src="{% static 'js/item_picker.js' %}" defer></script>
   <script src="{% static 'js/htmx_errors.js' %}" defer></script>
 {% keyboard_shortcuts as kb %}
+  <script src="{% static 'js/form_error_focus.js' %}" defer></script>
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% if club %}{% endif %}>
 <div id="wm-keyboard-shortcuts-data" data-shortcuts="{{ kb|json_script_unescaped }}" class="d-none"></div>
