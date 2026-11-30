@@ -176,16 +176,13 @@ def test_has_inline_handler_empty_attr():
     assert has_inline_handler(el) is True
 
 
-def test_split_known_separates_filed_bug():
+def test_split_known_no_known_bugs():
+    """With no KNOWN_BUGS entries, all problems are new."""
     from scripts.flow_checks.flow_6_print import split_known
 
-    known_line = (
-        "@1280: console error: Bootstrap doesn't allow more than one instance per element. "
-        "Bound instance: bs.tooltip."
-    )
-    new, known = split_known([known_line, "@1280: http 500 /x"])
-    assert new == ["@1280: http 500 /x"]
-    assert len(known) == 1 and "01a22132" in known[0]
+    new, known = split_known(["@1280: http 500 /x", "@1280: console error"])
+    assert new == ["@1280: http 500 /x", "@1280: console error"]
+    assert known == []
 
 
 def test_expected_sections_defaults():
@@ -237,7 +234,12 @@ def test_expected_sections_map_on():
 def test_expected_sections_all_off():
     """All flags off hides all sections."""
     flags = {"sheet": 0, "items": 0, "quests": 0, "map": 0}
-    assert expected_sections(flags) == {"sheet": False, "items": False, "quests": False, "map": False}
+    assert expected_sections(flags) == {
+        "sheet": False,
+        "items": False,
+        "quests": False,
+        "map": False,
+    }
 
 
 def test_expected_sections_defaults_when_missing():

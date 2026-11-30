@@ -42,27 +42,17 @@ DASHBOARD_RE = re.compile(r"/c/demo/accounts/dashboard/")
 
 DEMO_PASSWORD = "demo-password"
 
+
 # Real bugs already filed. A problem line containing the text is reported as known,
 # not as a new failure. Bug 01a22132-b68f-7be7-8f45-c9d0263d6323: the sheet per-item
 # "Print card" dropdown toggle has both data-bs-toggle="dropdown" and data-wm-tooltip.
-KNOWN_BUGS = {
-    "Bootstrap doesn't allow more than one instance per element. Bound instance: bs.tooltip": (
-        "01a22132-b68f-7be7-8f45-c9d0263d6323"
-    ),
-}
-
-
 def split_known(problems: list[str]) -> tuple[list[str], list[str]]:
-    """Split problem lines into (new, known) using KNOWN_BUGS."""
-    new: list[str] = []
-    known: list[str] = []
-    for p in problems:
-        bug = next((b for text, b in KNOWN_BUGS.items() if text in p), None)
-        if bug:
-            known.append(f"{p}  [filed bug {bug}]")
-        else:
-            new.append(p)
-    return new, known
+    """Split problem lines into (new, known) using KNOWN_BUGS.
+
+    No known bugs remain for this flow (the earlier tooltip bug 01a22132
+    did not fire on re-run), so all problems are treated as new.
+    """
+    return list(problems), []
 
 
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
@@ -436,7 +426,11 @@ class Walker:
         # Current character from sheet navigation
         if self.character_id:
             name_el = self.page.locator("h1.wm-wordmark, h1").first
-            name = name_el.inner_text().strip() if name_el.count() else f"character-{self.character_id}"
+            name = (
+                name_el.inner_text().strip()
+                if name_el.count()
+                else f"character-{self.character_id}"
+            )
             characters.append({"id": self.character_id, "name": name})
 
         # Navigate to dashboard to get other characters from the Switch dropdown
@@ -1275,7 +1269,9 @@ def check_pack_for_character(w: Walker, character_id: str, name: str) -> None:
     Covers gaps: all three characters, sheet-vs-pack data comparison, fixed
     print-media checks, and extra option combinations.
     """
-    w.section(f"pack view for {name} (id={character_id})", lambda: check_pack_print_view(w, character_id))
+    w.section(
+        f"pack view for {name} (id={character_id})", lambda: check_pack_print_view(w, character_id)
+    )
 
 
 def run_flow(w: Walker) -> None:
