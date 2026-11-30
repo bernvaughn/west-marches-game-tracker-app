@@ -1,6 +1,7 @@
 import re
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 
 from items.models import Item
@@ -20,9 +21,25 @@ def form(**kw):
     return {"name": "Lantern", "description": "", "traits": "", "details": "", **VALUE, **kw}
 
 
+def names_in_item_table(content):
+    """Return the names shown in the items table, not text anywhere else on the page.
+
+    The page renders the CSRF token twice (on ``<body hx-headers>`` and in the logout
+    form). A random token can contain any short text by chance, so a check that scans
+    the whole HTML for an item name is flaky. The table is the only place that proves
+    an item is (or is not) offered to the member.
+    """
+    soup = BeautifulSoup(content, "html.parser")
+    return [
+        a.get_text(strip=True)
+        for a in soup.select("table.wm-items-table td a")
+        if a.get_text(strip=True)
+    ]
+
+
 @pytest.fixture
 def retired(club):
-    return Item.objects.create(club=club, name="Old", retired=True)
+    return Item.objects.create(club=club, name="Retired Old Rope", retired=True)
 
 
 @pytest.fixture
@@ -35,11 +52,16 @@ def test_members_see_active_catalogue(login, player, game_master, club, item, re
         c = login(u)
         r = c.get(url("index", club))
         assert r.status_code == 200
-        assert b"Rope" in r.content and b"Old" not in r.content
+        names = names_in_item_table(r.content)
+        assert "Rope" in names
+        assert "Retired Old Rope" not in names
         assert b"New item" not in r.content
         assert c.get(url("detail", club, item.pk)).status_code == 200
         assert c.get(url("detail", club, retired.pk)).status_code == 404
-        assert c.get(url("index", club) + "?retired=1").content.count(b"Old") == 0
+        # Even with ?retired=1, non-admins never see the retired item.
+        names_retired_param = names_in_item_table(c.get(url("index", club) + "?retired=1").content)
+        assert "Rope" in names_retired_param
+        assert "Retired Old Rope" not in names_retired_param
 
 
 def test_value_uses_coins_filter(login, player, club):
@@ -73,8 +95,8 @@ def test_admin_lifecycle(request, login, club, who):
     c.post(url("retire", club, i.pk))
     i.refresh_from_db()
     assert i.retired
-    assert b"Old" not in c.get(url("index", club)).content
-    assert b"Lamp" in c.get(url("index", club) + "?retired=1").content
+    assert "Lamp" not in names_in_item_table(c.get(url("index", club)).content)
+    assert "Lamp" in names_in_item_table(c.get(url("index", club) + "?retired=1").content)
     c.post(url("restore", club, i.pk))
     i.refresh_from_db()
     assert not i.retired
@@ -138,3 +160,33 @@ def test_item_is_referenced_other_models(club, item, character, club_admin):
     )
     ProposedLine.objects.create(batch=batch, character=character, item=item, quantity=1)
     assert item_is_referenced(item)
+
+
+def test_csrf_token_old_ignored(monkeypatch, login, player, game_master, club, item, retired):
+    """Regression test for the CI flake in test_members_see_active_catalogue.
+
+    The base template renders the same CSRF token twice (``<body hx-headers>`` and the
+    logout form). A random 64-character token contains ``Old`` by chance about once in
+    several thousand renders, which made the old whole-HTML ``content.count(b"Old") == 0``
+    check fail spuriously in CI. The item-table check only looks at item names, so a
+    token that happens to contain ``Old`` must not fail it.
+    """
+    import django.middleware.csrf as csrf
+
+    monkeypatch.setattr(csrf, "_mask_cipher_secret", lambda secret: "a" * 30 + "Old" + "b" * 31)
+
+    for u in (player, game_master):
+        c = login(u)
+        # Under this token the old weak check fails: "Old" is rendered twice.
+        assert c.get(url("index", club) + "?retired=1").content.count(b"Old") == 2
+
+        names = names_in_item_table(c.get(url("index", club) + "?retired=1").content)
+        assert "Rope" in names
+        assert "Retired Old Rope" not in names
+
+
+def test_admin_sees_retired_item_in_catalogue(login, club_admin, club, retired):
+    """The item-table check can detect a real leak: an admin with ?retired=1 sees retired items."""
+    c = login(club_admin)
+    names = names_in_item_table(c.get(url("index", club) + "?retired=1").content)
+    assert "Retired Old Rope" in names
