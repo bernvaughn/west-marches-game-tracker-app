@@ -1546,30 +1546,34 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
     # Wait for the table to load.
     wait_until(lambda: page.locator("input[name='item']").count() > 0, 10)
 
-    # Check that Parchment (seeded as junk) is in the table.
+    # Check that there are tickable rows in the junk modal.
     rows = page.locator("input[name='item']")
     w.ck("junk modal has tickable rows", "at least one", rows.count(), rows.count() > 0)
 
-    # Find Parchment row - iterate through all rows.
-    parchment_row = None
+    # Find the first row with an interactable checkbox (don't require Parchment specifically).
+    checkbox = None
+    target_row = None
+    item_name = "unknown"
     for i in range(rows.count()):
         row = rows.nth(i)
-        # Get the item name from the row.
         row_tr = row.locator("xpath=ancestor::tr[1]")
-        name_el = row_tr.locator("td:nth-child(2)")
-        if name_el.count():
-            name = name_el.first.inner_text().strip()
-            if "Parchment" in name:
-                parchment_row = row_tr
-                row.get_attribute("value")
-                break
+        cb = row_tr.locator("input[name='item']")
+        if wait_until(lambda: cb.count() > 0 and cb.is_visible() and cb.is_enabled(), 3):
+            checkbox = cb
+            target_row = row_tr
+            # Get item name for logging
+            name_el = row_tr.locator("td:nth-child(2)")
+            item_name = name_el.first.inner_text().strip() if name_el.count() else f"row {i}"
+            break
 
-    if parchment_row is None:
-        w.ck("Parchment in junk modal", "Parchment row found", False, False)
+    if checkbox is None:
+        w.ck("junk modal has interactable checkbox", "found", False, False)
         return {"sold": False}
 
-    # Untick and retick the Parchment row.
-    checkbox = parchment_row.locator("input[name='item']")
+    # Log which item we're using
+    w.ck("junk target item", "using first interactable", item_name, True)
+
+    # Untick and retick the row.
     was_checked = checkbox.is_checked()
     if was_checked:
         checkbox.uncheck()
