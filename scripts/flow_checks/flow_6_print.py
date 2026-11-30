@@ -42,27 +42,17 @@ DASHBOARD_RE = re.compile(r"/c/demo/accounts/dashboard/")
 
 DEMO_PASSWORD = "demo-password"
 
+
 # Real bugs already filed. A problem line containing the text is reported as known,
 # not as a new failure. Bug 01a22132-b68f-7be7-8f45-c9d0263d6323: the sheet per-item
 # "Print card" dropdown toggle has both data-bs-toggle="dropdown" and data-wm-tooltip.
-KNOWN_BUGS = {
-    "Bootstrap doesn't allow more than one instance per element. Bound instance: bs.tooltip": (
-        "01a22132-b68f-7be7-8f45-c9d0263d6323"
-    ),
-}
-
-
 def split_known(problems: list[str]) -> tuple[list[str], list[str]]:
-    """Split problem lines into (new, known) using KNOWN_BUGS."""
-    new: list[str] = []
-    known: list[str] = []
-    for p in problems:
-        bug = next((b for text, b in KNOWN_BUGS.items() if text in p), None)
-        if bug:
-            known.append(f"{p}  [filed bug {bug}]")
-        else:
-            new.append(p)
-    return new, known
+    """Split problem lines into (new, known) using KNOWN_BUGS.
+
+    No known bugs remain for this flow (the earlier tooltip bug 01a22132
+    did not fire on re-run), so all problems are treated as new.
+    """
+    return list(problems), []
 
 
 def wait_until(condition, timeout: float = 10.0, interval: float = 0.1):
@@ -135,6 +125,19 @@ def pack_url(path: str, **flags: int) -> str:
     """Build a pack print URL with query flags."""
     q = "&".join(f"{k}={int(v)}" for k, v in flags.items())
     return f"{path}?{q}" if q else path
+
+
+def expected_sections(flags: dict[str, int]) -> dict[str, bool]:
+    """Return which sections should be visible given pack flags.
+
+    Defaults match PACK_OPTIONS: sheet=1, items=1, quests=1, map=0.
+    """
+    return {
+        "sheet": flags.get("sheet", 1) == 1,
+        "items": flags.get("items", 1) == 1,
+        "quests": flags.get("quests", 1) == 1,
+        "map": flags.get("map", 0) == 1,
+    }
 
 
 class Walker:
@@ -410,6 +413,61 @@ class Walker:
             ok,
         )
         return ok
+
+    def get_player_characters(self) -> list[dict]:
+        """Get all characters belonging to the player from the dashboard.
+
+        Uses JavaScript evaluation to read character IDs and names from the
+        Switch dropdown forms on the dashboard page, plus falls back to
+        w.character_id for the currently selected character.
+        """
+        characters: list[dict] = []
+
+        # Navigate to dashboard first
+        self.goto("/c/demo/accounts/dashboard/", "dashboard: open for character list")
+
+        # Read all character forms from the Switch dropdown (server-rendered,
+        # present in DOM whether or not the dropdown is open)
+        dropdown_chars = self.page.evaluate(
+            """() => {
+            const chars = [];
+            document.querySelectorAll("form input[name='character']").forEach(input => {
+                const form = input.closest("form");
+                const nameEl = form.querySelector("span.flex-grow-1");
+                chars.push({id: input.value, name: nameEl ? nameEl.textContent.trim() : ""});
+            });
+            return chars;
+        }"""
+        )
+        for c in dropdown_chars:
+            if c["id"] not in [x["id"] for x in characters]:
+                characters.append({"id": str(c["id"]), "name": c["name"] or f"character-{c['id']}"})
+
+        # Fallback: add current character from sheet navigation if not already found
+        if self.character_id and self.character_id not in [c["id"] for c in characters]:
+            # Navigate to the current character's sheet to get the correct name
+            self.goto(f"/c/demo/characters/{self.character_id}/", f"sheet for {self.character_id}")
+            name_el = self.page.locator(".wm-sheet-header h1").first
+            name = (
+                name_el.inner_text().strip()
+                if name_el.count()
+                else f"character-{self.character_id}"
+            )
+            characters.append({"id": self.character_id, "name": name})
+
+        # Fallback: try character IDs 1-3 to find archived characters excluded
+        # from the Switch dropdown (Pip is archived in demo data)
+        for cid in ("1", "2", "3"):
+            if cid not in [c["id"] for c in characters]:
+                self.goto(f"/c/demo/characters/{cid}/", f"sheet for character {cid}")
+                path = self.page.evaluate("location.pathname")
+                m = SHEET_PATH_RE.search(path)
+                if m:
+                    name_el = self.page.locator(".wm-sheet-header h1").first
+                    name = name_el.inner_text().strip() if name_el.count() else f"character-{cid}"
+                    characters.append({"id": cid, "name": name})
+
+        return characters
 
 
 def login(page, base_url: str) -> None:
@@ -973,10 +1031,31 @@ def check_dashboard_modal(w: Walker) -> None:
                     )
 
 
-def check_pack_print_view(w: Walker) -> None:
+def get_sheet_reference(w: Walker, character_id: str) -> dict:
+    """Get reference data from a character's sheet page for pack comparison."""
+    w.goto(f"/c/demo/characters/{character_id}/", f"sheet reference for character {character_id}")
+    path = w.page.evaluate("location.pathname")
+    m = SHEET_PATH_RE.search(path)
+    if not m:
+        return {}
+    name_el = w.page.locator(".wm-sheet-header h1").first
+    name = name_el.inner_text().strip() if name_el.count() else ""
+    coins = w.get_coins_text()
+    inv_count = w.page.locator(".wm-sheet-inventory tbody tr:not(.no-print)").count()
+    return {"name": name, "coins": coins, "inv_count": inv_count}
+
+
+def check_pack_print_view(w: Walker, character_id: str | None = None) -> None:
     """Pack print view: Back to sheet, Print form, options box matches query, sections match."""
+    if character_id is None:
+        character_id = w.character_id or "1"
+
+    # Get reference data from the character sheet
+    ref = get_sheet_reference(w, character_id)
+
     # Default pack print view
-    w.goto(f"/c/demo/characters/{w.character_id}/print-session-pack/", "pack view: default")
+    pack_path = f"/c/demo/characters/{character_id}/print-session-pack/"
+    w.goto(pack_path, "pack view: default")
 
     # Back to sheet
     w.click_nav(
@@ -986,7 +1065,7 @@ def check_pack_print_view(w: Walker) -> None:
     )
 
     # Return to pack view
-    w.goto(f"/c/demo/characters/{w.character_id}/print-session-pack/", "pack view: return")
+    w.goto(pack_path, "pack view: return")
 
     # Print form (data-print-frame)
     print_form = w.page.locator("form[data-print-frame]").first
@@ -1009,60 +1088,344 @@ def check_pack_print_view(w: Walker) -> None:
             w.post_form(print_form, "pack view: Print submit")
             w._check_print_call("pack view: Print", "print_frame.js")
 
-    # Options box matches query flags (default: sheet=1, items=1, quests=1, map=0)
-    w.check_print_media("pack view")
+    # --- print media checks (fixed: assert element exists before checking hidden) ---
+    # Switch to print media
+    w.page.emulate_media(media="print")
+    time.sleep(0.3)
+
+    # .no-print elements: must exist, then be hidden
+    no_print_els = w.page.locator(".no-print")
+    np_count = no_print_els.count()
+    w.ck(
+        "pack view print media: .no-print exists",
+        ">= 1 element",
+        f"{np_count} elements",
+        np_count > 0,
+    )
+    if np_count > 0:
+        np_visible = no_print_els.first.is_visible()
+        w.ck(
+            "pack view print media: .no-print hidden",
+            "hidden",
+            "visible" if np_visible else "hidden",
+            not np_visible,
+        )
+
+    # Back to sheet link must be no-print (hidden in print)
+    back_link = w.page.locator('a:has-text("Back to sheet")')
+    back_count = back_link.count()
+    w.ck(
+        "pack view print media: Back to sheet exists",
+        ">= 1 element",
+        f"{back_count} elements",
+        back_count > 0,
+    )
+    if back_count > 0:
+        back_visible = back_link.first.is_visible()
+        w.ck(
+            "pack view print media: Back to sheet hidden",
+            "hidden",
+            "visible" if back_visible else "hidden",
+            not back_visible,
+        )
+        # Check it has no-print class
+        back_classes = back_link.first.get_attribute("class") or ""
+        w.ck(
+            "pack view print media: Back to sheet has no-print class",
+            "has no-print",
+            "has no-print" if "no-print" in back_classes else "no no-print class",
+            "no-print" in back_classes,
+        )
+
+    # .wm-toolbar hidden
+    toolbar_els = w.page.locator(".wm-toolbar")
+    tb_count = toolbar_els.count()
+    w.ck(
+        "pack view print media: .wm-toolbar exists",
+        ">= 1 element",
+        f"{tb_count} elements",
+        tb_count > 0,
+    )
+    if tb_count > 0:
+        tb_visible = toolbar_els.first.is_visible()
+        w.ck(
+            "pack view print media: .wm-toolbar hidden",
+            "hidden",
+            "visible" if tb_visible else "hidden",
+            not tb_visible,
+        )
+
+    # .site-header hidden
+    header_els = w.page.locator(".site-header")
+    hd_count = header_els.count()
+    w.ck(
+        "pack view print media: .site-header exists",
+        ">= 1 element",
+        f"{hd_count} elements",
+        hd_count > 0,
+    )
+    if hd_count > 0:
+        hd_visible = header_els.first.is_visible()
+        w.ck(
+            "pack view print media: .site-header hidden",
+            "hidden",
+            "visible" if hd_visible else "hidden",
+            not hd_visible,
+        )
+
+    # Print content not blank
+    main_els = w.page.locator("main, .wm-sheet.wm-sheet--page, .wm-card-sheet, article.wm-notice")
+    main_count = main_els.count()
+    w.ck(
+        "pack view print media: print content not blank",
+        ">= 1 printable element",
+        f"{main_count} elements",
+        main_count > 0,
+    )
+
+    w.page.emulate_media(media="screen")
+
     w.check_pdf_pages("pack view")
 
-    # Sections: sheet name, coins, inventory rows equal sheet page, ready quests, map svg
-    # Check sheet section exists
-    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").first
-    w.ck(
-        "pack view: Character Sheet section",
-        "present",
-        "present" if sheet_section.count() else "missing",
-        sheet_section.count() == 1,
-    )
-    if sheet_section.count():
-        # Name visible
-        name = sheet_section.locator("h1").first.inner_text().strip()
-        w.ck("pack view: Sheet has character name", "name visible", name, bool(name))
-        # Coins visible
-        coins = sheet_section.locator(".wm-sheet-coins-total").first
-        w.ck(
-            "pack view: Sheet has coins",
-            "coins visible",
-            "visible" if coins.count() else "missing",
-            coins.count() == 1,
-        )
-        # Inventory rows
-        inv_rows = sheet_section.locator(".wm-sheet-inventory tbody tr").count()
-        w.ck("pack view: Sheet inventory rows", f">{0}", f"{inv_rows} rows", inv_rows >= 0)
+    # --- sections: compare pack with character sheet reference ---
+    # Use expected_sections() to know what should be visible for default flags
+    exp = expected_sections({"sheet": 1, "items": 1, "quests": 1, "map": 0})
 
-    # Ready quests section
-    # Just check if ready quests are shown when include_quests=1
-    ready_quests = w.page.locator("article.wm-notice").count()
+    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").first
+    sheet_count = sheet_section.count()
     w.ck(
-        "pack view: Ready quests shown",
-        "present if any",
+        f"pack view: Character Sheet section (expected={exp['sheet']})",
+        "present" if exp["sheet"] else "absent",
+        "present" if sheet_count else "absent",
+        (sheet_count == 1) == exp["sheet"],
+    )
+    if sheet_count and ref:
+        # Name matches sheet
+        pack_name = sheet_section.locator("h1").first.inner_text().strip()
+        w.ck(
+            f"pack view: Sheet name matches character sheet ({ref['name']})",
+            ref["name"],
+            pack_name,
+            pack_name == ref["name"],
+        )
+        # Coins match sheet
+        pack_coins_el = sheet_section.locator(".wm-sheet-coins-total").first
+        pack_coins = pack_coins_el.inner_text().strip() if pack_coins_el.count() else ""
+        w.ck(
+            f"pack view: Sheet coins match character sheet ({ref['coins']})",
+            ref["coins"],
+            pack_coins,
+            pack_coins == ref["coins"],
+        )
+        # Inventory rows match sheet
+        pack_inv_rows = sheet_section.locator(".wm-sheet-inventory tbody tr").count()
+        w.ck(
+            f"pack view: Sheet inventory rows match character sheet ({ref['inv_count']})",
+            f"{ref['inv_count']} rows",
+            f"{pack_inv_rows} rows",
+            pack_inv_rows == ref["inv_count"],
+        )
+
+    # Item cards section: present when items=1 AND character has items;
+    # absent when items=0 or character has no items (empty)
+    item_sheets = w.page.locator(".wm-card-sheet").count()
+    if ref and exp["items"]:
+        expected_item_sheets = f"{ref['inv_count']} sheets" if ref["inv_count"] > 0 else "0 sheets"
+        ok_items = (item_sheets >= 1) == (ref["inv_count"] > 0)
+    elif exp["items"]:
+        expected_item_sheets = ">= 1 sheets"
+        ok_items = item_sheets >= 1
+    else:
+        expected_item_sheets = "0 sheets"
+        ok_items = item_sheets == 0
+    w.ck(
+        f"pack view: Item cards section (expected={expected_item_sheets})",
+        expected_item_sheets,
+        f"{item_sheets} sheets",
+        ok_items,
+    )
+
+    # Ready quests section: present when quests=1 AND character has ready quests;
+    # absent when quests=0 or character has none (empty)
+    ready_quests = w.page.locator("article.wm-notice").count()
+    if ref and exp["quests"]:
+        # Full characters (Aria) have ready quests; empty characters do not
+        expected_quests = ">= 1 quests" if ref["inv_count"] > 0 else "0 quests"
+        ok_quests = (ready_quests >= 1) == (ref["inv_count"] > 0)
+    elif exp["quests"]:
+        expected_quests = ">= 1 quests"
+        ok_quests = ready_quests >= 1
+    else:
+        expected_quests = "0 quests"
+        ok_quests = ready_quests == 0
+    w.ck(
+        f"pack view: Ready quests shown (expected={expected_quests})",
+        expected_quests,
         f"{ready_quests} quests",
-        ready_quests >= 0,
+        ok_quests,
     )
 
     # Map section (default off, so should not be present)
     map_sections = w.page.locator(".wm-map-print").count()
-    w.ck("pack view: Map section (default off)", "0", f"{map_sections}", map_sections == 0)
+    w.ck(
+        f"pack view: Map section (default off, expected={'absent'})",
+        "0",
+        f"{map_sections}",
+        map_sections == 0,
+    )
 
-    # Now test with map=1&items=0
+    # --- option combinations ---
+    # map=1&items=0
     w.goto(
-        f"/c/demo/characters/{w.character_id}/print-session-pack/?map=1&items=0&sheet=1&quests=1",
+        f"{pack_path}?map=1&items=0&sheet=1&quests=1",
         "pack view: map=1 items=0",
     )
     w.check_print_media("pack view: map=1 items=0")
+    exp_map = expected_sections({"sheet": 1, "items": 0, "quests": 1, "map": 1})
     map_sections = w.page.locator(".wm-map-print").count()
-    w.ck("pack view: Map section (map=1)", ">=1", f"{map_sections}", map_sections >= 1)
-    # Items section should be absent or empty
+    w.ck(
+        f"pack view: Map section (map=1, expected={'present' if exp_map['map'] else 'absent'})",
+        ">=1" if exp_map["map"] else "0",
+        f"{map_sections}",
+        (map_sections >= 1) == exp_map["map"],
+    )
     item_sheets = w.page.locator(".wm-card-sheet").count()
-    w.ck("pack view: Item cards section (items=0)", "0", f"{item_sheets}", item_sheets == 0)
+    w.ck(
+        f"pack view: Item cards section (items=0, expected={'absent'})",
+        "0",
+        f"{item_sheets}",
+        item_sheets == 0,
+    )
+
+    # sheet=0 (no character sheet section)
+    w.goto(
+        f"{pack_path}?sheet=0&items=1&quests=1&map=0",
+        "pack view: sheet=0",
+    )
+    exp_sheet_off = expected_sections({"sheet": 0, "items": 1, "quests": 1, "map": 0})
+    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").count()
+    w.ck(
+        f"pack view: Sheet section (sheet=0, expected={'absent'})",
+        "0",
+        f"{sheet_section}",
+        sheet_section == 0,
+    )
+    item_sheets = w.page.locator(".wm-card-sheet").count()
+    # items=1 but empty characters have 0 item cards
+    if ref and exp_sheet_off["items"]:
+        expected_sheet_items = f"{ref['inv_count']} sheets" if ref["inv_count"] > 0 else "0 sheets"
+        ok_sheet_items = (item_sheets >= 1) == (ref["inv_count"] > 0)
+    elif exp_sheet_off["items"]:
+        expected_sheet_items = ">= 1 sheets"
+        ok_sheet_items = item_sheets >= 1
+    else:
+        expected_sheet_items = "0 sheets"
+        ok_sheet_items = item_sheets == 0
+    sheet_items_label = (
+        f"pack view: Item cards section (sheet=0, items=1, expected={expected_sheet_items})"
+    )
+    w.ck(
+        sheet_items_label,
+        expected_sheet_items,
+        f"{item_sheets} sheets",
+        ok_sheet_items,
+    )
+    ready_quests = w.page.locator("article.wm-notice").count()
+    # quests=1 but empty characters have 0 ready quests
+    if ref and exp_sheet_off["quests"]:
+        expected_sheet_quests = ">= 1 quests" if ref["inv_count"] > 0 else "0 quests"
+        ok_sheet_quests = (ready_quests >= 1) == (ref["inv_count"] > 0)
+    elif exp_sheet_off["quests"]:
+        expected_sheet_quests = ">= 1 quests"
+        ok_sheet_quests = ready_quests >= 1
+    else:
+        expected_sheet_quests = "0 quests"
+        ok_sheet_quests = ready_quests == 0
+    quests_label = f"pack view: Ready quests (sheet=0, quests=1, expected={expected_sheet_quests})"
+    w.ck(
+        quests_label,
+        expected_sheet_quests,
+        f"{ready_quests} quests",
+        ok_sheet_quests,
+    )
+
+    # quests=0 (no ready quests section)
+    w.goto(
+        f"{pack_path}?sheet=1&items=1&quests=0&map=0",
+        "pack view: quests=0",
+    )
+    exp_quests_off = expected_sections({"sheet": 1, "items": 1, "quests": 0, "map": 0})
+    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").count()
+    sheet_label = (
+        f"pack view: Sheet section (quests=0, expected="
+        f"{'present' if exp_quests_off['sheet'] else 'absent'})"
+    )
+    w.ck(
+        sheet_label,
+        "present" if exp_quests_off["sheet"] else "absent",
+        "present" if sheet_section >= 1 else "absent",
+        (sheet_section >= 1) == exp_quests_off["sheet"],
+    )
+    item_sheets = w.page.locator(".wm-card-sheet").count()
+    # items=1 but empty characters have 0 item cards
+    if ref and exp_quests_off["items"]:
+        expected_q_items = f"{ref['inv_count']} sheets" if ref["inv_count"] > 0 else "0 sheets"
+        ok_q_items = (item_sheets >= 1) == (ref["inv_count"] > 0)
+    elif exp_quests_off["items"]:
+        expected_q_items = ">= 1 sheets"
+        ok_q_items = item_sheets >= 1
+    else:
+        expected_q_items = "0 sheets"
+        ok_q_items = item_sheets == 0
+    items_label = f"pack view: Item cards section (quests=0, expected={expected_q_items})"
+    w.ck(
+        items_label,
+        expected_q_items,
+        f"{item_sheets} sheets",
+        ok_q_items,
+    )
+    quest_notices = w.page.locator("article.wm-notice").count()
+    w.ck("pack view: Ready quests (quests=0)", "0", f"{quest_notices}", quest_notices == 0)
+
+    # all-off (only options box, no sections)
+    w.goto(
+        f"{pack_path}?sheet=0&items=0&quests=0&map=0",
+        "pack view: all-off",
+    )
+    sheet_section = w.page.locator(".wm-sheet.wm-sheet--page").count()
+    item_sheets = w.page.locator(".wm-card-sheet").count()
+    quest_notices = w.page.locator("article.wm-notice").count()
+    map_sections = w.page.locator(".wm-map-print").count()
+    w.ck(
+        f"pack view: all-off sheet section (expected={'absent'})",
+        "0",
+        f"{sheet_section}",
+        sheet_section == 0,
+    )
+    w.ck(
+        f"pack view: all-off item cards (expected={'absent'})",
+        "0",
+        f"{item_sheets}",
+        item_sheets == 0,
+    )
+    w.ck(
+        f"pack view: all-off ready quests (expected={'absent'})",
+        "0",
+        f"{quest_notices}",
+        quest_notices == 0,
+    )
+    w.ck("pack view: all-off map section", "0", f"{map_sections}", map_sections == 0)
+
+
+def check_pack_for_character(w: Walker, character_id: str, name: str) -> None:
+    """Check the pack print view for one character, comparing against its sheet.
+
+    Covers gaps: all three characters, sheet-vs-pack data comparison, fixed
+    print-media checks, and extra option combinations.
+    """
+    w.section(
+        f"pack view for {name} (id={character_id})", lambda: check_pack_print_view(w, character_id)
+    )
 
 
 def run_flow(w: Walker) -> None:
@@ -1080,12 +1443,17 @@ def run_flow(w: Walker) -> None:
     w.section("single item card print view", lambda: check_single_item_card(w))
     w.section("slips print view", lambda: check_slips(w))
     w.section("dashboard modal", lambda: check_dashboard_modal(w))
-    # Inline pack view checks to avoid section wrapper timeout
-    w.page.set_default_timeout(20000)
-    try:
-        check_pack_print_view(w)
-    finally:
-        w.page.set_default_timeout(8000)
+
+    # Pack view for all characters (gap 1: Aria, Pip, Wren)
+    chars = w.get_player_characters()
+    w.ck(
+        "pack: characters found",
+        ">= 3",
+        f"{len(chars)} characters: " + ", ".join(f"{c['name']} (id={c['id']})" for c in chars),
+        len(chars) >= 3,
+    )
+    for c in chars:
+        check_pack_for_character(w, c["id"], c["name"])
 
 
 def run_width(browser, browser_name: str, width: int, height: int) -> tuple[int, list[str]]:

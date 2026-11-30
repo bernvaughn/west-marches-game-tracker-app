@@ -2,6 +2,7 @@
 
 from scripts.flow_checks.flow_6_print import (
     count_pdf_pages,
+    expected_sections,
     has_inline_handler,
     pack_flags,
     pack_url,
@@ -175,13 +176,76 @@ def test_has_inline_handler_empty_attr():
     assert has_inline_handler(el) is True
 
 
-def test_split_known_separates_filed_bug():
+def test_split_known_no_known_bugs():
+    """With no KNOWN_BUGS entries, all problems are new."""
     from scripts.flow_checks.flow_6_print import split_known
 
-    known_line = (
-        "@1280: console error: Bootstrap doesn't allow more than one instance per element. "
-        "Bound instance: bs.tooltip."
-    )
-    new, known = split_known([known_line, "@1280: http 500 /x"])
-    assert new == ["@1280: http 500 /x"]
-    assert len(known) == 1 and "01a22132" in known[0]
+    new, known = split_known(["@1280: http 500 /x", "@1280: console error"])
+    assert new == ["@1280: http 500 /x", "@1280: console error"]
+    assert known == []
+
+
+def test_expected_sections_defaults():
+    """Default flags show sheet, items, quests; hide map."""
+    flags = {"sheet": 1, "items": 1, "quests": 1, "map": 0}
+    assert expected_sections(flags) == {"sheet": True, "items": True, "quests": True, "map": False}
+
+
+def test_expected_sections_sheet_off():
+    """sheet=0 hides the character sheet section."""
+    flags = {"sheet": 0, "items": 1, "quests": 1, "map": 0}
+    result = expected_sections(flags)
+    assert result["sheet"] is False
+    assert result["items"] is True
+    assert result["quests"] is True
+    assert result["map"] is False
+
+
+def test_expected_sections_items_off():
+    """items=0 hides item cards section."""
+    flags = {"sheet": 1, "items": 0, "quests": 1, "map": 0}
+    result = expected_sections(flags)
+    assert result["sheet"] is True
+    assert result["items"] is False
+    assert result["quests"] is True
+    assert result["map"] is False
+
+
+def test_expected_sections_quests_off():
+    """quests=0 hides ready quests section."""
+    flags = {"sheet": 1, "items": 1, "quests": 0, "map": 0}
+    result = expected_sections(flags)
+    assert result["sheet"] is True
+    assert result["items"] is True
+    assert result["quests"] is False
+    assert result["map"] is False
+
+
+def test_expected_sections_map_on():
+    """map=1 shows map section."""
+    flags = {"sheet": 1, "items": 1, "quests": 1, "map": 1}
+    result = expected_sections(flags)
+    assert result["sheet"] is True
+    assert result["items"] is True
+    assert result["quests"] is True
+    assert result["map"] is True
+
+
+def test_expected_sections_all_off():
+    """All flags off hides all sections."""
+    flags = {"sheet": 0, "items": 0, "quests": 0, "map": 0}
+    assert expected_sections(flags) == {
+        "sheet": False,
+        "items": False,
+        "quests": False,
+        "map": False,
+    }
+
+
+def test_expected_sections_defaults_when_missing():
+    """Missing flags fall back to defaults (sheet/items/quests on, map off)."""
+    flags = {}
+    assert expected_sections(flags) == {"sheet": True, "items": True, "quests": True, "map": False}
+
+    flags = {"sheet": 1}
+    assert expected_sections(flags) == {"sheet": True, "items": True, "quests": True, "map": False}
