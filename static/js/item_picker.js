@@ -77,10 +77,10 @@
         const itemId = parseInt(btn.dataset.itemId, 10);
         if (selectedIds.has(itemId)) {
           btn.classList.add("selected");
-          btn.setAttribute("aria-selected", "true");
+          btn.setAttribute("aria-checked", "true");
         } else {
           btn.classList.remove("selected");
-          btn.setAttribute("aria-selected", "false");
+          btn.setAttribute("aria-checked", "false");
         }
       });
     }

@@ -204,3 +204,30 @@ def test_wmShortcuts_getClubSlug_and_buildUrl(quest_create_page):
     assert url == f"/c/{club.slug}/shops/", (
         f"buildUrl('/shops/') should return /c/{club.slug}/shops/, got {url}"
     )
+
+
+def test_no_slug_page_does_not_navigate_on_shortcut(club_admin, live_server):
+    """On a page without /c/<slug>/ (e.g. site home), pressing "s" must not navigate."""
+    client = Client()
+    client.force_login(club_admin)
+    session_id = client.cookies["sessionid"].value
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1280, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        page.goto(f"{live_server.url}/")
+        page.wait_for_load_state("networkidle")
+        try:
+            before_url = page.url
+            page.click("body")
+            page.wait_for_timeout(50)
+
+            page.keyboard.press("s")
+            page.wait_for_timeout(500)
+
+            expect(page).to_have_url(before_url)
+        finally:
+            context.close()
+            browser.close()
