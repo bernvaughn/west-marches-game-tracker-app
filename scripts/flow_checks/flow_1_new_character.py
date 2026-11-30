@@ -1295,11 +1295,13 @@ def check_sheet_note(w: Walker) -> None:
             # Cancel to close without clearing the note.
             page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").first.click()
             wait_until(
-                lambda: (
-                    page.locator("#app-modal.show").count() == 0
-                    and page.locator(".modal-backdrop").count() == 0
-                ),
+                lambda: page.locator("#app-modal.show").count() == 0,
                 5,
+            )
+            # Bootstrap backdrop fade can take longer; wait for it to fully disappear.
+            wait_until(
+                lambda: page.locator(".modal-backdrop").count() == 0,
+                10,
             )
         else:
             w.ck("sheet: note modal reopens", "opens", "failed", False)
