@@ -229,6 +229,11 @@
         ensureSelectedBlock();
         selectedBlock.appendChild(buildChip(pk, name, symbol, value, true));
       } else {
+        // Replace any existing selected block so a Change-then-pick cycle leaves
+        // exactly one chip (the new choice), never a stale old chip.
+        if (selectedBlock) {
+          selectedBlock.remove();
+        }
         searchWrapper.hidden = true;
         selectedBlock = buildSelectedBlock([{ pk, name, symbol, value }], false);
         root.insertBefore(selectedBlock, searchWrapper);
