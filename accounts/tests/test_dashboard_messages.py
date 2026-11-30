@@ -251,6 +251,23 @@ def test_my_messages_provider_attributes():
 
 
 @pytest.mark.story("S9")
+def test_message_detail_for_site_admin_no_membership(club, site_admin, player, character, login):
+    """Site admin (superuser) without club membership can view message detail."""
+    from accounts.models import Membership, Message
+
+    mem = Membership.objects.get(user=player, club=club)
+    msg = Message.objects.create(club=club, sender=mem, character=character, body="Admin test")
+    c = login(site_admin)
+    resp = c.get(_url_message_detail(club, msg.pk))
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert f"Message #{msg.pk}" in content
+    assert "Admin test" in content
+    # Should show admin back link
+    assert "Back to inbox" in content
+
+
+@pytest.mark.story("S9")
 def test_message_detail_404_for_nonexistent(club, player, login):
     """Message detail returns 404 for non-existent message."""
     c = login(player)
