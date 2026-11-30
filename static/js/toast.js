@@ -52,8 +52,10 @@
     });
   }
 
-  // HTMX-triggered toasts
-  document.body.addEventListener("htmx:afterSwap", (e) => {
+  // HTMX-triggered toasts. `htmx:afterRequest` fires for every response,
+  // including 204 (no-swap) responses, so a toast sent in the HX-Trigger
+  // header of a 204 is still shown. `htmx:afterSwap` alone would miss 204s.
+  document.body.addEventListener("htmx:afterRequest", (e) => {
     const trigger = e.detail.xhr?.getResponseHeader("HX-Trigger");
     if (!trigger) return;
     try {
@@ -66,7 +68,8 @@
     }
   });
 
-  // Django messages rendered as toasts
+  // Django messages rendered as toasts (they only exist in the DOM after a
+  // swap or a full page load).
   document.addEventListener("DOMContentLoaded", showToastsFromMessages);
   document.body.addEventListener("htmx:afterSwap", showToastsFromMessages);
 

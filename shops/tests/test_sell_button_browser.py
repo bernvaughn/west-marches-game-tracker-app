@@ -170,3 +170,63 @@ def test_sell_flow_confirms_and_refreshes_inventory(live_server):
 
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_sell_shows_success_toast_and_no_stale_alert(live_server):
+    """Selling an item shows a success toast right away, and no stale alert after reload."""
+    club, user, shop, character, item = _make_shop_with_loot()
+    session_id = _session_id(user)
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            context = browser.new_context(viewport={"width": 1280, "height": 800})
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
+            page.wait_for_load_state("networkidle")
+
+            # Click the Sell button for Rope in the inventory table.
+            sell_button = page.locator(
+                'table.wm-inventory-sell tr:has-text("Rope") td.actions a[aria-label="Sell Rope"]'
+            ).first
+            assert sell_button.count() == 1, "Sell button for Rope not found in inventory table"
+            sell_button.click()
+
+            page.wait_for_selector(
+                "#app-modal .modal-dialog .modal-content", state="visible", timeout=3000
+            )
+
+            # The sell form has confirmed=1, so clicking "Sell as" sells immediately.
+            sell_submit = page.locator('#app-modal button[type="submit"]:has-text("Sell as")').first
+            assert sell_submit.count() == 1, "Sell submit button not found"
+            sell_submit.click()
+
+            page.wait_for_function(
+                "() => !document.getElementById('app-modal').classList.contains('show')",
+                timeout=3000,
+            )
+
+            # A success toast appears right after the sell.
+            page.wait_for_function(
+                "() => document.querySelectorAll('.wm-toast-success').length > 0",
+                timeout=3000,
+            )
+            toast = page.locator(".wm-toast-success .wm-toast-message").first
+            assert "Sold" in toast.inner_text(), "Success toast should confirm the sale"
+
+            # Reload: no stale alert should show the old sale message.
+            page.reload()
+            page.wait_for_load_state("networkidle")
+            assert page.locator(".wm-alert").count() == 0, (
+                "No stale alert should appear after reload"
+            )
+
+        finally:
+            browser.close()
