@@ -67,22 +67,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Handle keyboard events
   document.addEventListener("keydown", function (e) {
-    // Input guard: never fire shortcuts while focus is in any input field,
-    // including type=search boxes inside modals, or when the event is
-    // modified/altered in a way that means it isn't a plain keystroke.
-    const target = e.target;
-    const active = document.activeElement;
-    if (
-      e.altKey ||
-      e.isComposing ||
-      e.defaultPrevented ||
-      isInputElement(target) ||
-      isInputElement(active)
-    ) {
-      return;
-    }
-
-    // Build key identifier
+    // Build key identifier first so we know if this is a meta shortcut.
     let key = e.code;
     if (e.metaKey || e.ctrlKey) {
       key = (e.metaKey ? "Meta+" : "Ctrl+") + key;
@@ -97,6 +82,24 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     if (!shortcut) return;
+
+    // Input guard: never fire plain-key shortcuts while focus is in any input
+    // field, including type=search boxes inside modals, or when the event is
+    // modified/altered in a way that means it isn't a plain keystroke.
+    // Meta shortcuts (Ctrl/Cmd+G etc.) are allowed through — they work in
+    // inputs and their `input` field is undefined.
+    const target = e.target;
+    const active = document.activeElement;
+    if (
+      !(e.metaKey || e.ctrlKey) &&
+      (e.altKey ||
+        e.isComposing ||
+        e.defaultPrevented ||
+        isInputElement(target) ||
+        isInputElement(active))
+    ) {
+      return;
+    }
 
     // A shortcut that requires a modifier (Cmd/Ctrl) must not fire on the bare key.
     // Without this, pressing plain "g" in an input field triggers the command
@@ -116,8 +119,14 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-    // Prevent default for navigation shortcuts
+    // Prevent default for navigation shortcuts.
+    // If there is no club slug (non-club page), do nothing — navigating to a
+    // bare path like /shops/ would 404.
     if (shortcut.action === "nav") {
+      const clubSlug = getClubSlug();
+      if (!clubSlug) {
+        return;
+      }
       e.preventDefault();
       window.location.href = buildUrl(shortcut.url);
       return;
