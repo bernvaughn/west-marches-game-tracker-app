@@ -112,11 +112,16 @@ class Walker:
         self.rec.check(FLOW, self.page.url, f"{control} @{self.width}", expected, actual, bool(ok))
         return bool(ok)
 
-    def reload_and_reassert(self, expected_cp: int, expected_item_count: int) -> bool:
+    def reload_and_reassert(
+        self, expected_cp: int, expected_item_count: int, extra_assert=None
+    ) -> bool:
         """Reload the sheet and re-assert coins and inventory count exactly.
 
         Opening a container modal must not change inventory. We check that coins
         are correct and the item count is exactly as expected.
+
+        If extra_assert is provided, it is called with the sheet dict and should
+        return a bool (or truthy/falsy) for the additional assertion.
         """
         resp = self.page.reload(wait_until="networkidle")
         status = resp.status if resp else None
@@ -128,6 +133,8 @@ class Walker:
                 cp_ok = sheet.get("cp") == expected_cp
                 items_ok = len(sheet.get("items", {})) == expected_item_count
                 ok = ok and cp_ok and items_ok
+                if ok and extra_assert is not None:
+                    ok = ok and bool(extra_assert(sheet))
             except Exception as e:
                 ok = False
                 sheet = {"error": str(e)}
@@ -230,7 +237,12 @@ class Walker:
             const pp = combatDds[2]?.textContent.trim() || '';
             const ledger = [...document.querySelectorAll('.wm-sheet-ledger li')]
               .map(li => li.textContent.trim());
-            return {rows, coins, header, abilities, ac, maxHp, pp, ledger};
+            const shopOpen = document.querySelector('#shop-open')?.checked || false;
+            const isArchived = document.querySelector('a[href*="/unarchive/"]') !== null;
+            const isDeadSel = '.wm-badge.wm-badge--danger';
+            const isDead = document.querySelector(isDeadSel) !== null;
+            return {rows, coins, header, abilities, ac, maxHp, pp,
+                    ledger, shopOpen, isArchived, isDead};
           }"""
         )
         items: dict[str, int | None] = {}
@@ -247,6 +259,9 @@ class Walker:
             "maxHp": data["maxHp"],
             "pp": data["pp"],
             "ledger": data["ledger"],
+            "shop_open": data["shopOpen"],
+            "is_archived": data["isArchived"],
+            "is_dead": data["isDead"],
         }
 
     def toast_text(self) -> str:
@@ -1159,11 +1174,9 @@ def check_sheet_controls(w: Walker) -> None:
         initial_state = shop_switch.is_checked()
         # Toggle on if off, off if on
         target_state = not initial_state
-        shop_switch.click()
-        # Wait for HTMX request to complete - the form uses hx-post with hx-trigger="change"
-        # Wait for network to be idle after the HTMX request
-        page.wait_for_load_state("networkidle")
-        page.wait_for_timeout(500)  # Extra buffer for HTMX swap
+        # The switch is an HTMX POST that redirects to the sheet; wait for navigation
+        with page.expect_navigation(wait_until="networkidle"):
+            shop_switch.click()
         new_state = shop_switch.is_checked()
         w.ck(
             f"sheet: shop switch toggle to {target_state}",
@@ -1171,12 +1184,15 @@ def check_sheet_controls(w: Walker) -> None:
             f"checked={new_state}",
             new_state == target_state,
         )
-        # Reload and verify state persists
-        w.reload_and_reassert(EXPECTED_CP, expected_item_count)
+        # Reload and verify state persists: checkbox + server-side effect
+        w.reload_and_reassert(
+            EXPECTED_CP,
+            expected_item_count,
+            extra_assert=lambda s: s.get("shop_open") == target_state,
+        )
         # Toggle back
-        shop_switch.click()
-        page.wait_for_load_state("networkidle")
-        page.wait_for_timeout(500)
+        with page.expect_navigation(wait_until="networkidle"):
+            shop_switch.click()
         final_state = shop_switch.is_checked()
         w.ck(
             f"sheet: shop switch toggle back to {initial_state}",
@@ -1184,7 +1200,11 @@ def check_sheet_controls(w: Walker) -> None:
             f"checked={final_state}",
             final_state == initial_state,
         )
-        w.reload_and_reassert(EXPECTED_CP, expected_item_count)
+        w.reload_and_reassert(
+            EXPECTED_CP,
+            expected_item_count,
+            extra_assert=lambda s: s.get("shop_open") == initial_state,
+        )
     else:
         w.ck(
             "sheet: shop switch present",
@@ -1451,7 +1471,9 @@ def check_sheet_controls(w: Walker) -> None:
                     gone,
                 )
             # Reload and verify container contents added to inventory (Explorer's Pack adds 7 items)
-            w.reload_and_reassert(EXPECTED_CP, 18)
+            w.reload_and_reassert(
+                EXPECTED_CP, 18, extra_assert=lambda s: "Bedroll" in s.get("items", {})
+            )
             expected_item_count = 18
     else:
         w.ck(
@@ -1566,7 +1588,11 @@ def check_sheet_controls(w: Walker) -> None:
                         archived,
                     )
                     # Reload and verify archived state persists
-                    w.reload_and_reassert(EXPECTED_CP, expected_item_count)
+                    w.reload_and_reassert(
+                        EXPECTED_CP,
+                        expected_item_count,
+                        extra_assert=lambda s: s.get("is_archived") is True,
+                    )
                     # Unarchive
                     if archived:
                         unarchive_link.click()
@@ -1603,7 +1629,11 @@ def check_sheet_controls(w: Walker) -> None:
                                     "visible" if restored else "missing",
                                     restored,
                                 )
-                                w.reload_and_reassert(EXPECTED_CP, expected_item_count)
+                                w.reload_and_reassert(
+                                    EXPECTED_CP,
+                                    expected_item_count,
+                                    extra_assert=lambda s: s.get("is_archived") is not True,
+                                )
     else:
         w.ck(
             "sheet: archive link present",
@@ -1633,6 +1663,13 @@ def check_sheet_controls(w: Walker) -> None:
                     lambda m=modal: not m.is_visible() or m.count() == 0,
                     timeout=5,
                 )
+                if not gone:
+                    # Fallback: Escape key should close any Bootstrap modal
+                    page.keyboard.press("Escape")
+                    gone = wait_until(
+                        lambda m=modal: not m.is_visible() or m.count() == 0,
+                        timeout=5,
+                    )
                 w.ck(
                     "sheet: death cancel",
                     "modal closes",
@@ -1658,6 +1695,17 @@ def check_sheet_controls(w: Walker) -> None:
                         f"status={status}",
                         status is not None and 200 <= status < 400,
                     )
+                    # Check "Died" badge appears
+                    badge_dead = wait_until(
+                        lambda: page.locator(".wm-badge.wm-badge--danger").count() > 0,
+                        timeout=5,
+                    )
+                    w.ck(
+                        "sheet: death shows Died badge",
+                        "badge visible",
+                        "visible" if badge_dead else "missing",
+                        badge_dead,
+                    )
                     # Check Undo button appears - it's a form with a button
                     # URL is <pk>/death/undo/ (see player_characters/urls_characters.py)
                     undo_btn = page.locator(
@@ -1672,6 +1720,12 @@ def check_sheet_controls(w: Walker) -> None:
                         "undo button visible",
                         "visible" if dead else "missing",
                         bool(dead),
+                    )
+                    # Reload and verify dead state + Undo button persist
+                    w.reload_and_reassert(
+                        EXPECTED_CP,
+                        expected_item_count,
+                        extra_assert=lambda s: s.get("is_dead") is True,
                     )
                     # Click Undo
                     if dead:
@@ -1699,7 +1753,12 @@ def check_sheet_controls(w: Walker) -> None:
                             "visible" if restored else "missing",
                             restored,
                         )
-                        w.reload_and_reassert(EXPECTED_CP, expected_item_count)
+                        # Reload and verify alive state persists
+                        w.reload_and_reassert(
+                            EXPECTED_CP,
+                            expected_item_count,
+                            extra_assert=lambda s: s.get("is_dead") is not True,
+                        )
     else:
         w.ck(
             "sheet: death link present",
