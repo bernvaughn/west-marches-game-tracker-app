@@ -16,21 +16,47 @@ from ..resolve import ResolveError, Target, resolve
 from ..suggest import suggest_matches as get_suggestions
 
 
-@club_admin_required
-def merge_form(request, club_slug):
-    """GET: render the merge form with selected groups summarized.
+def _form_context(club, entries, form, form_action, *, modal_title):
+    """Build shared merge-form template context."""
+    groups = _summarize_groups(entries)
+    holders = _build_holders(entries)
+    return {
+        "club": club,
+        "groups": groups,
+        "holders": holders,
+        "form": form,
+        "form_action": form_action,
+        "modal_title": modal_title,
+    }
 
-    POST: validate the form, build preview data, render merge_preview.html.
-    """
-    club = request.club
-    # Get selected name_keys from POST or GET
+
+def _preview_context(club, entries, form, preview_data, form_action):
+    """Build preview template context."""
+    groups = _summarize_groups(entries)
+    return {
+        "club": club,
+        "groups": groups,
+        "holders": preview_data["holders"],
+        "mode": form.cleaned_data["mode"],
+        "target_name": preview_data["target_name"],
+        "target_is_stacked": preview_data["target_is_stacked"],
+        "target_unit_name": preview_data["target_unit_name"],
+        "quantity_factor": preview_data["quantity_factor"],
+        "confirm_url": reverse("player_items:merge_confirm", args=[club.slug]),
+        "form_action": form_action,
+        "modal_title": "Preview merge",
+    }
+
+
+def _get_entries_and_name_keys(request, club):
+    """Extract name_keys and fetch entries for merge views."""
     if request.method == "POST":
         name_keys = request.POST.getlist("name_keys")
     else:
         name_keys = request.GET.getlist("name_keys")
 
     if len(name_keys) < 2:
-        return redirect("player_items:review", club_slug=club.slug)
+        return None, None, True  # redirect flag
 
     entries = list(
         PlayerItem.objects.for_club(club)
@@ -39,15 +65,31 @@ def merge_form(request, club_slug):
         .order_by("name_key", "character__name", "created")
     )
     if not entries:
-        return redirect("player_items:review", club_slug=club.slug)
+        return None, None, True  # redirect flag
 
-    holders = _build_holders(entries)
-    groups = _summarize_groups(entries)
+    return entries, name_keys, False
 
-    # Build form action URL with all name_keys
-    form_action = reverse("player_items:merge_form", args=[club.slug])
+
+def _build_form_action(club_slug, name_keys):
+    """Build form action URL with name_keys as query params."""
+    form_action = reverse("player_items:merge_form", args=[club_slug])
     if name_keys:
         form_action += "?" + "&".join(f"name_keys={nk}" for nk in name_keys)
+    return form_action
+
+
+@club_admin_required
+def merge_form(request, club_slug):
+    """GET: render the merge form with selected groups summarized.
+
+    POST: validate the form, build preview data, render merge_preview.html.
+    """
+    club = request.club
+    entries, name_keys, should_redirect = _get_entries_and_name_keys(request, club)
+    if should_redirect:
+        return redirect("player_items:review", club_slug=club.slug)
+
+    form_action = _build_form_action(club_slug, name_keys)
 
     if request.method == "POST":
         form = MergeForm(request.POST, club=club)
@@ -65,19 +107,7 @@ def merge_form(request, club_slug):
                     form.cleaned_data.get("item").pk if form.cleaned_data.get("item") else None
                 ),
             }
-            ctx = {
-                "club": club,
-                "groups": groups,
-                "holders": preview_data["holders"],
-                "mode": form.cleaned_data["mode"],
-                "target_name": preview_data["target_name"],
-                "target_is_stacked": preview_data["target_is_stacked"],
-                "target_unit_name": preview_data["target_unit_name"],
-                "quantity_factor": preview_data["quantity_factor"],
-                "confirm_url": reverse("player_items:merge_confirm", args=[club.slug]),
-                "form_action": form_action,
-                "modal_title": "Preview merge",
-            }
+            ctx = _preview_context(club, entries, form, preview_data, form_action)
             return render_modal_or_page(
                 request,
                 "player_items/merge_preview.html",
@@ -88,14 +118,7 @@ def merge_form(request, club_slug):
         initial = {"name_keys": name_keys}
         form = MergeForm(initial=initial, club=club)
 
-    ctx = {
-        "club": club,
-        "groups": groups,
-        "holders": holders,
-        "form": form,
-        "form_action": form_action,
-        "modal_title": "Merge player-written items",
-    }
+    ctx = _form_context(club, entries, form, form_action, modal_title="Merge player-written items")
     return render_modal_or_page(
         request,
         "player_items/merge.html",
@@ -143,19 +166,10 @@ def merge_confirm(request, club_slug):
         # Re-render form with error - reconstruct form
         form = MergeForm(form_data, club=club)
         form.add_error(None, exc)
-        holders = _build_holders(entries)
-        groups = _summarize_groups(entries)
-        form_action = reverse("player_items:merge_form", args=[club.slug])
-        if name_keys:
-            form_action += "?" + "&".join(f"name_keys={nk}" for nk in name_keys)
-        ctx = {
-            "club": club,
-            "groups": groups,
-            "holders": holders,
-            "form": form,
-            "form_action": form_action,
-            "modal_title": "Merge player-written items",
-        }
+        form_action = _build_form_action(club_slug, name_keys)
+        ctx = _form_context(
+            club, entries, form, form_action, modal_title="Merge player-written items"
+        )
         return render_modal_or_page(
             request,
             "player_items/merge.html",
