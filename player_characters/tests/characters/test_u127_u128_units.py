@@ -138,7 +138,9 @@ def test_inventory_phone_markup(login, club, player, character, item, rope):
 
 def test_print_card_stacked_one_card_held_pill_no_circles(login, club, player, character, rope):
     record(character, "award", [Line(item=rope, quantity=50)])
-    body = strip_tokens(login(player).get(print_item_url(club, character, rope, layout="grid")).content.decode())
+    body = strip_tokens(
+        login(player).get(print_item_url(club, character, rope, layout="grid")).content.decode()
+    )
     assert body.count('<article class="wm-item-card wm-pass"') == 1
     assert "50 ft Rope" in body
     assert "Held" in body

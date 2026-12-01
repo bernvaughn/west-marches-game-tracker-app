@@ -56,7 +56,11 @@ def test_cross_club_isolation(
     )
     Character.objects.create(club=club, owner=mate, name="Mates Hero")
     b = body(login, player)
-    assert "Club B" not in visible_text(b) and "BGM" not in visible_text(b) and "Zed" not in visible_text(b)
+    assert (
+        "Club B" not in visible_text(b)
+        and "BGM" not in visible_text(b)
+        and "Zed" not in visible_text(b)
+    )
     assert "Mates Hero" not in b
 
 

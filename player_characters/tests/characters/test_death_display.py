@@ -62,7 +62,9 @@ def test_sheet_shows_died_badge_and_note(club, login, player, character):
 
 @pytest.mark.story("U143")
 def test_sheet_shows_no_badge_for_living(club, login, player, character):
-    html = strip_tokens(login(player).get(u("characters:detail", club, character.pk)).content.decode())
+    html = strip_tokens(
+        login(player).get(u("characters:detail", club, character.pk)).content.decode()
+    )
     assert "Died" not in html
 
 
@@ -101,11 +103,15 @@ def test_archived_absent_from_lists_but_reachable_by_url(club, login, player, cl
     archived = Character.objects.create(club=club, owner=owner, name="Vale")
     archive(archived, by=owner)
     # Archived characters should not appear in the directory table
-    directory_html = strip_tokens(login(player).get(u("characters:directory", club)).content.decode())
+    directory_html = strip_tokens(
+        login(player).get(u("characters:directory", club)).content.decode()
+    )
     # Check the table body only (where character rows appear)
     tbody = _tbody(directory_html)
     assert "Vale" not in tbody
-    assert "Vale" not in strip_tokens(login(club_admin).get(u("characters:index", club)).content.decode())
+    assert "Vale" not in strip_tokens(
+        login(club_admin).get(u("characters:index", club)).content.decode()
+    )
     # But they should still be reachable by direct URL
     r = login(player).get(u("characters:detail", club, archived.pk))
     assert r.status_code == 200

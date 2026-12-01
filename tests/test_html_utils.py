@@ -10,7 +10,6 @@ pytestmark = pytest.mark.django_db
 
 def _make_page_with_token():
     """Build a response-like object whose content holds a CSRF token containing 'DT'."""
-    import types
 
     # Patch the CSRF mask so the generated token contains 'DT'
     orig = csrf._mask_cipher_secret
@@ -52,7 +51,10 @@ def test_visible_text_keeps_real_text():
 
 def test_visible_text_strips_script_and_style():
     """visible_text removes script and style bodies."""
-    html = "<html><body><script>var x = 'DT_SECRET';</script><style>body { color: red; }</style>Hello World</body></html>"
+    html = (
+        "<html><body><script>var x = 'DT_SECRET';</script>"
+        "<style>body { color: red; }</style>Hello World</body></html>"
+    )
     text = visible_text(html)
     assert "DT_SECRET" not in text
     assert "color: red" not in text

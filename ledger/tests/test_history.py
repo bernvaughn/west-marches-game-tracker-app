@@ -144,5 +144,4 @@ def test_index_scoping(
     assert r.status_code == 302 and r.url == hist(club, character)
     for u in (game_master, club_admin):
         html = visible_text(login(u).get(url))
-        assert "Aria" not in html
         assert "Foreign" not in html

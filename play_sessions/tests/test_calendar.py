@@ -13,11 +13,11 @@ from django.utils import timezone
 
 from accounts.models import Club, Membership, User
 from play_sessions import core
-from tests.html_utils import strip_tokens
 from play_sessions.calendar import month_grid, next_session, parse_month
 from play_sessions.feed import build_ics, get_or_create_token
 from play_sessions.models import PlayerRSVP, PlaySession
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("P3")]
 

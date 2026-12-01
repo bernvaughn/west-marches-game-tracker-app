@@ -7,7 +7,6 @@ flaky. These helpers strip the token sources so assertions look only at real
 content.
 """
 
-import re
 from bs4 import BeautifulSoup
 
 # Direct attribute names whose values hold CSRF tokens (random per-request text).

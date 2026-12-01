@@ -7,7 +7,7 @@ from map.models import Location, Tile
 from map.render import build_cells
 from map.services import add_found_marks, add_to_credit, record_visits
 from player_characters.models import Character
-from tests.html_utils import strip_tokens, visible_text
+from tests.html_utils import strip_tokens
 
 
 def url(name, club, *args):
@@ -61,9 +61,11 @@ def test_player_picks_one_character(login, club, hex_map, two_visits, player, se
 def test_player_foreign_character_ignored(
     login, club, hex_map, two_visits, player, other_character, second_character
 ):
-    body = strip_tokens(get(
-        login(player), "detail", club, hex_map.pk, query=f"?characters={other_character.pk}"
-    ).content.decode())
+    body = strip_tokens(
+        get(
+            login(player), "detail", club, hex_map.pk, query=f"?characters={other_character.pk}"
+        ).content.decode()
+    )
     assert url("tile", club, hex_map.pk, 1, 0) in body  # falls back to the selected character
     assert url("tile", club, hex_map.pk, 0, 2) not in body
     assert "Cael" not in body
@@ -165,13 +167,15 @@ def test_foreign_character_ignored_in_gm_view(
     body = strip_tokens(resp.content.decode())
     assert url("tile", club, hex_map.pk, 1, 0) not in body
     assert "Zorg" not in body
-    printed = strip_tokens(get(
-        login(game_master),
-        "print",
-        club,
-        hex_map.pk,
-        query=f"?view=players&characters={foreign_character.pk}",
-    ).content.decode())
+    printed = strip_tokens(
+        get(
+            login(game_master),
+            "print",
+            club,
+            hex_map.pk,
+            query=f"?view=players&characters={foreign_character.pk}",
+        ).content.decode()
+    )
     assert "Zorg" not in printed and "Old Watchtower" not in printed
 
 
@@ -263,9 +267,11 @@ def test_cross_club_picker_isolation(
     login, club, hex_map, two_visits, player, foreign_character, other_club_member
 ):
     _select(other_club_member, foreign_character)
-    body = strip_tokens(get(
-        login(player), "detail", club, hex_map.pk, query=f"?characters={foreign_character.pk}"
-    ).content.decode())
+    body = strip_tokens(
+        get(
+            login(player), "detail", club, hex_map.pk, query=f"?characters={foreign_character.pk}"
+        ).content.decode()
+    )
     assert "Zorg" not in body
     assert url("tile", club, hex_map.pk, 1, 0) in body
     for name, args in (("detail", ()), ("print", ()), ("tile", (1, 0))):

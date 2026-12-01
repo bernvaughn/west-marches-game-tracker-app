@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from shops.models import Rotation, Shop
 from shops.views.browse import street_lots
-from tests.html_utils import strip_tokens
+from tests.html_utils import visible_text
 
 
 def normalize_html(html):
@@ -69,7 +69,8 @@ def test_filler_hidden_and_links(login, player, club, other_club):
     open_shop(club, "Two", street_position=5)
     Shop.objects.create(club=club, name="Shut")
     open_shop(other_club, "Elsewhere")
-    body = strip_tokens(page(login, player, club))
+    body = page(login, player, club)
+    assert "Shut" not in visible_text(body) and "Elsewhere" not in visible_text(body)
     ul = body[body.index('<ul class="wm-street"') :]
     ul = ul[: ul.index("</ul>")]
     items = re.findall(r"<li.*?</li>", ul, re.S)
@@ -79,7 +80,6 @@ def test_filler_hidden_and_links(login, player, club, other_club):
     for i in filler:
         assert 'aria-hidden="true"' in i and "<a " not in i and "wm-street-sign" not in i
     assert ul.count("<a ") == 2
-    assert "Shut" not in body and "Elsewhere" not in body
 
 
 def test_deterministic(login, player, club):
