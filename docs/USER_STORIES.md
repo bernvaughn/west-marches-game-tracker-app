@@ -457,7 +457,7 @@ From using the build after round 7 (U63–U66) and new ideas from the owner.
 - A player asks for a number of points for one or several of their characters, with a note, like map credit requests (M12).
 - A game master or club admin approves or declines. Approving awards the points (D1). Pending requests count in the approvals indicator (U24).
 
-**U70 One agenda for rotations.** As a club admin, I want one agenda to plan which quests, shops and downtime actions are available on which dates, so I can see and change a season at a glance. *(shops, quests, downtime)*
+**U70 One agenda for rotations.** As a club admin, I want one agenda to plan which quests, shops and downtime actions are available on which dates, so I can see and change a season at a glance. *(shops, quests, downtime)* *(Changed by U171, round 31: sessions now appear on the agenda as one-day markers.)*
 - A club admin page shows a calendar-style agenda of what is available when: shop rotations (S2), quest start and end dates (Q2), and downtime action availability.
 - Downtime actions have availability dates like quests: a start date and an optional end date. Only actions available today can be spent on (D2).
 - From the agenda, an admin can add or change a rotation, a quest's dates, or a downtime action's dates, in a modal, without leaving the agenda.
@@ -1052,12 +1052,12 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 **P2 Repeat sessions.** As a game master or club admin, I want to make a session repeat weekly or every two weeks, so I do not add every Friday by hand. *(sessions)* *(Removed by P12, round 25.)*
 - Repeating makes a set of ordinary sessions. Changing or cancelling one does not change the others, and I can cancel the rest of a set in one step.
 
-**P3 The session calendar.** As a player, game master, or club admin, I want a calendar page showing the club's sessions by month, with an upcoming list on phones, so I can see when we play next. *(sessions)* *(Changed by P23, round 28: the calendar no longer shows a game master.)*
+**P3 The session calendar.** As a player, game master, or club admin, I want a calendar page showing the club's sessions by month, with an upcoming list on phones, so I can see when we play next. *(sessions)* *(Changed by P23, round 28: the calendar no longer shows a game master.)* *(Changed by U171, round 31: the agenda now shows sessions.)*
 - Each day shows its sessions: title, time, and how many characters said yes.
 - The club home page shows the next session (P4).
 - The page offers a link that adds the club's sessions to a phone or desktop calendar app, read-only, that works without signing in to this site. Anyone holding the link can read the schedule, so an admin can reset it.
   - The feed asks calendar apps to refresh about once a day (`REFRESH-INTERVAL` and `X-PUBLISHED-TTL`, one day). Apple and Outlook follow this hint. Google Calendar ignores it and refreshes on its own schedule.
-- This calendar is separate from the availability agenda (U70), which plans shops, quests, and downtime actions. The agenda may later show sessions too.
+- This calendar is separate from the availability agenda (U70), which plans shops, quests, and downtime actions. The agenda now shows sessions (U171).
 
 **P4 Say I'm coming.** As a player, I want to say yes, maybe, or no to a session with one of my characters, so my game master knows who to plan for. *(sessions, player_characters)* *(Replaced by P13, round 25: answers are per player.)*
 - I answer for a character, because attendance is per character. If I do not pick one, the selected character is used (U25).
@@ -1065,7 +1065,7 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 - Sessions have no seat cap. Every "yes" counts.
 - I see my own answers on my dashboard and my sheet.
 
-**P5 Who is coming.** As a game master, I want to see each session's answers, with the players who have not answered, so I know the table before we start. *(sessions)* *(Changed by P14, round 25: the list shows players.)*
+**P5 Who is coming.** As a game master, I want to see each session's answers, with the players who have not answered, so I know the table before we start. *(sessions)* *(Changed by P14, round 25: the list shows players.)* *(Changed by P25, round 31: replaced by a single Answers card with player groups and one Answer for someone form.)*
 - The list shows each character's name, level and class, with the player's name.
 - A GM or club admin can answer for someone, so a player who tells me at the table counts.
 
@@ -1074,6 +1074,7 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 - A character is either "played" or not. Only characters that played count in P7 and P8.
 - Attendance can be corrected afterwards. Each correction is recorded with who changed it and when.
 - A dead or archived character (U138-U147) is never offered for new attendance.
+- An ended session keeps characters who already have an attendance row.
 
 **P7 Attendance history.** As a player, I want my character's sheet to list the sessions it played, with dates, so I can see its adventures. *(sessions, player_characters)*
 - The list shows date and title. It links to nothing private.
@@ -1207,7 +1208,7 @@ Rules for every story in this round:
 
 These stories need play sessions (P1-P4, round 19).
 
-**E5 Session reminder.** As a player, I want an email a few days before a play session, with the date, time, and place, so I do not forget. *(play_sessions, core)* *(Changed by E12, round 25.)* *(Changed by P23, round 28: the reminder no longer names the game master.)* *(Changed by P24, round 28: the changed email ends with a note that a subscribed calendar feed (P3) updates by itself after some delay.)*
+**E5 Session reminder.** As a player, I want an email a few days before a play session, with the date, time, and place, so I do not forget. *(play_sessions, core)* *(Changed by E12, round 25.)* *(Changed by P23, round 28: the reminder no longer names the game master.)* *(Changed in round 28: the changed email ends with a note that a subscribed calendar feed (P3) updates by itself after some delay.)*
 - A club admin chooses when reminders go, from a short list: for example 7 days and 2 days before. The default is one reminder, 3 days before.
 - The email says the session's title, date, and time in the club's time zone (P11), and the location. It goes to every member who has a character that has not said "no" to the session.
 - A cancelled session sends a short "cancelled" email to people who were sent a reminder or said "yes". A changed date or time sends one "changed" email. The changed email ends with a short note that a subscribed calendar feed (P3) updates by itself after some delay, with no link.
@@ -1475,7 +1476,7 @@ Rules for every story in this round:
 - The character sheet no longer shows session answers. It still shows the sessions the character played (P7).
 - This replaces P4 and the per-character answers.
 
-**P14 Who is coming, by player.** As a game master, I want the "Who is coming" list to show players, not characters, so I can plan the table. *(play_sessions)*
+**P14 Who is coming, by player.** As a game master, I want the "Who is coming" list to show players, not characters, so I can plan the table. *(play_sessions)* *(Changed by P25, round 31: replaced by a single Answers card with player groups and one Answer for someone form.)*
 - The list groups players into yes, maybe, no, and not answered, and shows each player's name. Players who have a character may also show the names of their active characters as a hint. It is a hint only and never counts as a choice.
 - This replaces P5 where it listed characters.
 
@@ -1546,20 +1547,21 @@ Rules for every story in this round:
 - The sessions page list and the club home list keep the badge and link only.
 - Session detail RSVP section still works.
 
-**P21 Session wrap-up.** *(play_sessions, accounts, player_characters)*
+**P21 Session wrap-up.** *(play_sessions, accounts, player_characters)* *(Changed by P24, round 31: downtime link prefilled with characters who played; loot row shows Done badge when an award ledger entry exists for the session.)*
 - A "Wrap up" panel for game masters and club admins on the most recent non-cancelled ended session in the last 14 days.
 - "Attendance confirmed" and "Recap written" show done or not done, with links.
 - "Award loot" and "Downtime points" are links with no done state (no new model).
 - The session desk "After the session" Award Loot link carries `?session=<id>` of the latest ended session, within 14 days. Otherwise it stays as now.
 - Award Loot with `?session=<id>` ticks characters with `played=True`, fills the note with the session title, and sets the date to the session date. A bad or foreign id is ignored. Without it, the page is unchanged.
 
-**P22 Last session card, tally and milestones.** *(play_sessions, accounts)*
+**P22 Last session card, tally and milestones.** *(play_sessions, accounts)* *(Changed by round 31: attendance streak added.)*
 - Card shows the latest ended, non-cancelled session in the club.
 - Recap shown, never `gm_notes`.
 - "You played as <character>" or "You did not play".
 - Tally = sessions the selected character played.
 - Milestones: 1 "First steps", 5 "Regular", 10 "Veteran", 25 "Legend".
 - "New" mark for 7 days after the session that reached it.
+- Attendance streak: consecutive ended, non-cancelled sessions the character played. A cancelled session does not break the streak. Shows "N in a row" with a flame badge from 2 up. Shows "Your best streak." when current equals best. Computed from SessionAttendance.
 - Hidden when no session has ended.
 - No inline style. Does not print.
 
@@ -1593,6 +1595,39 @@ Rules for every story in this round:
 - The command palette shows "Press ? for all keyboard shortcuts" at the bottom.
 - ``Escape`` or the close button closes the popup; focus returns to the element that opened it.
 - Keys and popup read from one registry (`accounts/keyboard_shortcuts.py`); no URL is hard-coded.
+
+## Round 31: smoother workflow between sessions (2026-12-01)
+
+**P24 Session wrap-up: prefill downtime and show Done for loot.** As a game master, I want the session wrap-up panel to prefill the downtime points link with the characters who played and show a Done badge on the loot row when awards exist for the session, so I can finish wrap-up without checking each page. *(play_sessions, accounts, player_characters)*
+- The "Downtime points" link carries `?characters=<pks of characters who played>`. If nobody played, it is a plain link.
+- The loot row shows a "Done" badge when an award ledger entry dated the session's club-local day exists for a character who played.
+- The downtime row never shows a badge (no ledger entry to check).
+- The panel is only for game masters and club admins.
+- This changes P21.
+
+**P25 One Answers card on the GM session page.** As a game master, I want one Answers card that groups players by their answer and has a single "Answer for someone" form, so I can manage RSVPs and attendance without duplicate controls. *(play_sessions)*
+- Players are grouped into Yes, Maybe, No, and Not answered, with their active characters shown as a hint.
+- One "Answer for someone" form (member required) lets a GM set an answer for any player.
+- Take attendance and Bringing buttons remain. Played names are shown after attendance.
+- Players see no change; this is a GM/admin view only.
+- This changes P5 and P14.
+
+**U171 Session dates on the agenda calendar.** As a club admin, I want sessions to appear on the agenda calendar as one-day markers linked to the session page, so I can see session dates alongside rotations, quests, and downtime actions. *(shops, quests, downtime, play_sessions)*
+- A fourth agenda item kind "session" is added, shown as a one-day marker linked to the session page (plain link, no modal).
+- Cancelled sessions are left out.
+- Sessions are placed by club-local date.
+- A legend entry for sessions is added.
+- The phone list shows a "Session" badge.
+- This changes U70 and the P3 sentence "the agenda now shows sessions".
+
+**U172 Notice when a GM decides a downtime or map request.** As a player, I want to be told when a game master approves or declines my downtime-point or map-credit request, so I know the outcome without checking the inbox. *(downtime, map, accounts)*
+- When a GM or club admin approves or declines a downtime-point request (D4) or a map-credit request (M12, including bulk approve), the player gets a dismissible "Update" notice.
+- Wording: "Your request for 1 downtime point for Borin was approved." plus "GM note: ..." when a note is given.
+- Map request text uses the request kind label and never names a secret location.
+- One notice per decision; a repeat decision sends no new notice.
+- Inbox messages are excluded (they already show "View response").
+- No model change; uses `PlayerNotice.Kind.GENERIC`.
+- Refers to D4 and M12.
 
 ## Quests
 
