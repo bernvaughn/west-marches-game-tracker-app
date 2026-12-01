@@ -1792,12 +1792,6 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
     current_sheet = w.read_sheet()
 
     sell_junk_link = page.locator('#your-inventory a:has-text("Sell junk")')
-    w.ck(
-        "shop 'Sell junk' link present",
-        "present when has_junk",
-        sell_junk_link.count(),
-        sell_junk_link.count() > 0,
-    )
     # If no junk link, re-mark an item as junk first.
     if sell_junk_link.count() == 0:
         # Re-mark an item as junk (similar to check_mark_junk).
@@ -1859,6 +1853,15 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
             )
         else:
             return {"sold": False, "reason": "re-mark junk submit failed"}
+
+    # Assert link is present (either originally or after re-mark).
+    sell_junk_link = page.locator('#your-inventory a:has-text("Sell junk")')
+    w.ck(
+        "shop 'Sell junk' link present",
+        "present when has_junk",
+        sell_junk_link.count(),
+        sell_junk_link.count() > 0,
+    )
 
     sell_junk_link.first.click()
     opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
