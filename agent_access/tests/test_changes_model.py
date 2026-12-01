@@ -213,6 +213,45 @@ def test_idempotency_constraint_exists():
     assert "unique_change_idempotency" in constraints
 
 
+@pytest.mark.django_db(transaction=True)
+def test_idempotency_race_returns_existing(gm_connection, monkeypatch):
+    """Idempotency race: first get misses, save raises IntegrityError, re-fetch works."""
+    conn, _ = gm_connection
+    from agent_access.models import ProposedChange
+
+    # Create an existing row with the same key
+    existing = ProposedChange.objects.create(
+        club=conn.club,
+        connection=conn,
+        kind="shop_create",
+        payload={"name": "Existing"},
+        before={},
+        idempotency_key="race-key",
+        status=ProposedChange.Status.PENDING,
+    )
+
+    # Patch the first get to raise DoesNotExist (simulates losing the race)
+    orig_get = ProposedChange.objects.get
+
+    def patched_get(*args, **kwargs):
+        is_race_key = kwargs.get("idempotency_key") == "race-key"
+        not_called = not getattr(patched_get, "called", False)
+        if is_race_key and not_called:
+            patched_get.called = True
+            raise ProposedChange.DoesNotExist
+        return orig_get(*args, **kwargs)
+
+    monkeypatch.setattr(ProposedChange.objects, "get", patched_get)
+
+    # This should catch the IntegrityError and return the existing row
+    change, created = propose(conn, "shop_create", {"name": "New"}, idempotency_key="race-key")
+
+    assert created is False
+    assert change.pk == existing.pk
+    # No second row created
+    assert ProposedChange.objects.filter(idempotency_key="race-key").count() == 1
+
+
 # =============================================================================
 # Status error tests (using a fake kind)
 # =============================================================================

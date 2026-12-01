@@ -49,24 +49,27 @@ def propose(
         status=ProposedChange.Status.PENDING,
     )
 
-    with transaction.atomic():
-        # Validate and snapshot
-        cleaned = kind.validate(connection.club, raw)
-        before = kind.snapshot(connection.club, cleaned)
+    # Validate and snapshot (no DB writes yet)
+    cleaned = kind.validate(connection.club, raw)
+    before = kind.snapshot(connection.club, cleaned)
 
-        change.payload = cleaned
-        change.before = before
-        try:
+    change.payload = cleaned
+    change.before = before
+
+    # Save inside its own atomic block (savepoint) so a race IntegrityError
+    # doesn't break the outer transaction.
+    try:
+        with transaction.atomic():
             change.save()
-        except IntegrityError:
-            # Race: another request created it with the same key
-            existing = ProposedChange.objects.get(
-                connection=connection, idempotency_key=idempotency_key
-            )
-            return existing, False
+    except IntegrityError:
+        # Race: another request created it with the same key
+        existing = ProposedChange.objects.get(
+            connection=connection, idempotency_key=idempotency_key
+        )
+        return existing, False
 
-        # Audit the proposal
-        write_audit(change, connection.user, TokenAuditLog.Action.PROPOSE)
+    # Audit the proposal (outside the save atomic, still in outer context)
+    write_audit(change, connection.user, TokenAuditLog.Action.PROPOSE)
 
     return change, True
 
