@@ -27,7 +27,8 @@ def rsvp_set(request, club_slug, pk):
         next: (optional) redirect URL after success
 
     Returns:
-        - HTMX: re-renders the RSVP section fragment (swap #rsvp-section outerHTML)
+        - HTMX: re-renders the RSVP section fragment (swap #rsvp-section outerHTML),
+          regardless of the `next` parameter
         - Regular: redirects to next (if safe) or session detail
     """
     session = club_get_object_or_404(request, PlaySession, pk=pk)
@@ -64,8 +65,9 @@ def rsvp_set(request, club_slug, pk):
     ):
         next_url = None
 
-    if is_htmx(request) and not next_url:
-        # Re-render the RSVP section fragment
+    if is_htmx(request):
+        # Re-render the RSVP section fragment for any HTMX request,
+        # whatever `next` says. `next` only drives non-HTMX redirects.
         from django.http import HttpResponse
         from django.template.loader import render_to_string
 

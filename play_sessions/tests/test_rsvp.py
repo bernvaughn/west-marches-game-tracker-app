@@ -4,6 +4,7 @@ from datetime import UTC, timedelta
 from unittest.mock import patch
 
 import pytest
+from bs4 import BeautifulSoup
 from django.urls import reverse
 from django.utils import timezone
 
@@ -605,3 +606,75 @@ def test_session_detail_manager_sees_active_characters(client, rsvp_setup):
     # GM's own membership (if they have one) should also work
     # The GM membership exists in rsvp_setup but has no RSVP set
     # Just verify the section renders without error
+
+
+def _next_from_detail_form(client, club, session):
+    """GET the session detail page and return the hidden `next` value from the RSVP form."""
+    detail_url = reverse(
+        "play_sessions:session_detail",
+        kwargs={"club_slug": club.slug, "pk": session.pk},
+    )
+    response = client.get(detail_url)
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.content.decode(), "html.parser")
+    next_input = soup.find("input", {"name": "next"})
+    assert next_input is not None, "RSVP form has no hidden next field"
+    return next_input["value"]
+
+
+def test_htmx_post_with_next_returns_section_fragment(client, rsvp_setup):
+    """HTMX POST carrying the form's `next` returns only the RSVP section.
+
+    The response is 200, not a redirect and not a full page.
+    """
+    player_user = rsvp_setup["player_user"]
+    player_membership = rsvp_setup["player_membership"]
+    session = rsvp_setup["session"]
+    club = rsvp_setup["club"]
+
+    client.force_login(player_user)
+    next_url = _next_from_detail_form(client, club, session)
+
+    response = client.post(
+        reverse("play_sessions:rsvp_set", kwargs={"club_slug": club.slug, "pk": session.pk}),
+        {"answer": "yes", "next": next_url},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert 'id="rsvp-section"' in content
+    assert 'name="answer"' in content
+    # Not a redirect and not a full page
+    assert "<html" not in content
+    assert "</body>" not in content
+
+    rsvp = PlayerRSVP.objects.get(session=session, member=player_membership)
+    assert rsvp.answer == "yes"
+    assert rsvp.answered_by == player_user
+
+
+def test_non_htmx_post_with_next_redirects(client, rsvp_setup):
+    """Non-HTMX POST with `next` redirects to `next` and shows the success message."""
+    player_user = rsvp_setup["player_user"]
+    player_membership = rsvp_setup["player_membership"]
+    session = rsvp_setup["session"]
+    club = rsvp_setup["club"]
+
+    client.force_login(player_user)
+    next_url = _next_from_detail_form(client, club, session)
+
+    response = client.post(
+        reverse("play_sessions:rsvp_set", kwargs={"club_slug": club.slug, "pk": session.pk}),
+        {"answer": "yes", "next": next_url},
+        follow=True,
+    )
+
+    assert response.status_code == 200
+    assert response.redirect_chain[-1][0] == next_url
+    content = response.content.decode()
+    assert "Your RSVP has been saved." in content
+
+    rsvp = PlayerRSVP.objects.get(session=session, member=player_membership)
+    assert rsvp.answer == "yes"
+    assert rsvp.answered_by == player_user
