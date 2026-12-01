@@ -3,20 +3,22 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Case, IntegerField, When
 from django.shortcuts import redirect, render
 from django.urls import path
-from django.utils import timezone
-from django.views.decorators.http import require_POST
 
 from accounts.apps import is_gm_or_admin
-from accounts.permissions import admin_or_gm_required, club_member_required
+from accounts.permissions import club_member_required
+from accounts.request_flow import (
+    RequestFlowError,
+    create_approve_decline_views,
+    queue_queryset,
+)
 from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime import services
 from downtime.forms_requests import PointRequestForm
 from downtime.models import DowntimePointRequest
 from player_characters.selection import own_characters, selected_character
-from player_items.notices import decision_text, notify_decision
+from player_items.notices import decision_text
 
 Status = DowntimePointRequest.Status
 
@@ -27,16 +29,8 @@ def queue(request, club_slug):
     qs = club_queryset(request, DowntimePointRequest)
     if not is_editor:
         qs = qs.filter(requested_by=request.membership) if request.membership else qs.none()
-    qs = (
-        qs.select_related("requested_by__user", "decided_by__user")
-        .prefetch_related("characters")
-        .annotate(
-            open_first=Case(
-                When(status=Status.PENDING, then=0), default=1, output_field=IntegerField()
-            )
-        )
-        .order_by("open_first", "-created")
-    )
+    qs = qs.select_related("requested_by__user", "decided_by__user").prefetch_related("characters")
+    qs = queue_queryset(qs, Status.PENDING)
     return render(
         request,
         "downtime/requests/queue.html",
@@ -78,55 +72,47 @@ def request_new(request, club_slug):
     )
 
 
-def _decide(request, club_slug, pk, status):
-    req = club_get_object_or_404(request, DowntimePointRequest, pk=pk)
-    with transaction.atomic():
-        chars = list(req.characters.all())
-        if status == Status.APPROVED and not chars:
-            messages.error(request, "This request has no characters. Decline it instead.")
-            return redirect("downtime:requests", club_slug=club_slug)
-        claimed = DowntimePointRequest.objects.filter(pk=pk, status=Status.PENDING).update(
-            status=status, decided_by=request.membership, decided_at=timezone.now()
+def _get_object(request, pk):
+    return club_get_object_or_404(request, DowntimePointRequest, pk=pk)
+
+
+def _can_approve(req, chars):
+    return len(chars) > 0
+
+
+def _on_approve(req, chars, request):
+    try:
+        services.award(
+            chars,
+            req.points,
+            note=req.note or "Point request",
+            by=request.user,
+            kind="request",
+            source=f"request:{req.pk}",
+            club=request.club,
         )
-        if not claimed:
-            messages.info(request, "This request was already decided.")
-            return redirect("downtime:requests", club_slug=club_slug)
-        if status == Status.APPROVED:
-            try:
-                services.award(
-                    chars,
-                    req.points,
-                    note=req.note or "Point request",
-                    by=request.user,
-                    kind="request",
-                    source=f"request:{req.pk}",
-                    club=request.club,
-                )
-            except services.DowntimeError as exc:
-                transaction.set_rollback(True)
-                messages.error(request, str(exc))
-                return redirect("downtime:requests", club_slug=club_slug)
-        char_names = [c.name for c in chars]
-        subject = f"{req.points} downtime point{'s' if req.points != 1 else ''}"
-        note = request.POST.get("decision_note", "").strip()
-        text = decision_text(subject, char_names, status, note)
-        character = chars[0] if len(chars) == 1 else None
-        notify_decision(req.requested_by, character, text)
-    messages.success(request, f"Request {status}.")
-    return redirect("downtime:requests", club_slug=club_slug)
+    except services.DowntimeError as exc:
+        raise RequestFlowError(str(exc)) from exc
 
 
-@admin_or_gm_required
-@require_POST
-def approve(request, club_slug, pk):
-    return _decide(request, club_slug, pk, Status.APPROVED)
+def _notice_text(req, chars, status, decision_note):
+    char_names = [c.name for c in chars]
+    subject = f"{req.points} downtime point{'s' if req.points != 1 else ''}"
+    return decision_text(subject, char_names, status, decision_note)
 
 
-@admin_or_gm_required
-@require_POST
-def decline(request, club_slug, pk):
-    return _decide(request, club_slug, pk, Status.DECLINED)
-
+approve, decline = create_approve_decline_views(
+    model=DowntimePointRequest,
+    open_status=Status.PENDING,
+    approved_status=Status.APPROVED,
+    declined_status=Status.DECLINED,
+    get_object=_get_object,
+    can_approve=_can_approve,
+    cannot_approve_message="This request has no characters. Decline it instead.",
+    on_approve=_on_approve,
+    notice_text=_notice_text,
+    redirect_name="downtime:requests",
+)
 
 requests_urls = [
     path("requests/", queue, name="requests"),
