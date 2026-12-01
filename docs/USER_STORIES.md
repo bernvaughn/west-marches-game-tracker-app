@@ -463,12 +463,6 @@ From using the build after round 7 (U63–U66) and new ideas from the owner.
 - From the agenda, an admin can add or change a rotation, a quest's dates, or a downtime action's dates, in a modal, without leaving the agenda.
 - The existing rotations pages keep working; the agenda is the main way in.
 
-**U171 Sessions on the agenda.** As a game master, I want the agenda calendar to show upcoming sessions, so I can see that a rotation closes on 5 Dec but the next session is on 6 Dec. *(downtime, play_sessions)*
-- The agenda shows session dates as one-day markers with the session title, linking to the session page.
-- Cancelled sessions are not shown.
-- Session dates use the club's local timezone, so a late-evening session shows on the correct local day.
-- A legend entry and neutral style distinguish session markers from rotations, quests, and downtime actions.
-
 ### Items
 
 **U71 Item rarity with suggested values.** As a club admin, I want to give each catalogue item a rarity and see a suggested value for it, so prices stay consistent. *(items)*
@@ -1063,7 +1057,7 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 - The club home page shows the next session (P4).
 - The page offers a link that adds the club's sessions to a phone or desktop calendar app, read-only, that works without signing in to this site. Anyone holding the link can read the schedule, so an admin can reset it.
   - The feed asks calendar apps to refresh about once a day (`REFRESH-INTERVAL` and `X-PUBLISHED-TTL`, one day). Apple and Outlook follow this hint. Google Calendar ignores it and refreshes on its own schedule.
-- This calendar is separate from the availability agenda (U70), which plans shops, quests, downtime actions, and sessions (U171).
+- This calendar is separate from the availability agenda (U70), which plans shops, quests, and downtime actions. The agenda may later show sessions too.
 
 **P4 Say I'm coming.** As a player, I want to say yes, maybe, or no to a session with one of my characters, so my game master knows who to plan for. *(sessions, player_characters)* *(Replaced by P13, round 25: answers are per player.)*
 - I answer for a character, because attendance is per character. If I do not pick one, the selected character is used (U25).
