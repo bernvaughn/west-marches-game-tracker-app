@@ -3,7 +3,13 @@
 import pytest
 from django.utils import timezone
 
-from agent_access.change_kinds import _KINDS, ChangeInvalid, ChangeNotApplicable, register
+from agent_access.change_kinds import (
+    _KINDS,
+    ChangeInvalid,
+    ChangeNotApplicable,
+    ChangeNotUndoable,
+    register,
+)
 from agent_access.models import ProposedChange, TokenAuditLog
 from agent_access.services.changes import approve, propose, reject, undo
 
@@ -345,6 +351,114 @@ def test_undo_kind_error_rolls_back(gm_connection, monkeypatch):
     assert audit_count == 0
 
 
+@pytest.mark.django_db
+def test_undo_reraises_change_not_undoable(gm_connection, monkeypatch):
+    """undo re-raises ChangeNotUndoable with status and audit unchanged."""
+    conn, _ = gm_connection
+    from agent_access.change_kinds import base
+
+    def undo_raises_not_undoable(change, actor):
+        raise ChangeNotUndoable("shop was edited")
+
+    fake_kind = base.ChangeKind(
+        key="undo_not_undoable_kind",
+        label="UndoNotUndoable",
+        validate=lambda c, r: {"name": "Test"},
+        snapshot=lambda c, d: {},
+        apply=lambda c, a: None,
+        undo=undo_raises_not_undoable,
+        diff=lambda c: [],
+    )
+    monkeypatch.setitem(_KINDS, "undo_not_undoable_kind", fake_kind)
+
+    change, _ = propose(conn, "undo_not_undoable_kind", {"name": "Test"}, idempotency_key="unu-1")
+    change.status = ProposedChange.Status.APPROVED
+    change.approved_by = conn.user
+    change.approved_at = timezone.now()
+    change.save()
+
+    with pytest.raises(ChangeNotUndoable, match="shop was edited"):
+        undo(change, conn.user)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.APPROVED
+
+    audit_count = TokenAuditLog.objects.filter(
+        connection=conn, action=TokenAuditLog.Action.UNDO
+    ).count()
+    assert audit_count == 0
+
+
+@pytest.mark.django_db
+def test_approve_reraises_change_not_applicable(gm_connection, monkeypatch):
+    """approve re-raises ChangeNotApplicable with status and audit unchanged."""
+    conn, _ = gm_connection
+    from agent_access.change_kinds import base
+
+    def apply_raises_not_applicable(change, actor):
+        raise ChangeNotApplicable("cannot apply now")
+
+    fake_kind = base.ChangeKind(
+        key="approve_not_applicable_kind",
+        label="ApproveNotApplicable",
+        validate=lambda c, r: {"name": "Test"},
+        snapshot=lambda c, d: {},
+        apply=apply_raises_not_applicable,
+        undo=lambda c, a: None,
+        diff=lambda c: [],
+    )
+    monkeypatch.setitem(_KINDS, "approve_not_applicable_kind", fake_kind)
+
+    change, _ = propose(
+        conn, "approve_not_applicable_kind", {"name": "Test"}, idempotency_key="ana-1"
+    )
+
+    with pytest.raises(ChangeNotApplicable, match="cannot apply now"):
+        approve(change, conn.user)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.PENDING
+
+    audit_count = TokenAuditLog.objects.filter(
+        connection=conn, action=TokenAuditLog.Action.APPROVE
+    ).count()
+    assert audit_count == 0
+
+
+@pytest.mark.django_db
+def test_approve_reraises_change_invalid(gm_connection, monkeypatch):
+    """approve re-raises ChangeInvalid with status and audit unchanged."""
+    conn, _ = gm_connection
+    from agent_access.change_kinds import base
+
+    def apply_raises_invalid(change, actor):
+        raise ChangeInvalid("invalid data", errors={"field": "bad"})
+
+    fake_kind = base.ChangeKind(
+        key="approve_invalid_kind",
+        label="ApproveInvalid",
+        validate=lambda c, r: {"name": "Test"},
+        snapshot=lambda c, d: {},
+        apply=apply_raises_invalid,
+        undo=lambda c, a: None,
+        diff=lambda c: [],
+    )
+    monkeypatch.setitem(_KINDS, "approve_invalid_kind", fake_kind)
+
+    change, _ = propose(conn, "approve_invalid_kind", {"name": "Test"}, idempotency_key="aiv-1")
+
+    with pytest.raises(ChangeInvalid, match="invalid data"):
+        approve(change, conn.user)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.PENDING
+
+    audit_count = TokenAuditLog.objects.filter(
+        connection=conn, action=TokenAuditLog.Action.APPROVE
+    ).count()
+    assert audit_count == 0
+
+
 # =============================================================================
 # shop_create approve/undo raise NotImplementedError
 # =============================================================================
@@ -550,6 +664,61 @@ def test_no_audit_on_failure(gm_connection, monkeypatch):
     ).count()
     assert propose_count == 1
     assert approve_count == 0
+
+
+@pytest.mark.django_db
+def test_approve_saves_applied_from_kind(gm_connection, monkeypatch):
+    """approve saves change.applied when kind.apply sets it (e.g., real Shop)."""
+    conn, _ = gm_connection
+    from agent_access.change_kinds import base
+    from shops.models import Shop
+
+    def apply_creates_shop(change, actor):
+        shop = Shop.objects.create(
+            club=change.club,
+            name="Applied Shop",
+            description="Desc",
+            color="forest",
+        )
+        # Kind sets applied as JSON-safe dict
+        change.applied = {
+            "name": shop.name,
+            "description": shop.description,
+            "color": shop.color,
+        }
+        return shop
+
+    fake_kind = base.ChangeKind(
+        key="shop_applied_kind",
+        label="ShopApplied",
+        validate=lambda c, r: {"name": "Test"},
+        snapshot=lambda c, d: {},
+        apply=apply_creates_shop,
+        undo=lambda c, a: None,
+        diff=lambda c: [],
+    )
+    monkeypatch.setitem(_KINDS, "shop_applied_kind", fake_kind)
+
+    change, _ = propose(conn, "shop_applied_kind", {"name": "Test"}, idempotency_key="sav-1")
+    approve(change, conn.user)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.APPROVED
+    assert change.target is not None
+    assert isinstance(change.target, Shop)
+    assert change.applied == {
+        "name": "Applied Shop",
+        "description": "Desc",
+        "color": "forest",
+    }
+
+    # Audit row exists
+    audit = TokenAuditLog.objects.get(
+        connection=conn,
+        action=TokenAuditLog.Action.APPROVE,
+        metadata__proposed_change_id=change.pk,
+    )
+    assert audit.metadata["target"] is not None
 
 
 # =============================================================================

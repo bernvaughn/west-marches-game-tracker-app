@@ -3,7 +3,7 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from ..change_kinds import ChangeInvalid, ChangeNotApplicable
+from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
 from ..models import ProposedChange, TokenAuditLog
 from .audit import write_audit
@@ -36,22 +36,26 @@ def propose(
         except ProposedChange.DoesNotExist:
             pass
 
+    # Create the row outside the atomic block for the idempotency race
+    # so we can catch IntegrityError and re-fetch without TransactionManagementError
+    change = ProposedChange(
+        club=connection.club,
+        connection=connection,
+        kind=kind_key,
+        payload={},  # Will be set in atomic block
+        before={},
+        note=note,
+        idempotency_key=idempotency_key,
+        status=ProposedChange.Status.PENDING,
+    )
+
     with transaction.atomic():
         # Validate and snapshot
         cleaned = kind.validate(connection.club, raw)
         before = kind.snapshot(connection.club, cleaned)
 
-        # Create the row
-        change = ProposedChange(
-            club=connection.club,
-            connection=connection,
-            kind=kind_key,
-            payload=cleaned,
-            before=before,
-            note=note,
-            idempotency_key=idempotency_key,
-            status=ProposedChange.Status.PENDING,
-        )
+        change.payload = cleaned
+        change.before = before
         try:
             change.save()
         except IntegrityError:
@@ -64,7 +68,7 @@ def propose(
         # Audit the proposal
         write_audit(change, connection.user, TokenAuditLog.Action.PROPOSE)
 
-        return change, True
+    return change, True
 
 
 def approve(change: ProposedChange, actor) -> ProposedChange:
@@ -84,16 +88,16 @@ def approve(change: ProposedChange, actor) -> ProposedChange:
             target_obj = kind.apply(change, actor)
         except NotImplementedError:
             raise
+        except (ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable):
+            # Let known errors propagate; atomic block rolls back
+            raise
         except Exception as exc:
-            # Any kind error rolls back the status change and writes no audit
+            # Wrap unexpected errors
             raise ChangeInvalid(f"Apply failed: {exc}") from exc
 
-        # Set target, applied, status, who/when
+        # Set target, status, who/when.
+        # The kind is responsible for setting change.applied (a JSON-safe dict).
         change.target = target_obj
-        if target_obj:
-            change.applied = {
-                field.name: getattr(target_obj, field.name) for field in target_obj._meta.fields
-            }
         change.status = ProposedChange.Status.APPROVED
         change.approved_by = actor
         change.approved_at = timezone.now()
@@ -151,8 +155,11 @@ def undo(change: ProposedChange, actor) -> ProposedChange:
             kind.undo(change, actor)
         except NotImplementedError:
             raise
+        except (ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable):
+            # Let known errors propagate; atomic block rolls back
+            raise
         except Exception as exc:
-            # Any kind error rolls back the status change and writes no audit
+            # Wrap unexpected errors
             raise ChangeInvalid(f"Undo failed: {exc}") from exc
 
         change.status = ProposedChange.Status.REVERSED
