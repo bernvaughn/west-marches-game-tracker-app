@@ -23,6 +23,44 @@ def modal_url(club, character):
 
 
 @pytest.mark.story("S10")
+def test_pack_shows_quests_left(login, club, player, funded, item):
+    """A ready quest with max_completions=3 shows "3 left" in the pack."""
+    from quests.models import Quest, QuestRequirement, QuestReward
+
+    quest = Quest.objects.create(
+        club=club,
+        name="Deliver the crates",
+        start_date=timezone.localdate() - timedelta(days=1),
+        max_completions=3,
+    )
+    QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
+    QuestReward.objects.create(quest=quest, coins=50)
+
+    body = login(player).get(pack_url(club, funded)).content.decode()
+    assert "Deliver the crates" in body
+    assert "3 left" in body
+
+
+@pytest.mark.story("S10")
+def test_pack_shows_no_left_when_unlimited(login, club, player, funded, item):
+    """A quest with no max_completions shows no "N left" line in the pack."""
+    from quests.models import Quest, QuestRequirement, QuestReward
+
+    quest = Quest.objects.create(
+        club=club,
+        name="Endless deliveries",
+        start_date=timezone.localdate() - timedelta(days=1),
+        max_completions=None,
+    )
+    QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
+    QuestReward.objects.create(quest=quest, coins=50)
+
+    body = login(player).get(pack_url(club, funded)).content.decode()
+    assert "Endless deliveries" in body
+    assert " left" not in body
+
+
+@pytest.mark.story("S10")
 def test_owner_sees_pack(login, club, player, funded, item):
     """Owner can access the session pack page."""
     r = login(player).get(pack_url(club, funded))
