@@ -4,12 +4,7 @@
 {% block title %}Delete {{ option }}? - {{ club.name }}{% endblock %}
 
 {% block content %}
-{% include "components/page_header.html" with
-    title="Delete {{ option }}?"
-    subtitle=club.name
-    back_url=list_url
-    back_label=kind_obj.plural
-%}
+{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label=kind_obj.plural %}
 
 <div class="card">
   <div class="card-body">
