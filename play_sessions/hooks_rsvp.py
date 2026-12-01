@@ -2,12 +2,13 @@
 
 import logging
 
-from django.db.models import Prefetch
 from django.utils import timezone
 
 from . import core
+from .hooks_attendance import manager_card_context
 from .models import PlayerRSVP
 from .rsvp_forms import rsvp_answers
+from .services_attendance import active_characters
 
 logger = logging.getLogger(__name__)
 
@@ -37,25 +38,24 @@ def _rsvp_section_context(request, session):
     cancelled = session.cancelled
     can_manage = core.can_manage_sessions(request.user, session.club)
 
-    # For managers: get all members' answers grouped by answer
+    # For managers: get all members' answers grouped by answer, with their
+    # active characters (same rule as Take attendance).
     all_answers = {}
     members = []
     if can_manage:
         from accounts.models import Membership
-        from player_characters.models import Character
 
         members = list(
             Membership.objects.for_club(session.club)
             .select_related("user")
-            .prefetch_related(
-                Prefetch(
-                    "characters",
-                    queryset=Character.objects.not_archived().living(),
-                    to_attr="active_characters",
-                )
-            )
             .order_by("user__display_name", "user__email")
         )
+        owner_to_chars = {}
+        for char in active_characters(session.club, session):
+            owner_to_chars.setdefault(char.owner_id, []).append(char)
+        for member in members:
+            member.active_characters = owner_to_chars.get(member.id, [])
+
         answers_map = rsvp_answers(session, members)
         for member in members:
             answer = answers_map.get(member.id)
@@ -69,7 +69,7 @@ def _rsvp_section_context(request, session):
         ("Not answered", None),
     ]
 
-    return {
+    ctx = {
         "session": session,
         "my_answer": my_answer,
         "locked": locked,
@@ -79,6 +79,12 @@ def _rsvp_section_context(request, session):
         "members": members,
         "answer_groups": answer_groups,
     }
+
+    if can_manage:
+        # Take attendance URL, Bring buttons, Played line: shared with the card.
+        ctx.update(manager_card_context(request, session))
+
+    return ctx
 
 
 def _rsvp_section_visible(request, session) -> bool:

@@ -872,7 +872,7 @@ def test_session_detail_who_is_coming_hides_dead_and_archived(client):
     response = client.get(url)
     assert response.status_code == 200
 
-    card = _section_html(response, "who_is_coming")
+    card = _section_html(response, "rsvp")
     assert "Active Char" in card
     assert "Archived Char" not in card
     assert "Dead Char" not in card
