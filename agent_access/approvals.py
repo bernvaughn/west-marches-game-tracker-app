@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from accounts.permissions import is_club_admin, is_game_master
 
-from .models import ProposedBatch, ProposedItem
+from .models import ProposedBatch, ProposedChange, ProposedItem
 
 
 def pending_batches(request):
@@ -23,3 +23,13 @@ def pending_proposed_items(request):
         return None
     count = ProposedItem.objects.for_club(club).filter(status=ProposedItem.Status.PENDING).count()
     return ("Proposed items", count, reverse("agent_access:proposed_items", args=[club.slug]))
+
+
+def pending_changes(request):
+    club = getattr(request, "club", None)
+    if club is None or not is_club_admin(request.user, club):
+        return None
+    count = (
+        ProposedChange.objects.for_club(club).filter(status=ProposedChange.Status.PENDING).count()
+    )
+    return ("Proposed changes", count, reverse("agent_access:changes", args=[club.slug]))

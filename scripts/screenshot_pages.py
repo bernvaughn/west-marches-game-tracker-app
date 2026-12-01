@@ -195,7 +195,7 @@ def extra_fixtures():
 
 def demo_objects() -> SimpleNamespace:
     from accounts.models import Club, Membership, Message
-    from agent_access.models import ProposedBatch, ProposedItem
+    from agent_access.models import ProposedBatch, ProposedChange, ProposedItem
     from downtime.models import DowntimeAction, DowntimePointRequest, DowntimeResult
     from items.models import Item
     from ledger.services import available_items
@@ -232,6 +232,7 @@ def demo_objects() -> SimpleNamespace:
         batch=batch,
         line=batch.lines.first(),
         proposed_item=ProposedItem.objects.first(),
+        proposed_change=ProposedChange.objects.first(),
         message=Message.objects.filter(kind=Message.Kind.MESSAGE).first(),
         alice_membership=Membership.objects.get(user__email="alice@example.com", club=club),
         map_request=MapRequest.objects.first(),
@@ -327,6 +328,8 @@ EXCLUDED = {
     "agent_access:batch_reverse": "POST only.",
     "agent_access:proposed_item_approve": "POST only.",
     "agent_access:proposed_item_reject": "POST only.",
+    "agent_access:change_approve": "POST only.",
+    "agent_access:change_reject": "POST only.",
     "accounts:quick_action_sell_junk": "HTMX partial endpoint for sell junk modal.",
     "accounts:quick_action_buy_potions": "HTMX partial endpoint for buy potions modal.",
     "accounts:character_preview": "HTMX partial (JSON), not a page.",
@@ -624,6 +627,12 @@ def _build_pages() -> list[Page]:
             "agent-proposed-item-detail",
             "gm",
             _c("agent_access:proposed_item_detail", "proposed_item.pk"),
+        ),
+        P("agent-changes", "club_admin", _c("agent_access:changes")),
+        P(
+            "agent-change-detail",
+            "club_admin",
+            _c("agent_access:change_detail", "proposed_change.pk"),
         ),
         # --- Added for the U84 audit: every other GET page, and role variants ---
         # auth

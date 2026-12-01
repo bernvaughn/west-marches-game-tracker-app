@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ kind_label }}{% endblock %}
+{% block content %}
+{% url 'agent_access:changes' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to proposed changes" %}
+{% with who=change.connection.label|default:"unknown" when=change.created|date:"Y-m-d H:i" %}{% include "components/page_header.html" with title=kind_label subtitle="Proposed by "|add:who|add:" on "|add:when %}{% endwith %}
+<p>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</p>
+
+{% include "components/card_open.html" with title="Change" %}
+<table class="table table-sm table-striped wm-data-table wm-agent-table">
+  <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+  <tbody>
+  {% if rows %}
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.label }}</td>
+        <td>{{ r.before|default:"—" }}</td>
+        <td>{{ r.after|default:"—" }}</td>
+      </tr>
+    {% endfor %}
+  {% elif payload_json %}
+    <tr><td colspan="3"><pre>{{ payload_json }}</pre></td></tr>
+  {% else %}
+    <tr><td colspan="3">No diff available.</td></tr>
+  {% endif %}
+  </tbody>
+</table>
+
+{% if change.note %}
+  <p class="mt-3"><strong>Note:</strong> {{ change.note|linebreaks }}</p>
+{% endif %}
+<p><strong>Created:</strong> {{ change.created|date:"Y-m-d H:i" }}</p>
+{% if change.approved_by and change.approved_at %}<p><strong>Approved by:</strong> {{ change.approved_by }} at {{ change.approved_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% if change.rejected_by and change.rejected_at %}<p><strong>Rejected by:</strong> {{ change.rejected_by }} at {{ change.rejected_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% if change.reversed_by and change.reversed_at %}<p><strong>Reversed by:</strong> {{ change.reversed_by }} at {{ change.reversed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% include "components/card_close.html" %}
+
+{% if change.status == "pending" %}
+{% include "components/card_open.html" with title="Decide" %}
+  <form class="wm-form" method="post" action="{% url 'agent_access:change_approve' club.slug change.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-primary wm-agent-approve" type="submit">Approve</button>
+  </form>
+  <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_reject' club.slug change.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-outline-danger" type="submit">Reject</button>
+  </form>
+{% include "components/card_close.html" %}
+{% endif %}
+
+{% if change.status == "approved" %}
+<!-- T6: Undo form goes here. Posts to agent_access:change_undo. -->
+{% endif %}
+{% endblock %}
