@@ -1737,6 +1737,7 @@ Design principles:
 - The agent **proposes**; the game master **confirms** on the site. Nothing changes a balance or an inventory until the GM confirms. Agents misread notes, and the ledger is append-only, so a mistake is cheaper to catch before it lands.
 - **Everything is propose-then-confirm** in the first version; no change applies directly.
 - Applied changes go through the same rules and ledger as anything a GM does by hand, and are marked as recorded through an agent.
+- Shop proposals are approved by club admins, not game masters (differs from items, A5).
 
 **A1 Connect my agent.** As a game master, I want to connect my agent by signing in to the app with my own account, choosing one club, and approving the connection, so I do not have to copy secrets around. I can see my connected agents, when each was last used, and revoke any of them. For agent software that can only use a fixed token, I can create a personal token for one club instead, which I can also revoke. *(agent_access, accounts)*
 
@@ -1751,6 +1752,18 @@ Design principles:
 **A6 Undo a batch.** As a game master, I want to reverse a confirmed batch in one step, which adds reversing ledger entries and leaves the history intact. *(agent_access, ledger)*
 
 **A7 Map updates from notes (coming soon).** As a game master, I want my agent to propose visits, discovered or explored credit, and encounters from my session notes, reviewed and confirmed the same way (M7, M12, M14). This is planned for soon after the first version, not part of it. *(agent_access, map)*
+
+**A9 Agent reads the club's shops.** As a game master's agent, I want to list the club's shops. I want to read one shop's details, so I can see what each shop sells. It is read only and club scoped. The results show each shop's stock rows: item name, quantity, bundle units, and percent overrides. *(agent_access, shops)*
+
+**A10 Agent proposes a new shop.** As a game master's agent, I want to propose a new shop with `propose_shop`. The club reviews it before the shop exists. The proposal follows the shop form rules. Name is required and unique in the club, case-insensitive. Text limits apply. Sell and buy percents run from 0 to 1000. No shop exists until a club admin approves. An optional idempotency key returns the same proposal when repeated. A pending proposal with the same name from the same connection returns the same proposal. At most 20 pending shop proposals per connection. *(agent_access, shops)*
+
+**A11 Admin reviews with before and after.** As a club admin, I want to list proposed changes with a status filter. I want to open a detail page with a before and after table. I check the shop before I decide. The proposal result links to the detail page. Club admins only. A game master or player gets 403. *(agent_access, shops)*
+
+**A12 Admin approves or rejects.** As a club admin, I want to approve or reject a pending shop proposal. So an approved shop is created and a rejected one is not. A decided proposal cannot be decided again; the app shows an info message. Every step is written to the token audit log: propose, approve, reject, undo. *(agent_access, shops)*
+
+**A13 Admin undoes an untouched shop.** As a club admin, I want to undo an approved shop proposal. Undo deletes the shop only if it is untouched. The app refuses if the shop was edited. It refuses if the shop has stock, rotations, favourites, or ledger entries. It refuses if the shop is already gone. The refusal message says why. There is no Retire feature and no hidden flag. The app never deletes data that has history. *(agent_access, shops)*
+
+**A14 Approvals dropdown entry.** As a club admin, I want the approvals dropdown to show "Proposed changes" with the pending count. So I can open the proposed changes list from any page. Club admins only. *(agent_access, shops)*
 
 Not included: players' agents, spending a player's coins, and anything outside the connecting GM's club.
 
