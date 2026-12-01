@@ -2,6 +2,7 @@
 
 import calendar as cal_module
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -685,6 +686,32 @@ def test_calendar_coming_up_list_renders_above_grid(client, club, game_master):
     assert "S6" not in coming_up_section
 
 
+def _club_today(club):
+    """Club-local date for right now."""
+    return core.to_club_local(club, timezone.now()).date()
+
+
+def _month_noon(club, year, month):
+    """Noon club-local on day 15 of the given month, as an aware UTC datetime.
+
+    Day 15 exists in every month and noon never falls in a DST gap, so the
+    result is always in the requested month no matter how long the current
+    month is.
+    """
+    return datetime(year, month, 15, 12, 0, tzinfo=core.club_zone(club)).astimezone(UTC)
+
+
+def _next_month_15(club):
+    """Noon club-local on the 15th of next month, as an aware UTC datetime.
+
+    Always in the next month, even when today is the 1st of a 31-day month.
+    """
+    today = _club_today(club)
+    if today.month == 12:
+        return _month_noon(club, today.year + 1, 1)
+    return _month_noon(club, today.year, today.month + 1)
+
+
 def test_calendar_coming_up_identical_across_month_nav(client, club, game_master):
     """The coming-up list is identical regardless of which month the calendar shows."""
     club.timezone = "America/New_York"
@@ -692,29 +719,29 @@ def test_calendar_coming_up_identical_across_month_nav(client, club, game_master
     Membership.objects.get(user=game_master, club=club)
     now = timezone.now()
 
-    aug = now + timedelta(days=10)
-    sep = now + timedelta(days=40)
-    _session_s1(club, starts_at=aug, title="August session")
-    _session_s1(club, starts_at=sep, title="September session")
+    soon = now + timedelta(days=3)
+    later = _next_month_15(club)
+    _session_s1(club, starts_at=soon, title="Soon session")
+    _session_s1(club, starts_at=later, title="Later session")
 
     client.force_login(game_master)
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
-    # View July (current month)
+    # View the current month
     r1 = client.get(url)
-    # View August
-    r2 = client.get(url + "?month=2024-08")
-    # View September
-    r3 = client.get(url + "?month=2024-09")
+    # View the month of the soon session
+    r2 = client.get(url + f"?month={soon:%Y-%m}")
+    # View the month of the later session
+    r3 = client.get(url + f"?month={later:%Y-%m}")
 
     # Coming up list should be identical in all three responses
     for r in [r1, r2, r3]:
         assert r.status_code == 200
-    assert "August session" in r1.content.decode()
-    assert "August session" in r2.content.decode()
-    assert "August session" in r3.content.decode()
-    assert "September session" in r1.content.decode()
-    assert "September session" in r2.content.decode()
-    assert "September session" in r3.content.decode()
+    assert "Soon session" in r1.content.decode()
+    assert "Soon session" in r2.content.decode()
+    assert "Soon session" in r3.content.decode()
+    assert "Later session" in r1.content.decode()
+    assert "Later session" in r2.content.decode()
+    assert "Later session" in r3.content.decode()
 
 
 def test_calendar_coming_up_cancelled_marked_and_no_answer_badge(client, club, game_master, player):
@@ -789,8 +816,8 @@ def test_calendar_coming_up_show_month_link_appears_when_different_month(client,
         day=1
     ) - timedelta(seconds=1)
 
-    # First session is in a different month (use 60 days to ensure next month)
-    next_month = now + timedelta(days=60)
+    # First session is in a different month (the 15th of next month always is)
+    next_month = _next_month_15(club)
     next_month_local = core.to_club_local(club, next_month)
     expected_label = f"{cal_module.month_name[next_month_local.month]} {next_month_local.year}"
     _session_s1(club, starts_at=next_month, title="Next month session")
@@ -826,14 +853,9 @@ def test_calendar_coming_up_show_month_link_appears_when_different_month(client,
     assert "Show that month" not in content
 
 
-def test_calendar_coming_up_show_month_link_navigates_to_that_month(client, club, game_master):
-    """Clicking 'Show that month' moves the calendar to that month."""
-    club.timezone = "America/New_York"
-    club.save()
-    Membership.objects.get(user=game_master, club=club)
-    now = timezone.now()
-
-    next_month = now + timedelta(days=30)
+def _show_month_link_navigates(client, club, game_master):
+    """Body of the month-link navigation test; runs under whatever now is."""
+    next_month = _next_month_15(club)
     next_month_local = core.to_club_local(club, next_month)
     month_param = f"{next_month_local.year}-{next_month_local.month:02d}"
     expected_label = f"{cal_module.month_name[next_month_local.month]} {next_month_local.year}"
@@ -852,6 +874,42 @@ def test_calendar_coming_up_show_month_link_navigates_to_that_month(client, club
     assert response.status_code == 200
     content = response.content.decode()
     assert "Next month session" in content
+
+
+def test_calendar_coming_up_show_month_link_navigates_to_that_month(client, club, game_master):
+    """Clicking 'Show that month' moves the calendar to that month."""
+    club.timezone = "America/New_York"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    _show_month_link_navigates(client, club, game_master)
+
+
+@pytest.mark.parametrize(
+    "frozen_now",
+    [
+        timezone.datetime(2026, 12, 1, 12, 0, tzinfo=UTC),
+        timezone.datetime(2026, 12, 31, 12, 0, tzinfo=UTC),
+        timezone.datetime(2026, 1, 31, 12, 0, tzinfo=UTC),
+        timezone.datetime(2026, 2, 28, 12, 0, tzinfo=UTC),
+        timezone.datetime(2026, 3, 1, 12, 0, tzinfo=UTC),
+    ],
+    ids=[
+        "2026-12-01",
+        "2026-12-31",
+        "2026-01-31",
+        "2026-02-28",
+        "2026-03-01",
+    ],
+)
+def test_calendar_coming_up_show_month_link_navigates_frozen_dates(
+    client, club, game_master, frozen_now
+):
+    """The month link works on the 1st/last day of any month (regression for PR 737)."""
+    club.timezone = "America/New_York"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    with patch("django.utils.timezone.now", return_value=frozen_now):
+        _show_month_link_navigates(client, club, game_master)
 
 
 def test_calendar_feed_input_has_accessible_name(client, club, game_master):
