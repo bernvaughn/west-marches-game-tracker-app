@@ -80,6 +80,8 @@ def test_gm_page_has_one_answers_card(client):
     assert "Current answers" not in card
     assert "Answers" in card
     assert "Take attendance" in card
+    # One visible "Answer for someone" heading for the manager form.
+    assert card.count("Answer for someone") == 1
 
 
 @pytest.mark.story("P5")

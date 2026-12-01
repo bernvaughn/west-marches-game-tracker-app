@@ -45,7 +45,8 @@
     {% endfor %}
   </ul>
 
-  {# Answer for someone: one form for managers #}
+  <h6>Answer for someone</h6>
+
   <form
     method="post"
     action="{% url 'play_sessions:rsvp_set' club.slug session.pk %}"
