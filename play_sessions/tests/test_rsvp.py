@@ -585,9 +585,10 @@ def test_session_detail_manager_sees_active_characters(client, rsvp_setup):
     assert response.status_code == 200
     content = response.content.decode()
 
-    # Scope to just the RSVP section block (ends before the next section)
+    # Scope to just the RSVP section block. The who_is_coming section is
+    # hidden for managers, so end at the section close instead.
     start = content.find('id="rsvp-section"')
-    end = content.find('id="section-who_is_coming"', start)
+    end = content.find("</section>", start)
     rsvp_section = content[start:end]
 
     # Player's active characters (Hero One, Hero Two) should appear

@@ -17,10 +17,10 @@
   {% endif %}
   {% endif %}
 
-  <h5>Current answers</h5>
-
   {% if can_manage %}
-  {# Manager view: all members grouped by answer #}
+  {# Manager view: the single Answers card #}
+  <h5>Answers</h5>
+
   <ul class="list-group mb-3">
     {% for answer_label, answer_value in answer_groups %}
     {% with members=all_answers|get_item:answer_value %}
@@ -33,7 +33,7 @@
           {{ member.user.display_name|default:member.user.email }}
           {% with active_chars=member.active_characters %}
           {% if active_chars %}
-          <small class="text-muted">({% for c in active_chars %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %})</small>
+          <small class="text-muted">({% for c in active_chars %}{{ c.name }}{% if can_bring and c.owner_id == membership.id %}{% include "play_sessions/_bringing_button.html" with session=session character=c hinted_pks=hinted_pks %}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %})</small>
           {% endif %}
           {% endwith %}
         </li>
@@ -44,25 +44,8 @@
     {% endwith %}
     {% endfor %}
   </ul>
-  {% else %}
-  {# Player view: just their own answer #}
-  <ul class="list-group mb-3">
-    <li class="list-group-item d-flex justify-content-between align-items-center">
-      You
-      <span>
-        {% if my_answer %}
-          {% include "components/badge.html" with text=my_answer|title status="success" %}
-        {% else %}
-          <span class="text-muted">Not answered</span>
-        {% endif %}
-      </span>
-    </li>
-  </ul>
-  {% endif %}
 
-  {# Answer form #}
-  {% if can_manage %}
-  {# Manager form: always shown #}
+  {# Answer for someone: one form for managers #}
   <form
     method="post"
     action="{% url 'play_sessions:rsvp_set' club.slug session.pk %}"
@@ -76,7 +59,7 @@
 
     <div class="mb-3">
       <label for="id_member" class="form-label">Member</label>
-      <select name="member" id="id_member" class="form-select">
+      <select name="member" id="id_member" class="form-select" required>
         <option value="">-- Select member --</option>
         {% for member in members %}
         <option value="{{ member.pk }}">{{ member.user.display_name|default:member.user.email }}</option>
@@ -100,8 +83,43 @@
       <div class="mt-2"><button type="submit" class="btn btn-secondary">Save</button></div>
     </noscript>
   </form>
-  {% elif not locked and not cancelled %}
+
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <a
+      href="{{ attendance_url }}"
+      class="btn btn-primary btn-sm"
+    >
+      Take attendance
+    </a>
+  </div>
+
+  {% if attendance_confirmed %}
+    {% if played_names %}
+      <p class="text-muted small mt-2">Played: {{ played_names|join:", " }}</p>
+    {% else %}
+      <p class="text-muted small mt-2">Nobody played.</p>
+    {% endif %}
+  {% endif %}
+  {% else %}
+  {# Player view: just their own answer #}
+  <h5>Current answers</h5>
+
+  <ul class="list-group mb-3">
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      You
+      <span>
+        {% if my_answer %}
+          {% include "components/badge.html" with text=my_answer|title status="success" %}
+        {% else %}
+          <span class="text-muted">Not answered</span>
+        {% endif %}
+      </span>
+    </li>
+  </ul>
+  {% endif %}
+
   {# Player form: only if not locked and not cancelled #}
+  {% if not can_manage and not locked and not cancelled %}
   <form
     method="post"
     action="{% url 'play_sessions:rsvp_set' club.slug session.pk %}"

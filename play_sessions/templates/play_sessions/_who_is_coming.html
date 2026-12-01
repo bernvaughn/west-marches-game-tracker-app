@@ -43,27 +43,6 @@
     </div>
   {% endif %}
 
-  {% if can_manage %}
-    <hr />
-    <div class="d-flex flex-wrap gap-2 align-items-center">
-      <a
-        href="{{ attendance_url }}"
-        class="btn btn-primary btn-sm"
-      >
-        Take attendance
-      </a>
-
-      <form method="post" action="{{ rsvp_for_url }}" class="d-flex flex-wrap gap-2 align-items-center">
-        {% csrf_token %}
-        <label for="id_member" class="visually-hidden">Member</label>
-        {{ rsvp_form.member }}
-        <label for="id_answer" class="visually-hidden">Answer</label>
-        {{ rsvp_form.answer }}
-        <button type="submit" class="btn btn-outline-secondary btn-sm">Answer for someone</button>
-      </form>
-    </div>
-  {% endif %}
-
   {% if attendance_confirmed %}
     {% if played_names %}
       <p class="text-muted small mt-2">Played: {{ played_names|join:", " }}</p>
