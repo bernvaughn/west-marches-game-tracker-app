@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import UTC, date, timedelta
 
 import pytest
 from django.test import Client
@@ -287,9 +287,7 @@ def test_session_marker_appears_in_month(admin, club):
     session = PlaySession.objects.create(
         club=club,
         title="Ruins of Karth",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 3, 6, 18, 0, tzinfo=UTC),
     )
     html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
     assert "Ruins of Karth" in html
@@ -303,9 +301,7 @@ def test_session_marker_no_hx_get_or_modal(admin, club):
     session = PlaySession.objects.create(
         club=club,
         title="Ruins of Karth",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 3, 6, 18, 0, tzinfo=UTC),
     )
     html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
     # Session bar should not have hx-get or data-app-modal
@@ -328,9 +324,7 @@ def test_session_marker_phone_list(admin, club):
     session = PlaySession.objects.create(
         club=club,
         title="Ruins of Karth",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 3, 6, 18, 0, tzinfo=UTC),
     )
     html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
     # Phone list row
@@ -352,9 +346,7 @@ def test_cancelled_session_not_shown(admin, club):
     PlaySession.objects.create(
         club=club,
         title="Cancelled Session",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 3, 6, 18, 0, tzinfo=UTC),
         cancelled=True,
     )
     html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
@@ -371,9 +363,7 @@ def test_session_timezone_local_day(admin, club):
     session = PlaySession.objects.create(
         club=club,
         title="Late Night Session",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 3, 10, 2, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 3, 10, 2, 0, tzinfo=UTC),
     )
     html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
     assert "Late Night Session" in html
@@ -406,9 +396,7 @@ def test_session_timezone_month_boundary(admin, club):
     session = PlaySession.objects.create(
         club=ny_club,
         title="April Fools Eve",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 4, 1, 2, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 4, 1, 2, 0, tzinfo=UTC),
     )
     # Should appear in March agenda for NY club
     html = c.get(url("agenda", ny_club), {"month": "2030-03"}).content.decode()
@@ -424,9 +412,7 @@ def test_other_club_session_not_shown(admin, club, other_club):
     PlaySession.objects.create(
         club=other_club,
         title="Foreign Session",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 3, 6, 18, 0, tzinfo=UTC),
     )
     html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
     assert "Foreign Session" not in html
@@ -437,9 +423,7 @@ def test_sessions_only_clears_empty_state(admin, club):
     PlaySession.objects.create(
         club=club,
         title="Only Session",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 3, 6, 18, 0, tzinfo=UTC),
     )
     html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
     assert "Nothing is scheduled" not in html
@@ -451,9 +435,7 @@ def test_existing_bars_and_plus_still_render(admin, club, stuff):
     PlaySession.objects.create(
         club=club,
         title="New Session",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 3, 6, 18, 0, tzinfo=UTC),
     )
     html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
     # Existing items
@@ -472,17 +454,13 @@ def test_collect_items_filters_sessions_by_local_date(club):
     session1 = PlaySession.objects.create(
         club=club,
         title="March 10 UTC",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 3, 10, 2, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 3, 10, 2, 0, tzinfo=UTC),
     )
     # Session on 2030-04-01 02:00 UTC is 1 Apr local (UTC club)
     session2 = PlaySession.objects.create(
         club=club,
         title="April 1 UTC",
-        starts_at=timezone.make_aware(
-            timezone.datetime(2030, 4, 1, 2, 0, tzinfo=timezone.utc)
-        ),
+        starts_at=timezone.datetime(2030, 4, 1, 2, 0, tzinfo=UTC),
     )
     first = date(2030, 3, 1)
     last = date(2030, 3, 31)
