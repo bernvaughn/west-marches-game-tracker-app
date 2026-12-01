@@ -1,12 +1,15 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from downtime.models import DowntimeAction
 from downtime.views import agenda as agenda_views
-from downtime.views.agenda import AgendaItem, month_weeks
+from downtime.views.agenda import AgendaItem, collect_items, month_weeks
+from play_sessions.core import to_club_local
+from play_sessions.models import PlaySession
 from quests.models import Quest
 from shops.models import Rotation
 
@@ -270,3 +273,229 @@ def test_body_swap_does_not_leak_into_modal_links(admin, club, stuff):
     assert 'id="agenda-body"' in opening
     assert 'hx-disinherit="hx-swap hx-target"' in opening
     assert html.count("data-app-modal") > 3
+
+
+# ---- Session marker tests (U171) ----
+
+
+def _session_detail_url(club_slug, pk):
+    return reverse("play_sessions:session_detail", args=[club_slug, pk])
+
+
+def test_session_marker_appears_in_month(admin, club):
+    """A session in the shown month appears as a marker with title and link."""
+    session = PlaySession.objects.create(
+        club=club,
+        title="Ruins of Karth",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
+        ),
+    )
+    html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
+    assert "Ruins of Karth" in html
+    assert _session_detail_url(club.slug, session.pk) in html
+    assert 'class="agenda-bar agenda-bar--session' in html
+    assert "Session" in html  # legend entry
+
+
+def test_session_marker_no_hx_get_or_modal(admin, club):
+    """Session links are plain links, not modals."""
+    session = PlaySession.objects.create(
+        club=club,
+        title="Ruins of Karth",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
+        ),
+    )
+    html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
+    # Session bar should not have hx-get or data-app-modal
+    assert f'href="{_session_detail_url(club.slug, session.pk)}"' in html
+    # The bar for session should not have hx-get/data-app-modal
+    # Check that the session bar is a plain link
+    import re
+    session_bar_match = re.search(
+        rf'agenda-bar--session[^>]*href="{_session_detail_url(club.slug, session.pk)}"[^>]*>',
+        html,
+    )
+    assert session_bar_match
+    session_bar_html = session_bar_match.group(0)
+    assert "hx-get" not in session_bar_html
+    assert "data-app-modal" not in session_bar_html
+
+
+def test_session_marker_phone_list(admin, club):
+    """Phone list shows session with badge and no modal attributes."""
+    session = PlaySession.objects.create(
+        club=club,
+        title="Ruins of Karth",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
+        ),
+    )
+    html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
+    # Phone list row
+    assert "Ruins of Karth" in html
+    assert "Session" in html  # badge text from capfirst
+    # Should not have hx-get or data-app-modal for session in phone list
+    session_row_match = __import__("re").search(
+        rf'agenda-list-row[^>]*href="{_session_detail_url(club.slug, session.pk)}"[^>]*>',
+        html,
+    )
+    assert session_row_match
+    session_row_html = session_row_match.group(0)
+    assert "hx-get" not in session_row_html
+    assert "data-app-modal" not in session_row_html
+
+
+def test_cancelled_session_not_shown(admin, club):
+    """Cancelled sessions do not appear on the agenda."""
+    PlaySession.objects.create(
+        club=club,
+        title="Cancelled Session",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
+        ),
+        cancelled=True,
+    )
+    html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
+    assert "Cancelled Session" not in html
+
+
+def test_session_timezone_local_day(admin, club):
+    """Session late in evening local time shows on local day, not UTC day."""
+    # Club timezone is UTC by default in tests
+    # Create a session at 2030-03-10 02:00 UTC
+    # If club is UTC, local day is 10 Mar
+    # If club is America/New_York, local day is 9 Mar (Mar 9 21:00 EDT)
+    # We test with UTC club first - session on 10 Mar should appear in March
+    session = PlaySession.objects.create(
+        club=club,
+        title="Late Night Session",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 3, 10, 2, 0, tzinfo=timezone.utc)
+        ),
+    )
+    html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
+    assert "Late Night Session" in html
+
+
+def test_session_timezone_month_boundary(admin, club):
+    """Session at 2030-04-01 02:00 UTC is 31 Mar local in America/New_York: shows in March."""
+    # We need a club with America/New_York timezone
+    from accounts.models import Club
+    ny_club = Club.objects.create(
+        name="NY Club",
+        slug="ny-club",
+        timezone="America/New_York",
+    )
+    # Create a membership for the admin user in this club
+    from accounts.models import Membership
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    admin_user = User.objects.filter(is_superuser=True).first()
+    if not admin_user:
+        admin_user = User.objects.create_superuser("admin2", "admin2@test.com", "pass")
+    Membership.objects.create(user=admin_user, club=ny_club, is_club_admin=True)
+
+    # Login as admin for the new club
+    from django.test import Client
+    c = Client()
+    c.force_login(admin_user)
+
+    # Session at 2030-04-01 02:00 UTC = 2030-03-31 22:00 EDT (America/New_York)
+    session = PlaySession.objects.create(
+        club=ny_club,
+        title="April Fools Eve",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 4, 1, 2, 0, tzinfo=timezone.utc)
+        ),
+    )
+    # Should appear in March agenda for NY club
+    html = c.get(url("agenda", ny_club), {"month": "2030-03"}).content.decode()
+    assert "April Fools Eve" in html
+
+    # Should NOT appear in April agenda for NY club
+    html_apr = c.get(url("agenda", ny_club), {"month": "2030-04"}).content.decode()
+    assert "April Fools Eve" not in html_apr
+
+
+def test_other_club_session_not_shown(admin, club, other_club):
+    """Sessions from other clubs are not shown."""
+    PlaySession.objects.create(
+        club=other_club,
+        title="Foreign Session",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
+        ),
+    )
+    html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
+    assert "Foreign Session" not in html
+
+
+def test_sessions_only_clears_empty_state(admin, club):
+    """Only sessions (no other items) clears the empty state."""
+    PlaySession.objects.create(
+        club=club,
+        title="Only Session",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
+        ),
+    )
+    html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
+    assert "Nothing is scheduled" not in html
+    assert "Only Session" in html
+
+
+def test_existing_bars_and_plus_still_render(admin, club, stuff):
+    """Existing rotation, quest, action bars and '+' link still render with session present."""
+    PlaySession.objects.create(
+        club=club,
+        title="New Session",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 3, 6, 18, 0, tzinfo=timezone.utc)
+        ),
+    )
+    html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
+    # Existing items
+    assert "Spring rotation" in html
+    assert "Dragon hunt" in html
+    assert "Bakery" in html
+    # Plus links - one per in-month day
+    assert html.count('class="agenda-plus"') == 31  # March has 31 days
+    # Session
+    assert "New Session" in html
+
+
+def test_collect_items_filters_sessions_by_local_date(club):
+    """collect_items uses to_club_local to filter sessions by local date."""
+    # UTC club - session on 2030-03-10 02:00 UTC is 10 Mar local
+    session1 = PlaySession.objects.create(
+        club=club,
+        title="March 10 UTC",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 3, 10, 2, 0, tzinfo=timezone.utc)
+        ),
+    )
+    # Session on 2030-04-01 02:00 UTC is 1 Apr local (UTC club)
+    session2 = PlaySession.objects.create(
+        club=club,
+        title="April 1 UTC",
+        starts_at=timezone.make_aware(
+            timezone.datetime(2030, 4, 1, 2, 0, tzinfo=timezone.utc)
+        ),
+    )
+    first = date(2030, 3, 1)
+    last = date(2030, 3, 31)
+    items = collect_items(club, first, last)
+    session_items = [i for i in items if i.kind == "session"]
+    assert len(session_items) == 1
+    assert session_items[0].label == "March 10 UTC"
+    assert session_items[0].start == date(2030, 3, 10)
+    assert session_items[0].end == date(2030, 3, 10)
+    assert session_items[0].edit_url == _session_detail_url(club.slug, session1.pk)
+
+
+def test_session_range_text_is_single_date():
+    """range_text for session returns single date, not 'date - date'."""
+    item = AgendaItem("session", "Test", date(2030, 3, 6), date(2030, 3, 6), "/url/")
+    assert item.range_text == "06 Mar 2030"
