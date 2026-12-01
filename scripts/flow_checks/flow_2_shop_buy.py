@@ -97,6 +97,11 @@ def parse_coins(parts: list[str]) -> int | None:
     return total if parts else None
 
 
+def strip_emoji(text: str) -> str:
+    """Remove emoji characters from text (e.g., '🧪 Healing potion' -> 'Healing potion')."""
+    return re.sub(r"[🌀-🧿]", "", text).strip()
+
+
 def parse_coins_text(text: str) -> int | None:
     """Total copper from a single coin text like "49 gp 9 sp"; None if unreadable."""
     total = 0
@@ -1719,8 +1724,10 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
 
             # Item qty should fall if item was in baseline
             # (use baseline_sheet for before, current_sheet for after).
-            item_qty_before = baseline_sheet["items"].get(item_name, 0)
-            item_qty_after = current_sheet["items"].get(item_name, 0)
+            # Normalize item name to match sheet format (strip emojis).
+            sheet_item_name = strip_emoji(item_name)
+            item_qty_before = baseline_sheet["items"].get(sheet_item_name, 0)
+            item_qty_after = current_sheet["items"].get(sheet_item_name, 0)
             if item_qty_before > 0:
                 w.ck(
                     f"{item_name} qty falls after junk sell",
@@ -1731,25 +1738,35 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
             else:
                 w.ck(
                     f"{item_name} qty check",
-                    f"{item_name} not in baseline (skip)",
-                    True,
-                    True,
+                    f"{item_name} not in baseline (sheet read may have failed)",
+                    False,
+                    False,
                 )
 
             # Junk note should update: if no junk remains, note disappears;
             # otherwise its value drops.
             junk_note = page.locator(".wm-sheet-coins .wm-sheet-note:has-text('Junk:')")
             note_count = junk_note.count()
-            # If note_count == 0, all junk sold (note disappeared) - OK.
-            # If note_count > 0, note still present with updated value - OK.
-            # Fail only if note_count > 0 but value didn't change (hard to check),
-            # so we just verify note_count is consistent with state.
-            w.ck(
-                "Junk note updates after junk sell",
-                f"note_count={note_count} (0=all junk sold, >0=junk remains)",
-                note_count,
-                note_count >= 0,
-            )
+            if note_count == 0:
+                # All junk sold - note should disappear
+                w.ck(
+                    "Junk note updates after junk sell",
+                    "note gone (all junk sold)",
+                    0,
+                    0,
+                )
+            else:
+                # Note still present - read its value and compare to before
+                note_text = junk_note.first.inner_text()
+                note_cp = parse_coins_text(note_text)
+                # The note should show the remaining junk value
+                # We can't easily compare to before value, but we assert it's a valid coin amount
+                w.ck(
+                    "Junk note updates after junk sell",
+                    f"note value={note_cp}cp (junk remains)",
+                    note_cp,
+                    note_cp is not None and note_cp >= 0,
+                )
 
             # Reload to confirm persistence.
             resp = page.reload(wait_until="networkidle")
@@ -1771,8 +1788,8 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
             w.ck(
                 f"{item_name} qty persists after reload (post-junk)",
                 item_qty_after,
-                f"{after2['items'].get(item_name, 0)}",
-                after2["items"].get(item_name, 0) == item_qty_after,
+                f"{after2['items'].get(sheet_item_name, 0)}",
+                after2["items"].get(sheet_item_name, 0) == item_qty_after,
             )
 
             return {"sold": True, "total_cp": total_cp_before_submit, "after_sheet": after2}
@@ -1989,7 +2006,8 @@ def check_history(
         # Match buy entry: purchase kind with expected coin delta.
         if not buy_found and ("purchase" in kind or "buy" in kind or "bought" in kind):
             buy_match = coin_delta == buy_cp if buy_cp is not None else True
-            buy_found = True
+            if buy_match:
+                buy_found = True
             w.ck(
                 "history buy entry",
                 f"kind={kind} coin_delta={coin_delta}cp expected={buy_cp}cp",
