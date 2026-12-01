@@ -499,37 +499,6 @@ def test_approve_reraises_change_invalid(gm_connection, monkeypatch):
 
 
 # =============================================================================
-# shop_create approve/undo raise NotImplementedError
-# =============================================================================
-
-
-@pytest.mark.django_db
-def test_shop_create_approve_raises_not_implemented(gm_connection):
-    """shop_create approve raises NotImplementedError with status unchanged."""
-    conn, _ = gm_connection
-    change, _ = propose(conn, "shop_create", {"name": "New Shop"}, idempotency_key="ni-1")
-    with pytest.raises(NotImplementedError):
-        approve(change, conn.user)
-    change.refresh_from_db()
-    assert change.status == ProposedChange.Status.PENDING
-
-
-@pytest.mark.django_db
-def test_shop_create_undo_raises_not_implemented(gm_connection):
-    """shop_create undo raises NotImplementedError with status unchanged."""
-    conn, _ = gm_connection
-    change, _ = propose(conn, "shop_create", {"name": "New Shop"}, idempotency_key="ni-2")
-    change.status = ProposedChange.Status.APPROVED
-    change.approved_by = conn.user
-    change.approved_at = timezone.now()
-    change.save()
-    with pytest.raises(NotImplementedError):
-        undo(change, conn.user)
-    change.refresh_from_db()
-    assert change.status == ProposedChange.Status.APPROVED
-
-
-# =============================================================================
 # select_for_update tests
 # =============================================================================
 

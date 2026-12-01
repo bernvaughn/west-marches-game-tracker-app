@@ -1,7 +1,7 @@
 """The shop_create change kind."""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 
 # The 11 form fields that validate accepts and returns
 _SHOP_FIELDS = [
@@ -93,14 +93,77 @@ def snapshot(club, cleaned: dict) -> dict:
     return {}
 
 
-def apply(change, actor) -> None:
-    """Create the Shop. Implemented in T4."""
-    raise NotImplementedError("shop_create.apply is not implemented yet")
+def _shop_fields(shop) -> dict:
+    """Read the 11 shop fields back from the saved row (JSON safe)."""
+    return {field: getattr(shop, field) for field in _SHOP_FIELDS}
+
+
+def apply(change, actor):
+    """Create the Shop in the change's club, store `applied`, return the shop.
+
+    Re-checks the name clash (case-insensitive) in the club. A clash raises
+    ChangeInvalid and the service leaves the change pending.
+    """
+    from shops.models import Shop
+
+    fields = {k: change.payload[k] for k in _SHOP_FIELDS}
+
+    clash = Shop.objects.for_club(change.club).filter(name__iexact=fields["name"]).first()
+    if clash is not None:
+        raise ChangeInvalid(f"Shop name already exists (id={clash.pk})")
+
+    shop = Shop.objects.create(club=change.club, **fields)
+    change.applied = _shop_fields(shop)
+    return shop
 
 
 def undo(change, actor) -> None:
-    """Delete the Shop if untouched. Implemented in T4."""
-    raise NotImplementedError("shop_create.undo is not implemented yet")
+    """Delete the shop if it is untouched; otherwise raise ChangeNotUndoable.
+
+    Checks, in order: approved status, shop exists, not edited after apply,
+    no stock, not in a rotation, not a favourite, no ledger history.
+    """
+    from django.contrib.contenttypes.models import ContentType
+
+    from ledger.models import LedgerEntry
+    from shops.models import FavoriteShop, Shop, ShopStock
+
+    from ..models import ProposedChange
+
+    # 1. Only approved changes can be undone (the service also guards this;
+    #    keep the check for direct calls to the kind).
+    if change.status != ProposedChange.Status.APPROVED:
+        raise ChangeNotUndoable("Only approved changes can be undone")
+
+    # 2. Lock the shop row; the service already holds a transaction.
+    shop = (
+        Shop.objects.for_club(change.club).select_for_update().filter(pk=change.target_id).first()
+    )
+    if shop is None:
+        raise ChangeNotUndoable("The shop no longer exists")
+
+    # 3. Refuse edits: live fields must match what apply stored.
+    if _shop_fields(shop) != change.applied:
+        raise ChangeNotUndoable("The shop was edited after it was created")
+
+    # 4. Refuse if the shop has stock.
+    if ShopStock.objects.filter(shop=shop).exists():
+        raise ChangeNotUndoable("The shop has stock")
+
+    # 5. Refuse if the shop is in a rotation.
+    if shop.rotations.exists():
+        raise ChangeNotUndoable("The shop is in a rotation")
+
+    # 6. Refuse if the shop is a favourite.
+    shop_ct = ContentType.objects.get_for_model(Shop)
+    if FavoriteShop.objects.filter(content_type=shop_ct, object_id=shop.pk).exists():
+        raise ChangeNotUndoable("The shop is a favourite")
+
+    # 7. Refuse if the shop has ledger history (its FK is PROTECT; check first).
+    if LedgerEntry.objects.filter(shop=shop).exists():
+        raise ChangeNotUndoable("The shop has ledger history")
+
+    shop.delete()
 
 
 def diff(change) -> list[DiffRow]:
