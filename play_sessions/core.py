@@ -69,9 +69,11 @@ def can_manage_sessions(user, club):
 def character_is_active(character):
     """Return True if the character can RSVP or be marked for attendance.
 
-    Placeholder: the death/archive epic will replace the body.
+    A character is active when it is neither archived nor dead. A past session
+    keeps characters that already have an attendance row for it; that rule is
+    applied by the caller (active_characters in services_attendance), not here.
     """
-    return True
+    return not (character.is_archived or character.is_dead)
 
 
 # --- Signal ------------------------------------------------------------------

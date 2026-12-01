@@ -849,3 +849,143 @@ def test_session_detail_shows_played_names(client):
     played_list = page.split("Played: ", 1)[1].split("<", 1)[0]
     assert played_list == "Played Char"
     assert "recorded for" not in page
+
+
+@pytest.mark.story("P14")
+def test_who_is_coming_hides_dead_and_archived_for_upcoming_session():
+    """An upcoming session does not list dead or archived characters in Who is coming."""
+    club, gm, player, session = _make_club_and_session()
+    Character.objects.create(name="Active Char", club=club, owner=player)
+    Character.objects.create(
+        name="Archived Char", club=club, owner=player, archived_at=timezone.now()
+    )
+    Character.objects.create(
+        name="Dead Char", club=club, owner=player, died_on=timezone.now().date()
+    )
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+
+    data = who_is_coming(session)
+    names = [row["character_names"] for group in data["groups"] for row in group[1]]
+    assert "Active Char" in names
+    assert "Archived Char" not in names
+    assert "Dead Char" not in names
+    assert data["unanswered"] == []
+
+
+@pytest.mark.story("P14")
+def test_attendance_rows_hides_dead_and_archived_for_upcoming_session():
+    """An upcoming session does not offer dead or archived characters as checkboxes."""
+    club, gm, player, session = _make_club_and_session()
+    Character.objects.create(name="Active Char", club=club, owner=player)
+    Character.objects.create(
+        name="Archived Char", club=club, owner=player, archived_at=timezone.now()
+    )
+    Character.objects.create(
+        name="Dead Char", club=club, owner=player, died_on=timezone.now().date()
+    )
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+
+    rows = attendance_rows(session, club)
+    char_names = [cr["character"].name for r in rows for cr in r["characters"]]
+    assert "Active Char" in char_names
+    assert "Archived Char" not in char_names
+    assert "Dead Char" not in char_names
+
+
+@pytest.mark.story("P14")
+def test_save_attendance_ignores_dead_and_archived_ids_for_upcoming_session():
+    """save_attendance writes rows only for active characters of an upcoming session."""
+    club, gm, player, session = _make_club_and_session()
+    active_char = Character.objects.create(name="Active Char", club=club, owner=player)
+    archived_char = Character.objects.create(
+        name="Archived Char", club=club, owner=player, archived_at=timezone.now()
+    )
+    dead_char = Character.objects.create(
+        name="Dead Char", club=club, owner=player, died_on=timezone.now().date()
+    )
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+
+    changed = save_attendance(
+        session, {active_char.pk, archived_char.pk, dead_char.pk}, gm.user, club
+    )
+
+    assert session.attendance.count() == 1
+    assert session.attendance.get(character=active_char).played is True
+    assert {c.pk for c in changed} == {active_char.pk}
+
+
+@pytest.mark.story("P14")
+def test_ended_session_keeps_character_that_died_after_playing():
+    """A past session keeps a character that died after playing, on the page and on re-save."""
+    club, gm, player, session = _make_club_and_session()
+    session.starts_at = timezone.datetime(2024, 6, 15, 16, 0, tzinfo=UTC)
+    session.ends_at = timezone.datetime(2024, 6, 15, 17, 0, tzinfo=UTC)
+    session.save()
+    char = Character.objects.create(name="Char", club=club, owner=player)
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+    SessionAttendance.objects.create(
+        session=session, character=char, played=True, confirmed_by=gm.user
+    )
+    # The character dies after the session has ended.
+    char.died_on = timezone.now().date()
+    char.save()
+
+    # Still listed on the attendance page, ticked as played.
+    rows = attendance_rows(session, club)
+    assert len(rows) == 1
+    assert rows[0]["characters"][0]["character"] == char
+    assert rows[0]["characters"][0]["checked"] is True
+
+    # Survives a re-save with no history written for an unchanged value.
+    save_attendance(session, {char.pk}, gm.user, club)
+    assert session.attendance.get(character=char).played is True
+    assert AttendanceChange.objects.count() == 0
+
+    # Still in Who is coming for the past session.
+    data = who_is_coming(session)
+    names = [row["character_names"] for group in data["groups"] for row in group[1]]
+    assert char.name in names
+
+
+@pytest.mark.story("P14")
+def test_ended_session_keeps_archived_character_that_played(client):
+    """A past session keeps an archived character that played; bringing refuses it now."""
+    club, gm, player, session = _make_club_and_session()
+    session.starts_at = timezone.datetime(2024, 6, 15, 16, 0, tzinfo=UTC)
+    session.ends_at = timezone.datetime(2024, 6, 15, 17, 0, tzinfo=UTC)
+    session.save()
+    archived_char = Character.objects.create(
+        name="Archived Char", club=club, owner=player, archived_at=timezone.now()
+    )
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+    SessionAttendance.objects.create(
+        session=session, character=archived_char, played=True, confirmed_by=gm.user
+    )
+
+    rows = attendance_rows(session, club)
+    assert len(rows) == 1
+    assert rows[0]["characters"][0]["character"] == archived_char
+
+    # The bringing view refuses a dead or archived character even for a started session.
+    session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
+    session.save()
+    client.force_login(player.user)
+    url = reverse("play_sessions:bringing", kwargs={"club_slug": club.slug, "pk": session.pk})
+    response = client.post(url, {"character": archived_char.pk})
+    assert response.status_code == 400
+    assert not AttendanceHint.objects.filter(session=session).exists()
