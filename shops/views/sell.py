@@ -17,7 +17,7 @@ from accounts.scoping import club_get_object_or_404
 from items.models import Item
 from items.services import StackedPricingService
 from ledger.coins import format_coins
-from ledger.services import InsufficientItems, available_coins, available_items, held_items
+from ledger.services import InsufficientItems, available_items, held_items
 from player_characters.junk import junk_rows, reduce_junk
 from player_characters.life import LifeError, sell_block_reason
 from player_characters.selection import selected_character
@@ -26,7 +26,12 @@ from shops.models import Shop
 from shops.selling import sale_total
 from shops.selling import sell as do_sell
 from shops.services import ShopError, buy_price, is_open
-from shops.views.browse import _inventory_context, add_recent_shop
+from shops.views.browse import (
+    _confirm_modal_context,
+    _inventory_context,
+    _parse_quantity,
+    add_recent_shop,
+)
 
 
 @club_member_required
@@ -153,39 +158,25 @@ def _sell_modal_context(request, shop, character, item):
     junk = {r.item.pk: r.quantity for r in junk_rows(character)} if character else {}
     available = available_items(character).get(item.pk, 0) if character else 0
     form = SellForm(request.GET or None, max_quantity=available)
-    quantity = 1
-    if form.is_bound:
-        if form.is_valid():
-            quantity = form.cleaned_data["quantity"]
-        else:
-            try:
-                quantity = max(int(form.data.get("quantity", 1)), 0)
-            except (TypeError, ValueError):
-                quantity = 0
+    quantity = _parse_quantity(form)
     price = buy_price(shop, item)
     total = sale_total(shop, item, quantity)
-    before = available_coins(character) if character else None
-    after = before - total if character else None
-    short = character is not None and after < 0
     units = quantity
     unit_text = StackedPricingService.unit_label(item, quantity)
     if item.is_stacked and total == 0:
         error = f"{unit_text} is worth less than 1 cp here. Set it aside instead."
-    return {
-        "shop": shop,
-        "character": character,
-        "item": item,
-        "form": form,
-        "quantity": quantity,
-        "price": price,
-        "total": total,
-        "before": before,
-        "after": after,
-        "short": short,
-        "units": units,
-        "unit_text": unit_text,
-        "junk_quantity": junk.get(item.pk, 0),
-        "available": available,
-        "held": held_items(character).get(item.pk, 0) if character else 0,
-        "error": error,
-    }
+    return _confirm_modal_context(
+        character,
+        shop,
+        quantity,
+        price,
+        total,
+        form,
+        error,
+        item=item,
+        units=units,
+        unit_text=unit_text,
+        junk_quantity=junk.get(item.pk, 0),
+        available=available,
+        held=held_items(character).get(item.pk, 0) if character else 0,
+    )

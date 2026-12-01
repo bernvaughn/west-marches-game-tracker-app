@@ -17,7 +17,7 @@ from shops.buying import buy as buy_service
 from shops.forms.buy import BuyForm
 from shops.models import Shop, ShopStock
 from shops.services import PriceChanged, ShopError, format_vs_base_text, is_open, sell_price
-from shops.views.browse import add_recent_shop
+from shops.views.browse import _confirm_modal_context, _parse_quantity, add_recent_shop
 
 
 @club_member_required
@@ -104,42 +104,29 @@ def buy(request, club_slug, shop_id, stock_id):
             error = reason
 
     stock.refresh_from_db()
-    quantity = 1
-    if form.is_bound and form.is_valid():
-        quantity = form.cleaned_data["quantity"]
-    elif form.is_bound:
-        try:
-            quantity = max(int(form.data.get("quantity", 1)), 0)
-        except (TypeError, ValueError):
-            quantity = 0
+    quantity = _parse_quantity(form)
     units = quantity * stock.bundle_units
-    before = available_coins(character) if character else None
     total = unit_price * quantity
-    after = before - total if character else None
     return render_modal_or_page(
         request,
         "shops/buy/_confirm.html",
         "shops/buy/buy.html",
-        {
-            "quantity": quantity,
-            "total": total,
-            "before": before,
-            "after": after,
-            "short": character is not None and after < 0,
-            "shop": shop,
-            "stock": stock,
-            "price": unit_price,
-            "base_value": base_value,
-            "sell_percent": sell_percent,
-            "vs_base_text": format_vs_base_text(vs_base),
-            "form": form,
-            "error": error,
-            "character": character,
-            "coins": coin_summary(character) if character else None,
-            "junk_value": junk_value(character) if character else 0,
-            "available": available_coins(character) if character else None,
-            "sold_out": stock.quantity == 0,
-            "units": units,
-            "bundle_units": stock.bundle_units,
-        },
+        _confirm_modal_context(
+            character,
+            shop,
+            quantity,
+            unit_price,
+            total,
+            form,
+            error,
+            stock=stock,
+            base_value=base_value,
+            sell_percent=sell_percent,
+            vs_base_text=format_vs_base_text(vs_base),
+            coins=coin_summary(character) if character else None,
+            junk_value=junk_value(character) if character else 0,
+            sold_out=stock.quantity == 0,
+            units=units,
+            bundle_units=stock.bundle_units,
+        ),
     )

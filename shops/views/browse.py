@@ -14,6 +14,7 @@ from accounts.mixins import (
     PermissionMixin,
 )
 from accounts.permissions import club_member_required
+from ledger.services import available_coins
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
@@ -48,6 +49,43 @@ def add_recent_shop(request, shop_id):
     if len(recent) > MAX_RECENT_SHOPS:
         recent = recent[:MAX_RECENT_SHOPS]
     request.session[session_key] = recent
+
+
+def _parse_quantity(form, default=1):
+    """Parse quantity from a bound form, falling back to raw form data.
+
+    Returns ``default`` for an unbound form.
+    """
+    if not form.is_bound:
+        return default
+    if form.is_valid():
+        return form.cleaned_data["quantity"]
+    try:
+        return max(int(form.data.get("quantity", 1)), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _confirm_modal_context(character, shop, quantity, price, total, form, error, **extra):
+    """Build the shared confirm-modal context and merge view-specific keys."""
+    before = available_coins(character) if character else None
+    after = before - total if character else None
+    available = available_coins(character) if character else None
+    context = {
+        "shop": shop,
+        "character": character,
+        "quantity": quantity,
+        "price": price,
+        "total": total,
+        "before": before,
+        "after": after,
+        "short": character is not None and after < 0,
+        "form": form,
+        "error": error,
+        "available": available,
+    }
+    context.update(extra)
+    return context
 
 
 def _load_shop(view, shop_id, is_club_admin):
