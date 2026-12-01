@@ -13,6 +13,7 @@ from play_sessions.models import PlaySession, SessionAttendance
 
 MILESTONES = ((1, "First steps"), (5, "Regular"), (10, "Veteran"), (25, "Legend"))
 NEW_DAYS = 7
+STREAK_MIN = 2
 
 
 def ended_sessions(club, now):
@@ -45,6 +46,39 @@ def played_sessions(character, now):
         .select_related("session")
         .order_by("session__starts_at", "session__id")
     )
+
+
+def streak_stats(character, now):
+    """Return (current_streak, best_streak) for a character.
+
+    The current streak walks the ended, non-cancelled sessions from oldest to
+    newest and counts how many in a row the character played. A missed ended
+    session (no attendance row, or played=False) resets the run to 0.
+    Cancelled sessions are excluded entirely and never break the streak.
+    Best is the longest run over all history.
+    """
+    if character is None:
+        return 0, 0
+
+    ended = ended_sessions(character.club, now)
+    session_ids = list(ended.order_by("starts_at", "id").values_list("pk", flat=True))
+    played = set(
+        SessionAttendance.objects.filter(
+            character=character, session__in=ended, played=True
+        ).values_list("session_id", flat=True)
+    )
+
+    current = 0
+    best = 0
+    run = 0
+    for session_id in session_ids:
+        if session_id in played:
+            run += 1
+            best = max(best, run)
+        else:
+            run = 0
+    current = run
+    return current, best
 
 
 def reached_at(session):
@@ -86,6 +120,15 @@ def build(club, membership, character, now):
         tally = played_sessions(character, now).count()
     else:
         tally = 0
+
+    # Streak: consecutive played sessions counting back from the newest ended one
+    if character:
+        current_streak, best_streak = streak_stats(character, now)
+    else:
+        current_streak, best_streak = 0, 0
+
+    streak = current_streak if current_streak >= STREAK_MIN else 0
+    streak_is_best = current_streak >= STREAK_MIN and current_streak == best_streak
 
     # Milestones
     played_list = list(played_sessions(character, now)) if character else []
@@ -132,4 +175,6 @@ def build(club, membership, character, now):
         "tally": tally,
         "milestones": milestones,
         "next_milestone": next_milestone,
+        "streak": streak,
+        "streak_is_best": streak_is_best,
     }

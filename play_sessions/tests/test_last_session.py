@@ -724,6 +724,342 @@ def test_provider_should_show_true_when_ended_session_exists(club_and_data):
 
 
 # ---------------------------------------------------------------------------
+# Streak tests (streak_stats + build)
+# ---------------------------------------------------------------------------
+
+_STREAK_NOW = timezone.datetime(2024, 6, 10, 12, 0, tzinfo=UTC)
+
+
+def _make_ended_session(club, day_offset, cancelled=False):
+    starts = timezone.datetime(2024, 6, 1 + day_offset, 18, 0, tzinfo=UTC)
+    return _make_session(club, starts, starts + timedelta(hours=4), cancelled=cancelled)
+
+
+def _attend(char, session, played=True):
+    SessionAttendance.objects.create(session=session, character=char, played=played)
+
+
+def test_streak_three_played_sessions(club_and_data):
+    """Three played ended sessions in a row -> current 3, best 3."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    for offset in range(3):
+        s = _make_ended_session(club, offset)
+        _attend(char, s, played=True)
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (3, 3)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 3
+    assert result["streak_is_best"] is True
+
+
+def test_streak_zero_never_played(club_and_data):
+    """Ended sessions but no attendance -> streak 0."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    for offset in range(3):
+        _make_ended_session(club, offset)
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (0, 0)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 0
+    assert result["streak_is_best"] is False
+
+
+def test_streak_zero_missed_latest(club_and_data):
+    """Played earlier sessions but missed the newest -> current streak 0, best 2."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    s1 = _make_ended_session(club, 0)
+    _attend(char, s1, played=True)
+    s2 = _make_ended_session(club, 1)
+    _attend(char, s2, played=True)
+    _make_ended_session(club, 2)  # no attendance row: missed
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (0, 2)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 0
+    assert result["streak_is_best"] is False
+
+
+def test_streak_one_shows_nothing(club_and_data):
+    """A single played session -> build streak 0 (below STREAK_MIN)."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    s = _make_ended_session(club, 0)
+    _attend(char, s, played=True)
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (1, 1)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 0
+    assert result["streak_is_best"] is False
+
+
+def test_cancelled_session_does_not_break_streak(club_and_data):
+    """Play, cancelled, play, play -> streak 3. Cancelled is excluded entirely."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    s1 = _make_ended_session(club, 0)
+    _attend(char, s1, played=True)
+    _make_ended_session(club, 1, cancelled=True)
+    s3 = _make_ended_session(club, 2)
+    _attend(char, s3, played=True)
+    s4 = _make_ended_session(club, 3)
+    _attend(char, s4, played=True)
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (3, 3)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 3
+    assert result["streak_is_best"] is True
+
+
+def test_gap_breaks_streak(club_and_data):
+    """Play, miss, play, play -> streak 2."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    s1 = _make_ended_session(club, 0)
+    _attend(char, s1, played=True)
+    _make_ended_session(club, 1)  # missed: no attendance row
+    s3 = _make_ended_session(club, 2)
+    _attend(char, s3, played=True)
+    s4 = _make_ended_session(club, 3)
+    _attend(char, s4, played=True)
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (2, 2)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 2
+    assert result["streak_is_best"] is True
+
+
+def test_played_false_breaks_streak(club_and_data):
+    """An attendance row with played=False breaks the run."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    s1 = _make_ended_session(club, 0)
+    _attend(char, s1, played=True)
+    s2 = _make_ended_session(club, 1)
+    _attend(char, s2, played=False)
+    s3 = _make_ended_session(club, 2)
+    _attend(char, s3, played=True)
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (1, 1)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 0
+    assert result["streak_is_best"] is False
+
+
+def test_future_session_ignored(club_and_data):
+    """Only ended sessions count; a future played session is ignored."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    s1 = _make_ended_session(club, 0)
+    _attend(char, s1, played=True)
+    future = _make_session(
+        club,
+        timezone.datetime(2024, 6, 20, 18, 0, tzinfo=UTC),
+        timezone.datetime(2024, 6, 20, 22, 0, tzinfo=UTC),
+    )
+    _attend(char, future, played=True)
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (1, 1)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 0
+
+
+def test_best_is_longest_run_not_current(club_and_data):
+    """Older run of 4, gap, run of 2 -> streak 2, best 4, not best."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    for offset in range(4):
+        s = _make_ended_session(club, offset)
+        _attend(char, s, played=True)
+    _make_ended_session(club, 4)  # missed
+    s6 = _make_ended_session(club, 5)
+    _attend(char, s6, played=True)
+    s7 = _make_ended_session(club, 6)
+    _attend(char, s7, played=True)
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (2, 4)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 2
+    assert result["streak_is_best"] is False
+
+
+def test_tied_run_counts_as_best(club_and_data):
+    """Run of 2, gap, run of 2 -> streak 2, best 2, ties count as best."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+    char = club_and_data["char1"]
+
+    for offset in range(2):
+        s = _make_ended_session(club, offset)
+        _attend(char, s, played=True)
+    _make_ended_session(club, 2)  # missed
+    s4 = _make_ended_session(club, 3)
+    _attend(char, s4, played=True)
+    s5 = _make_ended_session(club, 4)
+    _attend(char, s5, played=True)
+
+    current, best = last_session.streak_stats(char, _STREAK_NOW)
+    assert (current, best) == (2, 2)
+
+    result = last_session.build(club, membership, char, _STREAK_NOW)
+    assert result["streak"] == 2
+    assert result["streak_is_best"] is True
+
+
+def test_streak_zero_when_character_none(club_and_data):
+    """character None -> streak 0 and streak_is_best False."""
+    club = club_and_data["club"]
+    membership = club_and_data["player_membership"]
+
+    s = _make_ended_session(club, 0)
+    _attend(club_and_data["char1"], s, played=True)
+
+    current, best = last_session.streak_stats(None, _STREAK_NOW)
+    assert (current, best) == (0, 0)
+
+    result = last_session.build(club, membership, None, _STREAK_NOW)
+    assert result["streak"] == 0
+    assert result["streak_is_best"] is False
+
+
+# ---------------------------------------------------------------------------
+# Dashboard streak integration tests
+# ---------------------------------------------------------------------------
+
+
+def test_dashboard_renders_streak_badge(club_and_data, client):
+    """3 played sessions -> '3 in a row' badge with flame icon."""
+    club = club_and_data["club"]
+    player_user = club_and_data["player_user"]
+    club_and_data["player_membership"]
+    club_and_data["gm_membership"]
+    char = club_and_data["char1"]
+
+    for offset in range(3):
+        s = _make_ended_session(club, offset)
+        SessionAttendance.objects.create(session=s, character=char, played=True)
+
+    with pytest.MonkeyPatch().context() as mp:
+        mp.setattr(timezone, "now", lambda: _STREAK_NOW)
+        client.force_login(player_user)
+        url = reverse("accounts:player_dashboard", args=[club.slug])
+        response = client.get(url)
+
+    assert response.status_code == 200
+    assert b"3 in a row" in response.content
+    assert b'#fire"' in response.content
+
+
+def test_dashboard_no_streak_badge_below_min(club_and_data, client):
+    """Streak 1 -> no 'in a row' text on the card."""
+    club = club_and_data["club"]
+    player_user = club_and_data["player_user"]
+    club_and_data["player_membership"]
+    club_and_data["gm_membership"]
+    char = club_and_data["char1"]
+
+    s = _make_ended_session(club, 0)
+    SessionAttendance.objects.create(session=s, character=char, played=True)
+
+    with pytest.MonkeyPatch().context() as mp:
+        mp.setattr(timezone, "now", lambda: _STREAK_NOW)
+        client.force_login(player_user)
+        url = reverse("accounts:player_dashboard", args=[club.slug])
+        response = client.get(url)
+
+    assert response.status_code == 200
+    assert b"in a row" not in response.content
+
+
+def test_dashboard_best_streak_line_present(club_and_data, client):
+    """Current equals best -> 'Your best streak.' shown."""
+    club = club_and_data["club"]
+    player_user = club_and_data["player_user"]
+    club_and_data["player_membership"]
+    club_and_data["gm_membership"]
+    char = club_and_data["char1"]
+
+    for offset in range(3):
+        s = _make_ended_session(club, offset)
+        SessionAttendance.objects.create(session=s, character=char, played=True)
+
+    with pytest.MonkeyPatch().context() as mp:
+        mp.setattr(timezone, "now", lambda: _STREAK_NOW)
+        client.force_login(player_user)
+        url = reverse("accounts:player_dashboard", args=[club.slug])
+        response = client.get(url)
+
+    assert response.status_code == 200
+    assert b"Your best streak." in response.content
+
+
+def test_dashboard_best_streak_line_absent(club_and_data, client):
+    """Current below best -> best line absent."""
+    club = club_and_data["club"]
+    player_user = club_and_data["player_user"]
+    club_and_data["player_membership"]
+    club_and_data["gm_membership"]
+    char = club_and_data["char1"]
+
+    for offset in range(4):
+        s = _make_ended_session(club, offset)
+        SessionAttendance.objects.create(session=s, character=char, played=True)
+    _make_ended_session(club, 4)  # missed
+    s6 = _make_ended_session(club, 5)
+    SessionAttendance.objects.create(session=s6, character=char, played=True)
+    s7 = _make_ended_session(club, 6)
+    SessionAttendance.objects.create(session=s7, character=char, played=True)
+
+    with pytest.MonkeyPatch().context() as mp:
+        mp.setattr(timezone, "now", lambda: _STREAK_NOW)
+        client.force_login(player_user)
+        url = reverse("accounts:player_dashboard", args=[club.slug])
+        response = client.get(url)
+
+    assert response.status_code == 200
+    assert b"2 in a row" in response.content
+    assert b"Your best streak." not in response.content
+
+
+# ---------------------------------------------------------------------------
 # CSS check
 # ---------------------------------------------------------------------------
 
