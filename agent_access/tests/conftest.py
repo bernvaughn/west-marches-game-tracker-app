@@ -4,6 +4,7 @@ import pytest
 from django.test import Client
 
 from accounts.models import Membership, User
+from agent_access.models import ProposedChange
 from agent_access.tokens import create_token
 
 MCP_HEADERS = {
@@ -52,3 +53,43 @@ def mcp(mcp_raw):
         return response.status_code, data.get("result", data)
 
     return call
+
+
+@pytest.fixture
+def make_change():
+    """Factory for creating ProposedChange instances.
+
+    Usage: make_change(connection=conn, kind='shop_create', payload={}, status='pending', **kw)
+    """
+
+    def _make(connection=None, kind="shop_create", payload=None, status="pending", **kw):
+        if payload is None:
+            payload = {
+                "name": "Test Shop",
+                "description": "",
+                "keeper_name": "",
+                "keeper_description": "",
+                "color": "parchment",
+                "silhouette": "hooded_trader",
+                "building": "general_store",
+                "street_position": 0,
+                "symbol": "",
+                "sell_percent": 100,
+                "buy_percent": 50,
+            }
+        if connection is None:
+            # Will be overridden in tests that need a real connection
+            from agent_access.models import AgentConnection
+
+            connection = AgentConnection.objects.first()
+        club = connection.club if connection else None
+        return ProposedChange.objects.create(
+            club=club,
+            connection=connection,
+            kind=kind,
+            payload=payload,
+            status=status,
+            **kw,
+        )
+
+    return _make
