@@ -280,7 +280,7 @@ These are the 12 project apps installed in `INSTALLED_APPS` today. Most of their
 | `map` | Basic hex maps with no art (a club can have several), drawn with plain colors and symbols; which players have visited which tiles; and encounters and locations on those tiles |
 | `quests` | Small side quests, such as gathering items during a session and trading them in for a reward or more money |
 | `downtime` | Downtime points and actions characters spend between sessions, with requests, results, and entries |
-| `agent_access` | OAuth sign-in (`django-oauth-toolkit`) and the MCP endpoint at `/mcp`: a game master's AI agent can propose awards from session notes, which the game master reviews and confirms on the site (the app is not named `mcp`, which would clash with the `mcp` Python package) |
+| `agent_access` | OAuth sign-in (`django-oauth-toolkit`) and the MCP endpoint at `/mcp`: a game master's AI agent can propose awards from session notes, read the club's shops, and propose new ones. The game master reviews and confirms awards on the site. Club admins approve, reject, and undo proposed shops (the app is not named `mcp`, which would clash with the `mcp` Python package) |
 | `starting_equipment` | Starting equipment templates by class and background, with choice groups, packs, and coins for new characters |
 
 All data belongs to a club (a group of people and their game data), and one club never sees another's. Stories exist for all the apps. A site admin runs the whole site; inside a club, admin and game master are separate permissions that one account can hold together. Each club has its own item catalogue, so clubs can add their own homebrew items. The `items` app defines items; the `shops` app only holds inventories that point at a club's catalogue (a shop sees only its own club's items) and handles buying and selling. Loot and quests use the same catalogue. Coins are stored as copper and shown as copper, silver, gold, and platinum. The `ledger` app records every gain or loss of items or coins for a character with a note and a date, such as `traded to <character name>` or `awarded by <game master name>`.
@@ -366,16 +366,35 @@ uv run python manage.py send_test_email you@example.com
 
 ## Agent access (MCP)
 
-Propose-then-confirm for everything in the first version, with map updates from notes coming soon. Stories A1 to A7 are in [docs/USER_STORIES.md](docs/USER_STORIES.md).
+Propose-then-confirm for everything in the first version, with map updates from notes coming soon. Stories A1 to A7 and A9 to A14 are in [docs/USER_STORIES.md](docs/USER_STORIES.md).
 
 MCP is an open standard that lets an AI agent call named actions ("tools") on another program. The app serves an MCP endpoint at `/mcp` over HTTPS, and a game master's agent connects to it, looks up characters and catalogue items, and proposes awards from session notes. The game master confirms the batch on the site before anything is applied.
+
+### Proposed shops
+
+- **Tools.** `list_shops` and `get_shop` read the club's shops, including stock rows. Both are read only. `propose_shop` proposes a new shop; nothing exists until a club admin approves it.
+- **Flow.** Propose, review on the site, approve or reject, undo. A pending proposal can be approved or rejected. An approved shop can be undone only while it is untouched.
+
+```mermaid
+flowchart LR
+    accTitle: Propose, review, approve, reject, undo a shop
+    Agent["Agent over MCP"] -->|propose_shop| Pending["Proposed change: pending"]
+    Pending -->|Club admin approves| Approved["Shop created: approved"]
+    Pending -->|Club admin rejects| Rejected["No shop: rejected"]
+    Approved -->|Club admin undoes| Reversed["Shop deleted: reversed"]
+```
+
+- **Who approves.** Club admins only. A game master or player gets 403 on the review pages.
+- **Limits.** Shop name: 200 characters. Description and keeper text: 5000 characters each. Agent note: 2000 characters. Sell and buy percents: 0 to 1000. At most 20 pending shop proposals per connection.
+- **Undo.** Undo deletes an untouched shop and refuses otherwise. It refuses if the shop was edited, has stock, rotations, favourites, or ledger entries, or is already gone. The app never deletes data that has history, so there is no Retire feature and no hidden flag.
+- **Audit.** Every step is written to `TokenAuditLog`: `propose`, `approve`, `reject`, `undo`.
 
 - **Fits the plan.** Sign-in uses OAuth through `django-oauth-toolkit`, and the endpoint is served with the `mcp` package ([PyPI](https://pypi.org/project/mcp/)). No new server or paid service is needed. Each agent call is an ordinary short request, so the sizing in [Sizing check](#sizing-check) still holds. Avoid long-lived streaming connections, which would tie up gunicorn workers on one small CPU.
 - **Spec moves quickly.** The MCP specification is dated and changes between revisions; the 2025-03-26 revision added OAuth 2.1 authorization and Streamable HTTP, and a later revision reportedly removed protocol sessions ([summary](https://www.getmaxim.ai/topics/mcp-gateway/mcp-specification)). Choose a library that tracks the current revision, and re-check before building.
 - **Which agents.** Some game masters use Claude and some use Meta's Muse. Claude connects to a remote MCP server by URL as a custom connector, from Anthropic's cloud, and Claude's docs describe both OAuth sign-in and fixed request headers such as a bearer token, though one of Claude's own pages lists fixed headers as beta ([Claude custom connectors](https://claude.com/docs/connectors/custom), [Claude authentication](https://claude.com/docs/connectors/building/authentication)). Muse is less clear: Meta's documentation does not mention MCP in the consumer app, while several third-party guides show a remote server added as a custom connector over Streamable HTTP with OAuth sign-in, and Meta's coding agent supports MCP directly ([guide](https://anythingmcp.com/guides/clients/muse), [Meta Muse MCP summary](https://www.aiagentslibrary.com/blog/meta-muse-connectors/)). Treat Muse support as unconfirmed until tested with a real account.
 - **Authentication.** Both can use OAuth sign-in, so the plan is OAuth with the game master's own app account as the sign-in step: they log in, pick a club, and approve. A fixed token is a fallback for agent software that cannot sign in.
 - **A domain is now required.** Claude and Muse call the server from their own clouds, so the app needs a public HTTPS address ([Claude custom connectors](https://claude.com/docs/connectors/custom)). A bare IP address is not enough in practice; buy a domain.
-- **Safety.** The agent only proposes; the game master confirms; the ledger stays append-only. The agent has the connecting game master's permissions in one club, cannot see player emails or messages, and its tool results are treated as data. Session notes and character text can contain instructions, and the confirm step is what keeps a stray instruction from changing anyone's coins.
+- **Safety.** The agent only proposes; the game master confirms; the ledger stays append-only. The agent has the connecting game master's permissions in one club, cannot see player emails or messages, and its tool results are treated as data. Session notes and character text can contain instructions, and the confirm step is what keeps a stray instruction from changing anyone's coins. For proposed shops, a club admin — not the game master — approves, rejects, or undoes. A GM or player gets 403.
 
 ## Cost control
 
