@@ -1,5 +1,5 @@
 """Downtime agenda views (U72): one month view of rotations, quests, downtime
-    actions and sessions."""
+actions and sessions."""
 
 import calendar
 from dataclasses import dataclass, field
