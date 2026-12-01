@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import AgentConnection, ProposedBatch, ProposedItem, ProposedLine, TokenAuditLog
+from .models import (
+    AgentConnection,
+    ProposedBatch,
+    ProposedChange,
+    ProposedItem,
+    ProposedLine,
+    TokenAuditLog,
+)
 
 
 @admin.register(TokenAuditLog)
@@ -68,3 +75,23 @@ class ProposedLineAdmin(admin.ModelAdmin):
     ordering = ["-batch__created"]
     autocomplete_fields = ["batch", "character", "item", "proposed_item"]
     list_select_related = ["batch", "character", "item"]
+
+
+@admin.register(ProposedChange)
+class ProposedChangeAdmin(admin.ModelAdmin):
+    list_display = ["id", "club", "connection", "kind", "status", "created"]
+    list_filter = ["club", "kind", "status"]
+    search_fields = ["connection__label", "idempotency_key", "note"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
+    autocomplete_fields = ["club", "connection", "approved_by", "rejected_by", "reversed_by"]
+    readonly_fields = [
+        "created",
+        "approved_at",
+        "rejected_at",
+        "reversed_at",
+        "payload",
+        "before",
+        "applied",
+    ]
+    list_select_related = ["club", "connection"]
