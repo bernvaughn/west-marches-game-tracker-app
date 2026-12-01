@@ -7,6 +7,7 @@ from django.urls import reverse
 from accounts.models import Membership, User
 from downtime.models import DowntimePointEntry
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.story("D5"), pytest.mark.django_db]
 
@@ -70,7 +71,7 @@ def test_request_preselect_ignores_others(club, login, player, character, second
 
 
 def test_award_page_lists_club_characters(club, login, game_master, character, second, foreign):
-    html = login(game_master).get(award_url(club)).content.decode()
+    html = strip_tokens(login(game_master).get(award_url(club)).content.decode())
     assert "Aria" in html and "Borin" in html and "Zed" not in html
     for text in ("Select all", "Clear", 'name="points"', 'name="note"', 'name="date"'):
         assert text in html

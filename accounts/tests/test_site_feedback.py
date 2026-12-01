@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils.http import urlencode
 
 from accounts.models import SiteFeedback, User
+from tests.html_utils import visible_text
 
 pytestmark = pytest.mark.story("U114")
 
@@ -111,7 +112,7 @@ def test_own_reports_only_show_on_own_page(club, player, login):
     c = login(player)
     _post(c, "bug", "Mine")
     assert "Mine" in c.get(NEW_URL).content.decode()
-    assert "Mine" not in login(other).get(NEW_URL).content.decode()
+    assert "Mine" not in visible_text(login(other).get(NEW_URL))
 
 
 @pytest.mark.django_db

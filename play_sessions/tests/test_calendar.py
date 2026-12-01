@@ -17,6 +17,7 @@ from play_sessions.calendar import month_grid, next_session, parse_month
 from play_sessions.feed import build_ics, get_or_create_token
 from play_sessions.models import PlayerRSVP, PlaySession
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("P3")]
 
@@ -672,7 +673,7 @@ def test_calendar_coming_up_list_renders_above_grid(client, club, game_master):
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
     response = client.get(url)
     assert response.status_code == 200
-    content = response.content.decode()
+    content = strip_tokens(response.content.decode())
     # Coming up list appears before the grid
     coming_up_pos = content.index("coming-up")
     grid_pos = content.index("sessions-grid")
@@ -1020,7 +1021,7 @@ def test_calendar_coming_up_capped_at_five(client, club, game_master):
     response = client.get(url)
 
     assert response.status_code == 200
-    content = response.content.decode()
+    content = strip_tokens(response.content.decode())
     # Check only the coming-up section
     coming_up_pos = content.index("coming-up")
     coming_up_end = content.index("</section>", coming_up_pos)

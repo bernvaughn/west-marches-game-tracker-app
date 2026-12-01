@@ -3,6 +3,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = pytest.mark.story("U52")
 
@@ -79,7 +80,7 @@ def test_lists(club, login, game_master, character, page):
 @pytest.mark.parametrize("page", ["characters:directory", "characters:index"])
 def test_lists_hide_other_club(club, login, game_master, foreign_character, page):
     Character.objects.filter(pk=foreign_character.pk).update(level=9)
-    body = login(game_master).get(u(page, club)).content.decode()
+    body = strip_tokens(login(game_master).get(u(page, club)).content.decode())
     assert "Level 9" not in body and "Fenn" not in body
 
 

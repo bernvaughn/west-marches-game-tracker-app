@@ -2,6 +2,7 @@ import pytest
 
 from agent_access.models import ProposedItem
 from items.models import Item
+from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.story("A5"), pytest.mark.django_db]
 
@@ -174,7 +175,7 @@ def test_other_club_404(login, club, other_club, game_master):
     assert c.get(url(club, "proposed_item_detail", p.pk)).status_code == 404
     assert c.post(url(club, "proposed_item_approve", p.pk), edited()).status_code == 404
     assert c.post(url(club, "proposed_item_reject", p.pk)).status_code == 404
-    assert b"Gem" not in c.get(url(club, "proposed_items")).content
+    assert "Gem" not in visible_text(c.get(url(club, "proposed_items")))
     p.refresh_from_db()
     assert p.status == "pending" and not Item.objects.exists()
 

@@ -8,6 +8,7 @@ from ledger.services import Line, record
 from player_characters.inventory import inventory_rows
 from player_characters.item_cards import build_cards, too_many
 from player_characters.notes import set_note
+from tests.html_utils import strip_tokens
 
 pytestmark = [
     pytest.mark.story("U127"),
@@ -137,7 +138,9 @@ def test_inventory_phone_markup(login, club, player, character, item, rope):
 
 def test_print_card_stacked_one_card_held_pill_no_circles(login, club, player, character, rope):
     record(character, "award", [Line(item=rope, quantity=50)])
-    body = login(player).get(print_item_url(club, character, rope, layout="grid")).content.decode()
+    body = strip_tokens(
+        login(player).get(print_item_url(club, character, rope, layout="grid")).content.decode()
+    )
     assert body.count('<article class="wm-item-card wm-pass"') == 1
     assert "50 ft Rope" in body
     assert "Held" in body

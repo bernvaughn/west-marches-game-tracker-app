@@ -2,6 +2,7 @@ import pytest
 from django.urls import reverse
 
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 
 def u(name, club, pk=None):
@@ -20,7 +21,7 @@ def sheet(funded):
 
 @pytest.mark.story("U8")
 def test_coins_split(club, login, player, sheet):
-    html = login(player).get(u("characters:detail", club, sheet.pk)).content.decode()
+    html = strip_tokens(login(player).get(u("characters:detail", club, sheet.pk)).content.decode())
     assert "10 gp" in html
     for zero in ("pp: 0", "sp: 0", "cp: 0"):
         assert zero not in html
@@ -87,7 +88,7 @@ def test_foreign_member_gets_404(club, login, foreign_member, character):
 
 @pytest.mark.story("U2")
 def test_index_lists_all_without_inventory(club, login, other_player, sheet):
-    html = login(other_player).get(u("characters:directory", club)).content.decode()
+    html = strip_tokens(login(other_player).get(u("characters:directory", club)).content.decode())
     assert "Aria" in html and "Player" in html and "Rope" not in html
     assert Character.objects.count() == 1
 

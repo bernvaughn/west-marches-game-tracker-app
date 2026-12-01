@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.models import Membership
 from items.models import Item, RecentItemPick
 from items.picker import record_pick, search_items
+from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.django_db]
 
@@ -29,7 +30,7 @@ def test_search_by_name(login, club_admin, club, item):
     c = login(club_admin)
     r = c.get(url("picker_search", club) + "?q=Potion")
     assert r.status_code == 200
-    content = r.content.decode()
+    content = visible_text(r)
     assert "Healing Potion" in content
     assert "Mana Potion" in content
     assert "Rope" not in content

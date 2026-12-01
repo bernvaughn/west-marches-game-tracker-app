@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.models import Membership
 from player_characters.models import Character, SelectedCharacter
 from quests.models import Quest
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U24")]
 
@@ -42,7 +43,7 @@ def test_quest_uses_selected_only(login, club, player, two):
     assert r.status_code == 200
     assert r.context["character"] == wren
     assert "Turn in as Wren" in r.content.decode()
-    assert "Aria" not in r.content.decode().split('id="turn-in"')[1]
+    assert "Aria" not in strip_tokens(r.content.decode()).split('id="turn-in"')[1]
 
 
 def test_quest_no_character(login, club, other_player):

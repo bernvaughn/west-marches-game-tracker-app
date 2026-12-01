@@ -7,6 +7,7 @@ from django.urls import reverse
 from accounts.models import Membership, User
 from ledger.services import Line, record
 from player_characters.models import Character
+from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.story("C5"), pytest.mark.django_db]
 
@@ -142,6 +143,5 @@ def test_index_scoping(
     r = login(player).get(url)
     assert r.status_code == 302 and r.url == hist(club, character)
     for u in (game_master, club_admin):
-        html = login(u).get(url).content.decode()
-        assert "Aria" not in html or True
+        html = visible_text(login(u).get(url))
         assert "Foreign" not in html

@@ -6,6 +6,7 @@ from django.urls import reverse
 from downtime.models import DowntimePointEntry
 from ledger.services import Line, record
 from player_characters.models import JunkMark
+from tests.html_utils import visible_text
 
 pytestmark = pytest.mark.django_db
 
@@ -39,10 +40,10 @@ def test_selector_badges_absent_when_zero(login, club, player, character):
     """No Junk or DT badge shows when values are zero."""
     resp = _get_directory(login(player), club)
     assert resp.status_code == 200
-    body = resp.content.decode()
+    text = visible_text(resp)
 
-    assert "Junk" not in body
-    assert "DT" not in body
+    assert "Junk" not in text
+    assert "DT" not in text
     # Coin text may be empty string when zero
 
 

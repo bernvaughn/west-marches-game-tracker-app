@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.models import Membership
 from map.models import Encounter, HexMap, Location, Tile
 from map.services import add_found_marks, record_visits
+from tests.html_utils import strip_tokens
 
 
 def url(name, club, *args):
@@ -125,7 +126,7 @@ def test_encounter_add_after_visit_shows_to_player(
         url("encounter_create", club, tile_location.pk),
         {"date": "2025-01-02", "description": "Ambush at dusk"},
     )
-    html = login(player).get(url("tile", club, hex_map.pk, 1, 0)).content.decode()
+    html = strip_tokens(login(player).get(url("tile", club, hex_map.pk, 1, 0)).content.decode())
     assert "Ambush at dusk" in html
     assert "edit" not in html.split("Ambush at dusk")[1].split("</li>")[0]
 

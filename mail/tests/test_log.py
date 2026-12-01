@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from accounts.models import Membership, User
 from mail.models import DoNotEmail, EmailMessage, JobRun
+from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.django_db]
 
@@ -81,8 +82,9 @@ class TestEmailLog:
         assert "20" in content  # year
 
         # Ensure no body or link fields are exposed
-        assert "body" not in content.lower() or "Body" not in content
-        assert "link" not in content.lower() or "Link" not in content
+        text = visible_text(content).lower()
+        assert "body" not in text
+        assert "link" not in text
 
     def test_log_background_jobs_panel_for_site_admin(self, site_admin, club_admin, login, club):
         """Site admin sees background jobs panel; club admin does not."""

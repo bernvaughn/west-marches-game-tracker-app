@@ -7,6 +7,7 @@ from accounts.models import Membership
 from items.tests.factories import _get_or_create_item, add_slot, make_container
 from player_characters.models import Character
 from shops.models import ShopStock
+from tests.html_utils import visible_text
 
 HX = {"HTTP_HX_REQUEST": "true"}
 
@@ -116,7 +117,7 @@ class TestShopBuyModalLootPreview:
         assert "Letter A" in content
         assert "Letter B" in content
         # No Open button
-        assert "Open" not in content or "open" not in content.lower()
+        assert "open" not in visible_text(content).lower()
 
     def test_buy_modal_masks_unknown_for_player(
         self, client, club, player, character, shop, always_open, shop_stock_unknown
@@ -150,8 +151,8 @@ class TestShopBuyModalLootPreview:
         client.force_login(player)
         url = reverse("shops:buy", args=[club.slug, shop.pk, shop_stock.pk])
         response = client.get(url, **HX)
-        content = response.content.decode().lower()
-        assert "open" not in content
+        content = visible_text(response)
+        assert "open" not in content.lower()
 
 
 @pytest.mark.django_db

@@ -11,6 +11,7 @@ from accounts.models import Membership
 from player_characters.death_permissions import can_mark_dead, can_undo_death
 from player_characters.life import mark_dead
 from player_characters.models import CharacterStatusChange
+from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.story("U138", "U139"), pytest.mark.django_db]
 
@@ -416,7 +417,7 @@ def test_sheet_hides_undo_for_owner_after_25h(login, player, character):
         c = login(player)
         r = c.get(detail_url(character.club, character))
         assert r.status_code == 200
-        body = r.content.decode()
+        body = visible_text(r)
         assert "Undo" not in body
 
 

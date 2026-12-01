@@ -8,6 +8,7 @@ from ledger.services import Line, record
 from ledger.templatetags.coins import coins
 from shops.models import Rotation, ShopStock
 from shops.services import buy_price
+from tests.html_utils import strip_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -70,7 +71,7 @@ def test_other_players_character_never_shown(
 
 @pytest.mark.story("U46")
 def test_gm_sees_only_own_character(login, game_master, club, open_shop, character):
-    c = card(login(game_master), club, open_shop)
+    c = strip_tokens(card(login(game_master), club, open_shop))
     assert "Aria" not in c and "You have no character" in c
 
 

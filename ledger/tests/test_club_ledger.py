@@ -12,6 +12,7 @@ from ledger import views
 from ledger.services import Line, record
 from player_characters.models import Character
 from shops.models import Shop
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.story("U50"), pytest.mark.django_db]
 
@@ -162,7 +163,7 @@ def test_cross_club_isolation(login, game_master, club, other_club, character, i
 def test_back_link(login, game_master, player, club, character):
     url = hist(club, character)
     qs = f"?from=ledger&character={character.pk}&kind=award&ledger_page=2&junk=<x>"
-    html = login(game_master).get(url + qs).content.decode()
+    html = strip_tokens(login(game_master).get(url + qs).content.decode())
     assert "Back to club ledger" in html
     assert f"{index(club)}?character={character.pk}&amp;kind=award&amp;page=2" in html
     assert "junk" not in html.split("Back to club ledger")[0].split("<header")[-1]
