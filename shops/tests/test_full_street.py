@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from shops.models import Rotation, Shop
 from shops.views.browse import street_lots
+from tests.html_utils import strip_tokens
 
 
 def normalize_html(html):
@@ -68,7 +69,7 @@ def test_filler_hidden_and_links(login, player, club, other_club):
     open_shop(club, "Two", street_position=5)
     Shop.objects.create(club=club, name="Shut")
     open_shop(other_club, "Elsewhere")
-    body = page(login, player, club)
+    body = strip_tokens(page(login, player, club))
     ul = body[body.index('<ul class="wm-street"') :]
     ul = ul[: ul.index("</ul>")]
     items = re.findall(r"<li.*?</li>", ul, re.S)

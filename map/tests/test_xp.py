@@ -4,6 +4,7 @@ from django.urls import reverse
 from accounts.models import Club
 from map.models import Location, XPLevel
 from map.xp import DEFAULT_XP_TABLE, band_label, xp_for
+from tests.html_utils import strip_tokens
 
 m13 = pytest.mark.story("M13")
 m11 = pytest.mark.story("M11")
@@ -70,7 +71,7 @@ def test_gm_and_player_cannot_save(login, club, game_master, player):
     for user in (game_master, player):
         assert login(user).post(xp_url(club), payload(**{"discover_1-2": 1})).status_code == 403
     assert XPLevel.objects.get(club=club, band="1-2").discover_xp == 75
-    html = login(game_master).get(xp_url(club)).content.decode()
+    html = strip_tokens(login(game_master).get(xp_url(club)).content.decode())
     assert 'name="discover_' not in html and "Save" not in html
 
 
@@ -106,7 +107,7 @@ def test_tile_shows_xp(login, club, hex_map, tile_location, game_master):
 @m11
 def test_empty_band_shows_nothing(login, club, hex_map, tile_location, game_master):
     Location.objects.filter(pk=tile_location.pk).update(target_band="")
-    content = login(game_master).get(tile_url(hex_map, club)).content.decode()
+    content = strip_tokens(login(game_master).get(tile_url(hex_map, club)).content.decode())
     # Check main content area only, not side menu which has "XP table"
     main_start = content.index("<main")
     main_content = content[main_start:]

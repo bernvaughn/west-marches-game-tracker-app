@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from ledger.coins import format_coins
 from shops.models import Rotation, Shop
+from tests.html_utils import visible_text
 
 pytestmark = pytest.mark.django_db
 
@@ -70,7 +71,7 @@ def test_sold_out_disappears(login, player, club, shop, always_open, stock):
     c = login(player)
     assert "Rope" in c.get(url("stock_fragment", club, shop.id)).content.decode()
     type(stock).objects.filter(pk=stock.pk).update(quantity=0)
-    assert "Rope" not in c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Rope" not in visible_text(c.get(url("stock_fragment", club, shop.id)))
 
 
 @pytest.mark.story("C4")
@@ -79,7 +80,7 @@ def test_retired_hidden_and_fragment_has_no_inputs(
 ):
     item.retired = True
     item.save()
-    body = login(player).get(url("stock_fragment", club, shop.id)).content.decode()
+    body = visible_text(login(player).get(url("stock_fragment", club, shop.id)))
     assert "Rope" not in body
     stock.item.retired = False
     stock.item.save()

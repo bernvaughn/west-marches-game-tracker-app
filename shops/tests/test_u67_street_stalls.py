@@ -10,6 +10,7 @@ from items.models import Item
 from player_characters.models import Character, JunkMark
 from shops.models import Rotation, Shop
 from shops.views.browse import street_lots, street_stalls
+from tests.html_utils import strip_tokens
 
 
 def normalize_html(html):
@@ -180,7 +181,7 @@ def test_other_clubs_stall_not_shown(login, club, other_club, player, item):
     other_item = Item.objects.create(club=other_club, name="Rope", value_cp=100)
     open_stall(other_club, other_user, "Zed", other_item)
     assert street_stalls(club) == []
-    assert "Zed" not in street(login, player, club)
+    assert "Zed" not in strip_tokens(street(login, player, club))
 
 
 def test_street_same_on_every_load(login, club, player, item):
