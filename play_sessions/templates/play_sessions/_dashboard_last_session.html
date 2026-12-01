@@ -1,6 +1,6 @@
 {% comment %}_dashboard_last_session: Last session card for the player dashboard.
    Context: provider_context.last_session {session: {title, local_start, detail_url, recap},
-                         played_as, tally, milestones, next_milestone}{% endcomment %}
+                         played_as, tally, milestones, next_milestone, streak, streak_is_best}{% endcomment %}
 {% load accounts_tags %}
 {% load play_sessions_tags %}
 <div
@@ -43,6 +43,18 @@
     <div class="last-session-tally mb-2">
       <p class="mb-0">{{ provider_context.last_session.tally }} session{{ provider_context.last_session.tally|pluralize }} played.</p>
     </div>
+
+    {% if provider_context.last_session.streak %}
+    <div class="last-session-streak d-flex flex-wrap align-items-center gap-2 mb-2">
+      <span class="wm-badge wm-badge--warning">
+        {% include "components/icon.html" with name="fire" %}
+        {{ provider_context.last_session.streak }} in a row
+      </span>
+      {% if provider_context.last_session.streak_is_best %}
+        <span class="small text-muted">Your best streak.</span>
+      {% endif %}
+    </div>
+    {% endif %}
 
     {% if provider_context.last_session.milestones %}
     <ul class="last-session-milestones list-unstyled d-flex flex-wrap gap-2 mb-0">
