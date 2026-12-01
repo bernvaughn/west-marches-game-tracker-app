@@ -1,5 +1,7 @@
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericForeignKey
 from django.db import models
+from django.db.models import Q
 
 from accounts.scoping import ClubScopedManager
 
@@ -50,13 +52,17 @@ class AgentConnection(models.Model):
 
 
 class TokenAuditLog(models.Model):
-    """Audit log for token lifecycle events: create, use, revoke, expire."""
+    """Audit log for token lifecycle events and proposed changes."""
 
     class Action(models.TextChoices):
         CREATE = "create", "Create"
         USE = "use", "Use"
         REVOKE = "revoke", "Revoke"
         EXPIRE = "expire", "Expire"
+        PROPOSE = "propose", "Propose"
+        APPROVE = "approve", "Approve"
+        REJECT = "reject", "Reject"
+        UNDO = "undo", "Undo"
 
     action = models.CharField(max_length=10, choices=Action.choices)
     connection = models.ForeignKey(
@@ -191,3 +197,67 @@ class ProposedLine(models.Model):
 
     def __str__(self):
         return f"Proposed line {self.pk}"
+
+
+class ProposedChange(models.Model):
+    club_path = "club"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        REVERSED = "reversed", "Reversed"
+
+    club = models.ForeignKey(
+        "accounts.Club", on_delete=models.CASCADE, related_name="proposed_changes"
+    )
+    connection = models.ForeignKey(
+        AgentConnection, on_delete=models.CASCADE, related_name="proposed_changes"
+    )
+    kind = models.CharField(max_length=50)
+    payload = models.JSONField()
+    before = models.JSONField(default=dict)
+    applied = models.JSONField(default=dict)
+    note = models.TextField(blank=True, max_length=2000)
+    status = models.CharField(max_length=10, choices=Status, default=Status.PENDING)
+    approved_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    rejected_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    rejected_at = models.DateTimeField(null=True, blank=True)
+    reversed_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    reversed_at = models.DateTimeField(null=True, blank=True)
+    idempotency_key = models.CharField(max_length=200, blank=True)
+    target_content_type = models.ForeignKey(
+        "contenttypes.ContentType",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    target_id = models.PositiveBigIntegerField(null=True, blank=True)
+    target = GenericForeignKey("target_content_type", "target_id")
+    created = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        indexes = [
+            models.Index(fields=["club", "status"], name="proposedchange_club_status_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["connection", "idempotency_key"],
+                condition=~Q(idempotency_key=""),
+                name="unique_change_idempotency",
+            )
+        ]
+
+    def __str__(self):
+        return f"Change {self.pk} ({self.kind}, {self.status})"
