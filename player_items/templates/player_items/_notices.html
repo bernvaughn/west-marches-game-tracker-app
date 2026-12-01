@@ -11,7 +11,7 @@
       id="notice-{{ notice.pk }}"
       class="list-group-item d-flex align-items-center justify-content-between px-3 py-2"
     >
-      <span class="badge text-bg-info">{{ notice.get_kind_display }}</span>
+      <span class="badge text-bg-info">{% if notice.kind == "generic" %}Update{% else %}{{ notice.get_kind_display }}{% endif %}</span>
       <span class="flex-grow-1 ms-2 small">{{ notice.text }}</span>
       <button
         type="button"

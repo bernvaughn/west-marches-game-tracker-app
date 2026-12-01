@@ -12,6 +12,7 @@ from accounts.permissions import admin_or_gm_required, club_member_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from player_characters import life
 from player_characters.selection import selected_character
+from player_items.notices import notify_decision
 
 from .. import services
 from ..forms_requests import CreditRequestForm, VisitRequestForm
@@ -260,6 +261,24 @@ def _decide(request, club_slug, pk, status):
                 )
             else:
                 services.add_to_credit(req.location, req.kind, chars, req.date)
+        char_names = [c.name for c in chars]
+        kind_label = {
+            MapRequest.Kind.VISIT: "visit",
+            MapRequest.Kind.DISCOVERED: "discovered credit",
+            MapRequest.Kind.EXPLORED: "explored credit",
+            MapRequest.Kind.FOUND: "found mark",
+        }[req.kind]
+        if len(char_names) == 1:
+            name_str = char_names[0]
+        elif len(char_names) == 2:
+            name_str = f"{char_names[0]} and {char_names[1]}"
+        elif char_names:
+            name_str = f"{', '.join(char_names[:-1])} and {char_names[-1]}"
+        else:
+            name_str = ""
+        text = f"Your {kind_label} request for {name_str} was {status}."
+        character = chars[0] if len(chars) == 1 else None
+        notify_decision(req.requested_by, character, text)
     messages.success(request, f"Request {status}.")
     return redirect("map:requests", club_slug=club_slug)
 
@@ -336,6 +355,23 @@ def bulk_approve(request, club_slug):
                     )
                 else:
                     services.add_to_credit(req.location, req.kind, chars, req.date)
+                char_names = [c.name for c in chars]
+                kind_label = {
+                    MapRequest.Kind.DISCOVERED: "discovered credit",
+                    MapRequest.Kind.EXPLORED: "explored credit",
+                    MapRequest.Kind.FOUND: "found mark",
+                }[req.kind]
+                if len(char_names) == 1:
+                    name_str = char_names[0]
+                elif len(char_names) == 2:
+                    name_str = f"{char_names[0]} and {char_names[1]}"
+                elif char_names:
+                    name_str = f"{', '.join(char_names[:-1])} and {char_names[-1]}"
+                else:
+                    name_str = ""
+                text = f"Your {kind_label} request for {name_str} was approved."
+                character = chars[0] if len(chars) == 1 else None
+                notify_decision(req.requested_by, character, text)
                 approved += 1
         message = f"Approved {approved} request(s)."
         skipped = len(ids) - approved

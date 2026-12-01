@@ -6,6 +6,7 @@ from accounts.models import Membership
 from map.models import LocationCredit, MapRequest, Tile, TileVisit
 from map.services import add_to_credit
 from player_characters.models import Character
+from player_items.models import PlayerNotice
 
 pytestmark = pytest.mark.story("M12")
 
@@ -244,3 +245,141 @@ def test_request_forms_default_to_selected_character(
 def test_request_form_cross_club_isolation(login, club, hex_map, other_club_member):
     resp = login(other_club_member).get(reverse("map:request_visit", args=[club.slug, hex_map.pk]))
     assert resp.status_code == 404
+
+
+# --- decision notice tests ---------------------------------------------------
+
+
+def test_visit_approve_creates_notice(
+    login, club, game_master, player, character, second_character, hex_map, visit_request
+):
+    gm = login(game_master)
+    gm.post(_url("request_approve", club, visit_request.pk))
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 1
+    notice = notices[0]
+    assert notice.membership.user == player
+    assert notice.kind == PlayerNotice.Kind.GENERIC
+    assert "approved" in notice.text
+    assert character.name in notice.text
+    assert second_character.name in notice.text
+
+
+def test_credit_approve_creates_notice(
+    login, club, game_master, player, character, visible_location
+):
+    url = _url("request_credit", club, "discovered", visible_location.pk)
+    login(player).post(url, {"characters": [character.pk], "date": "2026-01-02", "note": ""})
+    req = MapRequest.objects.get()
+    gm = login(game_master)
+    gm.post(_url("request_approve", club, req.pk))
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 1
+    notice = notices[0]
+    assert notice.membership.user == player
+    assert "approved" in notice.text
+
+
+def test_map_decline_creates_notice(login, club, game_master, player, visit_request):
+    gm = login(game_master)
+    gm.post(_url("request_decline", club, visit_request.pk))
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 1
+    notice = notices[0]
+    assert notice.membership.user == visit_request.requested_by.user
+    assert "declined" in notice.text
+
+
+def test_map_second_decision_no_second_notice(login, club, game_master, player, visit_request):
+    gm = login(game_master)
+    gm.post(_url("request_decline", club, visit_request.pk))
+    gm.post(_url("request_approve", club, visit_request.pk))
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 1
+
+
+def test_bulk_approve_creates_notices(
+    login, club, game_master, player, character, second_character, hex_map, tile_location
+):
+    player_membership = Membership.objects.get(user=player, club=club)
+
+    req1 = MapRequest.objects.create(
+        club=club,
+        kind=MapRequest.Kind.DISCOVERED,
+        location=tile_location,
+        tile=tile_location.tile,
+        map=hex_map,
+        q=tile_location.tile.q,
+        r=tile_location.tile.r,
+        date="2026-01-02",
+        requested_by=player_membership,
+    )
+    req1.characters.add(character)
+
+    req2 = MapRequest.objects.create(
+        club=club,
+        kind=MapRequest.Kind.EXPLORED,
+        location=tile_location,
+        tile=tile_location.tile,
+        map=hex_map,
+        q=tile_location.tile.q,
+        r=tile_location.tile.r,
+        date="2026-01-02",
+        requested_by=player_membership,
+    )
+    req2.characters.add(second_character)
+
+    gm = login(game_master)
+    bulk_url = _url("request_bulk_approve", club)
+    gm.post(bulk_url, {"requests": [str(req1.pk), str(req2.pk)]})
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 2
+
+
+def test_bulk_approve_skips_already_decided(
+    login, club, game_master, player, character, hex_map, tile_location
+):
+    player_membership = Membership.objects.get(user=player, club=club)
+
+    req = MapRequest.objects.create(
+        club=club,
+        kind=MapRequest.Kind.DISCOVERED,
+        location=tile_location,
+        tile=tile_location.tile,
+        map=hex_map,
+        q=tile_location.tile.q,
+        r=tile_location.tile.r,
+        date="2026-01-02",
+        requested_by=player_membership,
+        status=MapRequest.Status.APPROVED,
+    )
+    req.characters.add(character)
+
+    gm = login(game_master)
+    bulk_url = _url("request_bulk_approve", club)
+    gm.post(bulk_url, {"requests": [str(req.pk)]})
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 0
+
+
+def test_map_notice_no_location_name(login, club, game_master, player, character, tile_location):
+    player_membership = Membership.objects.get(user=player, club=club)
+
+    req = MapRequest.objects.create(
+        club=club,
+        kind=MapRequest.Kind.DISCOVERED,
+        location=tile_location,
+        tile=tile_location.tile,
+        map=tile_location.tile.map,
+        q=tile_location.tile.q,
+        r=tile_location.tile.r,
+        date="2026-01-02",
+        requested_by=player_membership,
+    )
+    req.characters.add(character)
+
+    gm = login(game_master)
+    gm.post(_url("request_decline", club, req.pk))
+    notice = PlayerNotice.objects.for_club(club).get()
+    assert tile_location.name not in notice.text
+    assert "declined" in notice.text
