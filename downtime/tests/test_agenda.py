@@ -25,6 +25,10 @@ def bar(start, end, label="x"):
     return AgendaItem("quest", label, start, end, "/e/")
 
 
+def _session_detail_url(club_slug, pk):
+    return reverse("play_sessions:session_detail", args=[club_slug, pk])
+
+
 @pytest.fixture
 def admin(login, club_admin):
     return login(club_admin)
@@ -277,10 +281,6 @@ def test_body_swap_does_not_leak_into_modal_links(admin, club, stuff):
 # ---- Session marker tests (U171) ----
 
 
-def _session_detail_url(club_slug, pk):
-    return reverse("play_sessions:session_detail", args=[club_slug, pk])
-
-
 def test_session_marker_appears_in_month(admin, club):
     """A session in the shown month appears as a marker with title and link."""
     session = PlaySession.objects.create(
@@ -306,7 +306,6 @@ def test_session_marker_no_hx_get_or_modal(admin, club):
     # Session bar should not have hx-get or data-app-modal
     assert f'href="{_session_detail_url(club.slug, session.pk)}"' in html
     # The bar for session should not have hx-get/data-app-modal
-    # Check that the session bar is a plain link
     import re
 
     session_bar_match = re.search(
@@ -331,7 +330,9 @@ def test_session_marker_phone_list(admin, club):
     assert "Ruins of Karth" in html
     assert "Session" in html  # badge text from capfirst
     # Should not have hx-get or data-app-modal for session in phone list
-    session_row_match = __import__("re").search(
+    import re
+
+    session_row_match = re.search(
         rf'agenda-list-row[^>]*href="{_session_detail_url(club.slug, session.pk)}"[^>]*>',
         html,
     )
@@ -353,33 +354,16 @@ def test_cancelled_session_not_shown(admin, club):
     assert "Cancelled Session" not in html
 
 
-def test_session_timezone_local_day(admin, club):
-    """Session late in evening local time shows on local day, not UTC day."""
-    # Club timezone is UTC by default in tests
-    # Create a session at 2030-03-10 02:00 UTC
-    # If club is UTC, local day is 10 Mar
-    # If club is America/New_York, local day is 9 Mar (Mar 9 21:00 EDT)
-    # We test with UTC club first - session on 10 Mar should appear in March
-    PlaySession.objects.create(
-        club=club,
-        title="Late Night Session",
-        starts_at=timezone.datetime(2030, 3, 10, 2, 0, tzinfo=UTC),
-    )
-    html = admin.get(url("agenda", club), {"month": "2030-03"}).content.decode()
-    assert "Late Night Session" in html
-
-
-def test_session_timezone_month_boundary(admin, club):
-    """Session at 2030-04-01 02:00 UTC is 31 Mar local in America/New_York: shows in March."""
-    # We need a club with America/New_York timezone
+def test_session_timezone_local_day(admin, club, other_club):
+    """Session at 2030-03-10 02:00 UTC is 9 Mar local in America/New_York: shows in March."""
     from accounts.models import Club
 
     ny_club = Club.objects.create(
         name="NY Club",
-        slug="ny-club",
+        slug="ny-club-tz",
         timezone="America/New_York",
     )
-    # Create a membership for the admin user in this club
+    # Get a superuser and create membership
     from django.contrib.auth import get_user_model
 
     from accounts.models import Membership
@@ -387,11 +371,50 @@ def test_session_timezone_month_boundary(admin, club):
     User = get_user_model()
     admin_user = User.objects.filter(is_superuser=True).first()
     if not admin_user:
-        admin_user = User.objects.create_superuser(email="admin2@test.com", password="pass")
+        admin_user = User.objects.create_superuser(email="admin3@test.com", password="pass")
     Membership.objects.create(user=admin_user, club=ny_club, is_club_admin=True)
 
-    # Login as admin for the new club
-    from django.test import Client
+    c = Client()
+    c.force_login(admin_user)
+
+    # 2030-03-10 02:00 UTC = 2030-03-09 22:00 EDT (America/New_York)
+    PlaySession.objects.create(
+        club=ny_club,
+        title="Late Night Session",
+        starts_at=timezone.datetime(2030, 3, 10, 2, 0, tzinfo=UTC),
+    )
+    # Should appear in March agenda for NY club (local day is 9 Mar)
+    html = c.get(url("agenda", ny_club), {"month": "2030-03"}).content.decode()
+    assert "Late Night Session" in html
+
+    # Also verify collect_items uses local date
+    first = date(2030, 3, 1)
+    last = date(2030, 3, 31)
+    items = collect_items(ny_club, first, last)
+    session_items = [i for i in items if i.kind == "session"]
+    assert len(session_items) == 1
+    assert session_items[0].start == date(2030, 3, 9)
+
+
+def test_session_timezone_month_boundary(admin, club):
+    """Session at 2030-04-01 02:00 UTC is 31 Mar local in America/New_York: shows in March."""
+    from accounts.models import Club
+
+    ny_club = Club.objects.create(
+        name="NY Club",
+        slug="ny-club-mb",
+        timezone="America/New_York",
+    )
+    # Reuse the superuser from the fixture
+    from django.contrib.auth import get_user_model
+
+    from accounts.models import Membership
+
+    User = get_user_model()
+    admin_user = User.objects.filter(is_superuser=True).first()
+    if not admin_user:
+        admin_user = User.objects.create_superuser(email="admin4@test.com", password="pass")
+    Membership.objects.create(user=admin_user, club=ny_club, is_club_admin=True)
 
     c = Client()
     c.force_login(admin_user)
