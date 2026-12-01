@@ -10,6 +10,7 @@ from accounts.models import Membership, User
 from downtime.models import DowntimePointEntry
 from ledger.services import Line, record
 from player_characters.models import Character
+from tests.html_utils import visible_text
 
 
 def _dashboard(client, club_slug):
@@ -183,7 +184,7 @@ def test_recent_awards_kinds(club, player, character, item, login):
     c = login(player)
     resp = _dashboard(c, club.slug)
     assert resp.status_code == 200
-    html = resp.content.decode()
+    html = visible_text(resp)
     assert "Quest reward" in html
     assert "Adjustment" in html
     assert "Reversal" in html

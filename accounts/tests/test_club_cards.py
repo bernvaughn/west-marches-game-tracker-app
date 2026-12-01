@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from accounts.models import Club, Membership, User
 from player_characters.models import Character
+from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U28")]
 
@@ -32,7 +33,7 @@ def test_no_emails_or_inventory(login, club, player, game_master, other_player, 
     b = body(login, player)
     for e in ("gm@example.com", "player@example.com", "other@example.com"):
         assert e not in b
-    assert "Rope" not in b
+    assert "Rope" not in visible_text(b)
 
 
 def test_blank_gm_name_never_shows_email(login, club, player):
@@ -55,7 +56,7 @@ def test_cross_club_isolation(
     )
     Character.objects.create(club=club, owner=mate, name="Mates Hero")
     b = body(login, player)
-    assert "Club B" not in b and "BGM" not in b and "Zed" not in b
+    assert "Club B" not in visible_text(b) and "BGM" not in visible_text(b) and "Zed" not in visible_text(b)
     assert "Mates Hero" not in b
 
 

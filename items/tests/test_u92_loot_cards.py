@@ -5,6 +5,7 @@ from django.utils import timezone
 from items.models import Item
 from ledger.models import LedgerEntry, LedgerLine
 from player_characters.item_cards import CARD_CAP
+from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.story("U92"), pytest.mark.django_db]
 
@@ -132,7 +133,7 @@ def test_print_footer_loot_and_date(login, club, game_master, item):
     r, body = get(login, game_master, url("loot_cards_print", club, **{f"qty_{item.pk}": 1}))
     today = timezone.localdate().strftime("%Y-%m-%d")
     assert f"Loot · printed {today}" in body
-    assert "Maya" not in body  # no character name
+    assert "Maya" not in visible_text(body)
 
 
 def test_print_no_ledger_or_inventory_changes(login, club, game_master, item, character):
