@@ -849,3 +849,129 @@ def test_session_detail_shows_played_names(client):
     played_list = page.split("Played: ", 1)[1].split("<", 1)[0]
     assert played_list == "Played Char"
     assert "recorded for" not in page
+
+
+@pytest.mark.story("P14")
+def test_session_detail_who_is_coming_hides_dead_and_archived(client):
+    """GM opening the session page sees only active chars in the Who is coming card."""
+    club, gm, player, session = _make_club_and_session()
+    Character.objects.create(name="Active Char", club=club, owner=player)
+    Character.objects.create(
+        name="Archived Char", club=club, owner=player, archived_at=timezone.now()
+    )
+    Character.objects.create(
+        name="Dead Char", club=club, owner=player, died_on=timezone.now().date()
+    )
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+
+    client.force_login(gm.user)
+    url = reverse("play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk})
+    response = client.get(url)
+    assert response.status_code == 200
+
+    card = _section_html(response, "who_is_coming")
+    assert "Active Char" in card
+    assert "Archived Char" not in card
+    assert "Dead Char" not in card
+
+
+@pytest.mark.story("P14")
+def test_attendance_page_hides_dead_and_archived(client):
+    """The Take attendance page offers no checkbox for dead or archived characters."""
+    club, gm, player, session = _make_club_and_session()
+    active_char = Character.objects.create(name="Active Char", club=club, owner=player)
+    Character.objects.create(
+        name="Archived Char", club=club, owner=player, archived_at=timezone.now()
+    )
+    Character.objects.create(
+        name="Dead Char", club=club, owner=player, died_on=timezone.now().date()
+    )
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+
+    client.force_login(gm.user)
+    url = reverse("play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk})
+
+    # GET: a checkbox for the active char, none for archived or dead
+    response = client.get(url)
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert 'aria-label="Active Char played"' in page
+    assert "Archived Char" not in page
+    assert "Dead Char" not in page
+
+    # POST including their ids writes no row for them
+    client.post(url, {f"members-{player.pk}": [active_char.pk]})
+    assert session.attendance.count() == 1
+    assert session.attendance.get(character=active_char).played is True
+
+
+@pytest.mark.story("P14")
+def test_ended_session_keeps_character_that_died_after_playing(client):
+    """A past session keeps a character who died after playing, on the attendance page."""
+    club, gm, player, session = _make_club_and_session()
+    session.starts_at = timezone.datetime(2024, 6, 15, 16, 0, tzinfo=UTC)
+    session.ends_at = timezone.datetime(2024, 6, 15, 17, 0, tzinfo=UTC)
+    session.save()
+    char = Character.objects.create(name="Char", club=club, owner=player)
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+    SessionAttendance.objects.create(
+        session=session, character=char, played=True, confirmed_by=gm.user
+    )
+    # The character dies after the session has ended.
+    char.died_on = timezone.now().date()
+    char.save()
+
+    client.force_login(gm.user)
+    url = reverse("play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk})
+    response = client.get(url)
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert char.name in page
+    assert f'aria-label="{char.name} played"' in page
+
+
+@pytest.mark.story("P14")
+def test_bringing_refuses_dead_and_archived(client):
+    """Bringing refuses dead and archived chars on a started session with no rows."""
+    club, gm, player, session = _make_club_and_session()
+    session.starts_at = timezone.datetime(2020, 1, 1, 18, 0, tzinfo=UTC)
+    session.save()
+    archived_char = Character.objects.create(
+        name="Archived Char", club=club, owner=player, archived_at=timezone.now()
+    )
+    dead_char = Character.objects.create(
+        name="Dead Char", club=club, owner=player, died_on=timezone.now().date()
+    )
+
+    PlayerRSVP.objects.create(
+        session=session, member=player, answer=PlayerRSVP.Answer.YES, answered_by=gm.user
+    )
+
+    client.force_login(player.user)
+    url = reverse("play_sessions:bringing", kwargs={"club_slug": club.slug, "pk": session.pk})
+
+    for char in (archived_char, dead_char):
+        response = client.post(url, {"character": char.pk})
+        assert response.status_code == 400
+        assert response.content.decode() == "That character is not active."
+
+    assert not AttendanceHint.objects.filter(session=session).exists()
+
+
+def _section_html(response, key):
+    """Return the rendered HTML for the named session detail section."""
+    needle = f'id="section-{key}"'.encode()
+    start = response.content.find(needle)
+    assert start != -1, f"section {key!r} not rendered on the page"
+    end = response.content.find(b"</section>", start)
+    assert end != -1, f"section {key!r} is not closed on the page"
+    return response.content[start : end + len(b"</section>")].decode()

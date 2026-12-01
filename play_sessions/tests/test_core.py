@@ -58,14 +58,23 @@ def test_can_manage_sessions():
     assert core.can_manage_sessions(superuser, club) is True
 
 
-def test_character_is_active_returns_true():
+def test_character_is_active_active_archived_dead():
     club = Club.objects.create(name="Active Club", slug="active")
     membership = Membership.objects.create(
         user=User.objects.create_user(email="u@test.com", password="pass12345678"),
         club=club,
     )
-    character = Character.objects.create(name="Char", club=club, owner=membership)
-    assert core.character_is_active(character) is True
+    active_char = Character.objects.create(name="Active Char", club=club, owner=membership)
+    archived_char = Character.objects.create(
+        name="Archived Char", club=club, owner=membership, archived_at=timezone.now()
+    )
+    dead_char = Character.objects.create(
+        name="Dead Char", club=club, owner=membership, died_on=timezone.now().date()
+    )
+
+    assert core.character_is_active(active_char) is True
+    assert core.character_is_active(archived_char) is False
+    assert core.character_is_active(dead_char) is False
 
 
 def test_attendance_saved_signal_delivers_kwargs():

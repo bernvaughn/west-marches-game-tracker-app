@@ -38,24 +38,47 @@ def attendance_history(session, club, limit=20):
     ]
 
 
-def active_characters(club):
+def _session_over(session):
+    """Return True if the session has ended.
+
+    Effective end is ends_at, or starts_at when ends_at is not set.
+    """
+    now = timezone.now()
+    effective_end = session.ends_at or session.starts_at
+    return effective_end <= now
+
+
+def active_characters(club, session=None):
     """Return active characters for a club, ordered by name.
 
     Uses select_related to fetch owner and user in one query.
     Filters by core.character_is_active.
+
+    If session is given and the session is over, characters that already have
+    a SessionAttendance row for that session are kept too. A character who died
+    or was archived after playing stays listed on that past session's pages,
+    so old attendance and history do not change.
     """
     qs = Character.objects.for_club(club).select_related("owner__user")
-    return [c for c in qs if core.character_is_active(c)]
+    chars = [c for c in qs if core.character_is_active(c)]
+    if session is not None and _session_over(session):
+        attended_pks = set(
+            SessionAttendance.objects.filter(session=session).values_list("character_id", flat=True)
+        )
+        for c in qs:
+            if c.pk in attended_pks and c not in chars:
+                chars.append(c)
+    return chars
 
 
-def _members_and_characters(club):
+def _members_and_characters(club, session=None):
     """Return active characters grouped by their owning membership.
 
     Returns (members, owner_to_chars): membership objects keyed by id, and
     member id to list of active characters.
     """
     owner_to_chars = {}
-    for char in active_characters(club):
+    for char in active_characters(club, session=session):
         owner_to_chars.setdefault(char.owner_id, []).append(char)
     members = {
         m.id: m
@@ -78,7 +101,7 @@ def who_is_coming(session):
     - "unanswered": list of member rows
     - "hinted_pks": character PKs that have an AttendanceHint
     """
-    members, owner_to_chars = _members_and_characters(session.club)
+    members, owner_to_chars = _members_and_characters(session.club, session)
     if not owner_to_chars:
         return {"groups": [], "unanswered": [], "hinted_pks": []}
 
@@ -144,7 +167,7 @@ def attendance_rows(session, club):
 
     Sorted by member name.
     """
-    active = active_characters(club)
+    active = active_characters(club, session)
     if not active:
         return []
 
@@ -155,7 +178,7 @@ def attendance_rows(session, club):
         )
     )
 
-    _, owner_to_chars = _members_and_characters(club)
+    _, owner_to_chars = _members_and_characters(club, session)
 
     att_qs = SessionAttendance.objects.filter(
         session=session,
@@ -240,7 +263,7 @@ def save_attendance(session, selected_ids, by, club):
     before). Sends signal once with changed characters (may be empty list).
     AttendanceHint entries are removed on every confirm.
     """
-    active = active_characters(club)
+    active = active_characters(club, session)
     active_pks = {c.pk for c in active}
 
     # Filter selected_ids to only active characters
