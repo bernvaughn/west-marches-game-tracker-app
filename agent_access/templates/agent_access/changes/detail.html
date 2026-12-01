@@ -48,6 +48,11 @@
 {% endif %}
 
 {% if change.status == "approved" %}
-<!-- T6: Undo form goes here. Posts to agent_access:change_undo. -->
+{% include "components/card_open.html" with title="Undo" %}
+  <form class="wm-form" method="post" action="{% url 'agent_access:change_undo' club.slug change.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-outline-danger" type="submit">Undo</button>
+  </form>
+{% include "components/card_close.html" %}
 {% endif %}
 {% endblock %}
