@@ -18,7 +18,7 @@
         class="list-group-item px-3 py-2 position-relative"
       >
         <div class="pe-5">
-          <span class="badge text-bg-info mb-1 d-inline-block">{{ notice.get_kind_display }}</span>
+          <span class="badge text-bg-info mb-1 d-inline-block">{% if notice.kind == "generic" %}Update{% else %}{{ notice.get_kind_display }}{% endif %}</span>
           <div class="small">{{ notice.text }}</div>
         </div>
         <button

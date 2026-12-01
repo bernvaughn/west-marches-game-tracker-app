@@ -7,6 +7,7 @@ from downtime import services
 from downtime.approvals import pending_point_requests
 from downtime.models import DowntimePointEntry, DowntimePointRequest
 from player_characters.models import Character
+from player_items.models import PlayerNotice
 
 pytestmark = pytest.mark.story("D4")
 
@@ -195,3 +196,78 @@ def test_queue_shows_actions_for_pending(login, club, game_master, character, po
     assert "wm-row-actions" in page
     assert 'aria-label="Approve"' in page
     assert 'aria-label="Decline"' in page
+
+
+# --- decision notice tests ---------------------------------------------------
+
+
+def test_approve_creates_notice(login, club, game_master, player, character, point_request):
+    gm = login(game_master)
+    gm.post(_url("request_approve", club, point_request.pk))
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 1
+    notice = notices[0]
+    assert notice.membership.user == player
+    assert notice.character == character
+    assert notice.kind == PlayerNotice.Kind.GENERIC
+    assert "approved" in notice.text
+    assert character.name in notice.text
+    assert str(point_request.points) in notice.text
+
+
+def test_decline_creates_notice(login, club, game_master, player, character, point_request):
+    gm = login(game_master)
+    gm.post(_url("request_decline", club, point_request.pk))
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 1
+    notice = notices[0]
+    assert notice.membership.user == player
+    assert "declined" in notice.text
+
+
+def test_second_decision_no_second_notice(
+    login, club, game_master, player, character, point_request
+):
+    gm = login(game_master)
+    gm.post(_url("request_approve", club, point_request.pk))
+    gm.post(_url("request_decline", club, point_request.pk))
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 1
+
+
+def test_decision_note_in_notice(login, club, game_master, player, character, point_request):
+    gm = login(game_master)
+    gm.post(
+        _url("request_approve", club, point_request.pk),
+        {"decision_note": "Well done"},
+    )
+    notice = PlayerNotice.objects.for_club(club).get()
+    assert "GM note: Well done" in notice.text
+
+
+def test_other_member_gets_no_notice(
+    login, club, game_master, player, other_player, character, point_request
+):
+    gm = login(game_master)
+    gm.post(_url("request_approve", club, point_request.pk))
+    other_notices = PlayerNotice.objects.filter(membership__user=other_player)
+    assert other_notices.count() == 0
+
+
+def test_award_error_leaves_no_notice(login, club, game_master, player, character, point_request):
+    # Make the award fail by giving the character a negative balance scenario.
+    DowntimePointEntry.objects.create(
+        character=character,
+        delta=-100,
+        note="big spend",
+        kind=DowntimePointEntry.Kind.SPEND,
+    )
+    point_request.points = 1
+    point_request.save()
+
+    gm = login(game_master)
+    gm.post(_url("request_approve", club, point_request.pk))
+    point_request.refresh_from_db()
+    assert point_request.status == "pending"  # rolled back
+    notices = PlayerNotice.objects.for_club(club).all()
+    assert notices.count() == 0

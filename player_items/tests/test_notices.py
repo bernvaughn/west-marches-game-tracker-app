@@ -9,6 +9,7 @@ from django.utils import timezone
 from items.models import Item
 from player_characters.models import Character
 from player_items.models import PlayerItem, PlayerNotice
+from player_items.notices import decision_text, notify_decision
 from player_items.resolve import Target, resolve
 
 pytestmark = [pytest.mark.story("U163"), pytest.mark.django_db]
@@ -161,3 +162,66 @@ def test_prune_notices_logs_deleted_count(club, player, capsys):
     call_command("prune_notices")
 
     assert "Pruned 2 notice(s)" in capsys.readouterr().out
+
+
+# --- decision_text ------------------------------------------------------------
+
+
+def test_decision_text_singular_point(club, player):
+    text = decision_text("1 downtime point", ["Borin"], "approved")
+    assert text == "Your request for 1 downtime point for Borin was approved."
+
+
+def test_decision_text_plural_points(club, player):
+    text = decision_text("3 downtime points", ["Borin", "Pip"], "declined")
+    assert text == "Your request for 3 downtime points for Borin and Pip was declined."
+
+
+def test_decision_text_three_names(club, player):
+    text = decision_text("1 downtime point", ["Borin", "Pip", "Tym"], "approved")
+    assert text == "Your request for 1 downtime point for Borin, Pip and Tym was approved."
+
+
+def test_decision_text_with_note(club, player):
+    text = decision_text("1 downtime point", ["Borin"], "approved", note="Well played")
+    assert text == "Your request for 1 downtime point for Borin was approved. GM note: Well played"
+
+
+def test_decision_text_no_names(club, player):
+    text = decision_text("1 downtime point", [], "declined")
+    assert text == "Your request for 1 downtime point was declined."
+
+
+# --- notify_decision ----------------------------------------------------------
+
+
+def test_notify_decision_creates_generic_notice(club, player, character):
+    owner = club.memberships.get(user=player)
+    notice = notify_decision(owner, character, "Your request was approved.")
+    assert notice.membership == owner
+    assert notice.club == club
+    assert notice.character == character
+    assert notice.kind == PlayerNotice.Kind.GENERIC
+    assert notice.text == "Your request was approved."
+    assert notice.dismissed_at is None
+
+
+def test_notify_decision_without_character(club, player):
+    owner = club.memberships.get(user=player)
+    notice = notify_decision(owner, None, "Your request was declined.")
+    assert notice.character is None
+    assert notice.kind == PlayerNotice.Kind.GENERIC
+
+
+def test_notify_decision_dismiss(club, player, character):
+    owner = club.memberships.get(user=player)
+    notice = PlayerNotice.objects.create(
+        membership=owner,
+        club=club,
+        character=character,
+        kind=PlayerNotice.Kind.GENERIC,
+        text="Your request was approved.",
+    )
+    notice.dismiss()
+    notice.refresh_from_db()
+    assert notice.dismissed_at is not None

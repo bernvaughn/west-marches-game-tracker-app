@@ -16,6 +16,7 @@ from downtime import services
 from downtime.forms_requests import PointRequestForm
 from downtime.models import DowntimePointRequest
 from player_characters.selection import own_characters, selected_character
+from player_items.notices import decision_text, notify_decision
 
 Status = DowntimePointRequest.Status
 
@@ -105,6 +106,12 @@ def _decide(request, club_slug, pk, status):
                 transaction.set_rollback(True)
                 messages.error(request, str(exc))
                 return redirect("downtime:requests", club_slug=club_slug)
+        char_names = [c.name for c in chars]
+        subject = f"{req.points} downtime point{'s' if req.points != 1 else ''}"
+        note = request.POST.get("decision_note", "").strip()
+        text = decision_text(subject, char_names, status, note)
+        character = chars[0] if len(chars) == 1 else None
+        notify_decision(req.requested_by, character, text)
     messages.success(request, f"Request {status}.")
     return redirect("downtime:requests", club_slug=club_slug)
 
