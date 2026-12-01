@@ -1508,6 +1508,15 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
     if not ok_nav:
         return {"sold": False}
 
+    # Read junk note value BEFORE the sale for comparison.
+    junk_note_before = page.locator(".wm-sheet-coins .wm-sheet-note:has-text('Junk:')")
+    note_cp_before = 0
+    if junk_note_before.count() > 0:
+        note_text_before = junk_note_before.first.inner_text()
+        note_cp_before = parse_coins_text(note_text_before) or 0
+    else:
+        note_cp_before = 0
+
     # Click "Sell junk" link on the sheet (in the wm-sheet-shop div).
     sell_junk_link = page.locator('a:has-text("Sell junk")').first
     w.ck(
@@ -1744,9 +1753,9 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
                 )
 
             # Junk note should update: if no junk remains, note disappears;
-            # otherwise its value drops.
-            junk_note = page.locator(".wm-sheet-coins .wm-sheet-note:has-text('Junk:')")
-            note_count = junk_note.count()
+            # otherwise its value drops (note_cp_before was read before the modal submit).
+            junk_note_after = page.locator(".wm-sheet-coins .wm-sheet-note:has-text('Junk:')")
+            note_count = junk_note_after.count()
             if note_count == 0:
                 # All junk sold - note should disappear
                 w.ck(
@@ -1756,16 +1765,14 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
                     0,
                 )
             else:
-                # Note still present - read its value and compare to before
-                note_text = junk_note.first.inner_text()
-                note_cp = parse_coins_text(note_text)
-                # The note should show the remaining junk value
-                # We can't easily compare to before value, but we assert it's a valid coin amount
+                # Note still present - read its value and assert it decreased
+                note_text_after = junk_note_after.first.inner_text()
+                note_cp_after = parse_coins_text(note_text_after) or 0
                 w.ck(
                     "Junk note updates after junk sell",
-                    f"note value={note_cp}cp (junk remains)",
-                    note_cp,
-                    note_cp is not None and note_cp >= 0,
+                    f"note value decreased from {note_cp_before}cp to {note_cp_after}cp",
+                    note_cp_after,
+                    note_cp_after < note_cp_before,
                 )
 
             # Reload to confirm persistence.
