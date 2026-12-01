@@ -12,6 +12,7 @@ from character_options.models import Background, CharacterClass, Species
 from items.models import Item
 from items.tests.factories import make_container as _make_container
 from items.tests.factories import make_diplomats_pack
+from play_sessions.core import club_zone, to_club_local
 from player_characters.models import Character
 
 # Configure shared browser environment for all browser tests
@@ -161,6 +162,44 @@ def make_db_item(club):
         )
 
     return _make
+
+
+# --- Test helpers for date formatting ----------------------------------------
+
+
+@pytest.fixture
+def club_local_date(club):
+    """Return a function that converts an aware UTC datetime to the club's local date string.
+
+    Uses the project's DATE_FORMAT ("j M Y") so it matches template output like
+    ``{{ value|date }}``.
+    """
+    from django.utils import dateformat
+
+    def _format(dt):
+        return dateformat.format(to_club_local(club, dt), "j M Y")
+
+    return _format
+
+
+@pytest.fixture
+def club_local_date_only(club):
+    """Return a function that converts a date (already club-local) to the formatted string.
+
+    Uses the project's DATE_FORMAT ("j M Y").
+    """
+    from django.utils import dateformat
+
+    def _format(d):
+        return dateformat.format(d, "j M Y")
+
+    return _format
+
+
+@pytest.fixture
+def club_timezone(club):
+    """Return the club's ZoneInfo timezone."""
+    return club_zone(club)
 
 
 MCP_HEADERS = {
