@@ -195,7 +195,7 @@ def extra_fixtures():
 
 def demo_objects() -> SimpleNamespace:
     from accounts.models import Club, Membership, Message
-    from agent_access.models import ProposedBatch, ProposedItem
+    from agent_access.models import ProposedBatch, ProposedChange, ProposedItem
     from downtime.models import DowntimeAction, DowntimePointRequest, DowntimeResult
     from items.models import Item
     from ledger.services import available_items
@@ -232,6 +232,7 @@ def demo_objects() -> SimpleNamespace:
         batch=batch,
         line=batch.lines.first(),
         proposed_item=ProposedItem.objects.first(),
+        proposed_change=ProposedChange.objects.first(),
         message=Message.objects.filter(kind=Message.Kind.MESSAGE).first(),
         alice_membership=Membership.objects.get(user__email="alice@example.com", club=club),
         map_request=MapRequest.objects.first(),
@@ -631,7 +632,7 @@ def _build_pages() -> list[Page]:
         P(
             "agent-change-detail",
             "club_admin",
-            _c("agent_access:change_detail", "proposed_item.pk"),
+            _c("agent_access:change_detail", "proposed_change.pk"),
         ),
         # --- Added for the U84 audit: every other GET page, and role variants ---
         # auth
