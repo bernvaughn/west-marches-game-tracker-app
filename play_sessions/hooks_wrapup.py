@@ -8,6 +8,8 @@ from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
+from ledger.models import LedgerEntry
+
 from . import core
 from .models import PlaySession
 
@@ -50,6 +52,23 @@ def _context_fn(request, session):
     bulk_award_url = reverse("characters:bulk_award", args=[club.slug])
     downtime_url = reverse("downtime:points_award", args=[club.slug])
 
+    played_pks = sorted(
+        session.attendance.filter(played=True).values_list("character_id", flat=True)
+    )
+    if played_pks:
+        downtime_url = f"{downtime_url}?characters={','.join(map(str, played_pks))}"
+
+    session_day = core.to_club_local(club, session.starts_at).date()
+    loot_done = (
+        bool(played_pks)
+        and LedgerEntry.objects.filter(
+            club=club,
+            kind=LedgerEntry.Kind.AWARD,
+            date=session_day,
+            character_id__in=played_pks,
+        ).exists()
+    )
+
     return {
         "attendance_done": attendance_done,
         "recap_done": recap_done,
@@ -57,6 +76,7 @@ def _context_fn(request, session):
         "recap_edit_url": recap_edit_url,
         "bulk_award_url": f"{bulk_award_url}?session={session.pk}",
         "downtime_url": downtime_url,
+        "loot_done": loot_done,
     }
 
 
