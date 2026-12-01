@@ -101,6 +101,44 @@ def test_site_admin_gets_200_on_list(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
+    "kind,url_name,title",
+    [
+        ("species", "create", "New Species"),
+        ("classes", "create", "New Class"),
+        ("backgrounds", "create", "New Background"),
+        ("species", "edit", "Edit Elf"),
+        ("classes", "edit", "Edit Fighter"),
+        ("backgrounds", "edit", "Edit Soldier"),
+        ("species", "delete", "Delete Elf?"),
+        ("classes", "delete", "Delete Fighter?"),
+        ("backgrounds", "delete", "Delete Soldier?"),
+    ],
+)
+def test_create_edit_delete_pages_render_header(
+    request, club_admin, login, club, species, char_class, background, kind, url_name, title
+):
+    """Plain GET of create/edit/delete returns 200 with one h1, back link, no raw template tag."""
+    client = login(club_admin)
+
+    if url_name == "create":
+        url = reverse(f"character_options:{url_name}", args=[club.slug, kind])
+    else:
+        option_map = {"species": species, "classes": char_class, "backgrounds": background}
+        option = option_map[kind]
+        url = reverse(f"character_options:{url_name}", args=[club.slug, kind, option.pk])
+
+    response = client.get(url)
+    assert response.status_code == 200, f"GET {url_name} {kind} returned {response.status_code}"
+    content = response.content
+    assert content.count(b"<h1") == 1, f"expected exactly one h1, got {content.count(b'<h1')}"
+    assert title.encode() in content, f"expected title '{title}' not found in {url_name} {kind}"
+    list_url = reverse("character_options:list", args=[club.slug, kind])
+    assert f'href="{list_url}"'.encode() in content, f"expected back link to {list_url}"
+    assert b"{% include" not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
     "user_fixture,url_name",
     [
         ("game_master", "list"),

@@ -76,6 +76,7 @@ def _option_form_view(request, club, kind, instance=None):
             "kind_obj": kind_obj,
             "form": form,
             "is_create": is_create,
+            "page_title": f"New {kind_obj.singular}" if is_create else f"Edit {instance}",
         }
         if not is_create:
             ctx["option"] = instance
@@ -173,6 +174,7 @@ def delete_option(request, club, kind, pk):
             "blocker": blocker,
             "confirm_url": reverse("character_options:delete", args=[club.slug, kind, pk]),
             "list_url": reverse("character_options:list", args=[club.slug, kind]),
+            "page_title": f"Delete {option}?",
         }
         return render_modal_or_page(
             request,
