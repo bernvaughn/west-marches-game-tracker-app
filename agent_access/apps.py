@@ -7,9 +7,10 @@ class AgentAccessConfig(AppConfig):
     def ready(self):
         from accounts import approvals
 
-        from .approvals import pending_batches, pending_proposed_items
+        from .approvals import pending_batches, pending_changes, pending_proposed_items
 
         approvals.register(pending_batches)
+        approvals.register(pending_changes)
         approvals.register(pending_proposed_items)
 
         from accounts import navigation

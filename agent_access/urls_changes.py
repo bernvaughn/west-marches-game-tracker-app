@@ -1,0 +1,12 @@
+"""URLs for proposed change review pages."""
+
+from django.urls import path
+
+from .views import changes
+
+urlpatterns = [
+    path("", changes.change_list, name="changes"),
+    path("<int:pk>/", changes.change_detail, name="change_detail"),
+    path("<int:pk>/approve/", changes.change_approve, name="change_approve"),
+    path("<int:pk>/reject/", changes.change_reject, name="change_reject"),
+]
