@@ -31,7 +31,12 @@
   <div class="wm-wrapup__row">
     <div class="wm-wrapup__label">Award loot</div>
     <div class="wm-wrapup__status">
-      <a href="{{ bulk_award_url }}" class="wm-wrapup__link">Award loot</a>
+      {% if loot_done %}
+        {% include "components/badge.html" with status="success" text="Done" %}
+        <a href="{{ bulk_award_url }}" class="wm-wrapup__link ms-2">Award loot</a>
+      {% else %}
+        <a href="{{ bulk_award_url }}" class="wm-wrapup__link">Award loot</a>
+      {% endif %}
     </div>
   </div>
 
