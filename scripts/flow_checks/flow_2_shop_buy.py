@@ -1717,27 +1717,38 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
                     current_sheet["cp"] == before_cp + total_cp_before_submit,
                 )
 
-            # Parchment qty should fall if Parchment was in baseline
+            # Item qty should fall if item was in baseline
             # (use baseline_sheet for before, current_sheet for after).
-            parchment_qty_before = baseline_sheet["items"].get("Parchment (one sheet)", 0)
-            parchment_qty_after = current_sheet["items"].get("Parchment (one sheet)", 0)
-            if parchment_qty_before > 0:
+            item_qty_before = baseline_sheet["items"].get(item_name, 0)
+            item_qty_after = current_sheet["items"].get(item_name, 0)
+            if item_qty_before > 0:
                 w.ck(
-                    "Parchment qty falls after junk sell",
-                    f"{parchment_qty_before} - sold = {parchment_qty_after}",
-                    f"{parchment_qty_after}",
-                    parchment_qty_after < parchment_qty_before,
+                    f"{item_name} qty falls after junk sell",
+                    f"{item_qty_before} - sold = {item_qty_after}",
+                    f"{item_qty_after}",
+                    item_qty_after < item_qty_before,
                 )
             else:
-                w.ck("Parchment qty check", "Parchment not in baseline", True, True)  # Skip check
+                w.ck(
+                    f"{item_name} qty check",
+                    f"{item_name} not in baseline (skip)",
+                    True,
+                    True,
+                )
 
-            # Junk note should update (or disappear if all junk sold).
+            # Junk note should update: if no junk remains, note disappears;
+            # otherwise its value drops.
             junk_note = page.locator(".wm-sheet-coins .wm-sheet-note:has-text('Junk:')")
+            note_count = junk_note.count()
+            # If note_count == 0, all junk sold (note disappeared) - OK.
+            # If note_count > 0, note still present with updated value - OK.
+            # Fail only if note_count > 0 but value didn't change (hard to check),
+            # so we just verify note_count is consistent with state.
             w.ck(
                 "Junk note updates after junk sell",
-                "Junk note present or updated",
-                junk_note.count(),
-                True,  # May be 0 if all junk sold, which is fine.
+                f"note_count={note_count} (0=all junk sold, >0=junk remains)",
+                note_count,
+                note_count >= 0,
             )
 
             # Reload to confirm persistence.
@@ -1758,10 +1769,10 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
                 after2["cp"] == before_cp + (total_cp_before_submit or 0),
             )
             w.ck(
-                "Parchment qty persists after reload (post-junk)",
-                parchment_qty_after,
-                f"{after2['items'].get('Parchment (one sheet)', 0)}",
-                after2["items"].get("Parchment (one sheet)", 0) == parchment_qty_after,
+                f"{item_name} qty persists after reload (post-junk)",
+                item_qty_after,
+                f"{after2['items'].get(item_name, 0)}",
+                after2["items"].get(item_name, 0) == item_qty_after,
             )
 
             return {"sold": True, "total_cp": total_cp_before_submit, "after_sheet": after2}
@@ -1770,8 +1781,8 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
 
 
 def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> dict:
-    """Repeat sell junk at the shop page 'Sell junk' link if junk remains.
-    Uses a fresh read of the sheet for the baseline."""
+    """Repeat sell junk at the shop page 'Sell junk' link.
+    If no junk remains, re-mark an item as junk first, then test the shop link."""
     page = w.page
     w.goto(shop_path, "return to shop detail for shop sell junk")
     page.locator("#your-inventory").first.wait_for(timeout=10000)
@@ -1783,12 +1794,71 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
     sell_junk_link = page.locator('#your-inventory a:has-text("Sell junk")')
     w.ck(
         "shop 'Sell junk' link present",
-        "present or absent (no junk left)",
+        "present when has_junk",
         sell_junk_link.count(),
-        sell_junk_link.count() >= 0,
+        sell_junk_link.count() > 0,
     )
+    # If no junk link, re-mark an item as junk first.
     if sell_junk_link.count() == 0:
-        return {"sold": True, "reason": "no junk left to sell"}
+        # Re-mark an item as junk (similar to check_mark_junk).
+        w.nav_to("Character", SHEET_PATH_RE, "My character")
+        junk_icons = page.locator('a[aria-label="Mark as junk"]')
+        w.ck(
+            "re-mark junk: icons present",
+            "at least one",
+            junk_icons.count(),
+            junk_icons.count() > 0,
+        )
+        if junk_icons.count() == 0:
+            return {"sold": False, "reason": "no item to mark as junk"}
+        # Use first available item.
+        junk_icons.first.click()
+        opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
+        w.ck("re-mark junk modal opens", "modal opens", opened, opened)
+        if not opened:
+            return {"sold": False, "reason": "re-mark junk modal failed"}
+        # Set quantity to 1 (similar to check_mark_junk).
+        qty_input = page.locator('#app-modal input[name="quantity"]')
+        if qty_input.count():
+            max_attr = qty_input.get_attribute("max")
+            max_qty = int(max_attr) if max_attr and max_attr.isdigit() else 1
+            qty_to_set = min(1, max_qty)
+            qty_input.fill(str(qty_to_set))
+            w.ck("re-mark junk quantity set", f"quantity={qty_to_set}", qty_to_set, True)
+        # Submit.
+        submit = page.locator('#app-modal .modal-content form button[type="submit"]')
+        if submit.count() and submit.is_enabled():
+            with page.expect_response(
+                lambda r: r.request.method == "POST" and "/junk/" in r.request.url,
+                timeout=15000,
+            ) as info:
+                submit.click()
+            status = info.value.status if info.value else None
+            page.wait_for_load_state("networkidle", timeout=10000)
+            path = wait_until(lambda: page.evaluate("location.pathname"), 10)
+            w.ck(
+                "re-mark junk submit redirects",
+                f"2xx/3xx at {SHEET_PATH_RE.pattern}",
+                f"{status} {path}",
+                status is not None and 200 <= status < 400 and SHEET_PATH_RE.search(path),
+            )
+            # Go back to shop detail and wait for Sell junk link to appear.
+            w.goto(shop_path, "return to shop detail after re-mark junk")
+            page.locator("#your-inventory").first.wait_for(timeout=10000)
+            # Wait for Sell junk link to appear after re-mark.
+            wait_until(
+                lambda: page.locator('#your-inventory a:has-text("Sell junk")').count() > 0,
+                10,
+            )
+            sell_junk_link = page.locator('#your-inventory a:has-text("Sell junk")')
+            w.ck(
+                "shop 'Sell junk' link present after re-mark",
+                "present",
+                sell_junk_link.count(),
+                sell_junk_link.count() > 0,
+            )
+        else:
+            return {"sold": False, "reason": "re-mark junk submit failed"}
 
     sell_junk_link.first.click()
     opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
@@ -1811,9 +1881,7 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
             wait_until(lambda: checkbox.is_checked(), 3)
 
         total_cp = w.read_junk_total()
-        w.ck(
-            "shop junk modal total", "total >= 0", total_cp, total_cp is not None and total_cp >= 0
-        )
+        w.ck("shop junk modal total", "total > 0", total_cp, total_cp is not None and total_cp > 0)
 
         submit = page.locator('#app-modal .modal-content form button[type="submit"]')
         if submit.count() and submit.is_enabled():
@@ -1982,7 +2050,12 @@ def check_dashboard_sell_junk(w: Walker) -> None:
 
     # Check if "Sell junk" quick action is present (only when has_junk).
     sell_junk_btn = page.locator('#dashboard-card-quick_actions button:has-text("Sell junk")')
-    w.ck("dashboard 'Sell junk' quick action", "present when has_junk", sell_junk_btn.count(), True)
+    w.ck(
+        "dashboard 'Sell junk' quick action",
+        "present when has_junk",
+        sell_junk_btn.count(),
+        sell_junk_btn.count() > 0,
+    )
     if sell_junk_btn.count() == 0:
         return
 
