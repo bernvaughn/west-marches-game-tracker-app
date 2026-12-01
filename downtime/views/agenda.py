@@ -1,4 +1,5 @@
-"""Downtime agenda views (U72): one month view of rotations, quests and downtime actions."""
+"""Downtime agenda views (U72): one month view of rotations, quests, downtime
+actions and sessions."""
 
 import calendar
 from dataclasses import dataclass, field
@@ -15,6 +16,8 @@ from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404
 from downtime.models import DowntimeAction
+from play_sessions.core import to_club_local
+from play_sessions.models import PlaySession
 from quests.models import Quest
 from shops.models import Rotation
 
@@ -24,7 +27,7 @@ DATE_FORMAT = "%Y-%m-%d"
 
 @dataclass
 class AgendaItem:
-    kind: str  # rotation | quest | action
+    kind: str  # rotation | quest | action | session
     label: str
     start: date | None
     end: date | None
@@ -39,6 +42,10 @@ class AgendaItem:
 
     @property
     def range_text(self):
+        if self.kind == "session":
+            if self.start:
+                return f"{self.start:%d %b %Y}"
+            return ""
         if self.start and self.end:
             return f"{self.start:%d %b %Y} - {self.end:%d %b %Y}"
         if self.start:
@@ -106,6 +113,25 @@ def collect_items(club, first, last):
                 "action", a.name, a.start_date, a.end_date, url, _full_edit_url(club, a), pk=a.pk
             )
         )
+    # Sessions: query UTC window one day wider, then filter by club-local date
+    utc_first = timezone.make_aware(
+        timezone.datetime(first.year, first.month, 1) - timedelta(days=1)
+    )
+    # Last day of month + 1 day for the window
+    last_plus_one = last + timedelta(days=1)
+    utc_last = timezone.make_aware(
+        timezone.datetime(last_plus_one.year, last_plus_one.month, last_plus_one.day)
+        + timedelta(days=1)
+    )
+    for s in (
+        PlaySession.objects.for_club(club)
+        .filter(cancelled=False)
+        .filter(starts_at__gte=utc_first, starts_at__lt=utc_last)
+    ):
+        local_day = to_club_local(club, s.starts_at).date()
+        if first <= local_day <= last:
+            url = reverse("play_sessions:session_detail", args=[slug, s.pk])
+            items.append(AgendaItem("session", s.title, local_day, local_day, url, pk=s.pk))
     items.sort(key=lambda i: (i.start or date.min, i.label.lower()))
     return items
 

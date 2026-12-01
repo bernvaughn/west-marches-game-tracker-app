@@ -16,7 +16,7 @@
       </div>
       <div class="agenda-bars">
         {% for lane in week.lanes %}<div class="agenda-lane">
-          {% for b in lane %}<a class="agenda-bar agenda-bar--{{ b.kind }} agenda-bar--c{{ b.col_start }} agenda-bar--s{{ b.span }}{% if b.continues_left %} agenda-bar--left{% endif %}{% if b.continues_right %} agenda-bar--right{% endif %}" href="{{ b.edit_url }}" hx-get="{{ b.edit_url }}" hx-target="#app-modal .modal-content" data-app-modal title="{{ b.label }}: {{ b.range_text }}">{{ b.label }}</a>{% endfor %}
+          {% for b in lane %}<a class="agenda-bar agenda-bar--{{ b.kind }} agenda-bar--c{{ b.col_start }} agenda-bar--s{{ b.span }}{% if b.continues_left %} agenda-bar--left{% endif %}{% if b.continues_right %} agenda-bar--right{% endif %}" href="{{ b.edit_url }}"{% if b.kind != "session" %} hx-get="{{ b.edit_url }}" hx-target="#app-modal .modal-content" data-app-modal{% endif %} title="{{ b.label }}: {{ b.range_text }}">{{ b.label }}</a>{% endfor %}
         </div>{% endfor %}
       </div>
     </div>
@@ -24,7 +24,7 @@
   </div>
   <div class="agenda-list d-md-none">
     {% for i in items %}
-    <a class="agenda-list-row" href="{{ i.edit_url }}" hx-get="{{ i.edit_url }}" hx-target="#app-modal .modal-content" data-app-modal>
+    <a class="agenda-list-row" href="{{ i.edit_url }}"{% if i.kind != "session" %} hx-get="{{ i.edit_url }}" hx-target="#app-modal .modal-content" data-app-modal{% endif %}>
       <span class="agenda-badge agenda-bar--{{ i.kind }}">{% if i.kind == "action" %}Downtime{% else %}{{ i.kind|capfirst }}{% endif %}</span>
       <strong>{{ i.label }}</strong>
       <span class="text-muted">{{ i.range_text }}</span>
