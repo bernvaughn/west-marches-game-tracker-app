@@ -9,7 +9,7 @@ from map.hexgrid import DEFAULT_RADIUS
 from map.models import HexMap
 from map.render import build_cells
 from map.visibility import location_reveal, visible_positions
-from quests.services import missing_items, needed_by_open_quests
+from quests.services import completions_left, missing_items, needed_by_open_quests
 
 from ..access import require_inventory_access
 from ..inventory import coin_summary, inventory_rows
@@ -175,6 +175,13 @@ def print_session_pack(request, club_slug, pk):
                     continue
                 seen.add(q.pk)
                 if not missing_items(q, character):
+                    # How many completions the club still has left, mirroring the
+                    # quest board (quests/views/play.py index). The notice partial
+                    # reads quest.left to render the "N left" line.
+                    q.left = completions_left(q)
+                    # Tilt is deliberately not set here: this is a print page, and a
+                    # non-empty tilt rotates notices on paper. An unset tilt renders
+                    # the harmless wm-notice--tilt- class with no rotation.
                     ready_quests.append(q)
 
     maps = character_maps(request, character) if include_map else []
