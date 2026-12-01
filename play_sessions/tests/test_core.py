@@ -195,3 +195,42 @@ def test_features_content():
         "recap",
         "settings",
     )
+
+
+def test_club_local_date_helper_with_america_new_york():
+    """The club_local_date fixture formats a UTC datetime in the club's timezone."""
+    from datetime import UTC
+    from unittest.mock import patch
+
+    from django.utils import timezone
+
+    club = Club.objects.create(name="NY Club", slug="ny-club", timezone="America/New_York")
+    # 2026-12-01 00:30 UTC = 2026-11-30 19:30 EST
+    frozen = timezone.datetime(2026, 12, 1, 0, 30, tzinfo=UTC)
+    with patch("django.utils.timezone.now", return_value=frozen):
+        local = core.to_club_local(club, frozen)
+        assert local.date() == timezone.datetime(2026, 11, 30, 19, 30).date()
+        # Format should match template DATE_FORMAT "j M Y"
+        from django.utils import dateformat
+
+        formatted = dateformat.format(local, "j M Y")
+        assert formatted == "30 Nov 2026"
+
+
+def test_club_local_date_helper_at_noon_utc():
+    """At 12:00 UTC the club date is 1 Dec (same day)."""
+    from datetime import UTC
+    from unittest.mock import patch
+
+    from django.utils import timezone
+
+    club = Club.objects.create(name="NY Club", slug="ny-club-2", timezone="America/New_York")
+    # 2026-12-01 12:00 UTC = 2026-12-01 07:00 EST
+    frozen = timezone.datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    with patch("django.utils.timezone.now", return_value=frozen):
+        local = core.to_club_local(club, frozen)
+        assert local.date() == timezone.datetime(2026, 12, 1, 7, 0).date()
+        from django.utils import dateformat
+
+        formatted = dateformat.format(local, "j M Y")
+        assert formatted == "1 Dec 2026"

@@ -183,33 +183,69 @@ def test_other_club_characters_not_shown(
 
 
 @pytest.mark.story("U145")
-def test_row_shows_name_class_level_archived(login, club, player, character):
+@pytest.mark.parametrize(
+    "frozen_now",
+    [
+        # 2026-12-01 00:30 UTC = 2026-11-30 19:30 EST (club date 30 Nov)
+        "2026-12-01T00:30:00+00:00",
+        # 2026-12-01 12:00 UTC = 2026-12-01 07:00 EST (club date 1 Dec)
+        "2026-12-01T12:00:00+00:00",
+    ],
+)
+def test_row_shows_name_class_level_archived(login, club, player, character, frozen_now):
     """Row shows name, class, level, archive date."""
+    from unittest.mock import patch
+
     from django.utils import timezone
 
-    character.char_class = "Fighter"
-    character.level = 3
-    character.archived_at = timezone.now()
-    character.save()
+    from play_sessions.core import to_club_local
 
-    body = login(player).get(archive_url(club)).content.decode()
-    assert f">{character.name}<" in body
-    assert "Fighter" in body
-    assert "Level 3" in body
-    assert dateformat.format(character.archived_at, "d M Y") in body
+    with patch(
+        "django.utils.timezone.now", return_value=timezone.datetime.fromisoformat(frozen_now)
+    ):
+        character.char_class = "Fighter"
+        character.level = 3
+        character.archived_at = timezone.now()
+        character.save()
+
+        body = login(player).get(archive_url(club)).content.decode()
+        assert f">{character.name}<" in body
+        assert "Fighter" in body
+        assert "Level 3" in body
+        # Template uses {{ c.archived_at|date }} which uses DATE_FORMAT = "j M Y"
+        expected = dateformat.format(to_club_local(club, character.archived_at), "j M Y")
+        assert expected in body
 
 
 @pytest.mark.story("U145")
-def test_dead_row_shows_died_date(login, club, player, character):
+@pytest.mark.parametrize(
+    "frozen_now",
+    [
+        "2026-12-01T00:30:00+00:00",
+        "2026-12-01T12:00:00+00:00",
+    ],
+)
+def test_dead_row_shows_died_date(login, club, player, character, frozen_now):
     """Dead row shows the died date; living row shows none."""
+    from unittest.mock import patch
+
     from django.utils import timezone
 
-    character.died_on = timezone.localdate()
-    character.archived_at = timezone.now()
-    character.save()
+    from play_sessions.core import club_zone
 
-    body = login(player).get(archive_url(club)).content.decode()
-    assert f"Died {dateformat.format(character.died_on, 'd M Y')}" in body
+    with patch(
+        "django.utils.timezone.now", return_value=timezone.datetime.fromisoformat(frozen_now)
+    ):
+        # died_on is a date field; use club-local date for the expected value
+        club_tz = club_zone(club)
+        club_date = timezone.now().astimezone(club_tz).date()
+        character.died_on = club_date
+        character.archived_at = timezone.now()
+        character.save()
+
+        body = login(player).get(archive_url(club)).content.decode()
+        expected = dateformat.format(character.died_on, "j M Y")
+        assert f"Died {expected}" in body
 
 
 # --- Unarchive form ---
