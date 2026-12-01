@@ -186,9 +186,11 @@ def propose_shop(
     with transaction.atomic():
         # 1. Idempotency key lookup
         if idempotency_key:
-            existing = ProposedChange.objects.for_club(club).filter(
-                connection=connection, idempotency_key=idempotency_key
-            ).first()
+            existing = (
+                ProposedChange.objects.for_club(club)
+                .filter(connection=connection, idempotency_key=idempotency_key)
+                .first()
+            )
             if existing:
                 return _serialize_change(existing, mcp_ctx) | {"created": False}
 

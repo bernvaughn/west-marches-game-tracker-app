@@ -115,8 +115,10 @@ def test_propose_shop_no_shop_row_created(call, gm_connection):
         ({"name": "  "}, "name is required"),
         ({"name": "x" * 201}, "name must be at most 200"),
         ({"name": "a", "description": "x" * 5001}, "description must be at most 5000"),
-        ({"name": "a", "keeper_description": "x" * 5001},
-         "keeper_description must be at most 5000"),
+        (
+            {"name": "a", "keeper_description": "x" * 5001},
+            "keeper_description must be at most 5000",
+        ),
         ({"name": "a", "note": "x" * 2001}, "note must be at most 2000"),
         ({"name": "a", "color": "invalid"}, "invalid"),
         ({"name": "a", "sell_percent": 1001}, "sell_percent"),
@@ -156,8 +158,7 @@ def test_propose_shop_idempotency_same_key(call, gm_connection):
     _, b = call(secret, "propose_shop", name="Shop", idempotency_key="abc123")
     assert b["structuredContent"]["created"] is False
     assert (
-        b["structuredContent"]["proposed_change_id"]
-        == a["structuredContent"]["proposed_change_id"]
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
     )
     assert ProposedChange.objects.count() == 1
 
@@ -171,8 +172,9 @@ def test_propose_shop_idempotency_different_connection(
     _, b = call(secret2, "propose_shop", name="Shop", idempotency_key="same-key")
     assert a["structuredContent"]["created"] is True
     assert b["structuredContent"]["created"] is True
-    assert a["structuredContent"]["proposed_change_id"] !=
-        b["structuredContent"]["proposed_change_id"]
+    assert (
+        a["structuredContent"]["proposed_change_id"] != b["structuredContent"]["proposed_change_id"]
+    )
     assert ProposedChange.objects.count() == 2
 
 
@@ -184,8 +186,9 @@ def test_propose_shop_repeated_pending_name_different_case(call, gm_connection):
     _, a = call(secret, "propose_shop", name="Shop One")
     _, b = call(secret, "propose_shop", name="SHOP ONE", description="diff")
     assert b["structuredContent"]["created"] is False
-    assert b["structuredContent"]["proposed_change_id"] ==
-        a["structuredContent"]["proposed_change_id"]
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
     assert ProposedChange.objects.count() == 1
 
 
@@ -202,9 +205,9 @@ def test_propose_shop_decided_name_can_repropose(call, gm_connection, club):
     err, res = call(secret, "propose_shop", name="Rejected Shop")
     assert not err
     assert res["structuredContent"]["created"] is True
-    assert ProposedChange.objects.filter(
-        status="pending", payload__name="Rejected Shop"
-    ).count() == 1
+    assert (
+        ProposedChange.objects.filter(status="pending", payload__name="Rejected Shop").count() == 1
+    )
 
 
 # --- limit ---
