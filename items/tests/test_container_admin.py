@@ -772,6 +772,9 @@ def test_toggle_off_keeps_data_skips_validation(login, club_admin, club):
     assert container.slots.first().options.count() == 1
 
 
+# TODO: Consolidate with test_toggle_off_keeps_data_skips_validation
+# Near-duplicate: both toggle is_container=False and assert the flag is off.
+# This test only re-asserts the same flag. Remove or merge after review.
 def test_toggle_off_container_no_longer_counts_as_container(login, club_admin, club):
     c = login(club_admin)
     container = make_container(club, "Container")
