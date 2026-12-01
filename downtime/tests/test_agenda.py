@@ -1,4 +1,4 @@
-from datetime import UTC, date, timedelta
+from datetime import UTC, date
 
 import pytest
 from django.test import Client
@@ -8,7 +8,6 @@ from django.utils import timezone
 from downtime.models import DowntimeAction
 from downtime.views import agenda as agenda_views
 from downtime.views.agenda import AgendaItem, collect_items, month_weeks
-from play_sessions.core import to_club_local
 from play_sessions.models import PlaySession
 from quests.models import Quest
 from shops.models import Rotation
@@ -309,6 +308,7 @@ def test_session_marker_no_hx_get_or_modal(admin, club):
     # The bar for session should not have hx-get/data-app-modal
     # Check that the session bar is a plain link
     import re
+
     session_bar_match = re.search(
         rf'agenda-bar--session[^>]*href="{_session_detail_url(club.slug, session.pk)}"[^>]*>',
         html,
@@ -360,7 +360,7 @@ def test_session_timezone_local_day(admin, club):
     # If club is UTC, local day is 10 Mar
     # If club is America/New_York, local day is 9 Mar (Mar 9 21:00 EDT)
     # We test with UTC club first - session on 10 Mar should appear in March
-    session = PlaySession.objects.create(
+    PlaySession.objects.create(
         club=club,
         title="Late Night Session",
         starts_at=timezone.datetime(2030, 3, 10, 2, 0, tzinfo=UTC),
@@ -373,27 +373,31 @@ def test_session_timezone_month_boundary(admin, club):
     """Session at 2030-04-01 02:00 UTC is 31 Mar local in America/New_York: shows in March."""
     # We need a club with America/New_York timezone
     from accounts.models import Club
+
     ny_club = Club.objects.create(
         name="NY Club",
         slug="ny-club",
         timezone="America/New_York",
     )
     # Create a membership for the admin user in this club
-    from accounts.models import Membership
     from django.contrib.auth import get_user_model
+
+    from accounts.models import Membership
+
     User = get_user_model()
     admin_user = User.objects.filter(is_superuser=True).first()
     if not admin_user:
-        admin_user = User.objects.create_superuser("admin2", "admin2@test.com", "pass")
+        admin_user = User.objects.create_superuser(email="admin2@test.com", password="pass")
     Membership.objects.create(user=admin_user, club=ny_club, is_club_admin=True)
 
     # Login as admin for the new club
     from django.test import Client
+
     c = Client()
     c.force_login(admin_user)
 
     # Session at 2030-04-01 02:00 UTC = 2030-03-31 22:00 EDT (America/New_York)
-    session = PlaySession.objects.create(
+    PlaySession.objects.create(
         club=ny_club,
         title="April Fools Eve",
         starts_at=timezone.datetime(2030, 4, 1, 2, 0, tzinfo=UTC),
@@ -457,7 +461,7 @@ def test_collect_items_filters_sessions_by_local_date(club):
         starts_at=timezone.datetime(2030, 3, 10, 2, 0, tzinfo=UTC),
     )
     # Session on 2030-04-01 02:00 UTC is 1 Apr local (UTC club)
-    session2 = PlaySession.objects.create(
+    PlaySession.objects.create(
         club=club,
         title="April 1 UTC",
         starts_at=timezone.datetime(2030, 4, 1, 2, 0, tzinfo=UTC),

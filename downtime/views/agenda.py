@@ -1,4 +1,5 @@
-"""Downtime agenda views (U72): one month view of rotations, quests, downtime actions and sessions."""
+"""Downtime agenda views (U72): one month view of rotations, quests, downtime
+    actions and sessions."""
 
 import calendar
 from dataclasses import dataclass, field
@@ -119,10 +120,13 @@ def collect_items(club, first, last):
     # Last day of month + 1 day for the window
     last_plus_one = last + timedelta(days=1)
     utc_last = timezone.make_aware(
-        timezone.datetime(last_plus_one.year, last_plus_one.month, last_plus_one.day) + timedelta(days=1)
+        timezone.datetime(last_plus_one.year, last_plus_one.month, last_plus_one.day)
+        + timedelta(days=1)
     )
-    for s in PlaySession.objects.for_club(club).filter(cancelled=False).filter(
-        starts_at__gte=utc_first, starts_at__lt=utc_last
+    for s in (
+        PlaySession.objects.for_club(club)
+        .filter(cancelled=False)
+        .filter(starts_at__gte=utc_first, starts_at__lt=utc_last)
     ):
         local_day = to_club_local(club, s.starts_at).date()
         if first <= local_day <= last:
