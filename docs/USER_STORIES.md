@@ -1800,6 +1800,14 @@ Design principles:
 
 **A14 Approvals dropdown entry.** As a club admin, I want the approvals dropdown to show "Proposed changes" with the pending count. So I can open the proposed changes list from any page. Club admins only. *(agent_access, shops)*
 
+**A15 Agent reads the club's downtime actions.** As a game master's agent, I want to list the club's downtime actions with their current status (live, upcoming, ended), and read one action by id. It is read only and club scoped. *(agent_access, downtime)*
+
+**A16 Agent proposes a new downtime action.** As a game master's agent, I want to propose a new downtime action (name, description, cost in points, start and end dates) with `propose_downtime_action`. The club reviews it before the action exists. The proposal follows the downtime action form rules. Name is required and unique among active actions in the club, case-insensitive. Text limits apply. Cost is 1 or more. The end date is not before the start date. No action exists until a club admin approves. An optional idempotency key returns the same proposal when repeated. A pending proposal with the same name from the same connection returns the same proposal. At most 20 pending proposals per connection. *(agent_access, downtime)*
+
+**A17 Agent proposes editing or retiring a downtime action.** As a game master's agent, I want to propose changing named fields of an existing downtime action (`propose_downtime_action_update`) or retiring one by setting its end date (`propose_downtime_action_retire`). The action is identified by name, case-insensitive. Nothing changes until a club admin approves. Actions are never deleted; retiring sets an end date. *(agent_access, downtime)*
+
+**A18 Admin reviews and decides downtime action proposals.** As a club admin, I want to open a downtime action proposal's detail page with a before and after table, for create, update, and retire. I want to approve or reject it, and undo an approved one. Approval applies in one transaction and refuses with a clear reason if the action changed since the proposal. Undo restores the snapshot and refuses with a clear reason if the action was edited or used since, or has entries. Every step is written to the token audit log: propose, approve, reject, undo. Club admins only; a game master or player gets 403. *(agent_access, downtime)*
+
 Not included: players' agents, spending a player's coins, and anything outside the connecting GM's club.
 
 ## Later

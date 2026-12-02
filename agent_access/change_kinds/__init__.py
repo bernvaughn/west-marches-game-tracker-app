@@ -35,7 +35,13 @@ def all_kinds() -> list[ChangeKind]:
 
 
 # Import shop_create to register it
-from . import shop_create  # noqa: E402,F401
+# Import downtime action kinds to register them
+from . import (  # noqa: E402
+    downtime_action_create,  # noqa: F401
+    downtime_action_retire,  # noqa: F401
+    downtime_action_update,  # noqa: F401
+    shop_create,  # noqa: F401
+)
 
 # Re-export for convenience
 __all__ = [

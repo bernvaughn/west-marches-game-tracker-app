@@ -24,6 +24,8 @@ def propose(
     if len(note) > 2000:
         raise ChangeInvalid("Note exceeds 2000 characters")
 
+    idempotency_key = idempotency_key or ""
+
     kind = get_kind(kind_key)
 
     # Idempotency: check for existing row first
