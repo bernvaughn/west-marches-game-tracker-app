@@ -1,14 +1,16 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Case, IntegerField, When
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
 
 from accounts.htmx import hx_response
 from accounts.permissions import admin_or_gm_required, club_member_required
+from accounts.request_flow import (
+    create_approve_decline_views,
+    queue_queryset,
+)
 from accounts.scoping import club_get_object_or_404, club_queryset
 from player_characters import life
 from player_characters.selection import selected_character
@@ -212,18 +214,10 @@ def queue(request, club_slug):
     qs = club_queryset(request, MapRequest)
     if not is_editor:
         qs = qs.filter(requested_by=request.membership) if request.membership else qs.none()
-    qs = (
-        qs.select_related("map", "location__tile", "tile", "requested_by__user", "decided_by__user")
-        .prefetch_related("characters")
-        .annotate(
-            open_first=Case(
-                When(status=MapRequest.Status.REQUESTED, then=0),
-                default=1,
-                output_field=IntegerField(),
-            )
-        )
-        .order_by("open_first", "-created")
-    )
+    qs = qs.select_related(
+        "map", "location__tile", "tile", "requested_by__user", "decided_by__user"
+    ).prefetch_related("characters")
+    qs = queue_queryset(qs, MapRequest.Status.REQUESTED)
     requests_list = list(qs)
     for req in requests_list:
         picked = list(req.characters.all())
@@ -239,60 +233,50 @@ def queue(request, club_slug):
     )
 
 
-def _decide(request, club_slug, pk, status):
-    req = club_get_object_or_404(request, MapRequest, pk=pk)
-    with transaction.atomic():
-        chars = list(req.characters.all())
-        if status == MapRequest.Status.APPROVED and not _can_approve(req, chars):
-            messages.error(request, "This request cannot be approved. Decline it instead.")
-            return redirect("map:requests", club_slug=club_slug)
-        claimed = MapRequest.objects.filter(pk=pk, status=MapRequest.Status.REQUESTED).update(
-            status=status, decided_by=request.membership, decided_at=timezone.now()
-        )
-        if not claimed:
-            messages.info(request, "This request was already decided.")
-            return redirect("map:requests", club_slug=club_slug)
-        if status == MapRequest.Status.APPROVED:
-            if req.kind == MapRequest.Kind.VISIT:
-                services.record_visits(req.map, req.q, req.r, chars, req.date)
-            elif req.kind == MapRequest.Kind.FOUND:
-                services.add_found_marks(
-                    req.location, chars, req.date, created_by=request.membership
-                )
-            else:
-                services.add_to_credit(req.location, req.kind, chars, req.date)
-        char_names = [c.name for c in chars]
-        kind_label = {
-            MapRequest.Kind.VISIT: "visit",
-            MapRequest.Kind.DISCOVERED: "discovered credit",
-            MapRequest.Kind.EXPLORED: "explored credit",
-            MapRequest.Kind.FOUND: "found mark",
-        }[req.kind]
-        if len(char_names) == 1:
-            name_str = char_names[0]
-        elif len(char_names) == 2:
-            name_str = f"{char_names[0]} and {char_names[1]}"
-        elif char_names:
-            name_str = f"{', '.join(char_names[:-1])} and {char_names[-1]}"
-        else:
-            name_str = ""
-        text = f"Your {kind_label} request for {name_str} was {status}."
-        character = chars[0] if len(chars) == 1 else None
-        notify_decision(req.requested_by, character, text)
-    messages.success(request, f"Request {status}.")
-    return redirect("map:requests", club_slug=club_slug)
+def _get_object(request, pk):
+    return club_get_object_or_404(request, MapRequest, pk=pk)
 
 
-@admin_or_gm_required
-@require_POST
-def approve(request, club_slug, pk):
-    return _decide(request, club_slug, pk, MapRequest.Status.APPROVED)
+def _on_approve(req, chars, request):
+    if req.kind == MapRequest.Kind.VISIT:
+        services.record_visits(req.map, req.q, req.r, chars, req.date)
+    elif req.kind == MapRequest.Kind.FOUND:
+        services.add_found_marks(req.location, chars, req.date, created_by=request.membership)
+    else:
+        services.add_to_credit(req.location, req.kind, chars, req.date)
 
 
-@admin_or_gm_required
-@require_POST
-def decline(request, club_slug, pk):
-    return _decide(request, club_slug, pk, MapRequest.Status.DECLINED)
+def _notice_text(req, chars, status, decision_note):
+    char_names = [c.name for c in chars]
+    kind_label = {
+        MapRequest.Kind.VISIT: "visit",
+        MapRequest.Kind.DISCOVERED: "discovered credit",
+        MapRequest.Kind.EXPLORED: "explored credit",
+        MapRequest.Kind.FOUND: "found mark",
+    }[req.kind]
+    if len(char_names) == 1:
+        name_str = char_names[0]
+    elif len(char_names) == 2:
+        name_str = f"{char_names[0]} and {char_names[1]}"
+    elif char_names:
+        name_str = f"{', '.join(char_names[:-1])} and {char_names[-1]}"
+    else:
+        name_str = ""
+    return f"Your {kind_label} request for {name_str} was {status}."
+
+
+approve, decline = create_approve_decline_views(
+    model=MapRequest,
+    open_status=MapRequest.Status.REQUESTED,
+    approved_status=MapRequest.Status.APPROVED,
+    declined_status=MapRequest.Status.DECLINED,
+    get_object=_get_object,
+    can_approve=_can_approve,
+    cannot_approve_message="This request cannot be approved. Decline it instead.",
+    on_approve=_on_approve,
+    notice_text=_notice_text,
+    redirect_name="map:requests",
+)
 
 
 # Bulk kinds that can be approved together in one modal. VISIT requests keep
