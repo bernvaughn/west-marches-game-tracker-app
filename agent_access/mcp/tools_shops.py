@@ -20,6 +20,7 @@ MAX_NAME = 200
 MAX_TEXT = 5000
 MAX_NOTE = 2000
 MAX_PENDING_PER_CONNECTION = 20
+MAX_STOCK_LINES = 50
 
 
 def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
@@ -79,7 +80,11 @@ def list_shops(ctx) -> dict[str, Any]:
 
 @agent_tool
 def get_shop(ctx, shop_id: int) -> dict[str, Any]:
-    """Get a single shop by id, including its stock. Returns only shops in this club."""
+    """Get a single shop by id, including its stock. Returns only shops in this club.
+
+    Each stock row includes `stock_id` (the ShopStock primary key), which is
+    required for the `propose_shop_stock` tool's change and remove actions.
+    """
     shop = Shop.objects.for_club(ctx.club).filter(pk=shop_id).first()
     if not shop:
         raise ToolError(f"No shop with id {shop_id} in this club.")
@@ -99,6 +104,7 @@ def get_shop(ctx, shop_id: int) -> dict[str, Any]:
         "symbol": shop.symbol,
         "stock": [
             {
+                "stock_id": row.pk,
                 "item_id": row.item_id,
                 "item_name": row.item.name,
                 "quantity": row.quantity,
@@ -215,6 +221,134 @@ def propose_shop(
             change, created = changes_service.propose(
                 connection,
                 "shop_create",
+                raw,
+                note=note,
+                idempotency_key=idempotency_key,
+            )
+        except ChangeInvalid as exc:
+            errors = getattr(exc, "errors", {})
+            if errors:
+                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
+                raise ToolError(f"{exc}: {msg}") from exc
+            raise ToolError(str(exc)) from exc
+
+    return _serialize_change(change, mcp_ctx) | {"created": created}
+
+
+@agent_tool
+def propose_shop_stock(
+    ctx,
+    mcp_ctx: Context,
+    shop_id: int,
+    lines: list[dict[str, Any]],
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Propose changes to an existing shop's stock. A club admin must approve it.
+
+    `shop_id`: the shop to modify.
+    `lines`: list of line changes (max 50). Each line is one of:
+      - Add:    {"action": "add", "item_id": int, "bundle_units"?: int, "quantity"?: int|null,
+                 "sell_percent"?: int, "buy_percent"?: int}
+      - Change: {"action": "change", "stock_id": int, "bundle_units"?: int,
+                 "quantity"?: int|null, "sell_percent"?: int, "buy_percent"?: int}
+      - Remove: {"action": "remove", "stock_id": int}
+    `note`: optional note for the club admin (max 2000 chars).
+    `idempotency_key`: optional key to deduplicate proposals (max 200 chars).
+
+    Validation:
+    - Unknown items -> refused
+    - Retired items -> refused
+    - Duplicate item+bundle_units in shop on "add" -> refused
+    - Stock line doesn't exist on "change"/"remove" -> refused
+    - Non-stacked items must have bundle_units=1
+    - Percents must be 0-1000
+    - bundle_units must be >= 1
+    - quantity 0 or null means unlimited
+
+    Use `search_items` to get item_ids. Use `get_shop` to get stock_ids for existing lines.
+    """
+    if len(note or "") > MAX_NOTE:
+        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
+    if idempotency_key and len(idempotency_key) > 200:
+        raise ToolError("idempotency_key must be at most 200 characters.")
+    if not isinstance(shop_id, int):
+        raise ToolError("shop_id must be an integer.")
+    if not isinstance(lines, list) or not lines:
+        raise ToolError("lines must be a non-empty list.")
+    if len(lines) > MAX_STOCK_LINES:
+        raise ToolError(f"At most {MAX_STOCK_LINES} lines allowed per proposal.")
+
+    # Validate each line structure
+    valid_actions = {"add", "change", "remove"}
+    for idx, line in enumerate(lines):
+        if not isinstance(line, dict):
+            raise ToolError(f"Line {idx}: must be an object.")
+        action = line.get("action")
+        if action not in valid_actions:
+            raise ToolError(f"Line {idx}: invalid action '{action}'. Must be one of: add, change, remove")
+        if action == "add":
+            if "item_id" not in line:
+                raise ToolError(f"Line {idx}: 'add' requires item_id")
+            if not isinstance(line["item_id"], int):
+                raise ToolError(f"Line {idx}: item_id must be an integer")
+        elif action in ("change", "remove"):
+            if "stock_id" not in line:
+                raise ToolError(f"Line {idx}: '{action}' requires stock_id")
+            if not isinstance(line["stock_id"], int):
+                raise ToolError(f"Line {idx}: stock_id must be an integer")
+        # Validate optional numeric fields
+        for field in ("bundle_units", "quantity", "sell_percent", "buy_percent"):
+            if field in line and line[field] is not None:
+                if not isinstance(line[field], int):
+                    raise ToolError(f"Line {idx}: {field} must be an integer")
+                if field == "bundle_units" and line[field] < 1:
+                    raise ToolError(f"Line {idx}: bundle_units must be at least 1")
+                if field == "quantity" and line[field] < 0:
+                    raise ToolError(f"Line {idx}: quantity must be 0 or more")
+                if field in ("sell_percent", "buy_percent") and not (0 <= line[field] <= 1000):
+                    raise ToolError(f"Line {idx}: {field} must be between 0 and 1000")
+        # For change, at least one field to change
+        if action == "change":
+            change_fields = {"quantity", "bundle_units", "sell_percent", "buy_percent"} & set(line.keys())
+            if not change_fields:
+                raise ToolError(f"Line {idx}: 'change' requires at least one field to change")
+
+    # Verify shop exists and belongs to club
+    shop = Shop.objects.for_club(ctx.club).filter(pk=shop_id).first()
+    if not shop:
+        raise ToolError(f"No shop with id {shop_id} in this club.")
+
+    raw = {"shop_id": shop_id, "lines": lines}
+    club = ctx.club
+    connection = ctx.connection
+
+    with transaction.atomic():
+        # 1. Idempotency key lookup
+        if idempotency_key:
+            existing = (
+                ProposedChange.objects.for_club(club)
+                .filter(connection=connection, idempotency_key=idempotency_key)
+                .first()
+            )
+            if existing:
+                return _serialize_change(existing, mcp_ctx) | {"created": False}
+
+        # 2. Limit: at most 20 pending shop_stock_update proposals for this connection
+        pending_count = ProposedChange.objects.for_club(club).filter(
+            connection=connection, kind="shop_stock_update", status=ProposedChange.Status.PENDING
+        ).count()
+        if pending_count >= MAX_PENDING_PER_CONNECTION:
+            raise ToolError(
+                f"At most {MAX_PENDING_PER_CONNECTION} pending shop stock proposals allowed "
+                f"per connection."
+            )
+
+        # 3. Propose the change
+        try:
+            change, created = changes_service.propose(
+                connection,
+                "shop_stock_update",
                 raw,
                 note=note,
                 idempotency_key=idempotency_key,
