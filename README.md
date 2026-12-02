@@ -375,6 +375,13 @@ MCP is an open standard that lets an AI agent call named actions ("tools") on an
 - **Tools.** `list_shops` and `get_shop` read the club's shops, including stock rows. Both are read only. `propose_shop` proposes a new shop; nothing exists until a club admin approves it.
 - **Flow.** Propose, review on the site, approve or reject, undo. A pending proposal can be approved or rejected. An approved shop can be undone only while it is untouched.
 
+### Proposed shop stock updates
+
+- **Tools.** `propose_shop_stock` proposes add/change/remove line actions on an existing shop's stock. Arguments: `shop_id`, `lines` (array of `{action, item_id?, stock_id?, bundle_units?, quantity?, sell_percent?, buy_percent?}`), optional `note` and `idempotency_key`.
+- **Flow.** Same as proposed shops: propose, review on the site, approve or reject, undo. Approved changes are applied to the shop's stock in one atomic transaction with re-validation. Undo removes added lines, restores before-values for changed lines, and restores removed lines — but refuses if the stock was edited, deleted, or recreated after approval.
+- **Validation.** Unknown or retired items are rejected. Duplicate item_ids within one proposal are rejected. Add requires new item_ids not already in stock; change/remove requires existing stock_ids. Stacked items require `bundle_units` > 0; non-stacked items require `bundle_units = 1`. Percent values must be 0–1000. At most 50 lines per proposal. Quantity/sell/buy of 0 normalizes to None (unlimited). Idempotency keys prevent duplicate proposals.
+- **Limits.** At most 20 pending stock-update proposals per connection.
+
 ```mermaid
 flowchart LR
     accTitle: Propose, review, approve, reject, undo a shop

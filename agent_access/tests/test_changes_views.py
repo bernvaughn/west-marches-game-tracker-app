@@ -7,6 +7,7 @@ from django.urls import reverse
 from agent_access.change_kinds import _KINDS
 from agent_access.change_kinds.base import ChangeInvalid, ChangeKind, DiffRow
 from agent_access.models import ProposedChange, TokenAuditLog
+from shops.models import Shop
 
 
 class FakeKind:
@@ -545,3 +546,194 @@ def test_detail_undo_button_only_when_approved(club_admin, club, login, make_fak
     response = client.get(url)
     assert response.status_code == 200
     assert b"Undo" in response.content
+
+
+# =============================================================================
+# shop_stock_update change kind view tests
+# =============================================================================
+
+
+@pytest.fixture
+def stacked_item(club):
+    """A stacked item for testing bundle_units > 1."""
+    from items.models import Item
+
+    return Item.objects.create(club=club, name="Parchment", is_stacked=True, unit_name="sheet")
+
+
+@pytest.fixture
+def make_stock_change(club_admin, club, gm_connection, item, stacked_item):
+    """Create a pending shop_stock_update change via the propose service."""
+    from agent_access.services.changes import propose
+
+    def _make(status="pending", lines=None, shop_id=None, **kw):
+        if lines is None:
+            lines = [
+                {"action": "add", "item_id": stacked_item.pk, "bundle_units": 1, "quantity": 10}
+            ]
+        conn, _ = gm_connection
+        if shop_id is None:
+            shop = Shop.objects.create(club=club, name="Test Shop")
+            shop_id = shop.pk
+        payload = {"shop_id": shop_id, "lines": lines}
+        change, _ = propose(conn, "shop_stock_update", payload)
+        if status != "pending":
+            change.status = status
+            change.save(update_fields=["status"])
+        return change
+
+    return _make
+
+
+@pytest.mark.django_db
+def test_detail_shop_stock_update_shows_diff(
+    club_admin, club, login, make_stock_change, stacked_item
+):
+    """Detail view shows before/after diff for shop_stock_update."""
+    change = make_stock_change()
+    client = login(club_admin)
+    url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Update shop stock" in content
+    assert stacked_item.name in content
+    assert "Add" in content
+    assert "bundle 1" in content
+    assert "qty: 10" in content
+
+
+@pytest.mark.django_db
+def test_detail_shop_stock_update_change_shows_before_after(
+    club_admin, club, login, make_stock_change, item, gm_connection
+):
+    """Detail view shows before/after for change action."""
+    from shops.models import ShopStock
+
+    conn, _ = gm_connection
+    shop = Shop.objects.create(club=club, name="Test Shop")
+    stock = ShopStock.objects.create(
+        shop=shop,
+        item=item,
+        bundle_units=1,
+        quantity=10,
+        sell_percent=120,
+    )
+    change = make_stock_change(
+        shop_id=shop.pk,
+        lines=[{"action": "change", "stock_id": stock.pk, "quantity": 5, "sell_percent": 150}],
+    )
+    client = login(club_admin)
+    url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Change" in content
+    assert "qty: 10" in content  # before
+    assert "sell%: 120" in content  # before
+    assert "qty: 5" in content  # after
+    assert "sell%: 150" in content  # after
+
+
+@pytest.mark.django_db
+def test_detail_shop_stock_update_remove_shows_before(
+    club_admin, club, login, make_stock_change, item, gm_connection
+):
+    """Detail view shows before values for remove action."""
+    from shops.models import ShopStock
+
+    conn, _ = gm_connection
+    shop = Shop.objects.create(club=club, name="Test Shop")
+    stock = ShopStock.objects.create(
+        shop=shop,
+        item=item,
+        bundle_units=1,
+        quantity=10,
+        sell_percent=120,
+    )
+    change = make_stock_change(
+        shop_id=shop.pk,
+        lines=[{"action": "remove", "stock_id": stock.pk}],
+    )
+    client = login(club_admin)
+    url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Remove" in content
+    assert "qty: 10" in content
+    assert "sell%: 120" in content
+    assert "— (removed)" in content
+
+
+@pytest.mark.django_db
+def test_approve_shop_stock_update(club_admin, club, login, make_stock_change, stacked_item):
+    """Admin can approve a shop_stock_update change."""
+    change = make_stock_change()
+    client = login(club_admin)
+    url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
+    response = client.post(url, follow=True)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Proposal approved" in content
+    change.refresh_from_db()
+    assert change.status == "approved"
+    assert change.approved_by == club_admin
+    # Stock line should be created
+    from shops.models import ShopStock
+
+    stock = ShopStock.objects.get(shop__club=club, item=stacked_item, bundle_units=1)
+    assert stock.quantity == 10
+
+
+@pytest.mark.django_db
+def test_reject_shop_stock_update(club_admin, club, login, make_stock_change):
+    """Admin can reject a shop_stock_update change."""
+    change = make_stock_change()
+    client = login(club_admin)
+    url = reverse("agent_access:change_reject", args=[club.slug, change.pk])
+    response = client.post(url, follow=True)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Proposal rejected" in content
+    change.refresh_from_db()
+    assert change.status == "rejected"
+    # No stock line created
+    from shops.models import ShopStock
+
+    assert ShopStock.objects.filter(shop__club=club).count() == 0
+
+
+@pytest.mark.django_db
+def test_undo_shop_stock_update(club_admin, club, login, make_stock_change, stacked_item):
+    """Admin can undo an approved shop_stock_update change."""
+    # First approve
+    change = make_stock_change()
+    from agent_access.services.changes import approve
+
+    change = approve(change, club_admin)
+    # Now undo via view
+    client = login(club_admin)
+    url = reverse("agent_access:change_undo", args=[club.slug, change.pk])
+    response = client.post(url, follow=True)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Proposal undone" in content
+    change.refresh_from_db()
+    assert change.status == "reversed"
+    # Stock line should be deleted
+    from shops.models import ShopStock
+
+    assert ShopStock.objects.filter(shop__club=club, item=stacked_item, bundle_units=1).count() == 0
+
+
+@pytest.mark.django_db
+def test_list_includes_shop_stock_update(club_admin, club, login, make_stock_change):
+    """List view includes shop_stock_update changes."""
+    make_stock_change()
+    client = login(club_admin)
+    url = reverse("agent_access:changes", args=[club.slug])
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "shop_stock_update" in content
