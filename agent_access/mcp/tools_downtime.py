@@ -1,0 +1,381 @@
+"""Agent tools: read downtime actions and propose create/update/retire.
+
+A proposal never changes a DowntimeAction. A club admin must approve it first.
+"""
+
+from typing import Any
+
+from django.db import transaction
+from django.urls import NoReverseMatch, reverse
+from mcp.server.mcpserver import Context
+
+from agent_access.change_kinds import ChangeInvalid
+from agent_access.models import ProposedChange
+from agent_access.services import changes as changes_service
+from downtime.models import DowntimeAction
+
+from .server import ToolError, agent_tool
+
+MAX_NAME = 200
+MAX_DESCRIPTION = 5000
+MAX_NOTE = 2000
+MAX_IDEMPOTENCY_KEY = 200
+MAX_PENDING_PER_CONNECTION = 20
+
+
+def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
+    """Return the review URL for a proposed change, or empty string if not found."""
+    try:
+        path = reverse(
+            "agent_access:change_detail", kwargs={"club_slug": club.slug, "pk": change.pk}
+        )
+    except NoReverseMatch:
+        return ""
+    try:
+        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
+    except AttributeError:
+        return path
+    return base + path
+
+
+def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
+    """Serialize a ProposedChange for MCP responses."""
+    return {
+        "proposed_change_id": change.pk,
+        "kind": change.kind,
+        "status": change.status,
+        "payload": change.payload,
+        "before": change.before,
+        "applied": change.applied,
+        "review_url": _review_url(mcp_ctx, change.club, change),
+    }
+
+
+@agent_tool
+def list_downtime_actions(ctx) -> dict[str, Any]:
+    """List all downtime actions in this club, with their current status (live, upcoming, ended).
+
+    Read only. Club scoped.
+    """
+    from django.utils import timezone
+
+    actions = DowntimeAction.objects.for_club(ctx.club).order_by("name", "id")
+    today = timezone.localdate()
+    return {
+        "actions": [
+            {
+                "action_id": a.pk,
+                "name": a.name,
+                "description": a.description,
+                "cost": a.cost,
+                "start_date": a.start_date.isoformat() if a.start_date else None,
+                "end_date": a.end_date.isoformat() if a.end_date else None,
+                "status": a.status_on(today),
+            }
+            for a in actions
+        ]
+    }
+
+
+@agent_tool
+def get_downtime_action(ctx, action_id: int) -> dict[str, Any]:
+    """Get a single downtime action by id with its current status. Club scoped only."""
+    from django.utils import timezone
+
+    action = DowntimeAction.objects.for_club(ctx.club).filter(pk=action_id).first()
+    if not action:
+        raise ToolError(f"No downtime action with id {action_id} in this club.")
+    today = timezone.localdate()
+    return {
+        "action_id": action.pk,
+        "name": action.name,
+        "description": action.description,
+        "cost": action.cost,
+        "start_date": action.start_date.isoformat() if action.start_date else None,
+        "end_date": action.end_date.isoformat() if action.end_date else None,
+        "status": action.status_on(today),
+    }
+
+
+@agent_tool
+def propose_downtime_action(
+    ctx,
+    mcp_ctx: Context,
+    name: str = "",
+    description: str = "",
+    cost: int | None = 1,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Propose a new downtime action. It is not usable until a club admin approves it.
+
+    Never creates an action; a club admin must approve it first.
+
+    Refused if an active action in this club already has this name (case-insensitive).
+    If you already proposed this name and it is still pending, that proposal is
+    returned with created: false. The same applies if you repeat the same
+    idempotency key.
+
+    Limits: name 200 chars, description 5000 chars, note 2000 chars.
+    At most 20 pending downtime action proposals per connection.
+    """
+    name = (name or "").strip()
+    if not name:
+        raise ToolError("name is required.")
+    if len(name) > MAX_NAME:
+        raise ToolError(f"name must be at most {MAX_NAME} characters.")
+    if len(description or "") > MAX_DESCRIPTION:
+        raise ToolError(f"description must be at most {MAX_DESCRIPTION} characters.")
+    if len(note or "") > MAX_NOTE:
+        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError("idempotency_key must be at most 200 characters.")
+    if cost is not None:
+        try:
+            cost = int(cost)
+        except (TypeError, ValueError) as err:
+            raise ToolError("cost must be a whole number.") from err
+
+    raw = {"name": name}
+    if description:
+        raw["description"] = description
+    if cost is not None:
+        raw["cost"] = cost
+    if start_date:
+        raw["start_date"] = start_date
+    if end_date:
+        raw["end_date"] = end_date
+
+    club = ctx.club
+    connection = ctx.connection
+
+    with transaction.atomic():
+        # 1. Idempotency key lookup
+        if idempotency_key:
+            existing = (
+                ProposedChange.objects.for_club(club)
+                .filter(connection=connection, idempotency_key=idempotency_key)
+                .first()
+            )
+            if existing:
+                return _serialize_change(existing, mcp_ctx) | {"created": False}
+
+        # 2. Pending-name check (case-insensitive)
+        pending_changes = ProposedChange.objects.for_club(club).filter(
+            connection=connection,
+            kind="downtime_action_create",
+            status=ProposedChange.Status.PENDING,
+        )
+        for pending in pending_changes:
+            if pending.payload.get("name", "").strip().casefold() == name.casefold():
+                return _serialize_change(pending, mcp_ctx) | {"created": False}
+
+        # 3. Limit: at most 20 pending downtime_action_create proposals for this connection
+        pending_count = pending_changes.count()
+        if pending_count >= MAX_PENDING_PER_CONNECTION:
+            raise ToolError(
+                f"At most {MAX_PENDING_PER_CONNECTION} pending downtime action proposals "
+                f"allowed per connection."
+            )
+
+        # 4. Propose the change
+        try:
+            change, created = changes_service.propose(
+                connection,
+                "downtime_action_create",
+                raw,
+                note=note,
+                idempotency_key=idempotency_key,
+            )
+        except ChangeInvalid as exc:
+            errors = getattr(exc, "errors", {})
+            if errors:
+                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
+                raise ToolError(f"{exc}: {msg}") from exc
+            raise ToolError(str(exc)) from exc
+
+    return _serialize_change(change, mcp_ctx) | {"created": created}
+
+
+@agent_tool
+def propose_downtime_action_update(
+    ctx,
+    mcp_ctx: Context,
+    name: str = "",
+    description: str | None = None,
+    cost: int | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Change named fields of one downtime action.
+
+    Identifies the action by name (case-insensitive). At least one of
+    description, cost, start_date or end_date must be provided. Nothing changes
+    until a club admin approves it.
+
+    Refused if the action changed since the proposal (stale) at approval time.
+
+    Limits: name 200 chars, description 5000 chars, note 2000 chars.
+    At most 20 pending downtime_action_update proposals per connection.
+    """
+    name = (name or "").strip()
+    if not name:
+        raise ToolError("name is required.")
+    if len(name) > MAX_NAME:
+        raise ToolError(f"name must be at most {MAX_NAME} characters.")
+    if len(note or "") > MAX_NOTE:
+        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError("idempotency_key must be at most 200 characters.")
+    if description is not None and len(description) > MAX_DESCRIPTION:
+        raise ToolError(f"description must be at most {MAX_DESCRIPTION} characters.")
+    if cost is not None:
+        try:
+            cost = int(cost)
+        except (TypeError, ValueError) as err:
+            raise ToolError("cost must be a whole number.") from err
+
+    raw = {"name": name}
+    if description is not None:
+        raw["description"] = description
+    if cost is not None:
+        raw["cost"] = cost
+    if start_date is not None:
+        raw["start_date"] = start_date
+    if end_date is not None:
+        raw["end_date"] = end_date
+
+    if len(raw) == 1:
+        raise ToolError(
+            "At least one of description, cost, start_date or end_date must be provided."
+        )
+
+    club = ctx.club
+    connection = ctx.connection
+
+    with transaction.atomic():
+        if idempotency_key:
+            existing = (
+                ProposedChange.objects.for_club(club)
+                .filter(connection=connection, idempotency_key=idempotency_key)
+                .first()
+            )
+            if existing:
+                return _serialize_change(existing, mcp_ctx) | {"created": False}
+
+        pending_changes = ProposedChange.objects.for_club(club).filter(
+            connection=connection,
+            kind="downtime_action_update",
+            status=ProposedChange.Status.PENDING,
+        )
+        for pending in pending_changes:
+            if pending.payload.get("name", "").strip().casefold() == name.casefold():
+                return _serialize_change(pending, mcp_ctx) | {"created": False}
+
+        pending_count = pending_changes.count()
+        if pending_count >= MAX_PENDING_PER_CONNECTION:
+            raise ToolError(
+                f"At most {MAX_PENDING_PER_CONNECTION} pending downtime action update proposals "
+                f"allowed per connection."
+            )
+
+        try:
+            change, created = changes_service.propose(
+                connection,
+                "downtime_action_update",
+                raw,
+                note=note,
+                idempotency_key=idempotency_key,
+            )
+        except ChangeInvalid as exc:
+            errors = getattr(exc, "errors", {})
+            if errors:
+                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
+                raise ToolError(f"{exc}: {msg}") from exc
+            raise ToolError(str(exc)) from exc
+
+    return _serialize_change(change, mcp_ctx) | {"created": created}
+
+
+@agent_tool
+def propose_downtime_action_retire(
+    ctx,
+    mcp_ctx: Context,
+    name: str = "",
+    end_date: str | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Retire a downtime action by setting its end date (defaults to today).
+
+    Never deletes an action. Nothing changes until a club admin approves it.
+
+    Identifies the action by name (case-insensitive). Refused if the action's
+    end date changed since the proposal (stale) at approval time.
+
+    Limits: name 200 chars, note 2000 chars.
+    At most 20 pending downtime_action_retire proposals per connection.
+    """
+    name = (name or "").strip()
+    if not name:
+        raise ToolError("name is required.")
+    if len(name) > MAX_NAME:
+        raise ToolError(f"name must be at most {MAX_NAME} characters.")
+    if len(note or "") > MAX_NOTE:
+        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError("idempotency_key must be at most 200 characters.")
+
+    raw = {"name": name}
+    if end_date is not None:
+        raw["end_date"] = end_date
+
+    club = ctx.club
+    connection = ctx.connection
+
+    with transaction.atomic():
+        if idempotency_key:
+            existing = (
+                ProposedChange.objects.for_club(club)
+                .filter(connection=connection, idempotency_key=idempotency_key)
+                .first()
+            )
+            if existing:
+                return _serialize_change(existing, mcp_ctx) | {"created": False}
+
+        pending_changes = ProposedChange.objects.for_club(club).filter(
+            connection=connection,
+            kind="downtime_action_retire",
+            status=ProposedChange.Status.PENDING,
+        )
+        for pending in pending_changes:
+            if pending.payload.get("name", "").strip().casefold() == name.casefold():
+                return _serialize_change(pending, mcp_ctx) | {"created": False}
+
+        pending_count = pending_changes.count()
+        if pending_count >= MAX_PENDING_PER_CONNECTION:
+            raise ToolError(
+                f"At most {MAX_PENDING_PER_CONNECTION} pending downtime action retire proposals "
+                f"allowed per connection."
+            )
+
+        try:
+            change, created = changes_service.propose(
+                connection,
+                "downtime_action_retire",
+                raw,
+                note=note,
+                idempotency_key=idempotency_key,
+            )
+        except ChangeInvalid as exc:
+            errors = getattr(exc, "errors", {})
+            if errors:
+                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
+                raise ToolError(f"{exc}: {msg}") from exc
+            raise ToolError(str(exc)) from exc
+
+    return _serialize_change(change, mcp_ctx) | {"created": created}
