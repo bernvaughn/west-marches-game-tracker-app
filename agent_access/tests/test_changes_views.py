@@ -529,9 +529,9 @@ def test_pending_changes_provider_registered():
 
 
 @pytest.mark.django_db
-def test_detail_undo_marker_only_when_approved(club_admin, club, login, make_fake_change):
-    """Undo marker appears only when status is approved."""
-    # Pending: no Undo marker
+def test_detail_undo_button_only_when_approved(club_admin, club, login, make_fake_change):
+    """Undo button appears only when status is approved."""
+    # Pending: no Undo button
     change = make_fake_change(status="pending")
     client = login(club_admin)
     url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
@@ -539,10 +539,9 @@ def test_detail_undo_marker_only_when_approved(club_admin, club, login, make_fak
     assert response.status_code == 200
     assert b"Undo" not in response.content
 
-    # Approved: Undo marker present (comment, not a button)
+    # Approved: Undo button present
     change = make_fake_change(status="approved")
     url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
     response = client.get(url)
     assert response.status_code == 200
-    assert b"T6: Undo form goes here" in response.content
-    assert b'name="undo"' not in response.content  # No actual undo form yet
+    assert b"Undo" in response.content

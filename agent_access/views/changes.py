@@ -12,7 +12,7 @@ from accounts.scoping import club_get_object_or_404, club_queryset
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
 from ..models import ProposedChange
-from ..services.changes import approve, reject
+from ..services.changes import approve, reject, undo
 
 FILTERS = ["pending", "approved", "rejected", "reversed", "all"]
 
@@ -83,5 +83,22 @@ def change_reject(request, club_slug, pk):
         change.refresh_from_db()
         messages.info(request, f"This proposal is already {change.status}.")
     except (ChangeInvalid, ChangeNotUndoable, NotImplementedError) as exc:
+        messages.error(request, str(exc))
+    return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
+
+
+@club_admin_required
+@require_POST
+def change_undo(request, club_slug, pk):
+    change = club_get_object_or_404(request, ProposedChange, pk=pk)
+    try:
+        undo(change, request.user)
+        messages.success(request, "Proposal undone.")
+    except ChangeNotApplicable:
+        change.refresh_from_db()
+        messages.info(request, f"This proposal is already {change.status}.")
+    except ChangeNotUndoable as exc:
+        messages.error(request, str(exc))
+    except (ChangeInvalid, NotImplementedError) as exc:
         messages.error(request, str(exc))
     return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
