@@ -406,6 +406,20 @@ flowchart LR
 - **Undo.** Undo restores the snapshot (for create, deletes the new action if it has no entries) and refuses with a clear reason if the action was edited or used since, or has entries.
 - **Audit.** Every step is written to `TokenAuditLog`: `propose`, `approve`, `reject`, `undo`.
 
+### Proposed changes status
+
+- **Tool.** `list_proposed_changes` lists the agent's own proposed changes in this club.
+  Arguments: optional `status` (pending, approved, rejected, reversed, or all; default: pending),
+  optional `kind` (shop_create, shop_stock_update, downtime_action_create,
+  downtime_action_update, downtime_action_retire), and optional `limit` (1–100, default 25).
+  Only changes from this agent connection are returned; other connections and other clubs are excluded.
+- **Response.** Each row includes `proposed_change_id`, `kind`, `status`, `payload`, `before`, `applied`,
+  `note`, `review_url` (link to the review page), `created`, and `decided` (approval/rejection/reversal
+  timestamp, or null for pending).
+- **Validation.** Invalid `status` or `kind` values are refused with a clear message listing the allowed
+  values. `limit` is clamped to 1–100.
+- **Scope.** Read only, club scoped, connection scoped. No private data is exposed.
+
 - **Fits the plan.** Sign-in uses OAuth through `django-oauth-toolkit`, and the endpoint is served with the `mcp` package ([PyPI](https://pypi.org/project/mcp/)). No new server or paid service is needed. Each agent call is an ordinary short request, so the sizing in [Sizing check](#sizing-check) still holds. Avoid long-lived streaming connections, which would tie up gunicorn workers on one small CPU.
 - **Spec moves quickly.** The MCP specification is dated and changes between revisions; the 2025-03-26 revision added OAuth 2.1 authorization and Streamable HTTP, and a later revision reportedly removed protocol sessions ([summary](https://www.getmaxim.ai/topics/mcp-gateway/mcp-specification)). Choose a library that tracks the current revision, and re-check before building.
 - **Which agents.** Some game masters use Claude and some use Meta's Muse. Claude connects to a remote MCP server by URL as a custom connector, from Anthropic's cloud, and Claude's docs describe both OAuth sign-in and fixed request headers such as a bearer token, though one of Claude's own pages lists fixed headers as beta ([Claude custom connectors](https://claude.com/docs/connectors/custom), [Claude authentication](https://claude.com/docs/connectors/building/authentication)). Muse is less clear: Meta's documentation does not mention MCP in the consumer app, while several third-party guides show a remote server added as a custom connector over Streamable HTTP with OAuth sign-in, and Meta's coding agent supports MCP directly ([guide](https://anythingmcp.com/guides/clients/muse), [Meta Muse MCP summary](https://www.aiagentslibrary.com/blog/meta-muse-connectors/)). Treat Muse support as unconfirmed until tested with a real account.
