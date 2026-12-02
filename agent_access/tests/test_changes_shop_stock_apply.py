@@ -1,19 +1,24 @@
 """Tests for shop_stock_update apply and undo, all through services.changes."""
 
 import pytest
-from django.contrib.contenttypes.models import ContentType
 
 from agent_access.change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from agent_access.models import ProposedChange, TokenAuditLog
 from agent_access.services.changes import approve, propose, reject, undo
 from items.models import Item
-from ledger.models import LedgerEntry
-from shops.models import FavoriteShop, Rotation, Shop, ShopStock
+from shops.models import Shop, ShopStock
 
 DEFAULT_PAYLOAD = {
     "shop_id": 1,  # Will be replaced per test
     "lines": [
-        {"action": "add", "item_id": 1, "bundle_units": 1, "quantity": 10, "sell_percent": 120, "buy_percent": 60},
+        {
+            "action": "add",
+            "item_id": 1,
+            "bundle_units": 1,
+            "quantity": 10,
+            "sell_percent": 120,
+            "buy_percent": 60,
+        },
         {"action": "change", "stock_id": 1, "quantity": 5},
         {"action": "remove", "stock_id": 2},
     ],
@@ -65,7 +70,13 @@ def shop_with_stock(gm_connection, club, item, item2):
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop", sell_percent=100, buy_percent=50)
     stock1 = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10)
-    stock2 = ShopStock.objects.create(shop=shop, item=item2, bundle_units=2, quantity=5, sell_percent=150)
+    stock2 = ShopStock.objects.create(
+        shop=shop,
+        item=item2,
+        bundle_units=2,
+        quantity=5,
+        sell_percent=150,
+    )
     return shop, stock1, stock2
 
 
@@ -122,7 +133,10 @@ def test_validate_duplicate_add_in_shop(gm_connection, club, item):
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
     ShopStock.objects.create(shop=shop, item=item, bundle_units=1)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": item.pk, "bundle_units": 1}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": item.pk, "bundle_units": 1}],
+    }
     with pytest.raises(ChangeInvalid, match="already has a bundle"):
         _propose(conn, payload)
 
@@ -176,7 +190,10 @@ def test_validate_non_stacked_bundle_units(gm_connection, club):
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
     non_stacked = Item.objects.create(club=club, name="Sword", is_stacked=False)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": non_stacked.pk, "bundle_units": 2}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": non_stacked.pk, "bundle_units": 2}],
+    }
     with pytest.raises(ChangeInvalid, match="Non-stacked items must have bundle size 1"):
         _propose(conn, payload)
 
@@ -188,7 +205,10 @@ def test_validate_change_non_stacked_bundle_units(gm_connection, club):
     shop = Shop.objects.create(club=club, name="Test Shop")
     non_stacked = Item.objects.create(club=club, name="Sword", is_stacked=False)
     stock = ShopStock.objects.create(shop=shop, item=non_stacked, bundle_units=1)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "change", "stock_id": stock.pk, "bundle_units": 2}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "change", "stock_id": stock.pk, "bundle_units": 2}],
+    }
     with pytest.raises(ChangeInvalid, match="Non-stacked items must have bundle size 1"):
         _propose(conn, payload)
 
@@ -224,7 +244,10 @@ def test_validate_percent_bounds(gm_connection, club, item):
     shop = Shop.objects.create(club=club, name="Test Shop")
     for field in ("sell_percent", "buy_percent"):
         for bad_value in (-1, 1001):
-            payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": item.pk, field: bad_value}]}
+            payload = {
+                "shop_id": shop.pk,
+                "lines": [{"action": "add", "item_id": item.pk, field: bad_value}],
+            }
             with pytest.raises(ChangeInvalid, match=f"{field} must be between 0 and 1000"):
                 _propose(conn, payload)
 
@@ -233,7 +256,10 @@ def test_validate_percent_bounds(gm_connection, club, item):
 def test_validate_bundle_units_min(gm_connection, club, item):
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": item.pk, "bundle_units": 0}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": item.pk, "bundle_units": 0}],
+    }
     with pytest.raises(ChangeInvalid, match="bundle_units must be at least 1"):
         _propose(conn, payload)
 
@@ -268,7 +294,15 @@ def test_approve_add_stock(club_admin, gm_connection, club, stacked_item):
     shop = Shop.objects.create(club=club, name="Test Shop", sell_percent=100, buy_percent=50)
     payload = {
         "shop_id": shop.pk,
-        "lines": [{"action": "add", "item_id": stacked_item.pk, "bundle_units": 1, "quantity": 10, "sell_percent": 120}],
+        "lines": [
+            {
+                "action": "add",
+                "item_id": stacked_item.pk,
+                "bundle_units": 1,
+                "quantity": 10,
+                "sell_percent": 120,
+            }
+        ],
     }
     change, target_shop = _approve(conn, club_admin, payload)
 
@@ -295,7 +329,13 @@ def test_approve_change_stock(club_admin, gm_connection, club, item):
     """Approve changes an existing stock line."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop", sell_percent=100, buy_percent=50)
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, sell_percent=120)
+    stock = ShopStock.objects.create(
+        shop=shop,
+        item=item,
+        bundle_units=1,
+        quantity=10,
+        sell_percent=120,
+    )
     payload = {
         "shop_id": shop.pk,
         "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5, "sell_percent": 150}],
@@ -367,18 +407,26 @@ def test_approve_quantity_zero_means_unlimited(club_admin, gm_connection, club, 
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
     # Test with quantity=0
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": stacked_item.pk, "quantity": 0}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": stacked_item.pk, "quantity": 0}],
+    }
     change, _ = _approve(conn, club_admin, payload)
     stock = ShopStock.objects.get(shop=shop, item=stacked_item)
     assert stock.quantity is None
 
 
 @pytest.mark.django_db
-def test_approve_sell_percent_zero_means_shop_default(club_admin, gm_connection, club, stacked_item):
+def test_approve_sell_percent_zero_means_shop_default(
+    club_admin, gm_connection, club, stacked_item
+):
     """sell_percent 0 means shop default (None in DB)."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop", sell_percent=120)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": stacked_item.pk, "sell_percent": 0}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": stacked_item.pk, "sell_percent": 0}],
+    }
     change, _ = _approve(conn, club_admin, payload)
     stock = ShopStock.objects.get(shop=shop, item=stacked_item)
     assert stock.sell_percent is None
@@ -389,7 +437,7 @@ def test_approve_atomic_all_or_nothing(club_admin, gm_connection, club, item):
     """If one line fails, none are applied - validation catches before approve."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10)
+    ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10)
 
     # Invalid change (nonexistent stock) - validation should catch this
     payload = {
@@ -412,7 +460,10 @@ def test_approve_name_clash_on_add_after_proposal(club_admin, gm_connection, clu
     """Same item+bundle added by human before approve -> ChangeInvalid."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": item.pk, "bundle_units": 1}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": item.pk, "bundle_units": 1}],
+    }
     change, _ = _propose(conn, payload)
     # Human adds the same item+bundle
     ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=5)
@@ -454,7 +505,10 @@ def test_undo_add_restores_to_absent(club_admin, gm_connection, club, stacked_it
     """Undo of an add deletes the stock line."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": stacked_item.pk, "quantity": 10}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": stacked_item.pk, "quantity": 10}],
+    }
     change, _ = _approve(conn, club_admin, payload)
     stock = ShopStock.objects.get(shop=shop, item=stacked_item)
     stock_pk = stock.pk
@@ -472,8 +526,18 @@ def test_undo_change_restores_before(club_admin, gm_connection, club, item):
     """Undo of a change restores the before snapshot."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, sell_percent=120, buy_percent=60)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5, "sell_percent": 150}]}
+    stock = ShopStock.objects.create(
+        shop=shop,
+        item=item,
+        bundle_units=1,
+        quantity=10,
+        sell_percent=120,
+        buy_percent=60,
+    )
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5, "sell_percent": 150}],
+    }
     change, _ = _approve(conn, club_admin, payload)
 
     undo(change, club_admin)
@@ -491,7 +555,14 @@ def test_undo_remove_recreates_line(club_admin, gm_connection, club, item):
     """Undo of a remove recreates the stock line with before values."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, sell_percent=120, buy_percent=60)
+    stock = ShopStock.objects.create(
+        shop=shop,
+        item=item,
+        bundle_units=1,
+        quantity=10,
+        sell_percent=120,
+        buy_percent=60,
+    )
     stock_pk = stock.pk
     payload = {"shop_id": shop.pk, "lines": [{"action": "remove", "stock_id": stock_pk}]}
     change, _ = _approve(conn, club_admin, payload)
@@ -514,7 +585,10 @@ def test_undo_refusal_edited_after_approval(club_admin, gm_connection, club, ite
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
     stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5}],
+    }
     change, _ = _approve(conn, club_admin, payload)
     # Human edits the line after approval
     stock.quantity = 20
@@ -534,7 +608,10 @@ def test_undo_refusal_added_line_deleted(club_admin, gm_connection, club, stacke
     """Undo refuses if an added line was deleted after approval."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": stacked_item.pk, "quantity": 10}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": stacked_item.pk, "quantity": 10}],
+    }
     change, _ = _approve(conn, club_admin, payload)
     stock = ShopStock.objects.get(shop=shop, item=stacked_item)
     stock.delete()
@@ -571,7 +648,10 @@ def test_undo_refusal_changed_line_deleted(club_admin, gm_connection, club, item
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
     stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5}],
+    }
     change, _ = _approve(conn, club_admin, payload)
     stock.delete()
 
@@ -627,7 +707,18 @@ def test_diff_add(club_admin, gm_connection, club, stacked_item):
 
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": stacked_item.pk, "bundle_units": 2, "quantity": 10, "sell_percent": 120}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [
+            {
+                "action": "add",
+                "item_id": stacked_item.pk,
+                "bundle_units": 2,
+                "quantity": 10,
+                "sell_percent": 120,
+            }
+        ],
+    }
     change, _ = _propose(conn, payload)
 
     kind = get_kind("shop_stock_update")
@@ -648,8 +739,18 @@ def test_diff_change(club_admin, gm_connection, club, item):
 
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, sell_percent=120, buy_percent=60)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5, "sell_percent": 150}]}
+    stock = ShopStock.objects.create(
+        shop=shop,
+        item=item,
+        bundle_units=1,
+        quantity=10,
+        sell_percent=120,
+        buy_percent=60,
+    )
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5, "sell_percent": 150}],
+    }
     change, _ = _propose(conn, payload)
 
     kind = get_kind("shop_stock_update")
@@ -672,7 +773,13 @@ def test_diff_remove(club_admin, gm_connection, club, item):
 
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, sell_percent=120)
+    stock = ShopStock.objects.create(
+        shop=shop,
+        item=item,
+        bundle_units=1,
+        quantity=10,
+        sell_percent=120,
+    )
     payload = {"shop_id": shop.pk, "lines": [{"action": "remove", "stock_id": stock.pk}]}
     change, _ = _propose(conn, payload)
 
@@ -696,8 +803,18 @@ def test_snapshot_includes_before_values(club_admin, gm_connection, club, item):
     """Snapshot stores before values for change/remove lines."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, sell_percent=120, buy_percent=60)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5}]}
+    stock = ShopStock.objects.create(
+        shop=shop,
+        item=item,
+        bundle_units=1,
+        quantity=10,
+        sell_percent=120,
+        buy_percent=60,
+    )
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5}],
+    }
     change, _ = _propose(conn, payload)
 
     before = change.before
@@ -712,7 +829,10 @@ def test_snapshot_includes_add_proposed_values(club_admin, gm_connection, club, 
     """Snapshot includes proposed values for add lines under synthetic keys."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    payload = {"shop_id": shop.pk, "lines": [{"action": "add", "item_id": stacked_item.pk, "bundle_units": 2, "quantity": 10}]}
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": stacked_item.pk, "bundle_units": 2, "quantity": 10}],
+    }
     change, _ = _propose(conn, payload)
 
     before = change.before
@@ -733,30 +853,32 @@ def test_snapshot_includes_add_proposed_values(club_admin, gm_connection, club, 
 
 @pytest.mark.django_db
 def test_approve_stale_warning_on_change_line(club_admin, gm_connection, club, item):
-    """Approve shows stale warning if a change line was edited by human since proposal."""
+    """Approve rejects a change line that was edited by human since proposal."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, sell_percent=120)
-    payload = {"shop_id": shop.pk, "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5}]}
+    stock = ShopStock.objects.create(
+        shop=shop,
+        item=item,
+        bundle_units=1,
+        quantity=10,
+        sell_percent=120,
+    )
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "change", "stock_id": stock.pk, "quantity": 5}],
+    }
     change, _ = _propose(conn, payload)
     # Human edits the line after proposal but before approval
     stock.quantity = 20
     stock.save()
 
-    # The approve should still work (it re-validates) but the snapshot comparison
-    # is done in the apply. Since the proposal is for quantity=5 and current is 20,
-    # the apply will overwrite the human's change. This is the current behavior.
-    # The stale check is at UNDO time, not at approve time.
-    # Actually, re-reading the spec: "At approval time, compare the snapshot with the current rows.
-    # If a human changed a line since, show a clear warning on that line and require the admin to confirm, or reject."
-    # This is a UI concern - the view should show the warning. The apply itself should proceed.
-    # But the spec also says "Do not apply over a changed line silently."
-    # For now, the apply succeeds. The warning is a UI concern.
-    change = approve(change, club_admin)
+    with pytest.raises(ChangeInvalid, match="changed after this proposal"):
+        approve(change, club_admin)
+
     change.refresh_from_db()
-    assert change.status == ProposedChange.Status.APPROVED
+    assert change.status == ProposedChange.Status.PENDING
     stock.refresh_from_db()
-    assert stock.quantity == 5  # Applied value wins
+    assert stock.quantity == 20  # Human's value preserved
 
 
 # =============================================================================
@@ -789,7 +911,7 @@ def test_apply_all_or_nothing_on_error(club_admin, gm_connection, club, stacked_
     """If any line fails during apply, all changes are rolled back."""
     conn, _ = gm_connection
     shop = Shop.objects.create(club=club, name="Test Shop")
-    stock = ShopStock.objects.create(shop=shop, item=stacked_item, bundle_units=1, quantity=10)
+    ShopStock.objects.create(shop=shop, item=stacked_item, bundle_units=1, quantity=10)
 
     # Valid add + retired item (validation should catch at propose time now)
     retired = Item.objects.create(club=club, name="Retired", retired=True)

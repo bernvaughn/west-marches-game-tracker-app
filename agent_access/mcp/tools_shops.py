@@ -286,7 +286,8 @@ def propose_shop_stock(
             raise ToolError(f"Line {idx}: must be an object.")
         action = line.get("action")
         if action not in valid_actions:
-            raise ToolError(f"Line {idx}: invalid action '{action}'. Must be one of: add, change, remove")
+            msg = f"Line {idx}: invalid action '{action}'. Must be one of: add, change, remove"
+            raise ToolError(msg)
         if action == "add":
             if "item_id" not in line:
                 raise ToolError(f"Line {idx}: 'add' requires item_id")
@@ -310,7 +311,12 @@ def propose_shop_stock(
                     raise ToolError(f"Line {idx}: {field} must be between 0 and 1000")
         # For change, at least one field to change
         if action == "change":
-            change_fields = {"quantity", "bundle_units", "sell_percent", "buy_percent"} & set(line.keys())
+            change_fields = {
+                "quantity",
+                "bundle_units",
+                "sell_percent",
+                "buy_percent",
+            } & set(line.keys())
             if not change_fields:
                 raise ToolError(f"Line {idx}: 'change' requires at least one field to change")
 
@@ -335,9 +341,15 @@ def propose_shop_stock(
                 return _serialize_change(existing, mcp_ctx) | {"created": False}
 
         # 2. Limit: at most 20 pending shop_stock_update proposals for this connection
-        pending_count = ProposedChange.objects.for_club(club).filter(
-            connection=connection, kind="shop_stock_update", status=ProposedChange.Status.PENDING
-        ).count()
+        pending_count = (
+            ProposedChange.objects.for_club(club)
+            .filter(
+                connection=connection,
+                kind="shop_stock_update",
+                status=ProposedChange.Status.PENDING,
+            )
+            .count()
+        )
         if pending_count >= MAX_PENDING_PER_CONNECTION:
             raise ToolError(
                 f"At most {MAX_PENDING_PER_CONNECTION} pending shop stock proposals allowed "

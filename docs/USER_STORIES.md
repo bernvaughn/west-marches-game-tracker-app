@@ -1800,6 +1800,10 @@ Design principles:
 
 **A14 Approvals dropdown entry.** As a club admin, I want the approvals dropdown to show "Proposed changes" with the pending count. So I can open the proposed changes list from any page. Club admins only. *(agent_access, shops)*
 
+**A15 Agent proposes shop stock updates.** As a game master's agent, I want to propose add/change/remove line actions on an existing shop's stock with `propose_shop_stock`. Arguments: `shop_id`, `lines` (each with `action` plus `item_id`, `stock_id`, `bundle_units`, `quantity`, `sell_percent`, or `buy_percent` as needed), optional `note` and `idempotency_key`. Nothing exists until a club admin approves. The change kind validates unknown or retired items, duplicates, missing or extra stock lines, stacked-item bundle_units, percent bounds (0–1000), and a 50-line cap. Quantity/sell/buy of 0 normalizes to None (unlimited). At most 20 pending stock-update proposals per connection. Idempotency keys prevent duplicate proposals. *(agent_access, shops)*
+
+**A16 Admin reviews shop stock updates.** As a club admin, I want to see a before/after diff for each line (add shows synthetic "new" keys, change shows before and after, remove shows before with "— (removed)"), then approve or reject. Approval applies the change in one atomic transaction with re-validation. Undo restores removed lines, reverts changed lines to before-values, and deletes added lines — but refuses if the stock was edited, deleted, or recreated after approval, naming the offending lines. *(agent_access, shops)*
+
 Not included: players' agents, spending a player's coins, and anything outside the connecting GM's club.
 
 ## Later

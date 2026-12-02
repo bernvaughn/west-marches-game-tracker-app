@@ -11,7 +11,8 @@ def _validate_line(line: dict, idx: int) -> None:
     """Validate a single line change dict."""
     action = line.get("action")
     if action not in VALID_ACTIONS:
-        raise ChangeInvalid(f"Line {idx}: invalid action '{action}'. Must be one of: add, change, remove")
+        msg = f"Line {idx}: invalid action '{action}'. Must be one of: add, change, remove"
+        raise ChangeInvalid(msg)
 
     if action == "add":
         if "item_id" not in line:
@@ -32,7 +33,12 @@ def _validate_line(line: dict, idx: int) -> None:
         if "stock_id" not in line:
             raise ChangeInvalid(f"Line {idx}: 'change' requires stock_id")
         # At least one field to change
-        change_fields = {"quantity", "bundle_units", "sell_percent", "buy_percent"} & set(line.keys())
+        change_fields = {
+            "quantity",
+            "bundle_units",
+            "sell_percent",
+            "buy_percent",
+        } & set(line.keys())
         if not change_fields:
             raise ChangeInvalid(f"Line {idx}: 'change' requires at least one field to change")
         for field in change_fields:
@@ -77,8 +83,12 @@ def validate(club, raw: dict) -> dict:
     - note: str (optional, max 2000)
 
     Each line is one of:
-    - add: {action: "add", item_id: int, bundle_units?: int, quantity?: int|null, sell_percent?: int, buy_percent?: int}
-    - change: {action: "change", stock_id: int, bundle_units?: int, quantity?: int|null, sell_percent?: int, buy_percent?: int}
+    - add: {action: "add", item_id: int,
+      bundle_units?: int, quantity?: int|null,
+      sell_percent?: int, buy_percent?: int}
+    - change: {action: "change", stock_id: int,
+      bundle_units?: int, quantity?: int|null,
+      sell_percent?: int, buy_percent?: int}
     - remove: {action: "remove", stock_id: int}
 
     Validation:
@@ -87,7 +97,8 @@ def validate(club, raw: dict) -> dict:
     - Duplicate item+bundle_units in shop on "add" -> refuse
     - Stock line doesn't exist on "change"/"remove" -> refuse
     - Limit 50 lines per proposal
-    - Reuse ShopStock form validation (percents 0-1000, bundle_units >= 1, non-stacked items require bundle_units=1)
+    - Reuse ShopStock form validation (percents 0-1000,
+      bundle_units >= 1, non-stacked items require bundle_units=1)
     """
     from items.models import Item
     from shops.models import Shop, ShopStock
@@ -133,7 +144,9 @@ def validate(club, raw: dict) -> dict:
     remove_stock_ids = [line["stock_id"] for line in lines if line["action"] == "remove"]
     all_existing_stock_ids = change_stock_ids + remove_stock_ids
     if all_existing_stock_ids:
-        existing = ShopStock.objects.filter(shop=shop, pk__in=all_existing_stock_ids).select_related("item")
+        existing = ShopStock.objects.filter(
+            shop=shop, pk__in=all_existing_stock_ids
+        ).select_related("item")
         existing_map = {s.pk: s for s in existing}
         # Check missing stock lines
         for stock_id in all_existing_stock_ids:
@@ -145,10 +158,13 @@ def validate(club, raw: dict) -> dict:
         if line["action"] == "add":
             item_id = line["item_id"]
             bundle_units = line.get("bundle_units", 1)
-            if ShopStock.objects.filter(shop=shop, item_id=item_id, bundle_units=bundle_units).exists():
+            if ShopStock.objects.filter(
+                shop=shop, item_id=item_id, bundle_units=bundle_units
+            ).exists():
                 item = item_map[item_id]
                 raise ChangeInvalid(
-                    f"This shop already has a bundle of {bundle_units} for {item.name} (id={item_id})"
+                    f"This shop already has a bundle of {bundle_units} for "
+                    f"{item.name} (id={item_id})"
                 )
 
     # Check non-stacked items require bundle_units=1
@@ -163,7 +179,9 @@ def validate(club, raw: dict) -> dict:
             stock_line = existing_map[stock_id]
             if "bundle_units" in line:
                 if not stock_line.item.is_stacked and line["bundle_units"] != 1:
-                    raise ChangeInvalid(f"Non-stacked items must have bundle size 1 (item {stock_line.item.name})")
+                    raise ChangeInvalid(
+                        f"Non-stacked items must have bundle size 1 (item {stock_line.item.name})"
+                    )
 
     # Check for duplicate lines in the proposal itself
     seen_add = set()
@@ -172,21 +190,27 @@ def validate(club, raw: dict) -> dict:
             key = (line["item_id"], line.get("bundle_units", 1))
             if key in seen_add:
                 item = item_map[line["item_id"]]
-                raise ChangeInvalid(f"Duplicate add for {item.name} with bundle {key[1]} in this proposal")
+                raise ChangeInvalid(
+                    f"Duplicate add for {item.name} with bundle {key[1]} in this proposal"
+                )
             seen_add.add(key)
 
     seen_change = set()
     for line in lines:
         if line["action"] == "change":
             if line["stock_id"] in seen_change:
-                raise ChangeInvalid(f"Duplicate change for stock_id {line['stock_id']} in this proposal")
+                raise ChangeInvalid(
+                    f"Duplicate change for stock_id {line['stock_id']} in this proposal"
+                )
             seen_change.add(line["stock_id"])
 
     seen_remove = set()
     for line in lines:
         if line["action"] == "remove":
             if line["stock_id"] in seen_remove:
-                raise ChangeInvalid(f"Duplicate remove for stock_id {line['stock_id']} in this proposal")
+                raise ChangeInvalid(
+                    f"Duplicate remove for stock_id {line['stock_id']} in this proposal"
+                )
             seen_remove.add(line["stock_id"])
 
     # Check for conflicting actions on same stock line in proposal
@@ -194,7 +218,9 @@ def validate(club, raw: dict) -> dict:
     remove_ids = set(remove_stock_ids)
     if change_ids & remove_ids:
         conflict = change_ids & remove_ids
-        raise ChangeInvalid(f"Cannot both change and remove stock_id(s): {', '.join(map(str, conflict))}")
+        raise ChangeInvalid(
+            f"Cannot both change and remove stock_id(s): {', '.join(map(str, conflict))}"
+        )
 
     # Return cleaned data with normalized values (0 -> None for quantity, sell_percent, buy_percent)
     cleaned_lines = []
@@ -222,7 +248,8 @@ def snapshot(club, cleaned: dict) -> dict:
     For "add" lines, the stock_id doesn't exist yet, so we store the proposed values
     under a temporary key "add_<index>" for reference, and also record a mapping
     from the synthetic key to the proposed item_id and bundle_units for later matching.
-    For "remove" lines, the snapshot includes "action": "remove" and "item_id" to distinguish from changes.
+    For "remove" lines, the snapshot includes "
+    "action": "remove" and "item_id" to distinguish from changes.
     """
     from shops.models import Shop, ShopStock
 
@@ -299,8 +326,6 @@ def apply(change, actor):
     from items.models import Item
     from shops.models import Shop, ShopStock
 
-    from ..models import ProposedChange
-
     payload = change.payload
     shop_id = payload["shop_id"]
     lines = payload["lines"]
@@ -326,24 +351,64 @@ def apply(change, actor):
                     raise ChangeInvalid(f"Item {item_map[item_id].name} (id={item_id}) is retired")
 
         # Collect stock_ids for "change" and "remove" actions
-        existing_stock_ids = [line["stock_id"] for line in lines if line["action"] in ("change", "remove")]
+        existing_stock_ids = [
+            line["stock_id"] for line in lines if line["action"] in ("change", "remove")
+        ]
         if existing_stock_ids:
-            existing = ShopStock.objects.filter(shop=shop, pk__in=existing_stock_ids).select_related("item")
+            existing = ShopStock.objects.filter(
+                shop=shop, pk__in=existing_stock_ids
+            ).select_related("item")
             existing_map = {s.pk: s for s in existing}
             # Re-check missing stock lines
             for stock_id in existing_stock_ids:
                 if stock_id not in existing_map:
                     raise ChangeInvalid(f"Stock line {stock_id} does not exist in this shop")
 
+        # Stale check: compare snapshot with current DB values for change/remove lines
+        before = change.before or {}
+        stale_lines = []
+        for line in lines:
+            action = line["action"]
+            stock_id = line.get("stock_id")
+            if action == "change" and stock_id:
+                stock_line = existing_map.get(stock_id)
+                snap = before.get(str(stock_id))
+                if stock_line and snap:
+                    current = {
+                        "quantity": stock_line.quantity,
+                        "bundle_units": stock_line.bundle_units,
+                        "sell_percent": stock_line.sell_percent,
+                        "buy_percent": stock_line.buy_percent,
+                    }
+                    snapshot = {
+                        "quantity": snap.get("quantity"),
+                        "bundle_units": snap.get("bundle_units"),
+                        "sell_percent": snap.get("sell_percent"),
+                        "buy_percent": snap.get("buy_percent"),
+                    }
+                    if current != snapshot:
+                        stale_lines.append(
+                            f"stock_id {stock_id}: snapshot {snapshot} vs current {current}"
+                        )
+        if stale_lines:
+            detail = "; ".join(stale_lines)
+            raise ChangeInvalid(
+                f"A shop stock line changed after this proposal was made. "
+                f"Re-propose with current values. Details: {detail}"
+            )
+
         # Re-check duplicates on "add" - same item + bundle_units in this shop
         for line in lines:
             if line["action"] == "add":
                 item_id = line["item_id"]
                 bundle_units = line.get("bundle_units", 1)
-                if ShopStock.objects.filter(shop=shop, item_id=item_id, bundle_units=bundle_units).exists():
+                if ShopStock.objects.filter(
+                    shop=shop, item_id=item_id, bundle_units=bundle_units
+                ).exists():
                     item = item_map[item_id]
                     raise ChangeInvalid(
-                        f"This shop already has a bundle of {bundle_units} for {item.name} (id={item_id})"
+                        f"This shop already has a bundle of {bundle_units} for "
+                        f"{item.name} (id={item_id})"
                     )
 
         # Re-check non-stacked items require bundle_units=1
@@ -352,13 +417,18 @@ def apply(change, actor):
                 item = item_map[line["item_id"]]
                 bundle_units = line.get("bundle_units", 1)
                 if not item.is_stacked and bundle_units != 1:
-                    raise ChangeInvalid(f"Non-stacked items must have bundle size 1 (item {item.name})")
+                    raise ChangeInvalid(
+                        f"Non-stacked items must have bundle size 1 (item {item.name})"
+                    )
             elif line["action"] == "change":
                 stock_id = line["stock_id"]
                 stock_line = existing_map[stock_id]
                 if "bundle_units" in line:
                     if not stock_line.item.is_stacked and line["bundle_units"] != 1:
-                        raise ChangeInvalid(f"Non-stacked items must have bundle size 1 (item {stock_line.item.name})")
+                        raise ChangeInvalid(
+                            f"Non-stacked items must have bundle size 1 (item "
+                            f"{stock_line.item.name})"
+                        )
 
         # Apply changes
         applied = {}
@@ -423,9 +493,7 @@ def undo(change, actor) -> None:
       - If line was removed: it must not exist; recreate it with before values
     - If any line was edited after approval, raise ChangeNotUndoable with details
     """
-    from django.contrib.contenttypes.models import ContentType
-
-    from shops.models import FavoriteShop, Shop, ShopStock
+    from shops.models import Shop, ShopStock
 
     from ..models import ProposedChange
 
@@ -434,7 +502,9 @@ def undo(change, actor) -> None:
         raise ChangeNotUndoable("Only approved changes can be undone")
 
     # 2. Lock the shop row
-    shop = Shop.objects.for_club(change.club).select_for_update().filter(pk=change.target_id).first()
+    shop = (
+        Shop.objects.for_club(change.club).select_for_update().filter(pk=change.target_id).first()
+    )
     if shop is None:
         raise ChangeNotUndoable("The shop no longer exists")
 
@@ -445,7 +515,7 @@ def undo(change, actor) -> None:
     add_stock_ids = applied.pop("_add_stock_ids", {})
     if not add_stock_ids:
         # Fallback: build from before's _add_mapping
-        add_mapping = before.get("_add_mapping", {})
+        before.get("_add_mapping", {})
         # We can't build this without knowing the actual stock_ids created
         # So we'll rely on the new way
 
@@ -482,9 +552,14 @@ def undo(change, actor) -> None:
             if before_entry and "item_id" in before_entry:
                 item_id = before_entry["item_id"]
                 bundle_units = before_entry.get("bundle_units", 1)
-                recreated = ShopStock.objects.filter(shop=shop, item_id=item_id, bundle_units=bundle_units).first()
+                recreated = ShopStock.objects.filter(
+                    shop=shop, item_id=item_id, bundle_units=bundle_units
+                ).first()
                 if recreated:
-                    edited_lines.append(f"stock_id {stock_id} (removed): was recreated after approval (new stock_id {recreated.pk})")
+                    edited_lines.append(
+                        f"stock_id {stock_id} (removed): was recreated after approval "
+                        f"(new stock_id {recreated.pk})"
+                    )
         else:
             # Was changed: check if it exists and matches applied
             if current is None:
@@ -526,7 +601,9 @@ def undo(change, actor) -> None:
                 )
             else:
                 # Should not happen, but guard
-                raise ChangeNotUndoable(f"Cannot undo remove for stock_id {stock_id}: missing item_id")
+                raise ChangeNotUndoable(
+                    f"Cannot undo remove for stock_id {stock_id}: missing item_id"
+                )
         else:
             # Was changed: restore to before snapshot
             if current and before_entry:
@@ -539,21 +616,18 @@ def undo(change, actor) -> None:
 
 def _get_item_name(item_id, club):
     from items.models import Item
+
     item = Item.objects.for_club(club).filter(pk=item_id).first()
     return item.name if item else f"Unknown item ({item_id})"
 
 
 def diff(change) -> list[DiffRow]:
     """Return a DiffRow per line change, showing before and after."""
-    from items.models import Item
-    from shops.models import Shop
 
     rows = []
     payload = change.payload or {}
     before = change.before or {}
 
-    # Get shop for item lookups
-    shop = Shop.objects.for_club(change.club).filter(pk=payload.get("shop_id")).first()
     club = change.club
 
     # Process each line in order
@@ -574,11 +648,13 @@ def diff(change) -> list[DiffRow]:
             buy_after = line.get("buy_percent")
             buy_after_str = "shop default" if buy_after is None else str(buy_after)
 
-            rows.append(DiffRow(
-                label=f"Add {item_name} (bundle {bundle_units})",
-                before="—",
-                after=f"qty: {qty_after_str}, sell%: {sell_after_str}, buy%: {buy_after_str}"
-            ))
+            rows.append(
+                DiffRow(
+                    label=f"Add {item_name} (bundle {bundle_units})",
+                    before="—",
+                    after=f"qty: {qty_after_str}, sell%: {sell_after_str}, buy%: {buy_after_str}",
+                )
+            )
 
         elif action == "change":
             stock_id = line["stock_id"]
@@ -588,6 +664,7 @@ def diff(change) -> list[DiffRow]:
             if before_entry and not before_entry.get("action"):
                 # It's a change action, need to find the item
                 from shops.models import ShopStock
+
                 stock_line = ShopStock.objects.filter(pk=stock_id).select_related("item").first()
                 if stock_line:
                     item_name = stock_line.item.name
@@ -601,7 +678,10 @@ def diff(change) -> list[DiffRow]:
                 buy_before = before_entry.get("buy_percent")
                 buy_before_str = "shop default" if buy_before is None else str(buy_before)
                 bundle_before = before_entry.get("bundle_units", 1)
-                before_str = f"qty: {qty_before_str}, bundle: {bundle_before}, sell%: {sell_before_str}, buy%: {buy_before_str}"
+                before_str = (
+                    f"qty: {qty_before_str}, bundle: {bundle_before}, "
+                    f"sell%: {sell_before_str}, buy%: {buy_before_str}"
+                )
             else:
                 before_str = "—"
 
@@ -626,11 +706,13 @@ def diff(change) -> list[DiffRow]:
 
             after_str = ", ".join(parts) if parts else "—"
 
-            rows.append(DiffRow(
-                label=f"Change {item_name} (stock_id {stock_id})",
-                before=before_str,
-                after=after_str
-            ))
+            rows.append(
+                DiffRow(
+                    label=f"Change {item_name} (stock_id {stock_id})",
+                    before=before_str,
+                    after=after_str,
+                )
+            )
 
         elif action == "remove":
             stock_id = line["stock_id"]
@@ -638,6 +720,7 @@ def diff(change) -> list[DiffRow]:
             item_name = "Unknown"
             if before_entry and before_entry.get("action") == "remove":
                 from shops.models import ShopStock
+
                 stock_line = ShopStock.objects.filter(pk=stock_id).select_related("item").first()
                 if stock_line:
                     item_name = stock_line.item.name
@@ -651,15 +734,20 @@ def diff(change) -> list[DiffRow]:
                 buy_before = before_entry.get("buy_percent")
                 buy_before_str = "shop default" if buy_before is None else str(buy_before)
                 bundle_before = before_entry.get("bundle_units", 1)
-                before_str = f"qty: {qty_before_str}, bundle: {bundle_before}, sell%: {sell_before_str}, buy%: {buy_before_str}"
+                before_str = (
+                    f"qty: {qty_before_str}, bundle: {bundle_before}, "
+                    f"sell%: {sell_before_str}, buy%: {buy_before_str}"
+                )
             else:
                 before_str = "—"
 
-            rows.append(DiffRow(
-                label=f"Remove {item_name} (stock_id {stock_id})",
-                before=before_str,
-                after="— (removed)"
-            ))
+            rows.append(
+                DiffRow(
+                    label=f"Remove {item_name} (stock_id {stock_id})",
+                    before=before_str,
+                    after="— (removed)",
+                )
+            )
 
     return rows
 
