@@ -1671,26 +1671,26 @@ The loot table is a container's list of slots. The catalogue already has this, s
 - This is not the same table as a downtime reward (A19). A reward table picks one entry when a player spends points. A loot table rolls every slot when a player opens a container.
 - This changes A5.
 
-**A22 Eligibility and cost rules on the action.** As a game master, I want to set what an action costs and who can take it, so the site enforces the rules instead of me. *(agent_access, downtime, player_characters, ledger)*
+**A22 Eligibility rules on the action.** As a game master, I want to set what an action costs in downtime points and who can take it, so the site enforces the rules instead of me. *(agent_access, downtime, player_characters)*
 
-How cost works today: an action costs a whole number of downtime points, 1 or more. A character's points are a running balance. Game masters award them (D1), attendance can award them (P9), and players can ask for them (D4). When a player spends, the site checks the balance, writes a "spend" entry, picks the reward, and records the reward in the ledger. A dead character cannot spend.
+Where things are spent (decided by the owner, 2026-12-03). This keeps each part of the site to one job:
+- A player who wants to spend items goes to quests (Q1).
+- A player who wants to spend coins goes to shops (S1, C2).
+- A player who wants to spend downtime points goes to downtime actions (D2).
 
-Cost units:
-- **Downtime points** is the default and works as above. Every existing action keeps this unit and its cost.
-- **Coins** is new. The cost is an amount in copper, shown as gold, silver and copper (U8). It is taken from the coins the character can spend. Coins held aside for an open trade (U16) cannot be spent. If the character has too little, the spend is refused with a message that says how much more is needed.
-- **Downtime days** is not a separate unit. The site has no day counter. Points are how it counts downtime, and one point is one day of downtime (D1, P9). An agent that is told "3 days" proposes a cost of 3 points and can say "3 days of downtime" in the description. Decision for the owner: confirm this, or ask for a real day counter.
-- An action has one cost unit. It cannot cost both points and coins. Decision for the owner: confirm this.
-- Spending is all or nothing. The cost, any consumed items, and the reward happen in one transaction, so a refusal takes nothing.
-- The cost and the reward appear in the character's history. A coin cost is a ledger entry like a purchase. A point cost is a "spend" entry as today.
-- Changing a unit on an existing action (A17) does not change past results.
+So a downtime action costs downtime points and nothing else. There is no coin cost and no item cost.
+
+How cost works today, and stays: an action costs a whole number of downtime points, 1 or more. A character's points are a running balance. Game masters award them (D1), attendance can award them (P9), and players can ask for them (D4). When a player spends, the site checks the balance, writes a "spend" entry, picks the reward, and records the reward in the ledger. A dead character cannot spend. Spending is all or nothing.
+- Points are not tied to days. "A point is about a day of downtime" is a rule of thumb only. The site keeps no day counter and no cost unit, and the wording stays flexible. An action can say "3 days of downtime" in its description and cost 3 points.
+- There is no unit field on the cost. The proposal carries a number of points, as A16 does.
 
 Other rules, all optional:
-- **Uses per character per period.** For example, once per 7 days. A period is a rolling number of days, counted back from today.
+- **Uses per character.** A cap on how many times one character can take the action, either ever or within a number of days.
 - **Cooldown.** A number of days a character must wait after using this action.
-- **Prerequisites.** The character must hold a named catalogue item. The item is not used up.
-- **Items consumed.** Each is an item with a quantity, taken from the character at spend time and recorded in the ledger as consumed. The spend is refused if the character lacks them, or if they are held for an open trade (U16). Consumed items are not a reward.
+- **Prerequisites.** The character must hold a named catalogue item. The item is only checked, never taken, so this does not turn into a way to spend items.
 - The site refuses a spend that breaks a rule and says which rule.
 - Proposals carry these rules, and the admin's review page shows them (A23).
+- Open question: the period and cooldown count days. See Open questions below.
 
 **A23 Approve with edits, and see what players will see.** As a club admin, I want a preview of the action as players will see it, and the ability to edit before approving, so I can fix small problems without bouncing the proposal back. *(agent_access, downtime)*
 - Edits are recorded alongside the original proposal, so the review page can show the original, my edits, and what was approved.
@@ -1733,11 +1733,10 @@ Other rules, all optional:
 - Every propose tool accepts an idempotency key and enforces the same pending cap. `propose_item` does not do either today.
 
 Open questions:
-- **Cost units (A22).** Is "downtime days" only wording for points, as proposed? Should an action ever cost points and coins together?
-- **Periods (A22).** A period is a rolling number of days as proposed. Should it also be able to mean a calendar month or a rotation?
+- **Periods and cooldowns (A22).** They count days, while points are not tied to days. Is a number of days fine, or should the limit be per rotation or per session instead?
 - **Prerequisites (A22).** Holding a catalogue item is proposed. Should a class, a level, or having done another action count too?
 
-Settled: roll outcomes (A19) are dropped, and the loot table (A21) is the existing container slots.
+Settled: roll outcomes (A19) are dropped, the loot table (A21) is the existing container slots, and downtime actions cost only downtime points (A22).
 
 ## Quests
 
@@ -1962,6 +1961,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - **Item names (U148-U153).** A variant item is named "Variant (Kind)", for example "Drum (Musical Instrument)". Renames keep the same item record, so nothing a player owns changes. The store sells "Map Case" and "Scroll Case" separately, and the Diplomat's Pack rolls each of its two cases between them. Existing clubs catch up with a dry-run-by-default command.
 - **Weight (U154-U156).** Weight is information only and never blocks anything. Default capacity is 15 times Strength, with a per-character override.
 - **Player-written items (U159-U163).** A free-text inventory entry with a name and quantity, no value, and no sale. Admins review, promote, merge, or match them to catalogue items, and the player gets a note.
+- **Where things are spent.** Items are spent at quests, coins at shops, and downtime points at downtime actions. A downtime action costs downtime points only. Points are loosely about days, but the site does not tie them to days (A22).
 - **Left for later.** Lore and the donate service.
 
 ## Database and feature notes
