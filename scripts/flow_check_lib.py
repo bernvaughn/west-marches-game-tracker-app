@@ -58,7 +58,7 @@ def _base_env() -> dict:
 def fresh_demo_db(path: str | Path) -> dict:
     """Build a fresh seeded SQLite database at ``path``.
 
-    Returns the env dict (with DATABASE_PATH set) for :func:`run_server`.
+    Returns the env dict (with DATABASE_PATH and DEMO_PASSWORD set) for :func:`run_server`.
     Raises FileExistsError if ``path`` already exists and is non-empty, so the
     real database can never be overwritten.
     """
@@ -70,15 +70,32 @@ def fresh_demo_db(path: str | Path) -> dict:
     env["DATABASE_PATH"] = str(path)
     env["DJANGO_SETTINGS_MODULE"] = "config.settings"
     env["DJANGO_DEBUG"] = "1"
-    for cmd in ("migrate", "seed_demo"):
-        subprocess.run(
-            [sys.executable, "manage.py", cmd],
-            cwd=ROOT,
-            env=env,
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+    subprocess.run(
+        [sys.executable, "manage.py", "migrate"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    # Capture seed_demo output to get the generated password.
+    # When subprocess.run is mocked (in tests), result may be None.
+    result = subprocess.run(
+        [sys.executable, "manage.py", "seed_demo"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    if result is not None:
+        # Extract password from output: "Password for all: <password>"
+        for line in result.stdout.splitlines():
+            if line.startswith("Password for all:"):
+                env["DEMO_PASSWORD"] = line.split("Password for all:", 1)[1].strip()
+                break
+        else:
+            raise RuntimeError("seed_demo did not output a password")
     return env
 
 
@@ -149,15 +166,16 @@ def launch_browser(pw):
         return browser, "chromium"
 
 
-def login(page, base_url: str, role: str) -> None:
+def login(page, base_url: str, role: str, password: str | None = None) -> None:
     """Log in as a demo role and wait until the browser leaves the login page."""
     email = ROLE_EMAILS.get(role, role)
+    pwd = password or DEMO_PASSWORD
     page.goto(f"{base_url}/accounts/login/", wait_until="networkidle")
     # The login page also renders the site navigation. When already logged in as
     # another role its "Log out" form button precedes the login submit in the
     # DOM, so target the login form's own "Log in" button explicitly.
     page.fill("input[name=username]", email)
-    page.fill("input[name=password]", DEMO_PASSWORD)
+    page.fill("input[name=password]", pwd)
     page.get_by_role("button", name="Log in").click()
     try:
         poll(page, "window.location.pathname !== '/accounts/login/'", timeout=15)
