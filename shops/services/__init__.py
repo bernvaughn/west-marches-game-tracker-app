@@ -10,6 +10,8 @@ from shops.services._core import (
     buy_price,
     closing_soon_on,
     format_vs_base_text,
+    get_healing_potion_stock,
+    has_healing_potions,
     is_open,
     leave_dates,
     leaves_street_on,
@@ -19,8 +21,6 @@ from shops.services._core import (
     sell_price,
     set_street_order,
     shop_sort_key,
-    get_healing_potion_stock,
-    has_healing_potions,
 )
 
 # Export new junk selling functions
