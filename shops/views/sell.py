@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.http import Http404
@@ -13,6 +14,7 @@ from accounts.htmx import (
     set_hx_headers,
 )
 from accounts.permissions import club_member_required
+from accounts.ratelimit import rate_limit
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
 from items.services import StackedPricingService
@@ -35,6 +37,13 @@ from shops.views.browse import (
 
 
 @club_member_required
+@rate_limit(
+    prefix="shop_sell",
+    limit=lambda: settings.RATELIMIT_SHOP_SELL_ATTEMPTS,
+    window=lambda: settings.RATELIMIT_SHOP_SELL_WINDOW,
+    key_func=lambda req, **kwargs: str(req.user.id),
+    count_methods=("POST",),
+)
 def sell_item(request, club_slug, shop_id, item_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
     if not is_open(shop, timezone.localdate()):
