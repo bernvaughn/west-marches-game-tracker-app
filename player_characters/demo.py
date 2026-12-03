@@ -1,4 +1,6 @@
 from accounts.models import Membership, User
+from character_options.models import Background, CharacterClass
+from character_options.services import match_option
 from items.models import Item
 from ledger import demo as ledger_demo
 from ledger.models import LedgerEntry
@@ -33,6 +35,7 @@ STACKED_GEAR_NOTE = "Demo: stacked supplies"
 SHEETS = {
     "Aria Windrunner": {
         "char_class": "Ranger",
+        "background": "Guide",
         "species": "Elf",
         "alignment": "Neutral Good",
         "pronouns": "she/her",
@@ -50,6 +53,7 @@ SHEETS = {
     },
     "Wren Thistledown": {
         "char_class": "Rogue",
+        "background": "Criminal",
         "species": "Halfling",
         "alignment": "Chaotic Neutral",
         "pronouns": "they/them",
@@ -62,6 +66,7 @@ SHEETS = {
     },
     "Borin Stonefist": {
         "char_class": "Fighter",
+        "background": "Soldier",
         "species": "Dwarf",
         "alignment": "Lawful Good",
         "pronouns": "he/him",
@@ -79,6 +84,7 @@ SHEETS = {
     },
     "Tilda Brightwater": {
         "char_class": "Cleric",
+        "background": "Acolyte",
         "species": "Human",
         "alignment": "Lawful Good",
         "pronouns": "she/her",
@@ -96,6 +102,7 @@ SHEETS = {
     },
     "Pip Quickfoot": {
         "char_class": "Rogue",
+        "background": "Wayfarer",
         "species": "Halfling",
         "alignment": "Chaotic Neutral",
         "pronouns": "they/them",
@@ -109,6 +116,7 @@ SHEETS = {
     },
     "Garrick Ashdown": {
         "char_class": "Fighter",
+        "background": "Soldier",
         "species": "Human",
         "alignment": "Neutral Good",
         "pronouns": "he/him",
@@ -142,6 +150,23 @@ def seed(club):
             if getattr(character, field) in (None, ""):
                 setattr(character, field, value)
                 changed.append(field)
+        if changed:
+            character.save(update_fields=changed)
+        # Set class_option and background_option FKs based on text fields.
+        # Only set if currently None and text is non-empty, so a user's later edit survives.
+        sheet = SHEETS.get(name, {})
+        class_text = sheet.get("char_class", "").strip()
+        if class_text and character.class_option_id is None:
+            class_option = match_option(club, CharacterClass, class_text)
+            if class_option:
+                character.class_option = class_option
+                changed.append("class_option")
+        bg_text = sheet.get("background", "").strip()
+        if bg_text and character.background_option_id is None:
+            bg_option = match_option(club, Background, bg_text)
+            if bg_option:
+                character.background_option = bg_option
+                changed.append("background_option")
         if changed:
             character.save(update_fields=changed)
     _give_gear(club)
