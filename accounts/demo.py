@@ -1,6 +1,7 @@
+import secrets
+
 from .models import Club, Membership, Message, SiteFeedback, User, WhitelistEntry
 
-DEMO_PASSWORD = "demo-password"
 DEMO_LOGINS = [
     ("admin@example.com", "Site admin"),
     ("gm@example.com", "Club admin and game master"),
@@ -9,18 +10,19 @@ DEMO_LOGINS = [
 ]
 
 
-def _user(email, name, superuser=False):
+def _user(email, name, password, superuser=False):
     user = User.objects.filter(email=email).first()
     if user:
         return user
     make = User.objects.create_superuser if superuser else User.objects.create_user
-    return make(email, password=DEMO_PASSWORD, display_name=name, must_change_password=False)
+    return make(email, password=password, display_name=name, must_change_password=False)
 
 
 def seed():
+    password = secrets.token_urlsafe(16)
     club, _ = Club.objects.get_or_create(slug="demo", defaults={"name": "Demo Marches"})
-    _user("admin@example.com", "Site Admin", superuser=True)
-    gm = _user("gm@example.com", "Gwen the GM")
+    _user("admin@example.com", "Site Admin", password, superuser=True)
+    gm = _user("gm@example.com", "Gwen the GM", password)
     Membership.objects.get_or_create(
         user=gm, club=club, defaults={"is_club_admin": True, "is_game_master": True}
     )
@@ -28,7 +30,7 @@ def seed():
 
     seed_default_options(club)
     for email, name in (("alice@example.com", "Alice"), ("bob@example.com", "Bob")):
-        Membership.objects.get_or_create(user=_user(email, name), club=club)
+        Membership.objects.get_or_create(user=_user(email, name, password), club=club)
     alice = Membership.objects.get(user__email="alice@example.com", club=club)
     from player_characters.models import Character
 
@@ -62,4 +64,4 @@ def seed():
     # U133 demo: a pending whitelist entry so the People page whitelist is not empty.
     WhitelistEntry.objects.get_or_create(club=club, email="newplayer@example.com")
 
-    return club
+    return club, password

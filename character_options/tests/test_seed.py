@@ -117,12 +117,12 @@ def test_demo_seed_is_idempotent(db):
     """accounts.demo.seed() seeds demo club and is idempotent."""
     from accounts.demo import seed as demo_seed
 
-    club = demo_seed()
+    club, _ = demo_seed()
     first_species = Species.objects.for_club(club).count()
     first_classes = CharacterClass.objects.for_club(club).count()
     first_backgrounds = Background.objects.for_club(club).count()
 
-    club = demo_seed()
+    club, _ = demo_seed()
 
     assert Species.objects.for_club(club).count() == first_species
     assert CharacterClass.objects.for_club(club).count() == first_classes

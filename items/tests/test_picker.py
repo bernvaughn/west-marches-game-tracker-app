@@ -208,19 +208,29 @@ def test_record_pick_creates_recent_pick(club, membership):
 
 def test_record_pick_updates_timestamp(club, membership):
     """Test that record_pick updates timestamp for existing pick."""
+    from datetime import UTC
+    from unittest.mock import patch
+
+    from django.utils import timezone
+
     item = Item.objects.create(club=club, name="Test", value_cp=100)
 
-    record_pick(membership, item)
-    first_pick = RecentItemPick.objects.get(membership=membership, item=item)
-    first_time = first_pick.used_at
+    # Use a counter to generate increasing times, avoiding sleep and side_effect exhaustion
+    call_count = [0]
+    base_time = timezone.datetime(2026, 6, 15, 12, 0, 0, tzinfo=UTC)
 
-    # Small delay to ensure different timestamp
-    import time
+    def mock_now():
+        t = base_time.replace(second=call_count[0])
+        call_count[0] += 1
+        return t
 
-    time.sleep(0.01)
+    with patch("django.utils.timezone.now", side_effect=mock_now):
+        record_pick(membership, item)
+        first_pick = RecentItemPick.objects.get(membership=membership, item=item)
+        first_time = first_pick.used_at
 
-    record_pick(membership, item)
-    second_pick = RecentItemPick.objects.get(membership=membership, item=item)
+        record_pick(membership, item)
+        second_pick = RecentItemPick.objects.get(membership=membership, item=item)
 
     assert second_pick.used_at > first_time
     assert RecentItemPick.objects.filter(membership=membership, item=item).count() == 1

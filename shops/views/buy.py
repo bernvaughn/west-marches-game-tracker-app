@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.http import Http404
 from django.urls import reverse
@@ -5,6 +6,7 @@ from django.utils import timezone
 
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
+from accounts.ratelimit import rate_limit
 from accounts.scoping import club_get_object_or_404
 from items.services import StackedPricingService
 from ledger.coins import format_coins
@@ -21,6 +23,13 @@ from shops.views.browse import _confirm_modal_context, _parse_quantity, add_rece
 
 
 @club_member_required
+@rate_limit(
+    prefix="shop_buy",
+    limit=lambda: settings.RATELIMIT_SHOP_BUY_ATTEMPTS,
+    window=lambda: settings.RATELIMIT_SHOP_BUY_WINDOW,
+    key_func=lambda req, **kwargs: str(req.user.id),
+    count_methods=("POST",),
+)
 def buy(request, club_slug, shop_id, stock_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
     stock = club_get_object_or_404(request, ShopStock, pk=stock_id, shop=shop)
