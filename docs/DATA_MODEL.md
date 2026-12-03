@@ -190,6 +190,7 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **Proposed batch**: a club, the connection and user that sent it, a date, a key that prevents duplicates when the same batch is sent twice, a status (pending, confirmed, discarded, reversed), and the source notes if the agent sends them (A3, A4).
 - **Proposed line**: a batch, a character, either an item with a quantity or an amount of copper, and a note. It points at a catalogue item or a proposed new item. Applying a confirmed batch writes one ledger entry per line, marked as recorded through an agent (A4).
 - **Proposed item**: a club, and the details of a new catalogue item waiting for a game master or club admin to approve (A5). It cannot be awarded until approved.
+- **Proposed change**: a club, the connection that made it, a kind, a JSON payload, and a status (pending, approved, rejected, reversed). Round 32 adds six fields: `edited_payload` (the admin's edited version), `decision_note` (the admin's reason), `parent` (self-FK to bundle child proposals), `temp_id` (a bundle-local reference id), `revision` (edit counter), and `changed_at` (when the agent last edited it). Token audit log gains actions `edit`, `change`, and `feature_request`.
 - Reversal writes new ledger entries that undo the batch; it never edits old ones (A6).
 - Coming soon: proposed map changes in the same shape (A7).
 

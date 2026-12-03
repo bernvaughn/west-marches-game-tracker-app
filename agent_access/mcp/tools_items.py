@@ -9,15 +9,12 @@ from django.db import transaction
 from django.urls import reverse
 from mcp.server.mcpserver import Context
 
+from agent_access.mcp.limits import MAX_NAME, MAX_TEXT, STATUSES
 from agent_access.models import ProposedItem
 from items.models import Item
 from ledger.coins import format_coins
 
 from .server import ToolError, agent_tool
-
-MAX_NAME = 200
-MAX_TEXT = 5000
-STATUSES = {"pending", "approved", "rejected"}
 
 
 def _review_url(mcp_ctx, club, proposal):
