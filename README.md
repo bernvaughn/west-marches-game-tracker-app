@@ -17,7 +17,7 @@ uv run python manage.py runserver
 
 Static URLs carry `?v=<content hash>` automatically, so edited CSS and JS show up without a hard refresh. Runserver and the tests need no `collectstatic`; production still runs it so Caddy can serve the files from `staticfiles`.
 
-Open http://127.0.0.1:8000/ and sign in with a demo login. The password for all of them is `demo-password`.
+Open http://127.0.0.1:8000/ and sign in with a demo login. The command `seed_demo` prints a one-time password for all demo accounts at the end of its output (look for `Password for all:`).
 
 | Email | Role |
 | --- | --- |
