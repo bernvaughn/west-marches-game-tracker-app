@@ -84,3 +84,24 @@ def test_favoriteshop_admin_changelist_and_change(site_admin, login, club, chara
     url = reverse("admin:shops_favoriteshop_change", args=[favorite.pk])
     response = client.get(url)
     assert response.status_code == 200
+
+
+def test_shop_admin_date_hierarchy():
+    """ShopAdmin has date_hierarchy = club__created."""
+    from shops.admin import ShopAdmin
+
+    assert ShopAdmin.date_hierarchy == "club__created"
+
+
+def test_shop_admin_ordering():
+    """ShopAdmin has ordering = [-club__created]."""
+    from shops.admin import ShopAdmin
+
+    assert ShopAdmin.ordering == ["-club__created"]
+
+
+def test_shopstock_admin_ordering():
+    """ShopStockAdmin has ordering = [shop, item]."""
+    from shops.admin import ShopStockAdmin
+
+    assert ShopStockAdmin.ordering == ["shop", "item"]

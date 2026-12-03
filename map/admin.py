@@ -48,6 +48,7 @@ class HexMapAdmin(admin.ModelAdmin):
     ordering = ["name"]
     autocomplete_fields = ["club"]
     list_select_related = ["club"]
+    date_hierarchy = "club__created"
 
 
 @admin.register(Tile)
@@ -78,6 +79,7 @@ class LocationAdmin(admin.ModelAdmin):
     ordering = ["name"]
     autocomplete_fields = ["tile"]
     list_select_related = ["tile__map"]
+    date_hierarchy = "tile__map__club__created"
     inlines = [EncounterInline, LocationCreditInline]
 
 
@@ -175,3 +177,4 @@ class TileVisitAdmin(admin.ModelAdmin):
     autocomplete_fields = ["map", "character"]
     raw_id_fields = ["source_message"]
     list_select_related = ["map", "character"]
+    date_hierarchy = "date"

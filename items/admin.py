@@ -86,6 +86,8 @@ class ItemAdmin(admin.ModelAdmin):
     list_filter = ["club", "rarity", "magic_type", "is_stacked"]
     search_fields = ["name", "description"]
     autocomplete_fields = ["club"]
+    date_hierarchy = "club__created"
+    ordering = ["-club__created"]
 
     def get_urls(self):
         urls = super().get_urls()

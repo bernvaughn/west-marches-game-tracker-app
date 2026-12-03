@@ -149,3 +149,45 @@ def test_tilevisit_admin_change_form(login, site_admin, hex_map, character):
     url = reverse("admin:map_tilevisit_change", args=[tile_visit.pk])
     response = client.get(url)
     assert response.status_code == 200
+
+
+def test_hexmap_admin_date_hierarchy():
+    """HexMapAdmin has date_hierarchy = club__created."""
+    from map.admin import HexMapAdmin
+
+    assert HexMapAdmin.date_hierarchy == "club__created"
+
+
+def test_hexmap_admin_ordering():
+    """HexMapAdmin has ordering = [name]."""
+    from map.admin import HexMapAdmin
+
+    assert HexMapAdmin.ordering == ["name"]
+
+
+def test_location_admin_date_hierarchy():
+    """LocationAdmin has date_hierarchy = tile__map__club__created."""
+    from map.admin import LocationAdmin
+
+    assert LocationAdmin.date_hierarchy == "tile__map__club__created"
+
+
+def test_location_admin_ordering():
+    """LocationAdmin has ordering = [name]."""
+    from map.admin import LocationAdmin
+
+    assert LocationAdmin.ordering == ["name"]
+
+
+def test_tilevisit_admin_date_hierarchy():
+    """TileVisitAdmin has date_hierarchy = date."""
+    from map.admin import TileVisitAdmin
+
+    assert TileVisitAdmin.date_hierarchy == "date"
+
+
+def test_tilevisit_admin_ordering():
+    """TileVisitAdmin has ordering = [map, q, r]."""
+    from map.admin import TileVisitAdmin
+
+    assert TileVisitAdmin.ordering == ["map", "q", "r"]
