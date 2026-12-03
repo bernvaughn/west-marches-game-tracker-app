@@ -5,7 +5,6 @@ from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.dashboard_providers import get_healing_potion_stock
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
@@ -18,7 +17,7 @@ from shops.buying import buy as buy_service
 from shops.forms.buy import BuyForm
 from shops.models import ShopStock
 from shops.selling import sale_total, sell_many
-from shops.services import is_open, open_shops, sell_price
+from shops.services import get_healing_potion_stock, is_open, open_shops, sell_price
 
 
 @club_member_required

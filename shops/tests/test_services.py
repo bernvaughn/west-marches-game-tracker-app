@@ -2,8 +2,17 @@ import datetime
 
 import pytest
 
+from items.magic_types import MagicType
+from items.models import Item
 from shops.models import Rotation, Shop, ShopStock
-from shops.services import buy_price, open_shops, percent_price, sell_price
+from shops.services import (
+    buy_price,
+    get_healing_potion_stock,
+    has_healing_potions,
+    open_shops,
+    percent_price,
+    sell_price,
+)
 
 pytestmark = pytest.mark.story("FOUNDATION")
 
@@ -77,3 +86,78 @@ def test_open_shops_other_club(club, other_club):
     other = Shop.objects.create(club=other_club, name="O")
     rotate(other_club, other, d(1))
     assert not open_shops(club, d(10)).exists()
+
+
+def test_get_healing_potion_stock_returns_available_potion(club, shop):
+    rotate(club, shop, d(10))
+    potion = Item.objects.create(
+        club=club, name="Healing Potion", value_cp=50, magic_type=MagicType.POTION
+    )
+    ShopStock.objects.create(shop=shop, item=potion, quantity=3)
+    qs = get_healing_potion_stock(club, d(10))
+    assert qs.count() == 1
+    assert qs.first().item == potion
+
+
+def test_get_healing_potion_stock_excludes_zero_quantity(club, shop):
+    rotate(club, shop, d(10))
+    potion = Item.objects.create(
+        club=club, name="Healing Potion", value_cp=50, magic_type=MagicType.POTION
+    )
+    ShopStock.objects.create(shop=shop, item=potion, quantity=0)
+    assert get_healing_potion_stock(club, d(10)).count() == 0
+
+
+def test_get_healing_potion_stock_excludes_non_potion(club, shop):
+    rotate(club, shop, d(10))
+    weapon = Item.objects.create(club=club, name="Sword", value_cp=50, magic_type=MagicType.WEAPON)
+    ShopStock.objects.create(shop=shop, item=weapon, quantity=3)
+    assert get_healing_potion_stock(club, d(10)).count() == 0
+
+
+def test_get_healing_potion_stock_only_open_shops(club, shop):
+    potion = Item.objects.create(
+        club=club, name="Healing Potion", value_cp=50, magic_type=MagicType.POTION
+    )
+    ShopStock.objects.create(shop=shop, item=potion, quantity=3)
+    rotate(club, shop, d(1), d(5))
+    assert get_healing_potion_stock(club, d(10)).count() == 0
+    assert get_healing_potion_stock(club, d(3)).count() == 1
+
+
+def test_get_healing_potion_stock_other_club(club, other_club):
+    other = Shop.objects.create(club=other_club, name="O")
+    rotate(other_club, other, d(10))
+    potion = Item.objects.create(
+        club=other_club, name="Healing Potion", value_cp=50, magic_type=MagicType.POTION
+    )
+    ShopStock.objects.create(shop=other, item=potion, quantity=3)
+    assert get_healing_potion_stock(club, d(10)).count() == 0
+
+
+def test_has_healing_potions_true(club, shop):
+    rotate(club, shop, d(10))
+    potion = Item.objects.create(
+        club=club, name="Healing Potion", value_cp=50, magic_type=MagicType.POTION
+    )
+    ShopStock.objects.create(shop=shop, item=potion, quantity=3)
+    assert has_healing_potions(club, d(10)) is True
+
+
+def test_has_healing_potions_false(club, shop):
+    rotate(club, shop, d(10))
+    assert has_healing_potions(club, d(10)) is False
+
+
+def test_get_healing_potion_stock_orders_by_shop_street_position(club):
+    potion = Item.objects.create(
+        club=club, name="Healing Potion", value_cp=50, magic_type=MagicType.POTION
+    )
+    shop_a = Shop.objects.create(club=club, name="A Shop", keeper_name="Zara", street_position=1)
+    shop_b = Shop.objects.create(club=club, name="B Shop", keeper_name="Aaron", street_position=0)
+    rotate(club, shop_a, d(10))
+    rotate(club, shop_b, d(10))
+    ShopStock.objects.create(shop=shop_a, item=potion, quantity=3)
+    ShopStock.objects.create(shop=shop_b, item=potion, quantity=3)
+    rows = list(get_healing_potion_stock(club, d(10)))
+    assert [row.shop for row in rows] == [shop_b, shop_a]

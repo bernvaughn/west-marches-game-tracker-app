@@ -3,7 +3,7 @@
 from abc import ABC
 from typing import TYPE_CHECKING
 
-from django.db.models import Count, QuerySet
+from django.db.models import Count
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils import timezone
@@ -24,12 +24,9 @@ from player_characters.player_shop import listed_rows
 from player_characters.sheet import coin_summary
 from player_items.models import PlayerNotice
 from quests.models import Quest, QuestCompletion
-from shops.models import ShopStock
-from shops.services import open_shops
+from shops.services import has_healing_potions
 
 if TYPE_CHECKING:
-    from clubs.models import Club
-
     from player_characters.models import Character
 
 
@@ -44,22 +41,6 @@ def is_consumable(item: Item) -> bool:
         return True
     traits = item.traits or ""
     return "consumable" in traits.lower()
-
-
-def get_healing_potion_stock(club: "Club", today) -> QuerySet[ShopStock]:
-    """Return queryset of healing potion stocks from open shops with quantity > 0."""
-    open_shop_qs = open_shops(club, today)
-    if not open_shop_qs.exists():
-        return ShopStock.objects.none()
-    return (
-        ShopStock.objects.filter(
-            shop__in=open_shop_qs,
-            item__magic_type=MagicType.POTION,
-            quantity__gt=0,
-        )
-        .select_related("shop", "item")
-        .order_by("shop__street_position", "shop__name", "item__name")
-    )
 
 
 def build_header_stats(character: "Character") -> dict:
@@ -119,7 +100,7 @@ class QuickActionsProvider(BaseDashboardProvider):
         today = timezone.localdate()
         summary = get_junk_summary(character)
         has_junk = summary["count"] > 0
-        has_potions = get_healing_potion_stock(club, today).exists()
+        has_potions = has_healing_potions(club, today)
         return {
             "has_junk": has_junk,
             "has_potions": has_potions,
