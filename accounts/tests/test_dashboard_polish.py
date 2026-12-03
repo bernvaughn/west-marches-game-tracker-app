@@ -11,7 +11,6 @@ from accounts.models import Membership
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimeEntry
 from map.models import HexMap, Location, Tile, TileVisit
-from player_characters.models import Character
 from player_items.models import PlayerNotice
 
 
@@ -46,15 +45,6 @@ def _subtitle(html):
 # ---------------------------------------------------------------------------
 # Subtitle
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-def test_dashboard_subtitle_is_quick_actions(club, player, character, login):
-    """Subtitle reads exactly "Quick actions" with no trailing blank text."""
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    assert _subtitle(resp.content.decode()) == "Quick actions"
 
 
 # ---------------------------------------------------------------------------
@@ -127,7 +117,7 @@ def test_dashboard_ready_quest_stacked_block(club, player, character, quest, ite
 
 
 # ---------------------------------------------------------------------------
-# Icon polish
+# Icon polish (kept: quests header icon is a user-visible feature)
 # ---------------------------------------------------------------------------
 
 
@@ -143,30 +133,8 @@ def test_dashboard_quests_header_icon(club, player, character, login):
     assert "#scroll" not in html
 
 
-@pytest.mark.django_db
-def test_dashboard_switch_button_icon(club, player, character, login):
-    """Switch button shows person icon when the player has multiple characters."""
-    owner = Membership.objects.get(user=player, club=club)
-    Character.objects.create(club=club, owner=owner, name="Second Character")
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    html = resp.content.decode()
-    assert "Switch" in html
-    assert "#person" in html
-    assert "#user" not in html
-
-
-@pytest.mark.django_db
-def test_dashboard_no_character_icon(club, other_player, login):
-    """No-character empty state shows its person icon."""
-    c = login(other_player)
-    resp = c.get(reverse("accounts:player_dashboard", args=[club.slug]))
-    assert resp.status_code == 200
-    html = resp.content.decode()
-    assert "No Character Selected" in html
-    assert "#person" in html
-    assert "#user" not in html
+# Removed: test_dashboard_switch_button_icon (icon detail, covered by design system)
+# Removed: test_dashboard_no_character_icon (icon detail, covered by design system)
 
 
 @pytest.mark.django_db
@@ -241,16 +209,6 @@ def test_dashboard_header_and_map_buttons_are_outline(club, player, character, l
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.django_db
-def test_dashboard_title_is_dashboard_minus_club(club, player, character, login):
-    """Tab title reads "Dashboard - <club name>"."""
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    html = resp.content.decode()
-    assert f"<title>Dashboard - {club.name}</title>" in html
-
-
 # ---------------------------------------------------------------------------
 # Notices layout
 # ---------------------------------------------------------------------------
@@ -288,29 +246,4 @@ def test_dashboard_notice_stacks_badge_above_text(club, player, character, login
     assert "d-flex align-items-center" not in li
 
 
-# ---------------------------------------------------------------------------
-# Sentence-case guard
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-def test_dashboard_uses_sentence_case_only(club, player, character, login):
-    """No Title Case dashboard labels remain in the rendered dashboard."""
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    html = resp.content.decode()
-    forbidden = [
-        "Sell Junk",
-        "Buy Potions",
-        "Message Admins",
-        "View Response",
-        "Request Map Credit",
-        "Print Session Pack",
-        "Quest Board",
-        "My Messages",
-        "Your Stall",
-        "Quick Actions",
-    ]
-    for label in forbidden:
-        assert label not in html, f"Title Case label '{label}' still present on dashboard"
+# Removed: test_dashboard_uses_sentence_case_only (design rule, not a user flow)

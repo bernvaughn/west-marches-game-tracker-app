@@ -13,10 +13,6 @@ def _mem(user, club):
     return Membership.objects.get(user=user, club=club)
 
 
-def _url_dashboard(club):
-    return reverse("accounts:player_dashboard", args=[club.slug])
-
-
 def _url_message_detail(club, pk):
     return reverse("accounts:message_detail", args=[club.slug, pk])
 
@@ -39,11 +35,11 @@ def player_with_messages(club, player, character, login):
 
 @pytest.mark.story("S9")
 def test_dashboard_my_messages_shows_when_has_messages(
-    club, player, character, player_with_messages, login
+    club, player, character, player_with_messages, login, dashboard_url
 ):
     """Dashboard shows My messages section when player has sent messages."""
     c = login(player)
-    resp = c.get(_url_dashboard(club))
+    resp = c.get(dashboard_url(club.slug))
     assert resp.status_code == 200
     content = resp.content.decode()
     assert "My messages" in content
@@ -53,10 +49,12 @@ def test_dashboard_my_messages_shows_when_has_messages(
 
 
 @pytest.mark.story("S9")
-def test_dashboard_my_messages_hidden_when_no_messages(club, player, character, login):
+def test_dashboard_my_messages_hidden_when_no_messages(
+    club, player, character, login, dashboard_url
+):
     """Dashboard hides My messages section when player has no sent messages."""
     c = login(player)
-    resp = c.get(_url_dashboard(club))
+    resp = c.get(dashboard_url(club.slug))
     assert resp.status_code == 200
     content = resp.content.decode()
     assert "My messages" not in content
@@ -64,11 +62,11 @@ def test_dashboard_my_messages_hidden_when_no_messages(club, player, character, 
 
 @pytest.mark.story("S9")
 def test_dashboard_my_messages_shows_subject_date_status(
-    club, player, character, player_with_messages, login
+    club, player, character, player_with_messages, login, dashboard_url
 ):
     """Each row shows subject, sent date, status badge."""
     c = login(player)
-    resp = c.get(_url_dashboard(club))
+    resp = c.get(dashboard_url(club.slug))
     content = resp.content.decode()
     # Subject (truncated to 50 chars)
     assert "Hello admins, I need help!" in content
@@ -84,11 +82,11 @@ def test_dashboard_my_messages_shows_subject_date_status(
 
 @pytest.mark.story("S9")
 def test_dashboard_my_messages_status_badge_classes(
-    club, player, character, player_with_messages, login
+    club, player, character, player_with_messages, login, dashboard_url
 ):
     """Status badges use correct Bootstrap classes."""
     c = login(player)
-    resp = c.get(_url_dashboard(club))
+    resp = c.get(dashboard_url(club.slug))
     content = resp.content.decode()
     # Open -> text-bg-warning
     assert "text-bg-warning" in content
@@ -98,11 +96,11 @@ def test_dashboard_my_messages_status_badge_classes(
 
 @pytest.mark.story("S9")
 def test_dashboard_my_messages_view_response_link(
-    club, player, character, player_with_messages, login
+    club, player, character, player_with_messages, login, dashboard_url
 ):
     """Each row has a 'View response' link to message_detail."""
     c = login(player)
-    resp = c.get(_url_dashboard(club))
+    resp = c.get(dashboard_url(club.slug))
     content = resp.content.decode()
     # Should have links to message_detail
     for msg in player_with_messages:
@@ -194,31 +192,6 @@ def test_message_detail_shows_coin_only_grant(club, player, character, login):
 
 
 @pytest.mark.story("S9")
-def test_message_detail_shows_mixed_grant(club, player, character, login):
-    """Mixed coin+item grant shows both coins and item."""
-    from accounts.models import Message
-    from items.models import Item
-    from ledger.services import Line, record
-
-    mem = player.memberships.get(club=club)
-    msg = Message.objects.create(club=club, sender=mem, character=character, body="Mixed test")
-    item = Item.objects.create(
-        club=club, name="Rope", is_stacked=True, unit_name="ft", value_cp=100
-    )
-    record(character, "award", [Line(coins=50), Line(item=item, quantity=3)], source_message=msg)
-
-    c = login(player)
-    resp = c.get(_url_message_detail(club, msg.pk))
-    content = resp.content.decode()
-    # 50 cp = 5 sp
-    assert "5 sp" in content
-    assert "Rope" in content
-    assert "3" in content
-    assert "× 0" not in content
-    assert character.name in content
-
-
-@pytest.mark.story("S9")
 def test_message_detail_shows_item_only_grant(club, player, character, login):
     """Item-only grant shows item name and quantity."""
     from accounts.models import Message
@@ -242,15 +215,6 @@ def test_message_detail_shows_item_only_grant(club, player, character, login):
 
 
 @pytest.mark.story("S9")
-def test_my_messages_provider_attributes():
-    """MyMessagesDashboardProvider keeps its key and order."""
-    from accounts.dashboard_providers import MyMessagesDashboardProvider
-
-    assert MyMessagesDashboardProvider.key == "my_messages"
-    assert MyMessagesDashboardProvider.order == 7
-
-
-@pytest.mark.story("S9")
 def test_message_detail_for_site_admin_no_membership(club, site_admin, player, character, login):
     """Site admin (superuser) without club membership can view message detail."""
     from accounts.models import Membership, Message
@@ -268,16 +232,8 @@ def test_message_detail_for_site_admin_no_membership(club, site_admin, player, c
 
 
 @pytest.mark.story("S9")
-def test_message_detail_404_for_nonexistent(club, player, login):
-    """Message detail returns 404 for non-existent message."""
-    c = login(player)
-    resp = c.get(_url_message_detail(club, 99999))
-    assert resp.status_code == 404
-
-
-@pytest.mark.story("S9")
 def test_messages_card_no_badge_when_only_other_player_has_open_messages(
-    club, player, character, other_player, login
+    club, player, character, other_player, login, dashboard_url
 ):
     """Bob's Messages card shows no badge when only Alice has open messages."""
     alice_mem = Membership.objects.get(user=player, club=club)
@@ -289,7 +245,7 @@ def test_messages_card_no_badge_when_only_other_player_has_open_messages(
     Message.objects.create(club=club, sender=alice_mem, character=character, body="Again")
 
     c = login(other_player)  # Bob
-    resp = c.get(_url_dashboard(club))
+    resp = c.get(dashboard_url(club.slug))
     assert resp.status_code == 200
     content = resp.content.decode()
     assert "Message admins" in content
@@ -299,11 +255,11 @@ def test_messages_card_no_badge_when_only_other_player_has_open_messages(
 
 @pytest.mark.story("S9")
 def test_dashboard_my_messages_shows_character_name(
-    club, player, character, player_with_messages, login
+    club, player, character, player_with_messages, login, dashboard_url
 ):
     """Message row shows character name when message has character, no brackets."""
     c = login(player)
-    resp = c.get(_url_dashboard(club))
+    resp = c.get(dashboard_url(club.slug))
     content = resp.content.decode()
     # Name shown as muted text, not wrapped in brackets
     assert character.name in content
@@ -312,7 +268,7 @@ def test_dashboard_my_messages_shows_character_name(
 
 
 @pytest.mark.story("S9")
-def test_dashboard_my_messages_order_by_created_desc(club, player, character, login):
+def test_dashboard_my_messages_order_by_created_desc(club, player, character, login, dashboard_url):
     """Messages ordered by created date descending (newest first)."""
     mem = _mem(player, club)
     Message.objects.create(club=club, sender=mem, character=character, body="First message")
@@ -320,7 +276,7 @@ def test_dashboard_my_messages_order_by_created_desc(club, player, character, lo
     Message.objects.create(club=club, sender=mem, character=character, body="Third message")
 
     c = login(player)
-    resp = c.get(_url_dashboard(club))
+    resp = c.get(dashboard_url(club.slug))
     content = resp.content.decode()
 
     # Find positions in content

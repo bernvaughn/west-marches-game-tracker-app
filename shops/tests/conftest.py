@@ -1,6 +1,7 @@
 from datetime import date
 
 import pytest
+from django.urls import reverse
 
 from accounts.models import Membership
 from items.models import Item
@@ -14,6 +15,11 @@ def shop(club):
     return Shop.objects.create(
         club=club, name="Lantern", keeper_name="Marta", sell_percent=100, buy_percent=50
     )
+
+
+@pytest.fixture
+def torch(club):
+    return Item.objects.create(club=club, name="Torch", value_cp=10)
 
 
 @pytest.fixture
@@ -54,3 +60,13 @@ def other_character(club, other_player):
 @pytest.fixture
 def closed_shop(club):
     return Shop.objects.create(club=club, name="Shuttered")
+
+
+@pytest.fixture
+def sell_junk_url():
+    """Reverse the shops:sell_junk URL for a given club slug and shop pk."""
+
+    def _reverse(club_slug: str, shop_pk: int):
+        return reverse("shops:sell_junk", args=[club_slug, shop_pk])
+
+    return _reverse
