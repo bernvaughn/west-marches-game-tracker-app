@@ -1,11 +1,14 @@
 import json
+from datetime import timedelta
 
 import pytest
+from django.utils import timezone
 
 from accounts.models import Membership
 from items.models import Item
 from ledger.coins import format_coins
 from player_characters.models import Character
+from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 
 pytestmark = [pytest.mark.story("A2"), pytest.mark.django_db]
 
@@ -117,5 +120,169 @@ def test_no_leaks(mcp, world, game_master, other_player):
 def test_tools_listed(mcp_raw, world):
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     tools = {t["name"]: t for t in mcp_raw(world["secret"], body).json()["result"]["tools"]}
-    for name in ("list_characters", "search_items"):
+    for name in ("list_characters", "search_items", "list_quests", "get_quest"):
         assert tools[name]["description"]
+
+
+today = timezone.localdate()
+
+
+@pytest.fixture
+def quests(club, item, other_club):
+    reward = Item.objects.create(club=club, name="Healing potion", value_cp=5000)
+    live = Quest.objects.create(
+        club=club,
+        name="Pelts for the Tanner",
+        description="Bring winter pelts to the tanner.",
+        start_date=today - timedelta(days=7),
+    )
+    QuestRequirement.objects.create(quest=live, item=item, quantity=2)
+    QuestReward.objects.create(quest=live, coins=1000)
+    QuestReward.objects.create(quest=live, item=reward, quantity=1)
+    upcoming = Quest.objects.create(
+        club=club,
+        name="Raid the outpost",
+        description="Scout first.",
+        start_date=today + timedelta(days=1),
+    )
+    QuestRequirement.objects.create(quest=upcoming, item=item, quantity=1)
+    QuestReward.objects.create(quest=upcoming, coins=500)
+    ended = Quest.objects.create(
+        club=club,
+        name="Old quest",
+        description="Finished long ago.",
+        start_date=today - timedelta(days=10),
+        end_date=today - timedelta(days=1),
+    )
+    QuestRequirement.objects.create(quest=ended, item=item, quantity=3)
+    QuestReward.objects.create(quest=ended, coins=100)
+    other_item = Item.objects.create(club=other_club, name="Other rope", value_cp=10)
+    other = Quest.objects.create(
+        club=other_club,
+        name="Other club quest",
+        description="Foreign.",
+        start_date=today - timedelta(days=7),
+    )
+    QuestRequirement.objects.create(quest=other, item=other_item, quantity=1)
+    QuestReward.objects.create(quest=other, coins=999)
+    return {"live": live, "upcoming": upcoming, "ended": ended, "other": other}
+
+
+def qc(mcp, secret, tool, **args):
+    """Call a tool and return (is_error, result)."""
+    status, result = mcp(secret, tool, **args)
+    assert status == 200
+    return result.get("isError", False), result
+
+
+def test_list_quests_all(mcp, world, quests):
+    err, result = qc(mcp, world["secret"], "list_quests", status="all")
+    assert not err
+    rows = result["structuredContent"]["quests"]
+    names = [r["name"] for r in rows]
+    assert {"Pelts for the Tanner", "Raid the outpost", "Old quest"} <= set(names)
+    assert "Other club quest" not in names
+    assert result["structuredContent"]["limit"] == 25
+    expected_fields = {
+        "id",
+        "name",
+        "description",
+        "start_date",
+        "end_date",
+        "status",
+        "max_completions",
+        "max_per_character",
+        "completions_count",
+    }
+    assert all(set(r) == expected_fields for r in rows)
+    assert result["structuredContent"]["limit"] == 25
+
+
+def test_list_quests_search(mcp, world, quests):
+    rows = sc(mcp, world["secret"], "list_quests", search="pelts")["quests"]
+    assert [r["name"] for r in rows] == ["Pelts for the Tanner"]
+    rows = sc(mcp, world["secret"], "list_quests", search="TANNER")["quests"]
+    assert [r["name"] for r in rows] == ["Pelts for the Tanner"]
+
+
+def test_list_quests_status_filter(mcp, world, quests):
+    live = sc(mcp, world["secret"], "list_quests", status="live")["quests"]
+    assert [r["name"] for r in live] == ["Pelts for the Tanner"]
+    upcoming = sc(mcp, world["secret"], "list_quests", status="upcoming")["quests"]
+    assert [r["name"] for r in upcoming] == ["Raid the outpost"]
+    ended = sc(mcp, world["secret"], "list_quests", status="ended")["quests"]
+    assert [r["name"] for r in ended] == ["Old quest"]
+    all_q = sc(mcp, world["secret"], "list_quests", status="all")["quests"]
+    assert {r["name"] for r in all_q} == {"Pelts for the Tanner", "Raid the outpost", "Old quest"}
+
+
+def test_list_quests_invalid_status(mcp, world):
+    err, result = qc(mcp, world["secret"], "list_quests", status="weird")
+    assert err
+    text = result["content"][0]["text"]
+    assert "live" in text and "upcoming" in text and "ended" in text and "all" in text
+
+
+def test_list_quests_limit(mcp, world, club):
+    Quest.objects.bulk_create([Quest(club=club, name=f"Bulk {n}") for n in range(30)])
+    rows = sc(mcp, world["secret"], "list_quests", limit=10)["quests"]
+    assert len(rows) == 10
+    rows = sc(mcp, world["secret"], "list_quests", limit=0)["quests"]
+    assert len(rows) == 1
+    rows = sc(mcp, world["secret"], "list_quests", limit=-5)["quests"]
+    assert len(rows) == 1
+
+
+def test_list_quests_cross_club(mcp, world, quests):
+    mine = sc(mcp, world["secret"], "list_quests")["quests"]
+    assert "Other club quest" not in {r["name"] for r in mine}
+    theirs = sc(mcp, world["other"], "list_quests")["quests"]
+    assert [r["name"] for r in theirs] == ["Other club quest"]
+    assert not ({r["id"] for r in mine} & {r["id"] for r in theirs})
+
+
+def test_get_quest(mcp, world, quests, item):
+    err, result = qc(mcp, world["secret"], "get_quest", quest_id=quests["live"].pk)
+    assert not err
+    data = result["structuredContent"]
+    assert data["id"] == quests["live"].pk
+    assert data["name"] == "Pelts for the Tanner"
+    assert data["description"] == "Bring winter pelts to the tanner."
+    assert data["status"] == "live"
+    assert data["requirements"] == [{"item_id": item.pk, "item_name": "Rope", "quantity": 2}]
+    rewards = {(r["item_name"], r["quantity"], r["coins"]) for r in data["rewards"]}
+    assert rewards == {(None, 0, 1000), ("Healing potion", 1, 0)}
+    assert data["completions_count"] == 0
+    assert data["character_completions"] == {}
+
+
+def test_get_quest_completions(mcp, world, quests, character):
+    q = quests["live"]
+    QuestCompletion.objects.create(quest=q, character=character, date=today)
+    QuestCompletion.objects.create(quest=q, character=character, date=today)
+    data = sc(mcp, world["secret"], "get_quest", quest_id=q.pk)
+    assert data["completions_count"] == 2
+    assert data["character_completions"] == {str(character.pk): 2}
+
+
+def test_get_quest_unknown_id(mcp, world):
+    err, result = qc(mcp, world["secret"], "get_quest", quest_id=99999)
+    assert err
+    assert "No quest with id 99999 in this club." in result["content"][0]["text"]
+
+
+def test_get_quest_other_club(mcp, world, quests):
+    err, result = qc(mcp, world["secret"], "get_quest", quest_id=quests["other"].pk)
+    assert err
+    assert "No quest with id" in result["content"][0]["text"]
+
+
+def test_quests_no_leaks(mcp, world, quests, game_master, other_player):
+    s = world["secret"]
+    dump = json.dumps(
+        [
+            sc(mcp, s, "list_quests"),
+            sc(mcp, s, "get_quest", quest_id=quests["live"].pk),
+        ]
+    )
+    assert game_master.email not in dump and other_player.email not in dump
