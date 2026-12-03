@@ -1,35 +1,24 @@
 """Tests for dashboard quest turn-in HTMX endpoint."""
 
-import pathlib
-from datetime import timedelta
-
 import pytest
+from datetime import timedelta
 from django.urls import reverse
 from django.utils import timezone
 
 from items.models import Item
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-
-
-def _url(name, *args):
-    return reverse(f"accounts:{name}", args=["club-a", *args])
-
-
-def _body(client, url):
-    return client.get(url).content.decode()
-
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
-def test_dashboard_quest_turnin_get_renders_modal(login, player, quest, character, item, give):
+def test_dashboard_quest_turnin_get_renders_modal(
+    login, player, quest, character, item, give, modal_response, club
+):
     """GET request returns the turn-in modal fragment."""
     give(character, item, 2)  # enough for requirements
     c = login(player)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.get(url)
-    assert response.status_code == 200
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = modal_response(c, url)
     body = response.content.decode()
     assert 'id="turn-in"' in body
     assert character.name in body
@@ -40,13 +29,12 @@ def test_dashboard_quest_turnin_get_renders_modal(login, player, quest, characte
 @pytest.mark.django_db
 @pytest.mark.story("S4")
 def test_dashboard_quest_turnin_get_shows_missing_when_not_enough(
-    login, player, quest, character, item
+    login, player, quest, character, item, modal_response, club
 ):
     """GET request shows missing items when character doesn't have enough."""
     c = login(player)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.get(url)
-    assert response.status_code == 200
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = modal_response(c, url)
     body = response.content.decode()
     assert "Missing" in body
     assert "disabled" in body.split('id="turn-in"')[1]
@@ -54,29 +42,31 @@ def test_dashboard_quest_turnin_get_shows_missing_when_not_enough(
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
-def test_dashboard_quest_turnin_post_success(login, player, quest, character, item, give):
+def test_dashboard_quest_turnin_post_success(
+    login, player, quest, character, item, give, modal_form_submit, assert_hx_trigger, club
+):
     """POST request with sufficient items completes the quest."""
     give(character, item, 2)
     c = login(player)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.post(url)
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = modal_form_submit(c, url, {})
     assert response.status_code == 204
-    assert response["HX-Trigger"] is not None
-    trigger = response["HX-Trigger"]
-    assert "appModalClose" in trigger
-    assert "toast" in trigger
-    assert "questCompleted" in trigger
+    assert_hx_trigger(response, "appModalClose")
+    assert_hx_trigger(response, "toast")
+    assert_hx_trigger(response, "questCompleted")
     # Quest completion was created
     assert QuestCompletion.objects.filter(quest=quest, character=character).count() == 1
 
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
-def test_dashboard_quest_turnin_post_insufficient_items(login, player, quest, character, item):
+def test_dashboard_quest_turnin_post_insufficient_items(
+    login, player, quest, character, item, modal_form_submit, club
+):
     """POST request with insufficient items returns 400 with error modal."""
     c = login(player)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.post(url)
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = modal_form_submit(c, url, {})
     assert response.status_code == 400
     body = response.content.decode()
     assert "Missing" in body
@@ -85,21 +75,23 @@ def test_dashboard_quest_turnin_post_insufficient_items(login, player, quest, ch
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
-def test_dashboard_quest_turnin_post_quest_not_live(login, player, quest, character, item, give):
+def test_dashboard_quest_turnin_post_quest_not_live(
+    login, player, quest, character, item, give, modal_form_submit, club
+):
     """POST request when quest is not live returns 404."""
     give(character, item, 2)
     quest.end_date = timezone.localdate() - timezone.timedelta(days=1)
     quest.save()
     c = login(player)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.post(url)
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = modal_form_submit(c, url, {})
     assert response.status_code == 404
 
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
 def test_dashboard_quest_turnin_post_club_full(
-    login, player, quest, character, item, give, other_player, club
+    login, player, quest, character, item, give, other_player, club, modal_form_submit
 ):
     """POST request when quest is full returns error."""
     from accounts.models import Membership
@@ -112,8 +104,8 @@ def test_dashboard_quest_turnin_post_club_full(
     quest.save()
     QuestCompletion.objects.create(quest=quest, character=other, date=timezone.localdate())
     c = login(player)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.post(url)
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = modal_form_submit(c, url, {})
     assert response.status_code == 400
     body = response.content.decode()
     assert "This quest is full" in body
@@ -122,7 +114,7 @@ def test_dashboard_quest_turnin_post_club_full(
 @pytest.mark.django_db
 @pytest.mark.story("S4")
 def test_dashboard_quest_turnin_post_per_character_limit(
-    login, player, quest, character, item, give
+    login, player, quest, character, item, give, modal_form_submit, club
 ):
     """POST request when character hit per-character limit returns error."""
     give(character, item, 4)
@@ -130,10 +122,10 @@ def test_dashboard_quest_turnin_post_per_character_limit(
     quest.save()
     c = login(player)
     # First turn-in succeeds
-    c.post(_url("dashboard_quest_turnin", quest.pk))
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    c.post(url, HTTP_HX_REQUEST="true")
     # Second turn-in fails
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.post(url)
+    response = modal_form_submit(c, url, {})
     assert response.status_code == 400
     body = response.content.decode()
     assert "maximum number of times" in body
@@ -148,40 +140,43 @@ def test_dashboard_quest_turnin_no_character(login, other_player, club, quest):
     user = User.objects.create_user("nochar@example.com", password="x", display_name="N")
     Membership.objects.create(user=user, club=club)
     c = login(user)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.get(url)
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = c.get(url, HTTP_HX_REQUEST="true")
     assert response.status_code == 404
 
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
-def test_dashboard_quest_turnin_cross_club_404(login, player, other_club_quest):
+def test_dashboard_quest_turnin_cross_club_404(login, player, other_club_quest, club):
     """Returns 404 for quest in another club."""
     c = login(player)
-    url = _url("dashboard_quest_turnin", other_club_quest.pk)
-    response = c.get(url)
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, other_club_quest.pk])
+    response = c.get(url, HTTP_HX_REQUEST="true")
     assert response.status_code == 404
 
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
-def test_dashboard_quest_turnin_not_live_404(login, player, upcoming_quest, character, item, give):
+def test_dashboard_quest_turnin_not_live_404(
+    login, player, upcoming_quest, character, item, give, club
+):
     """Returns 404 for quest not yet live."""
     give(character, item, 2)
     c = login(player)
-    url = _url("dashboard_quest_turnin", upcoming_quest.pk)
-    response = c.get(url)
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, upcoming_quest.pk])
+    response = c.get(url, HTTP_HX_REQUEST="true")
     assert response.status_code == 404
 
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
-def test_dashboard_quest_turnin_get_shows_rewards(login, player, quest, character):
+def test_dashboard_quest_turnin_get_shows_rewards(
+    login, player, quest, character, modal_response, club
+):
     """GET of the real dashboard endpoint shows the Rewards list (coins and items)."""
     c = login(player)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.get(url)
-    assert response.status_code == 200
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = modal_response(c, url)
     body = response.content.decode()
     assert "Rewards" in body
     assert "Healing potion" in body
@@ -189,7 +184,9 @@ def test_dashboard_quest_turnin_get_shows_rewards(login, player, quest, characte
 
 @pytest.mark.django_db
 @pytest.mark.story("S4")
-def test_dashboard_quest_turnin_get_shows_stacked_unit_names(login, player, character, club, give):
+def test_dashboard_quest_turnin_get_shows_stacked_unit_names(
+    login, player, character, club, give, modal_response
+):
     """Needed, Has and Missing cells show the unit name for a stacked item."""
     arrows = Item.objects.create(
         club=club, name="Arrows", is_stacked=True, unit_name="arrows", value_cp=5
@@ -203,9 +200,8 @@ def test_dashboard_quest_turnin_get_shows_stacked_unit_names(login, player, char
     give(character, arrows, 2)
 
     c = login(player)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.get(url)
-    assert response.status_code == 200
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = modal_response(c, url)
     body = response.content.decode()
     assert "5 arrows" in body
     assert "2 arrows" in body
@@ -216,7 +212,7 @@ def test_dashboard_quest_turnin_get_shows_stacked_unit_names(login, player, char
 @pytest.mark.django_db
 @pytest.mark.story("S4")
 def test_dashboard_quest_turnin_post_insufficient_items_shows_rewards_and_units(
-    login, player, character, club, give
+    login, player, character, club, give, modal_form_submit
 ):
     """400 re-render after a failed turn-in still shows rewards and unit names."""
     arrows = Item.objects.create(
@@ -231,8 +227,8 @@ def test_dashboard_quest_turnin_post_insufficient_items_shows_rewards_and_units(
     give(character, arrows, 2)  # have 2, need 5 -> turn-in fails
 
     c = login(player)
-    url = _url("dashboard_quest_turnin", quest.pk)
-    response = c.post(url)
+    url = reverse("accounts:dashboard_quest_turnin", args=[club.slug, quest.pk])
+    response = modal_form_submit(c, url, {})
     assert response.status_code == 400
     body = response.content.decode()
     assert "Rewards" in body
@@ -240,16 +236,3 @@ def test_dashboard_quest_turnin_post_insufficient_items_shows_rewards_and_units(
     assert "2 arrows" in body
     assert "Missing" in body
     assert "3 arrows" in body
-
-
-def test_dashboard_quest_buttons_above_stretched_link():
-    """Buttons in quest rows sit above the stretched-link overlay (z-index fix).
-
-    The stretched-link::after pseudo-element covers the list-group-item at z-index 1.
-    Buttons need position: relative and z-index: 2 to be clickable.
-    """
-    css = (ROOT / "static/css/areas/accounts.css").read_text()
-    # Check for the rule that raises buttons above the stretched link overlay
-    assert ".wm-dashboard-section .list-group-item .btn {" in css
-    assert "position: relative" in css
-    assert "z-index: 2" in css

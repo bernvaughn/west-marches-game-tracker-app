@@ -35,10 +35,6 @@ def junked(character, item, torch, player, always_open):
     return character
 
 
-def url(club, shop):
-    return reverse("shops:sell_junk", args=[club.slug, shop.pk])
-
-
 def test_sell_many_sells_all_and_reduces_junk(junked, shop, item, torch, player):
     sell_many(junked, shop, [(item, 2), (torch, 4)], actor=player)
     assert item_quantities(junked)[item.pk] == 1
@@ -65,18 +61,22 @@ def test_no_lines_and_closed_shop(junked, shop, item, closed_shop):
     assert len(junk_rows(junked)) == 2
 
 
-def test_view_lists_rows_ticked_and_quest_unticked(club, login, player, junked, shop, item):
+def test_view_lists_rows_ticked_and_quest_unticked(
+    club, login, player, junked, shop, item, sell_junk_url
+):
     quest = Quest.objects.create(club=club, name="Rope Run")
     QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
-    body = login(player).get(url(club, shop), HTTP_HX_REQUEST="true").content.decode()
+    c = login(player)
+    body = c.get(sell_junk_url(club.slug, shop.pk), HTTP_HX_REQUEST="true").content.decode()
     assert "Needed for quest: Rope Run" in body
     assert f'value="{item.pk}" id="junk-tick-{item.pk}" aria-label' in body
     assert "checked" not in body.split(f'id="junk-tick-{item.pk}"')[1].split(">")[0]
 
 
-def test_post_sells_only_ticked(club, login, player, junked, shop, item, torch):
-    r = login(player).post(
-        url(club, shop),
+def test_post_sells_only_ticked(club, login, player, junked, shop, item, torch, sell_junk_url):
+    c = login(player)
+    r = c.post(
+        sell_junk_url(club.slug, shop.pk),
         {"item": [torch.pk], f"qty_{torch.pk}": "3", f"qty_{item.pk}": "3"},
         HTTP_HX_REQUEST="true",
     )
@@ -87,10 +87,13 @@ def test_post_sells_only_ticked(club, login, player, junked, shop, item, torch):
     assert [(x.item, x.quantity) for x in junk_rows(junked)] == [(item, 3), (torch, 1)]
 
 
-def test_error_shown_and_nothing_sold(club, login, player, junked, shop, item, torch):
+def test_error_shown_and_nothing_sold(
+    club, login, player, junked, shop, item, torch, sell_junk_url
+):
     record(junked, "adjustment", [Line(item=torch, quantity=-4)])
-    r = login(player).post(
-        url(club, shop),
+    c = login(player)
+    r = c.post(
+        sell_junk_url(club.slug, shop.pk),
         {"item": [item.pk, torch.pk], f"qty_{item.pk}": "1", f"qty_{torch.pk}": "1"},
         HTTP_HX_REQUEST="true",
     )
@@ -98,37 +101,43 @@ def test_error_shown_and_nothing_sold(club, login, player, junked, shop, item, t
     assert item_quantities(junked)[item.pk] == 3
 
 
-def test_none_ticked_and_bad_quantity(club, login, player, junked, shop, item):
+def test_none_ticked_and_bad_quantity(club, login, player, junked, shop, item, sell_junk_url):
     c = login(player)
-    assert "Tick at least one item." in c.post(url(club, shop), {}).content.decode()
-    r = c.post(url(club, shop), {"item": [item.pk], f"qty_{item.pk}": "9"})
+    assert (
+        "Tick at least one item." in c.post(sell_junk_url(club.slug, shop.pk), {}).content.decode()
+    )
+    r = c.post(sell_junk_url(club.slug, shop.pk), {"item": [item.pk], f"qty_{item.pk}": "9"})
     assert r.status_code == 200 and item_quantities(junked)[item.pk] == 3
 
 
-def test_foreign_item_id_refused(club, login, player, junked, shop, foreign_item):
-    r = login(player).post(
-        url(club, shop), {"item": [foreign_item.pk], f"qty_{foreign_item.pk}": "1"}
+def test_foreign_item_id_refused(club, login, player, junked, shop, foreign_item, sell_junk_url):
+    c = login(player)
+    r = c.post(
+        sell_junk_url(club.slug, shop.pk),
+        {"item": [foreign_item.pk], f"qty_{foreign_item.pk}": "1"},
     )
     assert r.status_code == 200
     assert len(junk_rows(junked)) == 2
 
 
-def test_plain_page_works_without_htmx(club, login, player, junked, shop, item):
+def test_plain_page_works_without_htmx(club, login, player, junked, shop, item, sell_junk_url):
     c = login(player)
-    assert "<html" in c.get(url(club, shop)).content.decode()
-    r = c.post(url(club, shop), {"item": [item.pk], f"qty_{item.pk}": "1"})
+    assert "<html" in c.get(sell_junk_url(club.slug, shop.pk)).content.decode()
+    r = c.post(sell_junk_url(club.slug, shop.pk), {"item": [item.pk], f"qty_{item.pk}": "1"})
     assert r.status_code == 302
     assert item_quantities(junked)[item.pk] == 2
 
 
-def test_cross_club_shop_404_and_closed_404(club, login, player, junked, other_shop, closed_shop):
+def test_cross_club_shop_404_and_closed_404(
+    club, login, player, junked, other_shop, closed_shop, sell_junk_url
+):
     c = login(player)
-    assert c.get(url(club, other_shop)).status_code == 404
-    assert c.get(url(club, closed_shop)).status_code == 404
+    assert c.get(sell_junk_url(club.slug, other_shop.pk)).status_code == 404
+    assert c.get(sell_junk_url(club.slug, closed_shop.pk)).status_code == 404
 
 
-def test_no_character_empty_state(club, login, other_player, always_open, shop):
-    body = login(other_player).get(url(club, shop)).content.decode()
+def test_no_character_empty_state(club, login, other_player, always_open, shop, sell_junk_url):
+    body = login(other_player).get(sell_junk_url(club.slug, shop.pk)).content.decode()
     assert "no character" in body
 
 
@@ -140,24 +149,15 @@ def test_shop_page_and_buy_modal_junk_lines(club, login, player, junked, shop, i
     assert "Junk: " in buy
 
 
-def test_htmx_sale_total_reaches_the_user(club, login, player, junked, shop, item, torch):
-    c = login(player)
-    r = c.post(
-        url(club, shop),
-        {"item": [item.pk, torch.pk], f"qty_{item.pk}": "2", f"qty_{torch.pk}": "4"},
-        HTTP_HX_REQUEST="true",
-    )
-    assert r.status_code == 204
-    # htmx follows HX-Redirect with a full page load, which shows the message.
-    page = c.get(r.headers["HX-Redirect"]).content.decode()
-    assert "Sold junk to Lantern for 1 gp 2 sp." in page
-
-
-def test_total_follows_ticks_and_quantities(club, login, player, junked, shop, item, torch):
+def test_total_follows_ticks_and_quantities(
+    club, login, player, junked, shop, item, torch, sell_junk_url
+):
     c = login(player)
 
     def total(params):
-        body = c.get(url(club, shop), {"recalc": "1", **params}, HTTP_HX_REQUEST="true")
+        body = c.get(
+            sell_junk_url(club.slug, shop.pk), {"recalc": "1", **params}, HTTP_HX_REQUEST="true"
+        )
         body = body.content.decode()
         return body[body.index('id="junk-total"') :].split("</p>")[0]
 

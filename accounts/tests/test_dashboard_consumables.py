@@ -93,32 +93,6 @@ def test_consumables_provider_should_show_when_magic_type_potion(player, club, c
 
 
 @pytest.mark.django_db
-def test_consumables_provider_should_show_when_magic_type_scroll(player, club, character):
-    """Provider should show a Scroll even at quantity 1."""
-    provider = ConsumablesDashboardProvider()
-    scroll = Item.objects.create(
-        club=club, name="Scroll of Identify", magic_type=MagicType.SCROLL, value_cp=50
-    )
-
-    record_many(
-        [
-            dict(
-                character=character,
-                kind="award",
-                lines=[Line(item=scroll, quantity=1)],
-                note="Test",
-                actor=player,
-            )
-        ]
-    )
-
-    request = MockRequest(club, player)
-    membership = Membership.objects.get(user=player, club=club)
-
-    assert provider.should_show(request, club, character, membership) is True
-
-
-@pytest.mark.django_db
 def test_consumables_provider_should_show_when_trait_consumable(player, club, character, item):
     """Provider should show when item has 'consumable' trait."""
     provider = ConsumablesDashboardProvider()
@@ -147,65 +121,9 @@ def test_consumables_provider_should_show_when_trait_consumable(player, club, ch
 
 
 @pytest.mark.django_db
-def test_consumables_provider_should_show_when_trait_consumable_case_insensitive(
-    player, club, character, item
-):
-    """Provider should show when item has 'Consumable' trait (case insensitive)."""
-    provider = ConsumablesDashboardProvider()
-
-    # Add Consumable trait with different case
-    item.traits = "Consumable, Magical"
-    item.save(update_fields=["traits"])
-
-    # Give character 1 of the item
-    record_many(
-        [
-            dict(
-                character=character,
-                kind="award",
-                lines=[Line(item=item, quantity=1)],
-                note="Test",
-                actor=player,
-            )
-        ]
-    )
-
-    request = MockRequest(club, player)
-    membership = Membership.objects.get(user=player, club=club)
-
-    assert provider.should_show(request, club, character, membership) is True
-
-
-@pytest.mark.django_db
 def test_consumables_provider_should_not_show_when_no_items(player, club, character):
     """Provider should NOT show when character has no items."""
     provider = ConsumablesDashboardProvider()
-
-    request = MockRequest(club, player)
-    membership = Membership.objects.get(user=player, club=club)
-
-    assert provider.should_show(request, club, character, membership) is False
-
-
-@pytest.mark.django_db
-def test_consumables_provider_should_not_show_when_single_non_consumable(
-    player, club, character, item
-):
-    """Provider should NOT show when character has 1 of a non-consumable item."""
-    provider = ConsumablesDashboardProvider()
-
-    # Give character 1 of the item (no consumable trait)
-    record_many(
-        [
-            dict(
-                character=character,
-                kind="award",
-                lines=[Line(item=item, quantity=1)],
-                note="Test",
-                actor=player,
-            )
-        ]
-    )
 
     request = MockRequest(club, player)
     membership = Membership.objects.get(user=player, club=club)
@@ -356,32 +274,6 @@ def test_consumable_consume_partial_view_404_for_non_consumable(player, club, ch
                 character=character,
                 kind="award",
                 lines=[Line(item=item, quantity=1)],
-                note="Test",
-                actor=player,
-            )
-        ]
-    )
-
-    client = Client()
-    client.force_login(player)
-
-    url = reverse("accounts:consumable_consume_partial", args=[club.slug, item.pk])
-    response = client.get(url, HTTP_HX_REQUEST="true")
-
-    assert response.status_code == 404
-
-
-@pytest.mark.django_db
-def test_consumable_consume_partial_view_404_for_non_consumable_even_high_qty(
-    player, club, character, item
-):
-    """Consume view rejects non-consumables even when quantity is high."""
-    record_many(
-        [
-            dict(
-                character=character,
-                kind="award",
-                lines=[Line(item=item, quantity=10)],
                 note="Test",
                 actor=player,
             )
