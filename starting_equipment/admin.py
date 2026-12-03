@@ -85,6 +85,8 @@ class StartingEquipmentTemplateAdmin(admin.ModelAdmin):
     search_fields = ["name", "description"]
     autocomplete_fields = ["club"]
     list_select_related = ["club"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
     inlines = [
         StartingEquipmentClassEntryInline,
         StartingEquipmentBackgroundEntryInline,
@@ -100,6 +102,7 @@ class StartingEquipmentClassEntryAdmin(admin.ModelAdmin):
     search_fields = ["class_option__name"]
     autocomplete_fields = ["template", "class_option"]
     list_select_related = ["template", "class_option"]
+    ordering = ["template", "class_option"]
     inlines = [StartingEquipmentClassLineInline]
 
 
@@ -109,6 +112,7 @@ class StartingEquipmentClassLineAdmin(admin.ModelAdmin):
     list_filter = ["class_entry__template__club", "class_entry__template"]
     autocomplete_fields = ["class_entry", "item"]
     list_select_related = ["class_entry__template", "class_entry__class_option", "item"]
+    ordering = ["class_entry", "item"]
     search_fields = ["item__name"]
 
 
@@ -119,6 +123,7 @@ class StartingEquipmentBackgroundEntryAdmin(admin.ModelAdmin):
     search_fields = ["background_option__name"]
     autocomplete_fields = ["template", "background_option"]
     list_select_related = ["template", "background_option"]
+    ordering = ["template", "background_option"]
     inlines = [StartingEquipmentBackgroundLineInline]
 
 
@@ -132,6 +137,7 @@ class StartingEquipmentBackgroundLineAdmin(admin.ModelAdmin):
         "background_entry__background_option",
         "item",
     ]
+    ordering = ["background_entry", "item"]
     search_fields = ["item__name"]
 
 
@@ -142,6 +148,7 @@ class StartingEquipmentLevelCoinsAdmin(admin.ModelAdmin):
     search_fields = ["level"]
     autocomplete_fields = ["template"]
     list_select_related = ["template"]
+    ordering = ["template", "level"]
 
 
 @admin.register(MagicItemStartingOption)
@@ -150,6 +157,7 @@ class MagicItemStartingOptionAdmin(admin.ModelAdmin):
     list_filter = ["template__club", "template"]
     autocomplete_fields = ["template", "item"]
     list_select_related = ["template", "item"]
+    ordering = ["template", "item"]
     search_fields = ["item__name"]
 
 
@@ -161,6 +169,8 @@ class StartingEquipmentRequestAdmin(admin.ModelAdmin):
     autocomplete_fields = ["club", "character", "item"]
     raw_id_fields = ["message"]
     list_select_related = ["character", "item", "decided_by"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
     readonly_fields = ["created", "decided_by", "decided_at"]
     actions = ["approve_requests", "decline_requests"]
 
