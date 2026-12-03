@@ -1680,16 +1680,16 @@ Where things are spent (decided by the owner, 2026-12-03). This keeps each part 
 
 So a downtime action costs downtime points and nothing else. There is no coin cost and no item cost.
 
-How cost works today, and stays: an action costs a whole number of downtime points, 1 or more. A character's points are a running balance. Game masters award them (D1), attendance can award them (P9), and players can ask for them (D4). When a player spends, the site checks the balance, writes a "spend" entry, picks the reward, and records the reward in the ledger. A dead character cannot spend. Spending is all or nothing.
+How cost works today, and stays: an action costs a whole number of downtime points, 1 or more. A character's points are a running balance. Game masters award them during sessions, at their own discretion (D1). Players can ask for them (D4). A club can also turn on points for attending (P9), but that is optional. When a player spends, the site checks the balance, writes a "spend" entry, picks the reward, and records the reward in the ledger. A dead character cannot spend. Spending is all or nothing.
 - Points are not tied to days. "A point is about a day of downtime" is a rule of thumb only. The site keeps no day counter and no cost unit, and the wording stays flexible. An action can say "3 days of downtime" in its description and cost 3 points.
 - There is no unit field on the cost. The proposal carries a number of points, as A16 does.
 
 Other rules, all optional:
 - **Uses per character.** A cap on how many times one character can take the action, either ever or within a number of days.
 - **Cooldown.** A number of days a character must wait after using this action.
-- **Prerequisites.** The character must hold a named catalogue item. The item is only checked, never taken, so this does not turn into a way to spend items.
 - The site refuses a spend that breaks a rule and says which rule.
 - Proposals carry these rules, and the admin's review page shows them (A23).
+- Prerequisites are not part of this round. See Later.
 - Open question: the period and cooldown count days. See Open questions below.
 
 **A23 Approve with edits, and see what players will see.** As a club admin, I want a preview of the action as players will see it, and the ability to edit before approving, so I can fix small problems without bouncing the proposal back. *(agent_access, downtime)*
@@ -1734,9 +1734,8 @@ Other rules, all optional:
 
 Open questions:
 - **Periods and cooldowns (A22).** They count days, while points are not tied to days. Is a number of days fine, or should the limit be per rotation or per session instead?
-- **Prerequisites (A22).** Holding a catalogue item is proposed. Should a class, a level, or having done another action count too?
 
-Settled: roll outcomes (A19) are dropped, the loot table (A21) is the existing container slots, and downtime actions cost only downtime points (A22).
+Settled: roll outcomes (A19) are dropped, the loot table (A21) is the existing container slots, downtime actions cost only downtime points, and there are no prerequisites for now (A22).
 
 ## Quests
 
@@ -1921,6 +1920,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 
 ## Later
 
+- **Downtime action prerequisites**: a rule that a character must meet something before taking an action (for example hold an item, reach a level, or have done another action). Not in Round 32. If it comes back, keep it a check only, so items are still spent at quests (A22).
 - **lore**: out of scope for now. The world notes in the [dnd-world-keeper](https://github.com/bernvaughn/dnd-world-keeper) repo should eventually live in this app instead of that separate repo, so they are more available. When it comes up, decide whether some lore can be game-master-only.
 - **Donate button**: which service it points to is still to be decided; dig into it later.
 
