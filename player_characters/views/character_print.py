@@ -63,7 +63,9 @@ def print_items(request, club_slug, pk):
     copies = request.GET.get("copies", "type")
     if copies not in COPIES:
         return HttpResponseBadRequest("Unknown copies.")
-    pairs = [(r.item, r.owned) for r in inventory_rows(character)]
+    inv_rows = inventory_rows(character)
+    pairs = [(r.item, r.owned) for r in inv_rows]
+    is_stacked = any(r.item.is_stacked for r in inv_rows)
     over = too_many(pairs, copies)
     sheets = [] if over else chunk(build_cards(pairs, copies))
     return render(
@@ -78,6 +80,8 @@ def print_items(request, club_slug, pk):
             "card_cap": CARD_CAP,
             "coins": coin_summary(character),
             "printed_on": timezone.localdate(),
+            "layout": "",
+            "is_stacked": is_stacked,
         },
     )
 
