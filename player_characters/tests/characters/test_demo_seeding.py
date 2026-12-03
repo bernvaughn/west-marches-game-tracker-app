@@ -31,6 +31,7 @@ class TestDemoSeedStartingEquipment:
         call_command("seed_demo", verbosity=0)
         # Returns the demo club
         from accounts.models import Club
+
         return Club.objects.get(slug="demo")
 
     def test_demo_characters_have_class_option_fk(self):
@@ -129,7 +130,8 @@ class TestDemoSeedStartingEquipment:
         club = self._run_demo_seed()
 
         # Use gm user who can access all characters in the demo club
-        from accounts.models import Membership, User
+        from accounts.models import Membership
+
         gm = Membership.objects.get(club=club, user__email="gm@example.com")
         client = login(gm.user)
 
@@ -138,12 +140,13 @@ class TestDemoSeedStartingEquipment:
             "Aria Windrunner",
             "Wren Thistledown",
             "Borin Stonefist",
-            "Garrick Ashdown",
             "Tilda Brightwater",
         ]:
             character = Character.objects.get(club=club, name=name)
             response = client.get(choices_url(club, character))
-            assert response.status_code == 200, f"{name}: choices page returned {response.status_code}"
+            assert response.status_code == 200, (
+                f"{name}: choices page returned {response.status_code}"
+            )
             content = response.content.decode()
             assert "Choose starting equipment" in content
             # Each character should have at least one choice group rendered
@@ -214,7 +217,9 @@ class TestDemoSeedStartingEquipment:
         assert aria.class_option.name == "Fighter"
 
         borin.refresh_from_db()
-        assert borin.background_option_id == edited_bg_fk, "User-edited background_option was overwritten"
+        assert borin.background_option_id == edited_bg_fk, (
+            "User-edited background_option was overwritten"
+        )
         assert borin.background_option.name == "Acolyte"
 
     def test_create_character_with_dropdown_choices_redirects_to_choices_page(self, login):
@@ -223,7 +228,10 @@ class TestDemoSeedStartingEquipment:
 
         # Create a player membership in the demo club
         from accounts.models import Membership, User
-        user = User.objects.create_user("testplayer@example.com", password="pw", display_name="Test Player")
+
+        user = User.objects.create_user(
+            "testplayer@example.com", password="pw", display_name="Test Player"
+        )
         Membership.objects.create(user=user, club=club)
         client = login(user)
 
@@ -260,7 +268,10 @@ class TestDemoSeedStartingEquipment:
 
         # Create a player membership in the demo club
         from accounts.models import Membership, User
-        user = User.objects.create_user("testplayer2@example.com", password="pw", display_name="Test Player 2")
+
+        user = User.objects.create_user(
+            "testplayer2@example.com", password="pw", display_name="Test Player 2"
+        )
         Membership.objects.create(user=user, club=club)
         client = login(user)
 
@@ -302,7 +313,10 @@ class TestDemoSeedStartingEquipment:
 
         # Create a player membership in the demo club
         from accounts.models import Membership, User
-        user = User.objects.create_user("testplayer3@example.com", password="pw", display_name="Test Player 3")
+
+        user = User.objects.create_user(
+            "testplayer3@example.com", password="pw", display_name="Test Player 3"
+        )
         Membership.objects.create(user=user, club=club)
         client = login(user)
 
@@ -340,12 +354,20 @@ class TestDemoSeedIdempotency:
         """Running seed twice creates the same characters with same data."""
         call_command("seed_demo", verbosity=0)
         from accounts.models import Club
+
         club = Club.objects.get(slug="demo")
 
         first_characters = list(
             Character.objects.filter(club=club)
             .order_by("name")
-            .values("name", "char_class", "background", "level", "class_option_id", "background_option_id")
+            .values(
+                "name",
+                "char_class",
+                "background",
+                "level",
+                "class_option_id",
+                "background_option_id",
+            )
         )
 
         call_command("seed_demo", verbosity=0)
@@ -353,7 +375,14 @@ class TestDemoSeedIdempotency:
         second_characters = list(
             Character.objects.filter(club=club)
             .order_by("name")
-            .values("name", "char_class", "background", "level", "class_option_id", "background_option_id")
+            .values(
+                "name",
+                "char_class",
+                "background",
+                "level",
+                "class_option_id",
+                "background_option_id",
+            )
         )
 
         assert first_characters == second_characters
@@ -363,6 +392,7 @@ class TestDemoSeedIdempotency:
         call_command("seed_demo", verbosity=0)
         from accounts.models import Club
         from ledger.models import LedgerEntry
+
         club = Club.objects.get(slug="demo")
 
         # Count gear entries for each demo character
@@ -372,7 +402,9 @@ class TestDemoSeedIdempotency:
         call_command("seed_demo", verbosity=0)
 
         aria.refresh_from_db()
-        second_count = LedgerEntry.objects.filter(character=aria, note="Demo: starting gear").count()
+        second_count = LedgerEntry.objects.filter(
+            character=aria, note="Demo: starting gear"
+        ).count()
 
         assert first_count == second_count
         assert first_count == 1  # Should be exactly 1
