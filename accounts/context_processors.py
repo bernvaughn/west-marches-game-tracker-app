@@ -1,6 +1,17 @@
 from django.conf import settings
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .models import Club, SiteSettings
+
+
+def _get_valid_donate_url():
+    """Return donate_url if it's a same-site HTTPS URL, else empty string."""
+    donate_url = SiteSettings.load().donate_url
+    if donate_url and url_has_allowed_host_and_scheme(
+        donate_url, allowed_hosts=settings.ALLOWED_HOSTS, require_https=True
+    ):
+        return donate_url
+    return ""
 
 
 def clubs(request):
@@ -14,7 +25,7 @@ def clubs(request):
     return {
         "user_clubs": user_clubs,
         "club": getattr(request, "club", None),
-        "donate_url": SiteSettings.load().donate_url,
+        "donate_url": _get_valid_donate_url(),
     }
 
 
