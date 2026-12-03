@@ -29,9 +29,18 @@ def not_gm_or_admin(r):
 
 
 def has_donate_url(r):
+    from django.conf import settings
+    from django.utils.http import url_has_allowed_host_and_scheme
+
     from .models import SiteSettings
 
-    return bool(SiteSettings.load().donate_url)
+    donate_url = SiteSettings.load().donate_url
+    return bool(
+        donate_url
+        and url_has_allowed_host_and_scheme(
+            donate_url, allowed_hosts=settings.ALLOWED_HOSTS, require_https=True
+        )
+    )
 
 
 class AccountsConfig(AppConfig):

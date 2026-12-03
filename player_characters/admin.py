@@ -24,6 +24,8 @@ class CharacterAdmin(admin.ModelAdmin):
         "background_option",
     ]
     readonly_fields = ["last_printed_at", "created"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
 
     def _ability_fieldsets():
         """Physical and Mental fieldsets built from the one ABILITY_GROUPS source."""
@@ -74,6 +76,8 @@ class CharacterStatusChangeAdmin(admin.ModelAdmin):
     list_filter = ["kind", "at"]
     search_fields = ["character__name", "by__user__display_name"]
     readonly_fields = ["character", "kind", "by", "at", "note", "date"]
+    date_hierarchy = "at"
+    ordering = ["-at"]
 
     def has_add_permission(self, request):
         return False

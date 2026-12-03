@@ -15,8 +15,9 @@ class ShopAdmin(admin.ModelAdmin):
     list_display = ["name", "club", "building", "silhouette", "street_position"]
     list_filter = ["club", "building"]
     search_fields = ["name", "keeper_name"]
-    ordering = ["name"]
+    ordering = ["-club__created"]
     autocomplete_fields = ["club"]
+    date_hierarchy = "club__created"
     list_select_related = ["club"]
     inlines = [ShopStockInline]
     fieldsets = (

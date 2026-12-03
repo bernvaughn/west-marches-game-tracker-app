@@ -5,7 +5,13 @@ from django.urls import reverse
 
 from accounts.models import Membership, User
 from items.models import Item
-from player_characters.models import Character, ItemNote, JunkMark, SelectedCharacter
+from player_characters.models import (
+    Character,
+    CharacterStatusChange,
+    ItemNote,
+    JunkMark,
+    SelectedCharacter,
+)
 
 
 @pytest.mark.django_db
@@ -269,6 +275,48 @@ def test_itemnote_admin_search(site_admin, login, club, character, item):
     assert response.status_code == 200
     assert b"Unique note text" in response.content
     assert b"Other note" not in response.content
+
+
+@pytest.mark.django_db
+def test_character_admin_changelist_and_change(site_admin, club, player, login):
+    """Character changelist loads and change form works."""
+    client = login(site_admin)
+
+    # Changelist
+    url = reverse("admin:player_characters_character_changelist")
+    response = client.get(url)
+    assert response.status_code == 200
+
+    # Create instance and test change form
+    membership = player.memberships.get(club=club)
+    character = Character.objects.create(club=club, owner=membership, name="Test Character")
+    url = reverse("admin:player_characters_character_change", args=[character.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_characterstatuschange_admin_changelist_and_change(
+    site_admin, club, player, character, login
+):
+    """CharacterStatusChange changelist loads and change form works."""
+    client = login(site_admin)
+
+    # Changelist
+    url = reverse("admin:player_characters_characterstatuschange_changelist")
+    response = client.get(url)
+    assert response.status_code == 200
+
+    # Create instance and test change form
+    membership = player.memberships.get(club=club)
+    change = CharacterStatusChange.objects.create(
+        character=character,
+        kind=CharacterStatusChange.Kind.DIED,
+        by=membership,
+    )
+    url = reverse("admin:player_characters_characterstatuschange_change", args=[change.pk])
+    response = client.get(url)
+    assert response.status_code == 200
 
 
 @pytest.mark.django_db

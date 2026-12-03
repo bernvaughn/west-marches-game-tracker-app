@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.db.models import Count
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from player_characters.models import Character
 
@@ -84,11 +85,13 @@ def home(request):
 
 @login_required
 def donate(request):
-    """Redirect to the configured donate URL."""
+    """Redirect to the configured donate URL if it's same-site."""
     from ..models import SiteSettings
 
     donate_url = SiteSettings.load().donate_url
-    if donate_url:
+    if donate_url and url_has_allowed_host_and_scheme(
+        donate_url, allowed_hosts=settings.ALLOWED_HOSTS, require_https=True
+    ):
         return redirect(donate_url)
     return redirect("home")
 

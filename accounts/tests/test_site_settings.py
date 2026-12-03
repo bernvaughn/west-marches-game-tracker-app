@@ -4,7 +4,8 @@ from django.urls import reverse
 
 from accounts.models import SiteSettings
 
-URL = "https://example.com/donate"
+# Use localhost which is in ALLOWED_HOSTS and valid for Django's URLField
+URL = "https://localhost/donate"
 
 
 def body(client, path):

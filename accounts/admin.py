@@ -49,6 +49,8 @@ class MembershipAdmin(admin.ModelAdmin):
     list_filter = ["club", "is_club_admin", "is_game_master"]
     search_fields = ["user__email", "user__display_name", "club__name"]
     autocomplete_fields = ["user", "club"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
 
 
 @admin.register(WhitelistEntry)
