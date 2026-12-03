@@ -1,6 +1,6 @@
 import pytest
-from django.urls import reverse
 from django.test import Client
+from django.urls import reverse
 
 from accounts.models import Membership, User
 from quests.tests.conftest import (  # noqa: F401

@@ -6,15 +6,13 @@ from django.http import QueryDict
 from items.models import Item
 from ledger.services import Line, record
 from player_characters.junk import set_junk
-from player_characters.models import Character
 from quests.models import Quest, QuestRequirement
-from shops.models import Rotation, Shop
+from shops.selling import SellLineError
 from shops.services.junk_selling import (
     build_junk_rows,
-    parse_sell_form,
     execute_sell_junk,
+    parse_sell_form,
 )
-from shops.selling import SellLineError
 
 
 @pytest.mark.django_db

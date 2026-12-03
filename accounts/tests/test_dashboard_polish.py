@@ -11,7 +11,6 @@ from accounts.models import Membership
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimeEntry
 from map.models import HexMap, Location, Tile, TileVisit
-from player_characters.models import Character
 from player_items.models import PlayerNotice
 
 
