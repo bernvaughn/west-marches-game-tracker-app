@@ -1631,14 +1631,16 @@ Rules for every story in this round:
 
 ## Round 32: a better MCP for downtime actions and items (2026-12-03)
 
-Goal: an agent should be able to propose a whole downtime action, with its rewards and any new items, in one call. A club admin should review and approve it in one step. Today the agent can propose an action (A16) and an item (A5) only as separate pieces, and the action has no rewards. A19-A26 are the owner's stories. A27-A30 are proposed additions for the owner to keep, change, or cut.
+Goal: an agent should be able to propose a whole downtime action, with its rewards and any new items, in one call. A club admin should review and approve it in one step. Today the agent can propose an action (A16) and an item (A5) only as separate pieces, and the action has no rewards. The first seven stories (A19-A25) were drafted by an agent that could not see how the app works inside. They have been checked against the code, and A19, A21 and A22 are corrected below. A19-A26 are the owner's stories. A27-A30 are proposed additions for the owner to keep, change, or cut.
 
-**A19 Rewards built into the action.** As a game master drafting a downtime action, I want to attach a reward table to the proposal (items, coins, quantities, chances, and outcomes by roll result), so the approved action already knows what it pays out. *(agent_access, downtime, items)*
+**A19 Rewards built into the action.** As a game master drafting a downtime action, I want to attach a reward table to the proposal (items, coins, quantities, and chances), so the approved action already knows what it pays out. *(agent_access, downtime, items)*
+- Decided (owner, 2026-12-03): chances use weights, as in D2 and D3. There are no roll ranges and no die. The first draft said "outcomes by roll result". That is dropped.
+- Each entry has a label, a weight (a whole number, 1 or more), and a reward: coins, one or more items with a quantity each, or nothing. This is the table the action form already has (D2, D8).
+- An entry's chance is its weight divided by the table's total weight. The admin's review shows each entry's chance as a percentage, as the action form does.
+- An action needs at least one entry before a player can spend on it. A proposal with no entries is allowed, and the review page warns that the action has no rewards yet.
 - Rewards can point to catalogue items or to items proposed in the same bundle that are not approved yet (A20).
 - Approving the action activates the rewards too.
-- Each entry has a label, a reward (coins, items with quantities, or nothing), and either a weight (as in D2) or a roll range. The proposal's chance shown to the admin is worked out the same way as in D2.
-- Open question: today the wheel picks by weight (D2, D3). "Outcomes by roll result" is new. See Open questions below.
-- This changes A16.
+- This changes A16 and A17: update can replace the whole table, and the diff shows entries before and after.
 
 **A20 One bundle for items and the action.** As a proposer, I want to submit new items and the action that uses them as one bundle, so an admin approves or rejects it in one step. *(agent_access, downtime, items)*
 - Items in the bundle can be referenced by a temporary ID inside the proposal.
@@ -1648,16 +1650,46 @@ Goal: an agent should be able to propose a whole downtime action, with its rewar
 - This changes A5 and A18.
 
 **A21 Full item configuration.** As a proposer, I want `propose_item` to accept everything a catalogue item stores, so an approved item needs no manual editing. *(agent_access, items)*
-- Fields: weight, stackable and unit name (with value units), container flag, loot table, and the GM-only notes.
-- Rarity and magic type are accepted too, since the catalogue stores them.
-- The same rules as the item form apply: a stacked item needs a unit name, and an item cannot be both stacked and a container.
-- Open question: the catalogue has no loot table yet. See Open questions below.
+
+What an item stores, and so what the proposal accepts:
+- **Text:** name (required, unique among active items, case-insensitive), a short symbol (up to 8 characters), description, traits, details, and GM-only details. Only game masters and club admins see the GM-only details.
+- **Kind of item:** rarity and magic type, using the same keys the catalogue stores. Magic types are armor, potion, ring, rod, scroll, staff, wand, weapon, and wondrous item. Both are optional.
+- **Price:** a value in copper (`value_cp`, 0 or more).
+- **Weight:** the weight of one unit. The agent gives pounds, with up to two decimals. The site stores hundredths of a pound. Blank means unknown, which is not the same as zero.
+- **Stackable:** a stackable item is sold in bundles and used one unit at a time (rope by the foot, arrows by the arrow). It needs a unit name. The unit name is never made plural. `value_units` is how many units the price covers, 1 or more, and is 1 for an item that is not stackable.
+- **Container:** a container opens into other items. It carries a loot table (below).
+- A stackable item cannot be a container. The site refuses the combination and says why.
+
+The loot table is a container's list of slots. The catalogue already has this, so the proposal uses the same shape:
+- Each slot has a chance to hit, from 1 to 100 percent (100 by default), and an "unknown" flag that hides what is in the slot from players until it is opened.
+- Each slot has one or more options. An option is an item, a minimum and maximum quantity (the minimum is 1 or more, the maximum is at least the minimum), and a weight (1 or more).
+- When a slot hits, one option is picked by weight and a quantity is rolled between its minimum and maximum. A slot that misses gives nothing.
+- An option can point to a catalogue item or to an item in the same bundle (A20).
+- Containers can hold containers, up to 3 levels deep. A container cannot hold itself, directly or through another container. The site refuses a table that breaks this and names the slot.
+- Approval creates the item, its slots, and its options together. An item update (A25) replaces the whole table, and the review page shows the slots before and after.
+- Opening a container in play works as it does now. This story changes only how items are proposed.
+- This is not the same table as a downtime reward (A19). A reward table picks one entry when a player spends points. A loot table rolls every slot when a player opens a container.
 - This changes A5.
 
-**A22 Eligibility and cost rules on the action.** As a game master, I want to set what an action costs and who can take it, so the site enforces the rules instead of me. *(agent_access, downtime, player_characters)*
-- Cost has a stated unit, such as downtime points (as today), downtime days, or coins.
-- Optional limits: uses per character per period, a cooldown, prerequisites, and items consumed.
-- The site refuses an attempt that breaks a rule and says which rule.
+**A22 Eligibility and cost rules on the action.** As a game master, I want to set what an action costs and who can take it, so the site enforces the rules instead of me. *(agent_access, downtime, player_characters, ledger)*
+
+How cost works today: an action costs a whole number of downtime points, 1 or more. A character's points are a running balance. Game masters award them (D1), attendance can award them (P9), and players can ask for them (D4). When a player spends, the site checks the balance, writes a "spend" entry, picks the reward, and records the reward in the ledger. A dead character cannot spend.
+
+Cost units:
+- **Downtime points** is the default and works as above. Every existing action keeps this unit and its cost.
+- **Coins** is new. The cost is an amount in copper, shown as gold, silver and copper (U8). It is taken from the coins the character can spend. Coins held aside for an open trade (U16) cannot be spent. If the character has too little, the spend is refused with a message that says how much more is needed.
+- **Downtime days** is not a separate unit. The site has no day counter. Points are how it counts downtime, and one point is one day of downtime (D1, P9). An agent that is told "3 days" proposes a cost of 3 points and can say "3 days of downtime" in the description. Decision for the owner: confirm this, or ask for a real day counter.
+- An action has one cost unit. It cannot cost both points and coins. Decision for the owner: confirm this.
+- Spending is all or nothing. The cost, any consumed items, and the reward happen in one transaction, so a refusal takes nothing.
+- The cost and the reward appear in the character's history. A coin cost is a ledger entry like a purchase. A point cost is a "spend" entry as today.
+- Changing a unit on an existing action (A17) does not change past results.
+
+Other rules, all optional:
+- **Uses per character per period.** For example, once per 7 days. A period is a rolling number of days, counted back from today.
+- **Cooldown.** A number of days a character must wait after using this action.
+- **Prerequisites.** The character must hold a named catalogue item. The item is not used up.
+- **Items consumed.** Each is an item with a quantity, taken from the character at spend time and recorded in the ledger as consumed. The spend is refused if the character lacks them, or if they are held for an open trade (U16). Consumed items are not a reward.
+- The site refuses a spend that breaks a rule and says which rule.
 - Proposals carry these rules, and the admin's review page shows them (A23).
 
 **A23 Approve with edits, and see what players will see.** As a club admin, I want a preview of the action as players will see it, and the ability to edit before approving, so I can fix small problems without bouncing the proposal back. *(agent_access, downtime)*
@@ -1701,11 +1733,11 @@ Goal: an agent should be able to propose a whole downtime action, with its rewar
 - Every propose tool accepts an idempotency key and enforces the same pending cap. `propose_item` does not do either today.
 
 Open questions:
-- **Roll outcomes (A19).** Keep weights only, or add roll ranges such as "1-5: nothing, 6-15: 5 gp"? Roll ranges would need a die size on the action, and the wheel (D3) would show the roll.
-- **Loot table (A21).** A loot table is a list of items an item can pay out when opened. It does not exist in the catalogue yet. Is it a new field on an item, or the same table as a downtime reward (A19)?
-- **Cost units (A22).** Characters hold downtime points today (D1). "Downtime days" and "coins" are new ways to pay. Should the site track days, or is "days" only a label for points?
-- **Periods (A22).** Is a "period" a calendar month, a rotation, or a number of days?
-- **Prerequisites (A22).** What can a prerequisite be: owning an item, a class or level, or having done another action?
+- **Cost units (A22).** Is "downtime days" only wording for points, as proposed? Should an action ever cost points and coins together?
+- **Periods (A22).** A period is a rolling number of days as proposed. Should it also be able to mean a calendar month or a rotation?
+- **Prerequisites (A22).** Holding a catalogue item is proposed. Should a class, a level, or having done another action count too?
+
+Settled: roll outcomes (A19) are dropped, and the loot table (A21) is the existing container slots.
 
 ## Quests
 
