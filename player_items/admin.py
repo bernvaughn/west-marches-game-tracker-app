@@ -24,6 +24,7 @@ class PlayerItemAdmin(admin.ModelAdmin):
     list_filter = ["review", "club"]
     search_fields = ["name", "character__name", "club__name"]
     list_select_related = ["character", "club", "resolved_by_change"]
+    date_hierarchy = "created"
     ordering = ["-created"]
     raw_id_fields = ["character", "club", "resolved_by_change"]
     readonly_fields = ["name_key", "created", "updated"]

@@ -1,8 +1,7 @@
 """Admin editing theme for the play_sessions app.
 
 Covers PlaySession, PlayerRSVP, AttendanceHint, SessionAttendance,
-SessionAward and SessionSettings admins. AttendanceChangeAdmin is
-read-only and left unchanged.
+SessionAward, SessionSettings and AttendanceChange admins.
 
 For each model: GET the changelist, add form and change form as a
 superuser. Assert the configured FK widgets render in the change form
@@ -12,6 +11,8 @@ form TOTAL_FORMS=0). Assert run_checks() raises no admin errors.
 
 SessionAttendance.confirmed_by stays editable by design; only confirmed_at
 is read-only as an auto-set stamp.
+AttendanceChangeAdmin is read-only; only GET changelist and change form
+are tested (no add, change POST, or delete).
 """
 
 from datetime import timedelta
@@ -24,6 +25,7 @@ from django.utils import timezone
 
 from accounts.models import Membership
 from play_sessions.models import (
+    AttendanceChange,
     AttendanceHint,
     PlayerRSVP,
     PlaySession,
@@ -42,6 +44,7 @@ _ADMIN_MODELS = [
     (SessionAttendance, "sessionattendance", 200),
     (SessionAward, "sessionaward", 200),
     (SessionSettings, "sessionsettings", 200),
+    # AttendanceChange is read-only; tested separately in test_attendancechange_admin_readonly
 ]
 
 
@@ -255,3 +258,49 @@ def test_admin_checks_have_no_errors():
     """django.core.checks.run_checks() reports no admin errors."""
     errors = [error for error in run_checks() if error.id.startswith("admin.")]
     assert not errors, [str(error) for error in errors]
+
+
+@pytest.mark.django_db
+def test_attendancechange_admin_readonly(site_admin, login, club, game_master, character, player):
+    """AttendanceChange changelist and change form load (read-only)."""
+    # Create a session and attendance, then a change record
+    session = PlaySession.objects.create(
+        club=club,
+        title="Test Session",
+        starts_at=timezone.now() + timedelta(days=1),
+    )
+    SessionAttendance.objects.create(session=session, character=character, played=True)
+    Membership.objects.get(user=game_master, club=club)
+    change = AttendanceChange.objects.create(
+        session=session,
+        character=character,
+        old_played=False,
+        new_played=True,
+        changed_by=game_master,
+    )
+    client = login(site_admin)
+
+    # Changelist
+    url = reverse("admin:play_sessions_attendancechange_changelist")
+    response = client.get(url)
+    assert response.status_code == 200
+
+    # Change form (read-only, but GET should work)
+    url = reverse("admin:play_sessions_attendancechange_change", args=[change.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+
+    # Add form should be forbidden
+    assert client.get(reverse("admin:play_sessions_attendancechange_add")).status_code == 403
+
+    # POST change should be forbidden
+    assert client.post(url, {"new_played": "on"}).status_code == 403
+
+    # Delete should be forbidden
+    assert (
+        client.post(
+            reverse("admin:play_sessions_attendancechange_delete", args=[change.pk]),
+            {"post": "yes"},
+        ).status_code
+        == 403
+    )

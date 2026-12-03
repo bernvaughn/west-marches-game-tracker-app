@@ -46,6 +46,7 @@ class JobRunAdmin(ReadOnlyAdmin):
     list_display = ["name", "last_run_at", "ok", "note", "timer_running"]
     list_filter = ["ok", "name"]
     search_fields = ["name"]
+    date_hierarchy = "last_run_at"
     ordering = ["name"]
 
     @admin.display(description="Timer")
