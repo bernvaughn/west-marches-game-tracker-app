@@ -238,6 +238,11 @@ RATELIMIT_MCP_WINDOW = int(os.environ.get("RATELIMIT_MCP_WINDOW", "60"))  # seco
 # (fail-closed: no database query is issued).
 RATELIMIT_HEALTHZ_ATTEMPTS = int(os.environ.get("RATELIMIT_HEALTHZ_ATTEMPTS", "30"))
 RATELIMIT_HEALTHZ_WINDOW = int(os.environ.get("RATELIMIT_HEALTHZ_WINDOW", "60"))  # seconds
+# Shop buy/sell rate limits: sensitive money actions keyed per authenticated user.
+RATELIMIT_SHOP_BUY_ATTEMPTS = int(os.environ.get("RATELIMIT_SHOP_BUY_ATTEMPTS", "20"))
+RATELIMIT_SHOP_BUY_WINDOW = int(os.environ.get("RATELIMIT_SHOP_BUY_WINDOW", "60"))  # seconds
+RATELIMIT_SHOP_SELL_ATTEMPTS = int(os.environ.get("RATELIMIT_SHOP_SELL_ATTEMPTS", "20"))
+RATELIMIT_SHOP_SELL_WINDOW = int(os.environ.get("RATELIMIT_SHOP_SELL_WINDOW", "60"))  # seconds
 # Trust X-Forwarded-For for rate-limit client IPs.
 # X-Forwarded-For is sent by the client and can be spoofed, so keying rate
 # limits on it lets a sender evade per-IP limits. Only enable this behind a
