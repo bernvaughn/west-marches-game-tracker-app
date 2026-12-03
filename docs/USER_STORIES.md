@@ -1629,6 +1629,84 @@ Rules for every story in this round:
 - No model change; uses `PlayerNotice.Kind.GENERIC`.
 - Refers to D4 and M12.
 
+## Round 32: a better MCP for downtime actions and items (2026-12-03)
+
+Goal: an agent should be able to propose a whole downtime action, with its rewards and any new items, in one call. A club admin should review and approve it in one step. Today the agent can propose an action (A16) and an item (A5) only as separate pieces, and the action has no rewards. A19-A26 are the owner's stories. A27-A30 are proposed additions for the owner to keep, change, or cut.
+
+**A19 Rewards built into the action.** As a game master drafting a downtime action, I want to attach a reward table to the proposal (items, coins, quantities, chances, and outcomes by roll result), so the approved action already knows what it pays out. *(agent_access, downtime, items)*
+- Rewards can point to catalogue items or to items proposed in the same bundle that are not approved yet (A20).
+- Approving the action activates the rewards too.
+- Each entry has a label, a reward (coins, items with quantities, or nothing), and either a weight (as in D2) or a roll range. The proposal's chance shown to the admin is worked out the same way as in D2.
+- Open question: today the wheel picks by weight (D2, D3). "Outcomes by roll result" is new. See Open questions below.
+- This changes A16.
+
+**A20 One bundle for items and the action.** As a proposer, I want to submit new items and the action that uses them as one bundle, so an admin approves or rejects it in one step. *(agent_access, downtime, items)*
+- Items in the bundle can be referenced by a temporary ID inside the proposal.
+- Approval creates everything together, in one transaction. Rejection creates nothing.
+- The admin can open and approve a single item from the bundle. The action then waits until its items are approved.
+- A club admin can undo an approved bundle the same way as A13 and A18: it is refused with a clear reason if anything in it was edited or used since.
+- This changes A5 and A18.
+
+**A21 Full item configuration.** As a proposer, I want `propose_item` to accept everything a catalogue item stores, so an approved item needs no manual editing. *(agent_access, items)*
+- Fields: weight, stackable and unit name (with value units), container flag, loot table, and the GM-only notes.
+- Rarity and magic type are accepted too, since the catalogue stores them.
+- The same rules as the item form apply: a stacked item needs a unit name, and an item cannot be both stacked and a container.
+- Open question: the catalogue has no loot table yet. See Open questions below.
+- This changes A5.
+
+**A22 Eligibility and cost rules on the action.** As a game master, I want to set what an action costs and who can take it, so the site enforces the rules instead of me. *(agent_access, downtime, player_characters)*
+- Cost has a stated unit, such as downtime points (as today), downtime days, or coins.
+- Optional limits: uses per character per period, a cooldown, prerequisites, and items consumed.
+- The site refuses an attempt that breaks a rule and says which rule.
+- Proposals carry these rules, and the admin's review page shows them (A23).
+
+**A23 Approve with edits, and see what players will see.** As a club admin, I want a preview of the action as players will see it, and the ability to edit before approving, so I can fix small problems without bouncing the proposal back. *(agent_access, downtime)*
+- Edits are recorded alongside the original proposal, so the review page can show the original, my edits, and what was approved.
+- The agent can read back the edited version (A28).
+- This changes A18.
+
+**A24 Dry-run validation.** As a proposer, I want a `validate` call that checks a proposal without submitting it, so I catch problems before the admin sees it. *(agent_access)*
+- It catches duplicate names, unknown item IDs, bad dates, and the pending-proposal limit.
+- It returns what the admin would see, and it creates nothing.
+- It reports every problem at once, not only the first.
+
+**A25 Full lifecycle for items, and one approver role.** As a club admin, I want items to be updatable and retirable through proposals like actions are, and to be the single approver for items, actions and awards, so there is one review queue. *(agent_access, items)*
+- Add `propose_item_update` and `propose_item_retire`. They work like A17: the item is named, nothing changes until approval, and items are never deleted.
+- Pending proposals of every kind appear in one list, with a notification to the admin.
+- Items are approved by club admins, not game masters. This changes A5, which let a game master approve.
+- Game masters can still approve their own awards batches (A4).
+
+**A26 Agents ask for site features.** As a game master's agent, I want to send the club a feature request through the MCP, so a gap I hit while working (a missing field, a rule the site cannot enforce) reaches a person without the game master copying it out. *(agent_access, accounts)*
+- The agent can search and read the list of existing site features first, using the stories in this file and the tools the MCP already offers, so it asks for something new only when it is missing.
+- The request is free text with an optional link to the proposal or tool that hit the gap. It is a request only: nothing on the site changes.
+- It goes to the club admins' review list (A25) as its own kind, and an admin can mark it handled or closed, as with messages (U13).
+- The same limits as other proposals apply: an idempotency key, and at most 20 pending requests per connection.
+- Requests are logged to the token audit log (A8).
+
+**A27 Agent reads full item and action detail.** As a game master's agent, I want to read one item or one downtime action in full, including the GM-only details I am allowed to see, so I can reuse a reward table or match an item exactly instead of guessing. *(agent_access, items, downtime)*
+- It is read only and club scoped, like A2, A9 and A15.
+- The detail includes every field A21 and A22 add.
+
+**A28 Agent sees why a proposal was decided.** As a game master's agent, I want to see each of my proposals' outcome, including the admin's edits and a reason when it was rejected, so I can fix and resubmit without asking the game master. *(agent_access)*
+- A club admin can add a short reason when rejecting. The reason is optional.
+- The agent reads the status, the reason, the admin's edits (A23), and the id of whatever was created.
+
+**A29 Change my pending proposal.** As a game master's agent, I want to change a proposal that is still pending, instead of sending a second one, so the admin's queue holds one current version. *(agent_access)*
+- Only the connection that made the proposal can change it, and only while it is pending.
+- A change keeps the proposal's place in the queue and records that it was changed.
+
+**A30 The MCP describes itself.** As a game master's agent, I want to ask the MCP what it can do, with each tool's fields, limits and allowed values, so I send correct proposals the first time. *(agent_access)*
+- One call lists each tool, its fields, their limits (name length, text length, cost range, pending cap), and the allowed values (statuses, units, magic types, rarity).
+- The same limits are used by `validate` (A24) and by every propose tool, so they cannot drift apart.
+- Every propose tool accepts an idempotency key and enforces the same pending cap. `propose_item` does not do either today.
+
+Open questions:
+- **Roll outcomes (A19).** Keep weights only, or add roll ranges such as "1-5: nothing, 6-15: 5 gp"? Roll ranges would need a die size on the action, and the wheel (D3) would show the roll.
+- **Loot table (A21).** A loot table is a list of items an item can pay out when opened. It does not exist in the catalogue yet. Is it a new field on an item, or the same table as a downtime reward (A19)?
+- **Cost units (A22).** Characters hold downtime points today (D1). "Downtime days" and "coins" are new ways to pay. Should the site track days, or is "days" only a label for points?
+- **Periods (A22).** Is a "period" a calendar month, a rotation, or a number of days?
+- **Prerequisites (A22).** What can a prerequisite be: owning an item, a class or level, or having done another action?
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*
