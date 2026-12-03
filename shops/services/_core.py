@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from items.magic_types import MagicType
 from items.services import StackedPricingService
 from ledger.coins import format_coins
 from shops.models import Shop, ShopStock
@@ -76,6 +77,28 @@ def open_shops(club, today):
 def is_open(shop, today):
     """True when the shop is in a rotation open on `today`. Agrees with `open_shops`."""
     return open_shops(shop.club, today).filter(pk=shop.pk).exists()
+
+
+def get_healing_potion_stock(club, date=None):
+    """Return ShopStock queryset for healing potions in open shops with qty > 0."""
+    date = date or timezone.localdate()
+    open_shop_qs = open_shops(club, date)
+    if not open_shop_qs.exists():
+        return ShopStock.objects.none()
+    return (
+        ShopStock.objects.filter(
+            shop__in=open_shop_qs,
+            item__magic_type=MagicType.POTION,
+            quantity__gt=0,
+        )
+        .select_related("shop", "item")
+        .order_by("shop__street_position", "shop__name", "item__name")
+    )
+
+
+def has_healing_potions(club, date=None):
+    """Quick boolean check for any healing potion availability."""
+    return get_healing_potion_stock(club, date).exists()
 
 
 def set_street_order(club, ordered_shop_ids):
