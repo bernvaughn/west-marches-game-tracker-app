@@ -9,16 +9,13 @@ from accounts.dashboard_providers import get_healing_potion_stock
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-from items.services import StackedPricingService
 from ledger.coins import format_coins
-from player_characters.junk import get_junk_summary
 from player_characters.selection import selected_character
-from quests.services import needed_by_open_quests
 from shops.buying import buy as buy_service
 from shops.forms.buy import BuyForm
 from shops.models import ShopStock
-from shops.selling import sale_total, sell_many
 from shops.services import is_open, open_shops, sell_price
+from shops.services.junk_selling import build_junk_rows, execute_sell_junk, parse_sell_form
 
 
 @club_member_required
@@ -43,10 +40,10 @@ def quick_action_sell_junk(request, club_slug):
 
     error, posted = None, None
     if request.method == "POST":
-        lines, error, posted = _parse_sell(request.POST, character, shop)
+        lines, error, posted = parse_sell_form(request.POST, character, shop)
         if error is None:
             try:
-                entries = sell_many(character, shop, lines, actor=request.user)
+                entries = execute_sell_junk(character, shop, lines, actor=request.user)
             except Exception as exc:
                 error = str(exc)
             else:
@@ -57,9 +54,9 @@ def quick_action_sell_junk(request, club_slug):
                 dashboard_url = reverse("accounts:player_dashboard", args=[club_slug])
                 return htmx_or_redirect(request, dashboard_url, trigger="junkChanged")
     elif request.GET.get("recalc"):
-        _, _, posted = _parse_sell(request.GET, character, shop)
+        _, _, posted = parse_sell_form(request.GET, character, shop)
 
-    rows = _rows_sell(character, shop, posted)
+    rows = build_junk_rows(character, shop, posted)
     return render_modal_or_page(
         request,
         "accounts/modals/_sell_junk.html",
@@ -74,65 +71,6 @@ def quick_action_sell_junk(request, club_slug):
             ),
         },
     )
-
-
-def _rows_sell(character, shop, posted=None):
-    """Junk rows with price, line total, quest warning and tick state."""
-    summary = get_junk_summary(character)
-    rows = summary["rows"]
-    needs = needed_by_open_quests(character) if rows else {}
-    out = []
-    for r in rows:
-        quests = needs.get(r.item.pk, [])
-        quantity = r.quantity
-        if posted is not None:
-            quantity = posted["quantities"].get(r.item.pk, quantity)
-        line_total = sale_total(shop, r.item, quantity)
-        ticked = not quests
-        if posted is not None:
-            ticked = str(r.item.pk) in posted["ticked"]
-        out.append(
-            {
-                "item": r.item,
-                "junk": r.quantity,
-                "line_total": line_total,
-                "pays_zero": line_total == 0,
-                "quests": quests,
-                "ticked": ticked,
-                "quantity": quantity,
-            }
-        )
-    return out
-
-
-def _parse_sell(data, character, shop):
-    """Return (lines, error, posted) from form data. A bad id or quantity refuses the sale."""
-    summary = get_junk_summary(character)
-    junk = {r.item.pk: r for r in summary["rows"]}
-    ticked = data.getlist("item")
-    quantities = {}
-    for pk in junk:
-        raw = data.get(f"qty_{pk}", "")
-        if raw.strip().lstrip("-").isdigit():
-            quantities[pk] = int(raw)
-    posted = {"ticked": set(ticked), "quantities": quantities}
-    lines, error = [], None
-    for raw_id in ticked:
-        if not raw_id.isdigit() or int(raw_id) not in junk:
-            return [], "One of the ticked items is not in your junk.", posted
-        pk = int(raw_id)
-        row = junk[pk]
-        quantity = quantities.get(pk)
-        if quantity is None or not 1 <= quantity <= row.quantity:
-            return [], f"{row.item}: choose a quantity from 1 to {row.quantity}.", posted
-        if row.item.is_stacked and sale_total(shop, row.item, quantity) == 0:
-            unit_text = StackedPricingService.unit_label(row.item, quantity)
-            message = f"{unit_text} is worth less than 1 cp here. Set it aside instead."
-            return ([], message, posted)
-        lines.append((row.item, quantity))
-    if not lines:
-        error = "Tick at least one item."
-    return lines, error, posted
 
 
 @club_member_required
