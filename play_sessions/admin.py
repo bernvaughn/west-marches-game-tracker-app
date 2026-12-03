@@ -43,6 +43,8 @@ class PlaySessionAdmin(admin.ModelAdmin):
     list_select_related = ["club"]
     readonly_fields = ["created", "updated"]
     inlines = [PlayerRSVPInline, SessionAttendanceInline, SessionAwardInline]
+    date_hierarchy = "starts_at"
+    ordering = ["-starts_at"]
     fieldsets = (
         ("Main", {"fields": ("club", "title", "cancelled")}),
         ("Schedule", {"fields": ("starts_at", "ends_at", "location", "created", "updated")}),
@@ -58,6 +60,8 @@ class PlayerRSVPAdmin(admin.ModelAdmin):
     autocomplete_fields = ["session", "member", "answered_by"]
     list_select_related = ["session", "member__user", "answered_by"]
     readonly_fields = ["answered_at"]
+    date_hierarchy = "answered_at"
+    ordering = ["-answered_at"]
 
 
 @admin.register(AttendanceHint)
@@ -68,6 +72,8 @@ class AttendanceHintAdmin(admin.ModelAdmin):
     autocomplete_fields = ["session", "character"]
     list_select_related = ["session", "character"]
     readonly_fields = ["created"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
 
 
 @admin.register(SessionAttendance)
@@ -78,6 +84,8 @@ class SessionAttendanceAdmin(admin.ModelAdmin):
     autocomplete_fields = ["session", "character", "confirmed_by"]
     list_select_related = ["session", "character", "confirmed_by"]
     readonly_fields = ["confirmed_at"]
+    date_hierarchy = "confirmed_at"
+    ordering = ["-confirmed_at"]
 
 
 @admin.register(AttendanceChange)
@@ -101,6 +109,11 @@ class AttendanceChangeAdmin(admin.ModelAdmin):
         "changed_by",
         "changed_at",
     ]
+    date_hierarchy = "changed_at"
+    ordering = ["-changed_at"]
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
     def has_change_permission(self, request, obj=None):
         return False
@@ -116,6 +129,7 @@ class SessionAwardAdmin(admin.ModelAdmin):
     search_fields = ["session__title", "character__name"]
     autocomplete_fields = ["session", "character"]
     list_select_related = ["session", "character"]
+    ordering = ["-session__starts_at"]
 
 
 @admin.register(SessionSettings)
@@ -124,3 +138,4 @@ class SessionSettingsAdmin(admin.ModelAdmin):
     search_fields = ["club__name"]
     autocomplete_fields = ["club"]
     list_select_related = ["club"]
+    ordering = ["club__name"]

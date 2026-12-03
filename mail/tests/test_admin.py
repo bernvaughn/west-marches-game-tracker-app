@@ -273,6 +273,22 @@ def test_emailpreference_admin_is_read_only(site_admin, login, player, club):
 
 
 @pytest.mark.django_db
+def test_emailpreference_admin_change_readonly(site_admin, login, player, club):
+    """EmailPreference admin change view is read-only (GET 200, no save buttons)."""
+    membership = player.memberships.get(club=club)
+    pref = EmailPreference.objects.create(membership=membership, kind="reminder", enabled=False)
+    client = login(site_admin)
+    url = reverse("admin:mail_emailpreference_change", args=[pref.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    # Should not have save buttons
+    assert 'name="_save"' not in content
+    assert 'name="_continue"' not in content
+    assert 'name="_addanother"' not in content
+
+
+@pytest.mark.django_db
 def test_noticesent_admin_is_read_only(site_admin, login, player):
     """NoticeSent lists but cannot be changed or deleted (deleting would cause a resend)."""
     notice = NoticeSent.objects.create(kind="reminder", key="session-1", user=player)
