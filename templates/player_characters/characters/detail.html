@@ -18,6 +18,16 @@
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:print_items' club.slug character.pk %}" data-wm-tooltip title="Print cards for all items, nine to a page, to bring to the table.">Print item cards</a>
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:slips_print' club.slug %}?characters={{ character.pk }}&from=sheet&character={{ character.pk }}" data-wm-tooltip title="Print an adventurer's pass: name, pronouns, player, species, class, level, AC, passive Perception, Max HP and ability scores.">Print slip</a>
   <button type="button" class="btn btn-sm btn-outline-secondary" data-print-sheet data-print-sheet-url="{% url 'characters:detail' club.slug character.pk %}" data-csrf-token="{{ csrf_token }}" data-wm-tooltip title="Print this character sheet in black and white.">{% include "components/icon.html" with name="printer" %} Print sheet</button>
+  {% if is_owner %}
+  <a class="btn btn-sm btn-outline-secondary"
+     hx-get="{% url 'accounts:print_session_pack_modal' club.slug character.pk %}"
+     hx-target="#app-modal .modal-content"
+     data-app-modal
+     data-wm-tooltip
+     title="Print a session pack: character sheet, item cards, ready quests, and map options.">
+    {% include "components/icon.html" with name="printer" %} Print session pack
+  </a>
+  {% endif %}
   {% include "player_characters/characters/_death_actions.html" with character=character %}
   {% include "player_characters/characters/_archive_actions.html" with character=character %}
 </div>

@@ -213,3 +213,82 @@ def test_modal_options_reach_frame(transactional_db, live_server, club, player, 
             assert errors == []
         finally:
             browser.close()
+
+
+@pytest.mark.browser
+def test_sheet_modal_submit_prints_from_hidden_frame(
+    transactional_db, live_server, club, player, funded
+):
+    """Browser test: Print session pack from character sheet modal.
+
+    Opens the character detail page, clicks the Print session pack button,
+    submits the modal, and verifies the print frame flow works.
+    """
+    from playwright.sync_api import sync_playwright
+
+    session_id = _session_id(player)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 1000, "height": 400})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        context.add_init_script(STUB_FRAME_PRINT)
+        page = context.new_page()
+        errors = []
+
+        def on_console(message):
+            if message.type == "error" and not _init_script_noise(message):
+                errors.append(message.text)
+
+        page.on("console", on_console)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        sheet_url = live_server.url + reverse("characters:detail", args=[club.slug, funded.pk])
+        page.goto(sheet_url, wait_until="networkidle")
+
+        try:
+            # Click the Print session pack button on the sheet
+            pack_link = page.locator("[data-app-modal]", has_text="Print session pack").first
+            assert pack_link.count() == 1, "Print session pack button not found on sheet"
+            pack_link.click()
+
+            # Wait for modal to open
+            modal_form = page.locator(MODAL_FORM).first
+            modal_form.wait_for(state="visible")
+
+            # Verify four switches are present
+            for opt_id in ["opt-sheet", "opt-items", "opt-quests", "opt-map"]:
+                assert page.locator(f"#{opt_id}").count() == 1, f"Switch {opt_id} not found"
+
+            # Submit the modal form
+            pack_path = _pack_path(club, funded)
+
+            def is_pack_post(response):
+                return response.request.method == "POST" and response.url.endswith(pack_path)
+
+            with page.expect_response(is_pack_post) as resp_info:
+                page.click(f"{MODAL_FORM} button[type=submit]")
+            assert resp_info.value.status == 200
+
+            # Wait for print to fire and modal to close
+            _wait_for(page, "window.__printCalls >= 1")
+            _wait_for(page, f"!{MODAL_OPEN} && !document.querySelector('#app-modal.show')")
+            page.wait_for_timeout(300)
+
+            assert page.evaluate("window.__printCalls") == 1
+            # The frame got the pack, and the page did not
+            assert "wm-sheet" in page.evaluate("window.__frameHtml[0]")
+            assert "<script" not in page.evaluate("window.__frameHtml[0]")
+            # Character sheet is still on the page (we're on the detail page)
+            assert page.locator(".wm-sheet").count() == 1
+            # afterprint removed the frame
+            assert page.locator("iframe[data-print-frame-target]").count() == 0
+            # The page still scrolls
+            assert page.evaluate("getComputedStyle(document.body).overflow") != "hidden"
+            assert page.evaluate("document.documentElement.scrollHeight > window.innerHeight")
+            page.evaluate("window.scrollTo(0, 200)")
+            assert page.evaluate("window.scrollY") > 0
+            assert errors == []
+        finally:
+            browser.close()
+    funded.refresh_from_db()
+    assert funded.last_printed_at is not None

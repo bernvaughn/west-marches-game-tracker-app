@@ -470,11 +470,11 @@ class Walker:
         return characters
 
 
-def login(page, base_url: str) -> None:
+def login(page, base_url: str, password: str) -> None:
     """Log in as player (alice)."""
     page.goto(f"{base_url}/accounts/login/", wait_until="networkidle")
     page.fill("input[name=username]", "alice@example.com")
-    page.fill("input[name=password]", DEMO_PASSWORD)
+    page.fill("input[name=password]", password)
     page.locator("form button[type=submit]").first.click()
     try:
         lib.poll(page, "window.location.pathname !== '/accounts/login/'", timeout=15)
@@ -525,6 +525,31 @@ def check_sheet(w: Walker) -> None:
         w.page.wait_for_load_state("networkidle")
         time.sleep(0.5)
         w._check_print_call("sheet: Print sheet", "print_sheet.js")
+
+    # Check the Print session pack button (data-app-modal)
+    pack_btn = w.page.locator("[data-app-modal]", has_text="Print session pack").first
+    w.ck(
+        "sheet: Print session pack button exists",
+        "button present",
+        "present" if pack_btn.count() else "missing",
+        pack_btn.count() == 1,
+    )
+    if pack_btn.count():
+        # Check no inline handler
+        w.ck(
+            "sheet: Print session pack has no inline onclick",
+            "no onclick",
+            "has onclick" if has_inline_handler(pack_btn) else "none",
+            not has_inline_handler(pack_btn),
+        )
+        # Check it has the correct hx-get URL
+        modal_url = f"/c/demo/accounts/characters/{w.character_id}/print-session-pack-modal/"
+        w.ck(
+            "sheet: Print session pack has correct hx-get",
+            modal_url,
+            pack_btn.get_attribute("hx-get") or "missing",
+            pack_btn.get_attribute("hx-get") == modal_url,
+        )
 
     # Print item cards link
     w.click_nav(
@@ -1428,8 +1453,8 @@ def check_pack_for_character(w: Walker, character_id: str, name: str) -> None:
     )
 
 
-def run_flow(w: Walker) -> None:
-    login(w.page, w.base_url)
+def run_flow(w: Walker, password: str) -> None:
+    login(w.page, w.base_url, password)
     w.goto("/c/demo/", "club home")
     w.ck(
         "login as alice",
@@ -1460,10 +1485,11 @@ def run_width(browser, browser_name: str, width: int, height: int) -> tuple[int,
     """Fresh DB and server for one width. Returns (controls tried, problems)."""
     with tempfile.TemporaryDirectory(prefix=f"flow6-{width}-") as td:
         env = lib.fresh_demo_db(Path(td) / "demo.sqlite3")
+        demo_password = env.get("DEMO_PASSWORD", DEMO_PASSWORD)
         with lib.run_server(env) as server:
             w = Walker(browser, server.base_url, width, height, browser_name)
             try:
-                run_flow(w)
+                run_flow(w, demo_password)
             except Exception as exc:
                 w.ck("flow", "completes", f"{type(exc).__name__}: {exc}"[:300], False)
             finally:
