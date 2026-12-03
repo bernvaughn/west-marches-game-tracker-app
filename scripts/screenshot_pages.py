@@ -6,6 +6,7 @@ Each `Page` names a demo role, a URL and an optional browser action.
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import SimpleNamespace
@@ -67,12 +68,13 @@ def _role_users(club):
     from accounts.demo import _user
     from accounts.models import Membership
 
+    password = secrets.token_urlsafe(16)
     for email, name, gm, admin in (
         ("gm-only@example.com", "Gale the Game Master", True, False),
         ("clubadmin@example.com", "Cleo the Club Admin", False, True),
     ):
         Membership.objects.get_or_create(
-            user=_user(email, name),
+            user=_user(email, name, password),
             club=club,
             defaults={"is_game_master": gm, "is_club_admin": admin},
         )

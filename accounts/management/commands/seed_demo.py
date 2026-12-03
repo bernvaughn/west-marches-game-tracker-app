@@ -22,7 +22,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         with transaction.atomic():
-            club = accounts_demo.seed()
+            club, password = accounts_demo.seed()
             items_demo.seed(club)
 
             # Seed starting equipment BEFORE characters so packs exist when demo gear is given.
@@ -66,4 +66,4 @@ class Command(BaseCommand):
         out("Demo logins:")
         for email, role in accounts_demo.DEMO_LOGINS:
             out(f"  {email}  ({role})")
-        out(f"Password for all: {accounts_demo.DEMO_PASSWORD}")
+        out(f"Password for all: {password}")

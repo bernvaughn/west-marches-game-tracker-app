@@ -7,7 +7,7 @@ def turnin_context(quest, character):
     """Build ``turnin_rows`` and ``rewards`` for the turn-in card partial.
 
     Both ``quests.views.play.detail`` and
-    ``accounts.views.dashboard_quests.dashboard_quest_turnin`` render
+    ``accounts.views.dashboard_quests.DashboardQuestTurninView`` render
     ``quests/play/_turn_in_card.html``. This helper keeps the two context
     payloads identical so the dashboard modal shows the same Rewards list
     and unit names as the quest page.
