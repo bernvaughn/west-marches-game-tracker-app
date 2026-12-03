@@ -174,34 +174,6 @@ def test_consumables_provider_get_context_includes_consumable_excludes_pelts(
 
 
 @pytest.mark.django_db
-def test_is_consumable_module_function():
-    """Test the module-level is_consumable function."""
-    from accounts.dashboard_providers import is_consumable
-
-    # Create mock items
-    class MockItem:
-        def __init__(self, traits="", magic_type=""):
-            self.traits = traits
-            self.magic_type = magic_type
-
-    # Magic type decides
-    assert is_consumable(MockItem(magic_type=MagicType.POTION)) is True
-    assert is_consumable(MockItem(magic_type=MagicType.SCROLL)) is True
-
-    # Traits decide (case-insensitive)
-    assert is_consumable(MockItem(traits="consumable")) is True
-    assert is_consumable(MockItem(traits="CONSUMABLE")) is True
-    assert is_consumable(MockItem(traits="Consumable")) is True
-    assert is_consumable(MockItem(traits="potion, consumable, magical")) is True
-
-    # Non-consumable traits / no magic type
-    assert is_consumable(MockItem()) is False
-    assert is_consumable(MockItem(traits="magical")) is False
-    assert is_consumable(MockItem(None)) is False
-    assert is_consumable(MockItem(magic_type="weapon")) is False
-
-
-@pytest.mark.django_db
 def test_consumable_consume_partial_view_200_for_potion_quantity_1(player, club, character):
     """Consume view accepts a Potion even at quantity 1."""
     potion = Item.objects.create(

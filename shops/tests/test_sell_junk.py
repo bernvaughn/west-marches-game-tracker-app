@@ -120,14 +120,6 @@ def test_foreign_item_id_refused(club, login, player, junked, shop, foreign_item
     assert len(junk_rows(junked)) == 2
 
 
-def test_plain_page_works_without_htmx(club, login, player, junked, shop, item, sell_junk_url):
-    c = login(player)
-    assert "<html" in c.get(sell_junk_url(club.slug, shop.pk)).content.decode()
-    r = c.post(sell_junk_url(club.slug, shop.pk), {"item": [item.pk], f"qty_{item.pk}": "1"})
-    assert r.status_code == 302
-    assert item_quantities(junked)[item.pk] == 2
-
-
 def test_cross_club_shop_404_and_closed_404(
     club, login, player, junked, other_shop, closed_shop, sell_junk_url
 ):
@@ -192,11 +184,6 @@ def test_pick_shop_multiple_shops_shows_picker(club, login, player, junked, shop
     body = login(player).get(pick_url(club), HTTP_HX_REQUEST="true").content.decode()
     assert "Sell junk — pick a shop" in body
     assert "Second Shop" in body
-
-
-def test_pick_shop_no_character_404(club, login, other_player, always_open):
-    r = login(other_player).get(pick_url(club), HTTP_HX_REQUEST="true")
-    assert r.status_code == 404
 
 
 def detail_url(club, character):

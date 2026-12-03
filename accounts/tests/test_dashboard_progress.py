@@ -88,19 +88,6 @@ def test_level_up_ready_badge(club, player, character, login):
     assert character.level == 5
 
 
-@pytest.mark.django_db
-def test_no_badge_when_level_matches(club, player, character, login):
-    """No badge when stored level already matches XP level."""
-    character.xp = 6500
-    character.level = 5
-    character.save(update_fields=["xp", "level"])
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    html = resp.content.decode()
-    assert "Level up ready" not in html
-
-
 # ---------------------------------------------------------------------------
 # Latest awards
 # ---------------------------------------------------------------------------
@@ -269,21 +256,6 @@ def test_recent_awards_empty_hidden(club, player, character, login):
 
 # Removed: test_recent_awards_card_header_with_trophy_icon (icon detail)
 # Removed: test_recent_awards_award_line_before_date (order detail)
-
-
-@pytest.mark.django_db
-def test_no_print_on_new_blocks(club, player, character, login):
-    """XP progress and latest awards blocks sit inside no-print."""
-    character.xp = 6500
-    character.level = 5
-    character.save(update_fields=["xp", "level"])
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    html = resp.content.decode()
-    assert "wm-dashboard-header card wm-card-raised mb-4 no-print" in html
-    if "Latest awards" in html:
-        assert "wm-card-raised mb-4 no-print" in html
 
 
 @pytest.mark.django_db

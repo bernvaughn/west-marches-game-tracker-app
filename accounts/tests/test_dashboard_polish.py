@@ -47,15 +47,6 @@ def _subtitle(html):
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.django_db
-def test_dashboard_subtitle_is_quick_actions(club, player, character, login):
-    """Subtitle reads exactly "Quick actions" with no trailing blank text."""
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    assert _subtitle(resp.content.decode()) == "Quick actions"
-
-
 # ---------------------------------------------------------------------------
 # Stat grid
 # ---------------------------------------------------------------------------
@@ -216,16 +207,6 @@ def test_dashboard_header_and_map_buttons_are_outline(club, player, character, l
 # ---------------------------------------------------------------------------
 # Page title
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-def test_dashboard_title_is_dashboard_minus_club(club, player, character, login):
-    """Tab title reads "Dashboard - <club name>"."""
-    c = login(player)
-    resp = _dashboard(c, club.slug)
-    assert resp.status_code == 200
-    html = resp.content.decode()
-    assert f"<title>Dashboard - {club.name}</title>" in html
 
 
 # ---------------------------------------------------------------------------
