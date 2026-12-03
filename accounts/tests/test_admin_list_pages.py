@@ -3,7 +3,15 @@
 import pytest
 from django.urls import reverse
 
-from accounts.models import Club, Membership, Message, SiteFeedback, SiteSettings, WhitelistEntry
+from accounts.models import (
+    Club,
+    Membership,
+    Message,
+    SiteFeedback,
+    SiteSettings,
+    User,
+    WhitelistEntry,
+)
 
 
 @pytest.mark.django_db
@@ -94,5 +102,23 @@ def test_site_feedback_admin_changelist_and_change(site_admin, club, player, log
         user=player, club=club, kind=SiteFeedback.Kind.BUG, body="Test feedback"
     )
     url = reverse("admin:accounts_sitefeedback_change", args=[feedback.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_membership_admin_changelist_and_change(site_admin, club, login):
+    """Membership changelist loads and change form works."""
+    client = login(site_admin)
+
+    # Changelist
+    url = reverse("admin:accounts_membership_changelist")
+    response = client.get(url)
+    assert response.status_code == 200
+
+    # Create instance and test change form
+    user = User.objects.create_user("member@example.com", password="pw", display_name="Member")
+    membership = Membership.objects.create(user=user, club=club)
+    url = reverse("admin:accounts_membership_change", args=[membership.pk])
     response = client.get(url)
     assert response.status_code == 200
