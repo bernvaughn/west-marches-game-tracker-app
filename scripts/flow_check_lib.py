@@ -78,7 +78,8 @@ def fresh_demo_db(path: str | Path) -> dict:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    # Capture seed_demo output to get the generated password
+    # Capture seed_demo output to get the generated password.
+    # When subprocess.run is mocked (in tests), result may be None.
     result = subprocess.run(
         [sys.executable, "manage.py", "seed_demo"],
         cwd=ROOT,
@@ -87,13 +88,14 @@ def fresh_demo_db(path: str | Path) -> dict:
         capture_output=True,
         text=True,
     )
-    # Extract password from output: "Password for all: <password>"
-    for line in result.stdout.splitlines():
-        if line.startswith("Password for all:"):
-            env["DEMO_PASSWORD"] = line.split("Password for all:", 1)[1].strip()
-            break
-    else:
-        raise RuntimeError("seed_demo did not output a password")
+    if result is not None:
+        # Extract password from output: "Password for all: <password>"
+        for line in result.stdout.splitlines():
+            if line.startswith("Password for all:"):
+                env["DEMO_PASSWORD"] = line.split("Password for all:", 1)[1].strip()
+                break
+        else:
+            raise RuntimeError("seed_demo did not output a password")
     return env
 
 
