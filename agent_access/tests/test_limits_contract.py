@@ -3,7 +3,7 @@
 import pytest
 from django.core.management import call_command
 from django.db import IntegrityError
-from django.test import TestCase, override_settings
+from django.test import override_settings
 
 from agent_access.mcp.limits import (
     CHANGE_STATUSES,
@@ -23,9 +23,7 @@ from agent_access.services.pending import (
     PendingCapExceeded,
     check_pending_cap,
     find_by_idempotency_key,
-    pending_count,
 )
-from items.models import Item
 
 pytestmark = [pytest.mark.django_db]
 
@@ -168,9 +166,7 @@ def test_magic_types_and_rarities_match_item_form():
     from items.rarity import GROUPS
 
     assert MAGIC_TYPES == tuple(MagicType.values)
-    expected_rarities = tuple(
-        value for _label, choices in GROUPS for value, _label in choices
-    )
+    expected_rarities = tuple(value for _label, choices in GROUPS for value, _label in choices)
     assert RARITIES == expected_rarities
 
 
@@ -209,9 +205,7 @@ def test_pending_cap_ignores_other_kinds(gm_connection, club):
             status=ProposedChange.Status.PENDING,
         )
     # Other kind is not affected
-    check_pending_cap(
-        connection, "shop_create", "shop", MAX_PENDING_PER_CONNECTION
-    )
+    check_pending_cap(connection, "shop_create", "shop", MAX_PENDING_PER_CONNECTION)
 
 
 def test_pending_cap_ignores_other_connections(gm_connection, other_club_gm_connection, club):

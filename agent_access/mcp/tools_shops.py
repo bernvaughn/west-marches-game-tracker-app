@@ -212,9 +212,7 @@ def propose_shop(
 
         # 3. Limit: at most MAX_PENDING_PER_CONNECTION pending shop_create proposals
         try:
-            check_pending_cap(
-                connection, "shop_create", "shop", MAX_PENDING_PER_CONNECTION
-            )
+            check_pending_cap(connection, "shop_create", "shop", MAX_PENDING_PER_CONNECTION)
         except PendingCapExceeded as exc:
             raise ToolError(exc.message) from exc
 

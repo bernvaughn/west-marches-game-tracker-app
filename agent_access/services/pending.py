@@ -17,15 +17,12 @@ class PendingCapExceeded(Exception):
 
 def pending_count(connection, kind: str) -> int:
     """Count pending ProposedChange rows for a connection and kind (top-level only)."""
-    return (
-        ProposedChange.objects.filter(
-            connection=connection,
-            kind=kind,
-            status=ProposedChange.Status.PENDING,
-            parent__isnull=True,
-        )
-        .count()
-    )
+    return ProposedChange.objects.filter(
+        connection=connection,
+        kind=kind,
+        status=ProposedChange.Status.PENDING,
+        parent__isnull=True,
+    ).count()
 
 
 def check_pending_cap(connection, kind: str, label: str, cap: int = 20) -> None:
@@ -41,7 +38,4 @@ def find_by_idempotency_key(connection, key: str):
     """
     if not key:
         return None
-    return (
-        ProposedChange.objects.filter(connection=connection, idempotency_key=key)
-        .first()
-    )
+    return ProposedChange.objects.filter(connection=connection, idempotency_key=key).first()
