@@ -29,7 +29,7 @@ urlpatterns = [
     ),
     path(
         "dashboard/partial/downtime_spend/<int:action_pk>/",
-        dashboard_downtime.downtime_spend_partial,
+        dashboard_downtime.DowntimeSpendView.as_view(),
         name="dashboard_downtime_spend",
     ),
     path(
@@ -39,7 +39,7 @@ urlpatterns = [
     ),
     path(
         "dashboard/partial/quest_turnin/<int:quest_pk>/",
-        dashboard_quests.dashboard_quest_turnin,
+        dashboard_quests.DashboardQuestTurninView.as_view(),
         name="dashboard_quest_turnin",
     ),
     path(
@@ -54,7 +54,7 @@ urlpatterns = [
     ),
     path(
         "dashboard/partial/consumable_consume/<int:item_pk>/",
-        dashboard_consumables.consumable_consume_partial,
+        dashboard_consumables.ConsumableConsumeView.as_view(),
         name="consumable_consume_partial",
     ),
     path("whitelist/", people.whitelist, name="whitelist"),
