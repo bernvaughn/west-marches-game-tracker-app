@@ -4,7 +4,7 @@ import pytest
 from django.core.management import call_command
 from django.urls import reverse
 
-from accounts.demo import DEMO_LOGINS, DEMO_PASSWORD
+from accounts.demo import DEMO_LOGINS
 from accounts.models import Club, Membership, Message, SiteFeedback, User, WhitelistEntry
 from downtime.models import DowntimePointRequest
 from items.models import ClubWeightSettings, ContainerSlot, ContainerSlotOption, Item
@@ -97,7 +97,8 @@ def test_seed_twice_is_idempotent(capsys):
     call_command("seed_demo")
     assert counts() == first
     out = capsys.readouterr().out
-    assert DEMO_PASSWORD in out
+    assert "Password for all:" in out
+    assert "demo-password" not in out
     for email, _ in DEMO_LOGINS:
         assert email in out
 
@@ -114,10 +115,18 @@ def test_balances_and_shops():
     assert ShopStock.objects.filter(quantity__isnull=False).exists()
 
 
+def _printed_password(capsys):
+    out = capsys.readouterr().out
+    for line in out.splitlines():
+        if line.startswith("Password for all:"):
+            return line.split(":", 1)[1].strip()
+    raise AssertionError("seed output did not print a one-time password")
+
+
 @pytest.mark.parametrize("email", [e for e, _ in DEMO_LOGINS])
-def test_demo_logins(client, email):
+def test_demo_logins(client, email, capsys):
     call_command("seed_demo")
-    assert client.login(username=email, password=DEMO_PASSWORD)
+    assert client.login(username=email, password=_printed_password(capsys))
     # Follow redirect to dashboard for players
     response = client.get("/c/demo/", follow=True)
     assert response.status_code == 200
