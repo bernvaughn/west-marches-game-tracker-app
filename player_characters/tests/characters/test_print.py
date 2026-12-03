@@ -164,3 +164,41 @@ def test_card_pages_drop_main_padding_in_print(login, club, player, funded, item
         assert 'class="wm-main wm-card-print"' in r.content.decode()
     css = (Path(settings.BASE_DIR) / "static/css/print.css").read_text()
     assert ".wm-card-print { padding: 0" in css
+
+
+@pytest.mark.story("U40")
+def test_print_items_stacked_hides_one_card_per_item_button(login, club, player, funded, item):
+    """When any item is stacked, the "One card per item" button should not appear."""
+    from items.models import Item
+
+    # Create a stacked item (e.g., gold coins) - needs unit_name when is_stacked=True
+    stacked_item = Item.objects.create(
+        club=club, name="Gold Coins", value_cp=1, is_stacked=True, value_units=1, unit_name="coin"
+    )
+    record(funded, "award", [Line(item=stacked_item, quantity=50)])
+    # Also award the regular item from the fixture
+    record(funded, "award", [Line(item=item, quantity=1)])
+
+    body = login(player).get(url(club, funded)).content.decode()
+    # The "One card per item" button should NOT be shown because there's a stacked item
+    # Check for the exact button text (not a substring of "One card per item type")
+    assert ">One card per item<" not in body
+    # The "One card per item type" button should still be shown
+    assert "One card per item type" in body
+
+
+@pytest.mark.story("U40")
+def test_print_items_non_stacked_shows_one_card_per_item_button(login, club, player, funded, item):
+    """When all items are non-stacked, the "One card per item" button should appear."""
+    from items.models import Item
+
+    # Create another non-stacked item
+    non_stacked_item = Item.objects.create(club=club, name="Rope", value_cp=500, is_stacked=False)
+    record(funded, "award", [Line(item=non_stacked_item, quantity=1)])
+    # The fixture item is also non-stacked by default
+    record(funded, "award", [Line(item=item, quantity=1)])
+
+    body = login(player).get(url(club, funded)).content.decode()
+    # The "One card per item" button SHOULD be shown because all items are non-stacked
+    assert "One card per item" in body
+    assert "One card per item type" in body
