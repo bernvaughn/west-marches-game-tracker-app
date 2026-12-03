@@ -206,7 +206,7 @@ def test_demo_one_open_request(club, db):
     from accounts import demo as accounts_demo
     from player_characters import demo as characters_demo
 
-    demo_club = accounts_demo.seed()
+    demo_club, _ = accounts_demo.seed()
     characters_demo.seed(demo_club)
     from map import demo as map_demo
 
