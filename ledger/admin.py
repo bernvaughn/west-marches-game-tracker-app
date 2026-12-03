@@ -33,9 +33,12 @@ class LedgerLineInline(admin.TabularInline):
 class LedgerEntryAdmin(ReadOnlyAdmin):
     list_display = ["id", "club", "character", "kind", "date"]
     list_filter = ["club", "kind"]
+    date_hierarchy = "date"
+    ordering = ["-date"]
     inlines = [LedgerLineInline]
 
 
 @admin.register(LedgerLine)
 class LedgerLineAdmin(ReadOnlyAdmin):
     list_display = ["id", "entry", "item", "quantity", "coins"]
+    ordering = ["entry", "item"]
