@@ -65,7 +65,7 @@ progress meter and a small celebration when every row is done.{% endcomment %}
     </ul>
     {% if provider_context.celebrate %}
     <div class="wm-ready-banner" role="status">
-      Ready for {{ provider_context.session_title }}
+      Ready for {% if provider_context.session_title %}{{ provider_context.session_title }}{% else %}the next session{% endif %}
       <span class="wm-ready-spark" aria-hidden="true"></span>
       <span class="wm-ready-spark" aria-hidden="true"></span>
       <span class="wm-ready-spark" aria-hidden="true"></span>

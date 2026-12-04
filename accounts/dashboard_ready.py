@@ -29,12 +29,7 @@ _CACHE_ATTR = "_wm_ready_context_cache"
 
 
 def _next_session(club, now, membership):
-    """The next non-cancelled upcoming session for the club, or None.
-
-    ``upcoming_sessions`` marks the first non-cancelled row ``is_next`` and
-    skips cancelled sessions from the "next" selection, so the first row that
-    is not cancelled is the next session the player can act on.
-    """
+    """The next non-cancelled upcoming session for the club, or None."""
     data = upcoming_sessions(club, now, membership, limit=3)
     for session in data["sessions"]:
         if not session["cancelled"]:
@@ -115,30 +110,44 @@ def build_ready(request, club, character, membership, now):
     ready_quests = QuestsDashboardProvider().get_context(request, club, character, membership)[
         "ready_quests"
     ]
-    if ready_quests:
-        n = len(ready_quests)
+    has_pending_quests = bool(ready_quests)
+    quests_done = (
+        since_date is not None
+        and not has_pending_quests
+        and _quests_done_since(character, since_date)
+    )
+    if has_pending_quests or quests_done:
+        n = len(ready_quests) if has_pending_quests else 0
         rows.append(
             {
                 "key": "quests",
-                "label": f"Turn in {n} quest{'s' if n != 1 else ''}",
+                "label": f"Turn in {n} quest{'s' if n != 1 else ''}"
+                if has_pending_quests
+                else "Turned in quests",
                 "detail": None,
                 "url": "#dashboard-card-quests",
-                "done": _quests_done_since(character, since_date),
+                "done": quests_done,
             }
         )
 
     # --- Downtime points to spend ----------------------------------------
     downtime_ctx = DowntimeDashboardProvider().get_context(request, club, character, membership)
     affordable = [a for a in downtime_ctx["actions"] if a["affordable"]]
-    if affordable:
-        n = len(affordable)
+    has_affordable = bool(affordable)
+    downtime_done = (
+        since_date is not None
+        and not has_affordable
+        and _downtime_done_since(character, since_date)
+    )
+    if has_affordable or downtime_done:
+        n = len(affordable) if has_affordable else 0
         rows.append(
             {
                 "key": "downtime",
-                "label": "Spend points on a downtime action",
-                "detail": f"{n} you can afford",
+                "label": "Spend points on a downtime action" if has_affordable else "Spent points",
+                "detail": f"{n} you can afford" if has_affordable else None,
                 "url": "#dashboard-card-downtime",
-                "done": _downtime_done_since(character, since_date),
+                "done": downtime_done,
             }
         )
 
@@ -157,14 +166,18 @@ def build_ready(request, club, character, membership, now):
 
     # --- Sell junk -------------------------------------------------------
     junk_count = build_header_stats(character)["junk_count"]
-    if junk_count > 0:
+    has_junk = junk_count > 0
+    junk_done = since_date is not None and not has_junk and _junk_done_since(character, since_date)
+    if has_junk or junk_done:
         rows.append(
             {
                 "key": "junk",
-                "label": f"Sell {junk_count} junk item{'s' if junk_count != 1 else ''}",
+                "label": f"Sell {junk_count} junk item{'s' if junk_count != 1 else ''}"
+                if has_junk
+                else "Sold junk",
                 "detail": None,
                 "url": "#dashboard-card-quick_actions",
-                "done": _junk_done_since(character, since_date),
+                "done": junk_done,
             }
         )
 
@@ -189,6 +202,7 @@ def build_ready(request, club, character, membership, now):
     total = len(rows)
     percent = int(round(done_count / total * 100)) if total else 0
     all_done = total > 0 and done_count == total
+    # Celebrate when all rows are done, or when session exists and no rows apply
     celebrate = all_done or (total == 0 and session is not None)
 
     return {
