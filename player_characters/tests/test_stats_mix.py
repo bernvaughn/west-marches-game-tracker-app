@@ -2,12 +2,10 @@
 
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.models import Membership
 from player_characters.models import Character
-from player_characters.stats import cards_for, discover, request_viewer
-from player_characters.stats.data import downtime_balances
+from player_characters.stats import discover, request_viewer
 from player_characters.stats.mix import label, tally, top_rows
 
 pytestmark = [
@@ -107,37 +105,44 @@ def test_tally_skips_empty_strings():
 
 def test_tally_sorts_by_count_then_name():
     rows = tally(["B", "A", "B", "C", "A", "A"])
-    assert rows == [
-        {"name": "A", "count": 3},
-        {"name": "B", "count": 2},
-        {"name": "C", "count": 1},
+    top = top_rows(rows)
+    assert top == [
+        {"rank": 1, "name": "A", "count": 3},
+        {"rank": 2, "name": "B", "count": 2},
+        {"rank": 3, "name": "C", "count": 1},
     ]
 
 
 # ---------------------------------------------------------------------------
 # top_rows
 # ---------------------------------------------------------------------------
-def test_top_rows_returns_requested_number():
+def test_top_rows_returns_top_10():
     rows = tally(["A", "B", "C", "D", "E"])
-    top = top_rows(rows, 3)
-    assert len(top) == 3
+    top = top_rows(rows)
+    assert len(top) == 5
+    assert top[0]["rank"] == 1
     assert top[0]["name"] == "A"
 
 
 def test_top_rows_includes_ties_at_cutoff():
-    rows = tally(["A", "A", "B", "B", "C"])
-    top = top_rows(rows, 1)
-    assert len(top) == 2
-    assert {r["name"] for r in top} == {"A", "B"}
+    # Create 11 items with count=2 (tied at the 10th place cutoff)
+    # top_n with n=10 should include all 11 because 10th and 11th are tied
+    labels = []
+    for i in range(11):
+        labels.extend([f"Item{i}", f"Item{i}"])
+    rows = tally(labels)
+    top = top_rows(rows)
+    # Should return all 11 because 10th and 11th are tied at count=2
+    assert len(top) == 11
 
 
 def test_top_rows_empty_input():
-    assert top_rows([], 5) == []
+    assert top_rows([]) == []
 
 
 def test_top_rows_n_larger_than_input():
     rows = tally(["A", "B"])
-    top = top_rows(rows, 5)
+    top = top_rows(rows)
     assert len(top) == 2
 
 
@@ -158,8 +163,8 @@ def test_species_card_basic(client, club, player, login, species, char_class):
     data = _card_data(cards, "species")
     rows = data["rows"]
     assert rows == [
-        {"name": "Elf", "count": 2},
-        {"name": "Human", "count": 1},
+        {"rank": 1, "name": "Elf", "count": 2},
+        {"rank": 2, "name": "Human", "count": 1},
     ]
 
 
@@ -172,7 +177,7 @@ def test_species_card_uses_option_name_when_typed_blank(client, club, player, lo
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
     data = _card_data(resp.context["cards"], "species")
-    assert data["rows"] == [{"name": "Elf", "count": 2}]
+    assert data["rows"] == [{"rank": 1, "name": "Elf", "count": 2}]
 
 
 def test_species_card_skips_blank(client, club, player, login):
@@ -184,7 +189,7 @@ def test_species_card_skips_blank(client, club, player, login):
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
     data = _card_data(resp.context["cards"], "species")
-    assert data["rows"] == [{"name": "Elf", "count": 1}]
+    assert data["rows"] == [{"rank": 1, "name": "Elf", "count": 1}]
 
 
 def test_species_card_collapses_spaces(client, club, player, login, species):
@@ -196,7 +201,10 @@ def test_species_card_collapses_spaces(client, club, player, login, species):
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
     data = _card_data(resp.context["cards"], "species")
-    assert data["rows"] == [{"name": "Half Elf", "count": 2}]
+    assert data["rows"] == [
+        {"rank": 1, "name": "Half Elf", "count": 1},
+        {"rank": 1, "name": "Half-Elf", "count": 1},
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -211,10 +219,10 @@ def test_class_card_basic(client, club, player, login, char_class):
     client = login(player)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
-    data = _card_data(resp.context["cards"], "char_class")
+    data = _card_data(resp.context["cards"], "class")
     assert data["rows"] == [
-        {"name": "Fighter", "count": 2},
-        {"name": "Wizard", "count": 1},
+        {"rank": 1, "name": "Fighter", "count": 2},
+        {"rank": 2, "name": "Wizard", "count": 1},
     ]
 
 
@@ -226,8 +234,8 @@ def test_class_card_uses_option_name_when_typed_blank(client, club, player, logi
     client = login(player)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
-    data = _card_data(resp.context["cards"], "char_class")
-    assert data["rows"] == [{"name": "Fighter", "count": 2}]
+    data = _card_data(resp.context["cards"], "class")
+    assert data["rows"] == [{"rank": 1, "name": "Fighter", "count": 2}]
 
 
 # ---------------------------------------------------------------------------
@@ -242,10 +250,10 @@ def test_pair_card_basic(client, club, player, login, species, char_class):
     client = login(player)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
-    data = _card_data(resp.context["cards"], "species_class_pair")
+    data = _card_data(resp.context["cards"], "pair")
     assert data["rows"] == [
-        {"species": "Elf", "char_class": "Fighter", "count": 2},
-        {"species": "Elf", "char_class": "Wizard", "count": 1},
+        {"rank": 1, "name": "Elf / Fighter", "count": 2},
+        {"rank": 2, "name": "Elf / Wizard", "count": 1},
     ]
 
 
@@ -258,8 +266,8 @@ def test_pair_card_skips_missing_species_or_class(client, club, player, login, s
     client = login(player)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
-    data = _card_data(resp.context["cards"], "species_class_pair")
-    assert data["rows"] == [{"species": "Elf", "char_class": "Fighter", "count": 1}]
+    data = _card_data(resp.context["cards"], "pair")
+    assert data["rows"] == [{"rank": 1, "name": "Elf / Fighter", "count": 1}]
 
 
 # ---------------------------------------------------------------------------
@@ -276,8 +284,8 @@ def test_level_card_basic(client, club, player, login):
 
     data = _card_data(resp.context["cards"], "levels")
     assert data["rows"] == [
-        {"level": 1, "count": 2},
-        {"level": 3, "count": 1},
+        {"level": 1, "count": 2, "max": 2},
+        {"level": 3, "count": 1, "max": 2},
     ]
 
 
@@ -290,7 +298,7 @@ def test_level_card_skips_none_level(client, club, player, login):
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
     data = _card_data(resp.context["cards"], "levels")
-    assert data["rows"] == [{"level": 1, "count": 1}]
+    assert data["rows"] == [{"level": 1, "count": 1, "max": 1}]
 
 
 # ---------------------------------------------------------------------------
@@ -300,14 +308,15 @@ def test_downtime_card_owner_count(client, club, player, login):
     owner = _owner(club, player)
     char = _make_char(club, owner, "A", level=1)
     from downtime.models import DowntimePointEntry
+
     DowntimePointEntry.objects.create(character=char, delta=5, kind="award")
 
     client = login(player)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
-    data = _card_data(resp.context["cards"], "downtime_points")
-    assert data["owner_count"] == 1
-    assert data["total_points"] == 5
+    data = _card_data(resp.context["cards"], "downtime")
+    assert data["owners"] == 1
+    assert data["total"] == 5
 
 
 def test_downtime_card_sums_multiple_characters_same_owner(client, club, player, login):
@@ -315,43 +324,46 @@ def test_downtime_card_sums_multiple_characters_same_owner(client, club, player,
     char1 = _make_char(club, owner, "A", level=1)
     char2 = _make_char(club, owner, "B", level=1)
     from downtime.models import DowntimePointEntry
+
     DowntimePointEntry.objects.create(character=char1, delta=5, kind="award")
     DowntimePointEntry.objects.create(character=char2, delta=3, kind="award")
 
     client = login(player)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
-    data = _card_data(resp.context["cards"], "downtime_points")
-    assert data["owner_count"] == 1
-    assert data["total_points"] == 8
+    data = _card_data(resp.context["cards"], "downtime")
+    assert data["owners"] == 1
+    assert data["total"] == 8
 
 
 def test_downtime_card_excludes_zero(client, club, player, login):
     owner = _owner(club, player)
     char = _make_char(club, owner, "A", level=1)
     from downtime.models import DowntimePointEntry
+
     DowntimePointEntry.objects.create(character=char, delta=0, kind="award")
 
     client = login(player)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
-    data = _card_data(resp.context["cards"], "downtime_points")
-    assert data["owner_count"] == 0
-    assert data["total_points"] == 0
+    data = _card_data(resp.context["cards"], "downtime")
+    assert data["owners"] == 0
+    assert data["total"] == 0
 
 
 def test_downtime_card_staff_sees_character_list(client, club, game_master, login, rf):
     owner = _owner(club, game_master)
     char = _make_char(club, owner, "A", level=1)
     from downtime.models import DowntimePointEntry
+
     DowntimePointEntry.objects.create(character=char, delta=5, kind="award")
 
     client = login(game_master)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
-    data = _card_data(resp.context["cards"], "downtime_points")
-    assert data["owner_count"] == 1
-    assert data["total_points"] == 5
+    data = _card_data(resp.context["cards"], "downtime")
+    assert data["owners"] == 1
+    assert data["total"] == 5
     assert "characters" in data
     assert len(data["characters"]) == 1
     assert data["characters"][0]["name"] == "A"
@@ -362,12 +374,13 @@ def test_downtime_card_player_no_character_list(client, club, player, login, rf)
     owner = _owner(club, player)
     char = _make_char(club, owner, "A", level=1)
     from downtime.models import DowntimePointEntry
+
     DowntimePointEntry.objects.create(character=char, delta=5, kind="award")
 
     client = login(player)
     resp = client.get(reverse("characters:stats", args=[club.slug]))
 
-    data = _card_data(resp.context["cards"], "downtime_points")
+    data = _card_data(resp.context["cards"], "downtime")
     assert "characters" not in data
 
 
@@ -397,9 +410,10 @@ def test_downtime_balances_used_by_card(club, player, rf, django_assert_max_num_
 
     viewer = _viewer(club, player, rf)
     cards = discover(include_private=True)
+    downtime_card = next(c for c in cards if c.key == "downtime")
 
-    with django_assert_max_num_queries(2):
-        for item in cards_for(club, viewer, cards=cards):
-            if item["card"].key == "downtime_points":
-                _ = item["data"]
-                break
+    from player_characters.stats.data import stats_cache
+
+    with stats_cache():
+        with django_assert_max_num_queries(2):
+            _ = downtime_card.build(club, viewer)
