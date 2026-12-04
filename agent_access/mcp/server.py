@@ -161,4 +161,12 @@ def mcp_view(request):
     return response
 
 
-from . import tools_batches, tools_changes, tools_downtime, tools_items, tools_lookup, tools_shops  # noqa: E402,F401
+from . import (  # noqa: E402,F401
+    tools_batches,
+    tools_changes,
+    tools_downtime,
+    tools_items,
+    tools_lookup,
+    tools_pending,
+    tools_shops,
+)
