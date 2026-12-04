@@ -54,7 +54,7 @@ def character_status(character: Character) -> str:
     return "living"
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def list_characters(ctx, search: str = "", include_archived: bool = False) -> dict[str, Any]:
     """List the characters of this club, ordered by name.
 
@@ -151,7 +151,7 @@ def _loot_rows(preview):
     return rows
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
     """Search this club's item catalogue. Retired items are never listed.
 
@@ -214,7 +214,7 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
     }
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def list_quests(ctx, search: str = "", status: str = "live", limit: int = 25) -> dict[str, Any]:
     """List quests in this club.
 
@@ -263,7 +263,7 @@ def list_quests(ctx, search: str = "", status: str = "live", limit: int = 25) ->
     }
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def get_quest(ctx, quest_id: int) -> dict[str, Any]:
     """Get a single quest by ID with its requirements and rewards.
 
@@ -362,7 +362,7 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
     }
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def get_item(ctx, item_id: int) -> dict[str, Any]:
     """Get a single item by id with all catalogue fields, club scoped.
 

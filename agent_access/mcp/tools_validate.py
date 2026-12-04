@@ -10,7 +10,7 @@ from agent_access.mcp.server import agent_tool
 from agent_access.services import validate as validate_service
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def validate(
     ctx,
     kind: str,

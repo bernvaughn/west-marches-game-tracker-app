@@ -17,7 +17,7 @@ def _is_int_value(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def describe_mcp(ctx) -> dict[str, Any]:
     """Describe this MCP server: tools, kinds, limits, and allowed values.
 
@@ -67,13 +67,13 @@ def describe_mcp(ctx) -> dict[str, Any]:
         # Check if tool accepts idempotency_key (has the parameter)
         accepts_idempotency = "idempotency_key" in props
 
-        # Tool is read_only if it's not a propose_* or validate tool
-        tool_name = getattr(tool, "name", "")
-        read_only = not (tool_name.startswith("propose_") or tool_name == "validate")
+        # Tool read_only comes from the MCP annotations (set by @agent_tool)
+        annotations = getattr(tool, "annotations", None)
+        read_only = bool(annotations and getattr(annotations, "read_only_hint", False))
 
         tools_out.append(
             {
-                "name": tool_name,
+                "name": getattr(tool, "name", ""),
                 "description": getattr(tool, "description", "") or "",
                 "fields": fields_out,
                 "accepts_idempotency_key": accepts_idempotency,

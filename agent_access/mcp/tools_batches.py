@@ -221,7 +221,7 @@ def propose_awards(
     return _serialize(batch, mcp_ctx) | {"created": True}
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def get_batch(ctx, mcp_ctx: Context, batch_id: int) -> dict[str, Any]:
     """Show the status and lines of a proposed batch in this club."""
     batch = (

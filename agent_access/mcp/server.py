@@ -17,6 +17,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
 
 from agent_access.auth import authenticate_bearer
 
@@ -45,7 +46,7 @@ def get_agent_context() -> AgentContext:
     return _current.get()
 
 
-def agent_tool(fn):
+def agent_tool(fn=None, *, read_only: bool = False):
     """Register `fn(ctx, **args)` as an MCP tool. Returns `fn` so tests can call it directly.
 
     `fn` is a sync function. Its first argument is the AgentContext; the client never sees it.
@@ -54,22 +55,42 @@ def agent_tool(fn):
     Annotate the return type as `dict[str, Any]` (or a pydantic model, or
     `list[dict[str, Any]]`). A bare `-> dict` gives the client no `structuredContent`.
     Raise `ToolError("message")` for an error the agent should read.
+
+    `read_only`: when True, the tool is annotated with `readOnlyHint=true`,
+    `destructiveHint=false`, `openWorldHint=false`. Default is False (write tool).
+    A bare `@agent_tool` is a WRITE tool; opt in to `read_only=True` for reads.
     """
-    signature = inspect.signature(fn)
-    params = list(signature.parameters.values())[1:]
 
-    async def wrapper(**kwargs):
-        return await sync_to_async(fn)(get_agent_context(), **kwargs)
+    def decorator(fn):
+        signature = inspect.signature(fn)
+        params = list(signature.parameters.values())[1:]
 
-    functools.update_wrapper(wrapper, fn)
-    del wrapper.__wrapped__  # keep the SDK from reading fn's signature (it has ctx)
-    wrapper.__signature__ = signature.replace(parameters=params)
-    wrapper.__annotations__ = {k: v for k, v in fn.__annotations__.items() if k != "ctx"}
-    server.add_tool(wrapper, name=fn.__name__, description=inspect.getdoc(fn))
-    return fn
+        async def wrapper(**kwargs):
+            return await sync_to_async(fn)(get_agent_context(), **kwargs)
+
+        functools.update_wrapper(wrapper, fn)
+        del wrapper.__wrapped__  # keep the SDK from reading fn's signature (it has ctx)
+        wrapper.__signature__ = signature.replace(parameters=params)
+        wrapper.__annotations__ = {k: v for k, v in fn.__annotations__.items() if k != "ctx"}
+        annotations = ToolAnnotations(
+            read_only_hint=read_only,
+            destructive_hint=False,
+            open_world_hint=False,
+        )
+        server.add_tool(
+            wrapper,
+            name=fn.__name__,
+            description=inspect.getdoc(fn),
+            annotations=annotations,
+        )
+        return fn
+
+    if fn is None:
+        return decorator
+    return decorator(fn)
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def whoami(ctx: AgentContext) -> dict[str, Any]:
     """Say which club, user and connection this agent is acting for."""
     return {

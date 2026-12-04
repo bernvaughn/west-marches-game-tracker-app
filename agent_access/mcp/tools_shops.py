@@ -60,7 +60,7 @@ def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any
     }
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def list_shops(ctx) -> dict[str, Any]:
     """List all shops in this club. Stock is left to get_shop (keeps list small)."""
     shops = Shop.objects.for_club(ctx.club).order_by("name", "keeper_name", "id")
@@ -85,7 +85,7 @@ def list_shops(ctx) -> dict[str, Any]:
     }
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def get_shop(ctx, shop_id: int) -> dict[str, Any]:
     """Get a single shop by id, including its stock. Returns only shops in this club.
 

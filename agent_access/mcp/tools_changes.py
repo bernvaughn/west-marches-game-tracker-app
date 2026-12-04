@@ -114,7 +114,7 @@ def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any
     }
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def list_proposed_changes(
     ctx,
     mcp_ctx: Context,
