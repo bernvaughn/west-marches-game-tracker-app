@@ -11,7 +11,7 @@ from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import ChangeInvalid
-from agent_access.change_kinds.bundle import TEMP_ID_RE
+from agent_access.change_kinds.bundle import flat_to_children
 from agent_access.change_kinds.bundle import propose_bundle as propose_bundle_svc
 from agent_access.mcp.limits import MAX_BUNDLE_CHILDREN, MAX_IDEMPOTENCY_KEY, MAX_NOTE
 from agent_access.models import ProposedChange
@@ -86,76 +86,21 @@ def propose_bundle(
     idempotency_key at most 200 characters, at most 20 pending bundles per
     connection.
     """
-    children_raw: list[dict] = []
-
+    # Build flat dict and validate via shared helper
+    flat = {}
     if items is not None:
-        if not isinstance(items, list):
-            raise ToolError("items must be a list.")
-        for index, item in enumerate(items):
-            where = f"items[{index}]"
-            if not isinstance(item, dict):
-                raise ToolError(f"{where} must be an object.")
-            payload = dict(item)
-            temp_id = payload.pop("temp_id", None)
-            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
-                raise ToolError(f"{where}: temp_id is required (for example $rope).")
-            children_raw.append({"temp_id": temp_id, "kind": "item_create", "payload": payload})
-
+        flat["items"] = items
     if shops is not None:
-        if not isinstance(shops, list):
-            raise ToolError("shops must be a list.")
-        for index, shop in enumerate(shops):
-            where = f"shops[{index}]"
-            if not isinstance(shop, dict):
-                raise ToolError(f"{where} must be an object.")
-            payload = dict(shop)
-            temp_id = payload.pop("temp_id", None)
-            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
-                raise ToolError(f"{where}: temp_id is required (for example $shop1).")
-            children_raw.append({"temp_id": temp_id, "kind": "shop_create", "payload": payload})
-
+        flat["shops"] = shops
     if stock is not None:
-        if not isinstance(stock, list):
-            raise ToolError("stock must be a list.")
-        for index, stock_entry in enumerate(stock):
-            where = f"stock[{index}]"
-            if not isinstance(stock_entry, dict):
-                raise ToolError(f"{where} must be an object.")
-            payload = dict(stock_entry)
-            temp_id = payload.pop("temp_id", f"$stock{index + 1}")
-            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
-                raise ToolError(f"{where}: temp_id must match ^$[a-z][a-z0-9_]{{0,38}}$.")
-            # Validate stock entry structure
-            if "shop_ref" not in payload and "shop_id" not in payload:
-                raise ToolError(f"{where}: stock entry requires shop_ref or shop_id.")
-            if (
-                "lines" not in payload
-                or not isinstance(payload["lines"], list)
-                or not payload["lines"]
-            ):
-                raise ToolError(f"{where}: stock entry requires a non-empty lines list.")
-            for line_idx, line in enumerate(payload["lines"]):
-                if not isinstance(line, dict):
-                    raise ToolError(f"{where}: lines[{line_idx}] must be an object.")
-                if "item_ref" not in line and "item_id" not in line:
-                    raise ToolError(f"{where}: lines[{line_idx}] requires item_ref or item_id.")
-                if "action" in line and line["action"] != "add":
-                    raise ToolError(
-                        f"{where}: lines[{line_idx}]: bundle stock lines can only add. "
-                        f"Use propose_shop_stock to change or remove stock."
-                    )
-            children_raw.append(
-                {"temp_id": temp_id, "kind": "shop_stock_update", "payload": payload}
-            )
-
+        flat["stock"] = stock
     if action is not None:
-        if not isinstance(action, dict):
-            raise ToolError("action must be an object.")
-        payload = dict(action)
-        temp_id = payload.pop("temp_id", "$action")
-        children_raw.append(
-            {"temp_id": temp_id, "kind": "downtime_action_create", "payload": payload}
-        )
+        flat["action"] = action
+
+    try:
+        children_raw = flat_to_children(flat)
+    except ChangeInvalid as exc:
+        raise ToolError(str(exc)) from exc
 
     if not children_raw:
         raise ToolError(

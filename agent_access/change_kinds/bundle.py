@@ -201,12 +201,17 @@ def validate(club, raw: dict) -> dict:
 
     # Convert flat ``items``/``shops``/``stock``/``action`` to ``children`` format.
     if children_raw is None:
-        children_raw = flat_to_children(
-            raw.get("items") or [],
-            raw.get("shops") or [],
-            raw.get("stock") or [],
-            raw.get("action"),
-        )
+        # Extract only the flat-format keys for flat_to_children
+        flat = {}
+        if "items" in raw:
+            flat["items"] = raw["items"]
+        if "shops" in raw:
+            flat["shops"] = raw["shops"]
+        if "stock" in raw:
+            flat["stock"] = raw["stock"]
+        if "action" in raw:
+            flat["action"] = raw["action"]
+        children_raw = flat_to_children(flat)
     if not isinstance(children_raw, list):
         raise ChangeInvalid("children must be a list of child proposals.")
     if not children_raw:
@@ -541,36 +546,102 @@ def diff(change) -> list[DiffRow]:
     return rows
 
 
-def flat_to_children(items, shops, stock, action):
-    """Convert flat bundle format (items, shops, stock, action) to children list.
+def flat_to_children(flat: dict) -> list[dict]:
+    """Convert and validate flat bundle format to children list.
 
+    Accepts a dict with optional keys: items, shops, stock, action.
     Order: items, shops, stock, action. This order ensures refs resolve:
     items can be referenced by stock, shops can be referenced by stock,
     action can reference items.
 
-    Each item/shop/stock/action dict may have a ``temp_id`` field.
-    Defaults: items $item1.., shops $shop1.., stock $stock1.., action $action.
+    Each item/shop/stock/action dict must have a ``temp_id`` field (required for
+    items and shops; optional for stock and action with defaults $stock1.. and $action).
+    Stock entries require shop_ref or shop_id and a non-empty lines list.
+    Each line requires item_ref or item_id and action must be 'add'.
+
+    Raises ChangeInvalid with A20-compatible messages for any validation failure.
     """
+    # Validate types at top level
+    items = flat.get("items")
+    shops = flat.get("shops")
+    stock = flat.get("stock")
+    action = flat.get("action")
+
+    if items is not None:
+        if not isinstance(items, list):
+            raise ChangeInvalid("items must be a list of child proposals.")
+    if shops is not None:
+        if not isinstance(shops, list):
+            raise ChangeInvalid("shops must be a list of child proposals.")
+    if stock is not None:
+        if not isinstance(stock, list):
+            raise ChangeInvalid("stock must be a list of child proposals.")
+    if action is not None:
+        if not isinstance(action, dict):
+            raise ChangeInvalid("action must be an object.")
+
     children = []
     # Items
-    for idx, item in enumerate(items):
-        payload = dict(item)
-        temp_id = payload.pop("temp_id", f"$item{idx + 1}")
-        children.append({"temp_id": temp_id, "kind": "item_create", "payload": payload})
+    if items:
+        for idx, item in enumerate(items):
+            where = f"items[{idx}]"
+            if not isinstance(item, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(item)
+            temp_id = payload.pop("temp_id", None)
+            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                raise ChangeInvalid(f"{where}: temp_id is required (for example $rope).")
+            children.append({"temp_id": temp_id, "kind": "item_create", "payload": payload})
     # Shops
-    for idx, shop in enumerate(shops):
-        payload = dict(shop)
-        temp_id = payload.pop("temp_id", f"$shop{idx + 1}")
-        children.append({"temp_id": temp_id, "kind": "shop_create", "payload": payload})
+    if shops:
+        for idx, shop in enumerate(shops):
+            where = f"shops[{idx}]"
+            if not isinstance(shop, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(shop)
+            temp_id = payload.pop("temp_id", None)
+            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                raise ChangeInvalid(f"{where}: temp_id is required (for example $shop1).")
+            children.append({"temp_id": temp_id, "kind": "shop_create", "payload": payload})
     # Stock
-    for idx, stock_line in enumerate(stock):
-        payload = dict(stock_line)
-        temp_id = payload.pop("temp_id", f"$stock{idx + 1}")
-        children.append({"temp_id": temp_id, "kind": "shop_stock_update", "payload": payload})
+    if stock:
+        for idx, stock_entry in enumerate(stock):
+            where = f"stock[{idx}]"
+            if not isinstance(stock_entry, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(stock_entry)
+            temp_id = payload.pop("temp_id", f"$stock{idx + 1}")
+            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                raise ChangeInvalid(f"{where}: temp_id must match ^\\$[a-z][a-z0-9_]{0, 38}$.")
+            # Validate stock entry structure
+            if "shop_ref" not in payload and "shop_id" not in payload:
+                raise ChangeInvalid(f"{where}: stock entry requires shop_ref or shop_id.")
+            if "shop_ref" in payload and "shop_id" in payload:
+                raise ChangeInvalid(f"{where}: both shop_ref and shop_id provided.")
+            lines = payload.get("lines")
+            if not isinstance(lines, list) or not lines:
+                raise ChangeInvalid(f"{where}: stock entry requires a non-empty lines list.")
+            for line_idx, line in enumerate(lines):
+                if not isinstance(line, dict):
+                    raise ChangeInvalid(f"{where}: lines[{line_idx}] must be an object.")
+                if "item_ref" not in line and "item_id" not in line:
+                    raise ChangeInvalid(f"{where}: lines[{line_idx}] requires item_ref or item_id.")
+                if "item_ref" in line and "item_id" in line:
+                    raise ChangeInvalid(
+                        f"{where}: lines[{line_idx}]: both item_id and item_ref provided."
+                    )
+                if "action" in line and line["action"] != "add":
+                    raise ChangeInvalid(
+                        f"{where}: lines[{line_idx}]: bundle stock lines can only add. "
+                        f"Use propose_shop_stock to change or remove stock."
+                    )
+            children.append({"temp_id": temp_id, "kind": "shop_stock_update", "payload": payload})
     # Action
     if action is not None:
         payload = dict(action)
         temp_id = payload.pop("temp_id", "$action")
+        if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+            raise ChangeInvalid("action: temp_id must match ^\\$[a-z][a-z0-9_]{0,38}$")
         children.append({"temp_id": temp_id, "kind": "downtime_action_create", "payload": payload})
     return children
 

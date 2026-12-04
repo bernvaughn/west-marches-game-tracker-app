@@ -108,7 +108,7 @@ def _propose_bundle_with_shop_stock(gm_connection, children=None, name="Test bun
 def test_flat_to_children_items_only():
     """Items only -> item_create children."""
     items = [{"temp_id": "$rope", "name": "Rope"}]
-    children = flat_to_children(items, [], [], None)
+    children = flat_to_children({"items": items})
     assert len(children) == 1
     assert children[0]["temp_id"] == "$rope"
     assert children[0]["kind"] == "item_create"
@@ -118,7 +118,7 @@ def test_flat_to_children_items_only():
 def test_flat_to_children_shops_only():
     """Shops only -> shop_create children."""
     shops = [{"temp_id": "$shop1", "name": "My Shop"}]
-    children = flat_to_children([], shops, [], None)
+    children = flat_to_children({"shops": shops})
     assert len(children) == 1
     assert children[0]["temp_id"] == "$shop1"
     assert children[0]["kind"] == "shop_create"
@@ -128,7 +128,7 @@ def test_flat_to_children_shops_only():
 def test_flat_to_children_stock_only():
     """Stock only -> shop_stock_update children."""
     stock = [{"temp_id": "$stock1", "shop_id": 1, "lines": [{"action": "add", "item_id": 1}]}]
-    children = flat_to_children([], [], stock, None)
+    children = flat_to_children({"stock": stock})
     assert len(children) == 1
     assert children[0]["temp_id"] == "$stock1"
     assert children[0]["kind"] == "shop_stock_update"
@@ -147,7 +147,7 @@ def test_flat_to_children_all_order():
         }
     ]
     action = {"temp_id": "$action", "name": "Action"}
-    children = flat_to_children(items, shops, stock, action)
+    children = flat_to_children({"items": items, "shops": shops, "stock": stock, "action": action})
     assert [c["temp_id"] for c in children] == ["$item1", "$shop1", "$stock1", "$action"]
     assert [c["kind"] for c in children] == [
         "item_create",
@@ -157,16 +157,40 @@ def test_flat_to_children_all_order():
     ]
 
 
-def test_flat_to_children_default_temp_ids():
-    """Default temp ids when not provided."""
+def test_flat_to_children_missing_temp_id_item_refused():
+    """Missing temp_id for item is refused (A20 behavior)."""
+    from agent_access.change_kinds import ChangeInvalid
+
+    try:
+        flat_to_children({"items": [{"name": "A"}]})
+        raise AssertionError("Expected ChangeInvalid")
+    except ChangeInvalid as exc:
+        assert "temp_id is required" in str(exc)
+
+
+def test_flat_to_children_missing_temp_id_shop_refused():
+    """Missing temp_id for shop is refused (A20 behavior)."""
+    from agent_access.change_kinds import ChangeInvalid
+
+    try:
+        flat_to_children({"shops": [{"name": "B"}]})
+        raise AssertionError("Expected ChangeInvalid")
+    except ChangeInvalid as exc:
+        assert "temp_id is required" in str(exc)
+
+
+def test_flat_to_children_default_temp_ids_stock_action():
+    """Default temp ids for stock and action when not provided."""
     children = flat_to_children(
-        [{"name": "A"}],
-        [{"name": "B"}],
-        [{"shop_id": 1, "lines": [{"action": "add", "item_id": 1}]}],
-        {"name": "C"},
+        {
+            "items": [{"temp_id": "$i1", "name": "A"}],
+            "shops": [{"temp_id": "$s1", "name": "B"}],
+            "stock": [{"shop_id": 1, "lines": [{"action": "add", "item_id": 1}]}],
+            "action": {"name": "C"},
+        }
     )
-    assert children[0]["temp_id"] == "$item1"
-    assert children[1]["temp_id"] == "$shop1"
+    assert children[0]["temp_id"] == "$i1"
+    assert children[1]["temp_id"] == "$s1"
     assert children[2]["temp_id"] == "$stock1"
     assert children[3]["temp_id"] == "$action"
 
@@ -1195,6 +1219,170 @@ def test_mcp_propose_bundle_validate_flat_form(call, gm_connection, club):
     assert cleaned["name"] == "Bundle: Rope"
     temp_ids = [c["temp_id"] for c in cleaned["children"]]
     assert temp_ids == ["$rope", "$shop1", "$stock1", "$action"]
+
+
+# Validation tests for bad flat input (A20 regression fix)
+def test_validate_bundle_rejects_bad_items_type(call, gm_connection, club):
+    """items as string -> clean refusal."""
+    from agent_access.change_kinds import get as get_kind
+    from agent_access.change_kinds import ChangeInvalid
+
+    kind = get_kind("bundle")
+    try:
+        kind.validate(club, {"name": "Test", "items": "xyz"})
+        assert False, "Expected ChangeInvalid"
+    except ChangeInvalid as exc:
+        assert "items must be a list" in str(exc)
+
+
+def test_validate_bundle_rejects_bad_items_element(call, gm_connection, club):
+    """items with non-dict element -> clean refusal."""
+    from agent_access.change_kinds import get as get_kind
+    from agent_access.change_kinds import ChangeInvalid
+
+    kind = get_kind("bundle")
+    try:
+        kind.validate(club, {"name": "Test", "items": [1]})
+        assert False, "Expected ChangeInvalid"
+    except ChangeInvalid as exc:
+        assert "items[0] must be an object" in str(exc)
+
+
+def test_validate_bundle_rejects_bad_action_type(call, gm_connection, club):
+    """action as non-dict -> clean refusal."""
+    from agent_access.change_kinds import get as get_kind
+    from agent_access.change_kinds import ChangeInvalid
+
+    kind = get_kind("bundle")
+    try:
+        kind.validate(club, {"name": "Test", "action": 3})
+        assert False, "Expected ChangeInvalid"
+    except ChangeInvalid as exc:
+        assert "action must be an object" in str(exc)
+
+
+def test_validate_bundle_rejects_bad_shops_type(call, gm_connection, club):
+    """shops as string -> clean refusal."""
+    from agent_access.change_kinds import get as get_kind
+    from agent_access.change_kinds import ChangeInvalid
+
+    kind = get_kind("bundle")
+    try:
+        kind.validate(club, {"name": "Test", "shops": "x"})
+        assert False, "Expected ChangeInvalid"
+    except ChangeInvalid as exc:
+        assert "shops must be a list" in str(exc)
+
+
+def test_validate_bundle_rejects_bad_shops_element(call, gm_connection, club):
+    """shops with non-dict element -> clean refusal."""
+    from agent_access.change_kinds import get as get_kind
+    from agent_access.change_kinds import ChangeInvalid
+
+    kind = get_kind("bundle")
+    try:
+        kind.validate(club, {"name": "Test", "shops": [3]})
+        assert False, "Expected ChangeInvalid"
+    except ChangeInvalid as exc:
+        assert "shops[0] must be an object" in str(exc)
+
+
+def test_validate_bundle_rejects_bad_stock_type(call, gm_connection, club):
+    """stock as string -> clean refusal."""
+    from agent_access.change_kinds import get as get_kind
+    from agent_access.change_kinds import ChangeInvalid
+
+    kind = get_kind("bundle")
+    try:
+        kind.validate(club, {"name": "Test", "stock": "ab"})
+        assert False, "Expected ChangeInvalid"
+    except ChangeInvalid as exc:
+        assert "stock must be a list" in str(exc)
+
+
+def test_validate_bundle_rejects_bad_stock_element(call, gm_connection, club):
+    """stock with non-dict element -> clean refusal."""
+    from agent_access.change_kinds import get as get_kind
+    from agent_access.change_kinds import ChangeInvalid
+
+    kind = get_kind("bundle")
+    try:
+        kind.validate(club, {"name": "Test", "stock": [5]})
+        assert False, "Expected ChangeInvalid"
+    except ChangeInvalid as exc:
+        assert "stock[0] must be an object" in str(exc)
+
+
+def test_mcp_propose_bundle_rejects_bad_items_type(call, gm_connection):
+    """propose_bundle items as string -> clean ToolError."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_bundle", **{"items": "xyz"})
+    assert err
+    assert "items must be a list" in err["message"]
+
+
+def test_mcp_propose_bundle_rejects_bad_items_element(call, gm_connection):
+    """propose_bundle items with non-dict element -> clean ToolError."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_bundle", **{"items": [1]})
+    assert err
+    assert "items[0] must be an object" in err["message"]
+
+
+def test_mcp_propose_bundle_rejects_bad_action_type(call, gm_connection):
+    """propose_bundle action as non-dict -> clean ToolError."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_bundle", **{"action": 3})
+    assert err
+    assert "action must be an object" in err["message"]
+
+
+def test_mcp_propose_bundle_rejects_bad_shops_type(call, gm_connection):
+    """propose_bundle shops as string -> clean ToolError."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_bundle", **{"shops": "x"})
+    assert err
+    assert "shops must be a list" in err["message"]
+
+
+def test_mcp_propose_bundle_rejects_bad_shops_element(call, gm_connection):
+    """propose_bundle shops with non-dict element -> clean ToolError."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_bundle", **{"shops": [3]})
+    assert err
+    assert "shops[0] must be an object" in err["message"]
+
+
+def test_mcp_propose_bundle_rejects_bad_stock_type(call, gm_connection):
+    """propose_bundle stock as string -> clean ToolError."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_bundle", **{"stock": "ab"})
+    assert err
+    assert "stock must be a list" in err["message"]
+
+
+def test_mcp_propose_bundle_rejects_bad_stock_element(call, gm_connection):
+    """propose_bundle stock with non-dict element -> clean ToolError."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_bundle", **{"stock": [5]})
+    assert err
+    assert "stock[0] must be an object" in err["message"]
+
+
+def test_mcp_propose_bundle_rejects_missing_temp_id_item(call, gm_connection):
+    """propose_bundle missing item temp_id -> clean ToolError."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_bundle", **{"items": [{"name": "A"}]})
+    assert err
+    assert "temp_id is required" in err["message"]
+
+
+def test_mcp_propose_bundle_rejects_missing_temp_id_shop(call, gm_connection):
+    """propose_bundle missing shop temp_id -> clean ToolError."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_bundle", **{"shops": [{"name": "B"}]})
+    assert err
+    assert "temp_id is required" in err["message"]
 
 
 def test_mcp_describe_lists_shops_and_stock(call, gm_connection):
