@@ -1,7 +1,8 @@
 """Tests for the session desk on club home."""
 
 import datetime
-from datetime import timedelta
+from datetime import UTC, timedelta
+from unittest.mock import patch
 
 import pytest
 from django.core.management import call_command
@@ -9,15 +10,19 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts import approvals
-from accounts.models import Membership, Message, User
+from accounts.models import Club, Membership, Message, User
 from accounts.session_desk import build_session_desk
 from agent_access.models import ProposedBatch, ProposedItem
 from agent_access.tokens import create_token
 from downtime.models import DowntimePointRequest
+from ledger.models import LedgerEntry
 from map.models import MapRequest
-from play_sessions.models import PlaySession
+from play_sessions import core
+from play_sessions.hooks_wrapup import next_session_block
+from play_sessions.models import PlayerRSVP, PlaySession, SessionAttendance
 from play_sessions.upcoming import upcoming_sessions
 from player_characters.models import Character
+from shops.models import Rotation, Shop
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U35")]
 
@@ -363,3 +368,303 @@ def test_demo_gwen_has_session_desk(client):
     )
     for label in expected_labels:
         assert label in html
+
+
+# Fixed "now" for deterministic desk tests: 2024-06-02 12:00 UTC.
+P26_NOW = timezone.datetime(2024, 6, 2, 12, 0, tzinfo=UTC)
+
+
+def _p26_wrapup_session(club, title="The Sunless Cellar"):
+    return PlaySession.objects.create(
+        club=club,
+        title=title,
+        starts_at=timezone.datetime(2024, 6, 1, 18, 0, tzinfo=UTC),
+        ends_at=timezone.datetime(2024, 6, 1, 22, 0, tzinfo=UTC),
+    )
+
+
+def _p26_next_session(club, title="The Whispering Caves", cancelled=False):
+    return PlaySession.objects.create(
+        club=club,
+        title=title,
+        starts_at=timezone.datetime(2024, 6, 3, 18, 0, tzinfo=UTC),
+        ends_at=timezone.datetime(2024, 6, 3, 22, 0, tzinfo=UTC),
+        cancelled=cancelled,
+    )
+
+
+def _p26_mark_done(club, session, user):
+    """Take attendance, write recap and award loot for the session."""
+    owner = Membership.objects.filter(club=club).first()
+    char = Character.objects.create(club=club, owner=owner, name="P26 Hero")
+    SessionAttendance.objects.create(
+        session=session, character=char, played=True, confirmed_by=user
+    )
+    session.recap = "A fine delve."
+    session.save()
+    session_day = core.to_club_local(club, session.starts_at).date()
+    LedgerEntry.objects.create(
+        club=club, character=char, date=session_day, kind=LedgerEntry.Kind.AWARD, created_by=user
+    )
+    return char
+
+
+@pytest.mark.story("P26")
+def test_desk_wrapup_none_without_ended_session(rf, club, game_master):
+    """No ended session within 14 days: wrapup is None, plain after links remain."""
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    assert desk is not None
+    assert desk["wrapup"] is None
+    assert desk["before"] is None
+    assert len(desk["after"]) == 4
+    for _, url in desk["after"]:
+        assert "?session=" not in url
+        assert "?characters=" not in url
+
+
+@pytest.mark.story("P26")
+def test_desk_wrapup_rows_for_gm(rf, club, game_master):
+    """GM sees the four rows, done states and shared-function links."""
+    session = _p26_wrapup_session(club)
+    _p26_mark_done(club, session, game_master)
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    assert desk["wrapup"] is not None
+    assert desk["wrapup_title"] == "The Sunless Cellar"
+    assert desk["wrapup"]["done_count"] == 3
+    assert desk["wrapup"]["all_done"] is True
+    rows = desk["wrapup"]["rows"]
+    assert [row["key"] for row in rows] == ["attendance", "recap", "loot", "points"]
+    assert rows[0]["done"] is True
+    assert rows[1]["done"] is True
+    assert rows[2]["done"] is True
+    assert rows[3]["done"] is None  # points never show Done
+    assert rows[0]["url"] == reverse(
+        "play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk}
+    )
+    assert rows[1]["url"] == reverse(
+        "play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk}
+    )
+    assert f"?session={session.pk}" in rows[2]["url"]
+    assert "?characters=" in rows[3]["url"]
+    assert "?characters=" in desk["wrapup"]["downtime_url"]
+    # After links come from the shared status (prefilled).
+    assert desk["after"][0] == ("Award Loot to Party", desk["wrapup"]["bulk_award_url"])
+    assert desk["after"][1] == ("Downtime points", desk["wrapup"]["downtime_url"])
+
+
+@pytest.mark.story("P26")
+def test_desk_wrapup_not_done_uses_todo_links(rf, club, game_master):
+    """Nothing done yet: rows show Not done with the todo link text."""
+    _p26_wrapup_session(club)
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    rows = desk["wrapup"]["rows"]
+    assert desk["wrapup"]["done_count"] == 0
+    assert rows[0]["done"] is False
+    assert rows[0]["link_todo"] == "Take attendance"
+    assert rows[1]["done"] is False
+    assert rows[1]["link_todo"] == "Write recap"
+    assert rows[2]["done"] is False
+    assert rows[3]["done"] is None
+
+
+@pytest.mark.story("P26")
+def test_desk_wrapup_same_links_as_session_page(client, club, game_master):
+    """Desk row URLs are the same links the session page renders."""
+    session = _p26_wrapup_session(club)
+    _p26_mark_done(club, session, game_master)
+    client.force_login(game_master)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(client.get(reverse("club_home", args=[club.slug])).wsgi_request)
+        session_resp = client.get(
+            reverse(
+                "play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk}
+            )
+        )
+    desk_urls = {row["key"]: row["url"] for row in desk["wrapup"]["rows"]}
+    content = session_resp.content.decode()
+    assert desk_urls["attendance"] in content
+    assert desk_urls["recap"] in content
+    assert desk_urls["loot"] in content
+    assert desk_urls["points"] in content
+
+
+@pytest.mark.story("P26")
+def test_desk_meter_and_wrapped_badge(client, club, game_master):
+    """'N of 3 done' text plus a progress meter; badge only when all done."""
+    session = _p26_wrapup_session(club)
+    _p26_mark_done(club, session, game_master)
+    client.force_login(game_master)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        resp = client.get(reverse("club_home", args=[club.slug]))
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    assert "3 of 3 done" in html
+    assert "<progress" in html
+    assert 'aria-valuemax="3"' in html
+    assert 'aria-valuenow="3"' in html
+    assert "Session wrapped up" in html
+
+    # Not all done: no badge, meter shows 0.
+    club_b = Club.objects.create(name="Club B", slug="club-b", timezone="UTC")
+    gm_b = User.objects.create_user(email="gmb@example.com", password="pw")
+    Membership.objects.create(user=gm_b, club=club_b, is_game_master=True)
+    _p26_wrapup_session(club_b)
+    client.force_login(gm_b)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        resp = client.get(reverse("club_home", args=[club_b.slug]))
+    html = resp.content.decode()
+    assert "0 of 3 done" in html
+    assert "Session wrapped up" not in html
+
+
+@pytest.mark.story("P26")
+def test_desk_before_block(rf, client, club, game_master):
+    """Before block: yes count, not-answered link, leaving shops.
+
+    Counts use the same member set as the session page "Who is coming":
+    members who own an active character. A character-less member who did not
+    answer is not counted; a character-owning player who did not answer is.
+    """
+    session = _p26_wrapup_session(club)
+    _p26_mark_done(club, session, game_master)
+    next_sess = _p26_next_session(club)
+    owner = Membership.objects.get(user=game_master, club=club)
+    player_user = User.objects.create_user(email="p26player@example.com", password="pw")
+    player_mem = Membership.objects.create(user=player_user, club=club)
+    # Character-less member: not answered, but must not be counted.
+    other_user = User.objects.create_user(email="p26other@example.com", password="pw")
+    Membership.objects.create(user=other_user, club=club)
+    Character.objects.create(club=club, owner=player_mem, name="P26 Player Char")
+
+    # owner (game master, has a character) said yes; player has a character
+    # but did not answer; other has no character and did not answer.
+    PlayerRSVP.objects.create(session=next_sess, member=owner, answer="yes")
+    # player_mem: no RSVP -> unanswered (counted because they own a character)
+
+    # Tinker's Cart leaves today (2024-06-02), before the session day (2024-06-03).
+    leave_date = datetime.date(2024, 6, 2)
+    tinkers = Shop.objects.create(
+        club=club, name="Tinker's Cart", keeper_name="Tin", street_position=0
+    )
+    rot = Rotation.objects.create(
+        club=club, name="Summer", open_date=leave_date, close_date=leave_date
+    )
+    rot.shops.add(tinkers)
+    # Whiterun leaves after the session: not listed.
+    whiterun = Shop.objects.create(
+        club=club, name="Whiterun Goods", keeper_name="W", street_position=1
+    )
+    rot2 = Rotation.objects.create(
+        club=club, name="Autumn", open_date=leave_date, close_date=leave_date + timedelta(days=5)
+    )
+    rot2.shops.add(whiterun)
+    # Never leaves: not listed.
+    never = Shop.objects.create(club=club, name="Evermart", keeper_name="E", street_position=2)
+    rot3 = Rotation.objects.create(club=club, name="Forever", open_date=leave_date, close_date=None)
+    rot3.shops.add(never)
+
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    assert desk["before"] is not None
+    assert desk["before"]["title"] == "The Whispering Caves"
+    assert desk["before"]["yes_count"] == 1
+    assert desk["before"]["not_answered_count"] == 1
+    assert desk["before"]["detail_url"] == reverse(
+        "play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": next_sess.pk}
+    )
+    assert [s["name"] for s in desk["before"]["leaving_shops"]] == ["Tinker's Cart"]
+    assert desk["before"]["leaving_shops"][0]["leave_date"] == leave_date
+    assert desk["before"]["leaving_shops"][0]["url"] == reverse(
+        "shops:detail", args=[club.slug, tinkers.pk]
+    )
+
+    client.force_login(game_master)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        resp = client.get(reverse("club_home", args=[club.slug]))
+    html = resp.content.decode()
+    assert "1 yes" in html
+    assert "1 not answered" in html
+    assert desk["before"]["detail_url"] in html
+    assert "Tinker&#x27;s Cart" in html  # apostrophe is HTML-escaped
+    assert "Whiterun Goods" not in html
+    assert "Evermart" not in html
+
+
+@pytest.mark.story("P26")
+def test_desk_before_block_excludes_characterless_gm(club, game_master, rf):
+    """A game master without a character is not counted as not answered."""
+    _p26_wrapup_session(club)
+    # Give the GM no character in this club.
+    Character.objects.filter(club=club, owner__user=game_master).delete()
+    next_sess = _p26_next_session(club)
+    owner = Membership.objects.get(user=game_master, club=club)
+    PlayerRSVP.objects.create(session=next_sess, member=owner, answer="yes")
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    assert desk["before"] is not None
+    assert desk["before"]["yes_count"] == 0
+    assert desk["before"]["not_answered_count"] == 0
+
+
+@pytest.mark.story("P26")
+def test_desk_before_block_all_answered_is_plain_text(rf, club, game_master):
+    """Zero not answered: plain text, no link."""
+    next_sess = _p26_next_session(club)
+    owner = Membership.objects.get(user=game_master, club=club)
+    PlayerRSVP.objects.create(session=next_sess, member=owner, answer="yes")
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    assert desk["before"]["not_answered_count"] == 0
+
+
+@pytest.mark.story("P26")
+def test_desk_before_block_skips_cancelled_session(rf, club, game_master):
+    """Cancelled upcoming sessions are ignored."""
+    _p26_wrapup_session(club)
+    _p26_next_session(club, cancelled=True)
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    assert desk["before"] is None
+
+
+@pytest.mark.story("P26")
+def test_desk_before_hidden_without_upcoming_session(rf, club, game_master):
+    """Wrapup exists but nothing upcoming: before block is hidden."""
+    _p26_wrapup_session(club)
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    assert desk["wrapup"] is not None
+    assert desk["before"] is None
+
+
+@pytest.mark.story("P26")
+def test_next_session_block_unit(club, game_master):
+    """next_session_block: first non-cancelled future session, else None."""
+    now = P26_NOW
+    future = _p26_next_session(club)
+    _p26_next_session(club, title="Cancelled Cave", cancelled=True)
+    block = next_session_block(club, now)
+    assert block is not None
+    assert block["session"] == future
+    assert block["title"] == "The Whispering Caves"
+    assert block["detail_url"] == reverse(
+        "play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": future.pk}
+    )
+    # Cancelled only: None.
+    PlaySession.objects.filter(pk=future.pk).delete()
+    block = next_session_block(club, now)
+    assert block is None
+    # No sessions at all: None.
+    PlaySession.objects.all().delete()
+    assert next_session_block(club, now) is None

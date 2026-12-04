@@ -1,4 +1,4 @@
-"""Tests for PlayerNotice: creation, dismiss, pruning, and text content (U163)."""
+"""Tests for PlayerNotice: creation, dismiss, pruning, and text content (U163, P27)."""
 
 from datetime import timedelta
 
@@ -7,9 +7,16 @@ from django.core.management import call_command
 from django.utils import timezone
 
 from items.models import Item
+from ledger.services import Line
 from player_characters.models import Character
 from player_items.models import PlayerItem, PlayerNotice
-from player_items.notices import decision_text, notify_decision
+from player_items.notices import (
+    award_text,
+    decision_text,
+    notify_award,
+    notify_decision,
+    points_text,
+)
 from player_items.resolve import Target, resolve
 
 pytestmark = [pytest.mark.story("U163"), pytest.mark.django_db]
@@ -225,3 +232,130 @@ def test_notify_decision_dismiss(club, player, character):
     notice.dismiss()
     notice.refresh_from_db()
     assert notice.dismissed_at is not None
+
+
+# --- award_text (P27) --------------------------------------------------------
+
+
+def test_award_text_coins_and_items(club, character, game_master):
+    item = Item.objects.create(club=club, name="Healing potion", value_cp=0)
+    lines = [
+        Line(coins=5000),  # 50 gp
+        Line(item=item, quantity=2),
+    ]
+    text = award_text(game_master, character, lines, "The Sunless Cellar")
+    assert text == "GM awarded Aria 50 gp, 2 x Healing potion (The Sunless Cellar)."
+
+
+def test_award_text_no_note(club, character, game_master):
+    item = Item.objects.create(club=club, name="Healing potion", value_cp=0)
+    lines = [
+        Line(coins=5000),
+        Line(item=item, quantity=2),
+    ]
+    text = award_text(game_master, character, lines, "")
+    assert text == "GM awarded Aria 50 gp, 2 x Healing potion."
+
+
+def test_award_text_qty_one_shows_bare_name(club, character, game_master):
+    item = Item.objects.create(club=club, name="Healing potion", value_cp=0)
+    lines = [Line(item=item, quantity=1)]
+    text = award_text(game_master, character, lines, "note")
+    assert text == "GM awarded Aria Healing potion (note)."
+
+
+def test_award_text_only_gains(club, character, game_master):
+    item = Item.objects.create(club=club, name="Healing potion", value_cp=0)
+    lines = [
+        Line(coins=5000),
+        Line(item=item, quantity=-1),  # take, should be ignored
+        Line(coins=-1000),  # take, should be ignored
+    ]
+    text = award_text(game_master, character, lines, "note")
+    assert text == "GM awarded Aria 50 gp (note)."
+
+
+def test_award_text_no_gains_returns_empty(club, character, game_master):
+    item = Item.objects.create(club=club, name="Healing potion", value_cp=0)
+    lines = [
+        Line(item=item, quantity=-1),
+        Line(coins=-1000),
+    ]
+    text = award_text(game_master, character, lines, "note")
+    assert text == ""
+
+
+def test_award_text_strips_trailing_period_from_note(club, character, game_master):
+    item = Item.objects.create(club=club, name="Healing potion", value_cp=0)
+    lines = [Line(item=item, quantity=1)]
+    text = award_text(game_master, character, lines, "Note with period.")
+    assert text == "GM awarded Aria Healing potion (Note with period)."
+
+
+# --- points_text (P27) -------------------------------------------------------
+
+
+def test_points_text_singular(club, character, game_master):
+    text = points_text(game_master, character, 1, "The Sunless Cellar")
+    assert text == "GM awarded Aria 1 downtime point (The Sunless Cellar)."
+
+
+def test_points_text_plural(club, character, game_master):
+    text = points_text(game_master, character, 3, "The Sunless Cellar")
+    assert text == "GM awarded Aria 3 downtime points (The Sunless Cellar)."
+
+
+def test_points_text_no_note(club, character, game_master):
+    text = points_text(game_master, character, 2, "")
+    assert text == "GM awarded Aria 2 downtime points."
+
+
+def test_points_text_strips_trailing_period_from_note(club, character, game_master):
+    text = points_text(game_master, character, 2, "Note with period.")
+    assert text == "GM awarded Aria 2 downtime points (Note with period)."
+
+
+# --- notify_award (P27) ------------------------------------------------------
+
+
+def test_notify_award_creates_notice(club, player, character, game_master):
+    owner = club.memberships.get(user=player)
+    notice = notify_award(game_master, character, "GM awarded Aria 50 gp.")
+    assert notice is not None
+    assert notice.membership == owner
+    assert notice.character == character
+    assert notice.kind == PlayerNotice.Kind.GENERIC
+    assert notice.text == "GM awarded Aria 50 gp."
+
+
+def test_notify_award_skips_when_text_empty(club, character, game_master):
+    notice = notify_award(game_master, character, "")
+    assert notice is None
+
+
+def test_notify_award_skips_when_no_owner():
+    # Character model requires owner (NOT NULL), so this scenario is not possible.
+    # The notify_award function handles owner=None gracefully but we cannot create
+    # such a character in tests. Skipped.
+    pytest.skip("Character model requires owner field")
+
+
+def test_notify_award_skips_when_actor_is_owner(club, game_master):
+    # Create a character owned by game_master
+    owner = club.memberships.get(user=game_master)
+    character = Character.objects.create(club=club, owner=owner, name="GM Char")
+    notice = notify_award(game_master, character, "Some text")
+    assert notice is None
+
+
+def test_notify_award_skips_when_other_user_is_owner(club, character, other_player, game_master):
+    other = club.memberships.get(user=other_player)
+    character.owner = other
+    character.save()
+    notice = notify_award(game_master, character, "Some text")
+    assert notice is not None
+    assert notice.membership == other
+
+
+# --- P27 story marker for new tests ------------------------------------------
+pytestmark = [pytest.mark.story("P27"), pytest.mark.django_db] + pytestmark
