@@ -72,7 +72,7 @@ class TestAgentSearchItemsStacked:
         assert sword_data["unit_name"] == ""
         assert sword_data["value_units"] == 1
 
-        # All previous keys still present (weight_per_unit only for stacked items)
+        # All previous keys still present (weight_per_unit only for stacked items, retired added)
         base_keys = {
             "id",
             "name",
@@ -87,6 +87,7 @@ class TestAgentSearchItemsStacked:
             "value_units",
             "weight_hundredth_lb",
             "weight",
+            "retired",
         }
         # Check non-stacked item (sword) has only base keys
         assert set(sword_data.keys()) == base_keys
@@ -104,10 +105,10 @@ class TestAgentSearchItemsStacked:
         item_ids = [i["id"] for i in result["items"]]
         assert other_item.pk not in item_ids
 
-    def test_masked_loot_rows_never_leak(
+    def test_unknown_slot_revealed_for_gm(
         self, mcp, gm_connection, club, container_with_stacked, parchment
     ):
-        """Masked loot rows never leak item info."""
+        """Unknown slots are revealed for GM callers (not masked)."""
         # Make the slot unknown
         from items.models import ContainerSlot
 
@@ -123,11 +124,11 @@ class TestAgentSearchItemsStacked:
         loot_rows = container_data["loot"]
         assert len(loot_rows) == 1
         row = loot_rows[0]
-        # Masked row should not have item name or id
-        assert row["label"] == "???"
-        assert "item_id" not in row or row.get("item_id") is None
-        assert "item_name" not in row or row.get("item_name") is None
-        assert row["unit_name"] == ""
+        # For GM, unknown slot is revealed (not masked)
+        assert row["label"] == "Parchment"
+        assert row["unknown"] is True
+        assert row["unit_name"] == "sheet"
+        assert row["options"] == []  # single option, not "One of"
 
     def test_container_loot_rows_have_unit_name(
         self, mcp, gm_connection, club, container_with_stacked, parchment

@@ -85,22 +85,10 @@ def list_downtime_actions(ctx) -> dict[str, Any]:
 
 @agent_tool
 def get_downtime_action(ctx, action_id: int) -> dict[str, Any]:
-    """Get a single downtime action by id with its current status. Club scoped only."""
-    from django.utils import timezone
+    """Get a single downtime action by id with its reward entries and chances. Club scoped only."""
+    from agent_access.mcp.tools_lookup import action_detail
 
-    action = DowntimeAction.objects.for_club(ctx.club).filter(pk=action_id).first()
-    if not action:
-        raise ToolError(f"No downtime action with id {action_id} in this club.")
-    today = timezone.localdate()
-    return {
-        "action_id": action.pk,
-        "name": action.name,
-        "description": action.description,
-        "cost": action.cost,
-        "start_date": action.start_date.isoformat() if action.start_date else None,
-        "end_date": action.end_date.isoformat() if action.end_date else None,
-        "status": action.status_on(today),
-    }
+    return action_detail(ctx, action_id)
 
 
 @agent_tool
