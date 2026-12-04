@@ -736,4 +736,4 @@ def test_list_includes_shop_stock_update(club_admin, club, login, make_stock_cha
     response = client.get(url)
     assert response.status_code == 200
     content = response.content.decode()
-    assert "shop_stock_update" in content
+    assert "Update shop stock" in content

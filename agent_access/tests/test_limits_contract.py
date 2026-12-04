@@ -11,11 +11,16 @@ from agent_access.mcp.limits import (
     LIMITS,
     MAGIC_TYPES,
     MAX_IDEMPOTENCY_KEY,
+    MAX_INT,
     MAX_LIMIT,
     MAX_NAME,
     MAX_NOTE,
     MAX_PENDING_PER_CONNECTION,
+    MAX_SLOT_OPTIONS,
+    MAX_SLOTS,
+    MAX_SYMBOL,
     MAX_TEXT,
+    MAX_UNIT_NAME,
     RARITIES,
     STATUSES,
 )
@@ -125,6 +130,11 @@ def test_limits_match_current_behaviour():
     assert MAX_IDEMPOTENCY_KEY == 200
     assert MAX_PENDING_PER_CONNECTION == 20
     assert MAX_LIMIT == 100
+    assert MAX_SYMBOL == 8
+    assert MAX_UNIT_NAME == 40
+    assert MAX_INT == 2147483647
+    assert MAX_SLOTS == 50
+    assert MAX_SLOT_OPTIONS == 20
 
 
 def test_limits_table_contains_all_keys():
@@ -147,6 +157,11 @@ def test_limits_table_contains_all_keys():
         "list_status_all",
         "magic_types",
         "rarities",
+        "max_symbol",
+        "max_unit_name",
+        "max_int",
+        "max_slots",
+        "max_slot_options",
     }
     assert set(LIMITS.keys()) == expected
 
@@ -154,7 +169,7 @@ def test_limits_table_contains_all_keys():
 def test_limits_has_no_cost_unit():
     """Cost is points only: no cost_units key and no COST_UNITS attribute."""
     assert not hasattr(limits_module, "COST_UNITS")
-    assert not any("unit" in key for key in LIMITS)
+    # max_unit_name and max_slot_options are item limits, not cost units
     assert "cost_units" not in LIMITS
 
 

@@ -1,5 +1,6 @@
 """Views for reviewing and deciding proposed changes."""
 
+import copy
 import json
 
 from django.contrib import messages
@@ -12,9 +13,153 @@ from accounts.scoping import club_get_object_or_404, club_queryset
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
 from ..models import ProposedChange
-from ..services.changes import approve, reject, undo
+from ..previews import preview_for
+from ..services.changes import approve, edit, reject, undo
 
-FILTERS = ["pending", "approved", "rejected", "reversed", "all"]
+FILTERS = ["pending", "approved", "rejected", "reversed"]
+
+
+def _kind_label(change):
+    """Return the kind's human label, or the raw key for unknown kinds."""
+    try:
+        return get_kind(change.kind).label
+    except ChangeInvalid:
+        return change.kind
+
+
+def change_summary(change) -> str:
+    """Short summary of a change for the list view.
+
+    Prefers the payload name, then a kind-specific summary, then the first 60
+    characters of text/request for a feature request.
+    """
+    payload = change.effective_payload or {}
+    if payload.get("name"):
+        return str(payload["name"])
+    if change.kind == "feature_request":
+        text = str(payload.get("text") or payload.get("request") or "")
+        return text[:60]
+    if change.kind == "shop_stock_update":
+        lines = payload.get("lines") or []
+        return f"{len(lines)} stock line(s)"
+    return change.kind
+
+
+def _payload_form_fields(payload):
+    """Describe each payload key as an editable form field."""
+    fields = []
+    for key, value in (payload or {}).items():
+        if isinstance(value, bool):
+            kind = "checkbox"
+        elif isinstance(value, int):
+            kind = "number"
+        elif isinstance(value, (list, dict)):
+            kind = "json"
+        elif isinstance(value, str) and len(value) > 60:
+            kind = "textarea"
+        else:
+            kind = "text"
+        fields.append(
+            {
+                "key": key,
+                "kind": kind,
+                "value": "" if value is None else value,
+                "value_json": json.dumps(value) if kind == "json" else "",
+            }
+        )
+    return fields
+
+
+def _payload_from_post(request, payload):
+    """Rebuild the edited dict from POST fields named ``field_<key>``.
+
+    Returns None when no field was posted (plain approve with no edits).
+    Raises ChangeInvalid on bad JSON or unparsable numbers.
+    """
+    posted = any(key.startswith("field_") for key in request.POST)
+    if not posted:
+        return None
+    out = {}
+    for key, value in (payload or {}).items():
+        name = f"field_{key}"
+        try:
+            if isinstance(value, bool):
+                out[key] = request.POST.get(name) == "on"
+            elif isinstance(value, int):
+                raw = request.POST.get(name, "")
+                out[key] = int(raw) if raw != "" else value
+            elif isinstance(value, (list, dict)):
+                raw = request.POST.get(name, "")
+                out[key] = json.loads(raw) if raw != "" else value
+            else:
+                out[key] = request.POST.get(name, "" if value is None else value)
+        except (ValueError, TypeError) as exc:
+            raise ChangeInvalid(f"Invalid value for {key}") from exc
+    return out
+
+
+def diff_versions(change):
+    """Build Original / Edits / Approved diff rows for a change.
+
+    Returns a list of dicts: label, before, original, edits, edits_changed,
+    approved. The edits column is only meaningful when the change has edits;
+    the approved value is the effective version (what was / will be applied).
+    """
+    try:
+        kind = get_kind(change.kind)
+    except ChangeInvalid:
+        return None
+
+    original = copy.copy(change)
+    original.edited_payload = None
+    base = kind.diff(original)
+
+    edited = copy.copy(change)
+    edited.edited_payload = (
+        change.edited_payload if change.edited_payload is not None else change.payload
+    )
+    edit_after = {row.label: row.after for row in kind.diff(edited)}
+
+    rows = []
+    for row in base:
+        edits_after = edit_after.get(row.label, row.after)
+        rows.append(
+            {
+                "label": row.label,
+                "before": row.before,
+                "original": row.after,
+                "edits": edits_after if change.edited_payload is not None else None,
+                "edits_changed": change.edited_payload is not None and edits_after != row.after,
+                "approved": edits_after,
+            }
+        )
+    return rows
+
+
+def _detail_context(request, change, edit_errors=None, edit_values=None):
+    try:
+        kind = get_kind(change.kind)
+        kind_label = kind.label
+        rows = diff_versions(change)
+        fields = _payload_form_fields(change.effective_payload)
+        editable = change.status == ProposedChange.Status.PENDING and not change.children.exists()
+    except ChangeInvalid:
+        kind_label = change.kind
+        rows = None
+        fields = None
+        editable = False
+    preview = preview_for(change)
+    return {
+        "change": change,
+        "kind_label": kind_label,
+        "rows": rows,
+        "fields": fields,
+        "editable": editable,
+        "edit_errors": edit_errors or {},
+        "edit_values": edit_values or {},
+        "preview": preview,
+        "payload_json": None if rows is not None else json.dumps(change.payload, indent=2),
+    }
 
 
 @club_admin_required
@@ -22,39 +167,84 @@ def change_list(request, club_slug):
     status = request.GET.get("status", "pending")
     if status not in FILTERS:
         status = "pending"
-    qs = club_queryset(request, ProposedChange).select_related("connection")
+    kind_filter = request.GET.get("kind", "")
+    qs = (
+        club_queryset(request, ProposedChange)
+        .select_related("connection")
+        .filter(parent__isnull=True)
+        .order_by("-created", "-pk")
+    )
     if status != "all":
         qs = qs.filter(status=status)
-    changes = qs.order_by("-created", "-pk")
+    if kind_filter:
+        qs = qs.filter(kind=kind_filter)
+    changes = []
+    kinds = {}
+    for change in qs:
+        change.kind_label = _kind_label(change)
+        change.summary = change_summary(change)
+        changes.append(change)
+        kinds[change.kind] = change.kind_label
     return render(
         request,
         "agent_access/changes/list.html",
-        {"changes": changes, "status": status, "filters": FILTERS},
+        {
+            "changes": changes,
+            "status": status,
+            "filters": FILTERS,
+            "kind_filter": kind_filter,
+            "kinds": sorted(kinds.items()),
+        },
     )
 
 
 @club_admin_required
 def change_detail(request, club_slug, pk):
     change = club_get_object_or_404(request, ProposedChange, pk=pk)
-    try:
-        kind = get_kind(change.kind)
-        kind_label = kind.label
-        rows = kind.diff(change)
-        payload_json = None
-    except ChangeInvalid:
-        kind_label = change.kind
-        rows = None
-        payload_json = json.dumps(change.payload, indent=2)
     return render(
         request,
         "agent_access/changes/detail.html",
-        {
-            "change": change,
-            "kind_label": kind_label,
-            "rows": rows,
-            "payload_json": payload_json,
-        },
+        _detail_context(request, change),
     )
+
+
+@club_admin_required
+def change_edit(request, club_slug, pk):
+    """Save edits to a pending change's payload (stored in edited_payload)."""
+    change = club_get_object_or_404(request, ProposedChange, pk=pk)
+    if change.status != ProposedChange.Status.PENDING:
+        messages.info(request, f"This proposal is already {change.status}.")
+        return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
+    if change.children.exists():
+        messages.error(
+            request,
+            "Bundle parents cannot be edited. Edit each child on its own page.",
+        )
+        return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
+    try:
+        get_kind(change.kind)
+    except ChangeInvalid:
+        messages.error(request, "This kind cannot be edited.")
+        return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
+
+    if request.method == "POST":
+        raw = _payload_from_post(request, change.effective_payload)
+        try:
+            edit(change, request.user, raw)
+            messages.success(request, "Edits saved.")
+        except ChangeInvalid as exc:
+            return render(
+                request,
+                "agent_access/changes/detail.html",
+                _detail_context(
+                    request,
+                    change,
+                    edit_errors=exc.errors or {},
+                    edit_values=raw or {},
+                ),
+            )
+        return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
+    return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
 
 
 @club_admin_required
@@ -62,13 +252,30 @@ def change_detail(request, club_slug, pk):
 def change_approve(request, club_slug, pk):
     change = club_get_object_or_404(request, ProposedChange, pk=pk)
     try:
-        approve(change, request.user)
+        try:
+            kind = get_kind(change.kind)
+        except ChangeInvalid:
+            kind = None
+        edited_raw = None
+        if kind is not None:
+            edited_raw = _payload_from_post(request, change.effective_payload)
+        approve(change, request.user, edited_raw=edited_raw)
         messages.success(request, "Proposal approved.")
     except ChangeNotApplicable:
         change.refresh_from_db()
         messages.info(request, f"This proposal is already {change.status}.")
     except (ChangeInvalid, ChangeNotUndoable, NotImplementedError) as exc:
         messages.error(request, str(exc))
+        return render(
+            request,
+            "agent_access/changes/detail.html",
+            _detail_context(
+                request,
+                change,
+                edit_errors=getattr(exc, "errors", {}) or {},
+                edit_values=edited_raw or {},
+            ),
+        )
     return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
 
 
@@ -77,7 +284,7 @@ def change_approve(request, club_slug, pk):
 def change_reject(request, club_slug, pk):
     change = club_get_object_or_404(request, ProposedChange, pk=pk)
     try:
-        reject(change, request.user)
+        reject(change, request.user, reason=request.POST.get("reason", ""))
         messages.success(request, "Proposal rejected.")
     except ChangeNotApplicable:
         change.refresh_from_db()

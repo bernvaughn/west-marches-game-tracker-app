@@ -1,0 +1,1030 @@
+"""Tests for item change kinds: item_create, item_update, item_retire.
+
+MCP-level tests with approve/undo at the kind level.
+"""
+
+import pytest
+from django.urls import reverse
+
+from agent_access.models import ProposedChange
+from items.models import ContainerSlot, ContainerSlotOption, Item
+
+pytestmark = [pytest.mark.django_db]
+
+H = {"HTTP_HOST": "testserver"}
+
+
+@pytest.fixture
+def call(mcp_raw):
+    def _call(secret, tool, **arguments):
+        body = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": tool, "arguments": arguments},
+        }
+        result = mcp_raw(secret, body, headers=H).json()["result"]
+        return result.get("isError", False), result
+
+    return _call
+
+
+@pytest.fixture
+def call_view(client):
+    """Call a Django view directly for approve/undo."""
+
+    def _call(user, view_name, club_slug, pk, data=None, method="post"):
+        client.force_login(user)
+        url = reverse(f"agent_access:{view_name}", kwargs={"club_slug": club_slug, "pk": pk})
+        if method == "post":
+            return client.post(url, data or {})
+        return client.get(url)
+
+    return _call
+
+
+# =============================================================================
+# item_create: every field round-trips
+# =============================================================================
+
+
+def test_item_create_all_fields_roundtrip(call, call_view, gm_connection, club, club_admin):
+    """Every item field round-trips through propose_item and approve to an Item."""
+    _, secret = gm_connection
+
+    # Propose with all fields
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Test Item",
+        symbol="TST",
+        description="A test item",
+        traits="Magical",
+        details="Details here",
+        gm_details="Secret info",
+        rarity="rare",
+        magic_type="weapon",
+        value_cp=12345,
+        weight_lb="1.25",
+        is_container=False,
+        is_stacked=False,
+        unit_name="",
+        value_units=1,
+        slots=None,
+        note="Please approve",
+    )
+    assert not err
+    data = res["structuredContent"]
+    change_id = data["proposed_change_id"]
+    assert data["created"] is True
+    assert data["kind"] == "item_create"
+    assert data["status"] == "pending"
+
+    # Approve via the change view (club_admin only)
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    # Verify the Item was created with all fields
+    item = Item.objects.get(name="Test Item")
+    assert item.symbol == "TST"
+    assert item.description == "A test item"
+    assert item.traits == "Magical"
+    assert item.details == "Details here"
+    assert item.gm_details == "Secret info"
+    assert item.rarity == "rare"
+    assert item.magic_type == "weapon"
+    assert item.value_cp == 12345
+    assert item.weight_hundredth_lb == 125  # 1.25 lb = 125 hundredths
+    assert item.is_container is False
+    assert item.is_stacked is False
+    assert item.unit_name == ""
+    assert item.value_units == 1
+    assert not item.retired
+
+
+def test_item_create_weight_unset_stays_null(call, call_view, gm_connection, club, club_admin):
+    """Unset weight stays null (not 0)."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="Weightless", value_cp=100)
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item = Item.objects.get(name="Weightless")
+    assert item.weight_hundredth_lb is None
+
+
+def test_item_create_weight_zero_stays_zero(call, call_view, gm_connection, club, club_admin):
+    """Weight 0 stays 0."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="Zero Weight", value_cp=100, weight_lb="0")
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item = Item.objects.get(name="Zero Weight")
+    assert item.weight_hundredth_lb == 0
+
+
+# =============================================================================
+# item_create: loot table validation
+# =============================================================================
+
+
+def test_item_create_loot_table_creates_slots_options_positions(
+    call, call_view, gm_connection, club, club_admin
+):
+    """Loot table creates slots, options, positions correctly."""
+    _, secret = gm_connection
+    # Create an item to reference in the container
+    option_item = Item.objects.create(club=club, name="Option Item", value_cp=100)
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Container",
+        is_container=True,
+        slots=[
+            {
+                "chance_pct": 50,
+                "unknown": True,
+                "options": [
+                    {"item_id": option_item.pk, "qty_min": 1, "qty_max": 2, "weight": 3},
+                ],
+            },
+            {
+                "chance_pct": 100,
+                "unknown": False,
+                "options": [
+                    {"item_id": option_item.pk, "qty_min": 1, "qty_max": 1, "weight": 1},
+                ],
+            },
+        ],
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    container = Item.objects.get(name="Container")
+    slots = container.slots.order_by("position")
+    assert slots.count() == 2
+    s0 = slots[0]
+    assert s0.chance_pct == 50
+    assert s0.unknown is True
+    assert s0.position == 0
+    opts = s0.options.all()
+    assert opts.count() == 1
+    assert opts[0].item_id == option_item.pk
+    assert opts[0].qty_min == 1
+    assert opts[0].qty_max == 2
+    assert opts[0].weight == 3
+
+
+def test_item_create_depth_over_3_refused(call, gm_connection, club):
+    """Depth over 3 refused with slot named."""
+    _, secret = gm_connection
+    # Create a chain of 3 containers
+    c1 = Item.objects.create(club=club, name="C1", is_container=True)
+    c2 = Item.objects.create(club=club, name="C2", is_container=True)
+    c3 = Item.objects.create(club=club, name="C3", is_container=True)
+    ContainerSlot.objects.create(container=c1, chance_pct=100, position=0)
+    ContainerSlot.objects.create(container=c2, chance_pct=100, position=0)
+    ContainerSlot.objects.create(container=c3, chance_pct=100, position=0)
+    ContainerSlotOption.objects.create(
+        slot=c1.slots.first(), item=c2, qty_min=1, qty_max=1, weight=1
+    )
+    ContainerSlotOption.objects.create(
+        slot=c2.slots.first(), item=c3, qty_min=1, qty_max=1, weight=1
+    )
+    ContainerSlotOption.objects.create(
+        slot=c3.slots.first(), item=c1, qty_min=1, qty_max=1, weight=1
+    )
+
+    # Try to create a 4th level - should fail
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Deep Container",
+        is_container=True,
+        slots=[
+            {
+                "chance_pct": 100,
+                "options": [{"item_id": c1.pk}],
+            }
+        ],
+    )
+    assert err
+    assert (
+        "depth" in res["content"][0]["text"].lower()
+        or "nesting" in res["content"][0]["text"].lower()
+    )
+
+
+def test_item_create_self_containment_refused(call, gm_connection, club):
+    """Self-containment refused with slot named."""
+    _, secret = gm_connection
+    # Create an existing container that contains itself
+    existing = Item.objects.create(club=club, name="Existing", is_container=True)
+    slot = ContainerSlot.objects.create(container=existing, chance_pct=100, position=0)
+    ContainerSlotOption.objects.create(slot=slot, item=existing, qty_min=1, qty_max=1, weight=1)
+
+    # Try to create a new container that references the existing one (which contains itself)
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Cycle Container",
+        is_container=True,
+        slots=[{"chance_pct": 100, "options": [{"item_id": existing.pk}]}],
+    )
+    assert err
+    # Validation catches this via depth check (existing container has
+    # infinite depth due to self-containment)
+    assert (
+        "depth" in res["content"][0]["text"].lower()
+        or "nesting" in res["content"][0]["text"].lower()
+    )
+
+
+def test_item_create_cycle_through_another_container_refused(call, gm_connection, club):
+    """Cycle through another container refused."""
+    _, secret = gm_connection
+    a = Item.objects.create(club=club, name="A", is_container=True)
+    b = Item.objects.create(club=club, name="B", is_container=True)
+    sa = ContainerSlot.objects.create(container=a, chance_pct=100, position=0)
+    sb = ContainerSlot.objects.create(container=b, chance_pct=100, position=0)
+    ContainerSlotOption.objects.create(slot=sa, item=b, qty_min=1, qty_max=1, weight=1)
+    ContainerSlotOption.objects.create(slot=sb, item=a, qty_min=1, qty_max=1, weight=1)
+
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Cycle Container 2",
+        is_container=True,
+        slots=[{"chance_pct": 100, "options": [{"item_id": a.pk}]}],
+    )
+    assert err
+
+
+def test_item_create_stacked_container_refused(call, gm_connection, club):
+    """Stacked container refused."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Stacked Container",
+        is_container=True,
+        is_stacked=True,
+        unit_name="box",
+        slots=[{"chance_pct": 100, "options": [{"item_id": 1}]}],
+    )
+    assert err
+    assert "container or stacked" in res["content"][0]["text"].lower()
+
+
+def test_item_create_slots_on_non_container_refused(call, gm_connection, club):
+    """Slots on non-container refused with slot named."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Not Container",
+        is_container=False,
+        slots=[{"chance_pct": 100, "options": [{"item_id": 1}]}],
+    )
+    assert err
+    assert "slots is only allowed when is_container is true" in res["content"][0]["text"].lower()
+
+
+def test_item_create_slots_empty_on_new_container_refused(call, gm_connection, club):
+    """Slots empty on a new container refused with slot named."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Empty Container",
+        is_container=True,
+        slots=[],
+    )
+    assert err
+    assert "at least one slot" in res["content"][0]["text"].lower()
+
+
+# =============================================================================
+# Form rules validation
+# =============================================================================
+
+
+def test_item_create_stacked_needs_unit_name(call, gm_connection, club):
+    """Stacked item needs unit name."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Stacked No Unit",
+        is_stacked=True,
+        unit_name="",
+    )
+    assert err
+    assert "unit name" in res["content"][0]["text"].lower()
+
+
+def test_item_create_unit_name_on_non_stacked_refused(call, gm_connection, club):
+    """Non-stacked item with unit name refused."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Non Stacked With Unit",
+        is_stacked=False,
+        unit_name="ft",
+    )
+    assert err
+    assert "non-stacked item cannot have a unit name" in res["content"][0]["text"].lower()
+
+
+def test_item_create_bad_rarity_refused(call, gm_connection, club):
+    """Bad rarity refused."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="Bad Rarity", rarity="invalid_rarity")
+    assert err
+    assert "invalid rarity" in res["content"][0]["text"].lower()
+
+
+def test_item_create_bad_magic_type_refused(call, gm_connection, club):
+    """Bad magic type refused."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="Bad Magic", magic_type="invalid_type")
+    assert err
+    assert "invalid magic_type" in res["content"][0]["text"].lower()
+
+
+def test_item_create_symbol_too_long_refused(call, gm_connection, club):
+    """Symbol 9 chars refused."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="Long Symbol", symbol="123456789")
+    assert err
+    assert "symbol must be at most 8" in res["content"][0]["text"].lower()
+
+
+def test_item_create_negative_value_refused(call, gm_connection, club):
+    """Negative value refused."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="Negative", value_cp=-1)
+    assert err
+    assert "value_cp must be" in res["content"][0]["text"].lower()
+
+
+def test_item_create_three_decimal_weight_refused(call, gm_connection, club):
+    """3-decimal weight refused."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="Three Decimal", weight_lb="1.234")
+    assert err
+    assert "2 decimal places" in res["content"][0]["text"].lower()
+
+
+def test_item_create_retired_option_item_refused(call, gm_connection, club):
+    """Retired option item refused."""
+    _, secret = gm_connection
+    retired = Item.objects.create(club=club, name="Retired Item", retired=True)
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Container",
+        is_container=True,
+        slots=[{"chance_pct": 100, "options": [{"item_id": retired.pk}]}],
+    )
+    assert err
+    assert "retired" in res["content"][0]["text"].lower()
+
+
+def test_item_create_foreign_club_option_item_refused(call, gm_connection, club, other_club):
+    """Foreign-club option item refused."""
+    _, secret = gm_connection
+    foreign_item = Item.objects.create(club=other_club, name="Foreign Item")
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Container",
+        is_container=True,
+        slots=[{"chance_pct": 100, "options": [{"item_id": foreign_item.pk}]}],
+    )
+    assert err
+    assert "not found in this club" in res["content"][0]["text"].lower()
+
+
+# =============================================================================
+# Duplicate names
+# =============================================================================
+
+
+def test_item_create_duplicate_name_refused_case_insensitive(call, gm_connection, club):
+    """Duplicate names refused case-insensitive."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="Gem")
+    assert not err
+    assert res["structuredContent"]["created"] is True
+    err, res = call(secret, "propose_item", name="GEM")
+    assert not err
+    assert res["structuredContent"]["created"] is False
+    assert res["structuredContent"]["proposed_change_id"] == 1
+
+
+def test_item_create_retired_name_allowed(call, gm_connection, club):
+    """Retired items do not clash with new names."""
+    _, secret = gm_connection
+    Item.objects.create(club=club, name="Old Gem", retired=True)
+    err, res = call(secret, "propose_item", name="Old Gem")
+    assert not err
+
+
+# =============================================================================
+# item_update
+# =============================================================================
+
+
+def test_item_update_changes_named_fields_only(call, call_view, gm_connection, club, club_admin):
+    """Update changes named fields only, replaces slots, undo restores."""
+    # Create an item to update
+    item = Item.objects.create(club=club, name="Original", value_cp=100)
+    _, secret = gm_connection
+    # Propose update
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        description="New description",
+        value_cp=999,
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Approve
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    item.refresh_from_db()
+    assert item.description == "New description"
+    assert item.value_cp == 999
+    # Other fields unchanged
+    assert item.name == "Original"
+
+
+def test_item_update_replace_slots(call, call_view, gm_connection, club, club_admin):
+    """Update replaces slots when given."""
+    # Make item a container first
+    item = Item.objects.create(club=club, name="Container Item", is_container=True, value_cp=100)
+    slot = ContainerSlot.objects.create(container=item, chance_pct=100, position=0)
+    ContainerSlotOption.objects.create(slot=slot, item=item, qty_min=1, qty_max=1, weight=1)
+
+    _, secret = gm_connection
+    other = Item.objects.create(club=club, name="Other Item", value_cp=50)
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        slots=[{"chance_pct": 50, "options": [{"item_id": other.pk, "qty_min": 2}]}],
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    item.refresh_from_db()
+    slots = item.slots.all()
+    assert slots.count() == 1
+    assert slots[0].chance_pct == 50
+    opts = slots[0].options.all()
+    assert opts[0].item_id == other.pk
+    assert opts[0].qty_min == 2
+
+
+def test_item_update_undo_restores(call, call_view, gm_connection, club, club_admin):
+    """Undo restores the snapshot."""
+    item = Item.objects.create(club=club, name="To Update", description="Original", value_cp=100)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        description="Updated",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    # Undo
+    resp = call_view(club_admin, "change_undo", club.slug, change_id)
+    assert resp.status_code == 302
+
+    item.refresh_from_db()
+    assert item.description == "Original"
+
+
+def test_item_update_undo_refuses_after_edit(
+    call, call_view, gm_connection, club, club_admin, client
+):
+    """Undo refuses if item was edited after update."""
+    item = Item.objects.create(club=club, name="To Update", description="Original", value_cp=100)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        description="Updated",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    # Edit the item directly
+    item.description = "Edited by someone else"
+    item.save()
+
+    # Undo should refuse - follow redirect to detail page to check error message
+    resp = call_view(club_admin, "change_undo", club.slug, change_id)
+    assert resp.status_code == 302
+    detail_url = resp.url
+    resp = client.get(detail_url)
+    assert resp.status_code == 200
+    assert "edited after it was updated" in resp.content.decode()
+
+
+# =============================================================================
+# item_retire
+# =============================================================================
+
+
+def test_item_retire_sets_retired(call, call_view, gm_connection, club, club_admin):
+    """Retire sets retired=True and never deletes."""
+    item = Item.objects.create(club=club, name="To Retire", value_cp=100)
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item_retire", name=item.name)
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    item.refresh_from_db()
+    assert item.retired is True
+    assert Item.objects.filter(pk=item.pk).exists()  # Not deleted
+
+
+def test_item_retire_undo_restores(call, call_view, gm_connection, club, club_admin):
+    """Undo restores retired=False."""
+    item = Item.objects.create(club=club, name="To Retire", value_cp=100)
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item_retire", name=item.name)
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    resp = call_view(club_admin, "change_undo", club.slug, change_id)
+    assert resp.status_code == 302
+
+    item.refresh_from_db()
+    assert item.retired is False
+
+
+def test_item_retire_undo_refuses_after_active_clash(
+    call, call_view, gm_connection, club, club_admin, client
+):
+    """Undo refuses if another active item now holds the name."""
+    item = Item.objects.create(club=club, name="To Retire", value_cp=100)
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item_retire", name=item.name)
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    # Refresh item to see if it's retired
+    item.refresh_from_db()
+    assert item.retired is True
+
+    # Create another item with same name
+    new_item = Item.objects.create(club=club, name=item.name, value_cp=50)
+    new_item.retired = False
+    new_item.save()
+
+    # Undo should refuse - follow redirect to detail page to check error message
+    resp = call_view(club_admin, "change_undo", club.slug, change_id)
+    assert resp.status_code == 302
+    detail_url = resp.url
+    resp = client.get(detail_url)
+    assert resp.status_code == 200
+    assert "active catalogue item with this name already exists" in resp.content.decode()
+
+
+# =============================================================================
+# Idempotency key and pending cap
+# =============================================================================
+
+
+def test_item_create_idempotency_key_replay(call, gm_connection):
+    """Idempotency key replay returns same proposal."""
+    _, secret = gm_connection
+    _, a = call(secret, "propose_item", name="Item", idempotency_key="key1")
+    _, b = call(secret, "propose_item", name="Item", idempotency_key="key1")
+    assert b["structuredContent"]["created"] is False
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
+
+
+def test_item_update_idempotency_key_replay(call, gm_connection, club):
+    """Idempotency key replay for update."""
+    item = Item.objects.create(club=club, name="Existing", value_cp=100)
+    _, secret = gm_connection
+    _, a = call(
+        secret, "propose_item_update", name=item.name, description="x", idempotency_key="key2"
+    )
+    _, b = call(
+        secret, "propose_item_update", name=item.name, description="x", idempotency_key="key2"
+    )
+    assert b["structuredContent"]["created"] is False
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
+
+
+def test_item_retire_idempotency_key_replay(call, gm_connection, club):
+    """Idempotency key replay for retire."""
+    item = Item.objects.create(club=club, name="To Retire", value_cp=100)
+    _, secret = gm_connection
+    _, a = call(secret, "propose_item_retire", name=item.name, idempotency_key="key3")
+    _, b = call(secret, "propose_item_retire", name=item.name, idempotency_key="key3")
+    assert b["structuredContent"]["created"] is False
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
+
+
+def test_item_create_pending_cap_20(call, gm_connection):
+    """Cap at 20 pending item_create proposals."""
+    _, secret = gm_connection
+    for i in range(20):
+        _, res = call(secret, "propose_item", name=f"Item {i}", idempotency_key=f"key-{i}")
+        assert res["structuredContent"]["created"] is True
+    err, res = call(secret, "propose_item", name="Item 21", idempotency_key="key-21")
+    assert err
+    assert "at most 20 pending" in res["content"][0]["text"].lower()
+
+
+def test_item_update_pending_cap_20(call, gm_connection, club):
+    """Cap at 20 pending item_update proposals."""
+    _, secret = gm_connection
+    items = [Item.objects.create(club=club, name=f"Existing {i}", value_cp=100) for i in range(20)]
+    for i, item in enumerate(items):
+        _, res = call(
+            secret,
+            "propose_item_update",
+            name=item.name,
+            description=f"x{i}",
+            idempotency_key=f"key-{i}",
+        )
+        assert res["structuredContent"]["created"] is True
+    extra = Item.objects.create(club=club, name="Existing 21", value_cp=100)
+    err, res = call(
+        secret, "propose_item_update", name=extra.name, description="y", idempotency_key="key-21"
+    )
+    assert err
+    assert "at most 20 pending" in res["content"][0]["text"].lower()
+
+
+def test_item_retire_pending_cap_20(call, gm_connection, club):
+    """Cap at 20 pending item_retire proposals."""
+    _, secret = gm_connection
+    items = [Item.objects.create(club=club, name=f"Retire {i}", value_cp=100) for i in range(20)]
+    for i, it in enumerate(items):
+        _, res = call(secret, "propose_item_retire", name=it.name, idempotency_key=f"key-{i}")
+        assert res["structuredContent"]["created"] is True
+    extra = Item.objects.create(club=club, name="Retire 21", value_cp=100)
+    err, res = call(secret, "propose_item_retire", name=extra.name, idempotency_key="key-21")
+    assert err
+    assert "at most 20 pending" in res["content"][0]["text"].lower()
+
+
+def test_item_pending_cap_other_connection_unaffected(
+    call, gm_connection, other_club_gm_connection
+):
+    """Other connections' proposals do not count toward cap."""
+    _, secret1 = gm_connection
+    _, secret2 = other_club_gm_connection
+    for i in range(20):
+        call(secret1, "propose_item", name=f"Item {i}", idempotency_key=f"key-{i}")
+    _, res = call(secret2, "propose_item", name="Other Item", idempotency_key="other-key")
+    assert res["structuredContent"]["created"] is True
+
+
+# =============================================================================
+# list_proposed_changes lists new kinds, admin approve works, GM gets 403
+# =============================================================================
+
+
+def test_list_proposed_changes_includes_item_kinds(call, gm_connection, club):
+    """list_proposed_changes lists item_create, item_update, item_retire."""
+    _, secret = gm_connection
+    # Create one of each
+    call(secret, "propose_item", name="Create", idempotency_key="k1")
+    Item.objects.create(club=club, name="Existing", value_cp=100)
+    call(secret, "propose_item_update", name="Existing", description="x", idempotency_key="k2")
+    Item.objects.create(club=club, name="RetireMe", value_cp=100)
+    call(secret, "propose_item_retire", name="RetireMe", idempotency_key="k3")
+
+    _, res = call(secret, "list_proposed_changes", status="all")
+    kinds = [c["kind"] for c in res["structuredContent"]["proposed_changes"]]
+    assert "item_create" in kinds
+    assert "item_update" in kinds
+    assert "item_retire" in kinds
+
+
+def test_admin_approve_item_change_works(call, call_view, gm_connection, club, club_admin):
+    """Admin can approve item changes via change view."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="New Item", idempotency_key="k1")
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    assert Item.objects.filter(name="New Item").exists()
+
+
+def test_game_master_cannot_approve_item_change(call, call_view, gm_connection, club, game_master):
+    """Game master gets 403 on approve for item changes (requires club admin)."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="New Item", idempotency_key="k1")
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    resp = call_view(game_master, "change_approve", club.slug, change_id)
+    assert resp.status_code == 403
+
+
+# =============================================================================
+# Additional tests for review feedback fixes
+# =============================================================================
+
+
+def test_item_update_diff_shows_weight_and_new_name(
+    call, call_view, gm_connection, club, club_admin, client
+):
+    """Update weight and new_name, then check the diff rows."""
+    item = Item.objects.create(club=club, name="Rope", weight_hundredth_lb=150, value_cp=100)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        weight_lb="2.50",
+        new_name="Hemp Rope",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Check diff via the change detail view
+    client.force_login(club_admin)
+    url = reverse("agent_access:change_detail", kwargs={"club_slug": club.slug, "pk": change_id})
+    resp = client.get(url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "1.5 lb" in content  # before weight
+    assert "2.5 lb" in content  # after weight
+    assert "Hemp Rope" in content  # new name in diff
+    assert "Rope" in content  # old name in diff
+
+
+def test_item_update_undo_restores_weight(call, call_view, gm_connection, club, club_admin):
+    """Update weight, approve, undo, and check the weight is restored."""
+    item = Item.objects.create(club=club, name="Rope", weight_hundredth_lb=150, value_cp=100)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        weight_lb="2.50",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Approve
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.weight_hundredth_lb == 250
+
+    # Undo
+    resp = call_view(club_admin, "change_undo", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.weight_hundredth_lb == 150  # Restored
+
+
+def test_item_update_undo_restores_name_after_rename(
+    call, call_view, gm_connection, club, club_admin
+):
+    """Rename, approve, undo, and check the old name is back."""
+    item = Item.objects.create(club=club, name="Rope", value_cp=100)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        new_name="Hemp Rope",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Approve
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.name == "Hemp Rope"
+
+    # Undo
+    resp = call_view(club_admin, "change_undo", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.name == "Rope"  # Restored
+
+
+def test_item_update_flip_to_container_no_slots_refused(call, gm_connection, club):
+    """Flip to container with no slots is refused."""
+    item = Item.objects.create(club=club, name="Bag", value_cp=100)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        is_container=True,
+        # No slots provided
+    )
+    assert err
+    assert "at least one slot" in res["content"][0]["text"].lower()
+
+
+def test_item_retire_with_retired_and_active_same_name(
+    call, call_view, gm_connection, club, club_admin
+):
+    """Retire with a retired and an active item of the same name."""
+    # Create retired item with same name first
+    Item.objects.create(club=club, name="Dup", value_cp=100, retired=True)
+    # Create active item with same name
+    active = Item.objects.create(club=club, name="Dup", value_cp=200)
+
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item_retire", name="Dup")
+    assert not err
+
+    # Should target the active item (validated against active items only)
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    change = ProposedChange.objects.get(pk=change_id)
+    # Snapshot should show retired=False (active item)
+    assert change.before.get("retired") is False
+
+    # After approve, target should be the active item
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    change.refresh_from_db()
+    assert change.target_id == active.pk
+
+
+def test_item_update_diff_weight_unchanged_when_not_proposed(
+    call, call_view, gm_connection, club, club_admin, client
+):
+    """Update with value_cp only: assert the Weight row has equal before and after."""
+    item = Item.objects.create(club=club, name="Rope", weight_hundredth_lb=150, value_cp=100)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        value_cp=500,  # Only change value_cp
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Check diff via the change detail view
+    client.force_login(club_admin)
+    url = reverse("agent_access:change_detail", kwargs={"club_slug": club.slug, "pk": change_id})
+    resp = client.get(url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    # Weight should show same before and after (1.5 lb)
+    assert "1.5 lb" in content
+    # Should not show "not listed" for after weight
+    # The diff table should have a row with Weight and both columns showing 1.5 lb
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(content, "html.parser")
+    weight_row = None
+    for row in soup.select("table tbody tr"):
+        cells = row.find_all("td")
+        if len(cells) >= 2 and "Weight" in cells[0].get_text():
+            weight_row = row
+            break
+    assert weight_row is not None, "Weight row not found in diff"
+    before_cell = weight_row.find_all("td")[1].get_text(strip=True)
+    after_cell = weight_row.find_all("td")[2].get_text(strip=True)
+    assert before_cell == after_cell == "1.5 lb", (
+        f"Expected both to be 1.5 lb, got {before_cell} -> {after_cell}"
+    )
+
+
+def test_item_update_with_retired_and_active_same_name(
+    call, call_view, gm_connection, club, club_admin
+):
+    """Update with a retired and an active item of the same name:
+    approve, then assert the active item changed."""
+    # Create retired item with same name first
+    retired = Item.objects.create(club=club, name="Dup", value_cp=100, retired=True)
+    # Create active item with same name
+    active = Item.objects.create(club=club, name="Dup", value_cp=200)
+
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name="Dup",
+        value_cp=999,
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Approve
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    # Refresh both items
+    retired.refresh_from_db()
+    active.refresh_from_db()
+
+    # Active item should have been updated
+    assert active.value_cp == 999
+    # Retired item should NOT have been updated
+    assert retired.value_cp == 100
+
+
+def test_item_update_validate_requires_bool_for_chance_pct(call, gm_connection, club):
+    """chance_pct refuses bool."""
+    item = Item.objects.create(club=club, name="Container", is_container=True, value_cp=100)
+    other = Item.objects.create(club=club, name="Other", value_cp=50)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        slots=[{"chance_pct": True, "options": [{"item_id": other.pk}]}],
+    )
+    assert err
+    assert "chance_pct must be an integer" in res["content"][0]["text"].lower()
+
+
+def test_item_update_validate_requires_bool_for_unknown(call, gm_connection, club):
+    """unknown requires bool, not string."""
+    item = Item.objects.create(club=club, name="Container", is_container=True, value_cp=100)
+    other = Item.objects.create(club=club, name="Other", value_cp=50)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        slots=[{"chance_pct": 100, "unknown": "false", "options": [{"item_id": other.pk}]}],
+    )
+    assert err
+    assert "unknown must be a boolean" in res["content"][0]["text"].lower()
+
+
+def test_item_update_validate_refuses_bool_qty_min(call, gm_connection, club):
+    """qty_min refuses bool."""
+    item = Item.objects.create(club=club, name="Container", is_container=True, value_cp=100)
+    other = Item.objects.create(club=club, name="Other", value_cp=50)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        slots=[{"chance_pct": 100, "options": [{"item_id": other.pk, "qty_min": True}]}],
+    )
+    assert err
+    assert "qty_min must be an integer" in res["content"][0]["text"].lower()
+
+
+def test_item_update_validate_refuses_bool_weight(call, gm_connection, club):
+    """weight refuses bool."""
+    item = Item.objects.create(club=club, name="Container", is_container=True, value_cp=100)
+    other = Item.objects.create(club=club, name="Other", value_cp=50)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        slots=[{"chance_pct": 100, "options": [{"item_id": other.pk, "weight": True}]}],
+    )
+    assert err
+    assert "weight must be an integer" in res["content"][0]["text"].lower()

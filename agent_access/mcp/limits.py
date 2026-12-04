@@ -16,6 +16,11 @@ MAX_PENDING_PER_CONNECTION = 20
 MAX_STOCK_LINES = 50
 MAX_LIMIT = 100
 DEFAULT_LIST_LIMIT = 25
+MAX_SYMBOL = 8
+MAX_UNIT_NAME = 40
+MAX_INT = 2147483647
+MAX_SLOTS = 50
+MAX_SLOT_OPTIONS = 20
 
 MIN_COST = 1
 
@@ -55,4 +60,9 @@ LIMITS = {
     "list_status_all": LIST_STATUS_ALL,
     "magic_types": MAGIC_TYPES,
     "rarities": RARITIES,
+    "max_symbol": MAX_SYMBOL,
+    "max_unit_name": MAX_UNIT_NAME,
+    "max_int": MAX_INT,
+    "max_slots": MAX_SLOTS,
+    "max_slot_options": MAX_SLOT_OPTIONS,
 }

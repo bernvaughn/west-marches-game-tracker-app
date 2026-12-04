@@ -143,15 +143,16 @@ def test_club_admin_sees_messages(rf, club, club_admin, game_master):
 
 
 def test_both_see_proposed_items_and_downtime_requests(rf, club, game_master, club_admin):
-    """Both GM and admin see proposed items and downtime point requests."""
+    """Admin sees proposed items; both see downtime point requests."""
     _seed_all(club, game_master)
     req_gm = _req(rf, game_master, club)
     req_admin = _req(rf, club_admin, club)
-    for req in (req_gm, req_admin):
-        desk = build_session_desk(req)
-        labels = {a.label for a in desk["waiting"]}
-        assert "Proposed items" in labels
-        assert "Downtime point requests" in labels
+    gm_labels = {a.label for a in build_session_desk(req_gm)["waiting"]}
+    admin_labels = {a.label for a in build_session_desk(req_admin)["waiting"]}
+    assert "Proposed items" in admin_labels
+    assert "Proposed items" not in gm_labels
+    assert "Downtime point requests" in gm_labels
+    assert "Downtime point requests" in admin_labels
 
 
 def test_zero_count_rows_hidden(rf, club, game_master):
