@@ -1,0 +1,131 @@
+"""The item_retire change kind."""
+
+from django.utils import timezone
+
+from . import register
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .item import (
+    find_item,
+    item_fields,
+    validate_name,
+)
+
+
+FIELD_LABELS = {
+    "name": "Name",
+    "retired": "Retired",
+}
+
+
+def validate(club, raw: dict) -> dict:
+    """Validate raw input and return a cleaned dict: name only.
+
+    - Rejects unknown keys
+    - Name required (200 max) and identifies the item (case-insensitive)
+    - Sets retired=True
+    """
+    unknown = set(raw.keys()) - {"name"}
+    if unknown:
+        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+
+    name = validate_name(raw.get("name"))
+
+    item = find_item(club, name)
+    if item is None:
+        raise ChangeInvalid(
+            f"No catalogue item with name {name!r} in this club.",
+            errors={"name": f"No catalogue item with name {name!r} in this club."},
+        )
+
+    return {"name": name}
+
+
+def snapshot(club, cleaned: dict) -> dict:
+    """Snapshot of the item's current retired status."""
+    item = find_item(club, cleaned["name"])
+    return {"retired": item.retired} if item else {}
+
+
+def apply(change, actor):
+    """Set the item's retired=True (never deletes it), store applied, return it.
+
+    Refuses (ChangeInvalid) if the item's retired status no longer matches the
+    snapshot taken at proposal time ("changed since proposal").
+    """
+    from items.models import Item
+
+    name = change.payload["name"]
+    item = Item.objects.for_club(change.club).filter(name__iexact=name).first()
+    if item is None:
+        raise ChangeInvalid(f"No catalogue item with name {name!r} in this club.")
+
+    # Stale check: current retired must match the snapshot taken at proposal.
+    if item.retired != change.before.get("retired", False):
+        raise ChangeInvalid(
+            "This item changed since it was proposed. Open it again and re-propose.",
+        )
+
+    item.retired = True
+    item.save(update_fields=["retired"])
+
+    change.applied = {"retired": True}
+    change.target = item
+    return item
+
+
+def undo(change, actor) -> None:
+    """Set retired=False unless an active item now holds the name."""
+    from items.models import Item
+    from ..models import ProposedChange
+
+    if change.status != ProposedChange.Status.APPROVED:
+        raise ChangeNotUndoable("Only approved changes can be undone")
+
+    # Use change.target to get the exact item that was retired
+    if change.target is None:
+        raise ChangeNotUndoable("The item no longer exists")
+    item = change.target
+
+    if not item.retired:
+        raise ChangeNotUndoable("The item was edited after it was retired")
+
+    # Check if another active item now has this name
+    name = change.payload["name"]
+    clash = Item.objects.for_club(change.club).filter(retired=False, name__iexact=name).exclude(pk=item.pk).first()
+    if clash is not None:
+        raise ChangeNotUndoable(
+            f"An active catalogue item with this name already exists (item_id={clash.pk}). Cannot restore."
+        )
+
+    item.retired = False
+    item.save(update_fields=["retired"])
+
+
+def diff(change) -> list[DiffRow]:
+    """Return one DiffRow for retired: before = snapshot, after = True."""
+    before = change.before or {}
+    payload = change.effective_payload if hasattr(change, "effective_payload") else (
+        change.edited_payload if change.edited_payload is not None else change.payload
+    )
+    rows = []
+    rows.append(
+        DiffRow(
+            label=FIELD_LABELS["retired"],
+            before="Yes" if before.get("retired") else "No",
+            after="Yes",
+        )
+    )
+    return rows
+
+
+item_retire = ChangeKind(
+    key="item_retire",
+    label="Retire item",
+    validate=validate,
+    snapshot=snapshot,
+    apply=apply,
+    undo=undo,
+    diff=diff,
+)
+
+register(item_retire)

@@ -9,8 +9,21 @@ from django.db import transaction
 from django.urls import reverse
 from mcp.server.mcpserver import Context
 
-from agent_access.mcp.limits import MAX_NAME, MAX_TEXT, STATUSES
-from agent_access.models import ProposedItem
+from agent_access.change_kinds import ChangeInvalid
+from agent_access.mcp.limits import (
+    MAX_DESCRIPTION,
+    MAX_IDEMPOTENCY_KEY,
+    MAX_NAME,
+    MAX_NOTE,
+    MAX_PENDING_PER_CONNECTION,
+)
+from agent_access.models import ProposedChange, ProposedItem
+from agent_access.services import changes as changes_service
+from agent_access.services.pending import (
+    PendingCapExceeded,
+    check_pending_cap,
+    find_by_idempotency_key,
+)
 from items.models import Item
 from ledger.coins import format_coins
 
@@ -44,6 +57,45 @@ def _serialize(p, mcp_ctx):
     }
 
 
+def _review_url_change(mcp_ctx: Context, club, change: ProposedChange) -> str:
+    """Return the review URL for a proposed change, or empty string if not found."""
+    try:
+        path = reverse(
+            "agent_access:change_detail", kwargs={"club_slug": club.slug, "pk": change.pk}
+        )
+    except Exception:
+        return ""
+    try:
+        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
+    except AttributeError:
+        return path
+    return base + path
+
+
+def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
+    """Serialize a ProposedChange for MCP responses."""
+    return {
+        "proposed_change_id": change.pk,
+        "kind": change.kind,
+        "status": change.status,
+        "payload": change.payload,
+        "before": change.before,
+        "applied": change.applied,
+        "note": change.note,
+        "review_url": _review_url_change(mcp_ctx, change.club, change),
+        "created": change.created.isoformat() if change.created else None,
+        "decided": (
+            change.approved_at.isoformat()
+            if change.approved_at
+            else change.rejected_at.isoformat()
+            if change.rejected_at
+            else change.reversed_at.isoformat()
+            if change.reversed_at
+            else None
+        ),
+    }
+
+
 @agent_tool
 def propose_item(
     ctx,
@@ -53,12 +105,30 @@ def propose_item(
     traits: str = "",
     details: str = "",
     gm_details: str = "",
+    symbol: str = "",
+    rarity: str = "",
+    magic_type: str = "",
     value_cp: int = 0,
+    weight_lb: str | None = None,
+    is_container: bool = False,
+    is_stacked: bool = False,
+    unit_name: str = "",
+    value_units: int = 1,
+    slots: list | None = None,
+    note: str = "",
+    idempotency_key: str = "",
 ) -> dict[str, Any]:
     """Propose a new catalogue item. It is not usable until a game master approves it.
 
-    Refused if an active item already has this name. If you already proposed this name and it
-    is still pending, that proposal is returned with created false.
+    Accepts every stored item field plus `slots` for containers.
+    Refused if an active item already has this name.
+    If you already proposed this name and it is still pending, that proposal is
+    returned with created: false. The same applies if you repeat the same
+    idempotency key.
+
+    Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
+    value_cp 0..2147483647, weight_lb up to 2 decimals, value_units >= 1.
+    At most 20 pending item_create proposals per connection.
     """
     name = (name or "").strip()
     if not name:
@@ -71,45 +141,302 @@ def propose_item(
         ("details", details),
         ("gm_details", gm_details),
     ):
-        if len(text or "") > MAX_TEXT:
-            raise ToolError(f"{label} must be at most {MAX_TEXT} characters.")
+        if len(text or "") > MAX_DESCRIPTION:
+            raise ToolError(f"{label} must be at most {MAX_DESCRIPTION} characters.")
     if isinstance(value_cp, bool) or not isinstance(value_cp, int) or value_cp < 0:
         raise ToolError("value_cp must be a whole number of copper pieces, 0 or more.")
+    if len(note or "") > MAX_NOTE:
+        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError("idempotency_key must be at most 200 characters.")
+
+    raw = {"name": name}
+    if description:
+        raw["description"] = description
+    if traits:
+        raw["traits"] = traits
+    if details:
+        raw["details"] = details
+    if gm_details:
+        raw["gm_details"] = gm_details
+    if symbol:
+        raw["symbol"] = symbol
+    if rarity:
+        raw["rarity"] = rarity
+    if magic_type:
+        raw["magic_type"] = magic_type
+    if value_cp != 0:
+        raw["value_cp"] = value_cp
+    if weight_lb is not None:
+        raw["weight_lb"] = weight_lb
+    if is_container:
+        raw["is_container"] = True
+    if is_stacked:
+        raw["is_stacked"] = True
+    if unit_name:
+        raw["unit_name"] = unit_name
+    if value_units != 1:
+        raw["value_units"] = value_units
+    if slots is not None:
+        raw["slots"] = slots
+
+    club = ctx.club
+    connection = ctx.connection
 
     with transaction.atomic():
-        existing = Item.objects.for_club(ctx.club).filter(retired=False, name__iexact=name).first()
+        # 1. Idempotency key lookup
+        existing = find_by_idempotency_key(connection, idempotency_key)
         if existing:
-            raise ToolError(
-                f"An active catalogue item named '{existing.name}' already exists "
-                f"(item_id {existing.pk}). Use that item."
+            return _serialize_change(existing, mcp_ctx) | {"created": False}
+
+        # 2. Pending-name check (case-insensitive)
+        pending_changes = ProposedChange.objects.for_club(club).filter(
+            connection=connection,
+            kind="item_create",
+            status=ProposedChange.Status.PENDING,
+        )
+        for pending in pending_changes:
+            if pending.payload.get("name", "").strip().casefold() == name.casefold():
+                return _serialize_change(pending, mcp_ctx) | {"created": False}
+
+        # 3. Limit: at most MAX_PENDING_PER_CONNECTION pending item_create proposals
+        try:
+            check_pending_cap(
+                connection,
+                "item_create",
+                "item",
+                MAX_PENDING_PER_CONNECTION,
             )
-        pending = (
-            ProposedItem.objects.for_club(ctx.club)
-            .filter(status=ProposedItem.Status.PENDING, name__iexact=name)
-            .order_by("pk")
-            .first()
+        except PendingCapExceeded as exc:
+            raise ToolError(exc.message) from exc
+
+        # 4. Propose the change
+        try:
+            change, created = changes_service.propose(
+                connection,
+                "item_create",
+                raw,
+                note=note,
+                idempotency_key=idempotency_key,
+            )
+        except ChangeInvalid as exc:
+            errors = getattr(exc, "errors", {})
+            if errors:
+                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
+                raise ToolError(f"{exc}: {msg}") from exc
+            raise ToolError(str(exc)) from exc
+
+    return _serialize_change(change, mcp_ctx) | {"created": created}
+
+
+@agent_tool
+def propose_item_update(
+    ctx,
+    mcp_ctx: Context,
+    name: str = "",
+    description: str | None = None,
+    traits: str | None = None,
+    details: str | None = None,
+    gm_details: str | None = None,
+    symbol: str | None = None,
+    rarity: str | None = None,
+    magic_type: str | None = None,
+    value_cp: int | None = None,
+    weight_lb: str | None = None,
+    is_container: bool | None = None,
+    is_stacked: bool | None = None,
+    unit_name: str | None = None,
+    value_units: int | None = None,
+    slots: list | None = None,
+    new_name: str | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Change named fields of one catalogue item.
+
+    Identifies the item by name (case-insensitive). At least one field must be
+    provided. Use `new_name` to rename. `slots` replaces the whole loot table.
+    Nothing changes until a club admin approves it.
+
+    Refused if the item changed since the proposal (stale) at approval time.
+
+    Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
+    value_cp 0..2147483647, weight_lb up to 2 decimals, value_units >= 1.
+    At most 20 pending item_update proposals per connection.
+    """
+    name = (name or "").strip()
+    if not name:
+        raise ToolError("name is required.")
+    if len(name) > MAX_NAME:
+        raise ToolError(f"name must be at most {MAX_NAME} characters.")
+    if len(note or "") > MAX_NOTE:
+        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError("idempotency_key must be at most 200 characters.")
+
+    raw = {"name": name}
+    if description is not None:
+        raw["description"] = description
+    if traits is not None:
+        raw["traits"] = traits
+    if details is not None:
+        raw["details"] = details
+    if gm_details is not None:
+        raw["gm_details"] = gm_details
+    if symbol is not None:
+        raw["symbol"] = symbol
+    if rarity is not None:
+        raw["rarity"] = rarity
+    if magic_type is not None:
+        raw["magic_type"] = magic_type
+    if value_cp is not None:
+        raw["value_cp"] = value_cp
+    if weight_lb is not None:
+        raw["weight_lb"] = weight_lb
+    if is_container is not None:
+        raw["is_container"] = is_container
+    if is_stacked is not None:
+        raw["is_stacked"] = is_stacked
+    if unit_name is not None:
+        raw["unit_name"] = unit_name
+    if value_units is not None:
+        raw["value_units"] = value_units
+    if slots is not None:
+        raw["slots"] = slots
+    if new_name is not None:
+        raw["new_name"] = new_name
+
+    if len(raw) == 1:
+        raise ToolError("At least one field to change must be provided.")
+
+    club = ctx.club
+    connection = ctx.connection
+
+    with transaction.atomic():
+        existing = find_by_idempotency_key(connection, idempotency_key)
+        if existing:
+            return _serialize_change(existing, mcp_ctx) | {"created": False}
+
+        pending_changes = ProposedChange.objects.for_club(club).filter(
+            connection=connection,
+            kind="item_update",
+            status=ProposedChange.Status.PENDING,
         )
-        if pending:
-            return _serialize(pending, mcp_ctx) | {"created": False}
-        proposal = ProposedItem.objects.create(
-            club=ctx.club,
-            connection=ctx.connection,
-            name=name,
-            description=description or "",
-            traits=traits or "",
-            details=details or "",
-            gm_details=gm_details or "",
-            value_cp=value_cp,
+        for pending in pending_changes:
+            if pending.payload.get("name", "").strip().casefold() == name.casefold():
+                return _serialize_change(pending, mcp_ctx) | {"created": False}
+
+        try:
+            check_pending_cap(
+                connection,
+                "item_update",
+                "item update",
+                MAX_PENDING_PER_CONNECTION,
+            )
+        except PendingCapExceeded as exc:
+            raise ToolError(exc.message) from exc
+
+        try:
+            change, created = changes_service.propose(
+                connection,
+                "item_update",
+                raw,
+                note=note,
+                idempotency_key=idempotency_key,
+            )
+        except ChangeInvalid as exc:
+            errors = getattr(exc, "errors", {})
+            if errors:
+                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
+                raise ToolError(f"{exc}: {msg}") from exc
+            raise ToolError(str(exc)) from exc
+
+    return _serialize_change(change, mcp_ctx) | {"created": created}
+
+
+@agent_tool
+def propose_item_retire(
+    ctx,
+    mcp_ctx: Context,
+    name: str = "",
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Retire a catalogue item by setting retired=True.
+
+    Never deletes an item. Nothing changes until a club admin approves it.
+
+    Identifies the item by name (case-insensitive). Refused if the item's
+    retired status changed since the proposal (stale) at approval time.
+
+    Limits: name 200 chars, note 2000 chars.
+    At most 20 pending item_retire proposals per connection.
+    """
+    name = (name or "").strip()
+    if not name:
+        raise ToolError("name is required.")
+    if len(name) > MAX_NAME:
+        raise ToolError(f"name must be at most {MAX_NAME} characters.")
+    if len(note or "") > MAX_NOTE:
+        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError("idempotency_key must be at most 200 characters.")
+
+    raw = {"name": name}
+
+    club = ctx.club
+    connection = ctx.connection
+
+    with transaction.atomic():
+        existing = find_by_idempotency_key(connection, idempotency_key)
+        if existing:
+            return _serialize_change(existing, mcp_ctx) | {"created": False}
+
+        pending_changes = ProposedChange.objects.for_club(club).filter(
+            connection=connection,
+            kind="item_retire",
+            status=ProposedChange.Status.PENDING,
         )
-    return _serialize(proposal, mcp_ctx) | {"created": True}
+        for pending in pending_changes:
+            if pending.payload.get("name", "").strip().casefold() == name.casefold():
+                return _serialize_change(pending, mcp_ctx) | {"created": False}
+
+        try:
+            check_pending_cap(
+                connection,
+                "item_retire",
+                "item retire",
+                MAX_PENDING_PER_CONNECTION,
+            )
+        except PendingCapExceeded as exc:
+            raise ToolError(exc.message) from exc
+
+        try:
+            change, created = changes_service.propose(
+                connection,
+                "item_retire",
+                raw,
+                note=note,
+                idempotency_key=idempotency_key,
+            )
+        except ChangeInvalid as exc:
+            errors = getattr(exc, "errors", {})
+            if errors:
+                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
+                raise ToolError(f"{exc}: {msg}") from exc
+            raise ToolError(str(exc)) from exc
+
+    return _serialize_change(change, mcp_ctx) | {"created": created}
 
 
 @agent_tool
 def list_proposed_items(ctx, mcp_ctx: Context, status: str = "pending") -> dict[str, Any]:
-    """List item proposals for this club. Status is pending, approved, rejected or all.
+    """List item proposals for this club (legacy ProposedItem table). Status is pending, approved, rejected or all.
 
     Nothing here is usable until a game master approves it.
+    Use list_proposed_changes for the new item_create, item_update, item_retire proposals.
     """
+    from agent_access.mcp.limits import STATUSES
     if status != "all" and status not in STATUSES:
         raise ToolError("status must be pending, approved, rejected or all.")
     qs = ProposedItem.objects.for_club(ctx.club)

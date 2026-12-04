@@ -1,0 +1,662 @@
+"""Shared helpers for the item change kinds.
+
+Not a registered change kind itself. Holds the field list, item lookup,
+text/rarity/magic/weight/stack rules, loot-table validation, item_fields(item)
+and item_slots(item) snapshots, apply_fields, replace_slots.
+"""
+
+from decimal import Decimal, InvalidOperation
+
+from django.core.exceptions import ValidationError
+
+from agent_access.mcp.limits import (
+    MAX_DESCRIPTION,
+    MAX_INT,
+    MAX_NAME,
+    MAX_SLOT_OPTIONS,
+    MAX_SLOTS,
+    MAX_SYMBOL,
+    MAX_UNIT_NAME,
+    MAGIC_TYPES,
+    RARITIES,
+)
+from items.models import ContainerSlot, ContainerSlotOption, Item
+from items.weights import format_weight
+
+from .base import ChangeInvalid
+
+# All fields an item can have in a proposal
+ITEM_FIELDS = [
+    "name",
+    "symbol",
+    "description",
+    "traits",
+    "details",
+    "gm_details",
+    "rarity",
+    "magic_type",
+    "value_cp",
+    "weight_lb",
+    "is_container",
+    "is_stacked",
+    "unit_name",
+    "value_units",
+    "slots",
+]
+
+
+def item_fields(item) -> dict:
+    """Read an Item's proposal fields as JSON-safe values."""
+    return {
+        "name": item.name,
+        "symbol": item.symbol,
+        "description": item.description,
+        "traits": item.traits,
+        "details": item.details,
+        "gm_details": item.gm_details,
+        "rarity": item.rarity,
+        "magic_type": item.magic_type,
+        "value_cp": item.value_cp,
+        "weight_lb": _weight_lb(item.weight_hundredth_lb),
+        "is_container": item.is_container,
+        "is_stacked": item.is_stacked,
+        "unit_name": item.unit_name,
+        "value_units": item.value_units,
+    }
+
+
+def item_slots(item) -> list[dict]:
+    """Read an Item's slots and options as a JSON-safe list."""
+    slots_data = []
+    for slot in item.slots.prefetch_related("options__item").order_by("position", "id"):
+        options_data = []
+        for opt in slot.options.all():
+            options_data.append(
+                {
+                    "item_id": opt.item_id,
+                    "qty_min": opt.qty_min,
+                    "qty_max": opt.qty_max,
+                    "weight": opt.weight,
+                }
+            )
+        slots_data.append(
+            {
+                "chance_pct": slot.chance_pct,
+                "unknown": slot.unknown,
+                "options": options_data,
+            }
+        )
+    return slots_data
+
+
+def _weight_lb(hundredths):
+    """Convert hundredths of lb to a 2-decimal string, or None if blank."""
+    if hundredths is None:
+        return None
+    # Use Decimal for exact 2-decimal representation
+    return str(Decimal(hundredths) / Decimal("100"))
+
+
+def validate_weight_lb(value):
+    """Validate and parse a weight string into hundredths (int) or None for empty/blank."""
+    if value is None or value == "":
+        return None
+    try:
+        d = Decimal(str(value))
+    except (InvalidOperation, ValueError) as err:
+        raise ChangeInvalid(
+            "weight_lb must be a number with up to 2 decimal places.",
+            errors={"weight_lb": "weight_lb must be a number with up to 2 decimal places."},
+        ) from err
+    if d < 0:
+        raise ChangeInvalid(
+            "weight_lb must be 0 or more.",
+            errors={"weight_lb": "weight_lb must be 0 or more."},
+        )
+    # Check decimal places
+    if d.as_tuple().exponent < -2:
+        raise ChangeInvalid(
+            "weight_lb must have at most 2 decimal places.",
+            errors={"weight_lb": "weight_lb must have at most 2 decimal places."},
+        )
+    hundredths = int((d * Decimal("100")).quantize(Decimal("1")))
+    if hundredths > MAX_INT:
+        raise ChangeInvalid(
+            f"weight_lb exceeds the maximum of {MAX_INT / 100:.2f} lb.",
+            errors={"weight_lb": f"weight_lb exceeds the maximum of {MAX_INT / 100:.2f} lb."},
+        )
+    return hundredths
+
+
+def find_item(club, name):
+    """Return the item in the club with this name (case-insensitive), or None."""
+    return Item.objects.for_club(club).filter(name__iexact=name).first()
+
+
+def active_name_clash(club, name, exclude_pk=None):
+    """Return the active item in the club with this name (case-insensitive)."""
+    qs = Item.objects.for_club(club).filter(retired=False, name__iexact=name)
+    if exclude_pk is not None:
+        qs = qs.exclude(pk=exclude_pk)
+    return qs.first()
+
+
+def validate_name(name):
+    """Validate the item name: required, stripped, at most 200 characters."""
+    name = (name or "").strip()
+    if not name:
+        raise ChangeInvalid("Name is required.", errors={"name": "Name is required."})
+    if len(name) > MAX_NAME:
+        raise ChangeInvalid(
+            f"Name exceeds {MAX_NAME} characters",
+            errors={"name": f"Name exceeds {MAX_NAME} characters"},
+        )
+    return name
+
+
+def validate_text_field(value, field_name, max_len=MAX_DESCRIPTION):
+    """Validate a text field: at most max_len characters."""
+    text = value or ""
+    if len(text) > max_len:
+        raise ChangeInvalid(
+            f"{field_name} exceeds {max_len} characters",
+            errors={field_name: f"{field_name} exceeds {max_len} characters"},
+        )
+    return text
+
+
+def validate_symbol(value):
+    """Validate symbol: at most 8 characters."""
+    text = value or ""
+    if len(text) > MAX_SYMBOL:
+        raise ChangeInvalid(
+            f"symbol must be at most {MAX_SYMBOL} characters",
+            errors={"symbol": f"symbol must be at most {MAX_SYMBOL} characters"},
+        )
+    return text
+
+
+def validate_unit_name(value):
+    """Validate unit_name: at most 40 characters."""
+    text = value or ""
+    if len(text) > MAX_UNIT_NAME:
+        raise ChangeInvalid(
+            f"unit_name must be at most {MAX_UNIT_NAME} characters",
+            errors={"unit_name": f"unit_name must be at most {MAX_UNIT_NAME} characters"},
+        )
+    return text
+
+
+def validate_rarity(value):
+    """Validate rarity: must be a stored key or blank."""
+    if value == "" or value is None:
+        return ""
+    if value not in RARITIES:
+        raise ChangeInvalid(
+            f"Invalid rarity: {value}. Must be one of the allowed rarity keys.",
+            errors={"rarity": f"Invalid rarity: {value}."},
+        )
+    return value
+
+
+def validate_magic_type(value):
+    """Validate magic_type: must be a stored key or blank."""
+    if value == "" or value is None:
+        return ""
+    if value not in MAGIC_TYPES:
+        raise ChangeInvalid(
+            f"Invalid magic_type: {value}. Must be one of the allowed magic type keys.",
+            errors={"magic_type": f"Invalid magic_type: {value}."},
+        )
+    return value
+
+
+def validate_value_cp(value):
+    """Validate value_cp: whole number, 0 to MAX_INT; bool refused."""
+    if isinstance(value, bool):
+        raise ChangeInvalid(
+            "value_cp must be a whole number of copper pieces, 0 or more.",
+            errors={"value_cp": "value_cp must be a whole number of copper pieces, 0 or more."},
+        )
+    try:
+        val = int(value)
+    except (TypeError, ValueError) as err:
+        raise ChangeInvalid(
+            "value_cp must be a whole number of copper pieces, 0 or more.",
+            errors={"value_cp": "value_cp must be a whole number of copper pieces, 0 or more."},
+        ) from err
+    if val < 0:
+        raise ChangeInvalid(
+            "value_cp must be 0 or more.",
+            errors={"value_cp": "value_cp must be 0 or more."},
+        )
+    if val > MAX_INT:
+        raise ChangeInvalid(
+            f"value_cp exceeds the maximum of {MAX_INT}.",
+            errors={"value_cp": f"value_cp exceeds the maximum of {MAX_INT}."},
+        )
+    return val
+
+
+def validate_value_units(value):
+    """Validate value_units: whole number, 1 to MAX_INT."""
+    try:
+        val = int(value)
+    except (TypeError, ValueError) as err:
+        raise ChangeInvalid(
+            "value_units must be a whole number of 1 or more.",
+            errors={"value_units": "value_units must be a whole number of 1 or more."},
+        ) from err
+    if val < 1:
+        raise ChangeInvalid(
+            "value_units must be 1 or more.",
+            errors={"value_units": "value_units must be 1 or more."},
+        )
+    if val > MAX_INT:
+        raise ChangeInvalid(
+            f"value_units exceeds the maximum of {MAX_INT}.",
+            errors={"value_units": f"value_units exceeds the maximum of {MAX_INT}."},
+        )
+    return val
+
+
+def validate_stack_rules(is_stacked, unit_name, value_units, is_container):
+    """Validate stacked/container rules (mirror the form)."""
+    if is_stacked and is_container:
+        raise ChangeInvalid(
+            "An item is a container or stacked, never both.",
+            errors={"is_stacked": "An item is a container or stacked, never both."},
+        )
+    if is_stacked and not unit_name:
+        raise ChangeInvalid(
+            "A stacked item needs a unit name.",
+            errors={"unit_name": "A stacked item needs a unit name."},
+        )
+    if not is_stacked and (unit_name or value_units != 1):
+        raise ChangeInvalid(
+            "A non-stacked item cannot have a unit name or value_units other than 1.",
+            errors={"is_stacked": "A non-stacked item cannot have a unit name or value_units other than 1."},
+        )
+
+
+def validate_slots(club, is_container, slots, container_pk=None):
+    """Validate a container's loot table.
+
+    Returns a cleaned list of slots with options containing item_id, qty_min,
+    qty_max, weight. Each slot has chance_pct (1-100, default 100), unknown
+    (default false), and options (1 to MAX_SLOT_OPTIONS). Each option item is
+    a non-retired catalogue item of this club, not the container itself.
+    """
+    if not is_container:
+        if slots is not None:
+            raise ChangeInvalid(
+                "slots is only allowed when is_container is true.",
+                errors={"slots": "slots is only allowed when is_container is true."},
+            )
+        return []
+
+    if slots is None:
+        slots = []
+
+    if not isinstance(slots, list):
+        raise ChangeInvalid(
+            "slots must be a list.",
+            errors={"slots": "slots must be a list."},
+        )
+
+    if len(slots) > MAX_SLOTS:
+        raise ChangeInvalid(
+            f"slots exceeds the maximum of {MAX_SLOTS}.",
+            errors={"slots": f"slots exceeds the maximum of {MAX_SLOTS}."},
+        )
+
+    # New container must have at least one slot
+    if container_pk is None and len(slots) == 0:
+        raise ChangeInvalid(
+            "A new container needs at least one slot.",
+            errors={"slots": ["A new container needs at least one slot."]},
+        )
+
+    cleaned_slots = []
+    for i, slot in enumerate(slots):
+        slot_num = i + 1
+        if not isinstance(slot, dict):
+            raise ChangeInvalid(
+                f"Slot {slot_num} must be an object.",
+                errors={"slots": f"Slot {slot_num} must be an object."},
+            )
+
+        chance_pct = slot.get("chance_pct", 100)
+        if not isinstance(chance_pct, int) or not (1 <= chance_pct <= 100):
+            raise ChangeInvalid(
+                f"Slot {slot_num}: chance_pct must be an integer from 1 to 100.",
+                errors={"slots": f"Slot {slot_num}: chance_pct must be an integer from 1 to 100."},
+            )
+
+        unknown = bool(slot.get("unknown", False))
+
+        options = slot.get("options", [])
+        if not isinstance(options, list):
+            raise ChangeInvalid(
+                f"Slot {slot_num}: options must be a list.",
+                errors={"slots": f"Slot {slot_num}: options must be a list."},
+            )
+
+        if not options:
+            raise ChangeInvalid(
+                f"Slot {slot_num} has no options. A new container needs at least one option per slot.",
+                errors={"slots": f"Slot {slot_num} has no options."},
+            )
+
+        if len(options) > MAX_SLOT_OPTIONS:
+            raise ChangeInvalid(
+                f"Slot {slot_num}: options exceeds the maximum of {MAX_SLOT_OPTIONS}.",
+                errors={"slots": f"Slot {slot_num}: options exceeds the maximum of {MAX_SLOT_OPTIONS}."},
+            )
+
+        cleaned_options = []
+        for j, opt in enumerate(options):
+            opt_num = j + 1
+            if not isinstance(opt, dict):
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num} must be an object.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num} must be an object."},
+                )
+
+            item_id = opt.get("item_id")
+            if item_id is None:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: item_id is required.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: item_id is required."},
+                )
+
+            try:
+                item_id = int(item_id)
+            except (TypeError, ValueError) as err:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: item_id must be an integer.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: item_id must be an integer."},
+                ) from err
+
+            option_item = Item.objects.for_club(club).filter(pk=item_id).first()
+            if option_item is None:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: item with id {item_id} not found in this club.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: item with id {item_id} not found in this club."},
+                )
+            if option_item.retired:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: item '{option_item.name}' is retired and cannot be added.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: item is retired."},
+                )
+            if container_pk is not None and option_item.pk == container_pk:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: a container cannot contain itself.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: a container cannot contain itself."},
+                )
+
+            qty_min = opt.get("qty_min", 1)
+            try:
+                qty_min = int(qty_min)
+            except (TypeError, ValueError) as err:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: qty_min must be an integer of 1 or more.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_min must be an integer of 1 or more."},
+                ) from err
+            if qty_min < 1:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: qty_min must be 1 or more.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_min must be 1 or more."},
+                )
+            if qty_min > MAX_INT:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: qty_min exceeds the maximum of {MAX_INT}.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_min exceeds the maximum of {MAX_INT}."},
+                )
+
+            qty_max = opt.get("qty_max", qty_min)
+            try:
+                qty_max = int(qty_max)
+            except (TypeError, ValueError) as err:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: qty_max must be an integer.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_max must be an integer."},
+                ) from err
+            if qty_max < qty_min:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: qty_max must be >= qty_min.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_max must be >= qty_min."},
+                )
+            if qty_max > MAX_INT:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: qty_max exceeds the maximum of {MAX_INT}.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_max exceeds the maximum of {MAX_INT}."},
+                )
+
+            weight = opt.get("weight", 1)
+            try:
+                weight = int(weight)
+            except (TypeError, ValueError) as err:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: weight must be an integer of 1 or more.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: weight must be an integer of 1 or more."},
+                ) from err
+            if weight < 1:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: weight must be 1 or more.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: weight must be 1 or more."},
+                )
+            if weight > MAX_INT:
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: weight exceeds the maximum of {MAX_INT}.",
+                    errors={"slots": f"Slot {slot_num}, option {opt_num}: weight exceeds the maximum of {MAX_INT}."},
+                )
+
+            cleaned_options.append(
+                {
+                    "item_id": option_item.pk,
+                    "qty_min": qty_min,
+                    "qty_max": qty_max,
+                    "weight": weight,
+                }
+            )
+
+        cleaned_slots.append(
+            {
+                "chance_pct": chance_pct,
+                "unknown": unknown,
+                "options": cleaned_options,
+            }
+        )
+
+    # After all slots cleaned, run container config validation (depth, cycles, cross-club)
+    # Check depth and cycles using the proposed slots and existing database
+    validate_container_slots_config(club, cleaned_slots, container_pk)
+
+    return cleaned_slots
+
+
+def validate_container_slots_config(club, cleaned_slots, container_pk=None):
+    """Validate a container's slot configuration for depth and cycles.
+
+    Uses the cleaned slots data and checks against existing containers in the database.
+    Raises ChangeInvalid if validation fails.
+    """
+    from items.containers import MAX_DEPTH
+
+    # Build a graph of container -> child containers for the proposed container
+    # and all existing containers in the club.
+    # We'll check cycles and depth by traversing this graph.
+
+    # Get existing container children from database
+    # Exclude the container being updated (container_pk) to allow replacing its slots
+    existing_children = {}
+    existing_parents = {}
+    for slot in ContainerSlot.objects.filter(container__club=club).select_related(
+        "container"
+    ).prefetch_related("options__item"):
+        container_id = slot.container_id
+        if container_pk is not None and container_id == container_pk:
+            continue
+        for opt in slot.options.all():
+            if opt.item.is_container:
+                existing_children.setdefault(container_id, set()).add(opt.item_id)
+                existing_parents.setdefault(opt.item_id, set()).add(container_id)
+
+    # Add proposed container's children
+    proposed_children = set()
+    for slot in cleaned_slots:
+        for opt in slot["options"]:
+            if Item.objects.for_club(club).filter(pk=opt["item_id"], is_container=True).exists():
+                proposed_children.add(opt["item_id"])
+
+    # The proposed container's ID (use a negative number to avoid collision)
+    proposed_id = container_pk or -1
+
+    # Check self-containment
+    if proposed_id in proposed_children:
+        raise ChangeInvalid(
+            f"Container contains itself.",
+            errors={"slots": ["A container cannot contain itself."]},
+        )
+
+    # Check cycles using DFS
+    def has_cycle(start, target, visited, graph):
+        """Check if target is reachable from start in graph."""
+        if start == target:
+            return True
+        if start in visited:
+            return False
+        visited.add(start)
+        for child in graph.get(start, set()):
+            if has_cycle(child, target, visited, graph):
+                return True
+        return False
+
+    # Build full graph for cycle detection
+    full_graph = {}
+    for k, v in existing_children.items():
+        full_graph[k] = set(v)
+    full_graph[proposed_id] = proposed_children
+
+    # Check if proposed container creates a cycle with existing containers
+    for existing_id in existing_children:
+        if has_cycle(proposed_id, existing_id, set(), full_graph) and \
+           has_cycle(existing_id, proposed_id, set(), full_graph):
+            raise ChangeInvalid(
+                f"Container creates a cycle with existing container.",
+                errors={"slots": ["Container nesting creates a cycle."]},
+            )
+
+    # Check depth
+    def get_depth_down(node, graph, memo, visiting):
+        if node in memo:
+            return memo[node]
+        if node in visiting:
+            # Cycle detected - return a large depth to trigger the depth check
+            return MAX_DEPTH + 1
+        if node not in graph or not graph[node]:
+            memo[node] = 1
+            return 1
+        visiting.add(node)
+        best = 1
+        for child in graph[node]:
+            best = max(best, 1 + get_depth_down(child, graph, memo, visiting))
+        visiting.discard(node)
+        memo[node] = best
+        return best
+
+    def get_depth_up(node, graph, memo, visiting):
+        if node in memo:
+            return memo[node]
+        if node in visiting:
+            # Cycle detected
+            return MAX_DEPTH + 1
+        parents = existing_parents.get(node, set())
+        if not parents:
+            memo[node] = 1
+            return 1
+        visiting.add(node)
+        best = 1
+        for parent in parents:
+            best = max(best, 1 + get_depth_up(parent, graph, memo, visiting))
+        visiting.discard(node)
+        memo[node] = best
+        return best
+
+    down = get_depth_down(proposed_id, full_graph, {}, set())
+    up = get_depth_up(proposed_id, existing_parents, {}, set())
+    if down + up - 1 > MAX_DEPTH:
+        raise ChangeInvalid(
+            f"Container nesting depth {down + up - 1} exceeds the maximum of {MAX_DEPTH}.",
+            errors={"slots": [f"Container nesting depth exceeds the maximum of {MAX_DEPTH}."]},
+        )
+
+    return True
+
+
+def apply_fields(item, cleaned):
+    """Apply cleaned proposal fields to an Item instance (no save)."""
+    item.name = cleaned["name"]
+    item.symbol = cleaned.get("symbol", "")
+    item.description = cleaned.get("description", "")
+    item.traits = cleaned.get("traits", "")
+    item.details = cleaned.get("details", "")
+    item.gm_details = cleaned.get("gm_details", "")
+    item.rarity = cleaned.get("rarity", "")
+    item.magic_type = cleaned.get("magic_type", "")
+    item.value_cp = cleaned.get("value_cp", 0)
+    item.weight_hundredth_lb = cleaned.get("weight_hundredth_lb")
+    item.is_container = cleaned.get("is_container", False)
+    item.is_stacked = cleaned.get("is_stacked", False)
+    item.unit_name = cleaned.get("unit_name", "")
+    item.value_units = cleaned.get("value_units", 1)
+
+
+def replace_slots(item, cleaned_slots):
+    """Replace all slots and options on an item with cleaned_slots.
+
+    Deletes existing slots and creates new ones. cleaned_slots comes from
+    validate_slots and contains chance_pct, unknown, and options with
+    item_id, qty_min, qty_max, weight.
+    """
+    # Delete existing slots (cascades to options)
+    item.slots.all().delete()
+
+    for i, slot_data in enumerate(cleaned_slots):
+        slot = ContainerSlot.objects.create(
+            container=item,
+            chance_pct=slot_data["chance_pct"],
+            unknown=slot_data["unknown"],
+            position=i,
+        )
+        for opt_data in slot_data["options"]:
+            ContainerSlotOption.objects.create(
+                slot=slot,
+                item_id=opt_data["item_id"],
+                qty_min=opt_data["qty_min"],
+                qty_max=opt_data["qty_max"],
+                weight=opt_data["weight"],
+            )
+
+
+def format_slot_text(slot_data):
+    """Format a slot as a text line for diff: 'Slot N: X% (hidden) — Item xA-B wC | ...'."""
+    slot_num = slot_data.get("_slot_num", "?")
+    chance = slot_data["chance_pct"]
+    unknown = " (hidden)" if slot_data["unknown"] else ""
+    option_texts = []
+    for opt in slot_data["options"]:
+        item_name = opt.get("_item_name", f"item:{opt['item_id']}")
+        qty = f"x{opt['qty_min']}" if opt["qty_min"] == opt["qty_max"] else f"x{opt['qty_min']}-{opt['qty_max']}"
+        weight = f"w{opt['weight']}"
+        option_texts.append(f"{item_name} {qty} {weight}")
+    options_str = " | ".join(option_texts)
+    return f"Slot {slot_num}: {chance}%{unknown} — {options_str}"
+
+
+def format_slots_text(slots_data):
+    """Format all slots as text lines for diff."""
+    if not slots_data:
+        return "—"
+    return "\n".join(format_slot_text({**s, "_slot_num": i + 1}) for i, s in enumerate(slots_data))
