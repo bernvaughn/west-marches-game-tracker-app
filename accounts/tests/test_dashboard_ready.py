@@ -9,9 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.dashboard_providers import (
-    get_provider,
-)
+from accounts.dashboard_providers import get_provider
 from accounts.models import Club, Membership, User
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimePointEntry
@@ -20,6 +18,7 @@ from play_sessions.models import PlayerRSVP, PlaySession
 from player_characters.junk import set_junk
 from player_characters.models import Character
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
+from quests.services import turn_in as quest_turn_in
 from starting_equipment.models import StartingEquipmentTemplate
 
 
@@ -179,7 +178,7 @@ def test_rsvp_row_skipped_for_cancelled_and_started(club, player, character, log
 
 
 # ---------------------------------------------------------------------------
-# Quests row: pending -> done after turn-in
+# Quests row: pending -> done after real turn-in
 # ---------------------------------------------------------------------------
 
 
@@ -196,8 +195,8 @@ def test_quests_row_pending_then_done(club, player, character, item, give, quest
     assert row["label"] == "Turn in 1 quest"
     assert row["done"] is False
 
-    # Turn in the quest via the helper (quest leaves ready_quests)
-    QuestCompletion.objects.create(quest=quest, character=character, date=timezone.localdate())
+    # Turn in the quest through the real helper (spends items, creates completion)
+    quest_turn_in(quest, character, player)
     result = _ready_result(club, player, character)
     row = next(row for row in result["rows"] if row["key"] == "quests")
     assert row["done"] is True
@@ -223,7 +222,7 @@ def test_quests_row_pending_never_done_while_pending(club, player, character, it
     )
     result = _ready_result(club, player, character)
     row = next(row for row in result["rows"] if row["key"] == "quests")
-    assert row["done"] is False  # evidence is before since_date
+    assert row["done"] is False  # work is still pending
 
 
 # ---------------------------------------------------------------------------
@@ -235,17 +234,15 @@ def test_quests_row_pending_never_done_while_pending(club, player, character, it
 @pytest.mark.story("U173")
 def test_downtime_row_pending_then_done(club, player, character, downtime_action, downtime_entries):
     _ended_session(club)
-    downtime_services.award([character], 5, note="test", by=player)
+    downtime_services.award([character], 1, note="test", by=player)
     result = _ready_result(club, player, character)
     row = next((row for row in result["rows"] if row["key"] == "downtime"), None)
     assert row is not None
     assert row["label"] == "Spend points on a downtime action"
     assert row["done"] is False
 
-    # Spend the points
-    DowntimePointEntry.objects.create(
-        character=character, kind=DowntimePointEntry.Kind.SPEND, delta=-5, date=timezone.localdate()
-    )
+    # Spend the points through the real helper
+    downtime_services.spend(character, downtime_action, player)
     result = _ready_result(club, player, character)
     row = next((row for row in result["rows"] if row["key"] == "downtime"), None)
     assert row is not None
@@ -414,29 +411,18 @@ def test_all_done_celebration_and_escaping(club, player, character, login):
 @pytest.mark.django_db
 @pytest.mark.story("U173")
 def test_celebration_no_none_when_no_session(club, player, character, login):
-    # Create a situation where all rows are done but no upcoming session
     _ended_session(club)  # provides since_date
-    # Create and turn in a quest
-    item = __import__("items.models", fromlist=["Item"]).Item.objects.create(
-        club=club, name="Test", value_cp=100
-    )
+
+    # Make a quest ready, then turn it in through the real helper
+    item = ItemFactory(club, "Quest item", 100)
     quest = Quest.objects.create(
         club=club, name="Test quest", start_date=timezone.localdate() - timedelta(days=7)
     )
     QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
     QuestReward.objects.create(quest=quest, coins=100)
-    from ledger.services import Line, record
+    record(character, "award", [Line(item=item, quantity=1)], note="test", actor=player)
+    quest_turn_in(quest, character, player)
 
-    record(
-        __import__("player_characters.models", fromlist=["Character"]).Character.objects.get(
-            pk=character.pk
-        ),
-        "award",
-        [Line(item=item, quantity=1)],
-        note="test",
-        actor=player,
-    )
-    QuestCompletion.objects.create(quest=quest, character=character, date=timezone.localdate())
     # No upcoming session
     content = _dashboard_get(login, player, club).content.decode()
     assert "Ready for None" not in content
@@ -521,8 +507,7 @@ def test_dashboard_partial_ready(club, player, character, login):
 # ---------------------------------------------------------------------------
 
 
-def _ready_result(club, player, character):
-    provider = get_provider("ready")
-    return provider.get_context(
-        _provider_request(club, player), club, character, _membership(player, club)
-    )
+def ItemFactory(club, name, value_cp):
+    from items.models import Item
+
+    return Item.objects.create(club=club, name=name, value_cp=value_cp)
