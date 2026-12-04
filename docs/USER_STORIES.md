@@ -1746,7 +1746,7 @@ Owner decisions (2026-12-04):
 
 **U173 A Character Stats page for everyone.** As a player, I want a Character Stats page showing how the club's characters compare, so I can see which characters are in play and which kind to try next. As a game master or club admin, I want the same page, so I can shape loot and shops. *(player_characters, accounts)*
 - Every signed-in member of the club can open it: players, game masters and club admins. It shows only that club's characters.
-- It appears as a "Character stats" entry in the side menu's Town group. It is not a top-bar shortcut.
+- It appears as a "Character stats" entry in the side menu's Town group, and as a top-bar shortcut (U58, U59) with its own icon, placed after Map for now. How the top bar is arranged as it fills up is a separate story for later (see Later).
 - The page is a set of cards in the dashboard's card style (U84), one per stat, each with a title and a short line saying what it counts.
 - A character counts only if it is alive (no date of death) and not archived. Characters owned by game masters count like any other.
 - A card with nothing to show says so in a clear empty state.
@@ -1793,16 +1793,24 @@ Owner decisions (2026-12-04):
 - A game master or club admin also sees the card's characters as a list with their points. Players do not.
 - Downtime points are not tied to days (A22). The card only says "points".
 
-**U181 More cards (proposed, for the owner to keep or cut).** As a game master or club admin, I want a few more cards that help with loot and shops. *(player_characters, items, shops)*
-- **Poorest 10 by coins.** For game masters and club admins only, so no player is singled out. It shows names and amounts.
-- **Wealth by level.** For each level that has characters, the average coins and the average item value. This is a quick way to see whether loot keeps up with levels. Everyone sees it, since averages hide individuals. Levels with one character are left out so one person's wealth is not exposed.
-- **Items nobody holds.** For game masters and club admins only. Catalogue items that no counted character holds, to help choose what to stock or drop. It builds on U72.
-- **Characters with no magic items.** For game masters and club admins only. A list of counted characters holding none, using the item's magic type.
+**U181 Poorest characters by coins.** As a game master or club admin, I want to see the 10 characters holding the fewest coins, so I know who needs more loot in the next session. *(player_characters, ledger)*
+- Same coin balance as U174. Only game masters and club admins see this card, so no player is singled out. It shows names and amounts.
+- Characters with no coins at all are included.
+
+**U182 Wealth by level.** As a game master or club admin, I want to see the average coins and the average item value at each level, so I can check whether loot is keeping up with levels. *(player_characters, ledger, items)*
+- One card lists each level that has characters, lowest first, with the average coins and the average held item value (worked out as in U174 and U175).
+- Everyone sees it, because averages hide individuals. A level with only one character is left out, so one person's wealth is not shown.
+
+**U183 Items nobody holds.** As a game master or club admin, I want to see catalogue items that no counted character holds, so I can choose what to stock in shops or drop. *(items, player_characters)*
+- The card lists active catalogue items (not retired) with no holders among counted characters, by name, with a count of how many there are in all. It builds on U72.
+- Only game masters and club admins see this card.
+
+**U184 Characters with no magic items.** As a game master or club admin, I want to see counted characters who hold no magic items, so I can see who is missing gear. *(player_characters, items)*
+- A magic item is one with a magic type (armor, potion, ring, rod, scroll, staff, wand, weapon, or wondrous item). The card lists characters who hold none, by name, with their level.
+- Only game masters and club admins see this card.
 
 Open questions:
 - **Junk measure (U177).** Total value is proposed. Should it be the number of items instead?
-- **Menu placement (U173).** The Town group is proposed. Should it also be a top-bar shortcut?
-- **More cards (U181).** Which of the four, if any?
 
 ## Quests
 
@@ -1987,6 +1995,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 
 ## Later
 
+- **Top bar placement**: a separate story to adjust how the top-bar shortcuts are placed as more are added (Character stats, U173, joins the bar after Map). Owner will write it after the Character Stats stories are built.
 - **Downtime action limits and prerequisites**: rules such as a cap on uses per character, a cooldown, or a requirement that a character meet something first (hold an item, reach a level, or have done another action). Not in Round 32. Players spend points freely for now (A22). If this comes back, keep any requirement a check only, so items are still spent at quests.
 - **lore**: out of scope for now. The world notes in the [dnd-world-keeper](https://github.com/bernvaughn/dnd-world-keeper) repo should eventually live in this app instead of that separate repo, so they are more available. When it comes up, decide whether some lore can be game-master-only.
 - **Donate button**: which service it points to is still to be decided; dig into it later.
