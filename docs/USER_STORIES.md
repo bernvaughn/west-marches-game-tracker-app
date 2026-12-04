@@ -806,7 +806,7 @@ These features shipped in the week of 2026-11-13 to 2026-11-20 without a written
 
 ### Club home
 
-**U118 A session desk for game masters and club admins.** As a game master or club admin, I want my club home page to show what is waiting for me and what to do after a session, so I do not have to open each page to find out. *(accounts)*
+**U118 A session desk for game masters and club admins.** As a game master or club admin, I want my club home page to show what is waiting for me and what to do after a session, so I do not have to open each page to find out. *(accounts)* *(Changed by P26, round 33: "After the session" shows the wrap-up checklist with Done states, and a "Before the next session" block is added.)*
 - The club home page shows a desk with three sections: "Waiting for you", "After the session" and "My character dashboard".
 - "Waiting for you" uses the same pending approvals as the rest of the app, so the counts match the approvals page.
 - Players without a game master or admin role see their player dashboard as before.
@@ -1084,7 +1084,7 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 - Players are counted across all their characters. A player who brought two characters to one session counts as one session of attendance for the player.
 - The report exports as a CSV.
 
-**P9 Downtime points for attending.** As a club admin, I want to choose whether finishing attendance awards downtime action points (D1), and how many, so showing up is rewarded without extra work. *(sessions, downtime, ledger)*
+**P9 Downtime points for attending.** As a club admin, I want to choose whether finishing attendance awards downtime action points (D1), and how many, so showing up is rewarded without extra work. *(sessions, downtime, ledger)* *(Changed by P27, round 33: the attendance award note uses the house date, for example "Attended Ruins of Karth on 26 Nov 2026".)*
 - A club setting: no award (the default), or a number of points per character that played.
 - Confirming attendance for the first time awards the points, once, with a note naming the session. Correcting attendance later adds or removes only the difference.
 - Awards use the same ledger as D1, so they show in the character's history.
@@ -1547,14 +1547,14 @@ Rules for every story in this round:
 - The sessions page list and the club home list keep the badge and link only.
 - Session detail RSVP section still works.
 
-**P21 Session wrap-up.** *(play_sessions, accounts, player_characters)* *(Changed by P24, round 31: downtime link prefilled with characters who played; loot row shows Done badge when an award ledger entry exists for the session.)*
+**P21 Session wrap-up.** *(play_sessions, accounts, player_characters)* *(Changed by P24, round 31: downtime link prefilled with characters who played; loot row shows Done badge when an award ledger entry exists for the session.)* *(Changed by P26, round 33: the session desk shows the same rows with Done states.)* *(Changed by P27, round 33: Award Loot and Downtime points opened with ?session return to the session page.)*
 - A "Wrap up" panel for game masters and club admins on the most recent non-cancelled ended session in the last 14 days.
 - "Attendance confirmed" and "Recap written" show done or not done, with links.
 - "Award loot" and "Downtime points" are links with no done state (no new model).
 - The session desk "After the session" Award Loot link carries `?session=<id>` of the latest ended session, within 14 days. Otherwise it stays as now.
 - Award Loot with `?session=<id>` ticks characters with `played=True`, fills the note with the session title, and sets the date to the session date. A bad or foreign id is ignored. Without it, the page is unchanged.
 
-**P22 Last session card, tally and milestones.** *(play_sessions, accounts)* *(Changed by round 31: attendance streak added.)*
+**P22 Last session card, tally and milestones.** *(play_sessions, accounts)* *(Changed by round 31: attendance streak added.)* *(Changed by P28, round 33: a session with no attendance rows is skipped by the streak and the tally, and the card says attendance has not been taken yet.)*
 - Card shows the latest ended, non-cancelled session in the club.
 - Recap shown, never `gm_notes`.
 - "You played as <character>" or "You did not play".
@@ -1735,6 +1735,48 @@ So a downtime action costs downtime points and nothing else. There is no coin co
 - This changes A10 and A20.
 
 Settled: roll outcomes (A19) are dropped, the loot table (A21) is the existing container slots, and downtime actions cost only downtime points with no limits besides their dates (A22). Nothing is open.
+
+## Round 33: smoother workflow between sessions (2026-12-04)
+
+Goal: make the days around a game night easier. A game master sees one checklist for before and after a session. A player hears when something is awarded and sees what is left to do before the next session. The owner kept P26, P27, P28 and U173 and cut U174 (trophy cabinet).
+
+**P26 GM desk: one checklist for before and after a session.** As a game master or club admin, I want my club home page to show one checklist for before and after a session, so I can finish wrap-up and prepare the next session without opening each page. *(play_sessions, accounts)*
+- The desk shows the wrap-up rows for the P21 wrap-up session (latest ended, not cancelled, last 14 days): Attendance, Recap, Loot and Downtime points, with the same links as the session page.
+- Attendance, Recap and Loot show Done or Not done. Downtime points never shows Done, because the app cannot check it. Its link is prefilled with the characters who played (P24).
+- It shows "N of 3 done" with a meter that has text, not only colour. A "Session wrapped up" badge shows when all three rows are done.
+- The session page and the desk use one shared function for the done states.
+- A "Before the next session" block covers the next non-cancelled session: players who said yes, players who have not answered (with a link to the session page), and shops that leave the street before the session (S13 rule).
+- With no ended session in the last 14 days, the wrap-up block is hidden. With no upcoming session, the "Before the next session" block is hidden.
+- Only game masters and club admins see the desk. Players see no change. No new model. Works on a phone first.
+- This changes P21 and U118.
+
+**P27 Tell players about awards, and bring the GM back to wrap-up.** As a player, I want to be told when a game master awards my character something, and as a game master I want to return to the wrap-up after awarding, so nobody has to check the ledger. *(play_sessions, player_characters, downtime, items)*
+- Awarding loot or coins from the Award Loot form creates one dismissible "Update" notice for the owner of each character that gains something.
+- A gain of downtime points from the points form creates one notice per character for the owner.
+- A gain from the manual adjust form creates a notice. A take, a consume or a correction does not.
+- Default text: "Gwen the GM awarded Aria Windrunner 50 gp, 2 x Healing potion (The Sunless Cellar)." The note or the session title ends the sentence when given.
+- No notice goes to the person who made the award. No notice goes for request approvals (U172 already notifies) or for attendance awards (P9).
+- Award Loot opened with `?session=<id>` returns to that session page after saving, and the wrap-up panel shows Done. The Downtime points form opened with `?session=<id>` also returns to that session page. A bad or foreign id is ignored. Without `?session`, the redirects do not change.
+- New attendance award notes read "Attended Ruins of Karth on 26 Nov 2026".
+- Uses `PlayerNotice` of kind generic, as U172 does. No model change.
+- This changes P21 and P9.
+
+**P28 Last session card waits for attendance.** As a player, I want the Last session card to say that attendance has not been taken yet, instead of "You did not play", so I do not feel absent and my streak does not reset before the game master has finished. *(play_sessions, accounts)*
+- A session with no attendance rows for any character counts as "attendance not taken". This matches the wrap-up panel.
+- The card then says "Attendance has not been taken yet." in place of "You did not play."
+- The attendance streak and the tally skip a session with no attendance rows. They do not reset the streak.
+- Once any attendance row exists for the session, the old rules apply: a character with no played row did not play.
+- Fixed in PR 794. This changes P22.
+
+**U173 Ready for the next session.** As a player, I want a card under the dashboard header that lists what I can do before the next session, with a progress meter, so I know what is left. *(accounts, play_sessions, quests, downtime, items, player_characters)*
+- A "Ready" card shows right under the header on the player dashboard.
+- Rows appear only when they apply: answer the RSVP for the next session, turn in N quests, spend points on a live downtime action you can afford, level up (U135), sell junk, and claim starting equipment.
+- Each row links to the card or page that does the work. The counts match the existing cards, because the card reuses their helpers.
+- A done row shows a tick and text, not colour only.
+- The card shows "N of M done" with a meter.
+- When every row is done, it shows "Ready for <session title>" with a short celebration. Reduced motion shows no animation.
+- The card hides when the club has no upcoming session and no row applies.
+- Works on a phone at 390 px. No inline style. No new model.
 
 ## Quests
 
