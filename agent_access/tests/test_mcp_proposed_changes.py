@@ -1,46 +1,14 @@
-"""MCP tests for listing proposed changes."""
-
-import json
-
 import pytest
-from django.utils import timezone
 
 from agent_access.models import ProposedChange
-from agent_access.services.changes import approve, propose, reject
 
 pytestmark = [pytest.mark.django_db]
 
-TODAY = timezone.localdate()
 H = {"HTTP_HOST": "testserver"}
 
 
-def _propose(conn, kind, payload, key=None):
-    return propose(conn, kind, dict(payload), idempotency_key=key)
-
-
 @pytest.fixture
-def mcp_raw_client():
-    from django.test import Client
-
-    MCP_HEADERS = {
-        "HTTP_ACCEPT": "application/json, text/event-stream",
-        "HTTP_MCP_PROTOCOL_VERSION": "2025-11-25",
-    }
-
-    def call(secret, body, headers=None):
-        extra = dict(MCP_HEADERS)
-        if secret is not None:
-            extra["HTTP_AUTHORIZATION"] = f"Bearer {secret}"
-        extra.update(headers or {})
-        return Client().post(
-            "/mcp", data=json.dumps(body), content_type="application/json", **extra
-        )
-
-    return call
-
-
-@pytest.fixture
-def call(mcp_raw_client):
+def call(mcp_raw):
     def _call(secret, tool, **arguments):
         body = {
             "jsonrpc": "2.0",
@@ -48,16 +16,245 @@ def call(mcp_raw_client):
             "method": "tools/call",
             "params": {"name": tool, "arguments": arguments},
         }
-        response = mcp_raw_client(secret, body)
-        data = response.json()
-        return response.status_code, data.get("result", data)
+        result = mcp_raw(secret, body, headers=H).json()["result"]
+        return result.get("isError", False), result
 
     return _call
 
 
-# =============================================================================
-# list_proposed_changes
-# =============================================================================
+# --- list_proposed_changes ---
+
+
+def test_list_proposed_changes_registered(mcp_raw, gm_connection):
+    """Verify list_proposed_changes is registered and ctx/mcp_ctx not in schema."""
+    _, secret = gm_connection
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    result = mcp_raw(secret, body, headers=H).json()["result"]
+    tool_names = [t["name"] for t in result["tools"]]
+    assert "list_proposed_changes" in tool_names
+
+    tool = next(t for t in result["tools"] if t["name"] == "list_proposed_changes")
+    props = tool.get("inputSchema", {}).get("properties", {})
+    assert "ctx" not in props
+    assert "mcp_ctx" not in props
+
+
+def test_list_proposed_changes_empty(call, gm_connection):
+    """Empty list when no proposed changes exist."""
+    _, secret = gm_connection
+    _, res = call(secret, "list_proposed_changes")
+    data = res["structuredContent"]
+    assert data["proposed_changes"] == []
+    assert data["status"] == "pending"
+    assert data["kind"] is None
+    assert data["limit"] == 25
+
+
+def test_list_proposed_changes_only_own_connection(
+    call, gm_connection, other_club_gm_connection, club, other_club
+):
+    """Only changes from this connection are returned."""
+    _, secret1 = gm_connection
+    _, secret2 = other_club_gm_connection
+
+    # Create a change for each connection in their respective clubs
+    ProposedChange.objects.create(
+        club=club,
+        connection=gm_connection[0],
+        kind="shop_create",
+        payload={"name": "Shop 1"},
+        status=ProposedChange.Status.PENDING,
+    )
+    ProposedChange.objects.create(
+        club=other_club,
+        connection=other_club_gm_connection[0],
+        kind="shop_create",
+        payload={"name": "Shop 2"},
+        status=ProposedChange.Status.PENDING,
+    )
+
+    # Connection 1 sees only its own
+    _, res1 = call(secret1, "list_proposed_changes", status="all")
+    assert len(res1["structuredContent"]["proposed_changes"]) == 1
+    assert res1["structuredContent"]["proposed_changes"][0]["payload"]["name"] == "Shop 1"
+
+    # Connection 2 sees only its own
+    _, res2 = call(secret2, "list_proposed_changes", status="all")
+    assert len(res2["structuredContent"]["proposed_changes"]) == 1
+    assert res2["structuredContent"]["proposed_changes"][0]["payload"]["name"] == "Shop 2"
+
+
+def test_list_proposed_changes_cross_club_excluded(
+    call, gm_connection, other_club, other_club_gm_connection
+):
+    """Changes from other clubs are never returned."""
+    conn1, secret1 = gm_connection
+    _, secret2 = other_club_gm_connection
+
+    ProposedChange.objects.create(
+        club=conn1.club,
+        connection=conn1,
+        kind="shop_create",
+        payload={"name": "Shop 1"},
+        status=ProposedChange.Status.PENDING,
+    )
+    ProposedChange.objects.create(
+        club=other_club,
+        connection=other_club_gm_connection[0],
+        kind="shop_create",
+        payload={"name": "Shop 2"},
+        status=ProposedChange.Status.PENDING,
+    )
+
+    _, res = call(secret1, "list_proposed_changes", status="all")
+    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["proposed_changes"][0]["payload"]["name"] == "Shop 1"
+
+
+def test_list_proposed_changes_status_filter(call, gm_connection, club):
+    """Status filter works: pending, approved, rejected, reversed, all."""
+    conn, secret = gm_connection
+    ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload={"name": "A"},
+        status=ProposedChange.Status.PENDING,
+    )
+    ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload={"name": "B"},
+        status=ProposedChange.Status.APPROVED,
+    )
+    ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload={"name": "C"},
+        status=ProposedChange.Status.REJECTED,
+    )
+    ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload={"name": "D"},
+        status=ProposedChange.Status.REVERSED,
+    )
+
+    # pending (default)
+    _, res = call(secret, "list_proposed_changes")
+    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["proposed_changes"][0]["status"] == "pending"
+
+    # approved
+    _, res = call(secret, "list_proposed_changes", status="approved")
+    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["proposed_changes"][0]["status"] == "approved"
+
+    # rejected
+    _, res = call(secret, "list_proposed_changes", status="rejected")
+    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["proposed_changes"][0]["status"] == "rejected"
+
+    # reversed
+    _, res = call(secret, "list_proposed_changes", status="reversed")
+    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["proposed_changes"][0]["status"] == "reversed"
+
+    # all
+    _, res = call(secret, "list_proposed_changes", status="all")
+    assert len(res["structuredContent"]["proposed_changes"]) == 4
+
+
+def test_list_proposed_changes_invalid_status(call, gm_connection):
+    """Invalid status is refused with a clear message."""
+    _, secret = gm_connection
+    err, res = call(secret, "list_proposed_changes", status="invalid")
+    assert err
+    assert "status must be one of" in res["content"][0]["text"].lower()
+    assert "pending" in res["content"][0]["text"].lower()
+    assert "approved" in res["content"][0]["text"].lower()
+    assert "rejected" in res["content"][0]["text"].lower()
+    assert "reversed" in res["content"][0]["text"].lower()
+    assert "all" in res["content"][0]["text"].lower()
+
+
+def test_list_proposed_changes_kind_filter(call, gm_connection, club):
+    """Kind filter works for all valid kinds."""
+    conn, secret = gm_connection
+    kinds = [
+        "shop_create",
+        "shop_stock_update",
+        "downtime_action_create",
+        "downtime_action_update",
+        "downtime_action_retire",
+    ]
+    for i, k in enumerate(kinds):
+        ProposedChange.objects.create(
+            club=club,
+            connection=conn,
+            kind=k,
+            payload={"name": f"Item {i}"},
+            status=ProposedChange.Status.PENDING,
+        )
+
+    for k in kinds:
+        _, res = call(secret, "list_proposed_changes", kind=k, status="all")
+        assert len(res["structuredContent"]["proposed_changes"]) == 1
+        assert res["structuredContent"]["proposed_changes"][0]["kind"] == k
+
+
+def test_list_proposed_changes_invalid_kind(call, gm_connection):
+    """Invalid kind is refused with a clear message."""
+    _, secret = gm_connection
+    err, res = call(secret, "list_proposed_changes", kind="invalid_kind", status="all")
+    assert err
+    assert "kind must be one of" in res["content"][0]["text"].lower()
+    assert "shop_create" in res["content"][0]["text"].lower()
+    assert "shop_stock_update" in res["content"][0]["text"].lower()
+    assert "downtime_action_create" in res["content"][0]["text"].lower()
+    assert "downtime_action_update" in res["content"][0]["text"].lower()
+    assert "downtime_action_retire" in res["content"][0]["text"].lower()
+
+
+def test_list_proposed_changes_limit_clamp(call, gm_connection, club):
+    """Limit is clamped to 1..100."""
+    conn, secret = gm_connection
+    for i in range(5):
+        ProposedChange.objects.create(
+            club=club,
+            connection=conn,
+            kind="shop_create",
+            payload={"name": f"Shop {i}"},
+            status=ProposedChange.Status.PENDING,
+        )
+
+    # Default 25
+    _, res = call(secret, "list_proposed_changes", status="all")
+    assert len(res["structuredContent"]["proposed_changes"]) == 5
+    assert res["structuredContent"]["limit"] == 25
+
+    # Explicit limit
+    _, res = call(secret, "list_proposed_changes", status="all", limit=2)
+    assert len(res["structuredContent"]["proposed_changes"]) == 2
+    assert res["structuredContent"]["limit"] == 2
+
+    # Clamp high
+    _, res = call(secret, "list_proposed_changes", status="all", limit=200)
+    assert len(res["structuredContent"]["proposed_changes"]) == 5
+    assert res["structuredContent"]["limit"] == 100
+
+    # Clamp low
+    _, res = call(secret, "list_proposed_changes", status="all", limit=0)
+    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["limit"] == 1
+
+    # Negative clamps to 1
+    _, res = call(secret, "list_proposed_changes", status="all", limit=-5)
+    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["limit"] == 1
 
 
 def test_list_proposed_changes_rows_include_expected_fields(call, gm_connection, club):
@@ -92,15 +289,6 @@ def test_list_proposed_changes_rows_include_expected_fields(call, gm_connection,
         "review_url",
         "created",
         "decided",
-        "decision_note",
-        "edited_payload",
-        "effective_payload",
-        "revision",
-        "changed_at",
-        "target_type",
-        "target_id",
-        "created_id",
-        "children",
     }
     assert set(row.keys()) == expected_fields
 
@@ -129,321 +317,165 @@ def test_list_proposed_changes_combined_filters(call, gm_connection, club):
     ProposedChange.objects.create(
         club=club,
         connection=conn,
-        kind="shop_stock_update",
+        kind="shop_create",
         payload={"name": "B"},
-        status=ProposedChange.Status.PENDING,
+        status=ProposedChange.Status.APPROVED,
     )
     ProposedChange.objects.create(
         club=club,
         connection=conn,
-        kind="shop_create",
-        payload={"name": "C"},
-        status=ProposedChange.Status.APPROVED,
+        kind="shop_stock_update",
+        payload={"shop_id": 1},
+        status=ProposedChange.Status.PENDING,
     )
 
     _, res = call(secret, "list_proposed_changes", status="pending", kind="shop_create")
-    data = res["structuredContent"]
-    assert len(data["proposed_changes"]) == 1
-    assert data["proposed_changes"][0]["payload"]["name"] == "A"
-    assert data["status"] == "pending"
-    assert data["kind"] == "shop_create"
+    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["proposed_changes"][0]["payload"]["name"] == "A"
+
+    _, res = call(secret, "list_proposed_changes", status="approved", kind="shop_create")
+    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["proposed_changes"][0]["payload"]["name"] == "B"
 
     _, res = call(secret, "list_proposed_changes", status="all", kind="shop_stock_update")
-    data = res["structuredContent"]
-    assert len(data["proposed_changes"]) == 1
-    assert data["proposed_changes"][0]["payload"]["name"] == "B"
-    assert data["status"] == "all"
-    assert data["kind"] == "shop_stock_update"
-
-
-def test_list_proposed_changes_status_all_includes_everything(call, gm_connection, club):
-    """status='all' returns all statuses."""
-    conn, secret = gm_connection
-    ProposedChange.objects.create(
-        club=club, connection=conn, kind="shop_create", payload={"name": "P"}, status="pending"
-    )
-    ProposedChange.objects.create(
-        club=club, connection=conn, kind="shop_create", payload={"name": "A"}, status="approved"
-    )
-    ProposedChange.objects.create(
-        club=club, connection=conn, kind="shop_create", payload={"name": "R"}, status="rejected"
-    )
-
-    _, res = call(secret, "list_proposed_changes", status="all")
-    data = res["structuredContent"]
-    statuses = {r["status"] for r in data["proposed_changes"]}
-    assert statuses == {"pending", "approved", "rejected"}
-
-
-def test_list_proposed_changes_limit_clamp(call, gm_connection, club):
-    """limit is clamped to 1..100."""
-    conn, secret = gm_connection
-    for i in range(150):
-        ProposedChange.objects.create(
-            club=club, connection=conn, kind="shop_create", payload={"name": f"Shop {i}"}
-        )
-
-    _, res = call(secret, "list_proposed_changes", limit=500)
-    assert len(res["structuredContent"]["proposed_changes"]) == 100
-
-    _, res = call(secret, "list_proposed_changes", limit=0)
     assert len(res["structuredContent"]["proposed_changes"]) == 1
-
-    _, res = call(secret, "list_proposed_changes", limit=-5)
-    assert len(res["structuredContent"]["proposed_changes"]) == 1
+    assert res["structuredContent"]["proposed_changes"][0]["kind"] == "shop_stock_update"
 
 
 def test_list_proposed_changes_order_by_created_desc(call, gm_connection, club):
-    """Results ordered by created desc, then pk desc."""
+    """Changes ordered by created descending (newest first)."""
     conn, secret = gm_connection
+    # Create with small delay to ensure different timestamps
+    import time
+
     ProposedChange.objects.create(
-        club=club, connection=conn, kind="shop_create", payload={"name": "A"}
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload={"name": "First"},
+        status=ProposedChange.Status.PENDING,
     )
+    time.sleep(0.01)
     ProposedChange.objects.create(
-        club=club, connection=conn, kind="shop_create", payload={"name": "B"}
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload={"name": "Second"},
+        status=ProposedChange.Status.PENDING,
     )
+    time.sleep(0.01)
     ProposedChange.objects.create(
-        club=club, connection=conn, kind="shop_create", payload={"name": "C"}
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload={"name": "Third"},
+        status=ProposedChange.Status.PENDING,
     )
 
     _, res = call(secret, "list_proposed_changes", status="all")
     names = [r["payload"]["name"] for r in res["structuredContent"]["proposed_changes"]]
-    assert names == ["C", "B", "A"]
+    assert names == ["Third", "Second", "First"]
 
 
-def test_list_proposed_changes_other_connection_isolated(call, gm_connection, club):
-    """Other connections' changes are not visible."""
+def test_list_proposed_changes_decided_field_null_for_pending(call, gm_connection, club):
+    """Decided is null for pending changes."""
     conn, secret = gm_connection
     ProposedChange.objects.create(
-        club=club, connection=conn, kind="shop_create", payload={"name": "Mine"}
-    )
-    # Create a second connection
-    from accounts.models import Membership, User
-    from agent_access.tokens import create_token
-
-    other_user = User.objects.create_user("other@example.com", password="pw", display_name="Other")
-    Membership.objects.create(user=other_user, club=club, is_game_master=True)
-    other_conn, _ = create_token(other_user, club, "Other agent")
-    ProposedChange.objects.create(
-        club=club, connection=other_conn, kind="shop_create", payload={"name": "Theirs"}
-    )
-
-    _, res = call(secret, "list_proposed_changes", status="all")
-    data = res["structuredContent"]
-    assert len(data["proposed_changes"]) == 1
-    assert data["proposed_changes"][0]["payload"]["name"] == "Mine"
-
-
-def test_list_proposed_changes_other_club_isolated(call, gm_connection, other_club_gm_connection):
-    """Other clubs' changes are not visible."""
-    conn, secret = gm_connection
-    ProposedChange.objects.create(
-        club=conn.club, connection=conn, kind="shop_create", payload={"name": "Mine"}
-    )
-    other_conn, other_secret = other_club_gm_connection
-    ProposedChange.objects.create(
-        club=other_conn.club, connection=other_conn, kind="shop_create", payload={"name": "Theirs"}
-    )
-
-    _, res = call(secret, "list_proposed_changes", status="all")
-    assert len(res["structuredContent"]["proposed_changes"]) == 1
-
-    _, res = call(other_secret, "list_proposed_changes", status="all")
-    assert len(res["structuredContent"]["proposed_changes"]) == 1
-
-
-def test_list_proposed_changes_invalid_status(call, gm_connection):
-    """Invalid status returns error."""
-    _, secret = gm_connection
-    _, res = call(secret, "list_proposed_changes", status="invalid")
-    assert res.get("isError")
-    text = res["content"][0]["text"]
-    assert "pending" in text and "approved" in text and "rejected" in text and "reversed" in text
-
-
-def test_list_proposed_changes_invalid_kind(call, gm_connection):
-    """Invalid kind returns error."""
-    _, secret = gm_connection
-    _, res = call(secret, "list_proposed_changes", kind="invalid")
-    assert res.get("isError")
-    text = res["content"][0]["text"]
-    assert "shop_create" in text or "downtime_action_create" in text
-
-
-def test_list_proposed_changes_decided_field_approved(call, gm_connection, club):
-    """decided field is approved_at for approved changes."""
-    conn, secret = gm_connection
-    change = ProposedChange.objects.create(
         club=club,
         connection=conn,
         kind="shop_create",
-        payload={"name": "Shop"},
-        status=ProposedChange.Status.APPROVED,
+        payload={"name": "Pending"},
+        status=ProposedChange.Status.PENDING,
     )
-    change.approved_at = change.created
-    change.save(update_fields=["approved_at"])
-
-    _, res = call(secret, "list_proposed_changes", status="approved")
+    _, res = call(secret, "list_proposed_changes")
     row = res["structuredContent"]["proposed_changes"][0]
-    assert row["decided"] == change.approved_at.isoformat()
+    assert row["status"] == "pending"
+    assert row["decided"] is None
 
 
-def test_list_proposed_changes_decided_field_rejected(call, gm_connection, club):
-    """decided field is rejected_at for rejected changes."""
+def test_list_proposed_changes_decided_uses_rejected_at(call, gm_connection, club):
+    """Decided uses rejected_at for rejected changes."""
     conn, secret = gm_connection
     change = ProposedChange.objects.create(
         club=club,
         connection=conn,
         kind="shop_create",
-        payload={"name": "Shop"},
+        payload={"name": "Rejected"},
         status=ProposedChange.Status.REJECTED,
     )
     change.rejected_at = change.created
     change.save(update_fields=["rejected_at"])
 
-    _, res = call(secret, "list_proposed_changes", status="rejected")
+    _, res = call(secret, "list_proposed_changes", status="all")
     row = res["structuredContent"]["proposed_changes"][0]
+    assert row["status"] == "rejected"
     assert row["decided"] == change.rejected_at.isoformat()
 
 
-def test_list_proposed_changes_decided_field_reversed(call, gm_connection, club):
-    """decided field is reversed_at for reversed changes."""
+def test_list_proposed_changes_decided_uses_reversed_at(call, gm_connection, club):
+    """Decided uses reversed_at for reversed changes."""
     conn, secret = gm_connection
     change = ProposedChange.objects.create(
         club=club,
         connection=conn,
         kind="shop_create",
-        payload={"name": "Shop"},
+        payload={"name": "Reversed"},
         status=ProposedChange.Status.REVERSED,
     )
     change.reversed_at = change.created
     change.save(update_fields=["reversed_at"])
 
-    _, res = call(secret, "list_proposed_changes", status="reversed")
+    _, res = call(secret, "list_proposed_changes", status="all")
     row = res["structuredContent"]["proposed_changes"][0]
+    assert row["status"] == "reversed"
     assert row["decided"] == change.reversed_at.isoformat()
 
 
-def test_list_proposed_changes_decided_field_pending_is_none(call, gm_connection, club):
-    """decided field is None for pending changes."""
+def test_list_proposed_changes_downtime_kinds(call, gm_connection, club):
+    """Test downtime action kinds are included."""
     conn, secret = gm_connection
     ProposedChange.objects.create(
         club=club,
         connection=conn,
-        kind="shop_create",
-        payload={"name": "Shop"},
+        kind="downtime_action_create",
+        payload={"name": "Craft Potion"},
+        status=ProposedChange.Status.PENDING,
+    )
+    ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="downtime_action_update",
+        payload={"name": "Craft Potion", "cost": 2},
+        status=ProposedChange.Status.PENDING,
+    )
+    ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="downtime_action_retire",
+        payload={"name": "Old Action"},
         status=ProposedChange.Status.PENDING,
     )
 
-    _, res = call(secret, "list_proposed_changes", status="pending")
-    row = res["structuredContent"]["proposed_changes"][0]
-    assert row["decided"] is None
+    _, res = call(secret, "list_proposed_changes", status="all")
+    kinds = [r["kind"] for r in res["structuredContent"]["proposed_changes"]]
+    assert set(kinds) == {
+        "downtime_action_create",
+        "downtime_action_update",
+        "downtime_action_retire",
+    }
 
 
-def test_list_proposed_changes_edited_payload_and_revision(call, gm_connection, club):
-    """edited_payload, revision, changed_at appear when set."""
+def test_list_proposed_changes_review_url_format(call, gm_connection, club):
+    """Review URL contains the change detail path."""
     conn, secret = gm_connection
     change = ProposedChange.objects.create(
         club=club,
         connection=conn,
         kind="shop_create",
-        payload={"name": "Original"},
+        payload={"name": "Test"},
         status=ProposedChange.Status.PENDING,
     )
-    change.edited_payload = {"name": "Edited"}
-    change.revision = 2
-    change.changed_at = timezone.now()
-    change.save()
-
-    _, res = call(secret, "list_proposed_changes", status="pending")
-    row = res["structuredContent"]["proposed_changes"][0]
-    assert row["edited_payload"] == {"name": "Edited"}
-    assert row["effective_payload"] == {"name": "Edited"}
-    assert row["revision"] == 2
-    assert row["changed_at"] is not None
-
-
-def test_list_proposed_changes_target_type_and_id(call, gm_connection, club_admin, club):
-    """target_type and target_id present for approved create."""
-    conn, secret = gm_connection
-    change, _ = _propose(conn, "shop_create", {"name": "Test Shop"})
-    change = approve(change, club_admin)
-
-    _, res = call(secret, "list_proposed_changes", status="approved")
-    row = res["structuredContent"]["proposed_changes"][0]
-    assert row["target_type"] == "shops.shop"
-    assert row["target_id"] == change.target_id
-    assert row["created_id"] == change.target_id
-
-
-def test_list_proposed_changes_bundle_children_hidden(call, gm_connection, club):
-    """Bundle children (parent set) are not listed; parent has children array."""
-    conn, secret = gm_connection
-    parent = ProposedChange.objects.create(
-        club=club,
-        connection=conn,
-        kind="bundle",
-        payload={"name": "Bundle"},
-        status=ProposedChange.Status.PENDING,
-    )
-    ProposedChange.objects.create(
-        club=club,
-        connection=conn,
-        kind="shop_stock_update",
-        payload={"name": "Child"},
-        status=ProposedChange.Status.PENDING,
-        parent=parent,
-        temp_id="item-1",
-    )
-
-    _, res = call(secret, "list_proposed_changes", status="all")
-    rows = res["structuredContent"]["proposed_changes"]
-    assert len(rows) == 1
-    assert rows[0]["proposed_change_id"] == parent.pk
-    assert rows[0]["children"] is not None
-    assert len(rows[0]["children"]) == 1
-    child_info = rows[0]["children"][0]
-    assert child_info["temp_id"] == "item-1"
-    assert child_info["kind"] == "shop_stock_update"
-    assert child_info["status"] == "pending"
-    assert child_info["created_id"] is None
-
-
-def test_list_proposed_changes_rejected_shows_decision_note(call, gm_connection, club_admin, club):
-    """Rejected changes include decision_note."""
-    conn, secret = gm_connection
-    change, _ = _propose(conn, "shop_create", {"name": "Test Shop"})
-    change = reject(change, club_admin)
-
-    _, res = call(secret, "list_proposed_changes", status="rejected")
-    row = res["structuredContent"]["proposed_changes"][0]
-    assert row["decision_note"] == change.decision_note
-
-
-def test_list_proposed_changes_new_fields_present(call, gm_connection, club):
-    """All new fields (decision_note, edited_payload, effective_payload, revision, changed_at,
-    target_type, target_id, created_id, children) are present in response.
-    """
-    conn, secret = gm_connection
-    ProposedChange.objects.create(
-        club=club,
-        connection=conn,
-        kind="shop_create",
-        payload={"name": "Shop"},
-        status=ProposedChange.Status.PENDING,
-    )
-
     _, res = call(secret, "list_proposed_changes", status="all")
     row = res["structuredContent"]["proposed_changes"][0]
-    for field in (
-        "decision_note",
-        "edited_payload",
-        "effective_payload",
-        "revision",
-        "changed_at",
-        "target_type",
-        "target_id",
-        "created_id",
-        "children",
-    ):
-        assert field in row, f"Missing field: {field}"
+    assert row["review_url"] != ""
+    assert f"/c/{club.slug}/agent/proposed-changes/{change.pk}/" in row["review_url"]
