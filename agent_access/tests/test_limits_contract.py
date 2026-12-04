@@ -5,6 +5,7 @@ from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import override_settings
 
+import agent_access.mcp.limits as limits_module
 from agent_access.mcp.limits import (
     CHANGE_STATUSES,
     LIMITS,
@@ -142,11 +143,17 @@ def test_limits_table_contains_all_keys():
         "statuses",
         "change_statuses",
         "list_status_all",
-        "cost_units",
         "magic_types",
         "rarities",
     }
     assert set(LIMITS.keys()) == expected
+
+
+def test_limits_has_no_cost_unit():
+    """Cost is points only: no cost_units key and no COST_UNITS attribute."""
+    assert not hasattr(limits_module, "COST_UNITS")
+    assert not any("unit" in key for key in LIMITS)
+    assert "cost_units" not in LIMITS
 
 
 def test_statuses_match_models():

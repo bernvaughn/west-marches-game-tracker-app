@@ -19,11 +19,13 @@ DEFAULT_LIST_LIMIT = 25
 
 MIN_COST = 1
 
+# Cost is a whole number of downtime points, 1 or more. There is no cost unit:
+# no "days" unit, no coin cost, no item cost. Points are spent at downtime
+# actions; items and coins are spent elsewhere (quests, shops).
+
 STATUSES = ("pending", "approved", "rejected")
 CHANGE_STATUSES = ("pending", "approved", "rejected", "reversed")
 LIST_STATUS_ALL = "all"
-
-COST_UNITS = ("points", "days", "coins")
 
 MAGIC_TYPES = tuple(MagicType.values)
 
@@ -44,7 +46,6 @@ LIMITS = {
     "statuses": STATUSES,
     "change_statuses": CHANGE_STATUSES,
     "list_status_all": LIST_STATUS_ALL,
-    "cost_units": COST_UNITS,
     "magic_types": MAGIC_TYPES,
     "rarities": RARITIES,
 }

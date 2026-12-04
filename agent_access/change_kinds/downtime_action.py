@@ -15,8 +15,6 @@ from .base import ChangeInvalid
 
 FIELDS = ["name", "description", "cost", "start_date", "end_date"]
 
-MAX_PENDING_PER_CONNECTION = 20
-
 
 def _parse_date(value):
     """Parse an ISO date string or date into a date, or None for empty."""
