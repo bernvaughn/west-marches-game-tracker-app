@@ -1,0 +1,13 @@
+{% comment %}Downtime points card (U181).{% endcomment %}
+{% include "components/stat.html" with label="Players with points" value=data.owners %}
+{% include "components/stat.html" with label="Total points" value=data.total %}
+{% if data.characters %}
+<ul class="list-unstyled">
+  {% for char in data.characters %}
+  <li class="mb-1 d-flex justify-content-between align-items-center">
+    <span><a href="{% url 'characters:detail' club.slug char.pk %}">{{ char.name }}</a></span>
+    <span class="text-muted">{{ char.points }} point{{ char.points|pluralize }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
