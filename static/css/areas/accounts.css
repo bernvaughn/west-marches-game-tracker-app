@@ -366,6 +366,99 @@
   }
 }
 
+/* Session desk meter (P26): slim progress bar with always-visible text.
+   Copy of the .wm-xp-bar pattern (6px bar, accent fill). */
+.wm-desk-meter {
+  appearance: none;
+  height: 6px;
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm, 3px);
+  background: var(--wm-neutral-bg);
+  overflow: hidden;
+  width: 100%;
+}
+.wm-desk-meter::-webkit-progress-value { background: var(--wm-accent); }
+.wm-desk-meter::-moz-progress-bar { background: var(--wm-accent); }
+
+.wm-session-desk__meter {
+  display: flex;
+  align-items: center;
+  gap: var(--wm-space-2);
+  margin-bottom: var(--wm-space-2);
+}
+
+.wm-session-desk__meter-text {
+  min-width: 5rem;
+  font-size: var(--wm-text-sm);
+  font-weight: 600;
+  color: var(--wm-text);
+}
+
+/* Session page meter (P26): same meter as the desk, used in _wrapup_section.html. */
+.wm-wrapup__meter {
+  display: flex;
+  align-items: center;
+  gap: var(--wm-space-2);
+  margin-bottom: var(--wm-space-2);
+}
+
+.wm-wrapup__meter-text {
+  min-width: 5rem;
+  font-size: var(--wm-text-sm);
+  font-weight: 600;
+  color: var(--wm-text);
+}
+
+.wm-session-desk__wrapup-title {
+  margin: 0 0 var(--wm-space-2);
+  font-size: var(--wm-text-sm);
+  color: var(--wm-text-muted);
+}
+
+.wm-session-desk__wrapup-list {
+  gap: var(--wm-space-1);
+}
+
+.wm-session-desk__wrapup-row {
+  display: flex;
+  align-items: center;
+  gap: var(--wm-space-3);
+}
+
+.wm-session-desk__before {
+  border-top: 1px solid var(--wm-border);
+  padding-top: var(--wm-space-4);
+  margin-top: var(--wm-space-4);
+}
+
+.wm-session-desk__before-yes,
+.wm-session-desk__before-not-answered {
+  margin: 0 0 var(--wm-space-1);
+  font-size: var(--wm-text-sm);
+}
+
+.wm-session-desk__before-leaving-label {
+  margin: var(--wm-space-2) 0 var(--wm-space-1);
+  font-size: var(--wm-text-sm);
+  color: var(--wm-text-muted);
+}
+
+.wm-session-desk__before-list {
+  gap: var(--wm-space-1);
+}
+
+@media (max-width: 575.98px) {
+  .wm-session-desk__wrapup-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--wm-space-1);
+  }
+  .wm-session-desk__wrapup-row .wm-wrapup__link {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
 /* No character state */
 .wm-dashboard-header .wm-avatar { background: var(--wm-surface-sunken); color: var(--wm-text-muted); display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 .wm-dashboard-header .wm-avatar-sm { width: 2rem; height: 2rem; font-size: var(--wm-text-sm); }

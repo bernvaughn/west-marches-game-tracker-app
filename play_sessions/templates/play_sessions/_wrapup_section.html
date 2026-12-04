@@ -2,50 +2,32 @@
 {% include "components/card_open.html" %}
 
 <div class="wm-wrapup">
+  <div class="wm-wrapup__meter">
+    <span class="wm-wrapup__meter-text">{{ wrapup.done_count }} of {{ wrapup.total }} done</span>
+    <progress class="wm-desk-meter" role="progressbar" aria-label="{{ wrapup.done_count }} of {{ wrapup.total }} done" aria-valuenow="{{ wrapup.done_count }}" aria-valuemax="{{ wrapup.total }}" value="{{ wrapup.done_count }}" max="{{ wrapup.total }}"></progress>
+  </div>
+  {% if wrapup.all_done %}
+    {% include "components/badge.html" with status="success" text="Session wrapped up" %}
+  {% endif %}
+
+  {% for row in wrapup.rows %}
   <div class="wm-wrapup__row">
-    <div class="wm-wrapup__label">Attendance confirmed</div>
+    <div class="wm-wrapup__label">{{ row.label }}</div>
     <div class="wm-wrapup__status">
-      {% if attendance_done %}
+      {% if row.key == "points" %}
+        <a href="{{ row.url }}" class="wm-wrapup__link">{{ row.link_todo }}</a>
+      {% elif row.done %}
         {% include "components/badge.html" with status="success" text="Done" %}
-        <a href="{{ attendance_url }}" class="wm-wrapup__link ms-2">Review attendance</a>
+        <a href="{{ row.url }}" class="wm-wrapup__link ms-2">{{ row.link_done }}</a>
+      {% elif row.key == "loot" %}
+        <a href="{{ row.url }}" class="wm-wrapup__link">{{ row.link_todo }}</a>
       {% else %}
         {% include "components/badge.html" with status="neutral" text="Not done" %}
-        <a href="{{ attendance_url }}" class="wm-wrapup__link ms-2">Take attendance</a>
+        <a href="{{ row.url }}" class="wm-wrapup__link ms-2">{{ row.link_todo }}</a>
       {% endif %}
     </div>
   </div>
-
-  <div class="wm-wrapup__row">
-    <div class="wm-wrapup__label">Recap written</div>
-    <div class="wm-wrapup__status">
-      {% if recap_done %}
-        {% include "components/badge.html" with status="success" text="Done" %}
-        <a href="{{ recap_edit_url }}" class="wm-wrapup__link ms-2">Edit recap</a>
-      {% else %}
-        {% include "components/badge.html" with status="neutral" text="Not done" %}
-        <a href="{{ recap_edit_url }}" class="wm-wrapup__link ms-2">Write recap</a>
-      {% endif %}
-    </div>
-  </div>
-
-  <div class="wm-wrapup__row">
-    <div class="wm-wrapup__label">Award loot</div>
-    <div class="wm-wrapup__status">
-      {% if loot_done %}
-        {% include "components/badge.html" with status="success" text="Done" %}
-        <a href="{{ bulk_award_url }}" class="wm-wrapup__link ms-2">Award loot</a>
-      {% else %}
-        <a href="{{ bulk_award_url }}" class="wm-wrapup__link">Award loot</a>
-      {% endif %}
-    </div>
-  </div>
-
-  <div class="wm-wrapup__row">
-    <div class="wm-wrapup__label">Downtime points</div>
-    <div class="wm-wrapup__status">
-      <a href="{{ downtime_url }}" class="wm-wrapup__link">Award downtime points</a>
-    </div>
-  </div>
+  {% endfor %}
 </div>
 
 {% include "components/card_close.html" %}
