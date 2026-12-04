@@ -177,6 +177,7 @@ def test_approve_uses_edited_payload(club_admin, club, gm_connection):
         "cost": 1,
         "start_date": None,
         "end_date": None,
+        "entries": [],
     }
     change, _ = propose(conn, "downtime_action_create", payload)
 
@@ -186,6 +187,7 @@ def test_approve_uses_edited_payload(club_admin, club, gm_connection):
         "cost": 2,
         "start_date": None,
         "end_date": None,
+        "entries": [],
     }
     approve(change, club_admin, edited_raw=edited)
 
