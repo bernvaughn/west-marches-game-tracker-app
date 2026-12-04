@@ -428,7 +428,7 @@ def propose_item_retire(
     return _serialize_change(change, mcp_ctx) | {"created": created}
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def list_proposed_items(ctx, mcp_ctx: Context, status: str = "pending") -> dict[str, Any]:
     """List item proposals for this club (legacy ProposedItem table).
     Status is pending, approved, rejected or all.

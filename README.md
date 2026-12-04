@@ -370,6 +370,41 @@ Propose-then-confirm for everything in the first version, with map updates from 
 
 MCP is an open standard that lets an AI agent call named actions ("tools") on another program. The app serves an MCP endpoint at `/mcp` over HTTPS, and a game master's agent connects to it, looks up characters and catalogue items, and proposes awards from session notes. The game master confirms the batch on the site before anything is applied.
 
+### Tool list and read-only hints
+
+Every tool declares whether it reads or writes. Read tools have `readOnlyHint=true` and can be called freely; write tools (`propose_*`, `update_pending_proposal`) require a human to approve the resulting proposal before anything changes.
+
+| Tool | Read/Write | Description |
+| --- | --- | --- |
+| `whoami` | Read | Current club, user, connection |
+| `list_characters` | Read | List characters in this club |
+| `search_items` | Read | Search item catalogue |
+| `list_quests` | Read | List quests |
+| `get_quest` | Read | Get a single quest |
+| `get_item` | Read | Get a single item |
+| `get_batch` | Read | Get a proposed award batch |
+| `list_proposed_items` | Read | List legacy proposed items |
+| `list_proposed_changes` | Read | List proposed changes for this connection |
+| `list_downtime_actions` | Read | List downtime actions |
+| `get_downtime_action` | Read | Get a single downtime action |
+| `list_shops` | Read | List shops |
+| `get_shop` | Read | Get a single shop with stock |
+| `search_site_features` | Read | Search site features and MCP tools |
+| `describe_mcp` | Read | Describe server tools, kinds, limits |
+| `validate` | Read | Validate a proposal payload without writing |
+| `propose_awards` | Write | Propose a batch of awards |
+| `propose_item` | Write | Propose a new catalogue item |
+| `propose_item_update` | Write | Propose an item update |
+| `propose_item_retire` | Write | Propose retiring an item |
+| `propose_downtime_action` | Write | Propose a new downtime action |
+| `propose_downtime_action_update` | Write | Propose a downtime action update |
+| `propose_downtime_action_retire` | Write | Propose retiring a downtime action |
+| `propose_shop` | Write | Propose a new shop |
+| `propose_shop_stock` | Write | Propose shop stock changes |
+| `propose_feature_request` | Write | Propose a feature request |
+| `propose_bundle` | Write | Propose a bundle of items, shops, stock, action |
+| `update_pending_proposal` | Write | Update a pending proposal's payload |
+
 ### Proposed shops
 
 - **Tools.** `list_shops` and `get_shop` read the club's shops, including stock rows. Both are read only. `propose_shop` proposes a new shop; nothing exists until a club admin approves it.

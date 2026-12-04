@@ -57,7 +57,7 @@ def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any
     }
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def list_downtime_actions(ctx) -> dict[str, Any]:
     """List all downtime actions in this club, with their current status (live, upcoming, ended).
 
@@ -83,7 +83,7 @@ def list_downtime_actions(ctx) -> dict[str, Any]:
     }
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def get_downtime_action(ctx, action_id: int) -> dict[str, Any]:
     """Get a single downtime action by id with its reward entries and chances. Club scoped only."""
     from agent_access.mcp.tools_lookup import action_detail

@@ -63,7 +63,7 @@ def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any
     }
 
 
-@agent_tool
+@agent_tool(read_only=True)
 def search_site_features(
     ctx,
     query: str = "",
