@@ -1758,7 +1758,6 @@ Owner decisions (2026-12-04):
 **U174 Richest characters by coins.** As a game master, I want to see the 10 characters holding the most coins, so I know who has plenty and who may need dearer things to buy. *(player_characters, ledger)*
 - Coins held are the character's coin balance, in copper, shown as gold, silver and copper (U8). Coins set aside for an open trade (U16) still count, since the character still owns them.
 - Players see the names in rank order and no amounts. Game masters and club admins see names and amounts.
-- Open question: whether to add a "poorest 10" card. See U181.
 
 **U175 Richest characters by item value.** As a game master, I want to see the 10 characters whose held items are worth the most, so I can see who is carrying a lot of value. *(player_characters, items)*
 - A character's item value is each held item's value times the quantity held, added up. Items sold in bundles, such as arrows, are valued per unit from their bundle price. Items locked in an open trade still count.
@@ -1774,7 +1773,7 @@ Owner decisions (2026-12-04):
 - The measure is the total base value of the listed junk, at the listed quantities. Each row also shows how many items are listed.
 - This is the one card where everyone sees amounts, because anyone can already open these shops (U64).
 - Each row links to the shop for everyone, since the shop is public.
-- Open question: value or item count as the main measure. See Open questions.
+- Decided (owner, 2026-12-04): rank by total value, and show the item count beside it.
 
 **U178 Most common species, classes, and combinations.** As a new player, I want to see which species and classes are most common, and which species and class pairs, so I can pick a character the table does not already have plenty of. *(player_characters)*
 - Three cards, each a top 10 with the number of characters: species, class, and species with class together. The app calls a character's "race" its species.
@@ -1809,8 +1808,7 @@ Owner decisions (2026-12-04):
 - A magic item is one with a magic type (armor, potion, ring, rod, scroll, staff, wand, weapon, or wondrous item). The card lists characters who hold none, by name, with their level.
 - Only game masters and club admins see this card.
 
-Open questions:
-- **Junk measure (U177).** Total value is proposed. Should it be the number of items instead?
+Settled: the junk card ranks by total value and shows the item count beside it (U177). Nothing is open.
 
 ## Quests
 
