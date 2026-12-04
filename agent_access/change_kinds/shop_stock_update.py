@@ -326,7 +326,7 @@ def apply(change, actor):
     from items.models import Item
     from shops.models import Shop, ShopStock
 
-    payload = change.payload
+    payload = change.effective_payload
     shop_id = payload["shop_id"]
     lines = payload["lines"]
 
@@ -625,7 +625,7 @@ def diff(change) -> list[DiffRow]:
     """Return a DiffRow per line change, showing before and after."""
 
     rows = []
-    payload = change.payload or {}
+    payload = change.effective_payload or {}
     before = change.before or {}
 
     club = change.club

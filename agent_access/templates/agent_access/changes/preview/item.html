@@ -1,0 +1,9 @@
+{% load coins accounts_tags weights %}
+{% include "components/card_open.html" with title="Item" %}
+{% include "items/_details_body.html" with item=preview.item loot_rows=None %}
+{% if preview.payload.gm_details %}
+{% include "components/card_open.html" with title="GM-only details" %}
+<dl class="wm-dl wm-item-detail"><dt>GM-only details</dt><dd>{{ preview.payload.gm_details|linebreaks }}</dd></dl>
+{% include "components/card_close.html" %}
+{% endif %}
+{% include "components/card_close.html" %}

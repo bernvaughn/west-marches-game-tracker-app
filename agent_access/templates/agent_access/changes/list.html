@@ -8,15 +8,28 @@
   <a class="nav-link{% if f == status %} active{% endif %}" href="?status={{ f }}"{% if f == status %} aria-current="page"{% endif %}>{{ f|capfirst }}</a>
 {% endfor %}
 </nav>
+<form class="wm-form d-inline mt-2" method="get" aria-label="Filter by kind">
+  <label class="form-label me-2">Kind</label>
+  <select name="kind" class="form-select form-select-sm wm-kind-filter" aria-label="Kind">
+    <option value="">All kinds</option>
+    {% for key, label in kinds %}
+      <option value="{{ key }}"{% if key == kind_filter %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-sm btn-outline-secondary ms-2" type="submit">Filter</button>
+  {% if kind_filter %}
+    <a class="btn btn-sm btn-outline-danger ms-2" href="{% url 'agent_access:changes' club.slug %}">Clear</a>
+  {% endif %}
+</form>
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-agent-table">
   <thead><tr><th>Kind</th><th>Summary</th><th>Status</th><th>Proposed by</th><th>Created</th><th></th></tr></thead>
   <tbody>
   {% for change in changes %}
     <tr>
-      <td>{{ change.kind }}</td>
-      <td>{{ change.payload.name|default:"—" }}</td>
+      <td>{{ change.kind_label }}</td>
+      <td>{{ change.summary }}</td>
       <td>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</td>
-      <td>{{ change.connection.label|default:"" }}</td>
+      <td>{{ change.connection.label|default:"—" }}</td>
       <td>{{ change.created|date:"Y-m-d H:i" }}</td>
       <td class="actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'agent_access:change_detail' club.slug change.pk %}">Review</a></td>
     </tr>

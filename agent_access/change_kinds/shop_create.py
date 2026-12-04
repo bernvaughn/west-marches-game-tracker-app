@@ -106,7 +106,7 @@ def apply(change, actor):
     """
     from shops.models import Shop
 
-    fields = {k: change.payload[k] for k in _SHOP_FIELDS}
+    fields = {k: change.effective_payload[k] for k in _SHOP_FIELDS}
 
     clash = Shop.objects.for_club(change.club).filter(name__iexact=fields["name"]).first()
     if clash is not None:
@@ -171,7 +171,7 @@ def diff(change) -> list[DiffRow]:
     from shops.models import Shop
 
     rows = []
-    payload = change.payload or {}
+    payload = change.effective_payload or {}
 
     # Build choice label maps
     color_labels = dict(Shop.Color.choices)

@@ -66,7 +66,6 @@ def test_game_master_counts(rf, club, game_master):
     _seed(club, game_master)
     assert _labels(rf, game_master, club) == {
         "Agent batches": 1,
-        "Proposed items": 1,
         "Map requests": 1,
     }
 
@@ -107,16 +106,15 @@ def test_clubs_stay_separate(rf, club, other_club, game_master, club_admin):
     _seed(other_club, other)
     ProposedItem.objects.create(club=other_club, name="Extra")
     assert _labels(rf, other, other_club)["Proposed items"] == 2
-    assert _labels(rf, game_master, club)["Proposed items"] == 1
+    assert "Proposed items" not in _labels(rf, game_master, club)
 
 
 def test_rendered_badge_and_links(club, game_master, login):
     _seed(club, game_master)
     html = login(game_master).get(reverse("club_home", args=[club.slug])).content.decode()
     assert "approvals-menu" in html
-    assert 'approvals-total">3<' in html
-    for name in ("batches", "proposed_items"):
-        assert reverse(f"agent_access:{name}", args=[club.slug]) in html
+    assert 'approvals-total">2<' in html
+    assert reverse("agent_access:batches", args=[club.slug]) in html
     assert reverse("map:requests", args=[club.slug]) in html
 
 
