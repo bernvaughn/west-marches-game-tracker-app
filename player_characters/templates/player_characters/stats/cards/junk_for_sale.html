@@ -1,0 +1,17 @@
+{% comment %}Junk for sale card (U178): open shops ranked by total listed value.
+Row: rank, linked character name, item count, listed total. Everyone sees amounts.
+{% endcomment %}
+{% if data.rows %}
+<ol class="wm-junk-list">
+  {% for row in data.rows %}
+  <li>
+    <span class="wm-rank">{{ row.rank }}</span>
+    <a href="{{ row.url }}">{{ row.name }}</a>
+    <span class="wm-item-count">{{ row.count }} item{{ row.count|pluralize }}</span>
+    {% include "components/coins.html" with value=row.total_cp %}
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+{% include "components/empty_state.html" with text="No open shops with junk for sale." icon="shop" %}
+{% endif %}
