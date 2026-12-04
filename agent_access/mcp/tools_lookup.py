@@ -356,7 +356,7 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
                         "item_name": ei.item.name,
                         "quantity": ei.quantity,
                     }
-                    for ei in entry.items.select_related("item").order_by("id")
+                    for ei in entry.items.all()
                 ],
             }
             for entry, pct in entry_chances

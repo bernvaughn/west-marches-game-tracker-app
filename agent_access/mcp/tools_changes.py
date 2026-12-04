@@ -16,7 +16,11 @@ from agent_access.models import ProposedChange
 from .server import ToolError, agent_tool
 
 VALID_STATUSES = set(CHANGE_STATUSES) | {LIST_STATUS_ALL}
-VALID_KINDS = {k.key for k in all_kinds()}
+
+
+def _valid_kinds() -> set[str]:
+    """Return registered change kind keys (built lazily for dynamic registration)."""
+    return {k.key for k in all_kinds()}
 
 
 def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
@@ -39,18 +43,13 @@ def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any
     """Serialize a ProposedChange for MCP responses."""
     # effective_payload is edited_payload if present, otherwise payload
     effective_payload = (
-        change.edited_payload
-        if change.edited_payload is not None
-        else change.payload
+        change.edited_payload if change.edited_payload is not None else change.payload
     )
 
     # target_type as "app.model" or None
     target_type = None
     if change.target_content_type_id:
-        target_type = (
-            f"{change.target_content_type.app_label}."
-            f"{change.target_content_type.model}"
-        )
+        target_type = f"{change.target_content_type.app_label}.{change.target_content_type.model}"
 
     # created_id: target_id when kind ends in _create and status is
     # approved/reversed, else None
@@ -61,9 +60,11 @@ def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any
     ):
         created_id = change.target_id
 
-    # children: only for rows that have any
+    # children: only for rows that have any (use prefetched children to avoid N+1)
     children = None
-    if change.children.exists():
+    child_list = list(change.children.all())
+    if child_list:
+        child_list.sort(key=lambda c: c.id)
         children = [
             {
                 "temp_id": child.temp_id,
@@ -78,7 +79,7 @@ def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any
                 )
                 else None,
             }
-            for child in change.children.order_by("id")
+            for child in child_list
         ]
 
     # decided timestamp
@@ -142,13 +143,9 @@ def list_proposed_changes(
     on the parent row via `children`.
     """
     if status != "all" and status not in VALID_STATUSES:
-        raise ToolError(
-            f"status must be one of: {', '.join(sorted(VALID_STATUSES))}."
-        )
-    if kind and kind not in VALID_KINDS:
-        raise ToolError(
-            f"kind must be one of: {', '.join(sorted(VALID_KINDS))}."
-        )
+        raise ToolError(f"status must be one of: {', '.join(sorted(VALID_STATUSES))}.")
+    if kind and kind not in _valid_kinds():
+        raise ToolError(f"kind must be one of: {', '.join(sorted(_valid_kinds()))}.")
 
     limit = max(1, min(int(limit), MAX_LIMIT))
 

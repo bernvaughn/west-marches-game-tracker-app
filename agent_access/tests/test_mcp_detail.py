@@ -509,7 +509,7 @@ def test_list_proposed_changes_edited_shows_edited_payload_and_revision(
     mcp_call, gm_connection, club_admin_connection, club
 ):
     """Note: editing a proposal is done via the admin UI (A29).
-Here we simulate an edited change."""
+    Here we simulate an edited change."""
     _, secret = gm_connection
     change, _ = _propose(
         gm_connection[0], "shop_create", {"name": "Test Shop", "description": "Original"}
@@ -661,12 +661,12 @@ def test_no_gm_details_leak_in_player_dump(gm_ctx, player_ctx, club):
 
 
 def test_valid_kinds_matches_registry():
-    from agent_access.mcp.tools_changes import VALID_KINDS
+    from agent_access.mcp.tools_changes import _valid_kinds
 
     registry_kinds = {k.key for k in all_kinds()}
-    assert VALID_KINDS == registry_kinds
-    assert "shop_create" in VALID_KINDS
-    assert "downtime_action_create" in VALID_KINDS
+    assert _valid_kinds() == registry_kinds
+    assert "shop_create" in _valid_kinds()
+    assert "downtime_action_create" in _valid_kinds()
 
 
 # =============================================================================
