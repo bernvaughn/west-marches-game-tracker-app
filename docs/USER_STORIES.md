@@ -1643,7 +1643,7 @@ Goal: an agent should be able to propose a whole downtime action, with its rewar
 - This changes A16 and A17: update can replace the whole table, and the diff shows entries before and after.
 
 **A20 One bundle for items and the action.** As a proposer, I want to submit new items and the action that uses them as one bundle, so an admin approves or rejects it in one step. *(agent_access, downtime, items)*
-- Items in the bundle can be referenced by a temporary ID inside the proposal.
+- Items in the bundle can be referenced by a temporary ID inside the proposal. A bundle can also hold a new shop and its stock (A31).
 - Approval creates everything together, in one transaction. Rejection creates nothing.
 - The admin can open and approve a single item from the bundle. The action then waits until its items are approved.
 - A club admin can undo an approved bundle the same way as A13 and A18: it is refused with a clear reason if anything in it was edited or used since.
@@ -1731,6 +1731,15 @@ Other rules, all optional:
 - One call lists each tool, its fields, their limits (name length, text length, cost range, pending cap), and the allowed values (statuses, units, magic types, rarity).
 - The same limits are used by `validate` (A24) and by every propose tool, so they cannot drift apart.
 - Every propose tool accepts an idempotency key and enforces the same pending cap. `propose_item` does not do either today.
+
+**A31 Shops can stock items that are still proposed.** As a game master's agent, I want to propose a shop, or stock for a shop, that includes new items in the same bundle, so an admin approves the items and the shop's stock in one step. *(agent_access, shops, items)*
+- Added at the owner's request on 2026-12-03. Today a stock line can only name an item that already exists (`item_id`), and `propose_shop_stock` needs a shop that already exists.
+- A bundle (A20) can hold new items, a new shop (A10), and stock lines for that shop or for an existing shop (A9, `propose_shop_stock`).
+- A stock line can name an item by catalogue id or by a bundle temp id. A stock line can name its shop by shop id or by a bundle temp id.
+- The existing stock rules still apply to each line: the item is not retired, a stacked item takes bundle units and any other item takes 1, percents run from 0 to 1000, and a shop does not get the same item and bundle units twice.
+- Approval creates the items, then the shop, then its stock, all together. Rejection creates nothing. An admin can still approve one item alone. The shop's stock then waits for its items.
+- Undo works as in A20 and A13: it is refused with a reason if the shop or an item was changed or used since.
+- This changes A10 and A20.
 
 Open questions:
 - **Periods and cooldowns (A22).** They count days, while points are not tied to days. Is a number of days fine, or should the limit be per rotation or per session instead?
