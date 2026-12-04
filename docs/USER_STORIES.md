@@ -1736,6 +1736,74 @@ So a downtime action costs downtime points and nothing else. There is no coin co
 
 Settled: roll outcomes (A19) are dropped, the loot table (A21) is the existing container slots, and downtime actions cost only downtime points with no limits besides their dates (A22). Nothing is open.
 
+## Round 33: Character Stats (2026-12-04)
+
+A page every player can open that shows how the club's characters compare. It helps game masters and club admins see who is poor and needs more loot, or who is rich and needs dearer things to buy. It helps new players pick which character to play next. It reads existing data and changes nothing. The map and the ledger stay as they are.
+
+Owner decisions (2026-12-04):
+- Alive and not archived characters only, in the viewer's club only.
+- On the three private cards (U174, U175, U176), players see character names and the ranking, but not amounts. Game masters and club admins see names and amounts.
+
+**U173 A Character Stats page for everyone.** As a player, I want a Character Stats page showing how the club's characters compare, so I can see which characters are in play and which kind to try next. As a game master or club admin, I want the same page, so I can shape loot and shops. *(player_characters, accounts)*
+- Every signed-in member of the club can open it: players, game masters and club admins. It shows only that club's characters.
+- It appears as a "Character stats" entry in the side menu's Town group. It is not a top-bar shortcut.
+- The page is a set of cards in the dashboard's card style (U84), one per stat, each with a title and a short line saying what it counts.
+- A character counts only if it is alive (no date of death) and not archived. Characters owned by game masters count like any other.
+- A card with nothing to show says so in a clear empty state.
+- Ties share a rank and are shown in name order. A "top 10" shows more than 10 rows only if the tenth place is tied, and then it shows all tied characters.
+- Stats are worked out when the page opens. Nothing new is stored.
+- The page shows character names only. It never shows a player's name or email (U17).
+- Players do not get links to other players' character sheets (U19). Game masters and club admins get links.
+
+**U174 Richest characters by coins.** As a game master, I want to see the 10 characters holding the most coins, so I know who has plenty and who may need dearer things to buy. *(player_characters, ledger)*
+- Coins held are the character's coin balance, in copper, shown as gold, silver and copper (U8). Coins set aside for an open trade (U16) still count, since the character still owns them.
+- Players see the names in rank order and no amounts. Game masters and club admins see names and amounts.
+- Open question: whether to add a "poorest 10" card. See U181.
+
+**U175 Richest characters by item value.** As a game master, I want to see the 10 characters whose held items are worth the most, so I can see who is carrying a lot of value. *(player_characters, items)*
+- A character's item value is each held item's value times the quantity held, added up. Items sold in bundles, such as arrows, are valued per unit from their bundle price. Items locked in an open trade still count.
+- It uses the item's full value, not any shop's buy price.
+- Players see names in rank order and no amounts. Game masters and club admins see names and amounts.
+
+**U176 Most hoard-y characters.** As a game master, I want to see the 10 characters holding the most different items, so I can see who collects things instead of using or selling them. *(player_characters, items)*
+- Count each catalogue item the character holds at least one of, once, however many it has. A stack of 50 arrows is one.
+- Players see names in rank order and no amounts. Game masters and club admins see names and the number of different items.
+
+**U177 Most junk for sale.** As a player, I want to see the 10 characters with the most junk on offer in their own shop, so I can find where to shop and see who is clearing out loot. *(player_characters, shops)*
+- It counts only characters whose player shop (U64) is switched on and lists at least one item. Characters with no listings are left out.
+- The measure is the total base value of the listed junk, at the listed quantities. Each row also shows how many items are listed.
+- This is the one card where everyone sees amounts, because anyone can already open these shops (U64).
+- Each row links to the shop for everyone, since the shop is public.
+- Open question: value or item count as the main measure. See Open questions.
+
+**U178 Most common species, classes, and combinations.** As a new player, I want to see which species and classes are most common, and which species and class pairs, so I can pick a character the table does not already have plenty of. *(player_characters)*
+- Three cards, each a top 10 with the number of characters: species, class, and species with class together. The app calls a character's "race" its species.
+- Names are matched ignoring upper and lower case and extra spaces, so "Half-Elf" and "half-elf" count together. The most common spelling is shown. A blank species or class is left out of that card.
+- A species picked from the list and one typed by hand count together when the names match.
+- These cards show no private information, so everyone sees the same thing.
+
+**U179 Characters by level.** As a game master, I want to see how many characters are at each level, so I can pitch quests and loot at the levels the club actually has. *(player_characters)*
+- One card shows each level that has at least one character, lowest first, with the number of characters at that level and a simple bar. Levels with no characters are not shown.
+- Everyone sees the same thing.
+
+**U180 Players with downtime points to spend.** As a game master, I want to see how many players have unspent downtime points, so I know who might want downtime actions in the next session. *(downtime, accounts)*
+- The number is how many players own at least one counted character with a downtime point balance above zero (D1). Each player counts once.
+- It also shows the total unspent points across those characters.
+- Names are not shown. Everyone sees the same numbers.
+- A game master or club admin also sees the card's characters as a list with their points. Players do not.
+- Downtime points are not tied to days (A22). The card only says "points".
+
+**U181 More cards (proposed, for the owner to keep or cut).** As a game master or club admin, I want a few more cards that help with loot and shops. *(player_characters, items, shops)*
+- **Poorest 10 by coins.** For game masters and club admins only, so no player is singled out. It shows names and amounts.
+- **Wealth by level.** For each level that has characters, the average coins and the average item value. This is a quick way to see whether loot keeps up with levels. Everyone sees it, since averages hide individuals. Levels with one character are left out so one person's wealth is not exposed.
+- **Items nobody holds.** For game masters and club admins only. Catalogue items that no counted character holds, to help choose what to stock or drop. It builds on U72.
+- **Characters with no magic items.** For game masters and club admins only. A list of counted characters holding none, using the item's magic type.
+
+Open questions:
+- **Junk measure (U177).** Total value is proposed. Should it be the number of items instead?
+- **Menu placement (U173).** The Town group is proposed. Should it also be a top-bar shortcut?
+- **More cards (U181).** Which of the four, if any?
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*
