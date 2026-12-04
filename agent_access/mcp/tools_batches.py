@@ -12,6 +12,7 @@ from django.utils import timezone
 from mcp.server.mcpserver import Context
 from pydantic import BaseModel, Field
 
+from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY
 from agent_access.models import ProposedBatch, ProposedItem, ProposedLine
 from items.models import Item
 from ledger.coins import format_coins
@@ -21,7 +22,7 @@ from .server import ToolError, agent_tool
 from .tools_lookup import character_status
 
 MAX_LINES = 200
-MAX_KEY = 200
+MAX_KEY = MAX_IDEMPOTENCY_KEY
 MAX_NOTE = 1000
 MAX_SOURCE_NOTES = 20000
 

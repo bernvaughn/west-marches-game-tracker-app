@@ -10,17 +10,23 @@ from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import ChangeInvalid
+from agent_access.mcp.limits import (
+    MAX_DESCRIPTION,
+    MAX_IDEMPOTENCY_KEY,
+    MAX_NAME,
+    MAX_NOTE,
+    MAX_PENDING_PER_CONNECTION,
+)
 from agent_access.models import ProposedChange
 from agent_access.services import changes as changes_service
+from agent_access.services.pending import (
+    PendingCapExceeded,
+    check_pending_cap,
+    find_by_idempotency_key,
+)
 from downtime.models import DowntimeAction
 
 from .server import ToolError, agent_tool
-
-MAX_NAME = 200
-MAX_DESCRIPTION = 5000
-MAX_NOTE = 2000
-MAX_IDEMPOTENCY_KEY = 200
-MAX_PENDING_PER_CONNECTION = 20
 
 
 def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
@@ -153,14 +159,9 @@ def propose_downtime_action(
 
     with transaction.atomic():
         # 1. Idempotency key lookup
-        if idempotency_key:
-            existing = (
-                ProposedChange.objects.for_club(club)
-                .filter(connection=connection, idempotency_key=idempotency_key)
-                .first()
-            )
-            if existing:
-                return _serialize_change(existing, mcp_ctx) | {"created": False}
+        existing = find_by_idempotency_key(connection, idempotency_key)
+        if existing:
+            return _serialize_change(existing, mcp_ctx) | {"created": False}
 
         # 2. Pending-name check (case-insensitive)
         pending_changes = ProposedChange.objects.for_club(club).filter(
@@ -172,13 +173,16 @@ def propose_downtime_action(
             if pending.payload.get("name", "").strip().casefold() == name.casefold():
                 return _serialize_change(pending, mcp_ctx) | {"created": False}
 
-        # 3. Limit: at most 20 pending downtime_action_create proposals for this connection
-        pending_count = pending_changes.count()
-        if pending_count >= MAX_PENDING_PER_CONNECTION:
-            raise ToolError(
-                f"At most {MAX_PENDING_PER_CONNECTION} pending downtime action proposals "
-                f"allowed per connection."
+        # 3. Limit: at most MAX_PENDING_PER_CONNECTION pending downtime_action_create proposals
+        try:
+            check_pending_cap(
+                connection,
+                "downtime_action_create",
+                "downtime action",
+                MAX_PENDING_PER_CONNECTION,
             )
+        except PendingCapExceeded as exc:
+            raise ToolError(exc.message) from exc
 
         # 4. Propose the change
         try:
@@ -258,14 +262,9 @@ def propose_downtime_action_update(
     connection = ctx.connection
 
     with transaction.atomic():
-        if idempotency_key:
-            existing = (
-                ProposedChange.objects.for_club(club)
-                .filter(connection=connection, idempotency_key=idempotency_key)
-                .first()
-            )
-            if existing:
-                return _serialize_change(existing, mcp_ctx) | {"created": False}
+        existing = find_by_idempotency_key(connection, idempotency_key)
+        if existing:
+            return _serialize_change(existing, mcp_ctx) | {"created": False}
 
         pending_changes = ProposedChange.objects.for_club(club).filter(
             connection=connection,
@@ -276,12 +275,15 @@ def propose_downtime_action_update(
             if pending.payload.get("name", "").strip().casefold() == name.casefold():
                 return _serialize_change(pending, mcp_ctx) | {"created": False}
 
-        pending_count = pending_changes.count()
-        if pending_count >= MAX_PENDING_PER_CONNECTION:
-            raise ToolError(
-                f"At most {MAX_PENDING_PER_CONNECTION} pending downtime action update proposals "
-                f"allowed per connection."
+        try:
+            check_pending_cap(
+                connection,
+                "downtime_action_update",
+                "downtime action update",
+                MAX_PENDING_PER_CONNECTION,
             )
+        except PendingCapExceeded as exc:
+            raise ToolError(exc.message) from exc
 
         try:
             change, created = changes_service.propose(
@@ -338,14 +340,9 @@ def propose_downtime_action_retire(
     connection = ctx.connection
 
     with transaction.atomic():
-        if idempotency_key:
-            existing = (
-                ProposedChange.objects.for_club(club)
-                .filter(connection=connection, idempotency_key=idempotency_key)
-                .first()
-            )
-            if existing:
-                return _serialize_change(existing, mcp_ctx) | {"created": False}
+        existing = find_by_idempotency_key(connection, idempotency_key)
+        if existing:
+            return _serialize_change(existing, mcp_ctx) | {"created": False}
 
         pending_changes = ProposedChange.objects.for_club(club).filter(
             connection=connection,
@@ -356,12 +353,15 @@ def propose_downtime_action_retire(
             if pending.payload.get("name", "").strip().casefold() == name.casefold():
                 return _serialize_change(pending, mcp_ctx) | {"created": False}
 
-        pending_count = pending_changes.count()
-        if pending_count >= MAX_PENDING_PER_CONNECTION:
-            raise ToolError(
-                f"At most {MAX_PENDING_PER_CONNECTION} pending downtime action retire proposals "
-                f"allowed per connection."
+        try:
+            check_pending_cap(
+                connection,
+                "downtime_action_retire",
+                "downtime action retire",
+                MAX_PENDING_PER_CONNECTION,
             )
+        except PendingCapExceeded as exc:
+            raise ToolError(exc.message) from exc
 
         try:
             change, created = changes_service.propose(

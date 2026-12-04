@@ -63,8 +63,11 @@ class TokenAuditLog(models.Model):
         APPROVE = "approve", "Approve"
         REJECT = "reject", "Reject"
         UNDO = "undo", "Undo"
+        EDIT = "edit", "Edit"
+        CHANGE = "change", "Change"
+        FEATURE_REQUEST = "feature_request", "Feature request"
 
-    action = models.CharField(max_length=10, choices=Action.choices)
+    action = models.CharField(max_length=20, choices=Action.choices)
     connection = models.ForeignKey(
         AgentConnection, on_delete=models.CASCADE, related_name="audit_logs"
     )
@@ -233,6 +236,18 @@ class ProposedChange(models.Model):
     )
     reversed_at = models.DateTimeField(null=True, blank=True)
     idempotency_key = models.CharField(max_length=200, blank=True)
+    edited_payload = models.JSONField(null=True, blank=True, default=None)
+    decision_note = models.TextField(blank=True, max_length=2000)
+    parent = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="children",
+    )
+    temp_id = models.CharField(max_length=40, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+    changed_at = models.DateTimeField(null=True, blank=True)
     target_content_type = models.ForeignKey(
         "contenttypes.ContentType",
         null=True,
@@ -256,7 +271,12 @@ class ProposedChange(models.Model):
                 fields=["connection", "idempotency_key"],
                 condition=~Q(idempotency_key=""),
                 name="unique_change_idempotency",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["parent", "temp_id"],
+                condition=~Q(temp_id="") & Q(parent__isnull=False),
+                name="unique_proposedchange_parent_temp_id",
+            ),
         ]
 
     def __str__(self):

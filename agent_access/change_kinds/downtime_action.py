@@ -9,14 +9,11 @@ from datetime import date
 
 from django.utils import timezone
 
+from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
+
 from .base import ChangeInvalid
 
 FIELDS = ["name", "description", "cost", "start_date", "end_date"]
-
-MAX_NAME = 200
-MAX_DESCRIPTION = 5000
-MAX_NOTE = 2000
-MAX_PENDING_PER_CONNECTION = 20
 
 
 def _parse_date(value):

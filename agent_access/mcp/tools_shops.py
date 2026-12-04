@@ -10,17 +10,24 @@ from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import ChangeInvalid
+from agent_access.mcp.limits import (
+    MAX_IDEMPOTENCY_KEY,
+    MAX_NAME,
+    MAX_NOTE,
+    MAX_PENDING_PER_CONNECTION,
+    MAX_STOCK_LINES,
+    MAX_TEXT,
+)
 from agent_access.models import ProposedChange
 from agent_access.services import changes as changes_service
+from agent_access.services.pending import (
+    PendingCapExceeded,
+    check_pending_cap,
+    find_by_idempotency_key,
+)
 from shops.models import Shop
 
 from .server import ToolError, agent_tool
-
-MAX_NAME = 200
-MAX_TEXT = 5000
-MAX_NOTE = 2000
-MAX_PENDING_PER_CONNECTION = 20
-MAX_STOCK_LINES = 50
 
 
 def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
@@ -160,8 +167,8 @@ def propose_shop(
             raise ToolError(f"{label} must be at most {MAX_TEXT} characters.")
     if len(note or "") > MAX_NOTE:
         raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > 200:
-        raise ToolError("idempotency_key must be at most 200 characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
 
     # Build raw from only non-empty/non-None args so ShopForm and model defaults fill the rest
     raw = {"name": name}
@@ -191,14 +198,9 @@ def propose_shop(
 
     with transaction.atomic():
         # 1. Idempotency key lookup
-        if idempotency_key:
-            existing = (
-                ProposedChange.objects.for_club(club)
-                .filter(connection=connection, idempotency_key=idempotency_key)
-                .first()
-            )
-            if existing:
-                return _serialize_change(existing, mcp_ctx) | {"created": False}
+        existing = find_by_idempotency_key(connection, idempotency_key)
+        if existing:
+            return _serialize_change(existing, mcp_ctx) | {"created": False}
 
         # 2. Pending-name check (case-insensitive)
         pending_changes = ProposedChange.objects.for_club(club).filter(
@@ -208,13 +210,11 @@ def propose_shop(
             if pending.payload.get("name", "").strip().casefold() == name.casefold():
                 return _serialize_change(pending, mcp_ctx) | {"created": False}
 
-        # 3. Limit: at most 20 pending shop_create proposals for this connection
-        pending_count = pending_changes.count()
-        if pending_count >= MAX_PENDING_PER_CONNECTION:
-            raise ToolError(
-                f"At most {MAX_PENDING_PER_CONNECTION} pending shop proposals allowed "
-                f"per connection."
-            )
+        # 3. Limit: at most MAX_PENDING_PER_CONNECTION pending shop_create proposals
+        try:
+            check_pending_cap(connection, "shop_create", "shop", MAX_PENDING_PER_CONNECTION)
+        except PendingCapExceeded as exc:
+            raise ToolError(exc.message) from exc
 
         # 4. Propose the change
         try:
@@ -270,8 +270,8 @@ def propose_shop_stock(
     """
     if len(note or "") > MAX_NOTE:
         raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > 200:
-        raise ToolError("idempotency_key must be at most 200 characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
     if not isinstance(shop_id, int):
         raise ToolError("shop_id must be an integer.")
     if not isinstance(lines, list) or not lines:
@@ -326,35 +326,24 @@ def propose_shop_stock(
         raise ToolError(f"No shop with id {shop_id} in this club.")
 
     raw = {"shop_id": shop_id, "lines": lines}
-    club = ctx.club
     connection = ctx.connection
 
     with transaction.atomic():
         # 1. Idempotency key lookup
-        if idempotency_key:
-            existing = (
-                ProposedChange.objects.for_club(club)
-                .filter(connection=connection, idempotency_key=idempotency_key)
-                .first()
-            )
-            if existing:
-                return _serialize_change(existing, mcp_ctx) | {"created": False}
+        existing = find_by_idempotency_key(connection, idempotency_key)
+        if existing:
+            return _serialize_change(existing, mcp_ctx) | {"created": False}
 
-        # 2. Limit: at most 20 pending shop_stock_update proposals for this connection
-        pending_count = (
-            ProposedChange.objects.for_club(club)
-            .filter(
-                connection=connection,
-                kind="shop_stock_update",
-                status=ProposedChange.Status.PENDING,
+        # 2. Limit: at most MAX_PENDING_PER_CONNECTION pending shop_stock_update proposals
+        try:
+            check_pending_cap(
+                connection,
+                "shop_stock_update",
+                "shop stock",
+                MAX_PENDING_PER_CONNECTION,
             )
-            .count()
-        )
-        if pending_count >= MAX_PENDING_PER_CONNECTION:
-            raise ToolError(
-                f"At most {MAX_PENDING_PER_CONNECTION} pending shop stock proposals allowed "
-                f"per connection."
-            )
+        except PendingCapExceeded as exc:
+            raise ToolError(exc.message) from exc
 
         # 3. Propose the change
         try:

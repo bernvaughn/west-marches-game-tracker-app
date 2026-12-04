@@ -8,11 +8,12 @@ from typing import Any
 from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
+from agent_access.mcp.limits import CHANGE_STATUSES, LIST_STATUS_ALL, MAX_LIMIT
 from agent_access.models import ProposedChange
 
 from .server import ToolError, agent_tool
 
-VALID_STATUSES = {"pending", "approved", "rejected", "reversed", "all"}
+VALID_STATUSES = set(CHANGE_STATUSES) | {LIST_STATUS_ALL}
 VALID_KINDS = {
     "shop_create",
     "shop_stock_update",
@@ -20,7 +21,6 @@ VALID_KINDS = {
     "downtime_action_update",
     "downtime_action_retire",
 }
-MAX_LIMIT = 100
 
 
 def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:

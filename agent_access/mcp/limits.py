@@ -1,0 +1,51 @@
+"""Shared MCP limits and allowed values.
+
+Values equal today's behaviour across the propose tools. Centralising them here
+keeps limits from drifting between tools as new stories land.
+"""
+
+from items.magic_types import MagicType
+from items.rarity import GROUPS
+
+MAX_NAME = 200
+MAX_DESCRIPTION = 5000
+MAX_TEXT = MAX_DESCRIPTION
+MAX_NOTE = 2000
+MAX_IDEMPOTENCY_KEY = 200
+MAX_PENDING_PER_CONNECTION = 20
+MAX_STOCK_LINES = 50
+MAX_LIMIT = 100
+DEFAULT_LIST_LIMIT = 25
+
+MIN_COST = 1
+
+# Cost is a whole number of downtime points, 1 or more. There is no cost unit:
+# no "days" unit, no coin cost, no item cost. Points are spent at downtime
+# actions; items and coins are spent elsewhere (quests, shops).
+
+STATUSES = ("pending", "approved", "rejected")
+CHANGE_STATUSES = ("pending", "approved", "rejected", "reversed")
+LIST_STATUS_ALL = "all"
+
+MAGIC_TYPES = tuple(MagicType.values)
+
+# GROUPS is [(label, [(value, label), ...]), ...]
+RARITIES = tuple(value for _label, choices in GROUPS for value, _label in choices)
+
+LIMITS = {
+    "max_name": MAX_NAME,
+    "max_description": MAX_DESCRIPTION,
+    "max_text": MAX_TEXT,
+    "max_note": MAX_NOTE,
+    "max_idempotency_key": MAX_IDEMPOTENCY_KEY,
+    "max_pending_per_connection": MAX_PENDING_PER_CONNECTION,
+    "max_stock_lines": MAX_STOCK_LINES,
+    "max_limit": MAX_LIMIT,
+    "default_list_limit": DEFAULT_LIST_LIMIT,
+    "min_cost": MIN_COST,
+    "statuses": STATUSES,
+    "change_statuses": CHANGE_STATUSES,
+    "list_status_all": LIST_STATUS_ALL,
+    "magic_types": MAGIC_TYPES,
+    "rarities": RARITIES,
+}
