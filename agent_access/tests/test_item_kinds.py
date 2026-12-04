@@ -894,6 +894,82 @@ def test_item_retire_with_retired_and_active_same_name(
     assert change.target_id == active.pk
 
 
+def test_item_update_diff_weight_unchanged_when_not_proposed(
+    call, call_view, gm_connection, club, club_admin, client
+):
+    """Update with value_cp only: assert the Weight row has equal before and after."""
+    item = Item.objects.create(club=club, name="Rope", weight_hundredth_lb=150, value_cp=100)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        value_cp=500,  # Only change value_cp
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Check diff via the change detail view
+    client.force_login(club_admin)
+    url = reverse("agent_access:change_detail", kwargs={"club_slug": club.slug, "pk": change_id})
+    resp = client.get(url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    # Weight should show same before and after (1.5 lb)
+    assert "1.5 lb" in content
+    # Should not show "not listed" for after weight
+    # The diff table should have a row with Weight and both columns showing 1.5 lb
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(content, "html.parser")
+    weight_row = None
+    for row in soup.select("table tbody tr"):
+        cells = row.find_all("td")
+        if len(cells) >= 2 and "Weight" in cells[0].get_text():
+            weight_row = row
+            break
+    assert weight_row is not None, "Weight row not found in diff"
+    before_cell = weight_row.find_all("td")[1].get_text(strip=True)
+    after_cell = weight_row.find_all("td")[2].get_text(strip=True)
+    assert before_cell == after_cell == "1.5 lb", (
+        f"Expected both to be 1.5 lb, got {before_cell} -> {after_cell}"
+    )
+
+
+def test_item_update_with_retired_and_active_same_name(
+    call, call_view, gm_connection, club, club_admin
+):
+    """Update with a retired and an active item of the same name:
+    approve, then assert the active item changed."""
+    # Create retired item with same name first
+    retired = Item.objects.create(club=club, name="Dup", value_cp=100, retired=True)
+    # Create active item with same name
+    active = Item.objects.create(club=club, name="Dup", value_cp=200)
+
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name="Dup",
+        value_cp=999,
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Approve
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+
+    # Refresh both items
+    retired.refresh_from_db()
+    active.refresh_from_db()
+
+    # Active item should have been updated
+    assert active.value_cp == 999
+    # Retired item should NOT have been updated
+    assert retired.value_cp == 100
+
+
 def test_item_update_validate_requires_bool_for_chance_pct(call, gm_connection, club):
     """chance_pct refuses bool."""
     item = Item.objects.create(club=club, name="Container", is_container=True, value_cp=100)
