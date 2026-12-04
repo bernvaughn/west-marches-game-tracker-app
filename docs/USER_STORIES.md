@@ -446,7 +446,7 @@ From using the build after round 7 (U63–U66) and new ideas from the owner.
 - Each entry has a label, a weight (a whole number from 1 up) and a reward: coins, one or more catalogue items, or nothing. An entry's chance is its weight divided by the table's total weight, and the form shows each entry's chance as a percentage.
 - A player chooses an available action for their selected character (U25) and spends a point. The app picks an entry at random by weight, gives the reward straight away, and records it in the ledger.
 - A character with too few points can't spend. Only club admins manage actions and tables.
-- Downtime is a top-bar shortcut (U58, U59), with its own icon, placed before Map: Character, Shops, Quests, Downtime, Map. It also appears in the side menu's Town group. As the bar narrows, shortcut icons still leave from the right: Map, Downtime, Quests, Shops, Character.
+- Downtime is a top-bar shortcut (U58, U59), with its own icon, placed before Map: Character, Shops, Quests, Downtime, Map. It also appears in the side menu's Downtime and money group. As the bar narrows, shortcut icons still leave from the right: Map, Downtime, Quests, Shops, Character.
 
 **D3 The spinning wheel.** As a player, I want picking my downtime reward to be a little game, so spending a point feels exciting. *(downtime)*
 - Spending a point shows a wheel with one slice per table entry, each slice sized by its weight and labelled. The wheel spins and stops on the entry the server already picked; the reward then shows.
@@ -892,7 +892,7 @@ These features shipped in the week of 2026-11-13 to 2026-11-20 without a written
 
 **U121 Dashboard button in the top bar.** As a player, I want a Dashboard shortcut in the top bar that takes me back to my club's dashboard, so I can always reach it without opening a menu. *(accounts, site-wide)*
 - The Dashboard button sits first among the icon shortcuts, before Character, Shops, Quests, Downtime, and Map.
-- It shows for every signed-in club member, in the top bar and in the side menu's Character group.
+- It shows for every signed-in club member, in the top bar and in the side menu's Home group.
 - It is marked as the current page when the player is on the dashboard, and also for game masters and club admins on the club home page (which they see instead of the dashboard when they have no selected character).
 - At wide widths it shows its icon and label. As the bar narrows, the labels drop first. Then the icons leave from the right: Map, Downtime, Quests, Shops, Character. Below 400 px only the Dashboard icon shows. The Dashboard icon never leaves.
 - The character picker cuts a long character name short with an ellipsis. On a phone the club name is cut short, not hidden. The top bar never scrolls sideways, from 320 px to wide screens.
@@ -1441,6 +1441,8 @@ The hamburger menu has grown with every epic: Character, Town, Map, Club, Accoun
 - The `gm` and `admin` registration groups in `GROUPS` are kept for backward compatibility; existing `navigation.register` calls continue to work.
 - The club home page (U60) and side menu (U59) adopt the new categories automatically via the updated `menu_sections` filter.
 
+Later change: the categories and links in this table were proposed here and then changed by the shared menu contract (PR 643). The groups now in `MENU_GROUPS` are Home, Characters, Items and shops, Quests, Map, Sessions, Downtime and money, Club, Mail, Agent access, Account, and Site admin. Treat the code as the source of truth for what is in each group.
+
 ### Colour by role and the key (U168)
 
 **U168 Colour role links and show a legend.** As a game master or club admin, I want links that are only for my role to be coloured by role with a text mark, and I want a small legend at the bottom of the menu explaining the colours, so I can distinguish player, game master, and club admin links without relying on colour alone. *(accounts)*
@@ -1789,20 +1791,20 @@ Owner decisions (2026-12-04):
 **U174 A Character Stats page for everyone.** As a player, I want a Character Stats page showing how the club's characters compare, so I can see which characters are in play and which kind to try next. As a game master or club admin, I want the same page, so I can shape loot and shops. *(player_characters, accounts)*
 - Every signed-in member of the club can open it: players, game masters and club admins. It shows only that club's characters.
 - It appears as a "Character stats" entry in the side menu's Characters group, and as a top-bar shortcut (U58, U59) with its own icon, placed after Map for now. How the top bar is arranged as it fills up is a separate story for later (see Later).
-- The page is a set of cards in the dashboard's card style (U84), one per stat, each with a title and a short line saying what it counts.
+- The page is a set of cards in the dashboard's card style, one per stat, each with a title and a short line saying what it counts.
 - A character counts only if it is alive (no date of death) and not archived. Characters owned by game masters count like any other.
 - A card with nothing to show says so in a clear empty state.
 - Ties share a rank and are shown in name order. A "top 10" shows more than 10 rows only if the tenth place is tied, and then it shows all tied characters.
 - Stats are worked out when the page opens. Nothing new is stored.
-- The page shows character names only. It never shows a player's name or email (U17).
-- Players do not get links to other players' character sheets (U19). Game masters and club admins get links.
+- The page shows character names only. It never shows a player's name or email (U15).
+- Players do not get links to other players' character sheets (U17). Game masters and club admins get links.
 
 **U175 Richest characters by coins.** As a game master, I want to see the 10 characters holding the most coins, so I know who has plenty and who may need dearer things to buy. *(player_characters, ledger)*
-- Coins held are the character's coin balance, in copper, shown as gold, silver and copper (U8). Coins set aside for an open trade (U16) still count, since the character still owns them.
+- Coins held are the character's coin balance, in copper, shown as gold, silver and copper (U8).
 - Players see the names in rank order and no amounts. Game masters and club admins see names and amounts.
 
 **U176 Richest characters by item value.** As a game master, I want to see the 10 characters whose held items are worth the most, so I can see who is carrying a lot of value. *(player_characters, items)*
-- A character's item value is each held item's value times the quantity held, added up. Items sold in bundles, such as arrows, are valued per unit from their bundle price. Items locked in an open trade still count.
+- A character's item value is each held item's value times the quantity held, added up. Items sold in bundles, such as arrows, are valued per unit from their bundle price.
 - It uses the item's full value, not any shop's buy price.
 - Players see names in rank order and no amounts. Game masters and club admins see names and amounts.
 
@@ -2043,7 +2045,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 
 - **Permissions.** The site admin is separate from club permissions. Club admin and game master are separate permissions that one account can hold together. The donate button and the backup and cost stories are the site admin's; everything else is club-level.
 - **Login without email.** The app never sends email. Admins create accounts and hand out one-time temporary passwords, people choose their own on first sign-in, and admins reset passwords for members of their club when they administer every club that person belongs to, and the site admin handles the rest (U18-U20). Email addresses identify accounts and are never mailed.
-- **Agent access.** A game master's agent connects through MCP, proposes batches of awards and new items from notes, and the game master confirms them on the site before anything changes (A1-A6). Map updates from notes (A7) are coming soon, not in the first version. Some GMs use Claude and some use Meta's Muse.
+- **Agent access.** A game master's agent connects through MCP, proposes batches of awards from notes, and the game master confirms them on the site (A1-A4, A6). It also proposes new items, shops, and downtime actions, which a club admin approves on one review list (A5, A10-A18, Round 32). Nothing changes until someone confirms. Map updates from notes (A7) are still to come. Some GMs use Claude and some use Meta's Muse.
 - **Clubs.** Each club's data is separate, and the email whitelist belongs to a club. A person can have characters in several clubs; a character never moves between clubs. Game masters can own characters and play when they are not running a session, and club admins can hand a character from one player to another (U16).
 - **Items.** Each club has its own item catalogue (the `items` app), so clubs can add their own homebrew items. The `shops` app holds inventories that point at the catalogue, with a stock amount per item, and handles buying and selling. A shop only sees its own club's items.
 - **Shop prices.** Each item has a value. Each shop has a default sell percentage and a separate default buy percentage of that value, which can be overridden item by item within the shop (S1).
@@ -2062,7 +2064,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - **Map shape.** Maps grow without limit. Safe town is at 0,0. Empty tiles are blank. A tile can hold several locations and shows how many. Locations have separate player and GM notes, and encounters belong to locations and are added during play or afterwards. Players see a location and its encounters only once a character they are viewing the map as has found it; visiting the tile is not enough (M2-M6, M16).
 - **Shop and character pages.** A shop page is a banner in the shop's preset colour with a preset shopkeeper silhouette over a counter-style item table (U34). A character page is a printable character sheet (U35).
 - **Look.** The Bootswatch Journal theme (MIT) for Bootstrap 5 across the whole site, served by the app, with compact tables and forms on dense pages (U21).
-- **Navigation.** Dashboard, Character, Shops, and Quests are plain links; everything else sits in a "More", a "Game master", or a "Club admin" menu, showing only links the person may use. The club name, the person's name, the selected character, approvals, and log out never collapse into the hamburger menu (U27, U32, U121).
+- **Navigation.** The most-used pages are icon shortcuts in a one-row top bar (U58, U59). Every page is also in the side menu, grouped by use: Home, Characters, Items and shops, Quests, Map, Sessions, Downtime and money, Club, Mail, Agent access, Account, and Site admin (`MENU_GROUPS` in `accounts/navigation.py`). Links show only for people who may use them, and role-only links are coloured with a legend (U167, U168). The club name, the person's name, the selected character, approvals, and log out never collapse into the hamburger menu (U27, U32, U121).
 - **Modals.** Buying (U31), map tiles (M17), and inbox grants (U28) open in modals. Each still has a plain page that works without JavaScript.
 - **Inbox grants.** Club admins can grant coins, items, and map credit from a message, through the same rules and ledger as manual adjustments and map credit, and mark the message handled in the same step (U28).
 - **Target level and XP.** A location has a target level band; the XP table is editable per club and shown for reference (M11, M13). Each location has one credited discovery group (the first) and one credited explored group (which may differ). Game masters and club admins can correct them, and everyone who sees the location sees the credited characters (M14, M15). Players can ask for visits, discovered, or explored credit, which a game master or club admin grants, with no automatic declines (M12). A party is only a list of characters picked at the time, not a stored record.
