@@ -97,13 +97,17 @@ def preview_shop_stock_update(change):
     payload = change.effective_payload or {}
     lines = payload.get("lines") or []
     for line in lines:
-        line["display_key"] = line.get("item_id", line.get("stock_id", "—"))
+        # Support item_ref (bundle), item_id (plain), stock_id (change/remove)
+        line["display_key"] = (
+            line.get("item_ref") or line.get("item_id") or line.get("stock_id", "—")
+        )
     return (
         "agent_access/changes/preview/stock_update.html",
         {
             "change": change,
             "payload": payload,
             "shop_id": payload.get("shop_id"),
+            "shop_ref": payload.get("shop_ref"),
             "lines": lines,
         },
     )

@@ -612,7 +612,7 @@ def flat_to_children(flat: dict) -> list[dict]:
             payload = dict(stock_entry)
             temp_id = payload.pop("temp_id", f"$stock{idx + 1}")
             if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
-                raise ChangeInvalid(f"{where}: temp_id must match ^\\$[a-z][a-z0-9_]{0, 38}$.")
+                raise ChangeInvalid(f"{where}: temp_id must match ^\\$[a-z][a-z0-9_]{{0,38}}$.")
             # Validate stock entry structure
             if "shop_ref" not in payload and "shop_id" not in payload:
                 raise ChangeInvalid(f"{where}: stock entry requires shop_ref or shop_id.")
