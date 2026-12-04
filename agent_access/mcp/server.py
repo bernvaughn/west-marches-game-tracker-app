@@ -166,8 +166,10 @@ from . import (  # noqa: E402,F401
     tools_changes,
     tools_describe,
     tools_downtime,
+    tools_features,
     tools_items,
     tools_lookup,
+    tools_pending,
     tools_shops,
     tools_validate,
 )

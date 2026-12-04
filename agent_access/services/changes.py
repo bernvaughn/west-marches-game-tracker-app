@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
+from ..mcp.limits import MAX_NOTE
 from ..models import ProposedChange, TokenAuditLog
 from .audit import write_audit
 
@@ -76,8 +77,47 @@ def propose(
     return change, True
 
 
-def approve(change: ProposedChange, actor) -> ProposedChange:
-    """Approve a pending change. Calls kind.apply and sets target/applied."""
+def edit(change: ProposedChange, actor, raw: dict) -> ProposedChange:
+    """Validate and store edits to a pending change's payload in edited_payload.
+
+    The original payload is never overwritten. If the cleaned edit equals the
+    original payload, edited_payload is cleared (None).
+    """
+
+    with transaction.atomic():
+        change = ProposedChange.objects.select_for_update().get(pk=change.pk)
+        if change.status != ProposedChange.Status.PENDING:
+            raise ChangeNotApplicable(
+                f"Only pending changes can be edited (current: {change.status})"
+            )
+
+        kind = get_kind(change.kind)
+
+        try:
+            cleaned = kind.validate(change.club, raw)
+        except ChangeInvalid:
+            raise
+        except Exception as exc:
+            raise ChangeInvalid(f"Validation failed: {exc}") from exc
+
+        if cleaned == change.payload:
+            change.edited_payload = None
+        else:
+            change.edited_payload = cleaned
+        change.save(update_fields=["edited_payload"])
+
+        # Audit the edit
+        write_audit(change, actor, TokenAuditLog.Action.EDIT)
+
+        return change
+
+
+def approve(change: ProposedChange, actor, edited_raw: dict | None = None) -> ProposedChange:
+    """Approve a pending change. Calls kind.apply and sets target/applied.
+
+    If ``edited_raw`` is given, the edit is validated and applied in the same
+    transaction (approve-with-edits). An invalid edit leaves the change pending.
+    """
 
     with transaction.atomic():
         change = ProposedChange.objects.select_for_update().get(pk=change.pk)
@@ -88,8 +128,12 @@ def approve(change: ProposedChange, actor) -> ProposedChange:
 
         kind = get_kind(change.kind)
 
+        # Validate and store any edits before applying, atomically.
+        if edited_raw is not None:
+            edit_locked(change, actor, edited_raw)
+
         try:
-            # Call the kind's apply
+            # Call the kind's apply (reads effective_payload)
             target_obj = kind.apply(change, actor)
         except NotImplementedError:
             raise
@@ -118,13 +162,38 @@ def approve(change: ProposedChange, actor) -> ProposedChange:
         )
 
         # Audit the approval
-        write_audit(change, actor, TokenAuditLog.Action.APPROVE)
+        extra = {"edited": change.edited_payload is not None}
+        write_audit(change, actor, TokenAuditLog.Action.APPROVE, extra=extra)
 
         return change
 
 
-def reject(change: ProposedChange, actor) -> ProposedChange:
-    """Reject a pending change."""
+def edit_locked(change: ProposedChange, actor, raw: dict) -> None:
+    """Validate and store edits inside an already-open transaction (no lock)."""
+
+    kind = get_kind(change.kind)
+
+    try:
+        cleaned = kind.validate(change.club, raw)
+    except ChangeInvalid:
+        raise
+    except Exception as exc:
+        raise ChangeInvalid(f"Validation failed: {exc}") from exc
+
+    if cleaned == change.payload:
+        change.edited_payload = None
+    else:
+        change.edited_payload = cleaned
+    change.save(update_fields=["edited_payload"])
+
+    # Audit the edit
+    write_audit(change, actor, TokenAuditLog.Action.EDIT)
+
+
+def reject(change: ProposedChange, actor, reason: str = "") -> ProposedChange:
+    """Reject a pending change, with an optional reason saved to decision_note."""
+
+    note = (reason or "").strip()[:MAX_NOTE]
 
     with transaction.atomic():
         change = ProposedChange.objects.select_for_update().get(pk=change.pk)
@@ -136,12 +205,14 @@ def reject(change: ProposedChange, actor) -> ProposedChange:
         change.status = ProposedChange.Status.REJECTED
         change.rejected_by = actor
         change.rejected_at = timezone.now()
-        change.save(update_fields=["status", "rejected_by", "rejected_at"])
+        change.decision_note = note
+        change.save(update_fields=["status", "rejected_by", "rejected_at", "decision_note"])
 
-        # Audit the rejection
-        write_audit(change, actor, TokenAuditLog.Action.REJECT)
+    # Audit the rejection
+    extra = {"reason": note} if note else None
+    write_audit(change, actor, TokenAuditLog.Action.REJECT, extra=extra)
 
-        return change
+    return change
 
 
 def undo(change: ProposedChange, actor) -> ProposedChange:

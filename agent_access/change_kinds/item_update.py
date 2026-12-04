@@ -1,0 +1,431 @@
+"""The item_update change kind."""
+
+from . import register
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .item import (
+    ITEM_FIELDS,
+    active_name_clash,
+    format_slots_text,
+    format_weight,
+    item_fields,
+    item_slots,
+    replace_slots,
+    validate_magic_type,
+    validate_name,
+    validate_rarity,
+    validate_slots,
+    validate_stack_rules,
+    validate_symbol,
+    validate_text_field,
+    validate_unit_name,
+    validate_value_cp,
+    validate_value_units,
+    validate_weight_lb,
+)
+
+EDITABLE_FIELDS = [
+    "symbol",
+    "description",
+    "traits",
+    "details",
+    "gm_details",
+    "rarity",
+    "magic_type",
+    "value_cp",
+    "weight_lb",
+    "is_container",
+    "is_stacked",
+    "unit_name",
+    "value_units",
+    "slots",
+]
+
+FIELD_LABELS = {
+    "name": "Name",
+    "symbol": "Symbol",
+    "description": "Description",
+    "traits": "Traits",
+    "details": "Details",
+    "gm_details": "GM-only details",
+    "rarity": "Rarity",
+    "magic_type": "Magic type",
+    "value_cp": "Value",
+    "weight_lb": "Weight",
+    "is_container": "Is container",
+    "is_stacked": "Is stacked",
+    "unit_name": "Unit name",
+    "value_units": "Value units",
+    "new_name": "New name",
+}
+
+
+def validate(club, raw: dict) -> dict:
+    """Validate raw input and return a cleaned dict: name plus fields to change.
+
+    - Rejects unknown keys
+    - Name required (200 max) and identifies the item (case-insensitive)
+    - Accepts new_name to rename (also checked for active clash)
+    - Validates each provided field
+    - slots present = replace whole table (only if is_container true, effective value)
+    - At least one field must be provided
+    - Update refuses to flip is_stacked when items.services.can_toggle_stacked is false
+    """
+    unknown = set(raw.keys()) - set(ITEM_FIELDS) - {"new_name"}
+    if unknown:
+        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+
+    name = validate_name(raw.get("name"))
+
+    # Update and retire identify active items only
+    from items.models import Item
+
+    item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
+    if item is None:
+        raise ChangeInvalid(
+            f"No active catalogue item with name {name!r} in this club.",
+            errors={"name": f"No active catalogue item with name {name!r} in this club."},
+        )
+
+    provided = [field for field in EDITABLE_FIELDS if field in raw]
+    has_new_name = "new_name" in raw
+    if not provided and not has_new_name:
+        message = "At least one field to change must be provided."
+        raise ChangeInvalid(message, errors={"__all__": message})
+
+    cleaned = {"name": name}
+
+    # Validate each provided field
+    if "symbol" in raw:
+        cleaned["symbol"] = validate_symbol(raw["symbol"])
+    if "description" in raw:
+        cleaned["description"] = validate_text_field(raw["description"], "description")
+    if "traits" in raw:
+        cleaned["traits"] = validate_text_field(raw["traits"], "traits")
+    if "details" in raw:
+        cleaned["details"] = validate_text_field(raw["details"], "details")
+    if "gm_details" in raw:
+        cleaned["gm_details"] = validate_text_field(raw["gm_details"], "gm_details")
+    if "rarity" in raw:
+        cleaned["rarity"] = validate_rarity(raw["rarity"])
+    if "magic_type" in raw:
+        cleaned["magic_type"] = validate_magic_type(raw["magic_type"])
+    if "value_cp" in raw:
+        cleaned["value_cp"] = validate_value_cp(raw["value_cp"])
+    if "weight_lb" in raw:
+        cleaned["weight_hundredth_lb"] = validate_weight_lb(raw["weight_lb"])
+    if "is_container" in raw:
+        cleaned["is_container"] = bool(raw["is_container"])
+    if "is_stacked" in raw:
+        cleaned["is_stacked"] = bool(raw["is_stacked"])
+    if "unit_name" in raw:
+        cleaned["unit_name"] = validate_unit_name(raw["unit_name"])
+    if "value_units" in raw:
+        cleaned["value_units"] = validate_value_units(raw["value_units"])
+    if "slots" in raw:
+        cleaned["slots"] = raw["slots"]
+    if has_new_name:
+        cleaned["new_name"] = validate_name(raw["new_name"])
+
+    # Cross-field validation: use effective values (proposed or current)
+    eff_is_container = cleaned.get("is_container", item.is_container)
+    eff_is_stacked = cleaned.get("is_stacked", item.is_stacked)
+    eff_unit_name = cleaned.get("unit_name", item.unit_name)
+    eff_value_units = cleaned.get("value_units", item.value_units)
+
+    validate_stack_rules(eff_is_stacked, eff_unit_name, eff_value_units, eff_is_container)
+
+    # Refuse to flip is_stacked when can_toggle_stacked is false
+    if "is_stacked" in cleaned:
+        from items.services import can_toggle_stacked
+
+        if not can_toggle_stacked(item):
+            msg = "This item is owned or in use, so stacked cannot be toggled. Convert it instead."
+            raise ChangeInvalid(
+                msg,
+                errors={"is_stacked": msg},
+            )
+
+    # If new_name provided, check for active name clash (excluding this item)
+    if has_new_name:
+        clash = active_name_clash(club, cleaned["new_name"], exclude_pk=item.pk)
+        if clash is not None:
+            msg = f"An active catalogue item with this name already exists (item_id={clash.pk})"
+            raise ChangeInvalid(
+                msg,
+                errors={"new_name": msg},
+            )
+
+    # If becoming container (wasn't before), need slots in payload or existing
+    if eff_is_container and not item.is_container:
+        if "slots" not in cleaned or not cleaned.get("slots"):
+            raise ChangeInvalid(
+                "A new container needs at least one slot.",
+                errors={"slots": "A new container needs at least one slot."},
+            )
+
+    # Validate slots if provided
+    if "slots" in cleaned:
+        cleaned["slots"] = validate_slots(
+            club, eff_is_container, cleaned["slots"], container_pk=item.pk
+        )
+    elif eff_is_container and cleaned.get("is_container") is True:
+        # is_container changed to true but no slots provided
+        # require at least one slot for new container
+        pass  # Let apply handle this
+
+    return cleaned
+
+
+def snapshot(club, cleaned: dict) -> dict:
+    """Current field values of the item plus slots and item id."""
+    from items.models import Item
+
+    item = Item.objects.for_club(club).filter(retired=False, name__iexact=cleaned["name"]).first()
+    if item is None:
+        return {}
+    fields = item_fields(item)
+    fields["weight_hundredth_lb"] = item.weight_hundredth_lb
+    return {
+        "fields": fields,
+        "slots": item_slots(item),
+        "item_id": item.pk,
+    }
+
+
+def apply(change, actor):
+    """Update the named fields of the item, replace slots when given, store applied, return it.
+
+    Refuses (ChangeInvalid) if the item's current fields/slots no longer match the
+    snapshot taken at proposal time ("changed since proposal").
+    """
+    from items.containers import validate_container_config
+    from items.models import Item
+
+    # Use item_id from snapshot for exact lookup (handles rename and retired items)
+    target_id = change.before.get("item_id")
+    if target_id is None:
+        # Fallback for old proposals without item_id
+        payload = change.effective_payload or {}
+        name = payload["name"]
+        item = Item.objects.for_club(change.club).filter(retired=False, name__iexact=name).first()
+    else:
+        item = Item.objects.for_club(change.club).filter(pk=target_id).first()
+    if item is None:
+        raise ChangeInvalid(f"No active catalogue item with name {name!r} in this club.")
+
+    # Stale check: current fields and slots must match the snapshot taken at proposal.
+    payload = change.effective_payload or {}
+
+    # Stale check: compare only the fields that are in ITEM_FIELDS
+    before_fields = change.before.get("fields", {})
+    current_fields = item_fields(item)
+    for field in ITEM_FIELDS:
+        if field == "slots":
+            continue
+        if before_fields.get(field) != current_fields.get(field):
+            raise ChangeInvalid(
+                "This item changed since it was proposed. Open it again and re-propose.",
+            )
+    if item_slots(item) != change.before.get("slots", []):
+        raise ChangeInvalid(
+            "This item's slots changed since it was proposed. Open it again and re-propose.",
+        )
+
+    # Apply field changes
+    for field, value in payload.items():
+        if field in ("name", "slots", "new_name"):
+            continue
+        if field == "description":
+            item.description = value
+        elif field == "traits":
+            item.traits = value
+        elif field == "details":
+            item.details = value
+        elif field == "gm_details":
+            item.gm_details = value
+        elif field == "rarity":
+            item.rarity = value
+        elif field == "magic_type":
+            item.magic_type = value
+        elif field == "value_cp":
+            item.value_cp = value
+        elif field == "weight_hundredth_lb":
+            item.weight_hundredth_lb = value
+        elif field == "is_container":
+            item.is_container = value
+        elif field == "is_stacked":
+            item.is_stacked = value
+            if not value:
+                item.unit_name = ""
+                item.value_units = 1
+        elif field == "unit_name":
+            item.unit_name = value
+        elif field == "value_units":
+            item.value_units = value
+        elif field == "symbol":
+            item.symbol = value
+
+    # Handle rename
+    if "new_name" in payload:
+        item.name = payload["new_name"]
+
+    # If becoming non-container, slots become inert (leave them, don't delete)
+    # If becoming container, need slots
+    # Check original is_container value from snapshot
+    was_container = change.before.get("fields", {}).get("is_container", False)
+    if payload.get("is_container") is True and not was_container:
+        # Was not a container, now is - need slots
+        if not payload.get("slots"):
+            raise ChangeInvalid(
+                "A new container needs at least one slot.",
+                errors={"slots": "A new container needs at least one slot."},
+            )
+
+    # Replace slots if provided
+    if "slots" in payload:
+        replace_slots(item, payload["slots"])
+        validate_container_config(item)
+    elif not item.is_container:
+        # If no longer a container, slots are left as-is (inert)
+        pass
+
+    item.save()
+
+    change.applied = {
+        "fields": item_fields(item),
+        "slots": item_slots(item),
+        "item_id": item.pk,
+    }
+    change.target = item
+    return item
+
+
+def undo(change, actor) -> None:
+    """Restore the snapshot when the item still equals applied; refuses if an item
+    in the old table is gone."""
+    from items.models import Item
+
+    from ..models import ProposedChange
+
+    if change.status != ProposedChange.Status.APPROVED:
+        raise ChangeNotUndoable("Only approved changes can be undone")
+
+    # Use change.target or applied item_id to find the exact item (handles rename)
+    target_id = change.target_id or change.applied.get("item_id")
+    if target_id is None:
+        raise ChangeNotUndoable("The item no longer exists")
+    item = Item.objects.for_club(change.club).filter(pk=target_id).first()
+    if item is None:
+        raise ChangeNotUndoable("The item no longer exists")
+
+    if item_fields(item) != change.applied.get("fields", {}):
+        raise ChangeNotUndoable("The item was edited after it was updated")
+    if item_slots(item) != change.applied.get("slots", []):
+        raise ChangeNotUndoable("The item's slots were edited after it was updated")
+
+    # Check if any option item in the old slots table is gone
+    old_slots = change.before.get("slots", [])
+    for slot in old_slots:
+        for opt in slot.get("options", []):
+            if not Item.objects.for_club(change.club).filter(pk=opt["item_id"]).exists():
+                raise ChangeNotUndoable(
+                    f"An item in the old loot table (id={opt['item_id']}) no longer exists."
+                )
+
+    # Restore fields
+    before_fields = change.before.get("fields", {})
+    item.name = before_fields.get("name", item.name)
+    item.symbol = before_fields.get("symbol", "")
+    item.description = before_fields.get("description", "")
+    item.traits = before_fields.get("traits", "")
+    item.details = before_fields.get("details", "")
+    item.gm_details = before_fields.get("gm_details", "")
+    item.rarity = before_fields.get("rarity", "")
+    item.magic_type = before_fields.get("magic_type", "")
+    item.value_cp = before_fields.get("value_cp", 0)
+    # Convert weight_lb string back to hundredths
+    weight_lb_str = before_fields.get("weight_lb")
+    if weight_lb_str is not None:
+        item.weight_hundredth_lb = validate_weight_lb(weight_lb_str)
+    else:
+        item.weight_hundredth_lb = None
+    item.is_container = before_fields.get("is_container", False)
+    item.is_stacked = before_fields.get("is_stacked", False)
+    item.unit_name = before_fields.get("unit_name", "")
+    item.value_units = before_fields.get("value_units", 1)
+
+    # Restore slots
+    replace_slots(item, change.before.get("slots", []))
+
+    item.save()
+
+
+def diff(change) -> list[DiffRow]:
+    """Return one DiffRow per field: before = snapshot, after = payload."""
+    from ledger.coins import format_coins
+
+    payload = change.effective_payload or {}
+    before = change.before or {}
+    before_fields = before.get("fields", {})
+    rows = []
+
+    for field in ITEM_FIELDS:
+        if field == "slots":
+            continue
+        before_val = before_fields.get(field)
+        after_val = payload.get(field, before_val)
+        if field == "value_cp":
+            before_str = format_coins(before_val) if before_val else "—"
+            after_str = format_coins(after_val) if after_val else "—"
+        elif field == "weight_lb":
+            before_hundredths = before_fields.get("weight_hundredth_lb")
+            after_hundredths = payload.get("weight_hundredth_lb", before_hundredths)
+            before_str = (
+                format_weight(before_hundredths) if before_hundredths is not None else "not listed"
+            )
+            after_str = (
+                format_weight(after_hundredths) if after_hundredths is not None else "not listed"
+            )
+        elif field in ("is_container", "is_stacked"):
+            before_str = "Yes" if before_val else "No"
+            after_str = "Yes" if after_val else "No"
+        else:
+            before_str = str(before_val) if before_val not in (None, "") else "—"
+            after_str = str(after_val) if after_val not in (None, "") else "—"
+        rows.append(DiffRow(label=FIELD_LABELS[field], before=before_str, after=after_str))
+
+    # new_name row if present
+    if "new_name" in payload:
+        rows.append(
+            DiffRow(
+                label=FIELD_LABELS["new_name"],
+                before="—",
+                after=payload["new_name"],
+            )
+        )
+
+    # Slots
+    before_slots = before.get("slots", [])
+    after_slots = payload.get("slots", before_slots)
+    rows.append(
+        DiffRow(
+            label="Loot table",
+            before=format_slots_text(before_slots),
+            after=format_slots_text(after_slots),
+        )
+    )
+
+    return rows
+
+
+item_update = ChangeKind(
+    key="item_update",
+    label="Update item",
+    validate=validate,
+    snapshot=snapshot,
+    apply=apply,
+    undo=undo,
+    diff=diff,
+)
+
+register(item_update)

@@ -3,6 +3,7 @@
 import pytest
 from asgiref.sync import async_to_sync
 
+from accounts.models import Membership, User
 from agent_access.change_kinds import _KINDS, ChangeKind, all_kinds
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.mcp.server import server
@@ -11,6 +12,7 @@ from agent_access.mcp.tools_validate import validate
 from agent_access.models import ProposedChange
 from downtime.models import DowntimeAction
 from items.models import Item
+from player_characters.models import Character
 from shops.models import Shop
 
 pytestmark = [pytest.mark.django_db]
@@ -348,6 +350,22 @@ VALID_SAMPLES = {
         "shop_id": 1,
         "lines": [{"action": "add", "item_id": 1, "quantity": 10}],
     },
+    "item_create": {
+        "name": "Test Item",
+        "description": "A test item",
+        "symbol": "TI",
+        "value_cp": 100,
+    },
+    "item_update": {
+        "name": "Existing Item",
+        "description": "Updated description",
+    },
+    "item_retire": {
+        "name": "Existing Item",
+    },
+    "feature_request": {
+        "text": "Add a new feature",
+    },
 }
 
 
@@ -374,6 +392,8 @@ def _setup_for_kind(club, kind_key):
             building="general_store",
         )
         Item.objects.create(club=club, name="Test Item")
+    elif kind_key in ("item_update", "item_retire"):
+        Item.objects.create(club=club, name="Existing Item", description="Original")
 
 
 @pytest.mark.parametrize("kind_key,payload", VALID_SAMPLES.items())
@@ -618,6 +638,86 @@ PROPOSE_TOOL_LIMITS = [
     ),
     ("propose_shop", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    # propose_item fields
+    ("propose_item", "symbol", "max_symbol", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item",
+        "unit_name",
+        "max_unit_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_item", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    # propose_item_update fields
+    ("propose_item_update", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item_update",
+        "description",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_item_update",
+        "symbol",
+        "max_symbol",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_item_update",
+        "unit_name",
+        "max_unit_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_item_update", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item_update",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    # propose_item_retire fields
+    ("propose_item_retire", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item_retire", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item_retire",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    # propose_feature_request fields
+    (
+        "propose_feature_request",
+        "text",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_feature_request",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_feature_request",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
 ]
 
 
@@ -647,7 +747,24 @@ def _base_payload_for_tool(tool_name: str, club) -> dict:
             "lines": [{"action": "add", "item_id": item.pk, "quantity": 1}],
         }
     elif tool_name == "propose_item":
-        return {"name": "Test Item"}
+        return {"name": "Test Item", "description": "A test item"}
+    elif tool_name == "propose_item_update":
+        Item.objects.create(club=club, name="Existing Item", description="Original")
+        return {"name": "Existing Item", "description": "Updated description"}
+    elif tool_name == "propose_item_retire":
+        Item.objects.create(club=club, name="Existing Item", description="Original")
+        return {"name": "Existing Item"}
+    elif tool_name == "propose_feature_request":
+        return {"text": "Add a new feature"}
+    elif tool_name == "propose_awards":
+        user = User.objects.create_user(
+            "awards@example.com", password="pw", display_name="Awards User"
+        )
+        membership = Membership.objects.create(user=user, club=club, is_game_master=True)
+        character = Character.objects.create(club=club, owner=membership, name="Test Character")
+        return {
+            "lines": [{"character_id": character.pk, "coins_cp": 5}],
+        }
     return {}
 
 
@@ -655,6 +772,8 @@ def _create_resource_for_tool(tool_name: str, club, name: str) -> None:
     """Create a resource with the given name for tools that require existing resources."""
     if tool_name in ("propose_downtime_action_update", "propose_downtime_action_retire"):
         DowntimeAction.objects.create(club=club, name=name, cost=1)
+    elif tool_name in ("propose_item_update", "propose_item_retire"):
+        Item.objects.create(club=club, name=name, description="Original")
 
 
 def _kind_for_tool(tool_name: str) -> str:
@@ -666,6 +785,9 @@ def _kind_for_tool(tool_name: str) -> str:
         "propose_shop": "shop_create",
         "propose_shop_stock": "shop_stock_update",
         "propose_item": "item_create",
+        "propose_item_update": "item_update",
+        "propose_item_retire": "item_retire",
+        "propose_feature_request": "feature_request",
     }
     return mapping.get(tool_name, tool_name.replace("propose_", ""))
 
@@ -700,14 +822,6 @@ def test_validate_agrees_with_propose_tool_limits(
             f"Tool field limit {field_limit} != describe_mcp limit {limit_value}"
         )
 
-    # Skip propose_item test (item_create kind not yet registered)
-    if tool_name == "propose_item":
-        pytest.skip("propose_item skipped: item_create kind not yet registered")
-
-    # Skip propose_awards test (requires character setup)
-    if tool_name == "propose_awards":
-        pytest.skip("propose_awards test requires character setup")
-
     base_payload = _base_payload_for_tool(tool_name, club)
 
     # Test valid value (at limit) - call propose tool
@@ -717,10 +831,14 @@ def test_validate_agrees_with_propose_tool_limits(
     if field_name == "name" and tool_name in (
         "propose_downtime_action_update",
         "propose_downtime_action_retire",
+        "propose_item_update",
+        "propose_item_retire",
     ):
         _create_resource_for_tool(tool_name, club, valid_payload["name"])
     if tool_name == "propose_downtime_action_update" and field_name == "name":
         valid_payload["description"] = "Updated description"
+    if field_name == "unit_name" and tool_name in ("propose_item", "propose_item_update"):
+        valid_payload["is_stacked"] = True
 
     # Separate idempotency_key from payload for propose tool call
     idempotency_key = valid_payload.pop("idempotency_key", None)
@@ -735,21 +853,23 @@ def test_validate_agrees_with_propose_tool_limits(
     )
 
     # Now run validate with same input (without idempotency_key) - must be valid
-    kind_key = _kind_for_tool(tool_name)
-    ctx = _make_context(gm_connection)
-    # Extract note and idempotency_key from payload for validate call
-    validate_note = valid_payload.pop("note", "")
-    validate_idempotency_key = valid_payload.pop("idempotency_key", "")
-    validate_result = validate(
-        ctx,
-        kind=kind_key,
-        payload=valid_payload,
-        note=validate_note,
-        idempotency_key=validate_idempotency_key,
-    )
-    assert validate_result["valid"] is True, (
-        f"Validate rejected valid {field_name} at limit: {validate_result['errors']}"
-    )
+    # propose_awards has no registered change kind, so validate() cannot be used.
+    if tool_name != "propose_awards":
+        kind_key = _kind_for_tool(tool_name)
+        ctx = _make_context(gm_connection)
+        # Extract note and idempotency_key from payload for validate call
+        validate_note = valid_payload.pop("note", "")
+        validate_idempotency_key = valid_payload.pop("idempotency_key", "")
+        validate_result = validate(
+            ctx,
+            kind=kind_key,
+            payload=valid_payload,
+            note=validate_note,
+            idempotency_key=validate_idempotency_key,
+        )
+        assert validate_result["valid"] is True, (
+            f"Validate rejected valid {field_name} at limit: {validate_result['errors']}"
+        )
 
     # Test invalid value (over limit) - call propose tool
     invalid_payload = {**base_payload, field_name: invalid_factory(limit_value)}
@@ -777,9 +897,25 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_shop",
     ):
         invalid_payload["name"] = invalid_payload["name"] + "-invalid"
-    # For other field tests on update/retire, ensure resource exists with (possibly modified) name
-    elif tool_name in ("propose_downtime_action_update", "propose_downtime_action_retire"):
+    # For non-name field tests on tools that check pending name,
+    # use a unique name to avoid finding the valid-case pending change
+    if field_name != "name" and tool_name in (
+        "propose_item",
+        "propose_item_update",
+        "propose_item_retire",
+    ):
+        invalid_payload["name"] = invalid_payload.get("name", "Test Item") + "-invalid"
+    # For update/retire tools, ensure resource exists with (possibly modified) name
+    if tool_name in (
+        "propose_downtime_action_update",
+        "propose_downtime_action_retire",
+        "propose_item_update",
+        "propose_item_retire",
+    ):
         _create_resource_for_tool(tool_name, club, invalid_payload["name"])
+
+    if field_name == "unit_name" and tool_name in ("propose_item", "propose_item_update"):
+        invalid_payload["is_stacked"] = True
 
     # Copy idempotency_key for propose call (needed for validate)
     propose_args_invalid = {**invalid_payload}
@@ -795,24 +931,46 @@ def test_validate_agrees_with_propose_tool_limits(
     error_text = str(propose_result_invalid[1])
     if field_name == "cost":
         assert "cost" in error_text and "at least" in error_text
-    elif field_name in ("name", "description", "keeper_description", "note", "idempotency_key"):
-        assert field_name in error_text and "at most" in error_text
+    elif field_name in (
+        "name",
+        "description",
+        "keeper_description",
+        "note",
+        "idempotency_key",
+        "symbol",
+        "unit_name",
+    ):
+        assert field_name in error_text
+        assert "at most" in error_text or "exceeds" in error_text
 
     # Now run validate with same invalid input
-    validate_note = invalid_payload.pop("note", "")
-    validate_idempotency_key = invalid_idempotency_key or ""
-    validate_result_invalid = validate(
-        ctx,
-        kind=kind_key,
-        payload=invalid_payload,
-        note=validate_note,
-        idempotency_key=validate_idempotency_key,
-    )
-    assert validate_result_invalid["valid"] is False
-    if field_name == "cost":
-        assert any("cost" in e and "at least" in e for e in validate_result_invalid["errors"])
-    elif field_name in ("name", "description", "keeper_description", "note", "idempotency_key"):
-        assert any(field_name in e and "at most" in e for e in validate_result_invalid["errors"])
+    # propose_awards has no registered change kind, so validate() cannot be used.
+    if tool_name != "propose_awards":
+        validate_note = invalid_payload.pop("note", "")
+        validate_idempotency_key = invalid_idempotency_key or ""
+        validate_result_invalid = validate(
+            ctx,
+            kind=kind_key,
+            payload=invalid_payload,
+            note=validate_note,
+            idempotency_key=validate_idempotency_key,
+        )
+        assert validate_result_invalid["valid"] is False
+        if field_name == "cost":
+            assert any("cost" in e and "at least" in e for e in validate_result_invalid["errors"])
+        elif field_name in (
+            "name",
+            "description",
+            "keeper_description",
+            "note",
+            "idempotency_key",
+            "symbol",
+            "unit_name",
+        ):
+            assert any(
+                field_name in e and ("at most" in e or "exceeds" in e)
+                for e in validate_result_invalid["errors"]
+            )
 
 
 def test_validate_pending_cap_agrees_with_propose(mcp, gm_connection, club):

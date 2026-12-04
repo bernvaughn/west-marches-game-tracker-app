@@ -1671,26 +1671,19 @@ The loot table is a container's list of slots. The catalogue already has this, s
 - This is not the same table as a downtime reward (A19). A reward table picks one entry when a player spends points. A loot table rolls every slot when a player opens a container.
 - This changes A5.
 
-**A22 Eligibility rules on the action.** As a game master, I want to set what an action costs in downtime points and who can take it, so the site enforces the rules instead of me. *(agent_access, downtime, player_characters)*
+**A22 Downtime actions cost points, and only dates limit them.** As a game master, I want an action to cost downtime points and nothing else, so players can spend their points freely. *(agent_access, downtime)*
 
 Where things are spent (decided by the owner, 2026-12-03). This keeps each part of the site to one job:
 - A player who wants to spend items goes to quests (Q1).
 - A player who wants to spend coins goes to shops (S1, C2).
 - A player who wants to spend downtime points goes to downtime actions (D2).
 
-So a downtime action costs downtime points and nothing else. There is no coin cost and no item cost.
-
-How cost works today, and stays: an action costs a whole number of downtime points, 1 or more. A character's points are a running balance. Game masters award them during sessions, at their own discretion (D1). Players can ask for them (D4). A club can also turn on points for attending (P9), but that is optional. When a player spends, the site checks the balance, writes a "spend" entry, picks the reward, and records the reward in the ledger. A dead character cannot spend. Spending is all or nothing.
-- Points are not tied to days. "A point is about a day of downtime" is a rule of thumb only. The site keeps no day counter and no cost unit, and the wording stays flexible. An action can say "3 days of downtime" in its description and cost 3 points.
-- There is no unit field on the cost. The proposal carries a number of points, as A16 does.
-
-Other rules, all optional:
-- **Uses per character.** A cap on how many times one character can take the action, either ever or within a number of days.
-- **Cooldown.** A number of days a character must wait after using this action.
-- The site refuses a spend that breaks a rule and says which rule.
-- Proposals carry these rules, and the admin's review page shows them (A23).
-- Prerequisites are not part of this round. See Later.
-- Open question: the period and cooldown count days. See Open questions below.
+So a downtime action costs downtime points and nothing else. There is no coin cost, no item cost, and no cost unit.
+- The cost is a whole number of downtime points, 1 or more, as today. Game masters award points during sessions, at their own discretion (D1). Players can ask for them (D4). A club can also turn on points for attending (P9), but that is optional.
+- Points are not tied to days. "A point is about a day of downtime" is a rule of thumb only. The site keeps no day counter. An action can say "3 days of downtime" in its description and cost 3 points.
+- The only limit on an action is its effective dates on the schedule: a start date and an end date (D2, A16). Outside those dates the action is upcoming or ended and cannot be taken.
+- There are no limits on how often a character takes an action, no cooldown, and no prerequisites. A player spends points whenever they have enough. See Later.
+- Proposals carry a cost in points and the dates, as A16 does.
 
 **A23 Approve with edits, and see what players will see.** As a club admin, I want a preview of the action as players will see it, and the ability to edit before approving, so I can fix small problems without bouncing the proposal back. *(agent_access, downtime)*
 - Edits are recorded alongside the original proposal, so the review page can show the original, my edits, and what was approved.
@@ -1717,7 +1710,7 @@ Other rules, all optional:
 
 **A27 Agent reads full item and action detail.** As a game master's agent, I want to read one item or one downtime action in full, including the GM-only details I am allowed to see, so I can reuse a reward table or match an item exactly instead of guessing. *(agent_access, items, downtime)*
 - It is read only and club scoped, like A2, A9 and A15.
-- The detail includes every field A21 and A22 add.
+- The detail includes every field A21 adds.
 
 **A28 Agent sees why a proposal was decided.** As a game master's agent, I want to see each of my proposals' outcome, including the admin's edits and a reason when it was rejected, so I can fix and resubmit without asking the game master. *(agent_access)*
 - A club admin can add a short reason when rejecting. The reason is optional.
@@ -1741,10 +1734,7 @@ Other rules, all optional:
 - Undo works as in A20 and A13: it is refused with a reason if the shop or an item was changed or used since.
 - This changes A10 and A20.
 
-Open questions:
-- **Periods and cooldowns (A22).** They count days, while points are not tied to days. Is a number of days fine, or should the limit be per rotation or per session instead?
-
-Settled: roll outcomes (A19) are dropped, the loot table (A21) is the existing container slots, downtime actions cost only downtime points, and there are no prerequisites for now (A22).
+Settled: roll outcomes (A19) are dropped, the loot table (A21) is the existing container slots, and downtime actions cost only downtime points with no limits besides their dates (A22). Nothing is open.
 
 ## Quests
 
@@ -1929,7 +1919,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 
 ## Later
 
-- **Downtime action prerequisites**: a rule that a character must meet something before taking an action (for example hold an item, reach a level, or have done another action). Not in Round 32. If it comes back, keep it a check only, so items are still spent at quests (A22).
+- **Downtime action limits and prerequisites**: rules such as a cap on uses per character, a cooldown, or a requirement that a character meet something first (hold an item, reach a level, or have done another action). Not in Round 32. Players spend points freely for now (A22). If this comes back, keep any requirement a check only, so items are still spent at quests.
 - **lore**: out of scope for now. The world notes in the [dnd-world-keeper](https://github.com/bernvaughn/dnd-world-keeper) repo should eventually live in this app instead of that separate repo, so they are more available. When it comes up, decide whether some lore can be game-master-only.
 - **Donate button**: which service it points to is still to be decided; dig into it later.
 
@@ -1970,7 +1960,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - **Item names (U148-U153).** A variant item is named "Variant (Kind)", for example "Drum (Musical Instrument)". Renames keep the same item record, so nothing a player owns changes. The store sells "Map Case" and "Scroll Case" separately, and the Diplomat's Pack rolls each of its two cases between them. Existing clubs catch up with a dry-run-by-default command.
 - **Weight (U154-U156).** Weight is information only and never blocks anything. Default capacity is 15 times Strength, with a per-character override.
 - **Player-written items (U159-U163).** A free-text inventory entry with a name and quantity, no value, and no sale. Admins review, promote, merge, or match them to catalogue items, and the player gets a note.
-- **Where things are spent.** Items are spent at quests, coins at shops, and downtime points at downtime actions. A downtime action costs downtime points only. Points are loosely about days, but the site does not tie them to days (A22).
+- **Where things are spent.** Items are spent at quests, coins at shops, and downtime points at downtime actions. A downtime action costs downtime points only, and only its start and end dates limit it. Points are loosely about days, but the site does not tie them to days (A22).
 - **Left for later.** Lore and the donate service.
 
 ## Database and feature notes
