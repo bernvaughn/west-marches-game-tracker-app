@@ -92,7 +92,7 @@ def undo(change, actor) -> None:
 
 def diff(change) -> list[DiffRow]:
     """Diff rows: what was requested, its links, and that nothing changes on approve."""
-    payload = change.payload or {}
+    payload = change.effective_payload or {}
     return [
         DiffRow(label="Request", before="", after=_fmt(payload.get("text", ""))),
         DiffRow(
