@@ -1,6 +1,5 @@
 """Helpers for player-item and request decision notices."""
 
-
 from ledger.coins import format_coins
 from player_items.models import PlayerNotice
 

@@ -72,7 +72,8 @@ def award_points(request, club_slug):
                         )
                         notify_award(request.user, character, text)
 
-                # Redirect: session return URL first, then single-character redirect, then points page
+                # Redirect: session return URL first, then single-character
+                # redirect, then points page
                 return_url = session_return_url(request, club)
                 if return_url:
                     return redirect(return_url)
