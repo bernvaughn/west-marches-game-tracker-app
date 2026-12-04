@@ -394,6 +394,21 @@
   color: var(--wm-text);
 }
 
+/* Session page meter (P26): same meter as the desk, used in _wrapup_section.html. */
+.wm-wrapup__meter {
+  display: flex;
+  align-items: center;
+  gap: var(--wm-space-2);
+  margin-bottom: var(--wm-space-2);
+}
+
+.wm-wrapup__meter-text {
+  min-width: 5rem;
+  font-size: var(--wm-text-sm);
+  font-weight: 600;
+  color: var(--wm-text);
+}
+
 .wm-session-desk__wrapup-title {
   margin: 0 0 var(--wm-space-2);
   font-size: var(--wm-text-sm);

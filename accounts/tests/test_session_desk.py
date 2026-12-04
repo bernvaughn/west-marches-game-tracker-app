@@ -525,20 +525,27 @@ def test_desk_meter_and_wrapped_badge(client, club, game_master):
 
 @pytest.mark.story("P26")
 def test_desk_before_block(rf, client, club, game_master):
-    """Before block: yes count, not-answered link, leaving shops."""
+    """Before block: yes count, not-answered link, leaving shops.
+
+    Counts use the same member set as the session page "Who is coming":
+    members who own an active character. A character-less member who did not
+    answer is not counted; a character-owning player who did not answer is.
+    """
     session = _p26_wrapup_session(club)
     _p26_mark_done(club, session, game_master)
     next_sess = _p26_next_session(club)
     owner = Membership.objects.get(user=game_master, club=club)
     player_user = User.objects.create_user(email="p26player@example.com", password="pw")
     player_mem = Membership.objects.create(user=player_user, club=club)
+    # Character-less member: not answered, but must not be counted.
     other_user = User.objects.create_user(email="p26other@example.com", password="pw")
     Membership.objects.create(user=other_user, club=club)
     Character.objects.create(club=club, owner=player_mem, name="P26 Player Char")
 
+    # owner (game master, has a character) said yes; player has a character
+    # but did not answer; other has no character and did not answer.
     PlayerRSVP.objects.create(session=next_sess, member=owner, answer="yes")
-    PlayerRSVP.objects.create(session=next_sess, member=player_mem, answer="yes")
-    # other_mem has not answered
+    # player_mem: no RSVP -> unanswered (counted because they own a character)
 
     # Tinker's Cart leaves today (2024-06-02), before the session day (2024-06-03).
     leave_date = datetime.date(2024, 6, 2)
@@ -567,7 +574,7 @@ def test_desk_before_block(rf, client, club, game_master):
         desk = build_session_desk(req)
     assert desk["before"] is not None
     assert desk["before"]["title"] == "The Whispering Caves"
-    assert desk["before"]["yes_count"] == 2
+    assert desk["before"]["yes_count"] == 1
     assert desk["before"]["not_answered_count"] == 1
     assert desk["before"]["detail_url"] == reverse(
         "play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": next_sess.pk}
@@ -582,12 +589,29 @@ def test_desk_before_block(rf, client, club, game_master):
     with patch("django.utils.timezone.now", return_value=P26_NOW):
         resp = client.get(reverse("club_home", args=[club.slug]))
     html = resp.content.decode()
-    assert "2 yes" in html
+    assert "1 yes" in html
     assert "1 not answered" in html
     assert desk["before"]["detail_url"] in html
     assert "Tinker&#x27;s Cart" in html  # apostrophe is HTML-escaped
     assert "Whiterun Goods" not in html
     assert "Evermart" not in html
+
+
+@pytest.mark.story("P26")
+def test_desk_before_block_excludes_characterless_gm(club, game_master, rf):
+    """A game master without a character is not counted as not answered."""
+    _p26_wrapup_session(club)
+    # Give the GM no character in this club.
+    Character.objects.filter(club=club, owner__user=game_master).delete()
+    next_sess = _p26_next_session(club)
+    owner = Membership.objects.get(user=game_master, club=club)
+    PlayerRSVP.objects.create(session=next_sess, member=owner, answer="yes")
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    assert desk["before"] is not None
+    assert desk["before"]["yes_count"] == 0
+    assert desk["before"]["not_answered_count"] == 0
 
 
 @pytest.mark.story("P26")

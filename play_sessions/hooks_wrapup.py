@@ -4,16 +4,14 @@ Provides a helper to find the latest ended session, the shared wrap-up
 done-state logic, and registers the "Wrap up" session section for managers.
 """
 
-from django.db.models import Exists, OuterRef
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Membership
 from ledger.models import LedgerEntry
 
 from . import core
-from .models import PlayerRSVP, PlaySession
+from .models import PlaySession
 
 
 def wrapup_session(club, now):
@@ -134,13 +132,17 @@ def next_session_block(club, now):
     """Return the "before the next session" block, or None when none is upcoming.
 
     The next session is the first non-cancelled session starting after now.
-    Not answered counts club memberships with no PlayerRSVP for that session.
+    Counts use the same member set as the session page "Who is coming"
+    section: members who own an active character.
     Leaving shops are open shops whose leave date falls before the session's
     club-local day (S13 rule).
 
     Returns:
         dict with session, title, detail_url, yes_count, not_answered_count,
         leaving_shops; or None.
+
+    Both counts use the same member set as the session page "Who is coming"
+    section: members who own an active character (who_is_coming).
     """
     session = (
         PlaySession.objects.for_club(club)
@@ -151,16 +153,14 @@ def next_session_block(club, now):
     if session is None:
         return None
 
-    yes_count = session.player_rsvps.filter(answer=PlayerRSVP.Answer.YES).count()
-
-    not_answered_count = (
-        Membership.objects.for_club(club)
-        .exclude(Exists(PlayerRSVP.objects.filter(session=session, member=OuterRef("pk"))))
-        .count()
-    )
-
-    # Shops services imported here to avoid import cycles.
+    # Imported here to avoid import cycles.
+    from play_sessions.services_attendance import who_is_coming
     from shops.services._core import leave_dates, open_shops
+
+    # Same member set as the session page "Who is coming" section.
+    coming = who_is_coming(session)
+    yes_count = sum(len(rows) for label, rows in coming["groups"] if label == "Yes")
+    not_answered_count = len(coming["unanswered"])
 
     today = timezone.localdate()
     open_shop_list = list(open_shops(club, today))
