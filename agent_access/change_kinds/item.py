@@ -7,9 +7,8 @@ and item_slots(item) snapshots, apply_fields, replace_slots.
 
 from decimal import Decimal, InvalidOperation
 
-from django.core.exceptions import ValidationError
-
 from agent_access.mcp.limits import (
+    MAGIC_TYPES,
     MAX_DESCRIPTION,
     MAX_INT,
     MAX_NAME,
@@ -17,11 +16,10 @@ from agent_access.mcp.limits import (
     MAX_SLOTS,
     MAX_SYMBOL,
     MAX_UNIT_NAME,
-    MAGIC_TYPES,
     RARITIES,
 )
 from items.models import ContainerSlot, ContainerSlotOption, Item
-from items.weights import format_weight
+from items.weights import format_weight  # noqa: F401 (re-exported)
 
 from .base import ChangeInvalid
 
@@ -273,9 +271,10 @@ def validate_stack_rules(is_stacked, unit_name, value_units, is_container):
             errors={"unit_name": "A stacked item needs a unit name."},
         )
     if not is_stacked and (unit_name or value_units != 1):
+        msg = "A non-stacked item cannot have a unit name or value_units other than 1."
         raise ChangeInvalid(
-            "A non-stacked item cannot have a unit name or value_units other than 1.",
-            errors={"is_stacked": "A non-stacked item cannot have a unit name or value_units other than 1."},
+            msg,
+            errors={"is_stacked": msg},
         )
 
 
@@ -343,15 +342,20 @@ def validate_slots(club, is_container, slots, container_pk=None):
             )
 
         if not options:
+            msg = (
+                f"Slot {slot_num} has no options. "
+                f"A new container needs at least one option per slot."
+            )
             raise ChangeInvalid(
-                f"Slot {slot_num} has no options. A new container needs at least one option per slot.",
+                msg,
                 errors={"slots": f"Slot {slot_num} has no options."},
             )
 
         if len(options) > MAX_SLOT_OPTIONS:
+            msg = f"Slot {slot_num}: options exceeds the maximum of {MAX_SLOT_OPTIONS}."
             raise ChangeInvalid(
-                f"Slot {slot_num}: options exceeds the maximum of {MAX_SLOT_OPTIONS}.",
-                errors={"slots": f"Slot {slot_num}: options exceeds the maximum of {MAX_SLOT_OPTIONS}."},
+                msg,
+                errors={"slots": msg},
             )
 
         cleaned_options = []
@@ -375,81 +379,105 @@ def validate_slots(club, is_container, slots, container_pk=None):
             except (TypeError, ValueError) as err:
                 raise ChangeInvalid(
                     f"Slot {slot_num}, option {opt_num}: item_id must be an integer.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: item_id must be an integer."},
+                    errors={
+                        "slots": f"Slot {slot_num}, option {opt_num}: item_id must be an integer."
+                    },
                 ) from err
 
             option_item = Item.objects.for_club(club).filter(pk=item_id).first()
             if option_item is None:
+                msg = (
+                    f"Slot {slot_num}, option {opt_num}: item with id {item_id} "
+                    f"not found in this club."
+                )
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: item with id {item_id} not found in this club.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: item with id {item_id} not found in this club."},
+                    msg,
+                    errors={"slots": msg},
                 )
             if option_item.retired:
+                msg = (
+                    f"Slot {slot_num}, option {opt_num}: item '{option_item.name}' "
+                    f"is retired and cannot be added."
+                )
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: item '{option_item.name}' is retired and cannot be added.",
+                    msg,
                     errors={"slots": f"Slot {slot_num}, option {opt_num}: item is retired."},
                 )
             if container_pk is not None and option_item.pk == container_pk:
+                msg = f"Slot {slot_num}, option {opt_num}: a container cannot contain itself."
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: a container cannot contain itself.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: a container cannot contain itself."},
+                    msg,
+                    errors={"slots": msg},
                 )
 
             qty_min = opt.get("qty_min", 1)
             try:
                 qty_min = int(qty_min)
             except (TypeError, ValueError) as err:
+                msg = f"Slot {slot_num}, option {opt_num}: qty_min must be an integer of 1 or more."
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: qty_min must be an integer of 1 or more.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_min must be an integer of 1 or more."},
+                    msg,
+                    errors={"slots": msg},
                 ) from err
             if qty_min < 1:
+                msg = f"Slot {slot_num}, option {opt_num}: qty_min must be 1 or more."
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: qty_min must be 1 or more.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_min must be 1 or more."},
+                    msg,
+                    errors={"slots": msg},
                 )
             if qty_min > MAX_INT:
+                msg = (
+                    f"Slot {slot_num}, option {opt_num}: qty_min exceeds the maximum of {MAX_INT}."
+                )
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: qty_min exceeds the maximum of {MAX_INT}.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_min exceeds the maximum of {MAX_INT}."},
+                    msg,
+                    errors={"slots": msg},
                 )
 
             qty_max = opt.get("qty_max", qty_min)
             try:
                 qty_max = int(qty_max)
             except (TypeError, ValueError) as err:
+                msg = f"Slot {slot_num}, option {opt_num}: qty_max must be an integer."
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: qty_max must be an integer.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_max must be an integer."},
+                    msg,
+                    errors={"slots": msg},
                 ) from err
             if qty_max < qty_min:
+                msg = f"Slot {slot_num}, option {opt_num}: qty_max must be >= qty_min."
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: qty_max must be >= qty_min.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_max must be >= qty_min."},
+                    msg,
+                    errors={"slots": msg},
                 )
             if qty_max > MAX_INT:
+                msg = (
+                    f"Slot {slot_num}, option {opt_num}: qty_max exceeds the maximum of {MAX_INT}."
+                )
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: qty_max exceeds the maximum of {MAX_INT}.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: qty_max exceeds the maximum of {MAX_INT}."},
+                    msg,
+                    errors={"slots": msg},
                 )
 
             weight = opt.get("weight", 1)
             try:
                 weight = int(weight)
             except (TypeError, ValueError) as err:
+                msg = f"Slot {slot_num}, option {opt_num}: weight must be an integer of 1 or more."
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: weight must be an integer of 1 or more.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: weight must be an integer of 1 or more."},
+                    msg,
+                    errors={"slots": msg},
                 ) from err
             if weight < 1:
+                msg = f"Slot {slot_num}, option {opt_num}: weight must be 1 or more."
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: weight must be 1 or more.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: weight must be 1 or more."},
+                    msg,
+                    errors={"slots": msg},
                 )
             if weight > MAX_INT:
+                msg = f"Slot {slot_num}, option {opt_num}: weight exceeds the maximum of {MAX_INT}."
                 raise ChangeInvalid(
-                    f"Slot {slot_num}, option {opt_num}: weight exceeds the maximum of {MAX_INT}.",
-                    errors={"slots": f"Slot {slot_num}, option {opt_num}: weight exceeds the maximum of {MAX_INT}."},
+                    msg,
+                    errors={"slots": msg},
                 )
 
             cleaned_options.append(
@@ -492,9 +520,11 @@ def validate_container_slots_config(club, cleaned_slots, container_pk=None):
     # Exclude the container being updated (container_pk) to allow replacing its slots
     existing_children = {}
     existing_parents = {}
-    for slot in ContainerSlot.objects.filter(container__club=club).select_related(
-        "container"
-    ).prefetch_related("options__item"):
+    for slot in (
+        ContainerSlot.objects.filter(container__club=club)
+        .select_related("container")
+        .prefetch_related("options__item")
+    ):
         container_id = slot.container_id
         if container_pk is not None and container_id == container_pk:
             continue
@@ -516,7 +546,7 @@ def validate_container_slots_config(club, cleaned_slots, container_pk=None):
     # Check self-containment
     if proposed_id in proposed_children:
         raise ChangeInvalid(
-            f"Container contains itself.",
+            "Container contains itself.",
             errors={"slots": ["A container cannot contain itself."]},
         )
 
@@ -541,10 +571,11 @@ def validate_container_slots_config(club, cleaned_slots, container_pk=None):
 
     # Check if proposed container creates a cycle with existing containers
     for existing_id in existing_children:
-        if has_cycle(proposed_id, existing_id, set(), full_graph) and \
-           has_cycle(existing_id, proposed_id, set(), full_graph):
+        if has_cycle(proposed_id, existing_id, set(), full_graph) and has_cycle(
+            existing_id, proposed_id, set(), full_graph
+        ):
             raise ChangeInvalid(
-                f"Container creates a cycle with existing container.",
+                "Container creates a cycle with existing container.",
                 errors={"slots": ["Container nesting creates a cycle."]},
             )
 
@@ -648,7 +679,11 @@ def format_slot_text(slot_data):
     option_texts = []
     for opt in slot_data["options"]:
         item_name = opt.get("_item_name", f"item:{opt['item_id']}")
-        qty = f"x{opt['qty_min']}" if opt["qty_min"] == opt["qty_max"] else f"x{opt['qty_min']}-{opt['qty_max']}"
+        qty = (
+            f"x{opt['qty_min']}"
+            if opt["qty_min"] == opt["qty_max"]
+            else f"x{opt['qty_min']}-{opt['qty_max']}"
+        )
         weight = f"w{opt['weight']}"
         option_texts.append(f"{item_name} {qty} {weight}")
     options_str = " | ".join(option_texts)

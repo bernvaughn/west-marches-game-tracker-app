@@ -69,7 +69,9 @@ def test_duplicate_pending_returned(call, gm_connection):
     _, a = call(secret, "propose_item", name="Gem")
     _, b = call(secret, "propose_item", name="GEM", description="x")
     assert b["structuredContent"]["created"] is False
-    assert b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
     assert ProposedChange.objects.count() == 1
 
 

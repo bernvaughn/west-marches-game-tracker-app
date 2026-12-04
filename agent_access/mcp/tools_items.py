@@ -24,7 +24,6 @@ from agent_access.services.pending import (
     check_pending_cap,
     find_by_idempotency_key,
 )
-from items.models import Item
 from ledger.coins import format_coins
 
 from .server import ToolError, agent_tool
@@ -431,12 +430,15 @@ def propose_item_retire(
 
 @agent_tool
 def list_proposed_items(ctx, mcp_ctx: Context, status: str = "pending") -> dict[str, Any]:
-    """List item proposals for this club (legacy ProposedItem table). Status is pending, approved, rejected or all.
+    """List item proposals for this club (legacy ProposedItem table).
+    Status is pending, approved, rejected or all.
 
     Nothing here is usable until a game master approves it.
-    Use list_proposed_changes for the new item_create, item_update, item_retire proposals.
+    Use list_proposed_changes for the new item_create, item_update,
+    item_retire proposals.
     """
     from agent_access.mcp.limits import STATUSES
+
     if status != "all" and status not in STATUSES:
         raise ToolError("status must be pending, approved, rejected or all.")
     qs = ProposedItem.objects.for_club(ctx.club)

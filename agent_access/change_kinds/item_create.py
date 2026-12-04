@@ -4,9 +4,7 @@ from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     ITEM_FIELDS,
-    apply_fields,
     active_name_clash,
-    find_item,
     format_slots_text,
     format_weight,
     item_fields,
@@ -18,10 +16,6 @@ from .item import (
     validate_slots,
     validate_stack_rules,
     validate_symbol,
-    validate_unit_name,
-    validate_value_cp,
-    validate_value_units,
-    validate_weight_lb,
     validate_text_field,
     validate_unit_name,
     validate_value_cp,
@@ -38,12 +32,17 @@ def validate(club, raw: dict) -> dict:
     - Text fields 5000 max, symbol 8 max, unit_name 40 max
     - rarity and magic_type must be stored key or blank
     - value_cp whole number 0..MAX_INT; bool refused
-    - weight_lb: 0 or more, at most 2 decimals, at most MAX_INT hundredths. Omitted/null stays null.
-    - Stacked needs unit name. value_units >= 1. Non-stacked with unit_name or value_units != 1 refused.
+    - weight_lb: 0 or more, at most 2 decimals, at most MAX_INT
+      hundredths. Omitted/null stays null.
+    - Stacked needs unit name. value_units >= 1. Non-stacked with
+      unit_name or value_units != 1 refused.
     - Stacked and container together refused.
-    - slots only when is_container true. New container needs at least one slot.
-    - Each slot: chance_pct 1-100, unknown default false. 1 to MAX_SLOT_OPTIONS options.
-    - Each option: item_id (non-retired, same club, not container itself), qty_min>=1, qty_max>=qty_min, weight>=1.
+    - slots only when is_container true. New container needs at least
+      one slot.
+    - Each slot: chance_pct 1-100, unknown default false. 1 to
+      MAX_SLOT_OPTIONS options.
+    - Each option: item_id (non-retired, same club, not container
+      itself), qty_min>=1, qty_max>=qty_min, weight>=1.
     - Depth (max 3) and cycles checked.
     """
     unknown = set(raw.keys()) - set(ITEM_FIELDS)
@@ -70,11 +69,10 @@ def validate(club, raw: dict) -> dict:
 
     clash = active_name_clash(club, name)
     if clash is not None:
+        msg = f"An active catalogue item with this name already exists (item_id={clash.pk})"
         raise ChangeInvalid(
-            f"An active catalogue item with this name already exists (item_id={clash.pk})",
-            errors={
-                "name": f"An active catalogue item with this name already exists (item_id={clash.pk})"
-            },
+            msg,
+            errors={"name": msg},
         )
 
     cleaned_slots = validate_slots(club, is_container, slots)
@@ -104,12 +102,15 @@ def snapshot(club, cleaned: dict) -> dict:
 
 
 def apply(change, actor):
-    """Create the Item in the change's club, create slots, run validate_container_config, store applied."""
+    """Create the Item in the change's club, create slots, run
+    validate_container_config, store applied."""
     from items.models import Item
 
     # Use effective_payload (edited_payload if set, else payload)
-    payload = change.effective_payload if hasattr(change, "effective_payload") else (
-        change.edited_payload if change.edited_payload is not None else change.payload
+    payload = (
+        change.effective_payload
+        if hasattr(change, "effective_payload")
+        else (change.edited_payload if change.edited_payload is not None else change.payload)
     )
 
     # Re-check active name clash (case-insensitive)
@@ -124,6 +125,7 @@ def apply(change, actor):
         replace_slots(item, payload["slots"])
         # Run full container config validation (depth, cycles)
         from items.containers import validate_container_config
+
         validate_container_config(item)
 
     change.applied = {
@@ -139,17 +141,14 @@ def undo(change, actor) -> None:
     """Delete the item if it is approved, exists, fields/slots still equal applied,
     and nothing references the item (own slots excluded from reference check)."""
     from items.models import Item
-    from items.services import item_is_referenced
+
     from ..models import ProposedChange
 
     if change.status != ProposedChange.Status.APPROVED:
         raise ChangeNotUndoable("Only approved changes can be undone")
 
     item = (
-        Item.objects.for_club(change.club)
-        .select_for_update()
-        .filter(pk=change.target_id)
-        .first()
+        Item.objects.for_club(change.club).select_for_update().filter(pk=change.target_id).first()
     )
     if item is None:
         raise ChangeNotUndoable("The item no longer exists")
@@ -176,8 +175,10 @@ def diff(change) -> list[DiffRow]:
     Slots show as before/after text lines."""
     from ledger.coins import format_coins
 
-    payload = change.effective_payload if hasattr(change, "effective_payload") else (
-        change.edited_payload if change.edited_payload is not None else change.payload
+    payload = (
+        change.effective_payload
+        if hasattr(change, "effective_payload")
+        else (change.edited_payload if change.edited_payload is not None else change.payload)
     )
     rows = []
     labels = {
@@ -203,7 +204,11 @@ def diff(change) -> list[DiffRow]:
         if field == "value_cp":
             after = format_coins(value) if value else "—"
         elif field == "weight_lb":
-            after = format_weight(payload.get("weight_hundredth_lb")) if payload.get("weight_hundredth_lb") is not None else "not listed"
+            after = (
+                format_weight(payload.get("weight_hundredth_lb"))
+                if payload.get("weight_hundredth_lb") is not None
+                else "not listed"
+            )
         elif field in ("is_container", "is_stacked"):
             after = "Yes" if value else "No"
         else:

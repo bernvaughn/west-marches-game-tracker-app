@@ -4,7 +4,6 @@ from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     ITEM_FIELDS,
-    apply_fields,
     active_name_clash,
     find_item,
     format_slots_text,
@@ -24,7 +23,6 @@ from .item import (
     validate_value_units,
     validate_weight_lb,
 )
-
 
 EDITABLE_FIELDS = [
     "symbol",
@@ -137,28 +135,32 @@ def validate(club, raw: dict) -> dict:
     # Refuse to flip is_stacked when can_toggle_stacked is false
     if "is_stacked" in cleaned:
         from items.services import can_toggle_stacked
+
         if not can_toggle_stacked(item):
+            msg = "This item is owned or in use, so stacked cannot be toggled. Convert it instead."
             raise ChangeInvalid(
-                "This item is owned or in use, so stacked cannot be toggled. Convert it instead.",
-                errors={"is_stacked": "This item is owned or in use, so stacked cannot be toggled. Convert it instead."},
+                msg,
+                errors={"is_stacked": msg},
             )
 
     # If new_name provided, check for active name clash (excluding this item)
     if has_new_name:
         clash = active_name_clash(club, cleaned["new_name"], exclude_pk=item.pk)
         if clash is not None:
+            msg = f"An active catalogue item with this name already exists (item_id={clash.pk})"
             raise ChangeInvalid(
-                f"An active catalogue item with this name already exists (item_id={clash.pk})",
-                errors={
-                    "new_name": f"An active catalogue item with this name already exists (item_id={clash.pk})"
-                },
+                msg,
+                errors={"new_name": msg},
             )
 
     # Validate slots if provided
     if "slots" in cleaned:
-        cleaned["slots"] = validate_slots(club, eff_is_container, cleaned["slots"], container_pk=item.pk)
+        cleaned["slots"] = validate_slots(
+            club, eff_is_container, cleaned["slots"], container_pk=item.pk
+        )
     elif eff_is_container and cleaned.get("is_container") is True:
-        # is_container changed to true but no slots provided - require at least one slot for new container
+        # is_container changed to true but no slots provided
+        # require at least one slot for new container
         pass  # Let apply handle this
 
     return cleaned
@@ -182,8 +184,8 @@ def apply(change, actor):
     Refuses (ChangeInvalid) if the item's current fields/slots no longer match the
     snapshot taken at proposal time ("changed since proposal").
     """
-    from items.models import Item
     from items.containers import validate_container_config
+    from items.models import Item
 
     name = change.payload["name"]
     item = Item.objects.for_club(change.club).filter(name__iexact=name).first()
@@ -191,8 +193,10 @@ def apply(change, actor):
         raise ChangeInvalid(f"No catalogue item with name {name!r} in this club.")
 
     # Stale check: current fields and slots must match the snapshot taken at proposal.
-    payload = change.effective_payload if hasattr(change, "effective_payload") else (
-        change.edited_payload if change.edited_payload is not None else change.payload
+    payload = (
+        change.effective_payload
+        if hasattr(change, "effective_payload")
+        else (change.edited_payload if change.edited_payload is not None else change.payload)
     )
 
     if item_fields(item) != change.before.get("fields", {}):
@@ -274,7 +278,8 @@ def apply(change, actor):
 def undo(change, actor) -> None:
     """Restore the snapshot when the item still equals applied; refuses if an item
     in the old table is gone."""
-    from items.models import Item, ContainerSlotOption
+    from items.models import Item
+
     from ..models import ProposedChange
 
     if change.status != ProposedChange.Status.APPROVED:
@@ -326,8 +331,10 @@ def diff(change) -> list[DiffRow]:
     """Return one DiffRow per field: before = snapshot, after = payload."""
     from ledger.coins import format_coins
 
-    payload = change.effective_payload if hasattr(change, "effective_payload") else (
-        change.edited_payload if change.edited_payload is not None else change.payload
+    payload = (
+        change.effective_payload
+        if hasattr(change, "effective_payload")
+        else (change.edited_payload if change.edited_payload is not None else change.payload)
     )
     before = change.before or {}
     before_fields = before.get("fields", {})
@@ -355,11 +362,13 @@ def diff(change) -> list[DiffRow]:
     # Slots
     before_slots = before.get("slots", [])
     after_slots = payload.get("slots", before_slots)
-    rows.append(DiffRow(
-        label="Loot table",
-        before=format_slots_text(before_slots),
-        after=format_slots_text(after_slots),
-    ))
+    rows.append(
+        DiffRow(
+            label="Loot table",
+            before=format_slots_text(before_slots),
+            after=format_slots_text(after_slots),
+        )
+    )
 
     return rows
 

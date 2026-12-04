@@ -1,15 +1,11 @@
 """The item_retire change kind."""
 
-from django.utils import timezone
-
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     find_item,
-    item_fields,
     validate_name,
 )
-
 
 FIELD_LABELS = {
     "name": "Name",
@@ -76,6 +72,7 @@ def apply(change, actor):
 def undo(change, actor) -> None:
     """Set retired=False unless an active item now holds the name."""
     from items.models import Item
+
     from ..models import ProposedChange
 
     if change.status != ProposedChange.Status.APPROVED:
@@ -91,11 +88,18 @@ def undo(change, actor) -> None:
 
     # Check if another active item now has this name
     name = change.payload["name"]
-    clash = Item.objects.for_club(change.club).filter(retired=False, name__iexact=name).exclude(pk=item.pk).first()
+    clash = (
+        Item.objects.for_club(change.club)
+        .filter(retired=False, name__iexact=name)
+        .exclude(pk=item.pk)
+        .first()
+    )
     if clash is not None:
-        raise ChangeNotUndoable(
-            f"An active catalogue item with this name already exists (item_id={clash.pk}). Cannot restore."
+        msg = (
+            f"An active catalogue item with this name already exists "
+            f"(item_id={clash.pk}). Cannot restore."
         )
+        raise ChangeNotUndoable(msg)
 
     item.retired = False
     item.save(update_fields=["retired"])
@@ -104,9 +108,6 @@ def undo(change, actor) -> None:
 def diff(change) -> list[DiffRow]:
     """Return one DiffRow for retired: before = snapshot, after = True."""
     before = change.before or {}
-    payload = change.effective_payload if hasattr(change, "effective_payload") else (
-        change.edited_payload if change.edited_payload is not None else change.payload
-    )
     rows = []
     rows.append(
         DiffRow(

@@ -6,7 +6,6 @@ MCP-level tests with approve/undo at the kind level.
 import pytest
 from django.urls import reverse
 
-from agent_access.models import ProposedChange
 from items.models import ContainerSlot, ContainerSlotOption, Item
 
 pytestmark = [pytest.mark.django_db]
@@ -190,9 +189,15 @@ def test_item_create_depth_over_3_refused(call, gm_connection, club):
     ContainerSlot.objects.create(container=c1, chance_pct=100, position=0)
     ContainerSlot.objects.create(container=c2, chance_pct=100, position=0)
     ContainerSlot.objects.create(container=c3, chance_pct=100, position=0)
-    ContainerSlotOption.objects.create(slot=c1.slots.first(), item=c2, qty_min=1, qty_max=1, weight=1)
-    ContainerSlotOption.objects.create(slot=c2.slots.first(), item=c3, qty_min=1, qty_max=1, weight=1)
-    ContainerSlotOption.objects.create(slot=c3.slots.first(), item=c1, qty_min=1, qty_max=1, weight=1)
+    ContainerSlotOption.objects.create(
+        slot=c1.slots.first(), item=c2, qty_min=1, qty_max=1, weight=1
+    )
+    ContainerSlotOption.objects.create(
+        slot=c2.slots.first(), item=c3, qty_min=1, qty_max=1, weight=1
+    )
+    ContainerSlotOption.objects.create(
+        slot=c3.slots.first(), item=c1, qty_min=1, qty_max=1, weight=1
+    )
 
     # Try to create a 4th level - should fail
     err, res = call(
@@ -208,7 +213,10 @@ def test_item_create_depth_over_3_refused(call, gm_connection, club):
         ],
     )
     assert err
-    assert "depth" in res["content"][0]["text"].lower() or "nesting" in res["content"][0]["text"].lower()
+    assert (
+        "depth" in res["content"][0]["text"].lower()
+        or "nesting" in res["content"][0]["text"].lower()
+    )
 
 
 def test_item_create_self_containment_refused(call, gm_connection, club):
@@ -228,8 +236,12 @@ def test_item_create_self_containment_refused(call, gm_connection, club):
         slots=[{"chance_pct": 100, "options": [{"item_id": existing.pk}]}],
     )
     assert err
-    # The validation catches this via depth check (existing container has infinite depth due to self-containment)
-    assert "depth" in res["content"][0]["text"].lower() or "nesting" in res["content"][0]["text"].lower()
+    # Validation catches this via depth check (existing container has
+    # infinite depth due to self-containment)
+    assert (
+        "depth" in res["content"][0]["text"].lower()
+        or "nesting" in res["content"][0]["text"].lower()
+    )
 
 
 def test_item_create_cycle_through_another_container_refused(call, gm_connection, club):
@@ -419,7 +431,7 @@ def test_item_create_duplicate_name_refused_case_insensitive(call, gm_connection
 def test_item_create_retired_name_allowed(call, gm_connection, club):
     """Retired items do not clash with new names."""
     _, secret = gm_connection
-    retired = Item.objects.create(club=club, name="Old Gem", retired=True)
+    Item.objects.create(club=club, name="Old Gem", retired=True)
     err, res = call(secret, "propose_item", name="Old Gem")
     assert not err
 
@@ -471,7 +483,7 @@ def test_item_update_replace_slots(call, call_view, gm_connection, club, club_ad
         name=item.name,
         slots=[{"chance_pct": 50, "options": [{"item_id": other.pk, "qty_min": 2}]}],
     )
-    print(f'err={err}, res={res}')
+    print(f"err={err}, res={res}")
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
@@ -509,7 +521,9 @@ def test_item_update_undo_restores(call, call_view, gm_connection, club, club_ad
     assert item.description == "Original"
 
 
-def test_item_update_undo_refuses_after_edit(call, call_view, gm_connection, club, club_admin, client):
+def test_item_update_undo_refuses_after_edit(
+    call, call_view, gm_connection, club, club_admin, client
+):
     """Undo refuses if item was edited after update."""
     item = Item.objects.create(club=club, name="To Update", description="Original", value_cp=100)
     _, secret = gm_connection
@@ -574,7 +588,9 @@ def test_item_retire_undo_restores(call, call_view, gm_connection, club, club_ad
     assert item.retired is False
 
 
-def test_item_retire_undo_refuses_after_active_clash(call, call_view, gm_connection, club, club_admin, client):
+def test_item_retire_undo_refuses_after_active_clash(
+    call, call_view, gm_connection, club, club_admin, client
+):
     """Undo refuses if another active item now holds the name."""
     item = Item.objects.create(club=club, name="To Retire", value_cp=100)
     _, secret = gm_connection
@@ -614,17 +630,25 @@ def test_item_create_idempotency_key_replay(call, gm_connection):
     _, a = call(secret, "propose_item", name="Item", idempotency_key="key1")
     _, b = call(secret, "propose_item", name="Item", idempotency_key="key1")
     assert b["structuredContent"]["created"] is False
-    assert b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
 
 
 def test_item_update_idempotency_key_replay(call, gm_connection, club):
     """Idempotency key replay for update."""
     item = Item.objects.create(club=club, name="Existing", value_cp=100)
     _, secret = gm_connection
-    _, a = call(secret, "propose_item_update", name=item.name, description="x", idempotency_key="key2")
-    _, b = call(secret, "propose_item_update", name=item.name, description="x", idempotency_key="key2")
+    _, a = call(
+        secret, "propose_item_update", name=item.name, description="x", idempotency_key="key2"
+    )
+    _, b = call(
+        secret, "propose_item_update", name=item.name, description="x", idempotency_key="key2"
+    )
     assert b["structuredContent"]["created"] is False
-    assert b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
 
 
 def test_item_retire_idempotency_key_replay(call, gm_connection, club):
@@ -634,7 +658,9 @@ def test_item_retire_idempotency_key_replay(call, gm_connection, club):
     _, a = call(secret, "propose_item_retire", name=item.name, idempotency_key="key3")
     _, b = call(secret, "propose_item_retire", name=item.name, idempotency_key="key3")
     assert b["structuredContent"]["created"] is False
-    assert b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
 
 
 def test_item_create_pending_cap_20(call, gm_connection):
@@ -654,11 +680,17 @@ def test_item_update_pending_cap_20(call, gm_connection, club):
     items = [Item.objects.create(club=club, name=f"Existing {i}", value_cp=100) for i in range(20)]
     for i, item in enumerate(items):
         _, res = call(
-            secret, "propose_item_update", name=item.name, description=f"x{i}", idempotency_key=f"key-{i}"
+            secret,
+            "propose_item_update",
+            name=item.name,
+            description=f"x{i}",
+            idempotency_key=f"key-{i}",
         )
         assert res["structuredContent"]["created"] is True
     extra = Item.objects.create(club=club, name="Existing 21", value_cp=100)
-    err, res = call(secret, "propose_item_update", name=extra.name, description="y", idempotency_key="key-21")
+    err, res = call(
+        secret, "propose_item_update", name=extra.name, description="y", idempotency_key="key-21"
+    )
     assert err
     assert "at most 20 pending" in res["content"][0]["text"].lower()
 
@@ -676,7 +708,9 @@ def test_item_retire_pending_cap_20(call, gm_connection, club):
     assert "at most 20 pending" in res["content"][0]["text"].lower()
 
 
-def test_item_pending_cap_other_connection_unaffected(call, gm_connection, other_club_gm_connection):
+def test_item_pending_cap_other_connection_unaffected(
+    call, gm_connection, other_club_gm_connection
+):
     """Other connections' proposals do not count toward cap."""
     _, secret1 = gm_connection
     _, secret2 = other_club_gm_connection
@@ -696,9 +730,9 @@ def test_list_proposed_changes_includes_item_kinds(call, gm_connection, club):
     _, secret = gm_connection
     # Create one of each
     call(secret, "propose_item", name="Create", idempotency_key="k1")
-    item = Item.objects.create(club=club, name="Existing", value_cp=100)
+    Item.objects.create(club=club, name="Existing", value_cp=100)
     call(secret, "propose_item_update", name="Existing", description="x", idempotency_key="k2")
-    item2 = Item.objects.create(club=club, name="RetireMe", value_cp=100)
+    Item.objects.create(club=club, name="RetireMe", value_cp=100)
     call(secret, "propose_item_retire", name="RetireMe", idempotency_key="k3")
 
     _, res = call(secret, "list_proposed_changes", status="all")
