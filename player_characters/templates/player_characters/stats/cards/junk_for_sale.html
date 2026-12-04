@@ -6,7 +6,7 @@ Ties share a rank, so the list is unnumbered (the rank is printed in each row).
 <ul class="list-unstyled mb-0">
   {% for row in data.rows %}
   <li class="d-flex flex-wrap align-items-baseline gap-2 py-1">
-    <span class="wm-rank text-muted text-nowrap" style="min-width: 1.5rem;">{{ row.rank }}.</span>
+    <span class="wm-rank text-muted text-nowrap d-inline-block w-auto">{{ row.rank }}.</span>
     <a href="{{ row.url }}" class="text-truncate min-w-0">{{ row.name }}</a>
     <span class="text-muted small">{{ row.count }} item{{ row.count|pluralize }}</span>
     {% include "components/coins.html" with value=row.total_cp %}
