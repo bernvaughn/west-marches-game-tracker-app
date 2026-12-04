@@ -40,6 +40,7 @@ from . import (  # noqa: E402
     downtime_action_create,  # noqa: F401
     downtime_action_retire,  # noqa: F401
     downtime_action_update,  # noqa: F401
+    feature_request,  # noqa: F401
     shop_create,  # noqa: F401
     shop_stock_update,  # noqa: F401
 )
