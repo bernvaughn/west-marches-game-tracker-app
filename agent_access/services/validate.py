@@ -16,34 +16,6 @@ from agent_access.models import ProposedChange
 from agent_access.services.pending import PendingCapExceeded, check_pending_cap
 
 
-class ValidateResult(dict):
-    """Container for validate_proposal result with typed access."""
-
-    @property
-    def valid(self) -> bool:
-        return self.get("valid", False)
-
-    @property
-    def errors(self) -> list[str]:
-        return self.get("errors", [])
-
-    @property
-    def warnings(self) -> list[str]:
-        return self.get("warnings", [])
-
-    @property
-    def cleaned(self) -> dict:
-        return self.get("cleaned", {})
-
-    @property
-    def diff(self) -> list[dict]:
-        return self.get("diff", [])
-
-    @property
-    def pending(self) -> dict:
-        return self.get("pending", {})
-
-
 def validate_proposal(
     connection, kind_key: str, payload: dict, note: str = "", idempotency_key: str = ""
 ) -> dict:
@@ -70,6 +42,7 @@ def validate_proposal(
     cleaned: dict = {}
     diff_rows: list[dict] = []
     pending_info: dict = {"count": 0, "cap": LIMITS["max_pending_per_connection"]}
+    kind = None
 
     # Run inside a savepoint that we'll roll back.
     # Using savepoint_create directly (not transaction.atomic()) avoids marking the
@@ -79,17 +52,15 @@ def validate_proposal(
         # --- 1. Basic envelope checks ---
         if not isinstance(payload, dict):
             errors.append("Payload must be a JSON object.")
-            return _result(False, errors, warnings, cleaned, diff_rows, pending_info)
+        else:
+            # Unknown kind
+            try:
+                kind = get_kind(kind_key)
+            except ChangeInvalid:
+                known = [k.key for k in all_kinds()]
+                errors.append(f"Unknown kind: {kind_key}. Known kinds: {', '.join(known)}")
 
-        # Unknown kind
-        try:
-            kind = get_kind(kind_key)
-        except ChangeInvalid:
-            known = [k.key for k in all_kinds()]
-            errors.append(f"Unknown kind: {kind_key}. Known kinds: {', '.join(known)}")
-            return _result(False, errors, warnings, cleaned, diff_rows, pending_info)
-
-        # Pending cap info
+        # Pending cap info (even if kind unknown, we can count)
         pending_count = ProposedChange.objects.filter(
             connection=connection,
             kind=kind_key,
@@ -112,10 +83,16 @@ def validate_proposal(
             )
 
         # --- 3. Kind-specific validation ---
-        if not errors:
+        # Run kind.validate even if shared errors exist, to collect all errors at once
+        if kind is not None:
             try:
                 kind_cleaned = kind.validate(connection.club, payload)
-                cleaned = kind_cleaned
+                # Only use cleaned if no shared errors on those fields
+                if not errors:
+                    cleaned = kind_cleaned
+                else:
+                    # Still merge kind's cleaned data for fields not already validated
+                    cleaned = {**kind_cleaned, **cleaned}
             except ChangeInvalid as exc:
                 kind_errors = getattr(exc, "errors", {})
                 if kind_errors:
@@ -126,9 +103,13 @@ def validate_proposal(
                             errors.append(f"{field}: {msg}")
                 else:
                     errors.append(str(exc))
+            except Exception as exc:
+                # Catch any other exception (e.g., ValueError from bad date format)
+                # and report it as a validation error
+                errors.append(f"Validation error: {exc}")
 
         # --- 4. Pending cap (error, not warning) ---
-        if not errors:
+        if kind is not None:
             try:
                 check_pending_cap(
                     connection, kind_key, kind.label, LIMITS["max_pending_per_connection"]
@@ -137,40 +118,40 @@ def validate_proposal(
                 errors.append(exc.message)
 
         # --- 5. Warnings (idempotency reuse, pending duplicate name) ---
-        if not errors:
-            # Reused idempotency key
-            if idempotency_key:
-                existing = ProposedChange.objects.filter(
-                    connection=connection, idempotency_key=idempotency_key
-                ).first()
-                if existing:
-                    warnings.append(
-                        f"Idempotency key already used (proposed_change_id={existing.pk}). "
-                        "Propose would return the existing proposal with created: false."
-                    )
-
-            # Pending same-name proposal (case-insensitive) for kinds that have a name field
-            name = cleaned.get("name")
-            if name:
-                pending_same_name = (
-                    ProposedChange.objects.filter(
-                        connection=connection,
-                        kind=kind_key,
-                        status=ProposedChange.Status.PENDING,
-                        parent__isnull=True,
-                    )
-                    .filter(payload__name__iexact=name)
-                    .first()
+        # Warnings are informational, always check even if there are errors
+        # Reused idempotency key
+        if idempotency_key:
+            existing = ProposedChange.objects.filter(
+                connection=connection, idempotency_key=idempotency_key
+            ).first()
+            if existing:
+                warnings.append(
+                    f"Idempotency key already used (proposed_change_id={existing.pk}). "
+                    "Propose would return the existing proposal with created: false."
                 )
-                if pending_same_name:
-                    warnings.append(
-                        f"A pending {kind.label} proposal with this name already exists "
-                        f"(proposed_change_id={pending_same_name.pk}). "
-                        "Propose would return it with created: false."
-                    )
+
+        # Pending same-name proposal (case-insensitive) for kinds that have a name field
+        name = cleaned.get("name")
+        if kind is not None and name:
+            pending_same_name = (
+                ProposedChange.objects.filter(
+                    connection=connection,
+                    kind=kind_key,
+                    status=ProposedChange.Status.PENDING,
+                    parent__isnull=True,
+                )
+                .filter(payload__name__iexact=name)
+                .first()
+            )
+            if pending_same_name:
+                warnings.append(
+                    f"A pending {kind.label} proposal with this name already exists "
+                    f"(proposed_change_id={pending_same_name.pk}). "
+                    "Propose would return it with created: false."
+                )
 
         # --- 6. Snapshot + diff on an unsaved ProposedChange ---
-        if not errors:
+        if not errors and kind is not None:
             try:
                 before = kind.snapshot(connection.club, cleaned)
                 # Create an unsaved ProposedChange instance for diff
@@ -245,23 +226,27 @@ def _check_shared_fields(payload: dict, errors: list[str]) -> None:
                     if lim > limit_value:
                         errors.append(f"limit must be at most {limit_value}")
 
-    # Date validation: start_date / end_date order
+    # Date validation: start_date / end_date order and format
     start_raw = payload.get("start_date")
     end_raw = payload.get("end_date")
-    if start_raw is not None or end_raw is not None:
-        start = _parse_date(start_raw)
-        end = _parse_date(end_raw)
-        if start and end and start > end:
-            errors.append("end_date must not be before start_date")
+    start = _parse_date(start_raw, "start_date", errors) if start_raw is not None else None
+    end = _parse_date(end_raw, "end_date", errors) if end_raw is not None else None
+    if start and end and start > end:
+        errors.append("end_date must not be before start_date")
 
 
-def _parse_date(value):
-    """Parse an ISO date string or date into a date, or None for empty."""
+def _parse_date(value, field_name: str, errors: list[str]):
+    """Parse an ISO date string or date into a date, or None for empty.
+    Adds format error to errors list on failure."""
     if value is None or value == "":
         return None
     if isinstance(value, date):
         return value
-    return date.fromisoformat(str(value))
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError:
+        errors.append(f"{field_name} must be an ISO date (YYYY-MM-DD)")
+        return None
 
 
 def _result(valid, errors, warnings, cleaned, diff, pending):

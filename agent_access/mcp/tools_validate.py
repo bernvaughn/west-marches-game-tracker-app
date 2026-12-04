@@ -6,7 +6,7 @@ fields, and the limits that apply.
 
 from typing import Any
 
-from agent_access.mcp.server import ToolError, agent_tool
+from agent_access.mcp.server import agent_tool
 from agent_access.services import validate as validate_service
 
 
@@ -34,15 +34,6 @@ def validate(
 
     Use `describe_mcp` to list all registered kinds and their payload fields.
     """
-    from agent_access.change_kinds import ChangeInvalid
-    from agent_access.change_kinds import get as get_kind
-
-    # Validate kind exists (gives a clean error message)
-    try:
-        get_kind(kind)
-    except ChangeInvalid as exc:
-        raise ToolError(str(exc)) from exc
-
     result = validate_service.validate_proposal(
         connection=ctx.connection,
         kind_key=kind,
