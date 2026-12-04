@@ -155,6 +155,14 @@ def validate(club, raw: dict) -> dict:
                 errors={"new_name": msg},
             )
 
+    # If becoming container (wasn't before), need slots in payload or existing
+    if eff_is_container and not item.is_container:
+        if "slots" not in cleaned or not cleaned.get("slots"):
+            raise ChangeInvalid(
+                "A new container needs at least one slot.",
+                errors={"slots": "A new container needs at least one slot."},
+            )
+
     # Validate slots if provided
     if "slots" in cleaned:
         cleaned["slots"] = validate_slots(
@@ -175,8 +183,10 @@ def snapshot(club, cleaned: dict) -> dict:
     item = Item.objects.for_club(club).filter(retired=False, name__iexact=cleaned["name"]).first()
     if item is None:
         return {}
+    fields = item_fields(item)
+    fields["weight_hundredth_lb"] = item.weight_hundredth_lb
     return {
-        "fields": item_fields(item),
+        "fields": fields,
         "slots": item_slots(item),
         "item_id": item.pk,
     }
@@ -203,10 +213,16 @@ def apply(change, actor):
         else (change.edited_payload if change.edited_payload is not None else change.payload)
     )
 
-    if item_fields(item) != change.before.get("fields", {}):
-        raise ChangeInvalid(
-            "This item changed since it was proposed. Open it again and re-propose.",
-        )
+    # Stale check: compare only the fields that are in ITEM_FIELDS
+    before_fields = change.before.get("fields", {})
+    current_fields = item_fields(item)
+    for field in ITEM_FIELDS:
+        if field == "slots":
+            continue
+        if before_fields.get(field) != current_fields.get(field):
+            raise ChangeInvalid(
+                "This item changed since it was proposed. Open it again and re-propose.",
+            )
     if item_slots(item) != change.before.get("slots", []):
         raise ChangeInvalid(
             "This item's slots changed since it was proposed. Open it again and re-propose.",
