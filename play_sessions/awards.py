@@ -4,11 +4,13 @@ import logging
 
 from django.contrib import messages
 from django.db import transaction
+from django.urls import reverse
+from django.utils.formats import date_format
 
 from downtime.services import InsufficientPoints
 from downtime.services import award as downtime_award
 from play_sessions import core
-from play_sessions.models import SessionAttendance, SessionAward, SessionSettings
+from play_sessions.models import PlaySession, SessionAttendance, SessionAward, SessionSettings
 
 logger = logging.getLogger(__name__)
 
@@ -81,12 +83,13 @@ def _sync_character(session, character, award_points, played_map, by, request, n
 
 def _apply_award_delta(session, character, delta, award_row, by):
     """Apply the delta through downtime award service and update SessionAward."""
-    # Determine note based on delta sign
+    # Determine note based on delta sign - use house date format
     local_date = core.to_club_local(session.club, session.starts_at).date()
+    date_str = date_format(local_date, "DATE_FORMAT")
     if delta > 0:
-        note = f"Attended {session.title} on {local_date}"
+        note = f"Attended {session.title} on {date_str}"
     else:
-        note = f"Removed: Attended {session.title} on {local_date}"
+        note = f"Removed: Attended {session.title} on {date_str}"
 
     source = f"play_session:{session.pk}"
 
@@ -102,3 +105,23 @@ def _apply_award_delta(session, character, delta, award_row, by):
 
     award_row.points = award_row.points + delta
     award_row.save()
+
+
+def session_return_url(request, club):
+    """Return the session detail URL if ?session=<id> is valid for this club.
+
+    Parses request.GET["session"] as int, looks up PlaySession.objects.for_club(club),
+    returns the play_sessions:session_detail URL or None. A bad id or another
+    club's id returns None, so behaviour is unchanged.
+    """
+    session_param = request.GET.get("session")
+    if not session_param:
+        return None
+    try:
+        session_id = int(session_param)
+    except (TypeError, ValueError):
+        return None
+    session = PlaySession.objects.for_club(club).filter(pk=session_id).first()
+    if not session:
+        return None
+    return reverse("play_sessions:session_detail", args=[club.slug, session.pk])

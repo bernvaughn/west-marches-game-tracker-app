@@ -9,7 +9,9 @@ from accounts.permissions import admin_or_gm_required
 from downtime import services
 from downtime.forms import PointsForm
 from downtime.models import DowntimePointEntry
+from play_sessions.awards import session_return_url
 from player_characters.models import Character
+from player_items.notices import notify_award, points_text
 
 
 def _preselected(request):
@@ -60,6 +62,21 @@ def award_points(request, club_slug):
                     f"point{'s' if abs(delta) != 1 else ''} "
                     f"for {len(entries)} character{'s' if len(entries) != 1 else ''}.",
                 )
+                # Notify on gains only (delta > 0)
+                if delta > 0:
+                    # Fetch characters with owner to avoid N+1
+                    characters = form.cleaned_data["characters"].select_related("owner")
+                    for character in characters:
+                        text = points_text(
+                            request.user, character, delta, form.cleaned_data["note"]
+                        )
+                        notify_award(request.user, character, text)
+
+                # Redirect: session return URL first, then single-character
+                # redirect, then points page
+                return_url = session_return_url(request, club)
+                if return_url:
+                    return redirect(return_url)
                 if len(preselected) == 1 and len(entries) == 1:
                     return redirect("characters:detail", club_slug=club.slug, pk=preselected[0].pk)
                 return redirect("downtime:points_award", club_slug=club.slug)
