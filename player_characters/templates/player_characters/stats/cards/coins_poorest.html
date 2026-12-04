@@ -1,0 +1,15 @@
+{% comment %}Poorest by coins card template (U182). Staff only.{% endcomment %}
+{% load coins %}
+<ol class="list-unstyled">
+  {% for row in data.rows %}
+    <li class="d-flex align-items-center gap-2 mb-1">
+      <span class="wm-rank">{{ row.rank }}</span>
+      {% include "components/character_chip.html" with name=row.name url=row.url %}
+      {% if row.amount is not None %}
+        {% include "components/coins.html" with value=row.amount %}
+      {% endif %}
+    </li>
+  {% empty %}
+    {% include "components/empty_state.html" with text="No characters." %}
+  {% endfor %}
+</ol>

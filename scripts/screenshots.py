@@ -165,11 +165,12 @@ def main() -> int:
         "DJANGO_DEBUG": "1",
     }
     os.environ.update(env)
+    demo_password = None
     for cmd in ("migrate", "seed_demo"):
         if timeout_sec and time.time() - start_time > timeout_sec:
             raise RuntimeError(f"Overall timeout of {timeout_sec}s exceeded")
         print(f"Running {cmd}...")
-        subprocess.run(
+        result = subprocess.run(
             [sys.executable, "manage.py", cmd],
             cwd=ROOT,
             env=env,
@@ -178,11 +179,18 @@ def main() -> int:
             text=True,
             timeout=timeout_sec if timeout_sec else None,
         )
+        if cmd == "seed_demo":
+            # Extract password from output: "Password for all: <password>"
+            for line in result.stdout.splitlines():
+                if line.strip().startswith("Password for all:"):
+                    demo_password = line.split("Password for all:")[1].strip()
+                    break
         print(f"{cmd} done")
+    if not demo_password:
+        raise RuntimeError("Failed to extract demo password from seed_demo output")
     import django
 
     django.setup()
-    from accounts.demo import DEMO_PASSWORD
     from scripts.screenshot_pages import demo_objects, extra_fixtures
 
     extra_fixtures()
@@ -244,7 +252,7 @@ def main() -> int:
                                 f"{base}/accounts/login/", wait_until="networkidle", timeout=10000
                             )
                             pg.fill("input[name=username]", ROLES[role])
-                            pg.fill("input[name=password]", DEMO_PASSWORD)
+                            pg.fill("input[name=password]", demo_password)
                             pg.locator(
                                 "form button[type=submit], form input[type=submit]"
                             ).first.click()
