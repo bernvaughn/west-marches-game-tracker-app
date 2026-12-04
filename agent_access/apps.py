@@ -14,7 +14,7 @@ class AgentAccessConfig(AppConfig):
         approvals.register(pending_proposed_items)
 
         from accounts import navigation
-        from accounts.apps import is_gm, is_gm_or_admin
+        from accounts.apps import is_admin, is_gm, is_gm_or_admin
 
         reg = navigation.register
         reg("agent", "Agent access", "agent_access:index", is_gm_or_admin, 10, icon="person-gear")
@@ -24,7 +24,7 @@ class AgentAccessConfig(AppConfig):
             "items",
             "Proposed items",
             "agent_access:proposed_items",
-            is_gm_or_admin,
+            is_admin,
             40,
             icon="lightbulb",
         )

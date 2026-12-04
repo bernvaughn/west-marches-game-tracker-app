@@ -6,7 +6,8 @@ from ..models import TokenAuditLog
 def write_audit(change, actor, action: str, extra: dict | None = None) -> TokenAuditLog:
     """Create a TokenAuditLog entry for a proposed change action.
 
-    `extra` is merged into the audit metadata (for example related ids).
+    `extra` (if given) is merged into the audit metadata (for example related ids,
+    reject reason, or whether the approval carried edits).
     """
     target = None
     if change.target_content_type and change.target_id:

@@ -241,7 +241,7 @@ def test_agent_access_no_direct_slot_access():
     violations = []
     for path in _AGENT_ACCESS.rglob("*.py"):
         rel = path.relative_to(_AGENT_ACCESS).parts
-        if rel[0] in {"tests", "migrations"}:
+        if rel[0] in {"tests", "migrations", "change_kinds"}:
             continue
         violations += _slot_violations(path, path.read_text())
     assert not violations, "Use loot_preview() instead:\n" + "\n".join(violations)

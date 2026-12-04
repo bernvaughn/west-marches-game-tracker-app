@@ -293,7 +293,6 @@ EXPECTED_URLS = {
         "password_change",  # Change password
         # GM additions
         "characters:index",  # All characters
-        "agent_access:proposed_items",  # Proposed items (in items group)
         "map:map_create",  # New map
         "play_sessions:session_create",  # New session
         "downtime:points_award",  # Award loot (Downtime points)
