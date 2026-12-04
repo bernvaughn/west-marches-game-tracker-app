@@ -104,7 +104,10 @@ def validate_proposal(
             except Exception as exc:
                 # Catch any other exception (e.g., ValueError from bad date format)
                 # and report it as a validation error, but avoid duplicating date errors
-                if "start_date" not in shared_error_fields and "end_date" not in shared_error_fields:
+                if (
+                    "start_date" not in shared_error_fields
+                    and "end_date" not in shared_error_fields
+                ):
                     errors.append(f"Validation error: {exc}")
 
         # --- 4. Pending cap (error, not warning) ---
@@ -230,8 +233,16 @@ def _check_shared_fields(payload: dict, errors: list[str]) -> set[str]:
     # Date validation: start_date / end_date order and format
     start_raw = payload.get("start_date")
     end_raw = payload.get("end_date")
-    start = _parse_date(start_raw, "start_date", errors, shared_error_fields) if start_raw is not None else None
-    end = _parse_date(end_raw, "end_date", errors, shared_error_fields) if end_raw is not None else None
+    start = (
+        _parse_date(start_raw, "start_date", errors, shared_error_fields)
+        if start_raw is not None
+        else None
+    )
+    end = (
+        _parse_date(end_raw, "end_date", errors, shared_error_fields)
+        if end_raw is not None
+        else None
+    )
     if start and end and start > end:
         errors.append("end_date must not be before start_date")
         shared_error_fields.add("end_date")
