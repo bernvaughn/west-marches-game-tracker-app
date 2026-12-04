@@ -36,6 +36,10 @@ class DowntimeSpendView(DashboardHTMXView):
         balance = services.balance(self.character)
         if balance < self.action.cost:
             raise Http404("Not enough downtime points.")
+        # Check eligibility rules
+        rule_reason = services.rule_block_reason(self.character, self.action, today)
+        if rule_reason:
+            raise Http404(rule_reason)
 
         self.balance = balance
         return super().dispatch(request, *args, **kwargs)

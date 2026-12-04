@@ -113,6 +113,8 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 reason = life.buy_block_reason(character)
             elif balance < action.cost:
                 reason = "Not enough downtime points."
+            else:
+                reason = services.rule_block_reason(character, action, today)
             cards.append({"action": action, "rewards": rewards, "reason": reason})
         ctx = {
             "cards": cards,

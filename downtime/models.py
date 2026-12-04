@@ -57,6 +57,24 @@ class DowntimeAction(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     cost = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    max_uses = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Max times a character can take this action (ever or within period_days).",
+    )
+    period_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Rolling window, in days, over which max_uses is counted. Requires max_uses.",
+    )
+    cooldown_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="Days a character must wait between taking this action.",
+    )
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
 
@@ -66,6 +84,22 @@ class DowntimeAction(models.Model):
         ordering = ["name"]
         constraints = [
             models.CheckConstraint(condition=Q(cost__gte=1), name="downtime_action_cost_min"),
+            models.CheckConstraint(
+                condition=Q(max_uses__isnull=True) | Q(max_uses__gte=1),
+                name="downtime_action_max_uses_min",
+            ),
+            models.CheckConstraint(
+                condition=Q(period_days__isnull=True) | Q(period_days__gte=1),
+                name="downtime_action_period_days_min",
+            ),
+            models.CheckConstraint(
+                condition=Q(cooldown_days__isnull=True) | Q(cooldown_days__gte=1),
+                name="downtime_action_cooldown_days_min",
+            ),
+            models.CheckConstraint(
+                condition=Q(period_days__isnull=True) | Q(max_uses__isnull=False),
+                name="downtime_action_period_requires_max_uses",
+            ),
         ]
 
     def __str__(self):
@@ -80,6 +114,19 @@ class DowntimeAction(models.Model):
 
     def is_live_on(self, date):
         return self.status_on(date) == "live"
+
+    @property
+    def rules_summary(self):
+        """Short strings describing the eligibility rules (max uses, period, cooldown)."""
+        rules = []
+        if self.max_uses is not None:
+            if self.period_days is not None:
+                rules.append(f"{self.max_uses} per character every {self.period_days} days")
+            else:
+                rules.append(f"{self.max_uses} per character")
+        if self.cooldown_days is not None:
+            rules.append(f"Cooldown {self.cooldown_days} days")
+        return rules
 
 
 class DowntimeEntry(models.Model):

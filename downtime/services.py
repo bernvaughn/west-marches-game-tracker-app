@@ -1,6 +1,7 @@
 """Downtime point services."""
 
 import secrets
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Sum
@@ -24,6 +25,10 @@ class InsufficientPoints(DowntimeError):
 
 class CharacterBlocked(DowntimeError):
     pass
+
+
+class RuleBlocked(DowntimeError):
+    """Raised when an eligibility rule (uses limit or cooldown) blocks a spend."""
 
 
 def balance(character):
@@ -82,6 +87,46 @@ def chances(entries):
     return [(e, e.weight * 100 / total) for e in entries]
 
 
+def rule_block_reason(character, action, today=None):
+    """Return a reason string why `character` cannot take `action` due to rules, or "" if allowed.
+
+    Only queries DowntimeResult when the action has a rule. A result's day is
+    timezone.localtime(created).date(). Rules are counted per character, not per player.
+    """
+    today = today or timezone.localdate()
+    if action.max_uses is None and action.cooldown_days is None:
+        return ""
+    days = [
+        timezone.localtime(r.created).date()
+        for r in DowntimeResult.objects.filter(character=character, action=action).only("created")
+    ]
+    reason = ""
+    if action.max_uses is not None:
+        if action.period_days is not None:
+            start = today - timedelta(days=action.period_days - 1)
+            counted = [d for d in days if d >= start]
+            if len(counted) >= action.max_uses:
+                available = min(counted) + timedelta(days=action.period_days)
+                reason = (
+                    f"Uses limit: {action.name} can be taken {action.max_uses} "
+                    f"time(s) per character every {action.period_days} days. "
+                    f"Available again on {available}."
+                )
+        else:
+            if len(days) >= action.max_uses:
+                reason = (
+                    f"Uses limit: {action.name} can be taken {action.max_uses} "
+                    f"time(s) per character."
+                )
+    if action.cooldown_days is not None and not reason:
+        if days:
+            last_day = max(days)
+            free_on = last_day + timedelta(days=action.cooldown_days)
+            if free_on > today:
+                reason = f"Cooldown: wait until {free_on} to take {action.name} again."
+    return reason
+
+
 def spend(character, action, by, rng=None, *, today=None):
     """Spend points on an action and return the DowntimeResult.
 
@@ -105,6 +150,9 @@ def spend(character, action, by, rng=None, *, today=None):
         entries = list(action.entries.prefetch_related("items__item"))
         if not entries:
             raise DowntimeError(f"{action.name} has no rewards yet.")
+        reason = rule_block_reason(character, action, today)
+        if reason:
+            raise RuleBlocked(reason)
         if balance(character) < action.cost:
             raise InsufficientPoints(f"{character} does not have enough downtime points.")
         rng = rng or secrets.SystemRandom()

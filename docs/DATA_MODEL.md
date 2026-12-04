@@ -178,7 +178,7 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 ### downtime
 
 - **Downtime point entry**: a character, a change in points (positive or negative), a note, a date, a kind (award, remove, spend, request), who made it, and a free-text source such as "result:12". Append-only. The balance is the sum of the changes and never goes below zero.
-- **Downtime action**: belongs to a club. Name, description, a cost in points (at least 1), and a start and end date, with the same live rules as quests.
+- **Downtime action**: belongs to a club. Name, description, a cost in points (at least 1), optional eligibility rules (max uses, period in days, cooldown in days), and a start and end date, with the same live rules as quests.
 - **Downtime entry**: one possible reward of an action. A label, a weight (at least 1) that sets its chance, an amount of coins, and an order.
 - **Downtime entry item**: an item and a quantity (at least 1) that an entry gives.
 - **Downtime result**: a character, the action they spent points on, and the entry that came up.

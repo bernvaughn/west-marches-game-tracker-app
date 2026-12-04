@@ -9,6 +9,9 @@
       <h3>{{ card.action.name }}</h3>
       {% if card.action.description %}<p>{{ card.action.description|linebreaksbr }}</p>{% endif %}
       <p>Cost: <strong>{{ card.action.cost }}</strong> point{{ card.action.cost|pluralize }}</p>
+      {% if card.action.rules_summary %}
+      <p class="text-muted small">{{ card.action.rules_summary|join:", " }}</p>
+      {% endif %}
       {% if reason %}
       <p class="wm-sheet-note" role="status">{{ reason }}</p>
       {% else %}

@@ -26,6 +26,9 @@
             {% else %}
             <br><small class="text-muted">{{ action_data.cost }} point{{ action_data.cost|pluralize }}</small>
             {% endif %}
+            {% if action_data.action.rules_summary %}
+            <br><small class="text-muted">{{ action_data.action.rules_summary|join:", " }}</small>
+            {% endif %}
           </div>
         </div>
         <button

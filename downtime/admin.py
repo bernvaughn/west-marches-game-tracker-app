@@ -34,7 +34,7 @@ class DowntimePointEntryAdmin(ReadOnlyAdmin):
 
 @admin.register(DowntimeAction)
 class DowntimeActionAdmin(admin.ModelAdmin):
-    list_display = ["name", "club", "cost", "start_date", "end_date"]
+    list_display = ["name", "club", "cost", "max_uses", "cooldown_days", "start_date", "end_date"]
     list_filter = ["club"]
     search_fields = ["name"]
     date_hierarchy = "start_date"

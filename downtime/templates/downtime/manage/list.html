@@ -5,12 +5,13 @@
 {% include "components/page_header.html" with title="Downtime actions" action_url=new_url action_label="New action" action_icon="plus-lg" %}
 {% if rows %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-  <thead><tr><th>Name</th><th class="num">Cost</th><th class="wm-date">Start</th><th class="wm-date">End</th><th>Status</th><th class="num">Entries</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+  <thead><tr><th>Name</th><th class="num">Cost</th><th class="num">Rules</th><th class="wm-date">Start</th><th class="wm-date">End</th><th>Status</th><th class="num">Entries</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr></thead>
   <tbody>
   {% for row in rows %}
     <tr>
       <td>{{ row.action.name }}</td>
       <td class="num">{{ row.action.cost }}</td>
+      <td class="num">{{ row.action.rules_summary|join:", " }}</td>
       <td class="wm-date">{{ row.action.start_date|date|default:"-" }}</td>
       <td class="wm-date">{{ row.action.end_date|date|default:"-" }}</td>
       <td>{{ row.status }}</td>

@@ -38,10 +38,22 @@ class PointsForm(forms.Form):
 class DowntimeActionForm(forms.ModelForm):
     class Meta:
         model = DowntimeAction
-        fields = ["name", "description", "cost", "start_date", "end_date"]
+        fields = [
+            "name",
+            "description",
+            "cost",
+            "max_uses",
+            "period_days",
+            "cooldown_days",
+            "start_date",
+            "end_date",
+        ]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "max_uses": forms.NumberInput(attrs={"min": "1"}),
+            "period_days": forms.NumberInput(attrs={"min": "1"}),
+            "cooldown_days": forms.NumberInput(attrs={"min": "1"}),
         }
 
     def __init__(self, *args, club, **kwargs):
@@ -53,6 +65,8 @@ class DowntimeActionForm(forms.ModelForm):
         start, end = cleaned.get("start_date"), cleaned.get("end_date")
         if start and end and start > end:
             self.add_error("end_date", "The end date must not be before the start date.")
+        if cleaned.get("period_days") is not None and cleaned.get("max_uses") is None:
+            self.add_error("period_days", "Period days requires a max uses value.")
         return cleaned
 
     def save(self, commit=True):

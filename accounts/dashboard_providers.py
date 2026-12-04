@@ -158,6 +158,10 @@ class DowntimeDashboardProvider(BaseDashboardProvider):
             reason = ""
             if downtime_balance < action.cost:
                 reason = "Not enough downtime points."
+            else:
+                rule_reason = downtime_services.rule_block_reason(character, action, today)
+                if rule_reason:
+                    reason = rule_reason
             spend_url = reverse("accounts:dashboard_downtime_spend", args=[club.slug, action.pk])
             actions.append(
                 {
