@@ -326,13 +326,22 @@ def validate_slots(club, is_container, slots, container_pk=None):
             )
 
         chance_pct = slot.get("chance_pct", 100)
-        if not isinstance(chance_pct, int) or not (1 <= chance_pct <= 100):
+        if (
+            isinstance(chance_pct, bool)
+            or not isinstance(chance_pct, int)
+            or not (1 <= chance_pct <= 100)
+        ):
             raise ChangeInvalid(
                 f"Slot {slot_num}: chance_pct must be an integer from 1 to 100.",
                 errors={"slots": f"Slot {slot_num}: chance_pct must be an integer from 1 to 100."},
             )
 
-        unknown = bool(slot.get("unknown", False))
+        unknown = slot.get("unknown", False)
+        if not isinstance(unknown, bool):
+            raise ChangeInvalid(
+                f"Slot {slot_num}: unknown must be a boolean.",
+                errors={"slots": f"Slot {slot_num}: unknown must be a boolean."},
+            )
 
         options = slot.get("options", [])
         if not isinstance(options, list):
@@ -411,6 +420,12 @@ def validate_slots(club, is_container, slots, container_pk=None):
                 )
 
             qty_min = opt.get("qty_min", 1)
+            if isinstance(qty_min, bool) or not isinstance(qty_min, int):
+                msg = f"Slot {slot_num}, option {opt_num}: qty_min must be an integer of 1 or more."
+                raise ChangeInvalid(
+                    msg,
+                    errors={"slots": msg},
+                )
             try:
                 qty_min = int(qty_min)
             except (TypeError, ValueError) as err:
@@ -435,6 +450,13 @@ def validate_slots(club, is_container, slots, container_pk=None):
                 )
 
             qty_max = opt.get("qty_max", qty_min)
+            if isinstance(qty_max, bool) or not isinstance(qty_max, int):
+                raise ChangeInvalid(
+                    f"Slot {slot_num}, option {opt_num}: qty_max must be an integer.",
+                    errors={
+                        "slots": f"Slot {slot_num}, option {opt_num}: qty_max must be an integer."
+                    },
+                )
             try:
                 qty_max = int(qty_max)
             except (TypeError, ValueError) as err:
@@ -459,6 +481,12 @@ def validate_slots(club, is_container, slots, container_pk=None):
                 )
 
             weight = opt.get("weight", 1)
+            if isinstance(weight, bool) or not isinstance(weight, int):
+                msg = f"Slot {slot_num}, option {opt_num}: weight must be an integer of 1 or more."
+                raise ChangeInvalid(
+                    msg,
+                    errors={"slots": msg},
+                )
             try:
                 weight = int(weight)
             except (TypeError, ValueError) as err:

@@ -3,7 +3,6 @@
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
-    find_item,
     validate_name,
 )
 
@@ -26,11 +25,14 @@ def validate(club, raw: dict) -> dict:
 
     name = validate_name(raw.get("name"))
 
-    item = find_item(club, name)
+    # Retire identifies active items only
+    from items.models import Item
+
+    item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
     if item is None:
         raise ChangeInvalid(
-            f"No catalogue item with name {name!r} in this club.",
-            errors={"name": f"No catalogue item with name {name!r} in this club."},
+            f"No active catalogue item with name {name!r} in this club.",
+            errors={"name": f"No active catalogue item with name {name!r} in this club."},
         )
 
     return {"name": name}
@@ -38,7 +40,9 @@ def validate(club, raw: dict) -> dict:
 
 def snapshot(club, cleaned: dict) -> dict:
     """Snapshot of the item's current retired status."""
-    item = find_item(club, cleaned["name"])
+    from items.models import Item
+
+    item = Item.objects.for_club(club).filter(retired=False, name__iexact=cleaned["name"]).first()
     return {"retired": item.retired} if item else {}
 
 
@@ -51,9 +55,9 @@ def apply(change, actor):
     from items.models import Item
 
     name = change.payload["name"]
-    item = Item.objects.for_club(change.club).filter(name__iexact=name).first()
+    item = Item.objects.for_club(change.club).filter(retired=False, name__iexact=name).first()
     if item is None:
-        raise ChangeInvalid(f"No catalogue item with name {name!r} in this club.")
+        raise ChangeInvalid(f"No active catalogue item with name {name!r} in this club.")
 
     # Stale check: current retired must match the snapshot taken at proposal.
     if item.retired != change.before.get("retired", False):

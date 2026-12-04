@@ -5,7 +5,6 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     ITEM_FIELDS,
     active_name_clash,
-    find_item,
     format_slots_text,
     format_weight,
     item_fields,
@@ -77,11 +76,14 @@ def validate(club, raw: dict) -> dict:
 
     name = validate_name(raw.get("name"))
 
-    item = find_item(club, name)
+    # Update and retire identify active items only
+    from items.models import Item
+
+    item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
     if item is None:
         raise ChangeInvalid(
-            f"No catalogue item with name {name!r} in this club.",
-            errors={"name": f"No catalogue item with name {name!r} in this club."},
+            f"No active catalogue item with name {name!r} in this club.",
+            errors={"name": f"No active catalogue item with name {name!r} in this club."},
         )
 
     provided = [field for field in EDITABLE_FIELDS if field in raw]
@@ -168,7 +170,9 @@ def validate(club, raw: dict) -> dict:
 
 def snapshot(club, cleaned: dict) -> dict:
     """Current field values of the item plus slots and item id."""
-    item = find_item(club, cleaned["name"])
+    from items.models import Item
+
+    item = Item.objects.for_club(club).filter(retired=False, name__iexact=cleaned["name"]).first()
     if item is None:
         return {}
     return {
@@ -248,7 +252,9 @@ def apply(change, actor):
 
     # If becoming non-container, slots become inert (leave them, don't delete)
     # If becoming container, need slots
-    if payload.get("is_container") is True and not item.is_container:
+    # Check original is_container value from snapshot
+    was_container = change.before.get("fields", {}).get("is_container", False)
+    if payload.get("is_container") is True and not was_container:
         # Was not a container, now is - need slots
         if not payload.get("slots"):
             raise ChangeInvalid(
@@ -285,8 +291,11 @@ def undo(change, actor) -> None:
     if change.status != ProposedChange.Status.APPROVED:
         raise ChangeNotUndoable("Only approved changes can be undone")
 
-    name = change.payload["name"]
-    item = Item.objects.for_club(change.club).filter(name__iexact=name).first()
+    # Use change.target or applied item_id to find the exact item (handles rename)
+    target_id = change.target_id or change.applied.get("item_id")
+    if target_id is None:
+        raise ChangeNotUndoable("The item no longer exists")
+    item = Item.objects.for_club(change.club).filter(pk=target_id).first()
     if item is None:
         raise ChangeNotUndoable("The item no longer exists")
 
@@ -315,7 +324,12 @@ def undo(change, actor) -> None:
     item.rarity = before_fields.get("rarity", "")
     item.magic_type = before_fields.get("magic_type", "")
     item.value_cp = before_fields.get("value_cp", 0)
-    item.weight_hundredth_lb = before_fields.get("weight_hundredth_lb")
+    # Convert weight_lb string back to hundredths
+    weight_lb_str = before_fields.get("weight_lb")
+    if weight_lb_str is not None:
+        item.weight_hundredth_lb = validate_weight_lb(weight_lb_str)
+    else:
+        item.weight_hundredth_lb = None
     item.is_container = before_fields.get("is_container", False)
     item.is_stacked = before_fields.get("is_stacked", False)
     item.unit_name = before_fields.get("unit_name", "")
@@ -349,8 +363,14 @@ def diff(change) -> list[DiffRow]:
             before_str = format_coins(before_val) if before_val else "—"
             after_str = format_coins(after_val) if after_val else "—"
         elif field == "weight_lb":
-            before_str = format_weight(before_val) if before_val is not None else "not listed"
-            after_str = format_weight(after_val) if after_val is not None else "not listed"
+            before_hundredths = before_fields.get("weight_hundredth_lb")
+            after_hundredths = payload.get("weight_hundredth_lb")
+            before_str = (
+                format_weight(before_hundredths) if before_hundredths is not None else "not listed"
+            )
+            after_str = (
+                format_weight(after_hundredths) if after_hundredths is not None else "not listed"
+            )
         elif field in ("is_container", "is_stacked"):
             before_str = "Yes" if before_val else "No"
             after_str = "Yes" if after_val else "No"
@@ -358,6 +378,16 @@ def diff(change) -> list[DiffRow]:
             before_str = str(before_val) if before_val not in (None, "") else "—"
             after_str = str(after_val) if after_val not in (None, "") else "—"
         rows.append(DiffRow(label=FIELD_LABELS[field], before=before_str, after=after_str))
+
+    # new_name row if present
+    if "new_name" in payload:
+        rows.append(
+            DiffRow(
+                label=FIELD_LABELS["new_name"],
+                before="—",
+                after=payload["new_name"],
+            )
+        )
 
     # Slots
     before_slots = before.get("slots", [])
