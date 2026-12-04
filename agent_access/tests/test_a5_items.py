@@ -1,6 +1,6 @@
 import pytest
 
-from agent_access.models import ProposedItem
+from agent_access.models import ProposedChange, ProposedItem
 from items.models import Item
 from tests.html_utils import visible_text
 
@@ -44,19 +44,20 @@ def test_propose_creates_pending(call, gm_connection, club):
     err, res = call(secret, "propose_item", name=" Moon Gem ", value_cp=50)
     assert not err
     data = res["structuredContent"]
-    p = ProposedItem.objects.get()
+    p = ProposedChange.objects.get()
     assert data["created"] is True and data["status"] == "pending"
-    assert data["proposed_item_id"] == p.pk
-    assert p.connection == conn and p.name == "Moon Gem" and p.value_cp == 50
+    assert data["proposed_change_id"] == p.pk
+    assert p.connection == conn and p.kind == "item_create"
+    assert p.payload["name"] == "Moon Gem" and p.payload["value_cp"] == 50
     assert Item.objects.count() == before
-    assert data["review_url"] == f"http://testserver/c/{club.slug}/agent/proposed-items/{p.pk}/"
+    assert data["review_url"] == f"http://testserver/c/{club.slug}/agent/proposed-changes/{p.pk}/"
 
 
 def test_duplicate_active_item_refused(call, gm_connection, item):
     _, secret = gm_connection
     err, res = call(secret, "propose_item", name="rope")
-    assert err and f"item_id {item.pk}" in res["content"][0]["text"]
-    assert not ProposedItem.objects.exists()
+    assert err and f"item_id={item.pk}" in res["content"][0]["text"]
+    assert not ProposedChange.objects.exists()
     item.retired = True
     item.save()
     err, _ = call(secret, "propose_item", name="rope")
@@ -68,8 +69,10 @@ def test_duplicate_pending_returned(call, gm_connection):
     _, a = call(secret, "propose_item", name="Gem")
     _, b = call(secret, "propose_item", name="GEM", description="x")
     assert b["structuredContent"]["created"] is False
-    assert b["structuredContent"]["proposed_item_id"] == a["structuredContent"]["proposed_item_id"]
-    assert ProposedItem.objects.count() == 1
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
+    assert ProposedChange.objects.count() == 1
 
 
 @pytest.mark.parametrize(
@@ -78,7 +81,7 @@ def test_duplicate_pending_returned(call, gm_connection):
 def test_validation(call, gm_connection, args):
     err, _ = call(gm_connection[1], "propose_item", **args)
     assert err
-    assert not ProposedItem.objects.exists()
+    assert not ProposedChange.objects.exists()
 
 
 def test_list_scoped_and_filtered(call, gm_connection, other_club_gm_connection, club, other_club):
