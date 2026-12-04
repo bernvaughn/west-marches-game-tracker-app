@@ -205,7 +205,8 @@ def apply(change, actor):
     target_id = change.before.get("item_id")
     if target_id is None:
         # Fallback for old proposals without item_id
-        name = change.payload["name"]
+        payload = change.effective_payload
+        name = payload["name"]
         item = Item.objects.for_club(change.club).filter(retired=False, name__iexact=name).first()
     else:
         item = Item.objects.for_club(change.club).filter(pk=target_id).first()
@@ -213,11 +214,7 @@ def apply(change, actor):
         raise ChangeInvalid(f"No active catalogue item with name {name!r} in this club.")
 
     # Stale check: current fields and slots must match the snapshot taken at proposal.
-    payload = (
-        change.effective_payload
-        if hasattr(change, "effective_payload")
-        else (change.edited_payload if change.edited_payload is not None else change.payload)
-    )
+    payload = change.effective_payload
 
     # Stale check: compare only the fields that are in ITEM_FIELDS
     before_fields = change.before.get("fields", {})
@@ -367,11 +364,7 @@ def diff(change) -> list[DiffRow]:
     """Return one DiffRow per field: before = snapshot, after = payload."""
     from ledger.coins import format_coins
 
-    payload = (
-        change.effective_payload
-        if hasattr(change, "effective_payload")
-        else (change.edited_payload if change.edited_payload is not None else change.payload)
-    )
+    payload = change.effective_payload
     before = change.before or {}
     before_fields = before.get("fields", {})
     rows = []

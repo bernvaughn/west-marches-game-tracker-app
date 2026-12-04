@@ -281,3 +281,10 @@ class ProposedChange(models.Model):
 
     def __str__(self):
         return f"Change {self.pk} ({self.kind}, {self.status})"
+
+    @property
+    def effective_payload(self):
+        """Return edited_payload if set, else payload."""
+        if self.edited_payload is not None:
+            return self.edited_payload
+        return self.payload
