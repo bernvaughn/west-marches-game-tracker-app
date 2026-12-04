@@ -6,6 +6,7 @@ from asgiref.sync import async_to_sync
 from agent_access.mcp.server import server
 from agent_access.mcp.tools_describe import describe_mcp
 from agent_access.models import ProposedChange
+from agent_access.tests.test_mcp_endpoint import rpc
 
 pytestmark = [pytest.mark.django_db]
 
@@ -30,10 +31,6 @@ def test_every_tool_has_annotations(gm_connection):
     for tool in tools:
         annotations = getattr(tool, "annotations", None)
         assert annotations is not None, f"Tool {tool.name} has no annotations"
-        # Check all three hint fields are present (not None)
-        assert hasattr(annotations, "read_only_hint")
-        assert hasattr(annotations, "destructive_hint")
-        assert hasattr(annotations, "open_world_hint")
         # Values should be bools, not None
         assert annotations.read_only_hint is not None, f"Tool {tool.name} has None read_only_hint"
         assert annotations.destructive_hint is not None, (
@@ -42,17 +39,15 @@ def test_every_tool_has_annotations(gm_connection):
         assert annotations.open_world_hint is not None, f"Tool {tool.name} has None open_world_hint"
 
 
-def test_tools_list_returns_readonly_hint_over_http(mcp, gm_connection):
+def test_tools_list_returns_readonly_hint_over_http(mcp_raw, gm_connection):
     """tools/list over HTTP returns readOnlyHint for list_shops (true) and propose_shop (false)."""
     _, secret = gm_connection
 
-    # Get tools list via the MCP endpoint
-    result = mcp(secret, "describe_mcp")
-    assert result[0] == 200
-    structured = result[1].get("structuredContent", result[1])
-    tools = structured["tools"]
+    response = mcp_raw(secret, rpc("tools/list"))
+    assert response.status_code == 200
+    tools = response.json()["result"]["tools"]
 
-    # Find list_shops and propose_shop
+    # Find list_shops, propose_shop, and update_pending_proposal
     list_shops = next((t for t in tools if t["name"] == "list_shops"), None)
     propose_shop = next((t for t in tools if t["name"] == "propose_shop"), None)
     update_pending = next((t for t in tools if t["name"] == "update_pending_proposal"), None)
@@ -61,9 +56,35 @@ def test_tools_list_returns_readonly_hint_over_http(mcp, gm_connection):
     assert propose_shop is not None, "propose_shop tool not found"
     assert update_pending is not None, "update_pending_proposal tool not found"
 
-    assert list_shops["read_only"] is True, "list_shops should be read_only"
-    assert propose_shop["read_only"] is False, "propose_shop should not be read_only"
-    assert update_pending["read_only"] is False, "update_pending_proposal should not be read_only"
+    # Check wire annotations (camelCase as sent over HTTP)
+    for tool in (list_shops, propose_shop, update_pending):
+        assert "annotations" in tool, f"{tool['name']} missing annotations in wire response"
+        ann = tool["annotations"]
+        assert "readOnlyHint" in ann, f"{tool['name']} missing readOnlyHint"
+        assert "destructiveHint" in ann, f"{tool['name']} missing destructiveHint"
+        assert "openWorldHint" in ann, f"{tool['name']} missing openWorldHint"
+
+    assert list_shops["annotations"]["readOnlyHint"] is True, (
+        "list_shops should have readOnlyHint true"
+    )
+    assert propose_shop["annotations"]["readOnlyHint"] is False, (
+        "propose_shop should have readOnlyHint false"
+    )
+    assert update_pending["annotations"]["readOnlyHint"] is False, (
+        "update_pending_proposal should have readOnlyHint false"
+    )
+    # destructiveHint and openWorldHint should be false for all tools
+    for tool in (list_shops, propose_shop, update_pending):
+        assert tool["annotations"]["destructiveHint"] is False
+        assert tool["annotations"]["openWorldHint"] is False
+
+    # Optional: assert every listed tool has the three hints
+    for tool in tools:
+        assert "annotations" in tool, f"{tool['name']} missing annotations"
+        ann = tool["annotations"]
+        assert "readOnlyHint" in ann, f"{tool['name']} missing readOnlyHint"
+        assert "destructiveHint" in ann, f"{tool['name']} missing destructiveHint"
+        assert "openWorldHint" in ann, f"{tool['name']} missing openWorldHint"
 
 
 def test_propose_and_update_tools_never_read_only(gm_connection):
