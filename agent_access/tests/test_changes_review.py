@@ -1,11 +1,10 @@
 """Tests for the change review page: edits, reject reason, original/edits/approved, preview."""
 
 import pytest
-from django.test import Client
 from django.urls import reverse
 
 from agent_access.change_kinds import _KINDS
-from agent_access.change_kinds.base import ChangeInvalid, ChangeKind, ChangeNotApplicable, DiffRow
+from agent_access.change_kinds.base import ChangeInvalid, ChangeNotApplicable, DiffRow
 from agent_access.models import ProposedChange, TokenAuditLog
 from agent_access.services.changes import approve, edit, propose, reject
 from downtime.models import DowntimeAction
@@ -39,7 +38,11 @@ class FakeKind:
     def diff(change):
         return [
             DiffRow(label="Name", before="", after=change.effective_payload.get("name", "")),
-            DiffRow(label="Description", before="", after=change.effective_payload.get("description", "")),
+            DiffRow(
+                label="Description",
+                before="",
+                after=change.effective_payload.get("description", ""),
+            ),
         ]
 
 
@@ -215,8 +218,13 @@ def test_approve_with_invalid_edit_stays_pending(club_admin, club, gm_connection
     )
 
     from agent_access.change_kinds.base import ChangeInvalid as CI
+
     with pytest.raises(CI):
-        approve(change, club_admin, edited_raw={"name": "Taken action", "description": "x", "cost": 1})
+        approve(
+            change,
+            club_admin,
+            edited_raw={"name": "Taken action", "description": "x", "cost": 1},
+        )
 
     change.refresh_from_db()
     assert change.status == ProposedChange.Status.PENDING
@@ -242,7 +250,8 @@ def test_reject_saves_reason(club_admin, club, gm_connection, fake_kind):
     assert (
         TokenAuditLog.objects.filter(
             connection=change.connection, action=TokenAuditLog.Action.REJECT
-        ).latest("timestamp")
+        )
+        .latest("timestamp")
         .metadata.get("reason")
         == "Not now"
     )
@@ -400,9 +409,7 @@ def test_edit_bundle_parent_not_editable(club_admin, club, login, gm_connection,
 
 def test_approve_view_with_edits(club_admin, club, login, make_fake_change):
     """Approve button submits the form edits (approve-with-edits)."""
-    change = make_fake_change(
-        payload={"name": "Original", "description": "o"}
-    )
+    change = make_fake_change(payload={"name": "Original", "description": "o"})
     client = login(club_admin)
     url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
     response = client.post(url, {"field_name": "Edited", "field_description": "n"}, follow=True)
@@ -448,7 +455,12 @@ def test_list_hides_children(club_admin, club, login, gm_connection):
         club=club, connection=conn, kind="fake", payload={"name": "Parent"}, status="pending"
     )
     ProposedChange.objects.create(
-        club=club, connection=conn, kind="fake", payload={"name": "Child"}, status="pending", parent=parent
+        club=club,
+        connection=conn,
+        kind="fake",
+        payload={"name": "Child"},
+        status="pending",
+        parent=parent,
     )
     client = login(club_admin)
     url = reverse("agent_access:changes", args=[club.slug])
@@ -474,8 +486,9 @@ def test_list_kind_filter(club_admin, club, login, gm_connection, make_fake_chan
 
 def test_list_counts_exclude_children(club_admin, club, gm_connection):
     """pending_changes provider counts top-level only."""
-    from agent_access.approvals import pending_changes
     from django.test import RequestFactory
+
+    from agent_access.approvals import pending_changes
 
     conn, _ = gm_connection
     ProposedChange.objects.create(
@@ -485,7 +498,12 @@ def test_list_counts_exclude_children(club_admin, club, gm_connection):
         club=club, connection=conn, kind="fake", payload={"name": "Parent"}, status="pending"
     )
     ProposedChange.objects.create(
-        club=club, connection=conn, kind="fake", payload={"name": "Child"}, status="pending", parent=parent
+        club=club,
+        connection=conn,
+        kind="fake",
+        payload={"name": "Child"},
+        status="pending",
+        parent=parent,
     )
     request = RequestFactory().get("/")
     request.user = club_admin
@@ -572,11 +590,27 @@ def test_detail_preview_no_rewards_warning(club_admin, club, login, gm_connectio
     assert "No rewards yet" in content
 
 
+def test_no_change_payload_in_change_kinds():
+    """Guard: no change kind reads change.payload directly (all use effective_payload)."""
+    from pathlib import Path
+
+    kind_dir = Path(__file__).resolve().parent.parent / "change_kinds"
+    for py in kind_dir.glob("*.py"):
+        text = py.read_text()
+        assert "change.payload" not in text, (
+            f"{py.name} reads change.payload; use effective_payload"
+        )
+
+
 def test_detail_unknown_kind_read_only(club_admin, club, login, gm_connection):
     """Unknown kind stays read-only JSON; no edit form."""
     conn, _ = gm_connection
     change = ProposedChange.objects.create(
-        club=club, connection=conn, kind="unknown_kind", payload={"name": "Hidden Shop"}, status="pending"
+        club=club,
+        connection=conn,
+        kind="unknown_kind",
+        payload={"name": "Hidden Shop"},
+        status="pending",
     )
     client = login(club_admin)
     response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))

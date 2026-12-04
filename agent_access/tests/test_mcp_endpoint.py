@@ -132,7 +132,10 @@ def test_stub_urls_reverse_and_render(login, game_master, club, gm_connection, c
     for name in ("connections", "batches"):
         assert client.get(reverse(f"agent_access:{name}", args=[club.slug])).status_code == 200
     admin_client = login(club_admin)
-    assert admin_client.get(reverse("agent_access:proposed_items", args=[club.slug])).status_code == 200
+    assert (
+        admin_client.get(reverse("agent_access:proposed_items", args=[club.slug])).status_code
+        == 200
+    )
     assert (
         client.get(reverse("agent_access:batch_detail", args=[club.slug, batch.pk])).status_code
         == 200
