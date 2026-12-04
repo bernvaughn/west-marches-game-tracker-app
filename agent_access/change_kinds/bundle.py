@@ -132,13 +132,43 @@ def _collect_refs(payload, kind):
 
 def validate(club, raw: dict) -> dict:
     """Dry-run validate a bundle. Rolls back every write. Returns the cleaned
-    bundle payload with ``item_ref`` restored at ref positions."""
-    unknown = set(raw.keys()) - {"name", "children"}
+    bundle payload with ``item_ref`` restored at ref positions.
+
+    Accepts either ``children`` (native bundle format) or ``items`` (the flat
+    format used by the ``propose_bundle`` MCP tool). ``items`` entries are
+    converted to ``children`` with ``kind: item_create``.
+    """
+    unknown = set(raw.keys()) - {"name", "children", "items", "action"}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
     name = (raw.get("name") or "").strip()
     children_raw = raw.get("children")
+
+    # Convert flat ``items`` (and optional ``action``) to ``children`` format.
+    if children_raw is None:
+        children_raw = []
+        items_raw = raw.get("items") or []
+        if not isinstance(items_raw, list):
+            raise ChangeInvalid("items must be a list of child proposals.")
+        for index, item in enumerate(items_raw):
+            where = f"items[{index}]"
+            if not isinstance(item, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(item)
+            temp_id = payload.pop("temp_id", None)
+            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                raise ChangeInvalid(f"{where}: temp_id is required (for example $rope).")
+            children_raw.append({"temp_id": temp_id, "kind": "item_create", "payload": payload})
+        action_raw = raw.get("action")
+        if action_raw is not None:
+            if not isinstance(action_raw, dict):
+                raise ChangeInvalid("action must be an object.")
+            payload = dict(action_raw)
+            temp_id = payload.pop("temp_id", "$action")
+            children_raw.append(
+                {"temp_id": temp_id, "kind": "downtime_action_create", "payload": payload}
+            )
     if not isinstance(children_raw, list):
         raise ChangeInvalid("children must be a list of child proposals.")
     if not children_raw:
@@ -368,21 +398,43 @@ def undo(change, actor):
 
 
 def diff(change) -> list[DiffRow]:
-    """One row per child: temp id, kind label and name/status."""
+    """One row per child: temp id, kind label and name/status.
+
+    Works for both saved changes (reads child rows from the database) and
+    unsaved changes (reads children from the payload, as used during validate).
+    """
     rows = []
-    for child in change.children.order_by("id"):
-        try:
-            kind_label = get_kind(child.kind).label
-        except ChangeInvalid:
-            kind_label = child.kind
-        name = (child.payload or {}).get("name", child.temp_id)
-        rows.append(
-            DiffRow(
-                label=child.temp_id,
-                before="—",
-                after=f"{kind_label}: {name} ({child.get_status_display()})",
+    db_children = change.children.all() if change.pk else []
+    if db_children:
+        children_iter = db_children.order_by("id")
+        for child in children_iter:
+            try:
+                kind_label = get_kind(child.kind).label
+            except ChangeInvalid:
+                kind_label = child.kind
+            name = (child.payload or {}).get("name", child.temp_id)
+            rows.append(
+                DiffRow(
+                    label=child.temp_id,
+                    before="—",
+                    after=f"{kind_label}: {name} ({child.get_status_display()})",
+                )
             )
-        )
+    else:
+        # Unsaved change: read children from the payload.
+        for child in (change.effective_payload or {}).get("children", []):
+            try:
+                kind_label = get_kind(child.get("kind", "")).label
+            except ChangeInvalid:
+                kind_label = child.get("kind", "?")
+            name = (child.get("payload") or {}).get("name", child.get("temp_id", "?"))
+            rows.append(
+                DiffRow(
+                    label=child.get("temp_id", "?"),
+                    before="—",
+                    after=f"{kind_label}: {name} (pending)",
+                )
+            )
     return rows
 
 
