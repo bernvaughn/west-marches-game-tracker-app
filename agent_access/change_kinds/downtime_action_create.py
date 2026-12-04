@@ -81,7 +81,7 @@ def apply(change, actor):
         )
 
     action = DowntimeAction.objects.create(club=change.club, **fields)
-    replace_entries(action, change.payload["entries"])
+    replace_entries(action, change.effective_payload["entries"])
     change.applied = action_fields(action) | {"entries": entries_snapshot(action)}
     return action
 
