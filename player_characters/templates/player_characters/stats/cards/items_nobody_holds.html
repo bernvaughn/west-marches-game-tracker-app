@@ -1,0 +1,11 @@
+{% comment %}Items nobody holds card template (U184).{% endcomment %}
+{% if data.names %}
+<p class="wm-text-muted">Total: {{ data.total }}</p>
+<ul class="wm-list">
+  {% for name in data.names %}
+  <li>{{ name }}</li>
+  {% endfor %}
+</ul>
+{% else %}
+{% include "components/empty_state.html" with text="All active items are held by someone." %}
+{% endif %}

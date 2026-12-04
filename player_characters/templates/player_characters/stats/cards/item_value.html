@@ -1,0 +1,32 @@
+{% comment %}Item value card template (U176).{% endcomment %}
+{% load coins %}
+{% if data.rows %}
+<table class="wm-table wm-table--compact">
+  <thead>
+    <tr>
+      <th scope="col">Rank</th>
+      <th scope="col">Character</th>
+      {% if viewer.sees_amounts %}<th scope="col" class="wm-text-right">Value</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in data.rows %}
+    <tr>
+      <td class="wm-text-center">{{ row.rank }}</td>
+      <td>
+        {% if row.url %}
+        <a href="{{ row.url }}">{{ row.name }}</a>
+        {% else %}
+        {{ row.name }}
+        {% endif %}
+      </td>
+      {% if viewer.sees_amounts %}
+      <td class="wm-text-right">{% include "components/coins.html" with value=row.amount %}</td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+{% include "components/empty_state.html" with text="No characters hold items." %}
+{% endif %}

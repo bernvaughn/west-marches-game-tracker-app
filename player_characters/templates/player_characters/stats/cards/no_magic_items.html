@@ -1,0 +1,27 @@
+{% comment %}No magic items card template (U185).{% endcomment %}
+{% if data.rows %}
+<table class="wm-table wm-table--compact">
+  <thead>
+    <tr>
+      <th scope="col">Character</th>
+      <th scope="col" class="wm-text-center">Level</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in data.rows %}
+    <tr>
+      <td>
+        {% if row.url %}
+        <a href="{{ row.url }}">{{ row.name }}</a>
+        {% else %}
+        {{ row.name }}
+        {% endif %}
+      </td>
+      <td class="wm-text-center">{{ row.level }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+{% include "components/empty_state.html" with text="All characters hold at least one magic item." %}
+{% endif %}
