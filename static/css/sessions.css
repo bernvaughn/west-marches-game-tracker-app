@@ -55,6 +55,123 @@
 
 @media print { .coming-up { display: none !important; } }
 
+/* ============================================================================
+   Ready card (U173): progress meter and celebration. Colours from tokens only.
+   ============================================================================ */
+
+/* The ready card is the first card in the grid; give it the full grid width. */
+.wm-ready {
+  grid-column: 1 / -1;
+}
+
+.wm-ready-meter {
+  width: 100%;
+  height: var(--wm-space-3);
+  accent-color: var(--wm-accent);
+  vertical-align: middle;
+}
+
+.wm-ready-meter-row {
+  gap: var(--wm-space-2);
+}
+
+.wm-ready-meter-text {
+  font-size: var(--wm-text-sm);
+  font-weight: 600;
+  color: var(--wm-text);
+  white-space: nowrap;
+}
+
+.wm-ready-count {
+  font-size: var(--wm-text-sm);
+  font-weight: 600;
+}
+
+.wm-ready-row {
+  min-height: var(--wm-size-touch);
+  padding-top: var(--wm-space-2);
+  padding-bottom: var(--wm-space-2);
+}
+
+.wm-ready-done {
+  color: var(--wm-text-muted);
+}
+
+.wm-ready-state {
+  font-size: var(--wm-text-xs);
+  font-weight: 600;
+}
+
+/* Celebration banner shown when every row is done (or nothing is due). */
+.wm-ready-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-2);
+  padding: var(--wm-space-3) var(--wm-space-4);
+  margin: var(--wm-space-3);
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-success-bg);
+  color: var(--wm-success);
+  font-weight: 600;
+  font-size: var(--wm-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.wm-ready-spark {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--wm-success);
+  border-radius: 50%;
+  animation: wm-ready-pop 600ms ease-out both;
+}
+
+.wm-ready-spark:nth-child(2) {
+  animation-delay: 100ms;
+}
+.wm-ready-spark:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+@keyframes wm-ready-pop {
+  0% {
+    transform: scale(0.6) translateY(0.25rem);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.1) translateY(-0.125rem);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-ready-banner,
+  .wm-ready-spark {
+    animation: none;
+  }
+  .wm-ready-spark {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .wm-ready {
+    grid-column: 1 / -1;
+  }
+  .wm-ready-meter {
+    height: var(--wm-space-2);
+  }
+  .wm-ready-banner {
+    font-size: var(--wm-text-xs);
+    padding: var(--wm-space-2) var(--wm-space-3);
+    margin: var(--wm-space-2);
+  }
+}
+
 /* Show that month link below the coming-up list */
 .coming-up-show-month { margin: var(--wm-space-3) 0; }
 .coming-up-show-month-link { font-size: var(--wm-text-sm); color: var(--wm-accent); text-decoration: none; display: inline-flex; align-items: center; }
