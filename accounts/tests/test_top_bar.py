@@ -19,6 +19,7 @@ SHORTCUTS = {
     "Shops": ("shops:index", "items"),
     "Downtime": ("downtime:play", "downtime"),
     "The Fallen": ("characters:fallen", "character"),
+    "Stats": ("characters:stats", "character"),
 }
 
 

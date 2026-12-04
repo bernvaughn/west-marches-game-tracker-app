@@ -257,6 +257,10 @@ All three models are club-scoped via `club_path` and `ClubScopedManager` (or `Ap
 
 Nothing right now.
 
+## Character stats (U174-U185)
+
+Character stats (U174-U185) read existing data; no new models or stored statistics.
+
 ## Decisions: containers
 
 1. Any item can become a container via `is_container`; no separate type.

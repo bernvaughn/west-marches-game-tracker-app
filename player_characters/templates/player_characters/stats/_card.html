@@ -1,0 +1,8 @@
+{% comment %}Wrapper for a stats card. Includes the card's own template.{% endcomment %}
+{% include "components/card_open.html" with title=card.title subtitle=card.blurb %}
+{% if data %}
+  {% include card.template with data=data viewer=viewer %}
+{% else %}
+  {% include "components/empty_state.html" with text="No data." %}
+{% endif %}
+{% include "components/card_close.html" %}
