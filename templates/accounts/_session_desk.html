@@ -1,6 +1,7 @@
 {% comment %}Session desk: GM/admin action center on club home.
-   Context: session_desk (dict with keys: waiting, after, dashboard_url,
-   coming_up, club, membership, can_manage_sessions)
+   Context: session_desk (dict with keys: waiting, after, after_tools, wrapup,
+   wrapup_title, before, dashboard_url, coming_up, club, membership,
+   can_manage_sessions)
    Pair with: accounts/session_desk.py::build_session_desk
 {% endcomment %}
 {% load play_sessions_tags %}
@@ -31,6 +32,43 @@
 
   <section class="wm-session-desk__after">
     <h3>After the session</h3>
+    {% if session_desk.wrapup %}
+    <p class="wm-session-desk__wrapup-title">{{ session_desk.wrapup_title }}</p>
+    <div class="wm-session-desk__meter">
+      <span class="wm-session-desk__meter-text">{{ session_desk.wrapup.done_count }} of {{ session_desk.wrapup.total }} done</span>
+      <progress class="wm-desk-meter" role="progressbar" aria-label="{{ session_desk.wrapup.done_count }} of {{ session_desk.wrapup.total }} done" aria-valuenow="{{ session_desk.wrapup.done_count }}" aria-valuemax="{{ session_desk.wrapup.total }}" value="{{ session_desk.wrapup.done_count }}" max="{{ session_desk.wrapup.total }}"></progress>
+    </div>
+    {% if session_desk.wrapup.all_done %}
+      {% include "components/badge.html" with status="success" text="Session wrapped up" %}
+    {% endif %}
+    <ul class="wm-session-desk__list wm-session-desk__wrapup-list">
+      {% for row in session_desk.wrapup.rows %}
+      <li class="wm-session-desk__item wm-session-desk__wrapup-row">
+        <div class="wm-wrapup__label">{{ row.label }}</div>
+        <div class="wm-wrapup__status">
+          {% if row.key == "points" %}
+            <a href="{{ row.url }}" class="wm-wrapup__link">{{ row.link_todo }}</a>
+          {% elif row.done %}
+            {% include "components/badge.html" with status="success" text="Done" %}
+            <a href="{{ row.url }}" class="wm-wrapup__link ms-2">{{ row.link_done }}</a>
+          {% elif row.key == "loot" %}
+            <a href="{{ row.url }}" class="wm-wrapup__link">{{ row.link_todo }}</a>
+          {% else %}
+            {% include "components/badge.html" with status="neutral" text="Not done" %}
+            <a href="{{ row.url }}" class="wm-wrapup__link ms-2">{{ row.link_todo }}</a>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <ul class="wm-session-desk__list">
+      {% for label, url in session_desk.after_tools %}
+      <li class="wm-session-desk__item">
+        <a href="{{ url }}" class="wm-session-desk__link">{{ label }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
     <ul class="wm-session-desk__list">
       {% for label, url in session_desk.after %}
       <li class="wm-session-desk__item">
@@ -38,7 +76,32 @@
       </li>
       {% endfor %}
     </ul>
+    {% endif %}
   </section>
+
+  {% if session_desk.before %}
+  <section class="wm-session-desk__before">
+    <h3>Before the next session</h3>
+    <p class="wm-session-desk__before-yes">{{ session_desk.before.yes_count }} yes</p>
+    {% if session_desk.before.not_answered_count > 0 %}
+    <p>
+      <a href="{{ session_desk.before.detail_url }}" class="wm-session-desk__link">{{ session_desk.before.not_answered_count }} not answered</a>
+    </p>
+    {% else %}
+    <p class="wm-session-desk__before-not-answered">0 not answered</p>
+    {% endif %}
+    {% if session_desk.before.leaving_shops %}
+    <p class="wm-session-desk__before-leaving-label">Leaving first:</p>
+    <ul class="wm-session-desk__list wm-session-desk__before-list">
+      {% for shop in session_desk.before.leaving_shops %}
+      <li class="wm-session-desk__item">
+        <a href="{{ shop.url }}" class="wm-session-desk__link">{{ shop.name }} (leaves {{ shop.leave_date|date:"j M Y" }})</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
 
   {% if session_desk.dashboard_url %}
   <section class="wm-session-desk__dashboard">

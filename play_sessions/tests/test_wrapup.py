@@ -1,6 +1,6 @@
 """Tests for wrap-up feature (P21)."""
 
-from datetime import UTC
+from datetime import UTC, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -8,7 +8,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
-from play_sessions.hooks_wrapup import wrapup_session
+from ledger.models import LedgerEntry
+from play_sessions import core
+from play_sessions.hooks_wrapup import wrapup_session, wrapup_status
 from play_sessions.models import PlaySession, SessionAttendance
 from player_characters.models import Character
 
@@ -364,3 +366,126 @@ def test_session_desk_award_loot_plain_when_session_over_14_days(client):
     content = response.content.decode()
     # Should not have session param
     assert "?session=" not in content
+
+
+# wrapup_status unit tests (P26)
+
+
+@pytest.mark.story("P26")
+def test_wrapup_status_returns_rows_with_links(wrapup_club_and_session):
+    club, gm, admin, player, other, session = wrapup_club_and_session
+    status = wrapup_status(club, session)
+    assert status["done_count"] == 0
+    assert status["total"] == 3
+    assert status["all_done"] is False
+    rows = status["rows"]
+    assert [row["key"] for row in rows] == ["attendance", "recap", "loot", "points"]
+    assert rows[0]["done"] is False
+    assert rows[0]["label"] == "Attendance confirmed"
+    assert rows[0]["link_done"] == "Review attendance"
+    assert rows[0]["link_todo"] == "Take attendance"
+    assert rows[0]["url"] == reverse(
+        "play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk}
+    )
+    assert rows[1]["done"] is False
+    assert rows[1]["label"] == "Recap written"
+    assert rows[1]["link_done"] == "Edit recap"
+    assert rows[1]["link_todo"] == "Write recap"
+    assert rows[1]["url"] == reverse(
+        "play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk}
+    )
+    assert rows[2]["done"] is False
+    assert rows[2]["label"] == "Award loot"
+    assert rows[2]["link_done"] == "Award loot"
+    assert rows[2]["link_todo"] == "Award loot"
+    assert rows[3]["done"] is None  # points never show Done
+    assert rows[3]["label"] == "Downtime points"
+    assert rows[3]["link_todo"] == "Award downtime points"
+    assert (
+        status["bulk_award_url"]
+        == reverse("characters:bulk_award", args=[club.slug]) + f"?session={session.pk}"
+    )
+    assert status["downtime_url"] == reverse("downtime:points_award", args=[club.slug])
+
+
+@pytest.mark.story("P26")
+def test_wrapup_status_done_counts(wrapup_club_and_session):
+    club, gm, admin, player, other, session = wrapup_club_and_session
+    char = Character.objects.get(name="Hero")
+    SessionAttendance.objects.create(
+        session=session, character=char, played=True, confirmed_by=gm.user
+    )
+    session.recap = "Great session!"
+    session.save()
+    session_day = core.to_club_local(club, session.starts_at).date()
+    LedgerEntry.objects.create(
+        club=club, character=char, date=session_day, kind=LedgerEntry.Kind.AWARD, created_by=gm.user
+    )
+    status = wrapup_status(club, session)
+    assert status["done_count"] == 3
+    assert status["all_done"] is True
+    assert all(row["done"] for row in status["rows"][:3])
+    assert status["rows"][3]["done"] is None
+
+
+@pytest.mark.story("P26")
+def test_wrapup_status_downtime_url_prefilled_with_played_characters(wrapup_club_and_session):
+    club, gm, admin, player, other, session = wrapup_club_and_session
+    hero = Character.objects.get(name="Hero")
+    sidekick = Character.objects.get(name="Sidekick")
+    SessionAttendance.objects.create(
+        session=session, character=hero, played=True, confirmed_by=gm.user
+    )
+    SessionAttendance.objects.create(
+        session=session, character=sidekick, played=False, confirmed_by=gm.user
+    )
+    status = wrapup_status(club, session)
+    assert f"?characters={hero.pk}" in status["downtime_url"]
+    assert f"?characters={hero.pk}" in status["rows"][3]["url"]
+    assert str(sidekick.pk) not in status["downtime_url"]
+
+
+@pytest.mark.story("P26")
+def test_wrapup_status_loot_done_needs_award_on_session_day(wrapup_club_and_session):
+    club, gm, admin, player, other, session = wrapup_club_and_session
+    char = Character.objects.get(name="Hero")
+    SessionAttendance.objects.create(
+        session=session, character=char, played=True, confirmed_by=gm.user
+    )
+    status = wrapup_status(club, session)
+    assert status["rows"][2]["done"] is False
+    # Award on a different day does not count.
+    other_day = core.to_club_local(club, session.starts_at).date() + timedelta(days=1)
+    LedgerEntry.objects.create(
+        club=club, character=char, date=other_day, kind=LedgerEntry.Kind.AWARD, created_by=gm.user
+    )
+    status = wrapup_status(club, session)
+    assert status["rows"][2]["done"] is False
+    # Award on the session day counts.
+    session_day = core.to_club_local(club, session.starts_at).date()
+    LedgerEntry.objects.create(
+        club=club, character=char, date=session_day, kind=LedgerEntry.Kind.AWARD, created_by=gm.user
+    )
+    status = wrapup_status(club, session)
+    assert status["rows"][2]["done"] is True
+
+
+@pytest.mark.story("P26")
+def test_session_page_and_desk_share_wrapup_status(client, wrapup_club_and_session):
+    """Both callers go through wrapup_status: the mock sees two calls."""
+    club, gm, admin, player, other, session = wrapup_club_and_session
+    char = Character.objects.get(name="Hero")
+    SessionAttendance.objects.create(
+        session=session, character=char, played=True, confirmed_by=gm.user
+    )
+    client.force_login(gm.user)
+    with patch("django.utils.timezone.now", return_value=FIXED_NOW):
+        with patch("play_sessions.hooks_wrapup.wrapup_status", wraps=wrapup_status) as mocked:
+            session_resp = client.get(_session_detail_url(club.slug, session.pk))
+            desk_resp = client.get(_club_home_url(club.slug))
+    assert session_resp.status_code == 200
+    assert desk_resp.status_code == 200
+    assert mocked.call_count == 2
+    # Both pages show the same done state.
+    assert b"Review attendance" in session_resp.content
+    assert b"Review attendance" in desk_resp.content

@@ -1,17 +1,19 @@
 """Hooks for wrap-up feature (P21).
 
-Provides a helper to find the latest ended session and registers the
-"Wrap up" session section for managers.
+Provides a helper to find the latest ended session, the shared wrap-up
+done-state logic, and registers the "Wrap up" session section for managers.
 """
 
+from django.db.models import Exists, OuterRef
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.models import Membership
 from ledger.models import LedgerEntry
 
 from . import core
-from .models import PlaySession
+from .models import PlayerRSVP, PlaySession
 
 
 def wrapup_session(club, now):
@@ -38,10 +40,20 @@ def wrapup_session(club, now):
     )
 
 
-def _context_fn(request, session):
-    club = request.club
-    attendance_done = session.attendance.exists()
-    recap_done = bool(session.recap.strip())
+def wrapup_status(club, session):
+    """Return the wrap-up done-state rows and links for a session.
+
+    Pure of request: takes club and session only, so the session page and
+    the club-home desk both call it and show identical done states.
+
+    Returns:
+        dict with rows (attendance, recap, loot, points), done_count, total,
+        all_done, downtime_url, bulk_award_url, attendance_url,
+        recap_edit_url. Points has done=None and never shows Done.
+    """
+    attendance_rows = list(session.attendance.values_list("character_id", "played"))
+    attendance_done = bool(attendance_rows)
+    played_pks = sorted(char_id for char_id, played in attendance_rows if played)
 
     attendance_url = reverse(
         "play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk}
@@ -50,13 +62,12 @@ def _context_fn(request, session):
         "play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk}
     )
     bulk_award_url = reverse("characters:bulk_award", args=[club.slug])
+    bulk_award_url = f"{bulk_award_url}?session={session.pk}"
     downtime_url = reverse("downtime:points_award", args=[club.slug])
-
-    played_pks = sorted(
-        session.attendance.filter(played=True).values_list("character_id", flat=True)
-    )
     if played_pks:
         downtime_url = f"{downtime_url}?characters={','.join(map(str, played_pks))}"
+
+    recap_done = bool(session.recap.strip())
 
     session_day = core.to_club_local(club, session.starts_at).date()
     loot_done = (
@@ -69,15 +80,119 @@ def _context_fn(request, session):
         ).exists()
     )
 
+    rows = [
+        {
+            "key": "attendance",
+            "label": "Attendance confirmed",
+            "done": attendance_done,
+            "url": attendance_url,
+            "link_done": "Review attendance",
+            "link_todo": "Take attendance",
+        },
+        {
+            "key": "recap",
+            "label": "Recap written",
+            "done": recap_done,
+            "url": recap_edit_url,
+            "link_done": "Edit recap",
+            "link_todo": "Write recap",
+        },
+        {
+            "key": "loot",
+            "label": "Award loot",
+            "done": loot_done,
+            "url": bulk_award_url,
+            "link_done": "Award loot",
+            "link_todo": "Award loot",
+        },
+        {
+            "key": "points",
+            "label": "Downtime points",
+            "done": None,
+            "url": downtime_url,
+            "link_done": "Award downtime points",
+            "link_todo": "Award downtime points",
+        },
+    ]
+    done_count = sum(1 for row in rows[:3] if row["done"])
+    total = 3
+    all_done = done_count == total
+
     return {
-        "attendance_done": attendance_done,
-        "recap_done": recap_done,
+        "rows": rows,
+        "done_count": done_count,
+        "total": total,
+        "all_done": all_done,
+        "downtime_url": downtime_url,
+        "bulk_award_url": bulk_award_url,
         "attendance_url": attendance_url,
         "recap_edit_url": recap_edit_url,
-        "bulk_award_url": f"{bulk_award_url}?session={session.pk}",
-        "downtime_url": downtime_url,
-        "loot_done": loot_done,
     }
+
+
+def next_session_block(club, now):
+    """Return the "before the next session" block, or None when none is upcoming.
+
+    The next session is the first non-cancelled session starting after now.
+    Not answered counts club memberships with no PlayerRSVP for that session.
+    Leaving shops are open shops whose leave date falls before the session's
+    club-local day (S13 rule).
+
+    Returns:
+        dict with session, title, detail_url, yes_count, not_answered_count,
+        leaving_shops; or None.
+    """
+    session = (
+        PlaySession.objects.for_club(club)
+        .filter(cancelled=False, starts_at__gt=now)
+        .order_by("starts_at", "id")
+        .first()
+    )
+    if session is None:
+        return None
+
+    yes_count = session.player_rsvps.filter(answer=PlayerRSVP.Answer.YES).count()
+
+    not_answered_count = (
+        Membership.objects.for_club(club)
+        .exclude(Exists(PlayerRSVP.objects.filter(session=session, member=OuterRef("pk"))))
+        .count()
+    )
+
+    # Shops services imported here to avoid import cycles.
+    from shops.services._core import leave_dates, open_shops
+
+    today = timezone.localdate()
+    open_shop_list = list(open_shops(club, today))
+    leaves = leave_dates(open_shop_list, today)
+    session_day = core.to_club_local(club, session.starts_at).date()
+    leaving_shops = []
+    for shop in open_shop_list:
+        leaves_on = leaves.get(shop.pk)
+        if leaves_on is not None and leaves_on < session_day:
+            leaving_shops.append(
+                {
+                    "name": shop.name,
+                    "leave_date": leaves_on,
+                    "url": reverse("shops:detail", args=[club.slug, shop.pk]),
+                }
+            )
+
+    detail_url = reverse(
+        "play_sessions:session_detail", kwargs={"club_slug": club.slug, "pk": session.pk}
+    )
+    return {
+        "session": session,
+        "title": session.title,
+        "detail_url": detail_url,
+        "yes_count": yes_count,
+        "not_answered_count": not_answered_count,
+        "leaving_shops": leaving_shops,
+    }
+
+
+def _context_fn(request, session):
+    return {"wrapup": wrapup_status(request.club, session)}
 
 
 def _visible_fn(request, session):
