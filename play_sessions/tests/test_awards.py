@@ -1,4 +1,4 @@
-"""Tests for session attendance awards (P9)."""
+"""Tests for session attendance awards (P9) and award notes (P27)."""
 
 from datetime import datetime
 
@@ -18,8 +18,9 @@ from play_sessions.models import (
     SessionSettings,
 )
 from player_characters.models import Character
+from player_items.models import PlayerNotice
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("P9")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("P9"), pytest.mark.story("P27")]
 
 
 def _make_club_and_users():
@@ -522,3 +523,66 @@ class TestDispatchUID:
         # Send again - should not award again (second confirmation)
         _send_attendance_saved(session, [char1], gm_user)
         assert DowntimePointEntry.objects.filter(character=char1).count() == 1
+
+
+class TestAttendanceAwardNoteFormat:
+    """Attendance award notes use the house date format (P27)."""
+
+    def test_attendance_award_note_uses_house_date_format(self):
+        club, admin_user, gm_user, player_user, other_admin, superuser = _make_club_and_users()
+        SessionSettings.objects.create(club=club, award_points=3)
+        # Session on 15 Jun 2024
+        session = PlaySession.objects.create(
+            club=club,
+            title="Test Session",
+            starts_at=timezone.make_aware(datetime(2024, 6, 15, 18, 0)),
+        )
+        char1, _ = _make_characters(club, gm_user)
+
+        SessionAttendance.objects.create(
+            session=session, character=char1, played=True, confirmed_by=gm_user
+        )
+        _send_attendance_saved(session, [char1], gm_user)
+
+        # Check note uses house date format "15 Jun 2024"
+        entry = DowntimePointEntry.objects.get(character=char1)
+        assert entry.note == "Attended Test Session on 15 Jun 2024"
+
+    def test_attendance_award_removal_note_uses_house_date_format(self):
+        club, admin_user, gm_user, player_user, other_admin, superuser = _make_club_and_users()
+        SessionSettings.objects.create(club=club, award_points=3)
+        session = PlaySession.objects.create(
+            club=club,
+            title="Test Session",
+            starts_at=timezone.make_aware(datetime(2024, 6, 15, 18, 0)),
+        )
+        char1, _ = _make_characters(club, gm_user)
+
+        SessionAttendance.objects.create(
+            session=session, character=char1, played=True, confirmed_by=gm_user
+        )
+        _send_attendance_saved(session, [char1], gm_user)
+
+        # Correction: played -> not played
+        SessionAttendance.objects.filter(session=session, character=char1).update(played=False)
+        _send_attendance_saved(session, [char1], gm_user)
+
+        # Check removal note uses house date format
+        entries = DowntimePointEntry.objects.filter(character=char1).order_by("created")
+        assert entries.count() == 2
+        assert entries[1].note == "Removed: Attended Test Session on 15 Jun 2024"
+
+    def test_attendance_awards_create_no_player_notice(self):
+        club, admin_user, gm_user, player_user, other_admin, superuser = _make_club_and_users()
+        SessionSettings.objects.create(club=club, award_points=3)
+        session = _make_session(club, gm_user)
+        char1, _ = _make_characters(club, gm_user)
+
+        SessionAttendance.objects.create(
+            session=session, character=char1, played=True, confirmed_by=gm_user
+        )
+        _send_attendance_saved(session, [char1], gm_user)
+
+        # No PlayerNotice should be created for attendance awards
+        notices = PlayerNotice.objects.for_club(club)
+        assert notices.count() == 0

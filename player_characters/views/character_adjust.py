@@ -18,6 +18,8 @@ from ledger.services import (
     record,
     record_many,
 )
+from play_sessions.awards import session_return_url
+from player_items.notices import award_text, notify_award
 
 from ..forms import formset_lines, item_line_formset
 from ..forms_adjust import (
@@ -58,6 +60,12 @@ def _handle(request, character, form, formset, sign, kind):
     except LedgerError as exc:
         form.add_error(None, str(exc))
         return False
+
+    # Notify on give + award (not take, consume, or adjustment)
+    if sign == 1 and kind == "award":
+        text = award_text(request.user, character, lines, form.cleaned_data["note"])
+        notify_award(request.user, character, text)
+
     return True
 
 
@@ -227,7 +235,9 @@ def bulk_award(request, club_slug):
         # use: unparseable coins or quantities return a form error and a 400
         # instead of a 500.
         specs = []
-        for character in characters:
+        # Fetch characters with owner to avoid N+1 in notify
+        characters_with_owner = list(characters.select_related("owner"))
+        for character in characters_with_owner:
             # Get per-character coins from POST.
             coins_key = f"coins_{character.pk}"
             coins_raw = request.POST.get(coins_key, "")
@@ -303,6 +313,19 @@ def bulk_award(request, club_slug):
         try:
             with transaction.atomic():
                 entries = record_many(specs)
+                # Notify per character with gains (only gain lines)
+                for spec in specs:
+                    character = spec["character"]
+                    # Filter to gain lines only
+                    gain_lines = [
+                        ln
+                        for ln in spec["lines"]
+                        if (ln.coins and ln.coins > 0)
+                        or (ln.item and ln.quantity and ln.quantity > 0)
+                    ]
+                    if gain_lines:
+                        text = award_text(request.user, character, gain_lines, shared_note)
+                        notify_award(request.user, character, text)
         except LedgerError as exc:
             form.add_error(None, str(exc))
             return _render_bulk_award(request, form, club, items, status=200)
@@ -317,6 +340,10 @@ def bulk_award(request, club_slug):
                 '{} <a href="{}">Award downtime points to these characters</a>', msg, points_url
             ),
         )
+        # Redirect: session return URL first, then ledger
+        return_url = session_return_url(request, club)
+        if return_url:
+            return redirect(return_url)
         # Redirect to club ledger filtered to the new entries
         ledger_url = reverse("ledger:index", args=[club_slug])
         filter_qs = f"?character={char_pks}&date_from={shared_date}"
