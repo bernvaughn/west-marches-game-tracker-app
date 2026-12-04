@@ -10,6 +10,14 @@ from ..models import ProposedChange, TokenAuditLog
 from .audit import write_audit
 
 
+def _refuse_child(change: ProposedChange) -> None:
+    """Refuse to decide a child proposal on its own: bundles are decided on the bundle page."""
+    if change.parent_id:
+        raise ChangeNotApplicable(
+            "This proposal is part of a bundle; decide it on the bundle page."
+        )
+
+
 def propose(
     connection,
     kind_key: str,
@@ -121,6 +129,7 @@ def approve(change: ProposedChange, actor, edited_raw: dict | None = None) -> Pr
 
     with transaction.atomic():
         change = ProposedChange.objects.select_for_update().get(pk=change.pk)
+        _refuse_child(change)
         if change.status != ProposedChange.Status.PENDING:
             raise ChangeNotApplicable(
                 f"Only pending changes can be approved (current: {change.status})"
@@ -197,6 +206,7 @@ def reject(change: ProposedChange, actor, reason: str = "") -> ProposedChange:
 
     with transaction.atomic():
         change = ProposedChange.objects.select_for_update().get(pk=change.pk)
+        _refuse_child(change)
         if change.status != ProposedChange.Status.PENDING:
             raise ChangeNotApplicable(
                 f"Only pending changes can be rejected (current: {change.status})"
@@ -207,6 +217,14 @@ def reject(change: ProposedChange, actor, reason: str = "") -> ProposedChange:
         change.rejected_at = timezone.now()
         change.decision_note = note
         change.save(update_fields=["status", "rejected_by", "rejected_at", "decision_note"])
+
+        # Reject cascades to pending children: nothing in a bundle is half-applied.
+        change.children.filter(status=ProposedChange.Status.PENDING).update(
+            status=ProposedChange.Status.REJECTED,
+            rejected_by=actor,
+            rejected_at=timezone.now(),
+            decision_note=note,
+        )
 
     # Audit the rejection
     extra = {"reason": note} if note else None
@@ -220,6 +238,7 @@ def undo(change: ProposedChange, actor) -> ProposedChange:
 
     with transaction.atomic():
         change = ProposedChange.objects.select_for_update().get(pk=change.pk)
+        _refuse_child(change)
         if change.status != ProposedChange.Status.APPROVED:
             raise ChangeNotApplicable(
                 f"Only approved changes can be undone (current: {change.status})"

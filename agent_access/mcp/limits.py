@@ -21,6 +21,7 @@ MAX_UNIT_NAME = 40
 MAX_INT = 2147483647
 MAX_SLOTS = 50
 MAX_SLOT_OPTIONS = 20
+MAX_BUNDLE_CHILDREN = 25
 
 MIN_COST = 1
 
@@ -65,6 +66,7 @@ LIMITS = {
     "max_int": MAX_INT,
     "max_slots": MAX_SLOTS,
     "max_slot_options": MAX_SLOT_OPTIONS,
+    "max_bundle_children": MAX_BUNDLE_CHILDREN,
 }
 
 # Maps a field name (as it appears in payloads) to the LIMITS key that governs it.

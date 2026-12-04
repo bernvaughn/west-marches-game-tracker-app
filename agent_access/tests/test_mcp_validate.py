@@ -366,6 +366,21 @@ VALID_SAMPLES = {
     "feature_request": {
         "text": "Add a new feature",
     },
+    "bundle": {
+        "name": "Test Bundle",
+        "children": [
+            {
+                "temp_id": "$item1",
+                "kind": "item_create",
+                "payload": {
+                    "name": "Test Item",
+                    "description": "A test item",
+                    "symbol": "TI",
+                    "value_cp": 100,
+                },
+            },
+        ],
+    },
 }
 
 
@@ -721,6 +736,22 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * lim,
         lambda lim: "x" * (lim + 1),
     ),
+    # propose_bundle fields (propose_bundle enforces note and idempotency_key;
+    # name length is enforced by the shared-field check in validate_proposal)
+    (
+        "propose_bundle",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_bundle",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
 ]
 
 
@@ -768,6 +799,8 @@ def _base_payload_for_tool(tool_name: str, club) -> dict:
         return {
             "lines": [{"character_id": character.pk, "coins_cp": 5}],
         }
+    elif tool_name == "propose_bundle":
+        return {"items": [{"temp_id": "$rope", "name": "Test Item"}]}
     return {}
 
 
@@ -791,6 +824,7 @@ def _kind_for_tool(tool_name: str) -> str:
         "propose_item_update": "item_update",
         "propose_item_retire": "item_retire",
         "propose_feature_request": "feature_request",
+        "propose_bundle": "bundle",
     }
     return mapping.get(tool_name, tool_name.replace("propose_", ""))
 
