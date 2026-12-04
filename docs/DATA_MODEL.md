@@ -190,7 +190,7 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **Proposed batch**: a club, the connection and user that sent it, a date, a key that prevents duplicates when the same batch is sent twice, a status (pending, confirmed, discarded, reversed), and the source notes if the agent sends them (A3, A4).
 - **Proposed line**: a batch, a character, either an item with a quantity or an amount of copper, and a note. It points at a catalogue item or a proposed new item. Applying a confirmed batch writes one ledger entry per line, marked as recorded through an agent (A4).
 - **Proposed item**: a club, and the details of a new catalogue item waiting for a game master or club admin to approve (A5). It cannot be awarded until approved.
-- **Proposed change**: a club, the connection that made it, a kind, a JSON payload, and a status (pending, approved, rejected, reversed). Round 32 adds six fields: `edited_payload` (the admin's edited version), `decision_note` (the admin's reason), `parent` (self-FK to bundle child proposals), `temp_id` (a bundle-local reference id), `revision` (edit counter), and `changed_at` (when the agent last edited it). Token audit log gains actions `edit`, `change`, and `feature_request`. An admin's edits live in `edited_payload`; `effective_payload` returns the edit when present, otherwise the original `payload`, which is never overwritten.
+- **Proposed change**: a club, the connection that made it, a kind, a JSON payload, and a status (pending, approved, rejected, reversed). Round 32 adds six fields: `edited_payload` (the admin's edited version), `decision_note` (the admin's reason), `parent` (self-FK to bundle child proposals), `temp_id` (a bundle-local reference id), `revision` (edit counter), and `changed_at` (when the agent last edited it). Token audit log gains actions `edit`, `change`, and `feature_request`. An admin's edits live in `edited_payload`; `effective_payload` returns the edit when present, otherwise the original `payload`, which is never overwritten. A `bundle` change kind groups child proposals (items and one downtime action) linked by temp id; they are approved, rejected or undone together (A20).
 - Reversal writes new ledger entries that undo the batch; it never edits old ones (A6).
 - Coming soon: proposed map changes in the same shape (A7).
 
@@ -284,3 +284,16 @@ Nothing right now.
 7. `bundle_price` uses ceil with no 1 cp minimum; `percent_price` for normal items is unchanged and keeps its 1 cp minimum.
 8. Non-stacked items keep `bundle_units = 1` on shop lines; a non-stacked item with `bundle_units > 1` is not enforced in the DB (forms/services enforce it).
 9. CHECK `bundle_units >= 1` added on ShopStock; unique constraint renamed `unique_shop_item_bundle`.
+
+## Decisions: bundles with shops and stock (A31)
+
+1. A bundle can hold `shop_create` and `shop_stock_update` children alongside `item_create` and `downtime_action_create`.
+2. Stock lines reference items by `item_ref` (temp id of an `item_create` child) or `item_id` (catalogue id).
+3. A `shop_stock_update` child references its shop by `shop_ref` (temp id of a `shop_create` child) or `shop_id` (existing shop id).
+4. Apply order is items, then shops, then stock, then the action. This ensures refs resolve.
+5. Temp ids are scoped by family (`item` or `shop`), so an item and a shop can share the same temp id number.
+6. Bundle stock children accept only `add` lines. `change` and `remove` stay with `propose_shop_stock`.
+7. Refs are type-checked: `item_ref` must point to an `item_create` child, `shop_ref` to a `shop_create` child.
+8. A position with both an id and a ref (e.g., `item_id` and `item_ref`) is refused.
+9. Plain `propose_shop_stock` is unchanged and rejects `shop_ref`/`item_ref`.
+10. Undo order: stock, then shops, then items, then action. Undo refuses if the shop, an item, or a stock line changed or was used since approval.

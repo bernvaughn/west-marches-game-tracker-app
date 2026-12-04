@@ -1,4 +1,5 @@
-"""Agent tools: look up the club's characters and item catalogue (story A2)."""
+"""Agent tools: look up the club's characters, item catalogue, and
+downtime actions (stories A2, A27, A28)."""
 
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -6,6 +7,7 @@ from typing import Any
 from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
 
+from accounts.permissions import can_see_gm_details
 from items.containers import loot_preview
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from ledger.coins import format_coins
@@ -23,6 +25,21 @@ def _format_weight(hundredths, precision=1):
     quantizer = Decimal(10) ** -precision
     rounded = pounds.quantize(quantizer, rounding=ROUND_HALF_UP)
     return f"{rounded:.{precision}f} lb"
+
+
+def _format_weight_lb_string(hundredths):
+    """Format weight in hundredths of a pound as a string with two decimals (e.g., '1.25')."""
+    if hundredths is None:
+        return None
+    pounds = Decimal(hundredths) / Decimal(100)
+    quantizer = Decimal("0.01")
+    rounded = pounds.quantize(quantizer, rounding=ROUND_HALF_UP)
+    return f"{rounded:.2f}"
+
+
+def _can_see_gm(ctx) -> bool:
+    """Check if the caller can see GM-only details for this club."""
+    return can_see_gm_details(ctx.user, ctx.club)
 
 
 def character_status(character: Character) -> str:
@@ -186,7 +203,7 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
             item_data["weight_per_unit"] = _format_weight(item.weight_hundredth_lb)
             # bundle_units would need to be provided by the caller
         if item.is_container:
-            # Build preview with unknowns masked (agents never see real unknowns)
+            # Build preview; unknowns always masked in search_items (matching main behavior)
             preview = loot_preview(item, viewer_can_see_unknown=False)
             item_data["loot"] = _loot_rows(preview)
         items_data.append(item_data)
@@ -295,3 +312,131 @@ def get_quest(ctx, quest_id: int) -> dict[str, Any]:
         "completions_count": quest.completions.count(),
         "character_completions": character_completions,
     }
+
+
+def action_detail(ctx, action_id: int) -> dict[str, Any]:
+    """Return full downtime action detail including reward entries and chances.
+
+    Used by `get_downtime_action`. All callers see the reward table; there are
+    no GM-only fields on actions.
+    """
+    from downtime.models import DowntimeAction
+    from downtime.services import chances
+
+    action = DowntimeAction.objects.for_club(ctx.club).filter(pk=action_id).first()
+    if not action:
+        raise ToolError(f"No downtime action with id {action_id} in this club.")
+    today = timezone.localdate()
+
+    entries_qs = action.entries.prefetch_related("items__item").order_by("order", "id")
+    entries = list(entries_qs)
+    entry_chances = chances(entries)
+
+    return {
+        "action_id": action.pk,
+        "name": action.name,
+        "description": action.description,
+        "cost": action.cost,
+        "start_date": action.start_date.isoformat() if action.start_date else None,
+        "end_date": action.end_date.isoformat() if action.end_date else None,
+        "status": action.status_on(today),
+        "entries": [
+            {
+                "entry_id": entry.pk,
+                "label": entry.label,
+                "weight": entry.weight,
+                "chance_pct": round(pct, 2),
+                "coins": entry.coins,
+                "items": [
+                    {
+                        "item_id": ei.item_id,
+                        "item_name": ei.item.name,
+                        "quantity": ei.quantity,
+                    }
+                    for ei in entry.items.all()
+                ],
+            }
+            for entry, pct in entry_chances
+        ],
+        "has_rewards": bool(entries),
+    }
+
+
+@agent_tool
+def get_item(ctx, item_id: int) -> dict[str, Any]:
+    """Get a single item by id with all catalogue fields, club scoped.
+
+    Retired items are readable (return `retired: true`). Other club or unknown
+    id raises a clear error. Container items include `slots` with the raw loot
+    table: `[{chance_pct, unknown, options:[{item_id, item_name, qty_min, qty_max, weight}]}]`.
+    Callers who cannot see GM details get `gm_details` omitted and unknown slots
+    masked (`{chance_pct, unknown: true, options: []}`).
+    """
+    item = Item.objects.for_club(ctx.club).filter(pk=item_id).first()
+    if not item:
+        raise ToolError(f"No item with id {item_id} in this club.")
+
+    can_see_gm = _can_see_gm(ctx)
+
+    data = {
+        "id": item.pk,
+        "name": item.name,
+        "symbol": item.symbol,
+        "description": item.description,
+        "traits": item.traits,
+        "details": item.details,
+        "rarity": item.rarity,
+        "magic_type": item.magic_type,
+        "value_cp": item.value_cp,
+        "value": format_coins(item.value_cp),
+        "weight_hundredth_lb": item.weight_hundredth_lb,
+        "weight_lb": _format_weight_lb_string(item.weight_hundredth_lb),
+        "is_container": item.is_container,
+        "is_stacked": item.is_stacked,
+        "unit_name": item.unit_name if item.is_stacked else "",
+        "value_units": item.value_units if item.is_stacked else 1,
+        "retired": item.retired,
+    }
+    if can_see_gm:
+        data["gm_details"] = item.gm_details
+
+    if item.is_container:
+        # Read slots via ContainerSlot queryset (not item.slots, which the slot
+        # guard reserves for loot_preview only)
+        slots = list(
+            ContainerSlot.objects.filter(container=item)
+            .prefetch_related(
+                Prefetch("options", queryset=ContainerSlotOption.objects.select_related("item"))
+            )
+            .order_by("position", "id")
+        )
+        data["slots"] = []
+        for slot in slots:
+            if slot.unknown and not can_see_gm:
+                data["slots"].append(
+                    {
+                        "chance_pct": slot.chance_pct,
+                        "unknown": True,
+                        "options": [],
+                    }
+                )
+            else:
+                options = [
+                    {
+                        "item_id": opt.item_id,
+                        "item_name": opt.item.name,
+                        "qty_min": opt.qty_min,
+                        "qty_max": opt.qty_max,
+                        "weight": opt.weight,
+                    }
+                    for opt in slot.options.all()
+                ]
+                data["slots"].append(
+                    {
+                        "chance_pct": slot.chance_pct,
+                        "unknown": slot.unknown,
+                        "options": options,
+                    }
+                )
+
+    return data

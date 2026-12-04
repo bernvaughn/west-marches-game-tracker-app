@@ -806,7 +806,7 @@ These features shipped in the week of 2026-11-13 to 2026-11-20 without a written
 
 ### Club home
 
-**U118 A session desk for game masters and club admins.** As a game master or club admin, I want my club home page to show what is waiting for me and what to do after a session, so I do not have to open each page to find out. *(accounts)*
+**U118 A session desk for game masters and club admins.** As a game master or club admin, I want my club home page to show what is waiting for me and what to do after a session, so I do not have to open each page to find out. *(accounts)* *(Changed by P26, round 33: "After the session" shows the wrap-up checklist with Done states, and a "Before the next session" block is added.)*
 - The club home page shows a desk with three sections: "Waiting for you", "After the session" and "My character dashboard".
 - "Waiting for you" uses the same pending approvals as the rest of the app, so the counts match the approvals page.
 - Players without a game master or admin role see their player dashboard as before.
@@ -1084,7 +1084,7 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 - Players are counted across all their characters. A player who brought two characters to one session counts as one session of attendance for the player.
 - The report exports as a CSV.
 
-**P9 Downtime points for attending.** As a club admin, I want to choose whether finishing attendance awards downtime action points (D1), and how many, so showing up is rewarded without extra work. *(sessions, downtime, ledger)*
+**P9 Downtime points for attending.** As a club admin, I want to choose whether finishing attendance awards downtime action points (D1), and how many, so showing up is rewarded without extra work. *(sessions, downtime, ledger)* *(Changed by P27, round 33: the attendance award note uses the house date, for example "Attended Ruins of Karth on 26 Nov 2026".)*
 - A club setting: no award (the default), or a number of points per character that played.
 - Confirming attendance for the first time awards the points, once, with a note naming the session. Correcting attendance later adds or removes only the difference.
 - Awards use the same ledger as D1, so they show in the character's history.
@@ -1547,14 +1547,14 @@ Rules for every story in this round:
 - The sessions page list and the club home list keep the badge and link only.
 - Session detail RSVP section still works.
 
-**P21 Session wrap-up.** *(play_sessions, accounts, player_characters)* *(Changed by P24, round 31: downtime link prefilled with characters who played; loot row shows Done badge when an award ledger entry exists for the session.)*
+**P21 Session wrap-up.** *(play_sessions, accounts, player_characters)* *(Changed by P24, round 31: downtime link prefilled with characters who played; loot row shows Done badge when an award ledger entry exists for the session.)* *(Changed by P26, round 33: the session desk shows the same rows with Done states.)* *(Changed by P27, round 33: Award Loot and Downtime points opened with ?session return to the session page.)*
 - A "Wrap up" panel for game masters and club admins on the most recent non-cancelled ended session in the last 14 days.
 - "Attendance confirmed" and "Recap written" show done or not done, with links.
 - "Award loot" and "Downtime points" are links with no done state (no new model).
 - The session desk "After the session" Award Loot link carries `?session=<id>` of the latest ended session, within 14 days. Otherwise it stays as now.
 - Award Loot with `?session=<id>` ticks characters with `played=True`, fills the note with the session title, and sets the date to the session date. A bad or foreign id is ignored. Without it, the page is unchanged.
 
-**P22 Last session card, tally and milestones.** *(play_sessions, accounts)* *(Changed by round 31: attendance streak added.)*
+**P22 Last session card, tally and milestones.** *(play_sessions, accounts)* *(Changed by round 31: attendance streak added.)* *(Changed by P28, round 33: a session with no attendance rows is skipped by the streak and the tally, and the card says attendance has not been taken yet.)*
 - Card shows the latest ended, non-cancelled session in the club.
 - Recap shown, never `gm_notes`.
 - "You played as <character>" or "You did not play".
@@ -1736,15 +1736,57 @@ So a downtime action costs downtime points and nothing else. There is no coin co
 
 Settled: roll outcomes (A19) are dropped, the loot table (A21) is the existing container slots, and downtime actions cost only downtime points with no limits besides their dates (A22). Nothing is open.
 
-## Round 33: Character Stats (2026-12-04)
+## Round 33: smoother workflow between sessions (2026-12-04)
+
+Goal: make the days around a game night easier. A game master sees one checklist for before and after a session. A player hears when something is awarded and sees what is left to do before the next session. The owner kept P26, P27, P28 and U173 and cut U174 (trophy cabinet).
+
+**P26 GM desk: one checklist for before and after a session.** As a game master or club admin, I want my club home page to show one checklist for before and after a session, so I can finish wrap-up and prepare the next session without opening each page. *(play_sessions, accounts)*
+- The desk shows the wrap-up rows for the P21 wrap-up session (latest ended, not cancelled, last 14 days): Attendance, Recap, Loot and Downtime points, with the same links as the session page.
+- Attendance, Recap and Loot show Done or Not done. Downtime points never shows Done, because the app cannot check it. Its link is prefilled with the characters who played (P24).
+- It shows "N of 3 done" with a meter that has text, not only colour. A "Session wrapped up" badge shows when all three rows are done.
+- The session page and the desk use one shared function for the done states.
+- A "Before the next session" block covers the next non-cancelled session: players who said yes, players who have not answered (with a link to the session page), and shops that leave the street before the session (S13 rule).
+- With no ended session in the last 14 days, the wrap-up block is hidden. With no upcoming session, the "Before the next session" block is hidden.
+- Only game masters and club admins see the desk. Players see no change. No new model. Works on a phone first.
+- This changes P21 and U118.
+
+**P27 Tell players about awards, and bring the GM back to wrap-up.** As a player, I want to be told when a game master awards my character something, and as a game master I want to return to the wrap-up after awarding, so nobody has to check the ledger. *(play_sessions, player_characters, downtime, items)*
+- Awarding loot or coins from the Award Loot form creates one dismissible "Update" notice for the owner of each character that gains something.
+- A gain of downtime points from the points form creates one notice per character for the owner.
+- A gain from the manual adjust form creates a notice. A take, a consume or a correction does not.
+- Default text: "Gwen the GM awarded Aria Windrunner 50 gp, 2 x Healing potion (The Sunless Cellar)." The note or the session title ends the sentence when given.
+- No notice goes to the person who made the award. No notice goes for request approvals (U172 already notifies) or for attendance awards (P9).
+- Award Loot opened with `?session=<id>` returns to that session page after saving, and the wrap-up panel shows Done. The Downtime points form opened with `?session=<id>` also returns to that session page. A bad or foreign id is ignored. Without `?session`, the redirects do not change.
+- New attendance award notes read "Attended Ruins of Karth on 26 Nov 2026".
+- Uses `PlayerNotice` of kind generic, as U172 does. No model change.
+- This changes P21 and P9.
+
+**P28 Last session card waits for attendance.** As a player, I want the Last session card to say that attendance has not been taken yet, instead of "You did not play", so I do not feel absent and my streak does not reset before the game master has finished. *(play_sessions, accounts)*
+- A session with no attendance rows for any character counts as "attendance not taken". This matches the wrap-up panel.
+- The card then says "Attendance has not been taken yet." in place of "You did not play."
+- The attendance streak and the tally skip a session with no attendance rows. They do not reset the streak.
+- Once any attendance row exists for the session, the old rules apply: a character with no played row did not play.
+- Fixed in PR 794. This changes P22.
+
+**U173 Ready for the next session.** As a player, I want a card under the dashboard header that lists what I can do before the next session, with a progress meter, so I know what is left. *(accounts, play_sessions, quests, downtime, items, player_characters)*
+- A "Ready" card shows right under the header on the player dashboard.
+- Rows appear only when they apply: answer the RSVP for the next session, turn in N quests, spend points on a live downtime action you can afford, level up (U135), sell junk, and claim starting equipment.
+- Each row links to the card or page that does the work. The counts match the existing cards, because the card reuses their helpers.
+- A done row shows a tick and text, not colour only.
+- The card shows "N of M done" with a meter.
+- When every row is done, it shows "Ready for <session title>" with a short celebration. Reduced motion shows no animation.
+- The card hides when the club has no upcoming session and no row applies.
+- Works on a phone at 390 px. No inline style. No new model.
+
+## Round 34: Character Stats (2026-12-04)
 
 A page every player can open that shows how the club's characters compare. It helps game masters and club admins see who is poor and needs more loot, or who is rich and needs dearer things to buy. It helps new players pick which character to play next. It reads existing data and changes nothing. The map and the ledger stay as they are.
 
 Owner decisions (2026-12-04):
 - Alive and not archived characters only, in the viewer's club only.
-- On the three private cards (U174, U175, U176), players see character names and the ranking, but not amounts. Game masters and club admins see names and amounts.
+- On the three private cards (U175, U176, U177), players see character names and the ranking, but not amounts. Game masters and club admins see names and amounts.
 
-**U173 A Character Stats page for everyone.** As a player, I want a Character Stats page showing how the club's characters compare, so I can see which characters are in play and which kind to try next. As a game master or club admin, I want the same page, so I can shape loot and shops. *(player_characters, accounts)*
+**U174 A Character Stats page for everyone.** As a player, I want a Character Stats page showing how the club's characters compare, so I can see which characters are in play and which kind to try next. As a game master or club admin, I want the same page, so I can shape loot and shops. *(player_characters, accounts)*
 - Every signed-in member of the club can open it: players, game masters and club admins. It shows only that club's characters.
 - It appears as a "Character stats" entry in the side menu's Town group, and as a top-bar shortcut (U58, U59) with its own icon, placed after Map for now. How the top bar is arranged as it fills up is a separate story for later (see Later).
 - The page is a set of cards in the dashboard's card style (U84), one per stat, each with a title and a short line saying what it counts.
@@ -1755,61 +1797,60 @@ Owner decisions (2026-12-04):
 - The page shows character names only. It never shows a player's name or email (U17).
 - Players do not get links to other players' character sheets (U19). Game masters and club admins get links.
 
-**U174 Richest characters by coins.** As a game master, I want to see the 10 characters holding the most coins, so I know who has plenty and who may need dearer things to buy. *(player_characters, ledger)*
+**U175 Richest characters by coins.** As a game master, I want to see the 10 characters holding the most coins, so I know who has plenty and who may need dearer things to buy. *(player_characters, ledger)*
 - Coins held are the character's coin balance, in copper, shown as gold, silver and copper (U8). Coins set aside for an open trade (U16) still count, since the character still owns them.
 - Players see the names in rank order and no amounts. Game masters and club admins see names and amounts.
 
-**U175 Richest characters by item value.** As a game master, I want to see the 10 characters whose held items are worth the most, so I can see who is carrying a lot of value. *(player_characters, items)*
+**U176 Richest characters by item value.** As a game master, I want to see the 10 characters whose held items are worth the most, so I can see who is carrying a lot of value. *(player_characters, items)*
 - A character's item value is each held item's value times the quantity held, added up. Items sold in bundles, such as arrows, are valued per unit from their bundle price. Items locked in an open trade still count.
 - It uses the item's full value, not any shop's buy price.
 - Players see names in rank order and no amounts. Game masters and club admins see names and amounts.
 
-**U176 Most hoard-y characters.** As a game master, I want to see the 10 characters holding the most different items, so I can see who collects things instead of using or selling them. *(player_characters, items)*
+**U177 Most hoard-y characters.** As a game master, I want to see the 10 characters holding the most different items, so I can see who collects things instead of using or selling them. *(player_characters, items)*
 - Count each catalogue item the character holds at least one of, once, however many it has. A stack of 50 arrows is one.
 - Players see names in rank order and no amounts. Game masters and club admins see names and the number of different items.
 
-**U177 Most junk for sale.** As a player, I want to see the 10 characters with the most junk on offer in their own shop, so I can find where to shop and see who is clearing out loot. *(player_characters, shops)*
+**U178 Most junk for sale.** As a player, I want to see the 10 characters with the most junk on offer in their own shop, so I can find where to shop and see who is clearing out loot. *(player_characters, shops)*
 - It counts only characters whose player shop (U64) is switched on and lists at least one item. Characters with no listings are left out.
 - The measure is the total base value of the listed junk, at the listed quantities. Each row also shows how many items are listed.
 - This is the one card where everyone sees amounts, because anyone can already open these shops (U64).
 - Each row links to the shop for everyone, since the shop is public.
 - Decided (owner, 2026-12-04): rank by total value, and show the item count beside it.
 
-**U178 Most common species, classes, and combinations.** As a new player, I want to see which species and classes are most common, and which species and class pairs, so I can pick a character the table does not already have plenty of. *(player_characters)*
+**U179 Most common species, classes, and combinations.** As a new player, I want to see which species and classes are most common, and which species and class pairs, so I can pick a character the table does not already have plenty of. *(player_characters)*
 - Three cards, each a top 10 with the number of characters: species, class, and species with class together. The app calls a character's "race" its species.
 - Names are matched ignoring upper and lower case and extra spaces, so "Half-Elf" and "half-elf" count together. The most common spelling is shown. A blank species or class is left out of that card.
 - A species picked from the list and one typed by hand count together when the names match.
 - These cards show no private information, so everyone sees the same thing.
 
-**U179 Characters by level.** As a game master, I want to see how many characters are at each level, so I can pitch quests and loot at the levels the club actually has. *(player_characters)*
+**U180 Characters by level.** As a game master, I want to see how many characters are at each level, so I can pitch quests and loot at the levels the club actually has. *(player_characters)*
 - One card shows each level that has at least one character, lowest first, with the number of characters at that level and a simple bar. Levels with no characters are not shown.
 - Everyone sees the same thing.
 
-**U180 Players with downtime points to spend.** As a game master, I want to see how many players have unspent downtime points, so I know who might want downtime actions in the next session. *(downtime, accounts)*
+**U181 Players with downtime points to spend.** As a game master, I want to see how many players have unspent downtime points, so I know who might want downtime actions in the next session. *(downtime, accounts)*
 - The number is how many players own at least one counted character with a downtime point balance above zero (D1). Each player counts once.
 - It also shows the total unspent points across those characters.
 - Names are not shown. Everyone sees the same numbers.
 - A game master or club admin also sees the card's characters as a list with their points. Players do not.
 - Downtime points are not tied to days (A22). The card only says "points".
 
-**U181 Poorest characters by coins.** As a game master or club admin, I want to see the 10 characters holding the fewest coins, so I know who needs more loot in the next session. *(player_characters, ledger)*
-- Same coin balance as U174. Only game masters and club admins see this card, so no player is singled out. It shows names and amounts.
+**U182 Poorest characters by coins.** As a game master or club admin, I want to see the 10 characters holding the fewest coins, so I know who needs more loot in the next session. *(player_characters, ledger)*
+- Same coin balance as U175. Only game masters and club admins see this card, so no player is singled out. It shows names and amounts.
 - Characters with no coins at all are included.
 
-**U182 Wealth by level.** As a game master or club admin, I want to see the average coins and the average item value at each level, so I can check whether loot is keeping up with levels. *(player_characters, ledger, items)*
-- One card lists each level that has characters, lowest first, with the average coins and the average held item value (worked out as in U174 and U175).
+**U183 Wealth by level.** As a game master or club admin, I want to see the average coins and the average item value at each level, so I can check whether loot is keeping up with levels. *(player_characters, ledger, items)*
+- One card lists each level that has characters, lowest first, with the average coins and the average held item value (worked out as in U175 and U176).
 - Everyone sees it, because averages hide individuals. A level with only one character is left out, so one person's wealth is not shown.
 
-**U183 Items nobody holds.** As a game master or club admin, I want to see catalogue items that no counted character holds, so I can choose what to stock in shops or drop. *(items, player_characters)*
+**U184 Items nobody holds.** As a game master or club admin, I want to see catalogue items that no counted character holds, so I can choose what to stock in shops or drop. *(items, player_characters)*
 - The card lists active catalogue items (not retired) with no holders among counted characters, by name, with a count of how many there are in all. It builds on U72.
 - Only game masters and club admins see this card.
 
-**U184 Characters with no magic items.** As a game master or club admin, I want to see counted characters who hold no magic items, so I can see who is missing gear. *(player_characters, items)*
+**U185 Characters with no magic items.** As a game master or club admin, I want to see counted characters who hold no magic items, so I can see who is missing gear. *(player_characters, items)*
 - A magic item is one with a magic type (armor, potion, ring, rod, scroll, staff, wand, weapon, or wondrous item). The card lists characters who hold none, by name, with their level.
 - Only game masters and club admins see this card.
 
-Settled: the junk card ranks by total value and shows the item count beside it (U177). Nothing is open.
-
+Settled: the junk card ranks by total value and shows the item count beside it (U178). Nothing is open.
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*
@@ -1993,7 +2034,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 
 ## Later
 
-- **Top bar placement**: a separate story to adjust how the top-bar shortcuts are placed as more are added (Character stats, U173, joins the bar after Map). Owner will write it after the Character Stats stories are built.
+- **Top bar placement**: a separate story to adjust how the top-bar shortcuts are placed as more are added (Character stats, U174, joins the bar after Map). Owner will write it after the Character Stats stories are built.
 - **Downtime action limits and prerequisites**: rules such as a cap on uses per character, a cooldown, or a requirement that a character meet something first (hold an item, reach a level, or have done another action). Not in Round 32. Players spend points freely for now (A22). If this comes back, keep any requirement a check only, so items are still spent at quests.
 - **lore**: out of scope for now. The world notes in the [dnd-world-keeper](https://github.com/bernvaughn/dnd-world-keeper) repo should eventually live in this app instead of that separate repo, so they are more available. When it comes up, decide whether some lore can be game-master-only.
 - **Donate button**: which service it points to is still to be decided; dig into it later.

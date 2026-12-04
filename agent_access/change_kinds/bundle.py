@@ -1,0 +1,712 @@
+"""The bundle change kind: a parent proposal whose children are applied together.
+
+A bundle is a parent ``ProposedChange`` with one child row per item/action/shop/stock.
+Children link to each other by temp id (``$item1``). A ref is written
+``item_ref: "$temp_id"`` or ``shop_ref: "$temp_id"`` in place of an ``item_id``
+or ``shop_id`` at these locations:
+
+* ``item_create``: ``slots[*].options[*].item_ref``
+* ``downtime_action_create``: ``entries[*].items[*].item_ref``
+* ``shop_stock_update``: ``lines[*].item_ref`` and top-level ``shop_ref``
+
+Children must be in dependency order: a ref must point to an earlier child,
+so forward refs (and therefore cycles) are refused.
+
+Validation is a dry run inside a rolled-back transaction: each child is
+validated and applied to an unsaved probe row so later children see the real
+rows the earlier children would create. Nothing survives validation. The
+cleaned payload keeps ``item_ref`` / ``shop_ref`` at ref positions.
+"""
+
+import copy
+import re
+
+from django.db import transaction
+from django.utils import timezone
+
+from ..mcp.limits import MAX_BUNDLE_CHILDREN
+from ..models import ProposedChange, TokenAuditLog
+from ..services import changes as changes_service
+from ..services.audit import write_audit
+from ..services.pending import PendingCapExceeded, check_pending_cap
+from . import get as get_kind
+from . import register
+from .base import ChangeInvalid, ChangeKind, ChangeNotApplicable, ChangeNotUndoable, DiffRow
+
+TEMP_ID_RE = re.compile(r"^\$[a-z][a-z0-9_]{0,38}$")
+
+# Child kinds allowed in a bundle (S4). S8 extends this table.
+CHILD_KINDS = {"item_create", "downtime_action_create", "shop_create", "shop_stock_update"}
+
+# Ref spec table: kind -> list of ref specs.
+# Each spec: (container_key, list_key, ref_key, target_key, target_family).
+# The ref_key holds "$temp_id" in place of an integer target_key.
+# target_family is "item" or "shop" to distinguish id spaces.
+REF_SPECS = {
+    "item_create": [
+        ("slots", "options", "item_ref", "item_id", "item"),
+    ],
+    "downtime_action_create": [
+        ("entries", "items", "item_ref", "item_id", "item"),
+    ],
+    "shop_stock_update": [
+        ("lines", None, "item_ref", "item_id", "item"),
+        (None, None, "shop_ref", "shop_id", "shop"),
+    ],
+}
+
+
+def _validate_temp_id(temp_id, where):
+    if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+        raise ChangeInvalid(
+            f"{where}: temp_id is required and must match ^$[a-z][a-z0-9_]{{0,38}}$."
+        )
+
+
+def _walk_refs(payload, kind, fn):
+    """Walk every ref location.
+
+    ``fn(item_dict, ref_key, value, target_key, target_family)`` is called for
+    each dict at the end of a ref path (slot option / reward item / stock line).
+
+    Path shape: ``container_key`` (top-level list) -> ``list_key`` (list inside
+    each group, or None for top-level) -> ``ref_key`` (the key holding ``$temp_id``).
+    """
+    for container_key, list_key, ref_key, target_key, target_family in REF_SPECS.get(kind, ()):
+        if container_key is None:
+            # Top-level ref (e.g., shop_ref on shop_stock_update)
+            if isinstance(payload, dict):
+                fn(payload, ref_key, payload.get(ref_key), target_key, target_family)
+            continue
+
+        container = payload.get(container_key)
+        if not isinstance(container, list):
+            continue
+        if list_key is None:
+            # Container is directly the list of items (e.g., lines in shop_stock_update)
+            items = container
+        else:
+            # Container is a list of groups, each containing a list_key
+            items = []
+            for group in container:
+                if not isinstance(group, dict):
+                    continue
+                group_items = group.get(list_key)
+                if isinstance(group_items, list):
+                    items.extend(group_items)
+        for item in items:
+            if isinstance(item, dict):
+                fn(item, ref_key, item.get(ref_key), target_key, target_family)
+
+
+def _resolve_refs(payload, kind, temp_to_id, declared, temp_id_to_kind):
+    """Replace ``item_ref: "$temp"`` / ``shop_ref: "$temp"`` with real ids in place.
+
+    ``temp_to_id`` maps (family, temp_id) to the real ids the dry run already created.
+    ``declared`` is every temp id in the bundle. A ref to a temp id declared
+    later in the bundle is a forward ref and is refused.
+    ``temp_id_to_kind`` maps temp_id to child kind for type checking refs.
+    """
+
+    def fn(item, ref_key, value, target_key, target_family):
+        if not (isinstance(value, str) and value.startswith("$")):
+            return  # a real id, or no ref at this position
+        temp_id = value
+        key = (target_family, temp_id)
+        # Type check: item_ref must point to item_create, shop_ref to shop_create.
+        expected_kind = "item_create" if target_family == "item" else "shop_create"
+        actual_kind = temp_id_to_kind.get(temp_id)
+        if actual_kind and actual_kind != expected_kind:
+            kind_label = "item" if target_family == "item" else "shop"
+            actual_label = "shop" if actual_kind == "shop_create" else "item"
+            raise ChangeInvalid(f"{temp_id} is a {actual_label}, not a {kind_label}.")
+        if key not in temp_to_id:
+            if temp_id in declared:
+                raise ChangeInvalid(
+                    f"Forward ref: {temp_id} (a ref must point to an earlier child)."
+                )
+            raise ChangeInvalid(f"Unknown temp id: {temp_id}.")
+        item[target_key] = temp_to_id[key]
+        del item[ref_key]
+
+    _walk_refs(payload, kind, fn)
+
+
+def _restore_refs(payload, kind, id_to_temp):
+    """Put ``item_ref`` / ``shop_ref`` back where the dry run created the id from a temp id.
+
+    Dry-run ids are new primary keys, distinct from every pre-existing id, so
+    only ids that came from a temp id are restored. Safe even if validation
+    reorders lists, because matching is by id, not by position.
+    """
+    count = 0
+
+    def fn(item, ref_key, value, target_key, target_family):
+        nonlocal count
+        item_id = item.get(target_key)
+        if isinstance(item_id, int):
+            key = (target_family, item_id)
+            if key in id_to_temp:
+                item[ref_key] = id_to_temp[key]
+                del item[target_key]
+                count += 1
+
+    _walk_refs(payload, kind, fn)
+    return count
+
+
+def _collect_refs(payload, kind):
+    """Return the temp ids referenced at ref locations, in document order.
+
+    Each entry is a tuple (temp_id, target_family).
+    """
+    refs = []
+
+    def fn(item, ref_key, value, target_key, target_family):
+        if isinstance(value, str) and value.startswith("$"):
+            refs.append((value, target_family))
+
+    _walk_refs(payload, kind, fn)
+    return refs
+
+
+def _waiting_names(child, parent, approved_temp_ids):
+    """Names of siblings this pending child waits for (not yet approved)."""
+    names = []
+    for temp_id, _family in _collect_refs(child.payload or {}, child.kind):
+        if temp_id in approved_temp_ids:
+            continue
+        sibling = parent.children.filter(temp_id=temp_id).first()
+        if sibling is not None:
+            names.append((sibling.payload or {}).get("name", temp_id))
+        else:
+            names.append(temp_id)
+    return names
+
+
+def validate(club, raw: dict) -> dict:
+    """Dry-run validate a bundle. Rolls back every write. Returns the cleaned
+    bundle payload with ``item_ref`` / ``shop_ref`` restored at ref positions.
+
+    Accepts either ``children`` (native bundle format) or ``items``/``shops``/``stock``/``action``
+    (the flat format used by the ``propose_bundle`` MCP tool and ``validate("bundle", ...)``).
+    Flat entries are converted to ``children`` with appropriate kinds.
+    """
+    unknown = set(raw.keys()) - {"name", "children", "items", "shops", "stock", "action"}
+    if unknown:
+        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+
+    name = (raw.get("name") or "").strip()
+    children_raw = raw.get("children")
+
+    # Convert flat ``items``/``shops``/``stock``/``action`` to ``children`` format.
+    if children_raw is None:
+        # Extract only the flat-format keys for flat_to_children
+        flat = {}
+        if "items" in raw:
+            flat["items"] = raw["items"]
+        if "shops" in raw:
+            flat["shops"] = raw["shops"]
+        if "stock" in raw:
+            flat["stock"] = raw["stock"]
+        if "action" in raw:
+            flat["action"] = raw["action"]
+        children_raw = flat_to_children(flat)
+    if not isinstance(children_raw, list):
+        raise ChangeInvalid("children must be a list of child proposals.")
+    if not children_raw:
+        raise ChangeInvalid("A bundle needs 1 or more children.")
+    if len(children_raw) > MAX_BUNDLE_CHILDREN:
+        raise ChangeInvalid(f"children exceeds the maximum of {MAX_BUNDLE_CHILDREN}.")
+
+    cleaned_children = []
+    seen = set()
+    for index, child in enumerate(children_raw):
+        where = f"children[{index}]"
+        if not isinstance(child, dict):
+            raise ChangeInvalid(
+                f"{where} must be an object.", errors={where: f"{where} must be an object."}
+            )
+        temp_id = child.get("temp_id")
+        kind_key = child.get("kind")
+        payload = child.get("payload")
+        _validate_temp_id(temp_id, where)
+        if temp_id in seen:
+            raise ChangeInvalid(f"{where}: duplicate temp id {temp_id}.")
+        seen.add(temp_id)
+        if kind_key not in CHILD_KINDS:
+            raise ChangeInvalid(
+                f"{where}: kind {kind_key!r} is not allowed in a bundle. "
+                f"Allowed: {', '.join(sorted(CHILD_KINDS))}."
+            )
+        if not isinstance(payload, dict):
+            raise ChangeInvalid(
+                f"{where}: payload must be an object.",
+                errors={where: f"{where}: payload must be an object."},
+            )
+        cleaned_children.append({"temp_id": temp_id, "kind": kind_key, "payload": payload})
+
+    # Validate bundle-specific rules: no id+ref in same position, no change/remove in stock.
+    for child in cleaned_children:
+        if child["kind"] == "shop_stock_update":
+            payload = child["payload"]
+            # Check for shop_ref or shop_id
+            if "shop_id" not in payload and "shop_ref" not in payload:
+                raise ChangeInvalid(
+                    f"{child['temp_id']}: stock entry requires shop_ref or shop_id."
+                )
+            # Check for both shop_id and shop_ref
+            if "shop_id" in payload and "shop_ref" in payload:
+                raise ChangeInvalid(f"{child['temp_id']}: both shop_id and shop_ref provided.")
+            lines = payload.get("lines") or []
+            for line_idx, line in enumerate(lines):
+                if not isinstance(line, dict):
+                    continue
+                # Check for both item_id and item_ref
+                if "item_id" in line and "item_ref" in line:
+                    raise ChangeInvalid(
+                        f"{child['temp_id']}: lines[{line_idx}]: both item_id and item_ref "
+                        "provided."
+                    )
+                # Check for change/remove actions (bundle stock lines can only add)
+                action = line.get("action")
+                if action in ("change", "remove"):
+                    raise ChangeInvalid(
+                        f"{child['temp_id']}: lines[{line_idx}]: "
+                        f"Bundle stock lines can only add. Use propose_shop_stock to "
+                        "change or remove stock."
+                    )
+
+    declared = {child["temp_id"] for child in cleaned_children}
+    # Map temp_id -> kind for type checking refs.
+    temp_id_to_kind = {child["temp_id"]: child["kind"] for child in cleaned_children}
+
+    # Dry run: validate and apply each child in order so later children see the
+    # real rows the earlier children would create (name clashes, entry item
+    # checks, container depth/cycles all reuse the child kinds' own code).
+    with transaction.atomic():
+        temp_to_id = {}  # (family, temp_id) -> real id created in this dry run
+        id_to_temp = {}  # (family, real_id) -> temp_id (for restoring refs)
+        for child in cleaned_children:
+            kind = get_kind(child["kind"])
+            payload = copy.deepcopy(child["payload"])
+            try:
+                _resolve_refs(payload, child["kind"], temp_to_id, declared, temp_id_to_kind)
+            except ChangeInvalid as exc:
+                raise ChangeInvalid(f"{child['temp_id']}: {exc}", errors=exc.errors) from exc
+            try:
+                cleaned = kind.validate(club, payload)
+            except ChangeInvalid as exc:
+                raise ChangeInvalid(f"{child['temp_id']}: {exc}", errors=exc.errors) from exc
+            probe = ProposedChange(club=club, kind=child["kind"], payload=cleaned, before={})
+            try:
+                target = kind.apply(probe, None)
+            except ChangeInvalid as exc:
+                raise ChangeInvalid(f"{child['temp_id']}: {exc}", errors=exc.errors) from exc
+            # Register ref targets: only item_create and shop_create children
+            # provide ref targets for other children to use.
+            if child["kind"] in ("item_create", "shop_create"):
+                family = "item" if child["kind"] == "item_create" else "shop"
+                probe.target_id = target.pk
+                temp_to_id[(family, child["temp_id"])] = probe.target_id
+                id_to_temp[(family, probe.target_id)] = child["temp_id"]
+            child["cleaned"] = cleaned
+            child["before"] = probe.before
+        # Restore refs so the stored payload keeps temp ids.
+        for child in cleaned_children:
+            _restore_refs(child["cleaned"], child["kind"], id_to_temp)
+        transaction.set_rollback(True)
+
+    first_name = (cleaned_children[0]["cleaned"] or {}).get("name") or "unnamed"
+    return {
+        "name": name or f"Bundle: {first_name}",
+        "children": [
+            {
+                "temp_id": child["temp_id"],
+                "kind": child["kind"],
+                "payload": child["cleaned"],
+                "before": child.get("before", {}),
+            }
+            for child in cleaned_children
+        ],
+    }
+
+
+def snapshot(club, cleaned: dict) -> dict:
+    """Snapshot before state. Empty for a new bundle."""
+    return {}
+
+
+def _temp_to_id_map(parent):
+    """Map (family, temp_id) -> real target id for the parent's approved children."""
+    result = {}
+    for child in parent.children.filter(status=ProposedChange.Status.APPROVED):
+        if child.kind == "item_create":
+            result[("item", child.temp_id)] = child.target_id
+        elif child.kind == "shop_create":
+            result[("shop", child.temp_id)] = child.target_id
+    return result
+
+
+def apply_child(child, actor, ids):
+    """Apply one pending child: resolve refs to real ids, run the child kind's
+    apply on a probe row, copy applied/target back, and mark the child approved."""
+    kind = get_kind(child.kind)
+    payload = copy.deepcopy(child.payload or {})
+    try:
+        _resolve_refs(payload, child.kind, ids, set(ids.keys()), {})
+    except ChangeInvalid as exc:
+        raise ChangeInvalid(f"{child.temp_id}: {exc}", errors=exc.errors) from exc
+    probe = ProposedChange(
+        club=child.club, kind=child.kind, payload=payload, before=child.before or {}
+    )
+    target = kind.apply(probe, actor)
+    child.applied = probe.applied
+    child.target = target
+    child.status = ProposedChange.Status.APPROVED
+    child.approved_by = actor
+    child.approved_at = timezone.now()
+    child.save(
+        update_fields=[
+            "applied",
+            "target_content_type",
+            "target_id",
+            "status",
+            "approved_by",
+            "approved_at",
+        ]
+    )
+    write_audit(child, actor, TokenAuditLog.Action.APPROVE)
+    return child
+
+
+def undo_child(child, actor):
+    """Undo one approved child and mark it reversed."""
+    if child.status != ProposedChange.Status.APPROVED:
+        raise ChangeNotUndoable("Only approved children can be undone")
+    kind = get_kind(child.kind)
+    kind.undo(child, actor)
+    child.status = ProposedChange.Status.REVERSED
+    child.reversed_by = actor
+    child.reversed_at = timezone.now()
+    child.save(update_fields=["status", "reversed_by", "reversed_at"])
+    write_audit(child, actor, TokenAuditLog.Action.UNDO)
+
+
+def apply(change, actor):
+    """Apply every child of the bundle in id order. Approved children contribute
+    their target id; pending children are applied. Any error aborts the whole
+    services.changes.approve transaction, so nothing remains."""
+    children = change.children.select_for_update().order_by("id")
+    ids = _temp_to_id_map(change)
+    applied_children = {}
+    for child in children:
+        if child.status == ProposedChange.Status.APPROVED:
+            if child.kind == "item_create":
+                applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
+                ids[("item", child.temp_id)] = child.target_id
+            elif child.kind == "shop_create":
+                applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
+                ids[("shop", child.temp_id)] = child.target_id
+            continue
+        apply_child(child, actor, ids)
+        if child.kind == "item_create":
+            ids[("item", child.temp_id)] = child.target_id
+        elif child.kind == "shop_create":
+            ids[("shop", child.temp_id)] = child.target_id
+        applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
+    change.applied = {"children": applied_children}
+    change.target = None
+    return None
+
+
+def approve_child(child, actor):
+    """Approve one child of a bundle (used by the bundle page). Refuses if the
+    parent or child is not pending, or if the child waits on unapproved
+    siblings. When no child stays pending, marks the parent approved."""
+    with transaction.atomic():
+        parent = ProposedChange.objects.select_for_update().get(pk=child.parent_id)
+        child = ProposedChange.objects.select_for_update().get(pk=child.pk)
+        if parent.status != ProposedChange.Status.PENDING:
+            raise ChangeNotApplicable(f"The bundle is already {parent.status}.")
+        if child.status != ProposedChange.Status.PENDING:
+            raise ChangeNotApplicable(
+                f"Only pending children can be approved (current: {child.status})."
+            )
+        approved_temp_ids = {
+            c.temp_id for c in parent.children.filter(status=ProposedChange.Status.APPROVED)
+        }
+        waiting = _waiting_names(child, parent, approved_temp_ids)
+        if waiting:
+            raise ChangeNotApplicable("Waiting for: " + ", ".join(waiting))
+        ids = _temp_to_id_map(parent)
+        apply_child(child, actor, ids)
+        if not parent.children.filter(status=ProposedChange.Status.PENDING).exists():
+            parent.status = ProposedChange.Status.APPROVED
+            parent.applied = {
+                "children": {
+                    c.temp_id: {"kind": c.kind, "id": c.target_id}
+                    for c in parent.children.order_by("id")
+                }
+            }
+            parent.approved_by = actor
+            parent.approved_at = timezone.now()
+            parent.save(update_fields=["status", "applied", "approved_by", "approved_at"])
+            write_audit(parent, actor, TokenAuditLog.Action.APPROVE)
+    return child
+
+
+def undo(change, actor):
+    """Undo every approved child in reverse id order, then reverse the bundle.
+    A refusal changes nothing (the service transaction rolls back)."""
+    children = list(change.children.select_for_update().order_by("id"))
+    for child in reversed(children):
+        if child.status != ProposedChange.Status.APPROVED:
+            continue
+        try:
+            undo_child(child, actor)
+        except ChangeNotUndoable as exc:
+            name = (child.payload or {}).get("name", child.temp_id)
+            raise ChangeNotUndoable(f"{name}: {exc}") from exc
+    change.status = ProposedChange.Status.REVERSED
+    change.reversed_by = actor
+    change.reversed_at = timezone.now()
+    change.save(update_fields=["status", "reversed_by", "reversed_at"])
+    write_audit(change, actor, TokenAuditLog.Action.UNDO)
+    return change
+
+
+def _child_name(child) -> str:
+    """Return a display name for a bundle child (used by diff and views)."""
+    payload = child.payload or {}
+    if child.kind == "shop_create":
+        return payload.get("name", child.temp_id)
+    if child.kind == "shop_stock_update":
+        shop_ref = payload.get("shop_ref")
+        shop_id = payload.get("shop_id")
+        if shop_ref:
+            return f"Stock for {shop_ref}"
+        if shop_id:
+            from shops.models import Shop
+
+            shop = Shop.objects.filter(pk=shop_id).first()
+            if shop:
+                return f"Stock for {shop.name}"
+            return f"Stock for shop {shop_id}"
+        return f"Stock for {child.temp_id}"
+    return payload.get("name", child.temp_id)
+
+
+def diff(change) -> list[DiffRow]:
+    """One row per child: temp id, kind label and name/status.
+
+    Works for both saved changes (reads child rows from the database) and
+    unsaved changes (reads children from the payload, as used during validate).
+    """
+    rows = []
+    db_children = change.children.all() if change.pk else []
+    if db_children:
+        children_iter = db_children.order_by("id")
+        for child in children_iter:
+            try:
+                kind_label = get_kind(child.kind).label
+            except ChangeInvalid:
+                kind_label = child.kind
+            name = _child_name(child)
+            rows.append(
+                DiffRow(
+                    label=child.temp_id,
+                    before="—",
+                    after=f"{kind_label}: {name} ({child.get_status_display()})",
+                )
+            )
+    else:
+        # Unsaved change: read children from the payload.
+        for child in (change.effective_payload or {}).get("children", []):
+            try:
+                kind_label = get_kind(child.get("kind", "")).label
+            except ChangeInvalid:
+                kind_label = child.get("kind", "?")
+            name = (child.get("payload") or {}).get("name", child.get("temp_id", "?"))
+            if child.get("kind") == "shop_stock_update":
+                payload = child.get("payload") or {}
+                shop_ref = payload.get("shop_ref")
+                shop_id = payload.get("shop_id")
+                if shop_ref:
+                    name = f"Stock for {shop_ref}"
+                elif shop_id:
+                    name = f"Stock for shop {shop_id}"
+            rows.append(
+                DiffRow(
+                    label=child.get("temp_id", "?"),
+                    before="—",
+                    after=f"{kind_label}: {name} (pending)",
+                )
+            )
+    return rows
+
+
+def flat_to_children(flat: dict) -> list[dict]:
+    """Convert and validate flat bundle format to children list.
+
+    Accepts a dict with optional keys: items, shops, stock, action.
+    Order: items, shops, stock, action. This order ensures refs resolve:
+    items can be referenced by stock, shops can be referenced by stock,
+    action can reference items.
+
+    Each item/shop/stock/action dict must have a ``temp_id`` field (required for
+    items and shops; optional for stock and action with defaults $stock1.. and $action).
+    Stock entries require shop_ref or shop_id and a non-empty lines list.
+    Each line requires item_ref or item_id and action must be 'add'.
+
+    Raises ChangeInvalid with A20-compatible messages for any validation failure.
+    """
+    # Validate types at top level
+    items = flat.get("items")
+    shops = flat.get("shops")
+    stock = flat.get("stock")
+    action = flat.get("action")
+
+    if items is not None:
+        if not isinstance(items, list):
+            raise ChangeInvalid("items must be a list of child proposals.")
+    if shops is not None:
+        if not isinstance(shops, list):
+            raise ChangeInvalid("shops must be a list of child proposals.")
+    if stock is not None:
+        if not isinstance(stock, list):
+            raise ChangeInvalid("stock must be a list of child proposals.")
+    if action is not None:
+        if not isinstance(action, dict):
+            raise ChangeInvalid("action must be an object.")
+
+    children = []
+    # Items
+    if items:
+        for idx, item in enumerate(items):
+            where = f"items[{idx}]"
+            if not isinstance(item, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(item)
+            temp_id = payload.pop("temp_id", None)
+            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                raise ChangeInvalid(f"{where}: temp_id is required (for example $rope).")
+            children.append({"temp_id": temp_id, "kind": "item_create", "payload": payload})
+    # Shops
+    if shops:
+        for idx, shop in enumerate(shops):
+            where = f"shops[{idx}]"
+            if not isinstance(shop, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(shop)
+            temp_id = payload.pop("temp_id", None)
+            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                raise ChangeInvalid(f"{where}: temp_id is required (for example $shop1).")
+            children.append({"temp_id": temp_id, "kind": "shop_create", "payload": payload})
+    # Stock
+    if stock:
+        for idx, stock_entry in enumerate(stock):
+            where = f"stock[{idx}]"
+            if not isinstance(stock_entry, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(stock_entry)
+            temp_id = payload.pop("temp_id", f"$stock{idx + 1}")
+            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                raise ChangeInvalid(f"{where}: temp_id must match ^\\$[a-z][a-z0-9_]{{0,38}}$.")
+            # Validate stock entry structure
+            if "shop_ref" not in payload and "shop_id" not in payload:
+                raise ChangeInvalid(f"{where}: stock entry requires shop_ref or shop_id.")
+            if "shop_ref" in payload and "shop_id" in payload:
+                raise ChangeInvalid(f"{where}: both shop_ref and shop_id provided.")
+            lines = payload.get("lines")
+            if not isinstance(lines, list) or not lines:
+                raise ChangeInvalid(f"{where}: stock entry requires a non-empty lines list.")
+            for line_idx, line in enumerate(lines):
+                if not isinstance(line, dict):
+                    raise ChangeInvalid(f"{where}: lines[{line_idx}] must be an object.")
+                if "item_ref" not in line and "item_id" not in line:
+                    raise ChangeInvalid(f"{where}: lines[{line_idx}] requires item_ref or item_id.")
+                if "item_ref" in line and "item_id" in line:
+                    raise ChangeInvalid(
+                        f"{where}: lines[{line_idx}]: both item_id and item_ref provided."
+                    )
+                if "action" in line and line["action"] != "add":
+                    raise ChangeInvalid(
+                        f"{where}: lines[{line_idx}]: bundle stock lines can only add. "
+                        f"Use propose_shop_stock to change or remove stock."
+                    )
+            children.append({"temp_id": temp_id, "kind": "shop_stock_update", "payload": payload})
+    # Action
+    if action is not None:
+        payload = dict(action)
+        temp_id = payload.pop("temp_id", "$action")
+        if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+            raise ChangeInvalid("action: temp_id must match ^\\$[a-z][a-z0-9_]{0,38}$")
+        children.append({"temp_id": temp_id, "kind": "downtime_action_create", "payload": payload})
+    return children
+
+
+bundle = ChangeKind(
+    key="bundle",
+    label="Bundle",
+    validate=validate,
+    snapshot=snapshot,
+    apply=apply,
+    undo=undo,
+    diff=diff,
+)
+
+register(bundle)
+
+
+# ---------------------------------------------------------------------------
+# Service: propose a bundle (parent row + child rows in one transaction)
+
+
+def propose_bundle(connection, children_raw, name="", note="", idempotency_key=""):
+    """Propose a bundle: one parent row plus one child row per child.
+
+    Returns ``(change, created)``. With an idempotency key that matches an
+    existing row, returns that row with ``created: False``.
+
+    Refuses an empty bundle (needs 1 or more children) and more than
+    ``MAX_BUNDLE_CHILDREN`` children. Validation is the bundle kind's dry run,
+    so every child kind rule applies unchanged.
+    """
+    if len(note or "") > 2000:
+        raise ChangeInvalid("Note exceeds 2000 characters")
+    idempotency_key = (idempotency_key or "").strip()
+    if idempotency_key and len(idempotency_key) > 200:
+        raise ChangeInvalid("idempotency_key must be at most 200 characters.")
+
+    club = connection.club
+    raw = {"name": name, "children": children_raw}
+
+    # Validate up front (dry run, rolled back) so the child rows can be created
+    # from the cleaned result without re-reading the stored payload after propose.
+    cleaned = validate(club, raw)
+
+    with transaction.atomic():
+        try:
+            check_pending_cap(connection, "bundle", "bundle")
+        except PendingCapExceeded:
+            raise
+        change, created = changes_service.propose(
+            connection, "bundle", raw, note=note, idempotency_key=idempotency_key
+        )
+        if not created:
+            return change, False
+        for child in cleaned["children"]:
+            ProposedChange.objects.create(
+                club=club,
+                connection=connection,
+                kind=child["kind"],
+                payload=child["payload"],
+                before=child.get("before", {}),
+                parent=change,
+                temp_id=child["temp_id"],
+                status=ProposedChange.Status.PENDING,
+            )
+        write_audit(change, connection.user, TokenAuditLog.Action.PROPOSE)
+
+    return change, True

@@ -225,24 +225,28 @@ def test_played_as_other_character_when_selected_did_not_play(club_and_data):
     assert result["played_as"] == "Borin Stonefist"
 
 
-def test_did_not_play_when_no_attendance(club_and_data):
-    """No attendance row -> 'You did not play'."""
+def test_did_not_play_when_attendance_taken_but_player_absent(club_and_data):
+    """Attendance taken for another character -> 'You did not play' (not pending)."""
     club = club_and_data["club"]
     club_and_data["gm_membership"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
+    char3 = club_and_data["char3"]
 
-    _make_session(
+    session = _make_session(
         club,
         timezone.datetime(2024, 5, 15, 18, 0, tzinfo=UTC),
         timezone.datetime(2024, 5, 15, 22, 0, tzinfo=UTC),
         recap="Session recap",
     )
-    # No attendance rows at all
+    # Attendance taken: another player attended
+    SessionAttendance.objects.create(session=session, character=char3, played=True)
+
     now = timezone.datetime(2024, 6, 1, 12, 0, tzinfo=UTC)
     result = last_session.build(club, membership, char, now)
 
     assert result["played_as"] is None
+    assert result["attendance_pending"] is False
 
 
 def test_did_not_play_when_played_false(club_and_data):
@@ -757,14 +761,16 @@ def test_streak_three_played_sessions(club_and_data):
     assert result["streak_is_best"] is True
 
 
-def test_streak_zero_never_played(club_and_data):
-    """Ended sessions but no attendance -> streak 0."""
+def test_streak_zero_when_attendance_taken_but_player_never_played(club_and_data):
+    """Attendance taken on all sessions but player never played -> streak 0."""
     club = club_and_data["club"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
+    char3 = club_and_data["char3"]
 
     for offset in range(3):
-        _make_ended_session(club, offset)
+        s = _make_ended_session(club, offset)
+        _attend(char3, s, played=True)  # Another player attended
 
     current, best = last_session.streak_stats(char, _STREAK_NOW)
     assert (current, best) == (0, 0)
@@ -775,16 +781,19 @@ def test_streak_zero_never_played(club_and_data):
 
 
 def test_streak_zero_missed_latest(club_and_data):
-    """Played earlier sessions but missed the newest -> current streak 0, best 2."""
+    """Played earlier sessions but missed the newest
+    (attendance taken) -> current streak 0, best 2."""
     club = club_and_data["club"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
+    char3 = club_and_data["char3"]
 
     s1 = _make_ended_session(club, 0)
     _attend(char, s1, played=True)
     s2 = _make_ended_session(club, 1)
     _attend(char, s2, played=True)
-    _make_ended_session(club, 2)  # no attendance row: missed
+    s3 = _make_ended_session(club, 2)
+    _attend(char3, s3, played=True)  # Attendance taken, but this player missed
 
     current, best = last_session.streak_stats(char, _STREAK_NOW)
     assert (current, best) == (0, 2)
@@ -834,14 +843,16 @@ def test_cancelled_session_does_not_break_streak(club_and_data):
 
 
 def test_gap_breaks_streak(club_and_data):
-    """Play, miss, play, play -> streak 2."""
+    """Play, miss (attendance taken), play, play -> streak 2."""
     club = club_and_data["club"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
+    char3 = club_and_data["char3"]
 
     s1 = _make_ended_session(club, 0)
     _attend(char, s1, played=True)
-    _make_ended_session(club, 1)  # missed: no attendance row
+    s2 = _make_ended_session(club, 1)
+    _attend(char3, s2, played=True)  # Attendance taken, this player missed
     s3 = _make_ended_session(club, 2)
     _attend(char, s3, played=True)
     s4 = _make_ended_session(club, 3)
@@ -899,15 +910,17 @@ def test_future_session_ignored(club_and_data):
 
 
 def test_best_is_longest_run_not_current(club_and_data):
-    """Older run of 4, gap, run of 2 -> streak 2, best 4, not best."""
+    """Older run of 4, gap (attendance taken), run of 2 -> streak 2, best 4, not best."""
     club = club_and_data["club"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
+    char3 = club_and_data["char3"]
 
     for offset in range(4):
         s = _make_ended_session(club, offset)
         _attend(char, s, played=True)
-    _make_ended_session(club, 4)  # missed
+    s5 = _make_ended_session(club, 4)
+    _attend(char3, s5, played=True)  # Attendance taken, this player missed
     s6 = _make_ended_session(club, 5)
     _attend(char, s6, played=True)
     s7 = _make_ended_session(club, 6)
@@ -922,15 +935,17 @@ def test_best_is_longest_run_not_current(club_and_data):
 
 
 def test_tied_run_counts_as_best(club_and_data):
-    """Run of 2, gap, run of 2 -> streak 2, best 2, ties count as best."""
+    """Run of 2, gap (attendance taken), run of 2 -> streak 2, best 2, ties count as best."""
     club = club_and_data["club"]
     membership = club_and_data["player_membership"]
     char = club_and_data["char1"]
+    char3 = club_and_data["char3"]
 
     for offset in range(2):
         s = _make_ended_session(club, offset)
         _attend(char, s, played=True)
-    _make_ended_session(club, 2)  # missed
+    s3 = _make_ended_session(club, 2)
+    _attend(char3, s3, played=True)  # Attendance taken, this player missed
     s4 = _make_ended_session(club, 3)
     _attend(char, s4, played=True)
     s5 = _make_ended_session(club, 4)
@@ -1038,11 +1053,15 @@ def test_dashboard_best_streak_line_absent(club_and_data, client):
     club_and_data["player_membership"]
     club_and_data["gm_membership"]
     char = club_and_data["char1"]
+    char3 = club_and_data["char3"]
 
     for offset in range(4):
         s = _make_ended_session(club, offset)
         SessionAttendance.objects.create(session=s, character=char, played=True)
-    _make_ended_session(club, 4)  # missed
+    s5 = _make_ended_session(club, 4)
+    SessionAttendance.objects.create(
+        session=s5, character=char3, played=True
+    )  # Attendance taken, this player missed
     s6 = _make_ended_session(club, 5)
     SessionAttendance.objects.create(session=s6, character=char, played=True)
     s7 = _make_ended_session(club, 6)

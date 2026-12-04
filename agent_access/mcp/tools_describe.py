@@ -1,0 +1,118 @@
+"""Agent tool: describe the MCP server's tools, kinds, limits and allowed values.
+
+Read only. Club scoped (but returns the same data for any club).
+"""
+
+from typing import Any
+
+from asgiref.sync import async_to_sync
+
+from agent_access.change_kinds import all_kinds
+from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
+from agent_access.mcp.server import agent_tool, server
+
+
+def _is_int_value(value: Any) -> bool:
+    """Return True if value is an int (not bool, not list, not tuple, not dict)."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+@agent_tool
+def describe_mcp(ctx) -> dict[str, Any]:
+    """Describe this MCP server: tools, kinds, limits, and allowed values.
+
+    Returns:
+    - tools: list of {name, description, fields[], accepts_idempotency_key, read_only}
+      Each field has: name, type, required, default, enum, limit {key, value}
+    - kinds: list of {key, label} from the change kind registry
+    - limits: all integer values from LIMITS (e.g., max_name, min_cost)
+    - allowed_values: all non-integer values from LIMITS (e.g., statuses, magic_types)
+    - cost_rule: human-readable rule for downtime action cost
+    """
+    # 1. Tools from the MCP server registry
+    tools = async_to_sync(server.list_tools)()
+    tools_out = []
+    for tool in tools:
+        # tool is a Tool object with name, description, input_schema
+        schema = getattr(tool, "input_schema", {}) or {}
+        props = schema.get("properties", {}) or {}
+        required = set(schema.get("required", []) or [])
+
+        fields_out = []
+        for field_name, field_schema in props.items():
+            field_type = field_schema.get("type", "string")
+            field_enum = field_schema.get("enum")
+            field_default = field_schema.get("default")
+            is_required = field_name in required
+
+            field_info = {
+                "name": field_name,
+                "type": field_type,
+                "required": is_required,
+            }
+            if field_default is not None:
+                field_info["default"] = field_default
+            if field_enum is not None:
+                field_info["enum"] = field_enum
+
+            # Attach limit info if this field is in FIELD_LIMITS
+            if field_name in FIELD_LIMITS:
+                limit_key = FIELD_LIMITS[field_name]
+                limit_value = LIMITS.get(limit_key)
+                if limit_value is not None:
+                    field_info["limit"] = {"key": limit_key, "value": limit_value}
+
+            fields_out.append(field_info)
+
+        # Check if tool accepts idempotency_key (has the parameter)
+        accepts_idempotency = "idempotency_key" in props
+
+        # Tool is read_only if it's not a propose_* or validate tool
+        tool_name = getattr(tool, "name", "")
+        read_only = not (tool_name.startswith("propose_") or tool_name == "validate")
+
+        tools_out.append(
+            {
+                "name": tool_name,
+                "description": getattr(tool, "description", "") or "",
+                "fields": fields_out,
+                "accepts_idempotency_key": accepts_idempotency,
+                "read_only": read_only,
+            }
+        )
+
+    # 2. Kinds from the registry
+    kinds_out = [{"key": k.key, "label": k.label} for k in all_kinds()]
+
+    # 3. Limits and allowed_values split by type
+    limits_out = {}
+    allowed_values_out = {}
+    for key, value in LIMITS.items():
+        if _is_int_value(value):
+            limits_out[key] = value
+        else:
+            # Lists, tuples, dicts -> allowed_values
+            # Convert tuples to lists for JSON
+            if isinstance(value, (tuple, set)):
+                allowed_values_out[key] = list(value)
+            elif isinstance(value, dict):
+                allowed_values_out[key] = {
+                    k: (list(v) if isinstance(v, (tuple, set)) else v) for k, v in value.items()
+                }
+            else:
+                allowed_values_out[key] = value
+
+    # 4. Cost rule in words
+    cost_rule = (
+        "Downtime actions cost a whole number of downtime points (1 or more). "
+        'There is no cost unit: no "days" unit, no coin cost, no item cost. '
+        "Points are spent at downtime actions; items and coins are spent elsewhere (quests, shops)."
+    )
+
+    return {
+        "tools": tools_out,
+        "kinds": kinds_out,
+        "limits": limits_out,
+        "allowed_values": allowed_values_out,
+        "cost_rule": cost_rule,
+    }

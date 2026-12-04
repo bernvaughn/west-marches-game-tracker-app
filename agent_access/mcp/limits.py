@@ -21,12 +21,18 @@ MAX_UNIT_NAME = 40
 MAX_INT = 2147483647
 MAX_SLOTS = 50
 MAX_SLOT_OPTIONS = 20
+MAX_BUNDLE_CHILDREN = 25
 
 MIN_COST = 1
 
 # Cost is a whole number of downtime points, 1 or more. There is no cost unit:
 # no "days" unit, no coin cost, no item cost. Points are spent at downtime
 # actions; items and coins are spent elsewhere (quests, shops).
+
+# Reward table limits for downtime action entries.
+MAX_ENTRIES = 25
+MAX_ENTRY_ITEMS = 20
+MAX_INT = 2_147_483_647
 
 STATUSES = ("pending", "approved", "rejected")
 CHANGE_STATUSES = ("pending", "approved", "rejected", "reversed")
@@ -48,6 +54,8 @@ LIMITS = {
     "max_limit": MAX_LIMIT,
     "default_list_limit": DEFAULT_LIST_LIMIT,
     "min_cost": MIN_COST,
+    "max_entries": MAX_ENTRIES,
+    "max_entry_items": MAX_ENTRY_ITEMS,
     "statuses": STATUSES,
     "change_statuses": CHANGE_STATUSES,
     "list_status_all": LIST_STATUS_ALL,
@@ -58,4 +66,20 @@ LIMITS = {
     "max_int": MAX_INT,
     "max_slots": MAX_SLOTS,
     "max_slot_options": MAX_SLOT_OPTIONS,
+    "max_bundle_children": MAX_BUNDLE_CHILDREN,
+}
+
+# Maps a field name (as it appears in payloads) to the LIMITS key that governs it.
+# Used by validate() for shared field checks and by describe_mcp to annotate fields.
+FIELD_LIMITS = {
+    "name": "max_name",
+    "description": "max_text",
+    "traits": "max_text",
+    "details": "max_text",
+    "gm_details": "max_text",
+    "keeper_description": "max_text",
+    "note": "max_note",
+    "idempotency_key": "max_idempotency_key",
+    "cost": "min_cost",
+    "limit": "max_limit",
 }

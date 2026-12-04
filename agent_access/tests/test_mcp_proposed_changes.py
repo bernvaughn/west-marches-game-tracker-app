@@ -289,6 +289,15 @@ def test_list_proposed_changes_rows_include_expected_fields(call, gm_connection,
         "review_url",
         "created",
         "decided",
+        "decision_note",
+        "edited_payload",
+        "effective_payload",
+        "revision",
+        "changed_at",
+        "target_type",
+        "target_id",
+        "created_id",
+        "children",
     }
     assert set(row.keys()) == expected_fields
 

@@ -334,6 +334,14 @@ EXCLUDED = {
     "agent_access:change_reject": "POST only.",
     "agent_access:change_undo": "POST only.",
     "agent_access:change_edit": "POST only.",
+    "agent_access:bundle_approve": "POST only.",
+    "agent_access:bundle_reject": "POST only.",
+    "agent_access:bundle_undo": "POST only.",
+    "agent_access:bundle_child_approve": "POST only.",
+    "agent_access:bundle_detail": (
+        "Bundle review page: no demo bundle proposal exists yet; screenshots deferred to review "
+        "(story A20)."
+    ),
     "accounts:quick_action_sell_junk": "HTMX partial endpoint for sell junk modal.",
     "accounts:quick_action_buy_potions": "HTMX partial endpoint for buy potions modal.",
     "accounts:character_preview": "HTMX partial (JSON), not a page.",

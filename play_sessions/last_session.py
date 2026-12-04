@@ -53,7 +53,9 @@ def streak_stats(character, now):
 
     The current streak walks the ended, non-cancelled sessions from oldest to
     newest and counts how many in a row the character played. A missed ended
-    session (no attendance row, or played=False) resets the run to 0.
+    session (attendance taken and played=False) resets the run to 0.
+    Sessions where attendance has not been taken (no SessionAttendance rows)
+    are skipped entirely and do not break the streak.
     Cancelled sessions are excluded entirely and never break the streak.
     Best is the longest run over all history.
     """
@@ -62,6 +64,15 @@ def streak_stats(character, now):
 
     ended = ended_sessions(character.club, now)
     session_ids = list(ended.order_by("starts_at", "id").values_list("pk", flat=True))
+
+    # Sessions where attendance has been taken (at least one SessionAttendance row exists)
+    attendance_taken_session_ids = set(
+        SessionAttendance.objects.filter(session__in=ended)
+        .values_list("session_id", flat=True)
+        .distinct()
+    )
+
+    # Sessions the character played (played=True)
     played = set(
         SessionAttendance.objects.filter(
             character=character, session__in=ended, played=True
@@ -72,6 +83,9 @@ def streak_stats(character, now):
     best = 0
     run = 0
     for session_id in session_ids:
+        # Skip sessions where attendance has not been taken
+        if session_id not in attendance_taken_session_ids:
+            continue
         if session_id in played:
             run += 1
             best = max(best, run)
@@ -97,6 +111,9 @@ def build(club, membership, character, now):
     session = latest_ended_session(club, now)
     if session is None:
         return None
+
+    # Check if attendance has been taken for this session
+    attendance_pending = not SessionAttendance.objects.filter(session=session).exists()
 
     # Check if the member played at this session with any character
     member_played = SessionAttendance.objects.filter(
@@ -172,6 +189,7 @@ def build(club, membership, character, now):
             "recap": session.recap,
         },
         "played_as": played_as,
+        "attendance_pending": attendance_pending,
         "tally": tally,
         "milestones": milestones,
         "next_milestone": next_milestone,
