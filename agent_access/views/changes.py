@@ -201,6 +201,9 @@ def change_list(request, club_slug):
 @club_admin_required
 def change_detail(request, club_slug, pk):
     change = club_get_object_or_404(request, ProposedChange, pk=pk)
+    if change.kind == "bundle" or change.parent_id:
+        target_pk = change.parent_id if change.parent_id else change.pk
+        return redirect("agent_access:bundle_detail", club_slug=club_slug, pk=target_pk)
     return render(
         request,
         "agent_access/changes/detail.html",

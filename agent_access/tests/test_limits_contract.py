@@ -10,6 +10,7 @@ from agent_access.mcp.limits import (
     CHANGE_STATUSES,
     LIMITS,
     MAGIC_TYPES,
+    MAX_BUNDLE_CHILDREN,
     MAX_IDEMPOTENCY_KEY,
     MAX_INT,
     MAX_LIMIT,
@@ -135,6 +136,7 @@ def test_limits_match_current_behaviour():
     assert MAX_INT == 2147483647
     assert MAX_SLOTS == 50
     assert MAX_SLOT_OPTIONS == 20
+    assert MAX_BUNDLE_CHILDREN == 25
 
 
 def test_limits_table_contains_all_keys():
@@ -162,6 +164,7 @@ def test_limits_table_contains_all_keys():
         "max_int",
         "max_slots",
         "max_slot_options",
+        "max_bundle_children",
     }
     assert set(LIMITS.keys()) == expected
 
