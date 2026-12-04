@@ -1,0 +1,12 @@
+{% comment %}_mix_list: a ranked name/count list for the species, class and pair cards (U179).
+Context: data.rows of {"rank", "name", "count"}. Shows an empty state when there are no rows.{% endcomment %}
+<ul class="list-unstyled">
+  {% for row in data.rows %}
+  <li class="mb-1 d-flex justify-content-between">
+    <span>{{ row.rank }}. {{ row.name }}</span>
+    <span>{{ row.count }}</span>
+  </li>
+  {% empty %}
+  {% include "components/empty_state.html" with text="No characters yet." icon="people" %}
+  {% endfor %}
+</ul>

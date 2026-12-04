@@ -1,0 +1,12 @@
+{% comment %}Characters by level card (U180).{% endcomment %}
+<ul class="list-unstyled">
+  {% for row in data.rows %}
+  <li class="mb-1 d-flex justify-content-between align-items-center">
+    <span>Level {{ row.level }}</span>
+    <span>{{ row.count }} character{{ row.count|pluralize }}</span>
+    <progress value="{{ row.count }}" max="{{ row.max }}">{{ row.count }}</progress>
+  </li>
+  {% empty %}
+  {% include "components/empty_state.html" with text="No characters with a level yet." icon="bar-chart" %}
+  {% endfor %}
+</ul>
