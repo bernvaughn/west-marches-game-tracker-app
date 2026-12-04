@@ -371,7 +371,10 @@ VALID_SAMPLES = {
 
 def test_every_kind_has_valid_sample():
     """Guard: every registered kind must have a valid sample payload in VALID_SAMPLES."""
-    registered_keys = {k.key for k in all_kinds()}
+    # Test-only kinds registered dynamically in other tests (e.g., test_changes_model.py)
+    # are not production kinds and don't need samples in this guard test.
+    test_only_kinds = {"audit_kind", "meta_kind"}
+    registered_keys = {k.key for k in all_kinds() if k.key not in test_only_kinds}
     sample_keys = set(VALID_SAMPLES.keys())
     missing = registered_keys - sample_keys
     assert not missing, f"Kinds missing valid sample payloads: {missing}"
