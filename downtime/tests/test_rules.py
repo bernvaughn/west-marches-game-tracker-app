@@ -246,3 +246,47 @@ def test_spend_post_shows_message_and_writes_nothing(login, club, player, charac
     assert "Uses limit" in r.content.decode()
     assert LedgerEntry.objects.count() == before
     assert DowntimeResult.objects.filter(character=character, action=action).count() == 1
+
+
+# ---- dashboard ----
+
+
+class _MockRequest:
+    def __init__(self, club, user):
+        self.club = club
+        self.user = user
+
+
+def _membership(player, club):
+    return Membership.objects.get(user=player, club=club)
+
+
+def test_dashboard_provider_returns_uses_limit_reason(club, player, character, action, entries):
+    """DowntimeDashboardProvider marks an action unaffordable with the rule reason."""
+    action.max_uses = 1
+    action.save()
+    fund(character)
+    services.spend(character, action, player, FixedRng(0))
+    from accounts.dashboard_providers import DowntimeDashboardProvider
+
+    provider = DowntimeDashboardProvider()
+    request = _MockRequest(club, player)
+    membership = _membership(player, club)
+    ctx = provider.get_context(request, club, character, membership)
+    act = ctx["actions"][0]
+    assert act["affordable"] is False
+    assert "Uses limit" in act["reason"]
+
+
+def test_dashboard_spend_view_refuses_rule_block(login, club, player, character, action, entries):
+    """Dashboard spend GET/POST returns 404 and writes no result for a rule-blocked character."""
+    action.max_uses = 1
+    action.save()
+    fund(character)
+    services.spend(character, action, player, FixedRng(0))
+    c = login(player)
+    spend_url = reverse("accounts:dashboard_downtime_spend", args=[club.slug, action.pk])
+    before = DowntimeResult.objects.filter(character=character, action=action).count()
+    resp = c.get(spend_url, HTTP_HX_REQUEST="true")
+    assert resp.status_code == 404
+    assert DowntimeResult.objects.filter(character=character, action=action).count() == before

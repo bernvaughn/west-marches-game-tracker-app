@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='downtimeaction',
             name='max_uses',
-            field=models.PositiveIntegerField(blank=True, help_text='Max times a character can take this action (ever, or within period_days if set).', null=True, validators=[django.core.validators.MinValueValidator(1)]),
+            field=models.PositiveIntegerField(blank=True, help_text='Max times a character can take this action (ever or within period_days).', null=True, validators=[django.core.validators.MinValueValidator(1)]),
         ),
         migrations.AddField(
             model_name='downtimeaction',
