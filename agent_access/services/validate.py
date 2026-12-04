@@ -196,16 +196,6 @@ def _check_shared_fields(payload: dict, errors: list[str]) -> set[str]:
                 errors.append(f"{field} must be at most {limit_value} characters")
                 shared_error_fields.add(field)
 
-        elif limit_key == "max_note":
-            if isinstance(value, str) and len(value) > limit_value:
-                errors.append(f"note must be at most {limit_value} characters")
-                shared_error_fields.add("note")
-
-        elif limit_key == "max_idempotency_key":
-            if isinstance(value, str) and len(value) > limit_value:
-                errors.append(f"idempotency_key must be at most {limit_value} characters")
-                shared_error_fields.add("idempotency_key")
-
         elif limit_key == "min_cost":
             if value is not None:
                 try:

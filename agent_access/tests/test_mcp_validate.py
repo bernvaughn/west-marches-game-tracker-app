@@ -344,6 +344,10 @@ VALID_SAMPLES = {
     "downtime_action_update": VALID_PAYLOADS["downtime_action_update"],
     "downtime_action_retire": VALID_PAYLOADS["downtime_action_retire"],
     "shop_create": VALID_PAYLOADS["shop_create"],
+    "shop_stock_update": {
+        "shop_id": 1,
+        "lines": [{"action": "add", "item_id": 1, "quantity": 10}],
+    },
 }
 
 
@@ -352,9 +356,6 @@ def test_every_kind_has_valid_sample():
     registered_keys = {k.key for k in all_kinds()}
     sample_keys = set(VALID_SAMPLES.keys())
     missing = registered_keys - sample_keys
-    missing.discard("shop_stock_update")
-    missing.discard("audit_kind")
-    missing.discard("meta_kind")
     assert not missing, f"Kinds missing valid sample payloads: {missing}"
 
 
@@ -364,6 +365,15 @@ def _setup_for_kind(club, kind_key):
         DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
     elif kind_key == "downtime_action_retire":
         DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
+    elif kind_key == "shop_stock_update":
+        Shop.objects.create(
+            club=club,
+            name="Test Shop",
+            color="parchment",
+            silhouette="hooded_trader",
+            building="general_store",
+        )
+        Item.objects.create(club=club, name="Test Item")
 
 
 @pytest.mark.parametrize("kind_key,payload", VALID_SAMPLES.items())
@@ -578,6 +588,36 @@ PROPOSE_TOOL_LIMITS = [
     ),
     ("propose_downtime_action", "cost", "min_cost", lambda lim: lim, lambda lim: lim - 1),
     ("propose_downtime_action_update", "cost", "min_cost", lambda lim: lim, lambda lim: lim - 1),
+    # propose_item fields
+    ("propose_item", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item", "description", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item", "traits", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item", "details", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item", "gm_details", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    # note fields for tools that accept note
+    (
+        "propose_downtime_action",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_downtime_action_update",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_downtime_action_retire",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_shop", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
 ]
 
 
@@ -660,6 +700,10 @@ def test_validate_agrees_with_propose_tool_limits(
             f"Tool field limit {field_limit} != describe_mcp limit {limit_value}"
         )
 
+    # Skip propose_item test (item_create kind not yet registered)
+    if tool_name == "propose_item":
+        pytest.skip("propose_item skipped: item_create kind not yet registered")
+
     # Skip propose_awards test (requires character setup)
     if tool_name == "propose_awards":
         pytest.skip("propose_awards test requires character setup")
@@ -712,9 +756,18 @@ def test_validate_agrees_with_propose_tool_limits(
     if field_name == "cost":
         invalid_payload[field_name] = limit_value - 1
 
+    invalid_idempotency_key = None
+    # For cost/idempotency_key field tests on propose_downtime_action/_update,
+    # modify name to avoid duplicate-name short-circuit before cost/idempotency_key checks
+    if field_name in ("cost", "idempotency_key") and tool_name in (
+        "propose_downtime_action",
+        "propose_downtime_action_update",
+    ):
+        invalid_payload["name"] = invalid_payload.get("name", "Test Action") + "-invalid"
     # Use a unique idempotency key to avoid collision with the valid test
     if "idempotency_key" in invalid_payload:
         invalid_payload["idempotency_key"] = invalid_payload["idempotency_key"] + "-invalid"
+        invalid_idempotency_key = invalid_payload["idempotency_key"]
 
     # For name field tests, modify name to be unique
     if field_name == "name" and tool_name in (
@@ -724,47 +777,11 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_shop",
     ):
         invalid_payload["name"] = invalid_payload["name"] + "-invalid"
-    # For other field tests on update/retire, ensure resource exists with original name
+    # For other field tests on update/retire, ensure resource exists with (possibly modified) name
     elif tool_name in ("propose_downtime_action_update", "propose_downtime_action_retire"):
-        _create_resource_for_tool(tool_name, club, base_payload["name"])
+        _create_resource_for_tool(tool_name, club, invalid_payload["name"])
 
-    # Skip tests for fields that the propose tools don't properly validate
-    if (
-        (
-            field_name == "note"
-            and tool_name
-            in (
-                "propose_downtime_action",
-                "propose_shop",
-                "propose_downtime_action_update",
-                "propose_downtime_action_retire",
-                "propose_shop_stock",
-            )
-        )
-        or (
-            field_name == "idempotency_key"
-            and tool_name
-            in (
-                "propose_downtime_action",
-                "propose_downtime_action_update",
-                "propose_downtime_action_retire",
-                "propose_shop",
-                "propose_shop_stock",
-            )
-        )
-        or (
-            field_name == "cost"
-            and tool_name
-            in (
-                "propose_downtime_action",
-                "propose_downtime_action_update",
-            )
-        )
-    ):
-        pytest.skip(f"{tool_name} does not properly validate {field_name}")
-
-    # Separate idempotency_key from payload for propose tool call
-    invalid_idempotency_key = invalid_payload.pop("idempotency_key", None)
+    # Copy idempotency_key for propose call (needed for validate)
     propose_args_invalid = {**invalid_payload}
     if invalid_idempotency_key:
         propose_args_invalid["idempotency_key"] = invalid_idempotency_key
@@ -783,7 +800,7 @@ def test_validate_agrees_with_propose_tool_limits(
 
     # Now run validate with same invalid input
     validate_note = invalid_payload.pop("note", "")
-    validate_idempotency_key = invalid_payload.pop("idempotency_key", "")
+    validate_idempotency_key = invalid_idempotency_key or ""
     validate_result_invalid = validate(
         ctx,
         kind=kind_key,
@@ -839,7 +856,6 @@ def test_propose_tool_completeness(gm_connection):
     tools = async_to_sync(server.list_tools)()
     propose_tools = {t.name for t in tools if t.name.startswith("propose_")}
     table_tools = {entry[0] for entry in PROPOSE_TOOL_LIMITS}
-    propose_tools.discard("propose_item")
     missing = propose_tools - table_tools
     assert not missing, f"Propose tools missing from PROPOSE_TOOL_LIMITS: {missing}"
 
