@@ -663,7 +663,6 @@ def diff(change) -> list[DiffRow]:
     payload = change.effective_payload or {}
     before = change.before or {}
 
-
     # Process each line in order
     for line in payload.get("lines", []):
         action = line["action"]

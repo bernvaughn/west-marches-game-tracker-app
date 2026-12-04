@@ -72,9 +72,7 @@ def _walk_refs(payload, kind, fn):
     Path shape: ``container_key`` (top-level list) -> ``list_key`` (list inside
     each group, or None for top-level) -> ``ref_key`` (the key holding ``$temp_id``).
     """
-    for container_key, list_key, ref_key, target_key, target_family in REF_SPECS.get(
-        kind, ()
-    ):
+    for container_key, list_key, ref_key, target_key, target_family in REF_SPECS.get(kind, ()):
         if container_key is None:
             # Top-level ref (e.g., shop_ref on shop_stock_update)
             if isinstance(payload, dict):
