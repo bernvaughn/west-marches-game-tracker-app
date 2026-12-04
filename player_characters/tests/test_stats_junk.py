@@ -197,6 +197,19 @@ def test_player_and_gm_see_amounts_on_page(club, player, game_master, item, logi
 # ---------------------------------------------------------------------------
 # Rows link to the public shop
 # ---------------------------------------------------------------------------
+def test_rank_appears_once_per_row(club, player, item, login):
+    """The rank is printed once per row (no duplicated native list number)."""
+    owner = _owner(club, player)
+    _open_shop(club, owner, "Aria", [(item, 3)])
+    _open_shop(club, owner, "Borin", [(item, 2)])
+    resp = login(player).get(reverse("characters:stats", args=[club.slug]))
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    # Each row shows its rank exactly once: "1." then "2."
+    assert html.count(">1.<") == 1
+    assert html.count(">2.<") == 1
+
+
 def test_rows_link_to_public_shop(club, player, item, login):
     owner = _owner(club, player)
     char = _open_shop(club, owner, "Aria", [(item, 3)])
