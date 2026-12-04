@@ -1788,7 +1788,7 @@ Owner decisions (2026-12-04):
 
 **U174 A Character Stats page for everyone.** As a player, I want a Character Stats page showing how the club's characters compare, so I can see which characters are in play and which kind to try next. As a game master or club admin, I want the same page, so I can shape loot and shops. *(player_characters, accounts)*
 - Every signed-in member of the club can open it: players, game masters and club admins. It shows only that club's characters.
-- It appears as a "Character stats" entry in the side menu's Town group, and as a top-bar shortcut (U58, U59) with its own icon, placed after Map for now. How the top bar is arranged as it fills up is a separate story for later (see Later).
+- It appears as a "Character stats" entry in the side menu's Characters group, and as a top-bar shortcut (U58, U59) with its own icon, placed after Map for now. How the top bar is arranged as it fills up is a separate story for later (see Later).
 - The page is a set of cards in the dashboard's card style (U84), one per stat, each with a title and a short line saying what it counts.
 - A character counts only if it is alive (no date of death) and not archived. Characters owned by game masters count like any other.
 - A card with nothing to show says so in a clear empty state.
