@@ -7,22 +7,27 @@ from .downtime_action import (
     _date_iso,
     action_fields,
     active_name_clash,
+    entries_snapshot,
+    entry_diff_rows,
+    replace_entries,
     validate_cost,
     validate_dates,
     validate_description,
+    validate_entries,
     validate_name,
 )
 
 
 def validate(club, raw: dict) -> dict:
-    """Validate raw input and return a cleaned dict of the 5 action fields.
+    """Validate raw input and return a cleaned dict of the action fields.
 
     - Rejects unknown keys
     - Name required (200 max), description (5000 max), cost int >= 1 (default 1)
     - Parses start/end dates; end not before start
+    - `entries` is validated and always present in the cleaned dict (default [])
     - Refuses if an active action in the club already has this name (case-insensitive)
     """
-    unknown = set(raw.keys()) - set(FIELDS)
+    unknown = set(raw.keys()) - set(FIELDS) - {"entries"}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
@@ -33,6 +38,7 @@ def validate(club, raw: dict) -> dict:
         cost = 1
     cost = validate_cost(cost)
     start_date, end_date = validate_dates(raw.get("start_date"), raw.get("end_date"))
+    entries = validate_entries(club, raw.get("entries", []))
 
     clash = active_name_clash(club, name)
     if clash is not None:
@@ -49,6 +55,7 @@ def validate(club, raw: dict) -> dict:
         "cost": cost,
         "start_date": _date_iso(start_date),
         "end_date": _date_iso(end_date),
+        "entries": entries,
     }
 
 
@@ -61,7 +68,7 @@ def apply(change, actor):
     """Create the DowntimeAction in the change's club, store `applied`, return it.
 
     Re-checks the active name clash (case-insensitive). A clash leaves the
-    change pending.
+    change pending. Entries are stored after the action is created.
     """
     from downtime.models import DowntimeAction
 
@@ -74,12 +81,17 @@ def apply(change, actor):
         )
 
     action = DowntimeAction.objects.create(club=change.club, **fields)
-    change.applied = action_fields(action)
+    replace_entries(action, change.payload["entries"])
+    change.applied = action_fields(action) | {"entries": entries_snapshot(action)}
     return action
 
 
 def undo(change, actor) -> None:
-    """Delete the action if it is approved, exists, untouched, and has no entries."""
+    """Delete the action if it is approved, exists, untouched, and unused.
+
+    Refuses if the scalar fields or the entries were changed after creation,
+    or if the action was used (has results).
+    """
     from downtime.models import DowntimeAction
 
     from ..models import ProposedChange
@@ -96,17 +108,20 @@ def undo(change, actor) -> None:
     if action is None:
         raise ChangeNotUndoable("The action no longer exists")
 
-    if action_fields(action) != change.applied:
+    if action_fields(action) != {k: change.applied[k] for k in FIELDS}:
         raise ChangeNotUndoable("The action was edited after it was created")
 
-    if action.entries.exists():
-        raise ChangeNotUndoable("The action has entries")
+    if entries_snapshot(action) != change.applied.get("entries", []):
+        raise ChangeNotUndoable("The entries were changed after it was created")
+
+    if action.results.exists():
+        raise ChangeNotUndoable("The action was used since it was created")
 
     action.delete()
 
 
 def diff(change) -> list[DiffRow]:
-    """Return one DiffRow per field; before is "—" for a new action."""
+    """Return one DiffRow per field plus the reward table; before is "—" for a new action."""
     rows = []
     payload = change.payload or {}
     labels = {
@@ -119,6 +134,7 @@ def diff(change) -> list[DiffRow]:
     for field in FIELDS:
         value = payload.get(field)
         rows.append(DiffRow(label=labels[field], before="—", after=_fmt(value)))
+    rows.extend(entry_diff_rows(change.club, [], payload.get("entries", [])))
     return rows
 
 

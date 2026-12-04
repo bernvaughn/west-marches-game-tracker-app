@@ -140,6 +140,8 @@ def test_limits_table_contains_all_keys():
         "max_limit",
         "default_list_limit",
         "min_cost",
+        "max_entries",
+        "max_entry_items",
         "statuses",
         "change_statuses",
         "list_status_all",
