@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Character stats{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Character stats" subtitle="Club-wide character statistics" %}
+{% if cards %}
+<ul class="wm-card-grid">
+  {% for item in cards %}
+  {% include "player_characters/stats/_card.html" with card=item.card data=item.data viewer=viewer %}
+  {% endfor %}
+</ul>
+{% else %}
+{% include "components/empty_state.html" with text="No stats cards yet." icon="bar-chart" %}
+{% endif %}
+{% endblock %}

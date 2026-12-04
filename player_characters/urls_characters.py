@@ -16,6 +16,7 @@ from .views import (
     characters,
     fallen,
     selection,
+    stats,
 )
 
 app_name = "characters"
@@ -64,6 +65,7 @@ urlpatterns = [
     # Death and archive (C1 stubs)
     path("<int:pk>/death/", character_death.death, name="death"),
     path("<int:pk>/death/undo/", character_death.death_undo, name="death_undo"),
+    path("stats/", stats.stats, name="stats"),
     path("<int:pk>/archive/", character_archive.archive, name="archive"),
     path("<int:pk>/unarchive/", character_archive.unarchive, name="unarchive"),
 ]

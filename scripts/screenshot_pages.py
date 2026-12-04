@@ -531,6 +531,9 @@ def _build_pages() -> list[Page]:
         P("downtime-play", "alice", lambda d: reverse("downtime:play", args=[d.slug])),
         P("downtime-actions", "gm", lambda d: reverse("downtime:actions", args=[d.slug])),
         P("downtime-action-new", "gm", lambda d: reverse("downtime:action_new", args=[d.slug])),
+        # stats
+        P("characters-stats-alice", "alice", _c("characters:stats")),
+        P("characters-stats-gm", "gm", _c("characters:stats")),
         # items
         P("items-index", "alice", _c("items:index")),
         P("items-index-gm", "gm", _c("items:index")),

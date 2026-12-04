@@ -49,3 +49,13 @@ class PlayerCharactersConfig(AppConfig):
             icon="flower1",
             shortcut_order=59,
         )
+        reg(
+            "character",
+            "Character stats",
+            "characters:stats",
+            lambda r: _membership(r.user, r.club) is not None,
+            16,
+            icon="bar-chart",
+            shortcut_order=60,
+            shortcut_label="Stats",
+        )
