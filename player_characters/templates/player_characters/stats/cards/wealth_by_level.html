@@ -4,7 +4,6 @@
     <thead>
       <tr>
         <th scope="col">Level</th>
-        <th scope="col" class="text-end">Characters</th>
         <th scope="col" class="text-end">Avg coins</th>
         <th scope="col" class="text-end">Avg item value</th>
       </tr>
@@ -12,8 +11,10 @@
     <tbody>
       {% for row in data.rows %}
       <tr>
-        <td>{{ row.level }}</td>
-        <td class="text-end">{{ row.count }}</td>
+        <td>
+          <div class="fw-medium">Level {{ row.level }}</div>
+          <div class="small text-muted">{{ row.count }} character{{ row.count|pluralize }}</div>
+        </td>
         <td class="text-end">{% include "components/coins.html" with value=row.avg_coins %}</td>
         <td class="text-end">{% include "components/coins.html" with value=row.avg_item_value %}</td>
       </tr>
