@@ -14,7 +14,7 @@
 {% for card in cards %}
 {% include "components/card_open.html" with title=card.child.temp_id subtitle=card.kind_label %}
 <p><strong>Name:</strong> {{ card.name }}</p>
-<p>{% include "components/status_badge.html" with value=card.status text=card.get_status_display %}</p>
+<p>{% include "components/status_badge.html" with value=card.status text=card.status_display %}</p>
 {% if card.preview and card.preview.0 %}
 {% include card.preview.0 with change=card.child preview=card.preview.1 %}
 {% endif %}
@@ -41,11 +41,11 @@
   {% csrf_token %}
   <button class="btn btn-outline-success wm-agent-approve" type="submit">Approve all</button>
 </form>
-<form class="wm-form d-inline mt-2" method="post" action="{% url 'agent_access:bundle_reject' club.slug parent.pk %}">
+<form class="wm-form mt-2" method="post" action="{% url 'agent_access:bundle_reject' club.slug parent.pk %}">
   {% csrf_token %}
-  <label class="form-label me-2">Reject reason</label>
-  <textarea class="form-control" name="reason" rows="2" placeholder="Optional reason"></textarea>
-  <button class="btn btn-outline-danger ms-2" type="submit">Reject</button>
+  <label class="form-label">Reject reason</label>
+  <textarea class="form-control mt-2" name="reason" rows="2" placeholder="Optional reason"></textarea>
+  <button class="btn btn-outline-danger mt-2" type="submit">Reject</button>
 </form>
 {% include "components/card_close.html" %}
 {% elif parent.status == "approved" %}

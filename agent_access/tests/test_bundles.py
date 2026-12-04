@@ -236,6 +236,15 @@ def test_propose_duplicate_temp_id_refused(gm_connection, club):
     assert "duplicate temp id" in str(exc.value)
 
 
+def test_propose_invalid_temp_id_message(gm_connection, club):
+    """The temp id error message shows the literal regex bound, not a tuple."""
+    children = [{"temp_id": "Rope", "kind": "item_create", "payload": {"name": "Rope"}}]
+    with pytest.raises(ChangeInvalid) as exc:
+        propose_bundle_svc(gm_connection[0], children)
+    assert "{0,38}" in str(exc.value)
+    assert "(0, 38)" not in str(exc.value)
+
+
 def test_propose_disallowed_kind_refused(gm_connection, club):
     """Update/retire kinds are refused in a bundle."""
     children = [
@@ -776,6 +785,23 @@ def test_bundle_detail_renders_states(call_view, gm_connection, club, club_admin
     assert "$box" in content
     assert "$action" in content
     assert "Pending" in content
+
+    # Each child card shows its own status text (all pending at first).
+    for temp_id in ("$rope", "$box", "$action"):
+        assert temp_id in content
+    assert content.count("Pending") >= 3
+
+    # Approve just the rope child: its card flips to Approved, the others stay Pending.
+    rope_child = change.children.get(temp_id="$rope")
+    resp = call_view(
+        club_admin, "bundle_child_approve", club.slug, change.pk, child_pk=rope_child.pk
+    )
+    assert resp.status_code == 302
+    resp = client.get(url)
+    content = resp.content.decode()
+    # The approved rope card shows Approved; box and action are still pending.
+    assert "Approved" in content
+    assert content.count("Pending") >= 2
 
     call_view(club_admin, "bundle_approve", club.slug, change.pk)
     resp = client.get(url)

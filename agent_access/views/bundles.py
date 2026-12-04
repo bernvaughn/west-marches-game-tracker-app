@@ -51,6 +51,7 @@ def _child_cards(parent):
                 "kind_label": kind_label,
                 "name": name,
                 "status": child.status,
+                "status_display": child.get_status_display(),
                 "preview": preview,
                 "waiting": waiting,
                 "created_url": created_url,

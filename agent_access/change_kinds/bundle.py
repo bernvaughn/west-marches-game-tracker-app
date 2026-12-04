@@ -47,7 +47,7 @@ REF_PATHS = {
 def _validate_temp_id(temp_id, where):
     if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
         raise ChangeInvalid(
-            f"{where}: temp_id is required and must match ^$[a-z][a-z0-9_]{0, 38}$."
+            f"{where}: temp_id is required and must match ^$[a-z][a-z0-9_]{{0,38}}$."
         )
 
 
