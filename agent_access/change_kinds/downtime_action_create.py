@@ -65,7 +65,7 @@ def apply(change, actor):
     """
     from downtime.models import DowntimeAction
 
-    fields = {k: change.payload[k] for k in FIELDS}
+    fields = {k: change.effective_payload[k] for k in FIELDS}
 
     clash = active_name_clash(change.club, fields["name"])
     if clash is not None:
@@ -108,7 +108,7 @@ def undo(change, actor) -> None:
 def diff(change) -> list[DiffRow]:
     """Return one DiffRow per field; before is "—" for a new action."""
     rows = []
-    payload = change.payload or {}
+    payload = change.effective_payload or {}
     labels = {
         "name": "Name",
         "description": "Description",

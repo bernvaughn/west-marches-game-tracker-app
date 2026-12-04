@@ -60,7 +60,6 @@ def test_game_master_menu(login, club, game_master):
         "map:requests",
         "map:map_create",
         "agent_access:batches",
-        "agent_access:proposed_items",
     ):
         assert q(reverse(name, args=[club.slug])) in nav
 
@@ -129,7 +128,6 @@ def test_old_nav_links_still_reachable(login, club, player, club_admin, game_mas
             "agent_access:index",
             "agent_access:connections",
             "agent_access:batches",
-            "agent_access:proposed_items",
             "characters:index",
         ],
     }

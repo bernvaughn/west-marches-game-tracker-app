@@ -281,3 +281,14 @@ class ProposedChange(models.Model):
 
     def __str__(self):
         return f"Change {self.pk} ({self.kind}, {self.status})"
+
+    @property
+    def effective_payload(self):
+        """The admin's edited payload if edits were saved, else the original payload.
+
+        The original ``payload`` is never overwritten; ``edited_payload`` (when set)
+        takes precedence for apply, undo and diff.
+        """
+        if self.edited_payload is not None:
+            return self.edited_payload
+        return self.payload

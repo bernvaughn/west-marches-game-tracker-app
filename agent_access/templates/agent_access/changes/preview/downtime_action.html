@@ -1,0 +1,28 @@
+{% include "components/card_open.html" with title="Downtime action" %}
+<dl class="wm-dl wm-item-detail">
+  {% if preview.name %}<dt>Name</dt><dd>{{ preview.name }}</dd>{% endif %}
+  {% if preview.description %}<dt>Description</dt><dd>{{ preview.description|linebreaks }}</dd>{% endif %}
+  <dt>Cost (points)</dt><dd>{{ preview.cost }}</dd>
+  {% if preview.start_date %}<dt>Start date</dt><dd>{{ preview.start_date }}</dd>{% endif %}
+  {% if preview.end_date %}<dt>End date</dt><dd>{{ preview.end_date }}</dd>{% endif %}
+</dl>
+{% if preview.entries %}
+{% include "components/card_open.html" with title="Reward entries" %}
+<table class="table table-sm table-striped wm-data-table wm-agent-table">
+  <thead><tr><th>Label</th><th>Weight</th><th>Chance</th><th>Reward</th></tr></thead>
+  <tbody>
+  {% for entry in preview.entries %}
+    <tr>
+      <td>{{ entry.label }}</td>
+      <td>{{ entry.weight }}</td>
+      <td>{{ entry.chance }}%</td>
+      <td>{{ entry.reward|default:"—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% include "components/card_close.html" %}
+{% else %}
+<p class="text-muted"><strong>No rewards yet.</strong> This action cannot be spent on until at least one reward entry is added.</p>
+{% endif %}
+{% include "components/card_close.html" %}

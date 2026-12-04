@@ -89,7 +89,7 @@ def apply(change, actor):
     """
     from downtime.models import DowntimeAction
 
-    name = change.payload["name"]
+    name = change.effective_payload["name"]
     action = DowntimeAction.objects.for_club(change.club).filter(name__iexact=name).first()
     if action is None:
         raise ChangeInvalid(f"No downtime action with name {name!r} in this club.")
@@ -100,7 +100,7 @@ def apply(change, actor):
             "This action changed since it was proposed. Open it again and re-propose.",
         )
 
-    for field, value in change.payload.items():
+    for field, value in change.effective_payload.items():
         if field == "name":
             continue
         if field == "description":
@@ -127,7 +127,7 @@ def undo(change, actor) -> None:
     if change.status != ProposedChange.Status.APPROVED:
         raise ChangeNotUndoable("Only approved changes can be undone")
 
-    name = change.payload["name"]
+    name = change.effective_payload["name"]
     action = DowntimeAction.objects.for_club(change.club).filter(name__iexact=name).first()
     if action is None:
         raise ChangeNotUndoable("The action no longer exists")
@@ -156,7 +156,7 @@ def diff(change) -> list[DiffRow]:
     """Return one DiffRow per field: before = snapshot, after = payload."""
     rows = []
     before = change.before or {}
-    payload = change.payload or {}
+    payload = change.effective_payload or {}
     for field in FIELDS:
         rows.append(
             DiffRow(

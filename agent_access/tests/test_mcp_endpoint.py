@@ -122,21 +122,23 @@ def test_single_exchange_2026_07_28(mcp_raw, gm_connection, club):
     assert response.json()["result"]["structuredContent"]["club_slug"] == club.slug
 
 
-def test_stub_urls_reverse_and_render(login, game_master, club, gm_connection):
+def test_stub_urls_reverse_and_render(login, game_master, club, gm_connection, club_admin):
     connection, _ = gm_connection
     batch = ProposedBatch.objects.create(
         club=club, connection=connection, user=game_master, date="2026-01-01", idempotency_key="k"
     )
     proposed = ProposedItem.objects.create(club=club, name="Thing")
     client = login(game_master)
-    for name in ("connections", "batches", "proposed_items"):
+    for name in ("connections", "batches"):
         assert client.get(reverse(f"agent_access:{name}", args=[club.slug])).status_code == 200
+    admin_client = login(club_admin)
+    assert admin_client.get(reverse("agent_access:proposed_items", args=[club.slug])).status_code == 200
     assert (
         client.get(reverse("agent_access:batch_detail", args=[club.slug, batch.pk])).status_code
         == 200
     )
     assert (
-        client.get(
+        admin_client.get(
             reverse("agent_access:proposed_item_detail", args=[club.slug, proposed.pk])
         ).status_code
         == 200
@@ -156,10 +158,13 @@ def test_nav_links_for_gm_not_player(login, game_master, player, club):
     url = reverse("agent_access:index", args=[club.slug])
     gm_html = login(game_master).get(url).content.decode()
     player_html = login(player).get(url).content.decode()
-    for name in ("connections", "batches", "proposed_items"):
+    for name in ("connections", "batches"):
         link = reverse(f"agent_access:{name}", args=[club.slug])
         assert link in gm_html
         assert link not in player_html
+    # Proposed items is club-admin only: GM and player do not see it
+    assert reverse("agent_access:proposed_items", args=[club.slug]) not in gm_html
+    assert reverse("agent_access:proposed_items", args=[club.slug]) not in player_html
 
 
 def test_seed_demo_agent_data_is_idempotent(db):
