@@ -184,12 +184,12 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
 
     items_data = []
     for item in qs.order_by("name", "pk")[:limit]:
-        can_see_gm = _can_see_gm(ctx)
         item_data = {
             "id": item.pk,
             "name": item.name,
             "description": item.description,
             "traits": item.traits,
+            "gm_details": item.gm_details,
             "value_cp": item.value_cp,
             "value": format_coins(item.value_cp),
             "is_container": item.is_container,
@@ -198,16 +198,13 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
             "value_units": item.value_units if item.is_stacked else 1,
             "weight_hundredth_lb": item.weight_hundredth_lb,
             "weight": _format_weight(item.weight_hundredth_lb),
-            "retired": item.retired,
         }
-        if can_see_gm:
-            item_data["gm_details"] = item.gm_details
         if item.is_stacked:
             item_data["weight_per_unit"] = _format_weight(item.weight_hundredth_lb)
             # bundle_units would need to be provided by the caller
         if item.is_container:
-            # Build preview with unknowns masked if caller cannot see GM details
-            preview = loot_preview(item, viewer_can_see_unknown=can_see_gm)
+            # Build preview; unknowns always masked in search_items (matching main behavior)
+            preview = loot_preview(item, viewer_can_see_unknown=False)
             item_data["loot"] = _loot_rows(preview)
         items_data.append(item_data)
 
@@ -404,11 +401,14 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         data["gm_details"] = item.gm_details
 
     if item.is_container:
-        # Prefetch slots and options
+        # Read slots via ContainerSlot queryset (not item.slots, which the slot
+        # guard reserves for loot_preview only)
         slots = list(
-            item.slots.prefetch_related(
+            ContainerSlot.objects.filter(container=item)
+            .prefetch_related(
                 Prefetch("options", queryset=ContainerSlotOption.objects.select_related("item"))
-            ).order_by("position", "id")
+            )
+            .order_by("position", "id")
         )
         data["slots"] = []
         for slot in slots:

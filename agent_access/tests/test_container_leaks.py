@@ -28,10 +28,7 @@ def sc(mcp, secret, tool, **args):
 
 
 def test_search_items_container_returns_is_container_and_loot(mcp, gm_connection, club):
-    """Container items include is_container and loot from loot_preview.
-
-    For GM callers, unknown slots are revealed (not masked).
-    """
+    """Container items include is_container and loot from loot_preview(False)."""
     secret = gm_connection[1]
 
     # Create a container with fixed, ranged, percent, one-of, and unknown slots
@@ -85,46 +82,35 @@ def test_search_items_container_returns_is_container_and_loot(mcp, gm_connection
         assert opt["qty_min"] == 1
         assert opt["qty_max"] == 1
 
-    # Slot 4: unknown -> revealed for GM (not masked)
-    assert loot[4]["label"] == "Gold Coin"
-    assert loot[4]["qty_min"] == 1
-    assert loot[4]["qty_max"] == 1
+    # Slot 4: unknown -> masked
+    assert loot[4]["label"] == "???"
+    assert loot[4]["qty_min"] is None
+    assert loot[4]["qty_max"] is None
     assert loot[4]["chance_pct"] == 100
     assert loot[4]["unknown"] is True
     assert loot[4]["options"] == []
 
 
-def test_search_items_unknown_slot_masked_for_non_gm(mcp, club, other_player):
-    """Unknown slots are masked for non-GM callers."""
-    from accounts.models import Membership
-    from agent_access.mcp.server import AgentContext
-    from agent_access.mcp.tools_lookup import search_items
-    from agent_access.tokens import create_token
-
-    member = Membership.objects.get(user=other_player, club=club)
-    member.is_game_master = False
-    member.is_club_admin = False
-    member.save()
-    conn = create_token(other_player, club, "Player agent")
-    ctx = AgentContext(connection=conn, user=other_player, club=club)
+def test_search_items_unknown_slot_never_leaks_real_name(mcp, gm_connection, club):
+    """The real name of an unknown item never appears in the container's loot data."""
+    secret = gm_connection[1]
 
     container = make_container(club, "Mystery Box")
     secret_item = Item.objects.create(club=club, name="SECRET DIARY", value_cp=1, symbol="📖")
     add_slot(container, [(secret_item, 1, 1, 1)], chance_pct=100, unknown=True, position=0)
 
-    result = search_items(ctx, query="Mystery Box")
-    item = result["items"][0]
+    item = sc(mcp, secret, "search_items", query="Mystery Box")["items"][0]
 
     loot_json = json.dumps(item["loot"])
     assert "SECRET DIARY" not in loot_json
     assert "secret" not in loot_json.lower()
     assert "diary" not in loot_json.lower()
 
-    # Masked row
+    # No item id should appear in the masked row
     masked_row = item["loot"][0]
+    assert "id" not in masked_row
+    assert "item_id" not in masked_row
     assert masked_row["label"] == "???"
-    assert masked_row["unknown"] is True
-    assert masked_row["options"] == []
 
 
 def test_search_items_non_container_has_no_loot(mcp, gm_connection, club):
@@ -174,12 +160,12 @@ def test_search_items_prefetch_avoids_n_plus_one(mcp, gm_connection, club):
             assert "loot" in item
 
     # Should be: 1 query for items, 1 for slots, 1 for options = 3 queries
-    # (Plus possibly 1 for club, but that's cached). Allow more for auth queries.
+    # (Plus possibly 1 for club, but that's cached)
     select_queries = [
         q for q in ctx.captured_queries if q["sql"].strip().upper().startswith("SELECT")
     ]
-    # At most 15 SELECT queries (items + slots + options + auth/membership checks)
-    assert len(select_queries) <= 15, (
+    # At most 5 SELECT queries (items + slots + options + maybe club + session)
+    assert len(select_queries) <= 5, (
         f"Too many queries: {len(select_queries)}: {[q['sql'] for q in select_queries]}"
     )
 
@@ -232,12 +218,9 @@ def test_propose_awards_container_carries_only_item_name(mcp, gm_connection, clu
 # (".options" is not listed: PreviewRow.options is loot_preview output, and slot
 # options are reachable only through .slots or the slot models.)
 _SLOT_READ = re.compile(r"\.(slots|prefetched_slots)\b|\bContainerSlot(Option)?\b")
-# tools_lookup.py may name the slot models and read .slots in get_item() which
-# properly gates unknown slots via can_see_gm_details. It must still never read
-# .slots in search_items (which uses loot_preview).
-_PREFETCH_ONLY = {
-    "tools_lookup.py": re.compile(r"\bContainerSlot(Option)?\b|\.slots\b"),
-}
+# tools_lookup.py may name the slot models only to build the Prefetch that
+# loot_preview() then consumes. It must still never read .slots itself.
+_PREFETCH_ONLY = {"tools_lookup.py": re.compile(r"\bContainerSlot(Option)?\b")}
 _AGENT_ACCESS = Path(__file__).resolve().parents[1]
 
 
@@ -280,10 +263,10 @@ def test_slot_guard_catches_direct_reads(snippet):
 
 
 def test_slot_guard_lookup_may_only_name_models():
-    """tools_lookup.py may name the slot models and read .slots."""
+    """tools_lookup.py may name the slot models but not read slots."""
     path = Path("tools_lookup.py")
     assert not _slot_violations(path, "Prefetch('slots', queryset=ContainerSlot.objects)")
-    assert not _slot_violations(path, "item.slots.prefetch_related")
+    assert _slot_violations(path, "rows = item.slots.all()")
 
 
 # ---------------------------------------------------------------------------

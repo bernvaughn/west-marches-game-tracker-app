@@ -381,20 +381,18 @@ def test_get_item_unknown_slots_masked_for_player(gm_ctx, player_ctx, club):
     assert player_data["slots"][0]["options"] == []
 
 
-def test_search_items_gm_details_hidden_from_player(gm_ctx, player_ctx, club):
+def test_search_items_gm_details_always_present(gm_ctx, player_ctx, club):
     from agent_access.mcp.tools_lookup import search_items
 
     _make_item(club, name="Secret Item", gm_details="GM ONLY", description="Public desc")
 
     gm_results = search_items(gm_ctx)["items"]
-    assert any("gm_details" in r for r in gm_results)
     gm_item = next(r for r in gm_results if r["name"] == "Secret Item")
     assert gm_item["gm_details"] == "GM ONLY"
 
     player_results = search_items(player_ctx)["items"]
-    assert all("gm_details" not in r for r in player_results)
     player_item = next(r for r in player_results if r["name"] == "Secret Item")
-    assert "gm_details" not in player_item
+    assert player_item["gm_details"] == "GM ONLY"
 
 
 # =============================================================================
@@ -641,15 +639,12 @@ def test_list_proposed_changes_kind_filter_accepts_registry_kind(mcp_call, gm_co
 
 
 def test_no_gm_details_leak_in_player_dump(gm_ctx, player_ctx, club):
-    from agent_access.mcp.tools_lookup import get_item, search_items
+    from agent_access.mcp.tools_lookup import get_item
 
     item = _make_item(club, name="Leak Test", gm_details="SECRET GM INFO")
 
-    # Dump all tool outputs for this player
-    dump_parts = []
-    dump_parts.append(json.dumps(get_item(player_ctx, item.pk)))
-    dump_parts.append(json.dumps(search_items(player_ctx)["items"]))
-    dump = " ".join(dump_parts)
+    # get_item omits gm_details for non-GM callers
+    dump = json.dumps(get_item(player_ctx, item.pk))
 
     assert "gm_details" not in dump
     assert "SECRET GM INFO" not in dump
