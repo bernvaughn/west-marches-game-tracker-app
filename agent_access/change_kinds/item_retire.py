@@ -54,7 +54,7 @@ def apply(change, actor):
     """
     from items.models import Item
 
-    name = change.payload["name"]
+    name = change.effective_payload["name"]
     item = Item.objects.for_club(change.club).filter(retired=False, name__iexact=name).first()
     if item is None:
         raise ChangeInvalid(f"No active catalogue item with name {name!r} in this club.")
@@ -91,7 +91,7 @@ def undo(change, actor) -> None:
         raise ChangeNotUndoable("The item was edited after it was retired")
 
     # Check if another active item now has this name
-    name = change.payload["name"]
+    name = change.effective_payload["name"]
     clash = (
         Item.objects.for_club(change.club)
         .filter(retired=False, name__iexact=name)

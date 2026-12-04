@@ -106,12 +106,8 @@ def apply(change, actor):
     validate_container_config, store applied."""
     from items.models import Item
 
-    # Use effective_payload (edited_payload if set, else payload)
-    payload = (
-        change.effective_payload
-        if hasattr(change, "effective_payload")
-        else (change.edited_payload if change.edited_payload is not None else change.payload)
-    )
+    # effective_payload is edited_payload if set, else payload
+    payload = change.effective_payload
 
     # Re-check active name clash (case-insensitive)
     clash = active_name_clash(change.club, payload["name"])
@@ -175,11 +171,7 @@ def diff(change) -> list[DiffRow]:
     Slots show as before/after text lines."""
     from ledger.coins import format_coins
 
-    payload = (
-        change.effective_payload
-        if hasattr(change, "effective_payload")
-        else (change.edited_payload if change.edited_payload is not None else change.payload)
-    )
+    payload = change.effective_payload
     rows = []
     labels = {
         "name": "Name",
