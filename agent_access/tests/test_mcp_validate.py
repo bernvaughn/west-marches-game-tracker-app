@@ -3,7 +3,7 @@
 import pytest
 from asgiref.sync import async_to_sync
 
-from agent_access.change_kinds import _KINDS, ChangeKind, all_kinds
+from agent_access.change_kinds import all_kinds, _KINDS, ChangeKind
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.mcp.server import server
 from agent_access.mcp.tools_describe import describe_mcp
@@ -11,7 +11,7 @@ from agent_access.mcp.tools_validate import validate
 from agent_access.models import ProposedChange
 from downtime.models import DowntimeAction
 from items.models import Item
-from shops.models import Shop
+from shops.models import Shop, ShopStock
 
 pytestmark = [pytest.mark.django_db]
 
@@ -49,7 +49,9 @@ VALID_PAYLOADS = {
     },
     "shop_stock_update": {
         "shop_id": 1,
-        "lines": [{"action": "add", "item_id": 1, "quantity": 10}],
+        "lines": [
+            {"action": "add", "item_id": 1, "quantity": 10}
+        ],
     },
 }
 
@@ -157,6 +159,45 @@ def test_validate_reports_shared_and_kind_errors_together(gm_connection, club):
     error_text = "; ".join(result["errors"])
     assert "name must be at most" in error_text
     assert any("color" in e.lower() for e in result["errors"])
+
+
+# --- Test: no duplicate errors per field ---
+
+
+def test_validate_no_duplicate_errors_shop(gm_connection, club):
+    """Shop with too-long name and bad colour reports one error per field."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "x" * (LIMITS["max_name"] + 1),
+        "color": "not-a-valid-color",
+    }
+    result = validate(ctx, kind="shop_create", payload=payload)
+
+    assert result["valid"] is False
+    name_errors = [e for e in result["errors"] if "name" in e and "at most" in e]
+    color_errors = [e for e in result["errors"] if "color" in e.lower()]
+    assert len(name_errors) == 1, f"Expected 1 name error, got {len(name_errors)}"
+    assert len(color_errors) >= 1, f"Expected at least 1 color error, got {len(color_errors)}"
+
+
+def test_validate_no_duplicate_errors_bad_date(gm_connection, club):
+    """Bad date format reports one error per date field."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "Test Action",
+        "cost": 1,
+        "start_date": "garbage",
+        "end_date": "not-a-date",
+    }
+    result = validate(ctx, kind="downtime_action_create", payload=payload)
+
+    assert result["valid"] is False
+    start_errors = [e for e in result["errors"] if "start_date" in e and "ISO date" in e]
+    end_errors = [e for e in result["errors"] if "end_date" in e and "ISO date" in e]
+    assert len(start_errors) == 1, f"Expected 1 start_date error, got {len(start_errors)}"
+    assert len(end_errors) == 1, f"Expected 1 end_date error, got {len(end_errors)}"
 
 
 # --- Test: duplicate name, unknown item id, bad date, pending cap ---
@@ -479,82 +520,22 @@ def test_describe_mcp_read_only_flag(gm_connection):
 # --- Key test: same limits as propose tools ---
 
 PROPOSE_TOOL_LIMITS = [
-    (
-        "propose_downtime_action",
-        "name",
-        "max_name",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
-    (
-        "propose_downtime_action_update",
-        "name",
-        "max_name",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
-    (
-        "propose_downtime_action_retire",
-        "name",
-        "max_name",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
+    ("propose_downtime_action", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_downtime_action_update", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_downtime_action_retire", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_shop", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
-    (
-        "propose_downtime_action",
-        "description",
-        "max_text",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
+    ("propose_downtime_action", "description", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_shop", "description", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
-    (
-        "propose_shop",
-        "keeper_description",
-        "max_text",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
-    (
-        "propose_downtime_action",
-        "note",
-        "max_note",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
+    ("propose_shop", "keeper_description", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_downtime_action", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_shop", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
-    (
-        "propose_downtime_action_update",
-        "note",
-        "max_note",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
-    (
-        "propose_downtime_action_retire",
-        "note",
-        "max_note",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
+    ("propose_downtime_action_update", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_downtime_action_retire", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
-    (
-        "propose_downtime_action",
-        "idempotency_key",
-        "max_idempotency_key",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
+    ("propose_downtime_action", "idempotency_key", "max_idempotency_key", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_downtime_action", "cost", "min_cost", lambda lim: lim, lambda lim: lim - 1),
     ("propose_downtime_action_update", "cost", "min_cost", lambda lim: lim, lambda lim: lim - 1),
-    (
-        "propose_awards",
-        "idempotency_key",
-        "max_idempotency_key",
-        lambda lim: "x" * lim,
-        lambda lim: "x" * (lim + 1),
-    ),
+    ("propose_awards", "idempotency_key", "max_idempotency_key", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
 ]
 
 
@@ -588,11 +569,6 @@ def _base_payload_for_tool(tool_name: str, club) -> dict:
             "lines": [{"action": "add", "item_id": item.pk, "quantity": 1}],
             "idempotency_key": "test-key-shop-stock",
         }
-    elif tool_name == "propose_awards":
-        return {
-            "idempotency_key": "test-key-awards",
-            "lines": [{"character_id": 1, "coins_cp": 100}],
-        }
     elif tool_name == "propose_item":
         return {"name": "Test Item"}
     return {}
@@ -623,9 +599,27 @@ def _kind_for_tool(tool_name: str) -> str:
 def test_validate_agrees_with_propose_tool_limits(
     mcp, gm_connection, club, tool_name, field_name, limit_key, valid_factory, invalid_factory
 ):
-    """validate agrees with each propose tool on field limits."""
+    """validate agrees with each propose tool on field limits.
+
+    Reads the limit from describe_mcp and from the tool's own field entry,
+    then drives propose at-limit (accepted) and limit+1 (refused).
+    Validates that validate agrees.
+    """
     _, secret = gm_connection
-    limit_value = LIMITS[limit_key]
+
+    # Get limits from describe_mcp (via mcp fixture, so real endpoint)
+    describe_result = mcp(secret, "describe_mcp")
+    assert describe_result[0] == 200
+    describe = describe_result[1].get("structuredContent", describe_result[1])
+    limit_value = describe["limits"][limit_key]
+
+    # Also get limit from the tool's own field entry
+    tool_info = next((t for t in describe["tools"] if t["name"] == tool_name), None)
+    assert tool_info is not None, f"Tool {tool_name} not in describe_mcp"
+    field_info = next((f for f in tool_info["fields"] if f["name"] == field_name), None)
+    if field_info and "limit" in field_info:
+        field_limit = field_info["limit"]["value"]
+        assert field_limit == limit_value, f"Tool field limit {field_limit} != describe_mcp limit {limit_value}"
 
     base_payload = _base_payload_for_tool(tool_name, club)
 
@@ -633,53 +627,70 @@ def test_validate_agrees_with_propose_tool_limits(
     valid_payload = {**base_payload, field_name: valid_factory(limit_value)}
     if field_name == "cost":
         valid_payload[field_name] = limit_value
-    # For tools requiring existing resources with the test name, create the resource
     if field_name == "name" and tool_name in (
         "propose_downtime_action_update",
         "propose_downtime_action_retire",
     ):
         _create_resource_for_tool(tool_name, club, valid_payload["name"])
-    # For propose_downtime_action_update, must also provide at least one change field
     if tool_name == "propose_downtime_action_update" and field_name == "name":
         valid_payload["description"] = "Updated description"
-    # Skip valid test for propose_awards (requires character setup)
-    if tool_name == "propose_awards":
-        pytest.skip("propose_awards valid test requires character setup")
 
-    propose_result = mcp(secret, tool_name, **valid_payload)
+    # Separate idempotency_key from payload for propose tool call
+    idempotency_key = valid_payload.pop("idempotency_key", None)
+    propose_args = {**valid_payload}
+    if idempotency_key:
+        propose_args["idempotency_key"] = idempotency_key
+
+    propose_result = mcp(secret, tool_name, **propose_args)
     assert propose_result[0] == 200, f"Propose tool {tool_name} rejected valid payload at limit"
     assert not propose_result[1].get("isError", False), (
         f"Propose tool {tool_name} returned error for valid payload: {propose_result[1]}"
     )
 
-    # Now run validate with same input
+    # Now run validate with same input (without idempotency_key) - must be valid
     kind_key = _kind_for_tool(tool_name)
     ctx = _make_context(gm_connection)
     validate_result = validate(ctx, kind=kind_key, payload=valid_payload)
-    if not validate_result["valid"]:
-        field_errors = [e for e in validate_result["errors"] if field_name in e and "at most" in e]
-        assert not field_errors, f"Validate rejected valid {field_name} at limit"
+    assert validate_result["valid"] is True, f"Validate rejected valid {field_name} at limit: {validate_result['errors']}"
 
     # Test invalid value (over limit) - call propose tool
     invalid_payload = {**base_payload, field_name: invalid_factory(limit_value)}
     if field_name == "cost":
         invalid_payload[field_name] = limit_value - 1
+
     # Use a unique idempotency key to avoid collision with the valid test
     if "idempotency_key" in invalid_payload:
         invalid_payload["idempotency_key"] = invalid_payload["idempotency_key"] + "-invalid"
-    if "name" in invalid_payload and tool_name in (
+
+    # For name field tests, modify the name to be unique (but ensure resource exists for update/retire)
+    if field_name == "name" and tool_name in (
         "propose_downtime_action",
         "propose_downtime_action_update",
         "propose_downtime_action_retire",
         "propose_shop",
     ):
         invalid_payload["name"] = invalid_payload["name"] + "-invalid"
+    # For note/idempotency_key/cost tests on update/retire, ensure resource exists with original name
+    elif tool_name in ("propose_downtime_action_update", "propose_downtime_action_retire"):
+        _create_resource_for_tool(tool_name, club, base_payload["name"])
 
-    propose_result_invalid = mcp(secret, tool_name, **invalid_payload)
+    # Separate idempotency_key from payload for propose tool call
+    invalid_idempotency_key = invalid_payload.pop("idempotency_key", None)
+    propose_args_invalid = {**invalid_payload}
+    if invalid_idempotency_key:
+        propose_args_invalid["idempotency_key"] = invalid_idempotency_key
+
+    propose_result_invalid = mcp(secret, tool_name, **propose_args_invalid)
     assert propose_result_invalid[0] == 200
     assert propose_result_invalid[1].get("isError", False), (
         f"Propose tool {tool_name} accepted invalid {field_name}"
     )
+    # Assert refusal message names the field
+    error_text = str(propose_result_invalid[1])
+    if field_name == "cost":
+        assert "cost" in error_text and "at least" in error_text
+    elif field_name in ("name", "description", "keeper_description", "note", "idempotency_key"):
+        assert field_name in error_text and "at most" in error_text
 
     # Now run validate with same invalid input
     validate_result_invalid = validate(ctx, kind=kind_key, payload=invalid_payload)
@@ -799,7 +810,6 @@ def test_validate_via_mcp_fixture(mcp, gm_connection):
         payload={"name": "Test Action", "cost": 1},
     )
     assert result[0] == 200
-    # MCP response has structuredContent with the tool's return value
     structured = result[1].get("structuredContent", result[1])
     assert structured["valid"] is True
     assert structured["errors"] == []
