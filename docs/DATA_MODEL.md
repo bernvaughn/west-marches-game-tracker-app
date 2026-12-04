@@ -284,3 +284,16 @@ Nothing right now.
 7. `bundle_price` uses ceil with no 1 cp minimum; `percent_price` for normal items is unchanged and keeps its 1 cp minimum.
 8. Non-stacked items keep `bundle_units = 1` on shop lines; a non-stacked item with `bundle_units > 1` is not enforced in the DB (forms/services enforce it).
 9. CHECK `bundle_units >= 1` added on ShopStock; unique constraint renamed `unique_shop_item_bundle`.
+
+## Decisions: bundles with shops and stock (A31)
+
+1. A bundle can hold `shop_create` and `shop_stock_update` children alongside `item_create` and `downtime_action_create`.
+2. Stock lines reference items by `item_ref` (temp id of an `item_create` child) or `item_id` (catalogue id).
+3. A `shop_stock_update` child references its shop by `shop_ref` (temp id of a `shop_create` child) or `shop_id` (existing shop id).
+4. Apply order is items, then shops, then stock, then the action. This ensures refs resolve.
+5. Temp ids are scoped by family (`item` or `shop`), so an item and a shop can share the same temp id number.
+6. Bundle stock children accept only `add` lines. `change` and `remove` stay with `propose_shop_stock`.
+7. Refs are type-checked: `item_ref` must point to an `item_create` child, `shop_ref` to a `shop_create` child.
+8. A position with both an id and a ref (e.g., `item_id` and `item_ref`) is refused.
+9. Plain `propose_shop_stock` is unchanged and rejects `shop_ref`/`item_ref`.
+10. Undo order: stock, then shops, then items, then action. Undo refuses if the shop, an item, or a stock line changed or was used since approval.
