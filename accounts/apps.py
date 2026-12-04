@@ -62,6 +62,7 @@ class AccountsConfig(AppConfig):
             QuickActionsProvider,
             register_provider,
         )
+        from .dashboard_ready import ReadyDashboardProvider
 
         approvals.register(open_messages)
         register_provider(QuickActionsProvider())
@@ -113,6 +114,7 @@ class AccountsConfig(AppConfig):
 
         # Register built-in dashboard providers
         register_provider(HeaderDashboardProvider())
+        register_provider(ReadyDashboardProvider())
         register_provider(QuestsDashboardProvider())
         register_provider(NoticesDashboardProvider())
         register_provider(DowntimeDashboardProvider())

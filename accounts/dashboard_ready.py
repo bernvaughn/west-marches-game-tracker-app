@@ -1,0 +1,248 @@
+"""Ready-for-the-next-session dashboard provider (story U173).
+
+Builds a short to-do list of between-session tasks from helpers the other
+dashboard cards already use, so the counts match the cards the player sees.
+
+No new model is introduced and there is no per-item query: each row kind runs
+at most one small done-evidence query. Results are cached on the request
+because the dashboard view calls ``should_show`` then ``get_context``.
+"""
+
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.dashboard_providers import (
+    BaseDashboardProvider,
+    DowntimeDashboardProvider,
+    QuestsDashboardProvider,
+    build_header_stats,
+)
+from downtime.models import DowntimePointEntry
+from ledger.models import LedgerEntry
+from play_sessions.last_session import latest_ended_session
+from play_sessions.upcoming import upcoming_sessions
+from player_characters import life
+from player_characters.sheet import xp_progress
+from starting_equipment.models import StartingEquipmentTemplate
+
+_CACHE_ATTR = "_wm_ready_context_cache"
+
+
+def _next_session(club, now, membership):
+    """The next non-cancelled upcoming session for the club, or None.
+
+    ``upcoming_sessions`` marks the first non-cancelled row ``is_next`` and
+    skips cancelled sessions from the "next" selection, so the first row that
+    is not cancelled is the next session the player can act on.
+    """
+    data = upcoming_sessions(club, now, membership, limit=3)
+    for session in data["sessions"]:
+        if not session["cancelled"]:
+            return session
+    return None
+
+
+def _since_date(club, now):
+    """The end of the most recent ended session, as a date, or None."""
+    session = latest_ended_session(club, now)
+    if session is None:
+        return None
+    end = session.ends_at or session.starts_at
+    return end.date()
+
+
+def _quests_done_since(character, since_date):
+    """True when the character turned in a quest on/after since_date."""
+    if since_date is None:
+        return False
+    from quests.models import QuestCompletion
+
+    return QuestCompletion.objects.filter(character=character, date__gte=since_date).exists()
+
+
+def _downtime_done_since(character, since_date):
+    """True when the character spent downtime points on/after since_date."""
+    if since_date is None:
+        return False
+    return DowntimePointEntry.objects.filter(
+        character=character,
+        kind=DowntimePointEntry.Kind.SPEND,
+        date__gte=since_date,
+    ).exists()
+
+
+def _junk_done_since(character, since_date):
+    """True when the character sold junk on/after since_date."""
+    if since_date is None:
+        return False
+    return LedgerEntry.objects.filter(
+        character=character, kind=LedgerEntry.Kind.SALE, date__gte=since_date
+    ).exists()
+
+
+def build_ready(request, club, character, membership, now):
+    """Build the ready-card context dict.
+
+    Returns a dict with keys ``rows``, ``done_count``, ``total``, ``percent``,
+    ``all_done``, ``celebrate``, ``session`` and ``session_title``.
+
+    When there is an upcoming session but no row applies, the card still shows
+    with a celebration ("nothing to do is ready"). It is hidden only when
+    there is no upcoming session and no row applies.
+    """
+    if character is None:
+        return _empty()
+
+    session = _next_session(club, now, membership)
+    since_date = _since_date(club, now)
+
+    rows = []
+
+    # --- RSVP ------------------------------------------------------------
+    if session is not None and session["can_rsvp"]:
+        answer = session["my_answer"]
+        rows.append(
+            {
+                "key": "rsvp",
+                "label": f"Answer the RSVP for {session['title']}",
+                "detail": f"You said {answer.title()}" if answer != "none" else None,
+                "url": session["detail_url"],
+                "done": answer != "none",
+            }
+        )
+
+    # --- Quests to turn in -----------------------------------------------
+    ready_quests = QuestsDashboardProvider().get_context(request, club, character, membership)[
+        "ready_quests"
+    ]
+    if ready_quests:
+        n = len(ready_quests)
+        rows.append(
+            {
+                "key": "quests",
+                "label": f"Turn in {n} quest{'s' if n != 1 else ''}",
+                "detail": None,
+                "url": "#dashboard-card-quests",
+                "done": _quests_done_since(character, since_date),
+            }
+        )
+
+    # --- Downtime points to spend ----------------------------------------
+    downtime_ctx = DowntimeDashboardProvider().get_context(request, club, character, membership)
+    affordable = [a for a in downtime_ctx["actions"] if a["affordable"]]
+    if affordable:
+        n = len(affordable)
+        rows.append(
+            {
+                "key": "downtime",
+                "label": "Spend points on a downtime action",
+                "detail": f"{n} you can afford",
+                "url": "#dashboard-card-downtime",
+                "done": _downtime_done_since(character, since_date),
+            }
+        )
+
+    # --- Level up (U135) -------------------------------------------------
+    progress = xp_progress(character)
+    if progress is not None and progress["level_up_ready"]:
+        rows.append(
+            {
+                "key": "level_up",
+                "label": "Level up",
+                "detail": None,
+                "url": reverse("characters:edit", args=[club.slug, character.pk]),
+                "done": False,
+            }
+        )
+
+    # --- Sell junk -------------------------------------------------------
+    junk_count = build_header_stats(character)["junk_count"]
+    if junk_count > 0:
+        rows.append(
+            {
+                "key": "junk",
+                "label": f"Sell {junk_count} junk item{'s' if junk_count != 1 else ''}",
+                "detail": None,
+                "url": "#dashboard-card-quick_actions",
+                "done": _junk_done_since(character, since_date),
+            }
+        )
+
+    # --- Claim starting equipment ----------------------------------------
+    if (
+        not character.starting_equipment_claimed
+        and (character.char_class or character.background)
+        and life.can_act(character)
+        and StartingEquipmentTemplate.objects.filter(club=club, is_active=True).exists()
+    ):
+        rows.append(
+            {
+                "key": "starting_equipment",
+                "label": "Claim starting equipment",
+                "detail": None,
+                "url": reverse("characters:detail", args=[club.slug, character.pk]),
+                "done": False,
+            }
+        )
+
+    done_count = sum(1 for row in rows if row["done"])
+    total = len(rows)
+    percent = int(round(done_count / total * 100)) if total else 0
+    all_done = total > 0 and done_count == total
+    celebrate = all_done or (total == 0 and session is not None)
+
+    return {
+        "rows": rows,
+        "done_count": done_count,
+        "total": total,
+        "percent": percent,
+        "all_done": all_done,
+        "celebrate": celebrate,
+        "session": session,
+        "session_title": session["title"] if session else None,
+    }
+
+
+def _empty():
+    return {
+        "rows": [],
+        "done_count": 0,
+        "total": 0,
+        "percent": 0,
+        "all_done": False,
+        "celebrate": False,
+        "session": None,
+        "session_title": None,
+    }
+
+
+def _get_cached(request, club, character, membership, now):
+    cache = getattr(request, _CACHE_ATTR, None)
+    if cache is None:
+        cache = {}
+        setattr(request, _CACHE_ATTR, cache)
+    key = getattr(character, "pk", None)
+    if key is None:
+        return build_ready(request, club, character, membership, now)
+    if key in cache:
+        return cache[key]
+    result = build_ready(request, club, character, membership, now)
+    cache[key] = result
+    return result
+
+
+class ReadyDashboardProvider(BaseDashboardProvider):
+    """A short to-do list for the next session, with a progress meter."""
+
+    key = "ready"
+    order = 0
+    template = "accounts/_dashboard_ready.html"
+
+    def get_context(self, request, club, character, membership):
+        return _get_cached(request, club, character, membership, timezone.now())
+
+    def should_show(self, request, club, character, membership):
+        result = _get_cached(request, club, character, membership, timezone.now())
+        # Show when there is something to do, or when an upcoming session
+        # exists but nothing applies (the player is already ready).
+        return bool(result["rows"]) or result["session"] is not None
