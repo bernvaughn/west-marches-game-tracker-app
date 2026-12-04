@@ -7,14 +7,18 @@ from .downtime_action import (
     _date_iso,
     _parse_date,
     action_fields,
+    entries_snapshot,
+    entry_diff_rows,
     find_action,
+    replace_entries,
     validate_cost,
     validate_dates,
     validate_description,
+    validate_entries,
     validate_name,
 )
 
-EDITABLE = ["description", "cost", "start_date", "end_date"]
+EDITABLE = ["description", "cost", "start_date", "end_date", "entries"]
 
 FIELD_LABELS = {
     "name": "Name",
@@ -22,6 +26,7 @@ FIELD_LABELS = {
     "cost": "Cost (points)",
     "start_date": "Start date",
     "end_date": "End date",
+    "entries": "Rewards",
 }
 
 
@@ -30,11 +35,12 @@ def validate(club, raw: dict) -> dict:
 
     - Rejects unknown keys
     - Name required (200 max) and identifies the action (case-insensitive)
-    - Accepts named fields to change: description, cost, start_date, end_date
+    - Accepts named fields to change: description, cost, start_date, end_date, entries
     - Validates each field; end not before start (merged with existing values)
+    - `entries` replaces the whole table when present
     - At least one field must be provided
     """
-    unknown = set(raw.keys()) - set(FIELDS)
+    unknown = set(raw.keys()) - set(FIELDS) - {"name", "entries"}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
@@ -49,7 +55,9 @@ def validate(club, raw: dict) -> dict:
 
     provided = [field for field in EDITABLE if field in raw]
     if not provided:
-        message = "At least one of description, cost, start_date or end_date must be provided."
+        message = (
+            "At least one of description, cost, start_date, end_date or entries must be provided."
+        )
         raise ChangeInvalid(message, errors={"__all__": message})
 
     cleaned = {"name": name}
@@ -72,20 +80,26 @@ def validate(club, raw: dict) -> dict:
     if "end_date" in raw:
         cleaned["end_date"] = _date_iso(end_date)
 
+    if "entries" in raw:
+        cleaned["entries"] = validate_entries(club, raw["entries"])
+
     return cleaned
 
 
 def snapshot(club, cleaned: dict) -> dict:
-    """Current field values of the action."""
+    """Current field values of the action, including its reward table."""
     action = find_action(club, cleaned["name"])
-    return action_fields(action) if action else {}
+    if action is None:
+        return {}
+    return action_fields(action) | {"entries": entries_snapshot(action)}
 
 
 def apply(change, actor):
     """Update the named fields of the action, store `applied`, return it.
 
-    Refuses (ChangeInvalid) if the action's current fields no longer match the
-    snapshot taken at proposal time ("changed since proposal").
+    Refuses (ChangeInvalid) if the action's current fields or reward table no
+    longer match the snapshot taken at proposal time ("changed since proposal").
+    Entries are replaced when present in the payload.
     """
     from downtime.models import DowntimeAction
 
@@ -94,8 +108,9 @@ def apply(change, actor):
     if action is None:
         raise ChangeInvalid(f"No downtime action with name {name!r} in this club.")
 
-    # Stale check: current fields must match the snapshot taken at proposal.
-    if action_fields(action) != change.before:
+    # Stale check: current fields and reward table must match the snapshot.
+    current = action_fields(action) | {"entries": entries_snapshot(action)}
+    if current != change.before:
         raise ChangeInvalid(
             "This action changed since it was proposed. Open it again and re-propose.",
         )
@@ -111,16 +126,23 @@ def apply(change, actor):
             action.start_date = _parse_date(value)
         elif field == "end_date":
             action.end_date = _parse_date(value)
+        elif field == "entries":
+            replace_entries(action, value)
     action.save()
 
-    change.applied = action_fields(action)
+    change.applied = action_fields(action) | {"entries": entries_snapshot(action)}
     change.target = action
     return action
 
 
 def undo(change, actor) -> None:
-    """Restore the snapshot if the action exists, is untouched, and has no entries."""
-    from downtime.models import DowntimeAction
+    """Restore the snapshot if the action exists and is untouched.
+
+    Refuses if the scalar fields or the entries differ from `applied`, or if
+    any result points at a current entry ("used since"). Restores the scalar
+    fields and recreates the reward table from `before["entries"]`.
+    """
+    from downtime.models import DowntimeAction, DowntimeResult
 
     from ..models import ProposedChange
 
@@ -132,11 +154,15 @@ def undo(change, actor) -> None:
     if action is None:
         raise ChangeNotUndoable("The action no longer exists")
 
-    if action_fields(action) != change.applied:
+    if action_fields(action) != {k: change.applied[k] for k in FIELDS}:
         raise ChangeNotUndoable("The action was edited after it was updated")
 
-    if action.entries.exists():
-        raise ChangeNotUndoable("The action has entries")
+    if entries_snapshot(action) != change.applied.get("entries", []):
+        raise ChangeNotUndoable("The entries were changed after it was updated")
+
+    entry_ids = list(action.entries.values_list("id", flat=True))
+    if DowntimeResult.objects.filter(entry_id__in=entry_ids).exists():
+        raise ChangeNotUndoable("The action was used since it was updated")
 
     for field, value in change.before.items():
         if field == "name":
@@ -151,9 +177,11 @@ def undo(change, actor) -> None:
             action.end_date = _parse_date(value)
     action.save()
 
+    replace_entries(action, change.before.get("entries", []))
+
 
 def diff(change) -> list[DiffRow]:
-    """Return one DiffRow per field: before = snapshot, after = payload."""
+    """Return one DiffRow per field plus the reward table: before = snapshot, after = payload."""
     rows = []
     before = change.before or {}
     payload = change.effective_payload or {}
@@ -165,6 +193,13 @@ def diff(change) -> list[DiffRow]:
                 after=_fmt(payload.get(field, before.get(field))),
             )
         )
+    rows.extend(
+        entry_diff_rows(
+            change.club,
+            before.get("entries", []),
+            payload.get("entries", before.get("entries", [])),
+        )
+    )
     return rows
 
 

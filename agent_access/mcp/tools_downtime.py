@@ -100,6 +100,7 @@ def propose_downtime_action(
     cost: int | None = 1,
     start_date: str | None = None,
     end_date: str | None = None,
+    entries: list[dict] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -111,6 +112,11 @@ def propose_downtime_action(
     If you already proposed this name and it is still pending, that proposal is
     returned with created: false. The same applies if you repeat the same
     idempotency key.
+
+    `entries` is the reward table, defaulting to an empty table. Each entry is
+    {"label", "weight" (>= 1), "coins" (>= 0), "items": [{"item_id", "quantity" (>= 1)}]}.
+    At most 25 entries and 20 items per entry. An entry with no coins and no
+    items is allowed (it pays nothing). Unknown item ids are refused.
 
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending downtime action proposals per connection.
@@ -141,6 +147,8 @@ def propose_downtime_action(
         raw["start_date"] = start_date
     if end_date:
         raw["end_date"] = end_date
+    if entries is not None:
+        raw["entries"] = entries
 
     club = ctx.club
     connection = ctx.connection
@@ -200,14 +208,20 @@ def propose_downtime_action_update(
     cost: int | None = None,
     start_date: str | None = None,
     end_date: str | None = None,
+    entries: list[dict] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
     """Change named fields of one downtime action.
 
     Identifies the action by name (case-insensitive). At least one of
-    description, cost, start_date or end_date must be provided. Nothing changes
-    until a club admin approves it.
+    description, cost, start_date, end_date or entries must be provided.
+    Nothing changes until a club admin approves it.
+
+    `entries` replaces the whole reward table when provided; omit it to leave
+    the table unchanged, or pass [] to clear it. Each entry is
+    {"label", "weight" (>= 1), "coins" (>= 0), "items": [{"item_id", "quantity" (>= 1)}]}.
+    At most 25 entries and 20 items per entry. Unknown item ids are refused.
 
     Refused if the action changed since the proposal (stale) at approval time.
 
@@ -240,10 +254,12 @@ def propose_downtime_action_update(
         raw["start_date"] = start_date
     if end_date is not None:
         raw["end_date"] = end_date
+    if entries is not None:
+        raw["entries"] = entries
 
     if len(raw) == 1:
         raise ToolError(
-            "At least one of description, cost, start_date or end_date must be provided."
+            "At least one of description, cost, start_date, end_date or entries must be provided."
         )
 
     club = ctx.club

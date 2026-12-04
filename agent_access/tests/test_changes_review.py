@@ -177,6 +177,7 @@ def test_approve_uses_edited_payload(club_admin, club, gm_connection):
         "cost": 1,
         "start_date": None,
         "end_date": None,
+        "entries": [],
     }
     change, _ = propose(conn, "downtime_action_create", payload)
 
@@ -186,6 +187,7 @@ def test_approve_uses_edited_payload(club_admin, club, gm_connection):
         "cost": 2,
         "start_date": None,
         "end_date": None,
+        "entries": [],
     }
     approve(change, club_admin, edited_raw=edited)
 
@@ -196,6 +198,39 @@ def test_approve_uses_edited_payload(club_admin, club, gm_connection):
     action = DowntimeAction.objects.get(club=club, name="Edited action")
     assert action.description == "edited"
     assert action.cost == 2
+
+
+def test_approve_with_edited_entries_applies_edited_table(club_admin, club, gm_connection):
+    """Approving with edited reward table applies the edited entries, not the original."""
+    conn, _ = gm_connection
+    payload = {
+        "name": "Original action",
+        "description": "original",
+        "cost": 1,
+        "start_date": None,
+        "end_date": None,
+        "entries": [{"label": "Original", "weight": 1, "coins": 0, "items": []}],
+    }
+    change, _ = propose(conn, "downtime_action_create", payload)
+
+    edited = {
+        "name": "Edited action",
+        "description": "edited",
+        "cost": 2,
+        "start_date": None,
+        "end_date": None,
+        "entries": [{"label": "Edited", "weight": 3, "coins": 100, "items": []}],
+    }
+    approve(change, club_admin, edited_raw=edited)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.APPROVED
+    action = DowntimeAction.objects.get(club=club, name="Edited action")
+    assert action.entries.count() == 1
+    entry = action.entries.get()
+    assert entry.label == "Edited"
+    assert entry.weight == 3
+    assert entry.coins == 100
 
 
 def test_approve_with_invalid_edit_stays_pending(club_admin, club, gm_connection):

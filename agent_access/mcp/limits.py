@@ -28,6 +28,11 @@ MIN_COST = 1
 # no "days" unit, no coin cost, no item cost. Points are spent at downtime
 # actions; items and coins are spent elsewhere (quests, shops).
 
+# Reward table limits for downtime action entries.
+MAX_ENTRIES = 25
+MAX_ENTRY_ITEMS = 20
+MAX_INT = 2_147_483_647
+
 STATUSES = ("pending", "approved", "rejected")
 CHANGE_STATUSES = ("pending", "approved", "rejected", "reversed")
 LIST_STATUS_ALL = "all"
@@ -48,6 +53,8 @@ LIMITS = {
     "max_limit": MAX_LIMIT,
     "default_list_limit": DEFAULT_LIST_LIMIT,
     "min_cost": MIN_COST,
+    "max_entries": MAX_ENTRIES,
+    "max_entry_items": MAX_ENTRY_ITEMS,
     "statuses": STATUSES,
     "change_statuses": CHANGE_STATUSES,
     "list_status_all": LIST_STATUS_ALL,
