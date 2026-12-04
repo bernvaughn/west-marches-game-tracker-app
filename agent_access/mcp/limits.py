@@ -49,3 +49,18 @@ LIMITS = {
     "magic_types": MAGIC_TYPES,
     "rarities": RARITIES,
 }
+
+# Maps a field name (as it appears in payloads) to the LIMITS key that governs it.
+# Used by validate() for shared field checks and by describe_mcp to annotate fields.
+FIELD_LIMITS = {
+    "name": "max_name",
+    "description": "max_text",
+    "traits": "max_text",
+    "details": "max_text",
+    "gm_details": "max_text",
+    "keeper_description": "max_text",
+    "note": "max_note",
+    "idempotency_key": "max_idempotency_key",
+    "cost": "min_cost",
+    "limit": "max_limit",
+}
