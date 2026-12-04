@@ -1,8 +1,8 @@
-"""Agent tools: propose bundles of items and one action approved in one step.
+"""Agent tools: propose bundles of items, shops, stock and one action approved in one step.
 
-A bundle is a single proposal whose children (items and at most one downtime
-action) are approved, rejected or undone together. Nothing changes until a club
-admin approves it.
+A bundle is a single proposal whose children (items, shops, stock and at most one
+downtime action) are approved, rejected or undone together. Nothing changes until
+a club admin approves it.
 """
 
 from typing import Any
@@ -11,7 +11,7 @@ from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import ChangeInvalid
-from agent_access.change_kinds.bundle import TEMP_ID_RE
+from agent_access.change_kinds.bundle import flat_to_children
 from agent_access.change_kinds.bundle import propose_bundle as propose_bundle_svc
 from agent_access.mcp.limits import MAX_BUNDLE_CHILDREN, MAX_IDEMPOTENCY_KEY, MAX_NOTE
 from agent_access.models import ProposedChange
@@ -54,52 +54,58 @@ def propose_bundle(
     ctx,
     mcp_ctx: Context,
     items: list[dict] | None = None,
+    shops: list[dict] | None = None,
+    stock: list[dict] | None = None,
     action: dict | None = None,
     name: str = "",
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose a bundle: items and one downtime action approved in one step.
+    """Propose a bundle: items, shops, stock and one downtime action approved in one step.
 
     Each item takes the ``propose_item`` fields plus a required ``temp_id``
-    (for example ``$rope``). The action takes the ``propose_downtime_action``
-    fields plus an optional ``temp_id`` (default ``$action``).
+    (for example ``$rope``). Each shop takes the ``propose_shop`` fields plus a
+    required ``temp_id`` (for example ``$shop1``). Each stock entry takes:
+    - ``shop_ref`` (temp id of a shop in this bundle) or ``shop_id`` (existing shop id)
+    - ``lines``: list of stock lines, each with ``item_ref`` (temp id of an item
+      in this bundle) or ``item_id`` (catalogue item id), plus optional
+      ``bundle_units``, ``quantity``, ``sell_percent``, ``buy_percent``
+    - optional ``temp_id`` (default ``$stock1``, ``$stock2``...)
 
-    Children are created in order: items first, the action last. An action's
-    reward items and a container's slot options can reference earlier items via
-    ``item_ref: "$temp_id"`` in place of ``item_id`` (for example
-    ``entries[*].items[*].item_ref`` or ``slots[*].options[*].item_ref``).
+    The action takes the ``propose_downtime_action`` fields plus an optional
+    ``temp_id`` (default ``$action``).
 
-    Limits: 1 to 25 children, note at most 2000 characters,
+    Children are created in order: items first, then shops, then stock, then the
+    action. An action's reward items and a container's slot options can reference
+    earlier items via ``item_ref: "$temp_id"`` in place of ``item_id`` (for
+    example ``entries[*].items[*].item_ref`` or ``slots[*].options[*].item_ref``).
+    Stock lines reference their items via ``item_ref`` and their shop via
+    ``shop_ref`` (or ``shop_id`` for an existing shop).
+
+    Limits: 1 to 25 children total, note at most 2000 characters,
     idempotency_key at most 200 characters, at most 20 pending bundles per
     connection.
     """
-    children_raw: list[dict] = []
-
+    # Build flat dict and validate via shared helper
+    flat = {}
     if items is not None:
-        if not isinstance(items, list):
-            raise ToolError("items must be a list.")
-        for index, item in enumerate(items):
-            where = f"items[{index}]"
-            if not isinstance(item, dict):
-                raise ToolError(f"{where} must be an object.")
-            payload = dict(item)
-            temp_id = payload.pop("temp_id", None)
-            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
-                raise ToolError(f"{where}: temp_id is required (for example $rope).")
-            children_raw.append({"temp_id": temp_id, "kind": "item_create", "payload": payload})
-
+        flat["items"] = items
+    if shops is not None:
+        flat["shops"] = shops
+    if stock is not None:
+        flat["stock"] = stock
     if action is not None:
-        if not isinstance(action, dict):
-            raise ToolError("action must be an object.")
-        payload = dict(action)
-        temp_id = payload.pop("temp_id", "$action")
-        children_raw.append(
-            {"temp_id": temp_id, "kind": "downtime_action_create", "payload": payload}
-        )
+        flat["action"] = action
+
+    try:
+        children_raw = flat_to_children(flat)
+    except ChangeInvalid as exc:
+        raise ToolError(str(exc)) from exc
 
     if not children_raw:
-        raise ToolError("A bundle needs 1 or more children: provide items and/or an action.")
+        raise ToolError(
+            "A bundle needs 1 or more children: provide items, shops, stock and/or an action."
+        )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")
     if len(note or "") > MAX_NOTE:

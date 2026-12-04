@@ -14,7 +14,7 @@ from accounts.scoping import club_get_object_or_404
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
-from ..change_kinds.bundle import approve_child
+from ..change_kinds.bundle import _child_name, approve_child
 from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.changes import approve, reject, undo
@@ -34,7 +34,11 @@ def _child_cards(parent):
         except ChangeInvalid:
             kind_label = child.kind
         payload = child.effective_payload or {}
-        name = payload.get("name", child.temp_id)
+        # Use _child_name for stock children which don't have a "name" field
+        if child.kind == "shop_stock_update":
+            name = _child_name(child)
+        else:
+            name = payload.get("name", child.temp_id)
         preview = preview_for(child)
         waiting = None
         if child.status == ProposedChange.Status.PENDING:
@@ -45,6 +49,8 @@ def _child_cards(parent):
                 created_url = reverse("items:detail", args=[club_slug, child.target_id])
             elif child.kind == "downtime_action_create":
                 created_url = reverse("downtime:action_edit", args=[club_slug, child.target_id])
+            elif child.kind in ("shop_create", "shop_stock_update"):
+                created_url = reverse("shops:detail", args=[club_slug, child.target_id])
         cards.append(
             {
                 "child": child,
@@ -65,7 +71,7 @@ def _waiting_names(child, parent, approved_temp_ids):
     from ..change_kinds.bundle import _collect_refs
 
     names = []
-    for temp_id in _collect_refs(child.payload or {}, child.kind):
+    for temp_id, _family in _collect_refs(child.payload or {}, child.kind):
         if temp_id in approved_temp_ids:
             continue
         sibling = parent.children.filter(temp_id=temp_id).first()
@@ -117,7 +123,9 @@ def bundle_child_approve(request, club_slug, pk, child_pk):
     )
     try:
         approve_child(child, request.user)
-        messages.success(request, f"Item approved: {child.payload.get('name', child.temp_id)}.")
+        kind_label = get_kind(child.kind).label
+        name = child.payload.get("name", child.temp_id)
+        messages.success(request, f"{kind_label} approved: {name}.")
     except ChangeNotApplicable as exc:
         messages.info(request, str(exc))
     except (ChangeInvalid, ChangeNotUndoable, NotImplementedError) as exc:

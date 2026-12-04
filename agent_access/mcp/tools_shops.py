@@ -153,6 +153,9 @@ def propose_shop(
 
     Limits: name 200 chars, description/keeper text 5000 chars, note 2000 chars.
     At most 20 pending shop_create proposals per connection.
+
+    For a shop that uses items proposed in the same bundle, use `propose_bundle`
+    with `shops` and `stock` instead.
     """
     name = (name or "").strip()
     if not name:
@@ -267,6 +270,9 @@ def propose_shop_stock(
     - quantity 0 or null means unlimited
 
     Use `search_items` to get item_ids. Use `get_shop` to get stock_ids for existing lines.
+
+    For stock that uses items proposed in the same bundle, use `propose_bundle`
+    with `shops` and `stock` instead.
     """
     if len(note or "") > MAX_NOTE:
         raise ToolError(f"note must be at most {MAX_NOTE} characters.")
