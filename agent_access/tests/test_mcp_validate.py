@@ -53,6 +53,20 @@ VALID_PAYLOADS = {
         "shop_id": 1,
         "lines": [{"action": "add", "item_id": 1, "quantity": 10}],
     },
+    "quest_create": {
+        "name": "Test Quest",
+        "description": "A test quest",
+        "requirements": [{"item_id": 1, "quantity": 1}],
+        "rewards": [{"coins": 100}],
+    },
+    "quest_update": {
+        "name": "Existing Quest",
+        "description": "Updated description",
+    },
+    "quest_retire": {
+        "name": "Existing Quest",
+        "end_date": "2026-06-01",
+    },
 }
 
 
@@ -381,6 +395,9 @@ VALID_SAMPLES = {
             },
         ],
     },
+    "quest_create": VALID_PAYLOADS["quest_create"],
+    "quest_update": VALID_PAYLOADS["quest_update"],
+    "quest_retire": VALID_PAYLOADS["quest_retire"],
 }
 
 
@@ -412,6 +429,8 @@ def _setup_for_kind(club, kind_key):
         Item.objects.create(club=club, name="Test Item")
     elif kind_key in ("item_update", "item_retire"):
         Item.objects.create(club=club, name="Existing Item", description="Original")
+    elif kind_key in ("quest_update", "quest_retire"):
+        Quest.objects.create(club=club, name="Existing Quest", description="Original")
 
 
 @pytest.mark.parametrize("kind_key,payload", VALID_SAMPLES.items())
@@ -604,6 +623,27 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * (lim + 1),
     ),
     (
+        "propose_quest",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_update",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_retire",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
         "propose_downtime_action",
         "description",
         "max_text",
@@ -656,6 +696,16 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * (lim + 1),
     ),
     ("propose_shop", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    # propose_quest fields
+    ("propose_quest", "description", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_quest", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_quest", "idempotency_key", "max_idempotency_key", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_quest_update", "description", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_quest_update", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_quest_update", "idempotency_key", "max_idempotency_key", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_quest_retire", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_quest_retire", "idempotency_key", "max_idempotency_key", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     # propose_item fields
     ("propose_item", "symbol", "max_symbol", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),

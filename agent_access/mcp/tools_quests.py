@@ -71,7 +71,7 @@ def list_quests(ctx, search: str = "", status: str = "all", limit: int = 25) -> 
 
     limit = max(1, min(int(limit), 100))
     today = timezone.localdate()
-    qs = Quest.objects.for_club(ctx.club)
+    qs = Quest.objects.for_club(ctx.club).annotate(completions_count=Count("completions"))
     import sys
     print(f"DEBUG list_quests: club={ctx.club}, status={status}, qs count before filter={qs.count()}", file=sys.stderr)
     search = (search or "").strip()

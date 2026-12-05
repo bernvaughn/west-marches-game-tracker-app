@@ -533,7 +533,7 @@ def test_validate_create_rewards_item_no_quantity_no_coins(gm_connection, item):
             },
         )
     assert "rewards[0]" in exc.value.errors
-    assert "quantity must be at least 1" in exc.value.errors["rewards[0]"]
+    assert "quantity must be at least 1" in exc.value.errors["rewards[0]"].lower()
 
 
 def test_validate_create_rewards_coins_negative(gm_connection, item):
@@ -890,8 +890,9 @@ def test_undo_create_refuses_edited(club_admin, gm_connection, club, item):
     assert change.status == ProposedChange.Status.APPROVED
 
 
-def test_undo_create_refuses_requirements(club_admin, gm_connection, club, item, item2):
+def test_undo_create_refuses_requirements(club_admin, gm_connection, club, item):
     conn, _ = gm_connection
+    item2 = Item.objects.create(club=club, name="Item Two", value_cp=20)
     change, _ = _propose(conn, CREATE_KIND, {"name": "Herbs", "max_completions": 2, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]})
     change = approve(change, club_admin)
     quest = change.target
@@ -960,8 +961,9 @@ def test_approve_update_changes_fields(club_admin, gm_connection, club):
     assert change.target_id == quest.pk
 
 
-def test_approve_update_replaces_requirements(club_admin, gm_connection, club, item, item2):
+def test_approve_update_replaces_requirements(club_admin, gm_connection, club, item):
     conn, _ = gm_connection
+    item2 = Item.objects.create(club=club, name="Item Two", value_cp=20)
     quest = _make_quest(club, "Herbs", max_completions=2)
     quest.requirements.create(item=item, quantity=1)
     change, _ = _propose(
@@ -1112,8 +1114,9 @@ def test_undo_update_refuses_edited(club_admin, gm_connection, club):
     assert quest.max_completions == 7
 
 
-def test_undo_update_restores_requirements(club_admin, gm_connection, club, item, item2):
+def test_undo_update_restores_requirements(club_admin, gm_connection, club, item):
     conn, _ = gm_connection
+    item2 = Item.objects.create(club=club, name="Item Two", value_cp=20)
     quest = _make_quest(club, "Herbs", max_completions=2)
     quest.requirements.create(item=item, quantity=1)
     change, _ = _propose(
@@ -1827,7 +1830,16 @@ def test_mcp_propose_create_other_club_invisible(call, gm_connection, other_club
 # =============================================================================
 
 
-def test_review_page_create_shows_diff_and_preview(gm_connection, club_admin_client, club, item):
+def _login_club_admin(client, club_admin):
+    """Log in the client as the club admin user.
+    
+    club_admin is a User object (from the club_admin fixture which returns _member -> User).
+    """
+    client.force_login(club_admin)
+    return client
+
+
+def test_review_page_create_shows_diff_and_preview(gm_connection, club_admin, client, club, item):
     conn, _ = gm_connection
     change, _ = _propose(
         conn,
@@ -1839,7 +1851,8 @@ def test_review_page_create_shows_diff_and_preview(gm_connection, club_admin_cli
             "rewards": [{"coins": 100}],
         },
     )
-    response = club_admin_client.get(f"/club/{club.slug}/agent/changes/{change.pk}/")
+    _login_club_admin(client, club_admin)
+    response = client.get(f"/c/{club.slug}/agent/proposed-changes/{change.pk}/")
     assert response.status_code == 200
     content = response.content.decode()
     assert "Herbs" in content
@@ -1850,11 +1863,12 @@ def test_review_page_create_shows_diff_and_preview(gm_connection, club_admin_cli
     assert "coin_unit_sentence" in content.lower() or "copper" in content.lower()
 
 
-def test_review_page_update_shows_diff_and_preview(gm_connection, club_admin_client, club, item):
+def test_review_page_update_shows_diff_and_preview(gm_connection, club_admin, client, club, item):
     conn, _ = gm_connection
     quest = _make_quest(club, "Herbs", max_completions=2)
     change, _ = _propose(conn, UPDATE_KIND, {"name": "Herbs", "max_completions": 5})
-    response = club_admin_client.get(f"/club/{club.slug}/agent/changes/{change.pk}/")
+    _login_club_admin(client, club_admin)
+    response = client.get(f"/c/{club.slug}/agent/proposed-changes/{change.pk}/")
     assert response.status_code == 200
     content = response.content.decode()
     assert "Herbs" in content
@@ -1862,11 +1876,12 @@ def test_review_page_update_shows_diff_and_preview(gm_connection, club_admin_cli
     assert "2" in content and "5" in content
 
 
-def test_review_page_retire_shows_diff_and_preview(gm_connection, club_admin_client, club):
+def test_review_page_retire_shows_diff_and_preview(gm_connection, club_admin, client, club):
     conn, _ = gm_connection
     quest = _make_quest(club, "Herbs")
     change, _ = _propose(conn, RETIRE_KIND, {"name": "Herbs", "end_date": "2026-01-01"})
-    response = club_admin_client.get(f"/club/{club.slug}/agent/changes/{change.pk}/")
+    _login_club_admin(client, club_admin)
+    response = client.get(f"/c/{club.slug}/agent/proposed-changes/{change.pk}/")
     assert response.status_code == 200
     content = response.content.decode()
     assert "Herbs" in content
