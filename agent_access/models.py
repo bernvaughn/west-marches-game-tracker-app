@@ -42,6 +42,11 @@ class AgentConnection(models.Model):
         return self.label or f"Connection {self.pk}"
 
     @property
+    def proposed_by_label(self):
+        who = self.user.display_name or "Unknown user"
+        return f"{who} - {self.label}" if self.label else who
+
+    @property
     def is_expired(self):
         """Check if the token has expired."""
         from django.utils import timezone

@@ -225,7 +225,7 @@ def change_list(request, club_slug):
     kind_filter = request.GET.get("kind", "")
     qs = (
         club_queryset(request, ProposedChange)
-        .select_related("connection")
+        .select_related("connection", "connection__user")
         .filter(parent__isnull=True)
         .order_by("-created", "-pk")
     )

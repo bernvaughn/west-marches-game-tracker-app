@@ -16,7 +16,7 @@
       <td>{{ row.p.name }}</td>
       <td class="num">{{ row.value|default:"—" }}</td>
       <td>{% include "components/status_badge.html" with value=row.p.status text=row.p.get_status_display %}</td>
-      <td>{{ row.p.connection.label|default:"" }}</td>
+      <td>{{ row.p.connection.proposed_by_label|default:"" }}</td>
       <td>{{ row.p.created|date:"Y-m-d H:i" }}</td>
       <td class="actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'agent_access:proposed_item_detail' club.slug row.p.pk %}">Review</a></td>
     </tr>
