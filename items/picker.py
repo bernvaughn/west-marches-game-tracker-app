@@ -17,21 +17,26 @@ def _query_filter(query, deep=False, include_gm_details=False):
     """
     Build the Q filter for a search query.
 
-    Default mode (the pickers): the whole query matches item name (substring)
-    or magic type (exact); each word of 2+ chars matches traits.
-    With deep=True (the catalogue): the whole query also matches the symbol,
-    and each word of 2+ chars also matches description and details.
+    All modes: the whole query matches item name (substring) or magic type
+    (exact); each word of 2+ chars matches traits. The whole query also
+    matches the symbol (variation selector stripped on both sides).
+    With deep=True (the catalogue): each word of 2+ chars also matches
+    description and details.
     With include_gm_details=True (deep only, GMs and club admins): each word
     also matches gm_details.
     """
     words = query.split()
 
-    # Build Q objects for name, magic_type, and traits
+    # Build Q objects for name, magic_type, traits, and symbol
     q_objects = Q(name__icontains=query) | Q(magic_type__iexact=query)
-    if deep:
-        # Match the whole query against the symbol (never split it into words).
-        symbol_query = query.replace(_EMOJI_VARIATION_SELECTOR, "")
+
+    # Match the whole query against the symbol (never split it into words).
+    # Strip U+FE0F from both query and stored symbol. Skip if query is empty
+    # after stripping (e.g., query was only the variation selector).
+    symbol_query = query.replace(_EMOJI_VARIATION_SELECTOR, "")
+    if symbol_query:
         q_objects |= Q(_symbol_stripped__icontains=symbol_query)
+
     for word in words:
         if len(word) >= 2:  # Only match trait words of length >= 2
             q_objects |= Q(traits__icontains=word)
@@ -75,10 +80,12 @@ def search_items(
 
     if query:
         query = query.strip()
-        if deep:
-            items = items.annotate(
-                _symbol_stripped=Replace(F("symbol"), Value(_EMOJI_VARIATION_SELECTOR), Value("")),
-            )
+        # Always annotate symbol stripped for symbol matching in all modes.
+        items = items.annotate(
+            _symbol_stripped=Replace(
+                F("symbol"), Value(_EMOJI_VARIATION_SELECTOR), Value("")
+            ),
+        )
         items = items.filter(_query_filter(query, deep=deep, include_gm_details=include_gm_details))
 
     # Annotate with recent pick timestamp for this membership
