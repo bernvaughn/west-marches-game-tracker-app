@@ -43,6 +43,8 @@ def test_print_sheet_click_prints_once_and_records(
     with sync_playwright() as pw:
         browser, page, errors = _open_sheet(pw, live_server, session_id, url)
         try:
+            page.click('[aria-label="Print"]')
+            page.wait_for_selector(".dropdown-menu.show")
             with page.expect_response(lambda r: r.request.method == "POST") as resp:
                 page.click("[data-print-sheet]")
             assert resp.value.status == 200
@@ -73,6 +75,8 @@ def test_print_sheet_prints_when_record_fails(transactional_db, live_server, clu
                     route.continue_()
 
             page.route(live_server.url + url, fail_post)
+            page.click('[aria-label="Print"]')
+            page.wait_for_selector(".dropdown-menu.show")
             page.click("[data-print-sheet]")
             page.wait_for_function("window.__printCalls >= 1")
             assert page.evaluate("window.__printCalls") == 1

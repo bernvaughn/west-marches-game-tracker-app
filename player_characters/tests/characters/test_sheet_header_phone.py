@@ -5,6 +5,8 @@ Covers:
 - Only one btn-primary when starting gear is unclaimed
 - Icon-only buttons have tooltip and accessible name
 - Toolbar fits in <= 3 rows at 390 px
+- No duplicate starting equipment button in toolbar when banner shows
+- Print dropdown and More dropdown exist with correct items
 """
 
 import pytest
@@ -180,22 +182,291 @@ class TestIconButtonsHaveTooltipAndName:
                 assert title, f"Icon button missing title: {btn}"
                 assert data_tooltip is not None, f"Icon button missing data-wm-tooltip: {btn}"
 
-    def test_claim_icon_in_toolbar_has_name(self, club, login, player, character, active_template):
-        """Claim starting equipment icon in toolbar has proper attributes."""
+    def test_toolbar_has_no_starting_equipment_button_when_banner_shows(
+        self, club, login, player, character, active_template
+    ):
+        """While the starting equipment banner shows, the toolbar must not
+        repeat the 'Claim starting equipment' control.
+        The banner must have exactly one such control."""
+        # Claim case: no choice groups (template has no entries with choices)
         character.char_class = "Fighter"
         character.background = ""
         character.starting_equipment_claimed = False
-        character.starting_choices_url = None
         character.save()
 
         content = _get(login(player), club, character)
         soup = _soup(content)
 
-        claim_btn = soup.select_one('[aria-label="Claim starting equipment"]')
-        assert claim_btn is not None
-        # Should have title and data-wm-tooltip
-        assert claim_btn.get("title"), "Claim button missing title"
-        assert claim_btn.get("data-wm-tooltip") is not None, "Claim button missing data-wm-tooltip"
+        toolbar = soup.select_one(".wm-toolbar")
+        assert toolbar is not None
+
+        # Toolbar should have no link/button with this aria-label
+        toolbar_claim = toolbar.find(
+            ["a", "button"], attrs={"aria-label": "Claim starting equipment"}
+        )
+        assert toolbar_claim is None, (
+            "Toolbar should not have 'Claim starting equipment' when banner shows"
+        )
+
+        # Banner should have exactly one
+        banner = soup.select_one('[aria-labelledby="sheet-notice-starting-equipment"]')
+        assert banner is not None, "Starting equipment banner missing"
+        banner_claim = banner.find(
+            ["a", "button"], attrs={"aria-label": "Claim starting equipment"}
+        )
+        assert banner_claim is not None, "Banner missing 'Claim starting equipment' control"
+        assert banner_claim.get("title"), "Banner claim button missing title"
+        assert banner_claim.get("data-wm-tooltip") is not None, (
+            "Banner claim button missing data-wm-tooltip"
+        )
+        # Ensure only one in banner
+        banner_claims = banner.find_all(
+            ["a", "button"], attrs={"aria-label": "Claim starting equipment"}
+        )
+        assert len(banner_claims) == 1, (
+            f"Banner should have exactly one claim control, found {len(banner_claims)}"
+        )
+
+
+class TestPrintAndMoreDropdowns:
+    """Print dropdown and More dropdown exist with correct items for each role."""
+
+    def test_print_dropdown_has_print_items(self, club, login, player, character, active_template):
+        """Print dropdown contains Print item cards link."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        print_dropdown = soup.select_one(".wm-toolbar .dropdown-menu")
+        assert print_dropdown is not None, "Print dropdown missing"
+
+        print_items = print_dropdown.find("a", attrs={"aria-label": "Print item cards"})
+        assert print_items is not None, "Print item cards missing from dropdown"
+        assert "/print/" in print_items.get("href", "")
+
+    def test_print_dropdown_has_print_slip(self, club, login, player, character, active_template):
+        """Print dropdown contains Print slip link."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        print_dropdown = soup.select_one(".wm-toolbar .dropdown-menu")
+        assert print_dropdown is not None, "Print dropdown missing"
+
+        print_slip = print_dropdown.find("a", attrs={"aria-label": "Print slip"})
+        assert print_slip is not None, "Print slip missing from dropdown"
+
+    def test_print_dropdown_has_print_sheet(self, club, login, player, character, active_template):
+        """Print dropdown contains Print sheet button."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        print_dropdown = soup.select_one(".wm-toolbar .dropdown-menu")
+        assert print_dropdown is not None, "Print dropdown missing"
+
+        print_sheet = print_dropdown.find("button", attrs={"aria-label": "Print sheet"})
+        assert print_sheet is not None, "Print sheet missing from dropdown"
+        assert print_sheet.get("data-print-sheet") is not None
+
+    def test_more_dropdown_exists_for_owner(self, club, login, player, character, active_template):
+        """More dropdown exists for the character owner."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.died_on = None
+        character.archived_at = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        # Print dropdown + More dropdown = 2 button groups
+        assert len(more_groups) >= 2, "Expected at least 2 button groups (Print + More)"
+
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+    def test_more_dropdown_has_mark_as_dead_for_owner(
+        self, club, login, player, character, active_template
+    ):
+        """More dropdown contains Mark as dead for living character owned by player."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.died_on = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        mark_dead = more_dropdown.find("a", attrs={"aria-label": "Mark as dead"})
+        assert mark_dead is not None, "Mark as dead missing from More dropdown"
+
+    def test_more_dropdown_has_archive_for_owner(
+        self, club, login, player, character, active_template
+    ):
+        """More dropdown contains Archive for non-archived character owned by player."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.died_on = None
+        character.archived_at = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        archive = more_dropdown.find("a", attrs={"aria-label": "Archive"})
+        assert archive is not None, "Archive missing from More dropdown"
+
+
+class TestUndoDeathCsrfRegression:
+    """Regression test for CSRF token in Undo death form (GH issue)."""
+
+    def _make_dead_with_owner_change(self, character, player):
+        """Set character as dead with a DIED status change by the owner."""
+        from django.utils import timezone
+
+        from player_characters.models import CharacterStatusChange
+
+        character.died_on = timezone.now().date()
+        character.save()
+        CharacterStatusChange.objects.create(
+            character=character,
+            kind=CharacterStatusChange.Kind.DIED,
+            by=character.owner,
+            at=timezone.now(),
+        )
+
+    def test_undo_death_form_has_csrf_token(self, club, login, player, character, active_template):
+        """Undo death form in More dropdown includes CSRF token."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        self._make_dead_with_owner_change(character, player)
+
+        client = login(player)
+        content = _get(client, club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        undo_form = more_dropdown.find("form", action=True)
+        assert undo_form is not None, "Undo death form missing from More dropdown"
+
+        csrf_input = undo_form.find("input", attrs={"name": "csrfmiddlewaretoken"})
+        assert csrf_input is not None, "CSRF token missing from Undo death form"
+
+    def test_undo_death_post_succeeds_with_csrf(
+        self, club, login, player, character, active_template
+    ):
+        """POST to undo death succeeds with CSRF token (no 403)."""
+        from django.test import Client as DjangoClient
+
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        self._make_dead_with_owner_change(character, player)
+
+        # Use a fresh client with CSRF enforcement
+        csrf_client = DjangoClient(enforce_csrf_checks=True)
+        csrf_client.force_login(player)
+
+        url = reverse("characters:detail", kwargs={"club_slug": club.slug, "pk": character.pk})
+        response = csrf_client.get(url)
+        assert response.status_code == 200
+
+        soup = _soup(response.content.decode())
+        undo_form = soup.select_one(".wm-toolbar .btn-group:nth-of-type(2) .dropdown-menu form")
+        assert undo_form is not None, "Undo death form missing"
+
+        csrf_input = undo_form.find("input", attrs={"name": "csrfmiddlewaretoken"})
+        assert csrf_input is not None, "CSRF token missing from Undo death form"
+
+        # POST the form with CSRF token
+        post_data = {"csrfmiddlewaretoken": csrf_input.get("value")}
+        undo_url = reverse(
+            "characters:death_undo", kwargs={"club_slug": club.slug, "pk": character.pk}
+        )
+        response = csrf_client.post(undo_url, post_data)
+        # Should redirect (302) or return success, not 403
+        assert response.status_code != 403, (
+            f"Undo death returned 403: {response.content.decode()[:200]}"
+        )
+        assert response.status_code in (200, 302), f"Unexpected status: {response.status_code}"
+
+    def test_dead_character_shows_undo_not_mark_dead(
+        self, club, login, player, character, active_template
+    ):
+        """Dead character shows Undo death in More dropdown, not Mark as dead."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        self._make_dead_with_owner_change(character, player)
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        # Should have Undo death
+        undo = more_dropdown.find(attrs={"aria-label": "Undo death"})
+        assert undo is not None, "Undo death missing from More dropdown for dead character"
+
+        # Should NOT have Mark as dead
+        mark_dead = more_dropdown.find(attrs={"aria-label": "Mark as dead"})
+        assert mark_dead is None, "Mark as dead should not appear for dead character"
+
+    def test_living_character_shows_mark_dead_not_undo(
+        self, club, login, player, character, active_template
+    ):
+        """Living character shows Mark as dead in More dropdown, not Undo death."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.died_on = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        # Should have Mark as dead
+        mark_dead = more_dropdown.find(attrs={"aria-label": "Mark as dead"})
+        assert mark_dead is not None, "Mark as dead missing from More dropdown for living character"
+
+        # Should NOT have Undo death
+        undo = more_dropdown.find(attrs={"aria-label": "Undo death"})
+        assert undo is None, "Undo death should not appear for living character"
 
 
 class TestCssRuleForBadges:
@@ -286,5 +557,45 @@ class TestToolbarHeightOnPhone:
                 )
                 # Width should be auto/small, not full width (390px)
                 assert float(width.replace("px", "")) < 200, f"Badge {i} too wide: {width}"
+
+            browser.close()
+
+    def test_toolbar_height_unclaimed_gear_fits_3_rows(
+        self, live_server, club, player, character, active_template
+    ):
+        """Toolbar height with unclaimed gear (banner showing) fits in 3 rows at 390px."""
+        from playwright.sync_api import sync_playwright
+
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
+
+        client = Client()
+        client.force_login(player)
+        session_id = client.cookies["sessionid"].value
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context(
+                viewport={"width": 390, "height": 844},
+                device_scale_factor=1,
+            )
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            page.goto(live_server.url + detail_url(club, character))
+            page.wait_for_load_state("networkidle")
+
+            toolbar = page.locator(".wm-sheet-toolbar")
+            assert toolbar.count() == 1
+            height = toolbar.evaluate("el => el.getBoundingClientRect().height")
+
+            # Max 3 rows: 3 * 44px (touch target) + 2 * gap
+            max_height = 160  # Allow some tolerance
+            assert height <= max_height, (
+                f"Toolbar too tall with unclaimed gear: {height}px (max {max_height}px)"
+            )
 
             browser.close()
