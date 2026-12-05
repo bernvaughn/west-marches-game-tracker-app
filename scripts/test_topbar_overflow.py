@@ -115,9 +115,23 @@ def _shortcut_widths(page):
 
 
 def _touch_size(page):
-    """Px value of the --wm-size-touch token."""
+    """Px value of the --wm-size-touch token, measured on a probe element.
+
+    The token is ``2.75rem`` (44 px at the default font size). Reading it with
+    ``getComputedStyle`` returns the rem string, so we probe the rendered value
+    in px instead.
+    """
     return page.evaluate(
-        "parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wm-size-touch'))"
+        """() => {
+            const probe = document.createElement('div');
+            probe.style.width = 'var(--wm-size-touch)';
+            probe.style.position = 'absolute';
+            probe.style.visibility = 'hidden';
+            document.documentElement.appendChild(probe);
+            const width = probe.getBoundingClientRect().width;
+            probe.remove();
+            return width;
+        }"""
     )
 
 
@@ -265,7 +279,7 @@ def test_shortcut_icons_meet_touch_target_at_390():
                             widths = _shortcut_widths(page)
                             assert widths, f"{role} @390: no shortcut icons found"
                             for width in widths:
-                                assert width >= touch - 1, (
+                                assert width >= touch - 0.5, (
                                     f"{role} @390: shortcut icon {width:.1f}px wide, "
                                     f"need at least {touch:.0f}px (--wm-size-touch)"
                                 )
