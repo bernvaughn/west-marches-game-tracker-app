@@ -342,6 +342,132 @@ class TestPrintAndMoreDropdowns:
         assert archive is not None, "Archive missing from More dropdown"
 
 
+class TestUndoDeathCsrfRegression:
+    """Regression test for CSRF token in Undo death form (GH issue)."""
+
+    def _make_dead_with_owner_change(self, character, player):
+        """Set character as dead with a DIED status change by the owner."""
+        from player_characters.models import CharacterStatusChange
+        from django.utils import timezone
+
+        character.died_on = timezone.now().date()
+        character.save()
+        CharacterStatusChange.objects.create(
+            character=character,
+            kind=CharacterStatusChange.Kind.DIED,
+            by=character.owner,
+            at=timezone.now(),
+        )
+
+    def test_undo_death_form_has_csrf_token(self, club, login, player, character, active_template):
+        """Undo death form in More dropdown includes CSRF token."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        self._make_dead_with_owner_change(character, player)
+
+        client = login(player)
+        content = _get(client, club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        undo_form = more_dropdown.find("form", action=True)
+        assert undo_form is not None, "Undo death form missing from More dropdown"
+
+        csrf_input = undo_form.find("input", attrs={"name": "csrfmiddlewaretoken"})
+        assert csrf_input is not None, "CSRF token missing from Undo death form"
+
+    def test_undo_death_post_succeeds_with_csrf(
+        self, club, login, player, character, active_template
+    ):
+        """POST to undo death succeeds with CSRF token (no 403)."""
+        from django.test import Client as DjangoClient
+
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        self._make_dead_with_owner_change(character, player)
+
+        # Use a fresh client with CSRF enforcement
+        csrf_client = DjangoClient(enforce_csrf_checks=True)
+        csrf_client.force_login(player)
+
+        url = reverse("characters:detail", kwargs={"club_slug": club.slug, "pk": character.pk})
+        response = csrf_client.get(url)
+        assert response.status_code == 200
+
+        soup = _soup(response.content.decode())
+        undo_form = soup.select_one(".wm-toolbar .btn-group:nth-of-type(2) .dropdown-menu form")
+        assert undo_form is not None, "Undo death form missing"
+
+        csrf_input = undo_form.find("input", attrs={"name": "csrfmiddlewaretoken"})
+        assert csrf_input is not None, "CSRF token missing from Undo death form"
+
+        # POST the form with CSRF token
+        post_data = {"csrfmiddlewaretoken": csrf_input.get("value")}
+        undo_url = reverse(
+            "characters:death_undo", kwargs={"club_slug": club.slug, "pk": character.pk}
+        )
+        response = csrf_client.post(undo_url, post_data)
+        # Should redirect (302) or return success, not 403
+        assert response.status_code != 403, (
+            f"Undo death returned 403: {response.content.decode()[:200]}"
+        )
+        assert response.status_code in (200, 302), f"Unexpected status: {response.status_code}"
+
+    def test_dead_character_shows_undo_not_mark_dead(
+        self, club, login, player, character, active_template
+    ):
+        """Dead character shows Undo death in More dropdown, not Mark as dead."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        self._make_dead_with_owner_change(character, player)
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        # Should have Undo death
+        undo = more_dropdown.find(attrs={"aria-label": "Undo death"})
+        assert undo is not None, "Undo death missing from More dropdown for dead character"
+
+        # Should NOT have Mark as dead
+        mark_dead = more_dropdown.find(attrs={"aria-label": "Mark as dead"})
+        assert mark_dead is None, "Mark as dead should not appear for dead character"
+
+    def test_living_character_shows_mark_dead_not_undo(
+        self, club, login, player, character, active_template
+    ):
+        """Living character shows Mark as dead in More dropdown, not Undo death."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.died_on = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        # Should have Mark as dead
+        mark_dead = more_dropdown.find(attrs={"aria-label": "Mark as dead"})
+        assert mark_dead is not None, "Mark as dead missing from More dropdown for living character"
+
+        # Should NOT have Undo death
+        undo = more_dropdown.find(attrs={"aria-label": "Undo death"})
+        assert undo is None, "Undo death should not appear for living character"
+
+
 class TestCssRuleForBadges:
     """CSS rule check: phone rule no longer targets badges inside header paragraph."""
 
