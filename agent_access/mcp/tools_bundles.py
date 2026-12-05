@@ -1,8 +1,9 @@
-"""Agent tools: propose bundles of items, shops, stock and one action approved in one step.
+"""Agent tools: propose bundles of items, shops, stock, one action and
+one quest approved in one step.
 
-A bundle is a single proposal whose children (items, shops, stock and at most one
-downtime action) are approved, rejected or undone together. Nothing changes until
-a club admin approves it.
+A bundle is a single proposal whose children (items, shops, stock, at most one
+downtime action and at most one quest) are approved, rejected or undone together.
+Nothing changes until a club admin approves it.
 """
 
 from typing import Any
@@ -49,11 +50,23 @@ def _serialize_children(change: ProposedChange) -> list[dict[str, Any]]:
             "proposed_change_id": child.pk,
             "status": child.status,
         }
-        # Downtime action children carry reward entries; show coins_formatted beside coins.
         payload = child.payload or {}
+        # Downtime action children carry reward entries; show coins_formatted beside coins.
         entries = payload.get("entries")
         if isinstance(entries, list):
             serialized["entries"] = _with_coins_formatted({"entries": entries})["entries"]
+        # Quest children carry rewards; show coins_formatted beside coins.
+        rewards = payload.get("rewards")
+        if isinstance(rewards, list):
+            from ledger.coins import format_coins
+
+            serialized["rewards"] = []
+            for rew in rewards:
+                rew_copy = dict(rew)
+                coins = rew_copy.get("coins", 0)
+                if coins:
+                    rew_copy["coins_formatted"] = format_coins(coins)
+                serialized["rewards"].append(rew_copy)
         children.append(serialized)
     return children
 
@@ -66,11 +79,13 @@ def propose_bundle(
     shops: list[dict] | None = None,
     stock: list[dict] | None = None,
     action: dict | None = None,
+    quest: dict | None = None,
     name: str = "",
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose a bundle: items, shops, stock and one downtime action approved in one step.
+    """Propose a bundle: items, shops, stock, one downtime action and
+    one quest approved in one step.
 
     Each item takes the ``propose_item`` fields plus a required ``temp_id``
     (for example ``$rope``). Each shop takes the ``propose_shop`` fields plus a
@@ -84,12 +99,18 @@ def propose_bundle(
     The action takes the ``propose_downtime_action`` fields plus an optional
     ``temp_id`` (default ``$action``).
 
+    The quest takes the ``propose_quest`` fields plus an optional
+    ``temp_id`` (default ``$quest``). Quest requirement and reward items accept
+    ``item_ref`` (temp id of an item in this bundle) in place of ``item_id``.
+    A bundle may hold at most one quest.
+
     Children are created in order: items first, then shops, then stock, then the
-    action. An action's reward items and a container's slot options can reference
-    earlier items via ``item_ref: "$temp_id"`` in place of ``item_id`` (for
-    example ``entries[*].items[*].item_ref`` or ``slots[*].options[*].item_ref``).
-    Stock lines reference their items via ``item_ref`` and their shop via
-    ``shop_ref`` (or ``shop_id`` for an existing shop).
+    action, then the quest. An action's reward items and a container's slot
+    options can reference earlier items via ``item_ref: "$temp_id"`` in place of
+    ``item_id`` (for example ``entries[*].items[*].item_ref`` or
+    ``slots[*].options[*].item_ref``). Stock lines reference their items via
+    ``item_ref`` and their shop via ``shop_ref`` (or ``shop_id`` for an existing
+    shop). Quest requirements and rewards reference items via ``item_ref``.
 
     Limits: 1 to 25 children total, note at most 2000 characters,
     idempotency_key at most 200 characters, at most 20 pending bundles per
@@ -110,6 +131,8 @@ def propose_bundle(
         flat["stock"] = stock
     if action is not None:
         flat["action"] = action
+    if quest is not None:
+        flat["quest"] = quest
 
     try:
         children_raw = flat_to_children(flat)
@@ -118,7 +141,8 @@ def propose_bundle(
 
     if not children_raw:
         raise ToolError(
-            "A bundle needs 1 or more children: provide items, shops, stock and/or an action."
+            "A bundle needs 1 or more children: provide items, shops, "
+            "stock, an action and/or a quest."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")
