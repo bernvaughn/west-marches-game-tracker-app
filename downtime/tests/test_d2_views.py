@@ -217,12 +217,13 @@ def test_no_trades_shortcut_after_removal(login, club, player):
     assert bar.index('aria-label="Quests"') < bar.index('aria-label="Downtime"')
 
 
-def test_topbar_css_has_six_ranks():
+def test_topbar_css_has_nine_ranks():
     from pathlib import Path
 
     css = Path("static/css/components.css").read_text()
-    # Ranks 2-6 each hide at a width; Dashboard (rank 1) always stays (U121).
-    for i in range(2, 7):
+    # Ranks 2-9 each hide at a width; Dashboard (rank 1) always stays (U121).
+    # Ranks 2-6 hide at progressively smaller widths.
+    # Ranks 7-9 (Sessions, The Fallen, Stats) hide at 768px along with rank 6.
+    for i in range(2, 10):
         assert f".wm-shortcut-rank-{i} {{ display: none; }}" in css
     assert ".wm-shortcut-rank-1 { display: none; }" not in css
-    assert ".wm-shortcut-rank-7" not in css
