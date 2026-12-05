@@ -1,0 +1,17 @@
+{% include "components/card_open.html" with title="Rotation" %}
+<dl class="wm-dl wm-item-detail">
+  {% if preview.name %}<dt>Name</dt><dd>{{ preview.name }}</dd>{% endif %}
+  {% if preview.start_date %}<dt>Start date</dt><dd>{{ preview.start_date }}</dd>{% endif %}
+  <dt>End date</dt><dd>{{ preview.end_date|default:"No close date" }}</dd>
+  {% if preview.has_shops %}
+  <dt>Shops</dt>
+  <dd>
+    <ul class="list-unstyled">
+    {% for shop in preview.shops %}
+      <li>{{ shop.name }} (shop {{ shop.shop_id }})</li>
+    {% endfor %}
+    </ul>
+  </dd>
+  {% endif %}
+</dl>
+{% include "components/card_close.html" %}

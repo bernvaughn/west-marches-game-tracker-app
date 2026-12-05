@@ -30,6 +30,10 @@ def describe_mcp(ctx) -> dict[str, Any]:
       shop_colors, shop_silhouettes, shop_buildings, coin_units)
     - cost_rule: human-readable rule for downtime action cost
     - coin_rule: human-readable rule for the coin unit (copper pieces)
+    - rotation_rule: human-readable rule for rotation fields (start_date/end_date map
+      to open_date/close_date; no end date means never closes; at least one shop;
+      update replaces the shop list; retire sets the end date and never deletes;
+      stale refusal at approval; past dates allowed)
     """
     # 1. Tools from the MCP server registry
     tools = async_to_sync(server.list_tools)()
@@ -117,6 +121,17 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50 cp."
     )
 
+    # 6. Rotation rule in words
+    rotation_rule = (
+        "A rotation has a name, a start date (start_date) and an optional end date "
+        "(end_date), which map to the rotation's open_date and close_date. No end "
+        "date means the rotation never closes. At least one shop is required on "
+        "create and on update; the shop list replaces the whole list on update. "
+        "Retire sets the end date (defaults to today) and never deletes a rotation. "
+        "Update and retire name a rotation by rotation_id and are refused if the "
+        "rotation changed since the proposal (stale check). Past dates are allowed."
+    )
+
     return {
         "tools": tools_out,
         "kinds": kinds_out,
@@ -124,4 +139,5 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "allowed_values": allowed_values_out,
         "cost_rule": cost_rule,
         "coin_rule": coin_rule,
+        "rotation_rule": rotation_rule,
     }

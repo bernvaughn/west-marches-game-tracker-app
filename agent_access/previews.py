@@ -10,6 +10,7 @@ section for that kind.
 import copy
 
 from .change_kinds.downtime_action import _date_iso
+from .change_kinds.rotation import find_rotation, rotation_fields, shop_names
 
 # Quest preview constants
 COIN_UNIT_SENTENCE = (
@@ -554,6 +555,62 @@ def preview_quest(change):
 
 
 # ---------------------------------------------------------------------------
+# Rotations
+# ---------------------------------------------------------------------------
+
+
+def preview_rotation(change):
+    """Preview card for create/update/retire rotations.
+
+    Falls back to change.before for update fields not in the payload. For
+    retire, fetches the live rotation to show its actual fields and shops.
+    """
+    payload = change.effective_payload or {}
+    before = change.before or {}
+    club = change.club
+
+    if change.kind == "rotation_retire":
+        rotation_id = payload.get("rotation_id")
+        live = find_rotation(club, rotation_id) if rotation_id else None
+        if live:
+            fields = rotation_fields(live)
+            name = fields["name"]
+            start_date = fields["start_date"]
+            end_date = fields["end_date"]
+            shops = fields["shops"]
+        else:
+            name = payload.get("name", "") or before.get("name", "")
+            start_date = payload.get("start_date", before.get("start_date", ""))
+            end_date = payload.get("end_date", before.get("end_date", ""))
+            shops = payload.get("shops") or before.get("shops", [])
+    else:
+        name = payload.get("name") or before.get("name", "")
+        start_date = (
+            payload["start_date"] if "start_date" in payload else before.get("start_date", "")
+        )
+        end_date = payload["end_date"] if "end_date" in payload else before.get("end_date", "")
+        shops = payload.get("shops") or before.get("shops", [])
+
+    shop_ids = [s["shop_id"] for s in shops]
+    names = shop_names(club, shop_ids)
+    shop_rows = [
+        {"shop_id": shop_id, "name": names.get(shop_id) or f"shop #{shop_id}"}
+        for shop_id in shop_ids
+    ]
+
+    ctx = {
+        "change": change,
+        "payload": payload,
+        "name": name,
+        "start_date": start_date,
+        "end_date": end_date,
+        "shops": shop_rows,
+        "has_shops": bool(shop_rows),
+    }
+    return ("agent_access/changes/preview/rotation.html", ctx)
+
+
+# ---------------------------------------------------------------------------
 # Plain text (retire, feature_request, unknown)
 # ---------------------------------------------------------------------------
 
@@ -579,6 +636,9 @@ PREVIEWS = {
     "quest_create": preview_quest,
     "quest_update": preview_quest,
     "quest_retire": preview_quest,
+    "rotation_create": preview_rotation,
+    "rotation_update": preview_rotation,
+    "rotation_retire": preview_rotation,
     "feature_request": preview_plain_text,
     "retire": preview_plain_text,
 }
