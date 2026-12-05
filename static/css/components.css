@@ -47,6 +47,11 @@ a { text-underline-offset: 2px; }
   --bs-btn-hover-bg: var(--bs-warning-border-subtle); --bs-btn-hover-border-color: var(--bs-warning-border-subtle); --bs-btn-hover-color: var(--wm-text);
   --bs-btn-active-bg: var(--bs-warning-border-subtle); --bs-btn-active-border-color: var(--bs-warning-border-subtle); --bs-btn-active-color: var(--wm-text);
   --bs-btn-disabled-bg: var(--wm-warning-bg); --bs-btn-disabled-border-color: var(--wm-text-muted); --bs-btn-disabled-color: var(--wm-text-muted); }
+.btn-outline-warning { --bs-btn-color: var(--wm-text); --bs-btn-border-color: var(--wm-warning);
+  color: var(--wm-text);
+  --bs-btn-hover-bg: var(--wm-warning-bg); --bs-btn-hover-border-color: var(--wm-warning); --bs-btn-hover-color: var(--wm-text);
+  --bs-btn-active-bg: var(--wm-warning-bg); --bs-btn-active-border-color: var(--wm-warning); --bs-btn-active-color: var(--wm-text);
+  --bs-btn-disabled-color: var(--wm-text-muted); --bs-btn-disabled-border-color: var(--wm-text-muted); }
 .btn-outline-success { --bs-btn-color: var(--wm-success); --bs-btn-border-color: var(--wm-success);
   --bs-btn-hover-bg: var(--wm-success); --bs-btn-hover-border-color: var(--wm-success); --bs-btn-hover-color: var(--wm-on-accent); }
 .btn-link { --bs-btn-color: var(--wm-accent); --bs-btn-hover-color: var(--wm-accent-hover); }

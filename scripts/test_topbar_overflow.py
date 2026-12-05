@@ -323,3 +323,52 @@ def test_maybe_button_contrast_at_390():
                         context.close()
                 finally:
                     browser.close()
+
+
+@pytest.mark.browser
+def test_maybe_outline_contrast_at_390():
+    """The player's unchosen Maybe button (outline) has dark ink on page background (>= 4.5:1)."""
+    with tempfile.TemporaryDirectory(prefix="topbar-maybe-outline-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
+                    page = context.new_page()
+                    try:
+                        login(page, server.base_url, "player")
+                        # Find an open session for alice - try session 4 first
+                        for session_id in (4, 3, 5, 6):
+                            page.goto(
+                                f"{server.base_url}/c/demo/sessions/{session_id}/",
+                                wait_until="networkidle",
+                            )
+                            # Check if RSVP form is present (open)
+                            maybe_btn = page.locator(".btn-outline-warning").first
+                            if maybe_btn.count():
+                                break
+                        else:
+                            pytest.skip("No open session with RSVP found for player")
+                        # Get outline Maybe button colors
+                        colors = page.evaluate(
+                            """el => ({
+                                color: getComputedStyle(el).color,
+                                backgroundColor: getComputedStyle(el).backgroundColor,
+                            })""",
+                            maybe_btn.element_handle(),
+                        )
+                        assert colors is not None, "player @390: Maybe outline button not found"
+                        # For outline button, background is transparent; use page background
+                        page_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
+                        ratio = _contrast_ratio(colors["color"], page_bg)
+                        assert ratio >= MIN_CONTRAST, (
+                            f"player @390: Maybe outline contrast {ratio:.2f}:1 "
+                            f"({colors['color']} on {page_bg}), "
+                            f"need at least {MIN_CONTRAST}:1"
+                        )
+                    finally:
+                        context.close()
+                finally:
+                    browser.close()
