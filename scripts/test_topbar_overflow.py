@@ -9,8 +9,9 @@ Also checks that the club name and character label are not truncated at
 
 At phone width (390 px) the GM top bar must not scroll sideways on the
 dashboard, inbox and club settings pages, every visible header shortcut icon
-must be at least ``--wm-size-touch`` wide for every role, and the player's
-"Maybe" button must show dark ink on its warning fill (contrast >= 4.5:1).
+must be at least ``--wm-size-touch`` wide for every role, and the filled
+``.btn-warning`` "Maybe" button must show dark ink on its warning fill
+(contrast >= 4.5:1).
 
 Run with: uv run pytest -m browser scripts/test_topbar_overflow.py
 """
@@ -136,7 +137,7 @@ def _touch_size(page):
 
 
 def _maybe_colors(page):
-    """Computed color and background-color of the player's Maybe button."""
+    """Computed color and background-color of the filled .btn-warning Maybe button."""
     locator = page.locator(".btn-warning").first
     if not locator.count():
         return None
@@ -291,7 +292,10 @@ def test_shortcut_icons_meet_touch_target_at_390():
 
 @pytest.mark.browser
 def test_maybe_button_contrast_at_390():
-    """The player's "Maybe" button has dark ink on its warning fill (>= 4.5:1)."""
+    """The game master's filled "Maybe" button has dark ink on its warning
+    fill (>= 4.5:1). The player's Maybe is an outline button now; the filled
+    .btn-warning appears on the GM session page.
+    """
     with tempfile.TemporaryDirectory(prefix="topbar-maybe-") as td:
         db_path = Path(td) / "demo.sqlite3"
         env = fresh_demo_db(db_path)
@@ -302,18 +306,16 @@ def test_maybe_button_contrast_at_390():
                     context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
                     page = context.new_page()
                     try:
-                        login(page, server.base_url, "player")
+                        login(page, server.base_url, "gm")
                         page.goto(
                             f"{server.base_url}{SESSION_URL}",
                             wait_until="networkidle",
                         )
                         colors = _maybe_colors(page)
-                        assert colors is not None, (
-                            "player @390: Maybe button (.btn-warning) not found"
-                        )
+                        assert colors is not None, "gm @390: Maybe button (.btn-warning) not found"
                         ratio = _contrast_ratio(colors["color"], colors["backgroundColor"])
                         assert ratio >= MIN_CONTRAST, (
-                            f"player @390: Maybe contrast {ratio:.2f}:1 "
+                            f"gm @390: Maybe contrast {ratio:.2f}:1 "
                             f"({colors['color']} on {colors['backgroundColor']}), "
                             f"need at least {MIN_CONTRAST}:1"
                         )
