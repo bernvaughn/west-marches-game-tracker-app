@@ -1,6 +1,6 @@
 name: weekly-release
 
-# Every Wednesday at 10:00 New York time: if code changed since the last release
+# Every Wednesday at 00:00 UTC (midnight at the start of Wednesday): if code changed since the last release
 # and CI on main is green, publish the next release and start the deploy.
 # Rules and the version bump are in scripts/weekly_release.py.
 #
@@ -10,10 +10,8 @@ name: weekly-release
 
 on:
   schedule:
-    # GitHub cron is UTC. 10:00 in New York is 14:00 (summer) or 15:00 (winter).
-    # Both run, and the "Is it 10am" step lets only the right one go on.
-    - cron: "0 14 * * 3"
-    - cron: "0 15 * * 3"
+    # GitHub cron is UTC.
+    - cron: "0 0 * * 3"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -39,23 +37,22 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Is it 10am in New York
-        if: github.event_name == 'schedule'
-        run: |
-          hour=$(TZ=America/New_York date +%H)
-          if [ "$hour" != "10" ]; then
-            echo "It is $hour:xx in New York, not 10. The other cron entry handles this week."
-            echo "SKIP=true" >> "$GITHUB_ENV"
-          fi
-
       - uses: actions/checkout@v5
-        if: env.SKIP != 'true'
 
       - name: Decide and release
-        if: env.SKIP != 'true'
         env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || (vars.RELEASE_LIVE != 'true') }}
+          EVENT: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_LIVE: ${{ vars.RELEASE_LIVE }}
         run: |
+          # A manual run follows its dry_run box. A scheduled run is live only
+          # when the repository variable RELEASE_LIVE is "true".
+          dry=true
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            [ "$INPUT_DRY_RUN" = "false" ] && dry=false
+          else
+            [ "$RELEASE_LIVE" = "true" ] && dry=false
+          fi
           flag=""
-          if [ "$DRY_RUN" = "true" ]; then flag="--dry-run"; fi
+          if [ "$dry" = "true" ]; then flag="--dry-run"; fi
           python3 scripts/weekly_release.py --repo "$GITHUB_REPOSITORY" $flag
