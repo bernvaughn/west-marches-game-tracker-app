@@ -2,24 +2,25 @@
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .downtime_action import (
+    validate_dates,
+    validate_description,
+    validate_name,
+)
 from .quest import (
     FIELDS,
     _date_iso,
-    full_snapshot,
     open_name_clash,
     quest_fields,
     replace_requirements,
     replace_rewards,
     requirement_diff_rows,
-    reward_diff_rows,
     requirements_snapshot,
+    reward_diff_rows,
     rewards_snapshot,
-    validate_description,
-    validate_dates,
     validate_limits,
-    validate_name,
-    validate_rewards,
     validate_requirements,
+    validate_rewards,
 )
 
 
@@ -31,7 +32,8 @@ def validate(club, raw: dict) -> dict:
     - Parses start/end dates; end not before start
     - Limits: max_completions, max_per_character blank or >= 1
     - Requirements: list of {item_id|item_ref, quantity} (>= 1), at least one, no duplicates
-    - Rewards: list of {item_id|item_ref?, quantity, coins} - each row needs item or coins>=1, at least one
+    - Rewards: list of {item_id|item_ref?, quantity, coins} - each row needs
+      item or coins>=1, at least one
     - Refuses if an open quest in the club already has this name (case-insensitive)
     """
     unknown = set(raw.keys()) - set(FIELDS) - {"requirements", "rewards"}
@@ -62,9 +64,7 @@ def validate(club, raw: dict) -> dict:
     if clash is not None:
         raise ChangeInvalid(
             f"An open quest with this name already exists (id={clash.pk})",
-            errors={
-                "name": f"An open quest with this name already exists (id={clash.pk})"
-            },
+            errors={"name": f"An open quest with this name already exists (id={clash.pk})"},
         )
 
     return {
@@ -96,9 +96,7 @@ def apply(change, actor):
 
     clash = open_name_clash(change.club, fields["name"])
     if clash is not None:
-        raise ChangeInvalid(
-            f"An open quest with this name already exists (id={clash.pk})"
-        )
+        raise ChangeInvalid(f"An open quest with this name already exists (id={clash.pk})")
 
     quest = Quest.objects.create(club=change.club, **fields)
     replace_requirements(quest, change.effective_payload["requirements"])
@@ -124,10 +122,7 @@ def undo(change, actor) -> None:
         raise ChangeNotUndoable("Only approved changes can be undone")
 
     quest = (
-        Quest.objects.for_club(change.club)
-        .select_for_update()
-        .filter(pk=change.target_id)
-        .first()
+        Quest.objects.for_club(change.club).select_for_update().filter(pk=change.target_id).first()
     )
     if quest is None:
         raise ChangeNotUndoable("The quest no longer exists")
@@ -148,7 +143,8 @@ def undo(change, actor) -> None:
 
 
 def diff(change) -> list[DiffRow]:
-    """Return one DiffRow per field plus requirement and reward rows; before is "—" for a new quest."""
+    """Return one DiffRow per field plus requirement and reward rows;
+    before is "—" for a new quest."""
     rows = []
     payload = change.effective_payload or {}
     labels = {

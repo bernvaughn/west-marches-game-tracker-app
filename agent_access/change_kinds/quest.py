@@ -5,27 +5,17 @@ validation, the active-quest name clash check, the quest lookup, and the
 requirement/reward snapshot/replace functions used by create/update/retire.
 """
 
-from datetime import date
-from types import SimpleNamespace
-
 from django.db import transaction
 from django.utils import timezone
 
 from agent_access.mcp.limits import (
-    MAX_DESCRIPTION,
-    MAX_NAME,
     MAX_INT,
 )
 
 from .base import ChangeInvalid, DiffRow
 from .downtime_action import (
     _date_iso,
-    _parse_date,
-    validate_dates,
-    validate_description,
-    validate_name,
 )
-
 
 FIELDS = [
     "name",
@@ -63,6 +53,7 @@ def open_name_clash(club, name):
     Ended quests (end_date < today) do not block a new quest with the same name.
     """
     from django.db.models import Q
+
     from quests.models import Quest
 
     today = timezone.localdate()
@@ -164,7 +155,9 @@ def validate_requirements(club, rows):
         if has_ref:
             raise ChangeInvalid(
                 f"{prefix}: item_ref only works inside a bundle (propose_bundle). Use item_id.",
-                errors={prefix: "item_ref only works inside a bundle (propose_bundle). Use item_id."},
+                errors={
+                    prefix: "item_ref only works inside a bundle (propose_bundle). Use item_id."
+                },
             )
 
         # Check for unknown keys
@@ -256,7 +249,9 @@ def validate_rewards(club, rows):
         if has_ref:
             raise ChangeInvalid(
                 f"{prefix}: item_ref only works inside a bundle (propose_bundle). Use item_id.",
-                errors={prefix: "item_ref only works inside a bundle (propose_bundle). Use item_id."},
+                errors={
+                    prefix: "item_ref only works inside a bundle (propose_bundle). Use item_id."
+                },
             )
 
         coins = row.get("coins", 0)

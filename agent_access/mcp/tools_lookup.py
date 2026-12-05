@@ -4,7 +4,7 @@ downtime actions (stories A2, A27, A28)."""
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from accounts.permissions import can_see_gm_details

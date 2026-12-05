@@ -2,25 +2,27 @@
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .downtime_action import (
+    _parse_date,
+    validate_dates,
+    validate_description,
+    validate_name,
+)
 from .quest import (
     FIELDS,
     _date_iso,
-    _parse_date,
     find_quest,
     full_snapshot,
     quest_fields,
     replace_requirements,
     replace_rewards,
     requirement_diff_rows,
-    reward_diff_rows,
     requirements_snapshot,
+    reward_diff_rows,
     rewards_snapshot,
-    validate_description,
-    validate_dates,
     validate_limits,
-    validate_name,
-    validate_rewards,
     validate_requirements,
+    validate_rewards,
 )
 
 EDITABLE = [
@@ -50,7 +52,8 @@ def validate(club, raw: dict) -> dict:
 
     - Rejects unknown keys
     - Name required (200 max) and identifies the quest (case-insensitive)
-    - Accepts named fields to change: description, start_date, end_date, max_completions, max_per_character, requirements, rewards
+    - Accepts named fields to change: description, start_date, end_date,
+      max_completions, max_per_character, requirements, rewards
     - Validates each field; end not before start (merged with existing values)
     - `requirements`/`rewards` replace the whole list when present
     - At least one field must be provided
@@ -70,7 +73,11 @@ def validate(club, raw: dict) -> dict:
 
     provided = [field for field in EDITABLE if field in raw]
     if not provided:
-        message = "At least one of description, start_date, end_date, max_completions, max_per_character, requirements or rewards must be provided."
+        message = (
+            "At least one of description, start_date, end_date, "
+            "max_completions, max_per_character, requirements or rewards "
+            "must be provided."
+        )
         raise ChangeInvalid(message, errors={"__all__": message})
 
     cleaned = {"name": name}
@@ -221,7 +228,8 @@ def undo(change, actor) -> None:
 
 
 def diff(change) -> list[DiffRow]:
-    """Return one DiffRow per field plus requirement and reward rows: before = snapshot, after = payload."""
+    """Return one DiffRow per field plus requirement and reward rows:
+    before = snapshot, after = payload."""
     rows = []
     before = change.before or {}
     payload = change.effective_payload or {}

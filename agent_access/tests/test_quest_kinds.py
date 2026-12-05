@@ -596,7 +596,9 @@ def test_validate_update_valid(gm_connection, club):
     from agent_access.change_kinds.quest_update import validate
 
     _make_quest(club, "Herbs", max_completions=5)
-    cleaned = validate(conn.club, {"name": "herbs", "max_completions": 10, "description": "New text."})
+    cleaned = validate(
+        conn.club, {"name": "herbs", "max_completions": 10, "description": "New text."}
+    )
     assert cleaned["name"] == "herbs"
     assert cleaned["max_completions"] == 10
     assert cleaned["description"] == "New text."
@@ -748,14 +750,29 @@ def test_propose_create_creates_no_row(gm_connection, club, item):
     _propose(
         conn,
         CREATE_KIND,
-        {"name": "Herbs", "max_completions": 2, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]},
+        {
+            "name": "Herbs",
+            "max_completions": 2,
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        },
     )
     assert Quest.objects.for_club(club).count() == before
 
 
 def test_approve_create_makes_quest(club_admin, gm_connection, club, item):
     conn, _ = gm_connection
-    change, _ = _propose(conn, CREATE_KIND, {"name": "Herbs", "description": "Fresh.", "max_completions": 3, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]})
+    change, _ = _propose(
+        conn,
+        CREATE_KIND,
+        {
+            "name": "Herbs",
+            "description": "Fresh.",
+            "max_completions": 3,
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        },
+    )
     change = approve(change, club_admin)
     change.refresh_from_db()
 
@@ -840,7 +857,15 @@ def test_approve_create_refuses_retired_item_at_approve(club_admin, gm_connectio
 
 def test_reject_create_creates_no_quest(club_admin, gm_connection, club, item):
     conn, _ = gm_connection
-    _propose(conn, CREATE_KIND, {"name": "Herbs", "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]})
+    _propose(
+        conn,
+        CREATE_KIND,
+        {
+            "name": "Herbs",
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        },
+    )
     change = ProposedChange.objects.get()
     change = reject(change, club_admin)
     assert change.status == ProposedChange.Status.REJECTED
@@ -850,7 +875,16 @@ def test_reject_create_creates_no_quest(club_admin, gm_connection, club, item):
 def test_approve_create_stale_refuses(club_admin, gm_connection, club, item):
     """Editing the quest between propose and approve refuses; stays pending."""
     conn, _ = gm_connection
-    change, _ = _propose(conn, CREATE_KIND, {"name": "Herbs", "max_completions": 1, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]})
+    change, _ = _propose(
+        conn,
+        CREATE_KIND,
+        {
+            "name": "Herbs",
+            "max_completions": 1,
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        },
+    )
     quest = _make_quest(club, "Herbs")  # someone else created it with the same name
     quest.max_completions = 99
     quest.save()
@@ -865,7 +899,16 @@ def test_approve_create_stale_refuses(club_admin, gm_connection, club, item):
 
 def test_undo_create_deletes_untouched_quest(club_admin, gm_connection, club, item):
     conn, _ = gm_connection
-    change, _ = _propose(conn, CREATE_KIND, {"name": "Herbs", "max_completions": 2, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]})
+    change, _ = _propose(
+        conn,
+        CREATE_KIND,
+        {
+            "name": "Herbs",
+            "max_completions": 2,
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        },
+    )
     change = approve(change, club_admin)
     quest_pk = change.target_id
 
@@ -877,7 +920,16 @@ def test_undo_create_deletes_untouched_quest(club_admin, gm_connection, club, it
 
 def test_undo_create_refuses_edited(club_admin, gm_connection, club, item):
     conn, _ = gm_connection
-    change, _ = _propose(conn, CREATE_KIND, {"name": "Herbs", "max_completions": 2, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]})
+    change, _ = _propose(
+        conn,
+        CREATE_KIND,
+        {
+            "name": "Herbs",
+            "max_completions": 2,
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        },
+    )
     change = approve(change, club_admin)
     quest = change.target
     quest.description = "Edited after approval."
@@ -893,7 +945,16 @@ def test_undo_create_refuses_edited(club_admin, gm_connection, club, item):
 def test_undo_create_refuses_requirements(club_admin, gm_connection, club, item):
     conn, _ = gm_connection
     item2 = Item.objects.create(club=club, name="Item Two", value_cp=20)
-    change, _ = _propose(conn, CREATE_KIND, {"name": "Herbs", "max_completions": 2, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]})
+    change, _ = _propose(
+        conn,
+        CREATE_KIND,
+        {
+            "name": "Herbs",
+            "max_completions": 2,
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        },
+    )
     change = approve(change, club_admin)
     quest = change.target
     quest.requirements.create(item=item2, quantity=1)
@@ -930,7 +991,16 @@ def test_undo_create_refuses_rewards(club_admin, gm_connection, club, item):
 
 def test_undo_create_refuses_completions(club_admin, gm_connection, club, character, item):
     conn, _ = gm_connection
-    change, _ = _propose(conn, CREATE_KIND, {"name": "Herbs", "max_completions": 2, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]})
+    change, _ = _propose(
+        conn,
+        CREATE_KIND,
+        {
+            "name": "Herbs",
+            "max_completions": 2,
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        },
+    )
     change = approve(change, club_admin)
     quest = change.target
     QuestCompletion.objects.create(quest=quest, character=character, date=TODAY)
@@ -1084,7 +1154,12 @@ def test_undo_update_restores_snapshot(club_admin, gm_connection, club, item):
     change, _ = _propose(
         conn,
         UPDATE_KIND,
-        {"name": "Herbs", "max_completions": 5, "description": "New.", "requirements": [{"item_id": item.pk, "quantity": 3}]},
+        {
+            "name": "Herbs",
+            "max_completions": 5,
+            "description": "New.",
+            "requirements": [{"item_id": item.pk, "quantity": 3}],
+        },
     )
     change = approve(change, club_admin)
 
@@ -1310,7 +1385,11 @@ def test_create_other_club_no_clash(gm_connection, club, other_club, item):
     _make_quest(other_club, "Herbs")  # active in other club
     cleaned = validate(
         conn.club,
-        {"name": "Herbs", "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]},
+        {
+            "name": "Herbs",
+            "requirements": [{"item_id": item.pk, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        },
     )
     assert cleaned["name"] == "Herbs"
 
@@ -1321,7 +1400,8 @@ def test_create_other_club_no_clash(gm_connection, club, other_club, item):
 
 
 def test_approve_create_atomic_on_failure(club_admin, gm_connection, club, item):
-    """If an item is retired between propose and approve, the quest is not created and change stays pending."""
+    """If an item is retired between propose and approve, the quest
+    is not created and change stays pending."""
     conn, _ = gm_connection
     change, _ = _propose(
         conn,
@@ -1482,7 +1562,9 @@ def test_diff_retire_shows_end_date(gm_connection, club):
 # =============================================================================
 
 
-def test_list_quests_only_this_club(call, gm_connection, other_club_gm_connection, club, other_club):
+def test_list_quests_only_this_club(
+    call, gm_connection, other_club_gm_connection, club, other_club
+):
     _make_quest(club, "Herbs")
     _make_quest(club, "Mushrooms")
     _make_quest(other_club, "Other Club Quest")
@@ -1494,13 +1576,17 @@ def test_list_quests_only_this_club(call, gm_connection, other_club_gm_connectio
 
 def test_list_quests_status(call, gm_connection, club):
     import sys
+
     q1 = _make_quest(club, "Upcoming", start_date=TODAY + timedelta(days=2))
     q2 = _make_quest(club, "Ended", end_date=TODAY - timedelta(days=1))
     q3 = _make_quest(club, "Live")
     print(f"DEBUG: Created quests: {q1.pk}, {q2.pk}, {q3.pk}", file=sys.stderr)
     print(f"DEBUG: Club quests count: {Quest.objects.for_club(club).count()}", file=sys.stderr)
     for q in Quest.objects.for_club(club):
-        print(f"DEBUG: Quest {q.pk}: {q.name}, start={q.start_date}, end={q.end_date}", file=sys.stderr)
+        print(
+            f"DEBUG: Quest {q.pk}: {q.name}, start={q.start_date}, end={q.end_date}",
+            file=sys.stderr,
+        )
     _, res = call(gm_connection[1], "list_quests")
     print(f"DEBUG: res = {res}", file=sys.stderr)
     quests = res["structuredContent"]["quests"]
@@ -1633,15 +1719,72 @@ def test_mcp_propose_create_name_clash(call, gm_connection, club, item):
 def test_mcp_propose_create_validation_errors(call, gm_connection, item):
     _, secret = gm_connection
     for args, expected in (
-        ({"name": "  ", "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]}, "name is required"),
-        ({"name": "x" * 201, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]}, "name must be at most 200"),
-        ({"name": "a", "description": "x" * 5001, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]}, "description must be at most 5000"),
-        ({"name": "a", "max_completions": 0, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]}, "max_completions"),
-        ({"name": "a", "max_per_character": 0, "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]}, "max_per_character"),
-        ({"name": "a", "start_date": "2026-12-31", "end_date": "2026-01-01", "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": [{"coins": 100}]}, "end date"),
-        ({"name": "a", "requirements": [{"item_id": item.pk, "quantity": 0}], "rewards": [{"coins": 100}]}, "quantity"),
+        (
+            {
+                "name": "  ",
+                "requirements": [{"item_id": item.pk, "quantity": 1}],
+                "rewards": [{"coins": 100}],
+            },
+            "name is required",
+        ),
+        (
+            {
+                "name": "x" * 201,
+                "requirements": [{"item_id": item.pk, "quantity": 1}],
+                "rewards": [{"coins": 100}],
+            },
+            "name must be at most 200",
+        ),
+        (
+            {
+                "name": "a",
+                "description": "x" * 5001,
+                "requirements": [{"item_id": item.pk, "quantity": 1}],
+                "rewards": [{"coins": 100}],
+            },
+            "description must be at most 5000",
+        ),
+        (
+            {
+                "name": "a",
+                "max_completions": 0,
+                "requirements": [{"item_id": item.pk, "quantity": 1}],
+                "rewards": [{"coins": 100}],
+            },
+            "max_completions",
+        ),
+        (
+            {
+                "name": "a",
+                "max_per_character": 0,
+                "requirements": [{"item_id": item.pk, "quantity": 1}],
+                "rewards": [{"coins": 100}],
+            },
+            "max_per_character",
+        ),
+        (
+            {
+                "name": "a",
+                "start_date": "2026-12-31",
+                "end_date": "2026-01-01",
+                "requirements": [{"item_id": item.pk, "quantity": 1}],
+                "rewards": [{"coins": 100}],
+            },
+            "end date",
+        ),
+        (
+            {
+                "name": "a",
+                "requirements": [{"item_id": item.pk, "quantity": 0}],
+                "rewards": [{"coins": 100}],
+            },
+            "quantity",
+        ),
         ({"name": "a", "requirements": [], "rewards": [{"coins": 100}]}, "requirement"),
-        ({"name": "a", "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": []}, "reward"),
+        (
+            {"name": "a", "requirements": [{"item_id": item.pk, "quantity": 1}], "rewards": []},
+            "reward",
+        ),
     ):
         err, res = call(secret, "propose_quest", **args)
         assert err, args
@@ -1806,7 +1949,9 @@ def test_mcp_tool_descriptions_contain_coin_unit(mcp_raw, gm_connection):
 # =============================================================================
 
 
-def test_mcp_propose_create_other_club_invisible(call, gm_connection, other_club, other_club_gm_connection, item):
+def test_mcp_propose_create_other_club_invisible(
+    call, gm_connection, other_club, other_club_gm_connection, item
+):
     """Proposing a quest in one club doesn't affect another club's quest list."""
     conn, secret = gm_connection
     _, res = call(
@@ -1832,7 +1977,7 @@ def test_mcp_propose_create_other_club_invisible(call, gm_connection, other_club
 
 def _login_club_admin(client, club_admin):
     """Log in the client as the club admin user.
-    
+
     club_admin is a User object (from the club_admin fixture which returns _member -> User).
     """
     client.force_login(club_admin)
@@ -1865,7 +2010,7 @@ def test_review_page_create_shows_diff_and_preview(gm_connection, club_admin, cl
 
 def test_review_page_update_shows_diff_and_preview(gm_connection, club_admin, client, club, item):
     conn, _ = gm_connection
-    quest = _make_quest(club, "Herbs", max_completions=2)
+    _make_quest(club, "Herbs", max_completions=2)
     change, _ = _propose(conn, UPDATE_KIND, {"name": "Herbs", "max_completions": 5})
     _login_club_admin(client, club_admin)
     response = client.get(f"/c/{club.slug}/agent/proposed-changes/{change.pk}/")
@@ -1878,7 +2023,7 @@ def test_review_page_update_shows_diff_and_preview(gm_connection, club_admin, cl
 
 def test_review_page_retire_shows_diff_and_preview(gm_connection, club_admin, client, club):
     conn, _ = gm_connection
-    quest = _make_quest(club, "Herbs")
+    _make_quest(club, "Herbs")
     change, _ = _propose(conn, RETIRE_KIND, {"name": "Herbs", "end_date": "2026-01-01"})
     _login_club_admin(client, club_admin)
     response = client.get(f"/c/{club.slug}/agent/proposed-changes/{change.pk}/")

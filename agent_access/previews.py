@@ -9,8 +9,7 @@ section for that kind.
 
 # Quest preview constants
 COIN_UNIT_SENTENCE = (
-    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, "
-    "so 5 sp is 50."
+    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
 )
 
 

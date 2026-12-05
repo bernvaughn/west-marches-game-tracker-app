@@ -4,12 +4,14 @@ from django.utils import timezone
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .downtime_action import (
+    _parse_date,
+    validate_name,
+)
 from .quest import (
     FIELDS,
     _date_iso,
-    _parse_date,
     find_quest,
-    validate_name,
 )
 
 FIELD_LABELS = {

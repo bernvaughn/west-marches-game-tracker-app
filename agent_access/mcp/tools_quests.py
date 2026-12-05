@@ -29,10 +29,8 @@ from quests.models import Quest
 from .server import ToolError, agent_tool
 from .tools_downtime import _serialize_change
 
-
 COIN_UNIT_SENTENCE = (
-    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, "
-    "so 5 sp is 50."
+    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
 )
 
 
@@ -73,12 +71,19 @@ def list_quests(ctx, search: str = "", status: str = "all", limit: int = 25) -> 
     today = timezone.localdate()
     qs = Quest.objects.for_club(ctx.club).annotate(completions_count=Count("completions"))
     import sys
-    print(f"DEBUG list_quests: club={ctx.club}, status={status}, qs count before filter={qs.count()}", file=sys.stderr)
+
+    print(
+        f"DEBUG list_quests: club={ctx.club}, status={status}, qs count before filter={qs.count()}",
+        file=sys.stderr,
+    )
     search = (search or "").strip()
     if search:
         qs = qs.filter(Q(name__icontains=search) | Q(description__icontains=search))
     status = (status or "all").strip().lower()
-    print(f"DEBUG list_quests: status after processing={status}, qs count={qs.count()}", file=sys.stderr)
+    print(
+        f"DEBUG list_quests: status after processing={status}, qs count={qs.count()}",
+        file=sys.stderr,
+    )
     if status == "live":
         qs = qs.filter(
             (Q(start_date__isnull=True) | Q(start_date__lte=today))
@@ -319,7 +324,8 @@ def propose_quest_update(
     the list unchanged. Each requirement is {"item_id" (or "item_ref"), "quantity" (>= 1)}.
     At least one requirement must remain.
     `rewards` replaces the whole list when provided; omit it to leave
-    the list unchanged. Each reward is {"item_id" (or "item_ref"), "quantity" (>= 1), "coins" (>= 0)}.
+    the list unchanged. Each reward is {"item_id" (or "item_ref"),
+      "quantity" (>= 1), "coins" (>= 0)}.
     Each reward row needs an item (with quantity >= 1) or coins >= 1.
     At least one reward must remain.
 
@@ -374,7 +380,9 @@ def propose_quest_update(
 
     if len(raw) == 1:
         raise ToolError(
-            "At least one of description, start_date, end_date, max_completions, max_per_character, requirements or rewards must be provided."
+            "At least one of description, start_date, end_date, "
+            "max_completions, max_per_character, requirements or rewards "
+            "must be provided."
         )
 
     club = ctx.club
