@@ -347,8 +347,9 @@ class TestUndoDeathCsrfRegression:
 
     def _make_dead_with_owner_change(self, character, player):
         """Set character as dead with a DIED status change by the owner."""
-        from player_characters.models import CharacterStatusChange
         from django.utils import timezone
+
+        from player_characters.models import CharacterStatusChange
 
         character.died_on = timezone.now().date()
         character.save()
