@@ -5,7 +5,8 @@ Covers:
 - The two feedback links ("Report a bug", "Suggest a feature") do not touch
   at 390 px: an 8 px gap or separate rows.
 - No sideways scroll at 390 px.
-- At 1280 px footer links stay compact (< 30 px tall), i.e. desktop is unchanged.
+- At 768 px (tablet) and 1280 px (desktop) footer links stay compact (< 30 px tall).
+- At all widths the footer stacks vertically with centred alignment and no sideways scroll.
 
 Run with: uv run pytest -m browser accounts/tests/test_footer_tap_targets_browser.py
 """
@@ -47,11 +48,29 @@ def _no_sideways_scroll(page):
     return page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
+def _check_stacked_layout(page):
+    """Verify footer items stack vertically with same horizontal center."""
+    rects = page.evaluate(
+        "() => Array.from(document.querySelectorAll('.wm-site-footer-inner > *')).map(el => {"
+        "  const r = el.getBoundingClientRect();"
+        "  return {left: r.left, right: r.right, top: r.top, bottom: r.bottom,"
+        "          center: r.left + r.width / 2};"
+        "})"
+    )
+    # All items should have roughly the same horizontal center (within 5px)
+    centers = [r["center"] for r in rects]
+    assert max(centers) - min(centers) < 5, f"footer items not horizontally centered: {centers}"
+    # Items should stack vertically (strictly increasing top)
+    tops = [r["top"] for r in rects]
+    for i in range(1, len(tops)):
+        assert tops[i] > tops[i - 1], f"footer items not stacking vertically: {tops}"
+
+
 @pytest.mark.browser
 @pytest.mark.django_db
-@pytest.mark.parametrize("width", [390, 1280])
+@pytest.mark.parametrize("width", [390, 768, 1280])
 def test_footer_tap_targets(transactional_db, live_server, width):
-    """Footer links are 44 px tall on phone and compact on desktop."""
+    """Footer links are 44 px tall on phone and compact on desktop/tablet."""
     _seed_demo()
 
     from playwright.sync_api import sync_playwright
@@ -80,13 +99,16 @@ def test_footer_tap_targets(transactional_db, live_server, width):
                         )
                     else:
                         assert r["height"] < 30, (
-                            f"desktop footer link {r['text']!r} is {r['height']}px tall at {path}"
+                            f"footer link {r['text']!r} is {r['height']}px tall at {path}"
                         )
 
-                if width == 390:
-                    # No sideways scroll on the phone.
-                    assert _no_sideways_scroll(page), f"sideways scroll at {path}"
+                # No sideways scroll at any width.
+                assert _no_sideways_scroll(page), f"sideways scroll at {path}"
 
+                # Footer items should stack vertically with centred alignment at all widths.
+                _check_stacked_layout(page)
+
+                if width == 390:
                     # The two feedback links must not touch each other.
                     fb = [r for r in rects if r["text"] in ("Report a bug", "Suggest a feature")]
                     if len(fb) == 2:
