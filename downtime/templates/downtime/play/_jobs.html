@@ -26,7 +26,7 @@
         {% for r in card.rewards %}
         <tr>
           <td>{{ r.entry.label }}</td>
-          <td>{% if r.entry.coins %}{{ r.entry.coins|coins }}{% endif %}{% for ei in r.items %}{% if r.entry.coins or not forloop.first %}, {% endif %}{{ ei.quantity }} x {% include "items/_item_name.html" with item=ei.item %}{% endfor %}{% if not r.entry.coins and not r.items %}<span class="text-muted">Nothing</span>{% endif %}</td>
+          <td>{% if r.entry.coins %}{{ r.entry.coins|coins }}{% endif %}{% for ei in r.items %}{% if r.entry.coins or not forloop.first %}, {% endif %}{{ ei.quantity }} x {% include "items/_item_name.html" with item=ei.item info=True %}{% endfor %}{% if not r.entry.coins and not r.items %}<span class="text-muted">Nothing</span>{% endif %}</td>
           <td>{{ r.percent|floatformat:1 }}%</td>
         </tr>
         {% endfor %}

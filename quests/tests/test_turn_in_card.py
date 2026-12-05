@@ -144,7 +144,13 @@ def test_rewards_read_only_no_interactive_elements(login, player, quest, charact
     assert "<form" not in rewards_section
     assert "<button" not in rewards_section
     assert "<input" not in rewards_section
-    assert "<a " not in rewards_section
+    # The info icon (wm-item-info) is an <a> tag but it's intentional - opens modal, no form action
+    # Check that any <a> tags are only the info icon
+    import re
+
+    links = re.findall(r"<a\b[^>]*>", rewards_section)
+    for link in links:
+        assert "wm-item-info" in link, f"Unexpected link in rewards section: {link}"
 
 
 @pytest.mark.story("U55")
