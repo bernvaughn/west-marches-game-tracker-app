@@ -148,6 +148,58 @@ def _detail_context(request, change, edit_errors=None, edit_values=None):
         rows = None
         fields = None
         editable = False
+
+    # Build replaced edits rows for display (set-aside admin edits).
+    replaced_rows = None
+    show_agent_updated_notice = False
+    replaced_at = None
+    if change.replaced_edits:
+        # Show exactly the fields the admin changed, stored at set-aside time.
+        # Do not re-diff against the current payload — that would drop fields
+        # the agent reverted to the admin's value, and add fields the agent
+        # changed that the admin never touched.
+        try:
+            kind = get_kind(change.kind)
+            admin_edited_fields = change.replaced_edits.get("admin_edited_fields") or []
+            admin_payload = change.replaced_edits.get("payload") or {}
+            current_payload = change.effective_payload or {}
+            # Build key -> label mapping from the change's diff rows (already computed above).
+            key_to_label = {}
+            for row in rows or []:
+                row_label = row["label"].lower()
+                for key in admin_edited_fields:
+                    # Try multiple matching strategies
+                    key_normalized = key.replace("_", " ").lower()
+                    key_compact = key.replace("_", "").lower()
+                    label_compact = row_label.replace(" ", "")
+                    if (
+                        key_normalized == row_label
+                        or key_compact == label_compact
+                        or key.lower() == row_label
+                    ):
+                        key_to_label[key] = row["label"]
+                        break
+            replaced_rows = []
+            for key in admin_edited_fields:
+                label = key_to_label.get(key, key.replace("_", " ").title())
+                replaced_rows.append(
+                    {
+                        "label": label,
+                        "replaced": admin_payload.get(key),
+                        "current": current_payload.get(key),
+                    }
+                )
+            replaced_at = change.replaced_edits.get("replaced_at")
+        except ChangeInvalid:
+            replaced_rows = None
+    # Show notice while pending, no new admin edits, and set-aside edits exist.
+    if (
+        change.replaced_edits
+        and change.status == ProposedChange.Status.PENDING
+        and change.edited_payload is None
+    ):
+        show_agent_updated_notice = True
+
     preview = preview_for(change)
     return {
         "change": change,
@@ -159,6 +211,9 @@ def _detail_context(request, change, edit_errors=None, edit_values=None):
         "edit_values": edit_values or {},
         "preview": preview,
         "payload_json": None if rows is not None else json.dumps(change.payload, indent=2),
+        "replaced_rows": replaced_rows,
+        "show_agent_updated_notice": show_agent_updated_notice,
+        "replaced_at": replaced_at,
     }
 
 

@@ -27,7 +27,12 @@
   {% for change in changes %}
     <tr>
       <td>{{ change.kind_label }}</td>
-      <td>{{ change.summary }}</td>
+      <td>
+        {{ change.summary }}
+        {% if change.replaced_edits and change.status == "pending" and change.edited_payload is None %}
+        <span class="wm-badge wm-badge--warning ms-2">Updated after your edits</span>
+        {% endif %}
+      </td>
       <td>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</td>
       <td>{{ change.connection.label|default:"—" }}</td>
       <td>{{ change.created|date:"Y-m-d H:i" }}</td>

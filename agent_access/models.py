@@ -237,6 +237,7 @@ class ProposedChange(models.Model):
     reversed_at = models.DateTimeField(null=True, blank=True)
     idempotency_key = models.CharField(max_length=200, blank=True)
     edited_payload = models.JSONField(null=True, blank=True, default=None)
+    replaced_edits = models.JSONField(null=True, blank=True, default=None)
     decision_note = models.TextField(blank=True, max_length=2000)
     parent = models.ForeignKey(
         "self",

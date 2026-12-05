@@ -142,6 +142,12 @@ def list_proposed_changes(
     target_id, created_id, and children (when present). Bundle children
     (parent IS NOT NULL) never appear as rows; their created ids are reported
     on the parent row via `children`.
+
+    While a proposal is pending and an admin has edited it, `edited_payload`
+    contains the admin's saved edits (not yet applied). The agent can read
+    these before calling `update_pending_proposal`. After the agent updates
+    the proposal, the admin's edits are moved to `replaced_edits` on the
+    proposal and `edited_payload` is cleared.
     """
     if status != "all" and status not in VALID_STATUSES:
         raise ToolError(f"status must be one of: {', '.join(sorted(VALID_STATUSES))}.")
