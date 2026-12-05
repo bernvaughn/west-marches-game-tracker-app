@@ -27,28 +27,43 @@ def validate(club, raw: dict) -> dict:
     - Name required (200 max) and identifies the quest (case-insensitive)
     - end_date optional; defaults to today when omitted
     - End not before the quest's start date
+
+    Collects all errors and raises once with errors dict.
     """
+    errors = {}
+
     unknown = set(raw.keys()) - set(FIELDS)
     if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
 
-    name = validate_name(raw.get("name"))
+    try:
+        name = validate_name(raw.get("name"))
+    except ChangeInvalid as exc:
+        errors["name"] = str(exc)
+        name = None
 
-    quest = find_quest(club, name)
-    if quest is None:
-        raise ChangeInvalid(
-            f"No quest with name {name!r} in this club.",
-            errors={"name": f"No quest with name {name!r} in this club."},
-        )
+    quest = None
+    if name:
+        quest = find_quest(club, name)
+        if quest is None:
+            errors["name"] = f"No quest with name {name!r} in this club."
 
-    end_date = _parse_date(raw.get("end_date"))
+    end_date = None
+    if "end_date" in raw:
+        try:
+            end_date = _parse_date(raw.get("end_date"))
+        except ChangeInvalid as exc:
+            errors["end_date"] = str(exc)
     if end_date is None:
         end_date = timezone.localdate()
-    if quest.start_date and end_date < quest.start_date:
-        raise ChangeInvalid(
-            "The end date must not be before the start date.",
-            errors={"end_date": "The end date must not be before the start date."},
-        )
+
+    if quest and quest.start_date and end_date < quest.start_date:
+        errors["end_date"] = "The end date must not be before the start date."
+
+    if errors:
+        # Include first error in message for backward compatibility with tests
+        first_error = next(iter(errors.values()))
+        raise ChangeInvalid(first_error, errors=errors)
 
     return {"name": name, "end_date": _date_iso(end_date)}
 

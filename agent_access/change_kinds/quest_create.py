@@ -35,43 +35,90 @@ def validate(club, raw: dict) -> dict:
     - Rewards: list of {item_id|item_ref?, quantity, coins} - each row needs
       item or coins>=1, at least one
     - Refuses if an open quest in the club already has this name (case-insensitive)
+
+    Collects all errors and raises once with errors dict.
     """
+    errors = {}
+
     unknown = set(raw.keys()) - set(FIELDS) - {"requirements", "rewards"}
     if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
 
-    name = validate_name(raw.get("name"))
-    description = validate_description(raw.get("description"))
-    start_date, end_date = validate_dates(raw.get("start_date"), raw.get("end_date"))
-    max_completions, max_per_character = validate_limits(
-        raw.get("max_completions"), raw.get("max_per_character")
-    )
-    requirements = validate_requirements(club, raw.get("requirements", []))
-    rewards = validate_rewards(club, raw.get("rewards", []))
+    # Validate each section, collecting errors
+    try:
+        name = validate_name(raw.get("name"))
+    except ChangeInvalid as exc:
+        errors["name"] = str(exc)
+        name = None
 
-    if not requirements:
-        raise ChangeInvalid(
-            "At least one requirement is required.",
-            errors={"requirements": "At least one requirement is required."},
-        )
-    if not rewards:
-        raise ChangeInvalid(
-            "At least one reward is required.",
-            errors={"rewards": "At least one reward is required."},
-        )
+    try:
+        description = validate_description(raw.get("description"))
+    except ChangeInvalid as exc:
+        errors["description"] = str(exc)
+        description = None
 
-    clash = open_name_clash(club, name)
-    if clash is not None:
-        raise ChangeInvalid(
-            f"An open quest with this name already exists (id={clash.pk})",
-            errors={"name": f"An open quest with this name already exists (id={clash.pk})"},
+    try:
+        start_date, end_date = validate_dates(raw.get("start_date"), raw.get("end_date"))
+    except ChangeInvalid as exc:
+        errors["end_date"] = str(exc)
+        start_date = end_date = None
+
+    try:
+        max_completions, max_per_character = validate_limits(
+            raw.get("max_completions"), raw.get("max_per_character")
         )
+    except ChangeInvalid as exc:
+        # validate_limits raises with field-specific keys
+        lim_errors = getattr(exc, "errors", {})
+        if lim_errors:
+            errors.update(lim_errors)
+        else:
+            errors["limits"] = str(exc)
+        max_completions = max_per_character = None
+
+    # Validate requirements and rewards - they now collect their own errors
+    try:
+        requirements = validate_requirements(club, raw.get("requirements", []))
+    except ChangeInvalid as exc:
+        req_errors = getattr(exc, "errors", {})
+        if req_errors:
+            errors.update(req_errors)
+        else:
+            errors["requirements"] = str(exc)
+        requirements = []
+
+    try:
+        rewards = validate_rewards(club, raw.get("rewards", []))
+    except ChangeInvalid as exc:
+        rew_errors = getattr(exc, "errors", {})
+        if rew_errors:
+            errors.update(rew_errors)
+        else:
+            errors["rewards"] = str(exc)
+        rewards = []
+
+    # Check for empty requirements/rewards only if no other errors in those sections
+    if not requirements and "requirements" not in errors:
+        errors["requirements"] = "At least one requirement is required."
+    if not rewards and "rewards" not in errors:
+        errors["rewards"] = "At least one reward is required."
+
+    # Check name clash only if name is valid
+    if name:
+        clash = open_name_clash(club, name)
+        if clash is not None:
+            errors["name"] = f"An open quest with this name already exists (id={clash.pk})"
+
+    if errors:
+        # Include first error in message for backward compatibility with tests
+        first_error = next(iter(errors.values()))
+        raise ChangeInvalid(first_error, errors=errors)
 
     return {
         "name": name,
-        "description": description,
-        "start_date": _date_iso(start_date),
-        "end_date": _date_iso(end_date),
+        "description": description or "",
+        "start_date": _date_iso(start_date) if start_date else None,
+        "end_date": _date_iso(end_date) if end_date else None,
         "max_completions": max_completions,
         "max_per_character": max_per_character,
         "requirements": requirements,
