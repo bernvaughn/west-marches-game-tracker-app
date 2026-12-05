@@ -285,26 +285,6 @@ def test_update_pending_same_payload_noop(gm_connection, club):
     ).exists()
 
 
-def test_update_pending_admin_edited_refused(gm_connection, club):
-    """Admin-edited row (edited_payload set) is refused."""
-    conn, secret = gm_connection
-
-    change = ProposedChange.objects.create(
-        club=club,
-        connection=conn,
-        kind="shop_create",
-        payload=FULL_SHOP_PAYLOAD.copy(),
-        before={},
-        status=ProposedChange.Status.PENDING,
-        edited_payload={**FULL_SHOP_PAYLOAD, "name": "Shop 1 Admin Edit"},
-    )
-
-    with pytest.raises(PendingUpdateError) as exc:
-        update_pending(conn, change.pk, {**FULL_SHOP_PAYLOAD, "name": "Shop 1 Updated"})
-
-    assert "An admin has already edited this proposal; send a new one." in exc.value.message
-
-
 def test_update_pending_child_refused(gm_connection, club):
     """Child row (part of a bundle) is refused."""
     conn, secret = gm_connection
@@ -569,29 +549,6 @@ def test_update_pending_mcp_same_payload_noop(call, gm_connection, club):
     data = res["structuredContent"]
     assert data["changed"] is False
     assert data["revision"] == 0
-
-
-def test_update_pending_mcp_admin_edited_refused(call, gm_connection, club):
-    """MCP tool refuses admin-edited proposal."""
-    conn, secret = gm_connection
-
-    change = ProposedChange.objects.create(
-        club=club,
-        connection=conn,
-        kind="shop_create",
-        payload=FULL_SHOP_PAYLOAD.copy(),
-        status=ProposedChange.Status.PENDING,
-        edited_payload={**FULL_SHOP_PAYLOAD, "name": "Admin Edit"},
-    )
-
-    err, res = call(
-        secret,
-        "update_pending_proposal",
-        proposed_change_id=change.pk,
-        payload={**FULL_SHOP_PAYLOAD, "name": "Shop 1 Updated"},
-    )
-    assert err
-    assert "An admin has already edited this proposal; send a new one." in res["content"][0]["text"]
 
 
 def test_update_pending_mcp_bundle_child_refused(call, gm_connection, club):

@@ -148,6 +148,42 @@ def _detail_context(request, change, edit_errors=None, edit_values=None):
         rows = None
         fields = None
         editable = False
+
+    # Build replaced edits rows for display (set-aside admin edits).
+    replaced_rows = None
+    show_agent_updated_notice = False
+    replaced_at = None
+    if change.replaced_edits:
+        # Use the same diff trick as diff_versions but with the replaced payload.
+        try:
+            kind = get_kind(change.kind)
+            original = copy.copy(change)
+            original.edited_payload = change.replaced_edits.get("payload")
+            replaced_diff = kind.diff(original)
+            # Current effective payload is what the agent set after replacing.
+            current = copy.copy(change)
+            current.edited_payload = change.effective_payload
+            current_diff = {row.label: row.after for row in kind.diff(current)}
+            replaced_rows = []
+            for row in replaced_diff:
+                replaced_rows.append(
+                    {
+                        "label": row.label,
+                        "replaced": row.after,
+                        "current": current_diff.get(row.label, row.after),
+                    }
+                )
+            replaced_at = change.replaced_edits.get("replaced_at")
+        except ChangeInvalid:
+            replaced_rows = None
+    # Show notice only while pending and no new admin edits.
+    if (
+        replaced_rows
+        and change.status == ProposedChange.Status.PENDING
+        and change.edited_payload is None
+    ):
+        show_agent_updated_notice = True
+
     preview = preview_for(change)
     return {
         "change": change,
@@ -159,6 +195,9 @@ def _detail_context(request, change, edit_errors=None, edit_values=None):
         "edit_values": edit_values or {},
         "preview": preview,
         "payload_json": None if rows is not None else json.dumps(change.payload, indent=2),
+        "replaced_rows": replaced_rows,
+        "show_agent_updated_notice": show_agent_updated_notice,
+        "replaced_at": replaced_at,
     }
 
 

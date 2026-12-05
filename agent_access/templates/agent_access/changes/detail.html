@@ -5,6 +5,10 @@
 {% with who=change.connection.label|default:"unknown" when=change.created|date:"Y-m-d H:i" %}{% include "components/page_header.html" with title=kind_label subtitle="Proposed by "|add:who|add:" on "|add:when %}{% endwith %}
 <p>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</p>
 
+{% if show_agent_updated_notice %}
+{% include "components/alert.html" with level="warning" title="Updated by the agent after your edits" text="This proposal was updated by the agent after you saved edits. Your earlier edits have been set aside and are shown below." %}
+{% endif %}
+
 {% if change.note %}
   <p class="mt-3"><strong>Note:</strong> {{ change.note|linebreaks }}</p>
 {% endif %}
@@ -50,6 +54,26 @@
 {% else %}
 {% include "components/card_open.html" with title="Payload" }
 <p>No diff available.</p>
+{% include "components/card_close.html" %}
+{% endif %}
+
+{% if replaced_rows %}
+{% include "components/card_open.html" with title="Your earlier edits, replaced when the agent updated it" %}
+<table class="table table-sm table-striped wm-data-table wm-agent-table wm-table-scroll">
+  <thead><tr><th>Field</th><th>Your edit</th><th>Agent's current</th></tr></thead>
+  <tbody>
+  {% for r in replaced_rows %}
+    <tr>
+      <td>{{ r.label }}</td>
+      <td>{{ r.replaced|default:"—" }}</td>
+      <td>{{ r.current|default:"—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if replaced_at %}
+<p class="text-muted small">Replaced: {{ replaced_at }}</p>
+{% endif %}
 {% include "components/card_close.html" %}
 {% endif %}
 

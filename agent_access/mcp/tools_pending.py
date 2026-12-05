@@ -37,6 +37,13 @@ def update_pending_proposal(
     `changed` is false if the payload and note are identical to the stored values
     (no revision bump, no audit row). This makes retries safe.
 
+    If an admin had edited the proposal, the admin's edits are set aside (not
+    applied) and saved in `replaced_edits` on the proposal. The result includes
+    `admin_edits_replaced: bool` and `admin_edited_fields: list[str]` listing
+    which fields the admin had changed. `list_proposed_changes` returns the
+    admin's edited values in `edited_payload` while the proposal is pending,
+    so the agent can read them before updating.
+
     Refusals (all return isError):
     - Proposal not found or not owned by this connection:
       "No proposal with id N from this connection."
@@ -45,8 +52,6 @@ def update_pending_proposal(
     - Part of a bundle:
       "Proposal N is part of bundle M; change the bundle."
     - Bundle with children: "Bundles cannot be changed yet."
-    - Already edited by an admin:
-      "An admin has already edited this proposal; send a new one."
     - Invalid payload: validation errors from the kind's validate().
     - Note too long: "Note must be at most 2000 characters."
     """
@@ -71,4 +76,6 @@ def update_pending_proposal(
     serialized["revision"] = change.revision
     serialized["changed_at"] = change.changed_at.isoformat() if change.changed_at else None
     serialized["changed"] = changed
+    serialized["admin_edits_replaced"] = getattr(change, "admin_edits_replaced", False)
+    serialized["admin_edited_fields"] = getattr(change, "admin_edited_fields", [])
     return serialized

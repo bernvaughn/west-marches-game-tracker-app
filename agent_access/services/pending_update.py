@@ -21,6 +21,30 @@ class PendingUpdateError(Exception):
         super().__init__(message)
 
 
+def _set_aside_admin_edits(change, old_payload) -> list[str]:
+    """Save admin's edited_payload to replaced_edits and clear edited_payload.
+
+    Returns sorted list of field keys where the old edited_payload differed
+    from the old payload.
+    """
+    old_edits = change.edited_payload
+    if old_edits is None:
+        return []
+    # Fields where admin's edit differed from the agent's original payload
+    admin_edited_fields = sorted(
+        k
+        for k in set(old_edits.keys()) | set(old_payload.keys())
+        if old_edits.get(k) != old_payload.get(k)
+    )
+    change.replaced_edits = {
+        "payload": old_edits,
+        "replaced_at": timezone.now().isoformat(),
+        "revision": change.revision,
+    }
+    change.edited_payload = None
+    return admin_edited_fields
+
+
 def update_pending(
     connection,
     change_id: int,
@@ -41,8 +65,7 @@ def update_pending(
 
     Raises:
         PendingUpdateError: If the change cannot be updated (not found, not owner,
-            not pending, already edited by admin, bundle/child, invalid payload,
-            note too long, etc.).
+            not pending, bundle/child, invalid payload, note too long, etc.).
     """
     from agent_access.mcp.limits import MAX_NOTE
 
@@ -71,11 +94,7 @@ def update_pending(
         if change.children.exists():
             raise PendingUpdateError("Bundles cannot be changed yet.")
 
-        # 4. Refuse if admin has already edited this proposal.
-        if change.edited_payload is not None:
-            raise PendingUpdateError("An admin has already edited this proposal; send a new one.")
-
-        # 5. Validate the new payload against the stored kind.
+        # 4. Validate the new payload against the stored kind.
         kind = get_kind(change.kind)
         try:
             cleaned = kind.validate(connection.club, raw_payload)
@@ -83,14 +102,21 @@ def update_pending(
             raise PendingUpdateError(str(exc), errors=getattr(exc, "errors", {})) from exc
         before = kind.snapshot(connection.club, cleaned)
 
-        # 6. Note handling.
+        # 5. Note handling.
         new_note = note if note is not None else change.note
         if len(new_note) > MAX_NOTE:
             raise PendingUpdateError(f"Note must be at most {MAX_NOTE} characters.")
 
-        # 7. No-op check: same payload and same note -> return unchanged.
+        # 6. No-op check: same payload and same note -> return unchanged.
+        # Keep admin's edits on no-op (do not clear edited_payload).
         if cleaned == change.payload and new_note == change.note:
+            change.admin_edits_replaced = False
+            change.admin_edited_fields = []
             return change, False
+
+        # 7. If admin edited, set aside their edits.
+        admin_edited_fields = _set_aside_admin_edits(change, change.payload)
+        admin_edits_replaced = len(admin_edited_fields) > 0
 
         # 8. Update the row.
         all_keys = set(cleaned.keys()) | set(change.payload.keys())
@@ -101,15 +127,16 @@ def update_pending(
         # Use F() for atomic increment on the locked row.
         change.revision = F("revision") + 1
         change.changed_at = timezone.now()
-        change.save(
-            update_fields=[
-                "payload",
-                "before",
-                "note",
-                "revision",
-                "changed_at",
-            ]
-        )
+        update_fields = [
+            "payload",
+            "before",
+            "note",
+            "revision",
+            "changed_at",
+        ]
+        if admin_edits_replaced:
+            update_fields.extend(["replaced_edits", "edited_payload"])
+        change.save(update_fields=update_fields)
         # Refresh to get the actual revision value after F() assignment.
         change.refresh_from_db(fields=["revision"])
 
@@ -119,18 +146,28 @@ def update_pending(
             ct = change.target_content_type
             target = f"{ct.app_label}.{ct.model}:{change.target_id}"
 
+        metadata = {
+            "proposed_change_id": change.pk,
+            "kind": change.kind,
+            "revision": change.revision,
+            "changed_fields": changed_fields,
+            "target": target,
+        }
+        if admin_edits_replaced:
+            metadata["admin_edits_replaced"] = True
+            metadata["admin_edited_fields"] = admin_edited_fields
+            metadata["replaced_edits"] = change.replaced_edits
+
         TokenAuditLog.objects.create(
             connection=change.connection,
             user=connection.user,
             club=change.club,
             action=TokenAuditLog.Action.CHANGE,
-            metadata={
-                "proposed_change_id": change.pk,
-                "kind": change.kind,
-                "revision": change.revision,
-                "changed_fields": changed_fields,
-                "target": target,
-            },
+            metadata=metadata,
         )
+
+        # Set transient attributes for the tool result.
+        change.admin_edits_replaced = admin_edits_replaced
+        change.admin_edited_fields = admin_edited_fields
 
     return change, True
