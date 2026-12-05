@@ -91,8 +91,10 @@ def test_settings_mode_a_email_on_no_key(club, club_admin, login):
     r = client.get(url)
     assert r.status_code == 200
     soup = _parse(r.content)
-    assert "Email is disabled" not in soup.get_text()
-    assert "Test email unavailable" in soup.get_text()
+    text = soup.get_text()
+    assert "Email is disabled" not in text
+    # One message: the unavailable alert appears exactly once.
+    assert text.count("Test email unavailable") == 1
     assert _recipient_select(soup).has_attr("disabled")
     assert _send_button(soup).has_attr("disabled")
 

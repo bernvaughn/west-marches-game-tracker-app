@@ -280,6 +280,8 @@ def test_test_email_no_recipient_selected(club_admin, login, club, settings):
     r = c.post(url, {})  # No recipient
     assert r.status_code == 400
     assert "Select a recipient" in r.content.decode()
+    # A real send error still renders its reason in red.
+    assert 'class="text-danger' in r.content.decode()
 
 
 def _mock_resend_success(provider_id="resend_msg_123"):
@@ -412,7 +414,9 @@ def test_test_email_no_api_key_returns_400_no_row(club_admin, login, club, setti
     assert r.status_code == 400
     body = r.content.decode()
     assert "No RESEND_API_KEY is set" not in body
-    assert "Test email is not available on this site" in body
+    # One message: the unavailable alert. No repeated red line for the blocked reason.
+    assert "Test email unavailable" in body
+    assert 'class="text-danger' not in body
 
     # No failed row is written when a test email cannot be delivered.
     assert EmailMessage.objects.filter(club=club, kind="test").count() == 0

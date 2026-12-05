@@ -13,12 +13,7 @@ class TimezoneChoiceField(forms.ChoiceField):
 
     def __init__(self, **kwargs):
         kwargs.setdefault("label", "Time zone")
-        kwargs.setdefault(
-            "help_text",
-            "Sessions are shown on this clock. Changing the zone keeps each session's moment, "
-            "so a session can shift on the clock (for example 19:00 can become 16:00). "
-            "Dates elsewhere in the app do not change.",
-        )
+        kwargs.setdefault("help_text", "Session times are shown on this clock.")
         kwargs.setdefault("error_messages", {"invalid_choice": "Choose a time zone from the list."})
         super().__init__(**kwargs)
 

@@ -267,10 +267,10 @@ def check_width(server, width, spec, browser, password: str | None = None):
             ".text-danger:has-text('Test email is not available on this site.')"
         )
         ctrl(
-            "send unavailable text",
-            "shown iff email is on but cannot be sent",
+            "no red repeat of the unavailable notice",
+            "0 occurrences (the alert covers it)",
             f"{unavailable_text.count()} occurrence(s)",
-            ok=(unavailable_text.count() == 1) == expect_notice,
+            ok=unavailable_text.count() == 0,
         )
 
         options = recipient.locator("option")
