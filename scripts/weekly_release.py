@@ -6,7 +6,7 @@ that can write contents and dispatch workflows.
 Rules (owner decisions, 2026-12-05):
 - Skip when nothing changed since the last release, or only docs changed.
 - Skip unless CI on the head of `main` is finished and green.
-- Bump the middle number when any merged PR has the `feature` label, or a title
+- Bump the middle number when any merged PR has the `feature` or `enhancement` label, or a title
   that starts like a user story ("U186:", "A37:"). Otherwise bump the last number.
 - Publish the release, then start the deploy by hand. A release made with the
   workflow token does not start `deploy.yml` on its own.
@@ -24,7 +24,7 @@ import subprocess
 import sys
 import time
 
-FEATURE_LABEL = "feature"
+FEATURE_LABELS = {"feature", "enhancement"}
 STORY_TITLE = re.compile(r"^[UA]\d+\b")
 REQUIRED_CHECKS = ("pytest", "ruff", "pip-audit")
 GOOD_CONCLUSIONS = {"success", "skipped", "neutral"}
@@ -40,7 +40,7 @@ def docs_only(paths: list[str]) -> bool:
 def is_feature(pr: dict) -> bool:
     """A merged PR counts as a user-visible feature."""
     labels = {label.lower() for label in pr.get("labels", [])}
-    return FEATURE_LABEL in labels or bool(STORY_TITLE.match(pr.get("title", "")))
+    return bool(labels & FEATURE_LABELS) or bool(STORY_TITLE.match(pr.get("title", "")))
 
 
 def next_tag(last_tag: str, prs: list[dict]) -> tuple[str, str]:

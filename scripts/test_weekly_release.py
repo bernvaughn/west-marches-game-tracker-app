@@ -20,6 +20,7 @@ def test_docs_only():
 
 def test_feature_by_label_or_story_title():
     assert is_feature({"number": 1, "title": "Anything", "labels": ["Feature"]})
+    assert is_feature({"number": 9, "title": "Anything", "labels": ["enhancement"]})
     assert is_feature({"number": 2, "title": "U186: item icon", "labels": []})
     assert is_feature({"number": 3, "title": "A37: change pending", "labels": []})
     assert not is_feature({"number": 4, "title": "Fix approving an item", "labels": []})
