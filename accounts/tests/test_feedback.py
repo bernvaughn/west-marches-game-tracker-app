@@ -7,7 +7,6 @@ Existing form tests remain in test_site_feedback.py. These tests cover:
 """
 
 import pytest
-from django.test import Client
 from django.urls import reverse
 
 from accounts.models import SiteFeedback, User
@@ -42,7 +41,10 @@ def test_migration_default_form_for_existing_rows():
     """Existing rows (created before migration) default to form via field default."""
     # Direct model creation without source uses the field default
     user = User.objects.create_user("test@example.com", password="pw")
-    club = User.objects.first().memberships.first().club if User.objects.first().memberships.exists() else None
+    club = None
+    memberships = User.objects.first().memberships
+    if memberships.exists():
+        club = memberships.first().club
     if club:
         fb = SiteFeedback.objects.create(user=user, club=club, kind="bug", body="Old row")
     else:

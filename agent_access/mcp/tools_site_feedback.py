@@ -122,10 +122,16 @@ def report_to_site_admins(
 
         # 3. Rate limit: same prefix/key/window as the form
         rate_key = get_rate_limit_key(FEEDBACK_RATE_PREFIX, str(user.id), FEEDBACK_WINDOW)
-        allowed, remaining, retry_after = check_rate_limit(rate_key, FEEDBACK_LIMIT, FEEDBACK_WINDOW)
+        allowed, remaining, retry_after = check_rate_limit(
+            rate_key, FEEDBACK_LIMIT, FEEDBACK_WINDOW
+        )
         if not allowed:
             minutes = (retry_after + 59) // 60
-            raise ToolError(f"Too many reports. Try again in {minutes} minute{'s' if minutes != 1 else ''}.")
+            msg = f"Too many reports. Try again in {minutes} minute"
+            if minutes != 1:
+                msg += "s"
+            msg += "."
+            raise ToolError(msg)
 
         # 4. Create the SiteFeedback
         feedback = SiteFeedback.objects.create(

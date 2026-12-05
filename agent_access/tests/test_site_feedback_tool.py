@@ -10,7 +10,6 @@ from django.urls import reverse
 
 from accounts.models import SiteFeedback
 from agent_access.models import TokenAuditLog
-from agent_access.mcp.tools_features import search_site_features
 
 pytestmark = [pytest.mark.django_db]
 
@@ -55,7 +54,9 @@ def propose(mcp_raw, secret, **arguments):
 def test_report_creates_site_feedback_with_source_agent(mcp_raw, gm_connection):
     """Creates a SiteFeedback with user, club, kind, source=agent, empty page_url."""
     _, secret = gm_connection
-    result = call_tool(mcp_raw, secret, kind="bug", text="The map crashes.", related_tool="propose_shop")
+    result = call_tool(
+        mcp_raw, secret, kind="bug", text="The map crashes.", related_tool="propose_shop"
+    )
     assert not result.get("isError"), result
     data = result["structuredContent"]
     assert data["created"] is True
@@ -143,29 +144,32 @@ def test_report_idempotency_key_length_limit(mcp_raw, gm_connection):
 
 def test_report_rate_limit_shared_with_form(mcp_raw, gm_connection, club, player, login):
     """5 form posts + 5 tool calls = 10, the 11th of either fails, both directions.
-    
+
     Uses the same user (player) for both form and tool calls by creating
     a connection for that user.
     """
     with override_settings(
         CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     ):
+        # Clear cache
+        from django.core.cache import cache
+
+        cache.clear()
+
         # Create a connection for the player user
         from agent_access.models import AgentConnection
-        player_connection = AgentConnection.objects.create(
+
+        AgentConnection.objects.create(
             user=player,
             club=club,
             label="Test player connection",
             kind=AgentConnection.Kind.TOKEN,
         )
-        # We need a secret for the connection - use the gm_connection's secret pattern
-        # but we can't easily get a secret for a new connection. Instead, use the
-        # player's user for both form and tool by logging in as player and using
-        # a connection for that user.
-        
+
         # For this test, we'll use the gm_connection for tool calls but log in
         # as the gm_connection's user for form posts too.
         from django.test import Client
+
         gm_user = gm_connection[0].user
         client = Client()
         client.force_login(gm_user)
@@ -204,17 +208,18 @@ def test_tool_ratelimit_alone(mcp_raw, gm_connection):
         CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     ):
         _, secret = gm_connection
-        
+
         # Clear cache
         from django.core.cache import cache
+
         cache.clear()
-        
+
         # 10 tool calls should succeed
         for i in range(10):
             result = call_tool(mcp_raw, secret, kind="bug", text=f"Tool report {i}")
             assert not result.get("isError"), f"Call {i}: {result}"
             assert result["structuredContent"]["created"] is True
-        
+
         # 11th should fail
         result = call_tool(mcp_raw, secret, kind="bug", text="Tool report 11")
         assert result.get("isError")
@@ -229,14 +234,21 @@ def test_tool_ratelimit_alone(mcp_raw, gm_connection):
 def test_report_same_open_text_returns_existing_created_false(mcp_raw, gm_connection):
     """Repeating the same open text returns the existing report with created: false."""
     _, secret = gm_connection
-    first = call_tool(mcp_raw, secret, kind="bug", text="The map crashes.", related_tool="propose_shop")
+    first = call_tool(
+        mcp_raw, secret, kind="bug", text="The map crashes.", related_tool="propose_shop"
+    )
     assert not first.get("isError")
     assert first["structuredContent"]["created"] is True
 
-    second = call_tool(mcp_raw, secret, kind="bug", text="The map crashes.", related_tool="propose_shop")
+    second = call_tool(
+        mcp_raw, secret, kind="bug", text="The map crashes.", related_tool="propose_shop"
+    )
     assert not second.get("isError")
     assert second["structuredContent"]["created"] is False
-    assert second["structuredContent"]["site_feedback_id"] == first["structuredContent"]["site_feedback_id"]
+    assert (
+        second["structuredContent"]["site_feedback_id"]
+        == first["structuredContent"]["site_feedback_id"]
+    )
 
     # No extra row created
     assert SiteFeedback.objects.filter(user=gm_connection[0].user).count() == 1
@@ -252,7 +264,10 @@ def test_report_same_text_case_insensitive(mcp_raw, gm_connection):
     second = call_tool(mcp_raw, secret, kind="bug", text="the map crashes.")
     assert not first.get("isError") and not second.get("isError")
     assert second["structuredContent"]["created"] is False
-    assert second["structuredContent"]["site_feedback_id"] == first["structuredContent"]["site_feedback_id"]
+    assert (
+        second["structuredContent"]["site_feedback_id"]
+        == first["structuredContent"]["site_feedback_id"]
+    )
 
 
 def test_report_reopened_after_handled_creates_new(mcp_raw, gm_connection):
@@ -266,7 +281,10 @@ def test_report_reopened_after_handled_creates_new(mcp_raw, gm_connection):
 
     second = call_tool(mcp_raw, secret, kind="bug", text="The map crashes.")
     assert second["structuredContent"]["created"] is True
-    assert second["structuredContent"]["site_feedback_id"] != first["structuredContent"]["site_feedback_id"]
+    assert (
+        second["structuredContent"]["site_feedback_id"]
+        != first["structuredContent"]["site_feedback_id"]
+    )
     assert SiteFeedback.objects.filter(user=gm_connection[0].user).count() == 2
 
 
@@ -278,7 +296,10 @@ def test_report_same_idempotency_key_returns_existing(mcp_raw, gm_connection):
 
     second = call_tool(mcp_raw, secret, kind="bug", text="Different text", idempotency_key="key1")
     assert second["structuredContent"]["created"] is False
-    assert second["structuredContent"]["site_feedback_id"] == first["structuredContent"]["site_feedback_id"]
+    assert (
+        second["structuredContent"]["site_feedback_id"]
+        == first["structuredContent"]["site_feedback_id"]
+    )
     assert second["structuredContent"]["body"] == first["structuredContent"]["body"]
 
     assert SiteFeedback.objects.filter(user=gm_connection[0].user).count() == 1
@@ -292,7 +313,14 @@ def test_report_same_idempotency_key_returns_existing(mcp_raw, gm_connection):
 def test_report_writes_audit_log(mcp_raw, gm_connection):
     """An audit log entry is written with the right metadata."""
     _, secret = gm_connection
-    result = call_tool(mcp_raw, secret, kind="bug", text="Audit test", related_tool="propose_shop", idempotency_key="audit-key")
+    result = call_tool(
+        mcp_raw,
+        secret,
+        kind="bug",
+        text="Audit test",
+        related_tool="propose_shop",
+        idempotency_key="audit-key",
+    )
     assert not result.get("isError")
 
     # Check that an audit log entry was created for this report
@@ -305,7 +333,8 @@ def test_report_writes_audit_log(mcp_raw, gm_connection):
     assert audit.metadata["report_kind"] == "bug"
     assert audit.metadata["related_tool"] == "propose_shop"
     assert audit.metadata["idempotency_key"] == "audit-key"
-    assert audit.metadata["target"] == f"accounts.sitefeedback:{result['structuredContent']['site_feedback_id']}"
+    expected = f"accounts.sitefeedback:{result['structuredContent']['site_feedback_id']}"
+    assert audit.metadata["target"] == expected
     assert audit.connection == gm_connection[0]
 
 
@@ -317,6 +346,7 @@ def test_report_writes_audit_log(mcp_raw, gm_connection):
 def test_report_does_not_create_proposed_change(mcp_raw, gm_connection):
     """The tool does not create a ProposedChange row."""
     from agent_access.models import ProposedChange
+
     _, secret = gm_connection
     before = ProposedChange.objects.count()
     result = call_tool(mcp_raw, secret, kind="bug", text="No proposed change")
@@ -352,7 +382,6 @@ def test_report_is_write_tool(mcp_raw, gm_connection):
 
 def test_propose_feature_request_description_routes_to_club_admins(mcp_raw, gm_connection):
     """propose_feature_request says it goes to this club's admins."""
-    from agent_access.mcp.tools_describe import describe_mcp
     _, secret = gm_connection
     body = {
         "jsonrpc": "2.0",
@@ -370,7 +399,6 @@ def test_propose_feature_request_description_routes_to_club_admins(mcp_raw, gm_c
 
 def test_search_site_features_description_routes(mcp_raw, gm_connection):
     """search_site_features docstring mentions routing."""
-    from agent_access.mcp.tools_describe import describe_mcp
     _, secret = gm_connection
     body = {
         "jsonrpc": "2.0",
@@ -399,7 +427,6 @@ def test_search_site_features_result_includes_routing(mcp_raw, gm_connection):
 
 def test_report_to_site_admins_description_routes(mcp_raw, gm_connection):
     """report_to_site_admins docstring says not for club requests."""
-    from agent_access.mcp.tools_describe import describe_mcp
     _, secret = gm_connection
     body = {
         "jsonrpc": "2.0",
@@ -412,41 +439,5 @@ def test_report_to_site_admins_description_routes(mcp_raw, gm_connection):
     report_tool = next(t for t in tools if t["name"] == "report_to_site_admins")
     assert "club" in report_tool["description"].lower()
     assert "site admins" in report_tool["description"]
-    assert "not" in report_tool["description"].lower() or "go to" in report_tool["description"].lower()
-
-
-def test_debug_ratelimit(mcp_raw, gm_connection, club, player, login):
-    """Debug rate limit cache keys."""
-    with override_settings(
-        CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-    ):
-        _, secret = gm_connection
-        client = login(player)
-        
-        from django.core.cache import cache
-        from accounts.ratelimit import get_rate_limit_key
-        
-        user_id = str(player.id)
-        rate_key = get_rate_limit_key("site_feedback", user_id, 3600)
-        
-        # Clear cache
-        cache.clear()
-        
-        # Write to file
-        with open("/tmp/ratelimit_debug.txt", "w") as f:
-            f.write("Rate key: " + rate_key + "\n")
-            f.write("Initial cache: " + str(cache.get(rate_key)) + "\n")
-        
-        # 1 form post
-        r = client.post(reverse("feedback_new"), {"kind": "bug", "body": "Form report 0"})
-        with open("/tmp/ratelimit_debug.txt", "a") as f:
-            f.write("Form post 1: " + str(r.status_code) + "\n")
-            f.write("Cache after form 1: " + str(cache.get(rate_key)) + "\n")
-        
-        # 1 tool call
-        result = call_tool(mcp_raw, secret, kind="bug", text="Tool report 0")
-        with open("/tmp/ratelimit_debug.txt", "a") as f:
-            f.write("Tool call 1: " + str(result) + "\n")
-            f.write("Cache after tool 1: " + str(cache.get(rate_key)) + "\n")
-            if hasattr(cache, "_cache"):
-                f.write("All cache keys: " + str(list(cache._cache.keys())) + "\n")
+    desc = report_tool["description"].lower()
+    assert "not" in desc or "go to" in desc

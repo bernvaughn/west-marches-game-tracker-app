@@ -12,7 +12,7 @@ from ..forms.feedback import FeedbackForm
 from ..forms.inbox import StatusForm
 from ..models import Club, SiteFeedback
 from ..permissions import site_admin_required
-from ..ratelimit import check_rate_limit, get_rate_limit_key, rate_limit
+from ..ratelimit import rate_limit
 
 FEEDBACK_LIMIT = 10
 FEEDBACK_WINDOW = 60 * 60  # 10 per hour per user

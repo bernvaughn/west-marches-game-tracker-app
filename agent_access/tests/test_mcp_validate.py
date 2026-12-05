@@ -552,12 +552,20 @@ def test_describe_mcp_propose_tools_have_idempotency_key(gm_connection):
 
 
 def test_describe_mcp_read_only_flag(gm_connection):
-    """read_only flag is false for propose_*, update_*, and report_to_site_admins; true for read tools."""
+    """
+    read_only flag is false for propose_*, update_*, and
+    report_to_site_admins; true for read tools.
+    """
     ctx = _make_context(gm_connection)
     result = describe_mcp(ctx)
 
     for tool in result["tools"]:
-        if tool["name"].startswith("propose_") or tool["name"].startswith("update_") or tool["name"] == "report_to_site_admins":
+        is_write = (
+            tool["name"].startswith("propose_")
+            or tool["name"].startswith("update_")
+            or tool["name"] == "report_to_site_admins"
+        )
+        if is_write:
             assert tool["read_only"] is False, f"{tool['name']} should not be read_only"
         else:
             # validate, describe_mcp, and all lookup/list/get tools are read_only
