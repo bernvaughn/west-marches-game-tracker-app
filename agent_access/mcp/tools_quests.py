@@ -69,8 +69,7 @@ def propose_quest(
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending quest_create proposals per connection.
 
-    Units: reward coins are in copper pieces. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp,
-    so 1 gp is 100 cp.
+    Units: Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     name = (name or "").strip()
     if not name:
@@ -198,8 +197,7 @@ def propose_quest_update(
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending quest_update proposals per connection.
 
-    Units: reward coins are in copper pieces. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp,
-    so 1 gp is 100 cp.
+    Units: Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     name = (name or "").strip()
     if not name:

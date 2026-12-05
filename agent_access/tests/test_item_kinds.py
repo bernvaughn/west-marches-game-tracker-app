@@ -792,8 +792,8 @@ def test_item_update_diff_shows_weight_and_new_name(
     resp = client.get(url)
     assert resp.status_code == 200
     content = resp.content.decode()
-    assert "1.5 lb" in content  # before weight
-    assert "2.5 lb" in content  # after weight
+    assert "1.50 lb" in content  # before weight
+    assert "2.50 lb" in content  # after weight
     assert "Hemp Rope" in content  # new name in diff
     assert "Rope" in content  # old name in diff
 
@@ -915,10 +915,10 @@ def test_item_update_diff_weight_unchanged_when_not_proposed(
     resp = client.get(url)
     assert resp.status_code == 200
     content = resp.content.decode()
-    # Weight should show same before and after (1.5 lb)
-    assert "1.5 lb" in content
+    # Weight should show same before and after (1.50 lb)
+    assert "1.50 lb" in content
     # Should not show "not listed" for after weight
-    # The diff table should have a row with Weight and both columns showing 1.5 lb
+    # The diff table should have a row with Weight and both columns showing 1.50 lb
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(content, "html.parser")
@@ -931,8 +931,8 @@ def test_item_update_diff_weight_unchanged_when_not_proposed(
     assert weight_row is not None, "Weight row not found in diff"
     before_cell = weight_row.find_all("td")[1].get_text(strip=True)
     after_cell = weight_row.find_all("td")[2].get_text(strip=True)
-    assert before_cell == after_cell == "1.5 lb", (
-        f"Expected both to be 1.5 lb, got {before_cell} -> {after_cell}"
+    assert before_cell == after_cell == "1.50 lb", (
+        f"Expected both to be 1.50 lb, got {before_cell} -> {after_cell}"
     )
 
 
@@ -1036,18 +1036,28 @@ def test_item_update_validate_refuses_bool_weight(call, gm_connection, club):
 
 
 def _review_form(change, **overrides):
-    """What the review page posts: one field_<key> per saved payload key."""
+    """What the review page posts: one field_<key> per saved payload key.
+    Converts weight_hundredth_lb to weight_lb for the form."""
     import json
 
     data = {}
     for key, value in change.payload.items():
+        # Convert weight_hundredth_lb to weight_lb for form field name
+        form_key = "weight_lb" if key == "weight_hundredth_lb" else key
         if isinstance(value, bool):
             if value:
-                data[f"field_{key}"] = "on"
+                data[f"field_{form_key}"] = "on"
         elif isinstance(value, (list, dict)):
-            data[f"field_{key}"] = json.dumps(value)
+            data[f"field_{form_key}"] = json.dumps(value)
         else:
-            data[f"field_{key}"] = "" if value is None else value
+            # Convert weight value for form display
+            if key == "weight_hundredth_lb" and value is not None:
+                from items.weights import format_weight
+
+                # format_weight returns "1.25 lb", we need just "1.25"
+                data[f"field_{form_key}"] = format_weight(value, precision=2).replace(" lb", "")
+            else:
+                data[f"field_{form_key}"] = "" if value is None else value
     data.update(overrides)
     return data
 
@@ -1073,13 +1083,13 @@ def test_approve_item_create_from_review_form(
 
 
 def test_approve_item_create_with_edited_weight(call, call_view, gm_connection, club, club_admin):
-    """The admin can change the saved weight (in hundredths of a lb) while approving."""
+    """The admin can change the saved weight (in pounds) while approving."""
     _, secret = gm_connection
     err, res = call(secret, "propose_item", name="Heavier", weight_lb="1.25")
     assert not err
     change = ProposedChange.objects.get(pk=res["structuredContent"]["proposed_change_id"])
 
-    form = _review_form(change, field_weight_hundredth_lb="300")
+    form = _review_form(change, field_weight_lb="3.00")
     resp = call_view(club_admin, "change_approve", club.slug, change.pk, form)
     assert resp.status_code == 302
     assert Item.objects.get(name="Heavier").weight_hundredth_lb == 300

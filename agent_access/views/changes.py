@@ -115,7 +115,7 @@ def _payload_from_post(request, payload):
                 out["weight_lb"] = None
             else:
                 try:
-                    hundredths = validate_weight_lb(raw)
+                    validate_weight_lb(raw)
                     out["weight_lb"] = raw  # keep clean string for re-render
                 except ChangeInvalid as exc:
                     error_dict = getattr(exc, "errors", {})

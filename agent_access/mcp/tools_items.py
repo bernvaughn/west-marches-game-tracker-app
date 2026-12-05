@@ -119,18 +119,18 @@ def propose_item(
 ) -> dict[str, Any]:
     """Propose a new catalogue item. It is not usable until a game master approves it.
 
-    Accepts every stored item field plus `slots` for containers.
-    Refused if an active item already has this name.
-    If you already proposed this name and it is still pending, that proposal is
-    returned with created: false. The same applies if you repeat the same
-    idempotency key.
+        Accepts every stored item field plus `slots` for containers.
+        Refused if an active item already has this name.
+        If you already proposed this name and it is still pending, that proposal is
+        returned with created: false. The same applies if you repeat the same
+        idempotency key.
 
-    Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
-    At most 20 pending item_create proposals per connection.
+        Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
+        value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
+        At most 20 pending item_create proposals per connection.
 
-    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
-    10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 1 gp is 100 cp.
+        Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     name = (name or "").strip()
     if not name:
@@ -256,18 +256,18 @@ def propose_item_update(
 ) -> dict[str, Any]:
     """Change named fields of one catalogue item.
 
-    Identifies the item by name (case-insensitive). At least one field must be
-    provided. Use `new_name` to rename. `slots` replaces the whole loot table.
-    Nothing changes until a club admin approves it.
+        Identifies the item by name (case-insensitive). At least one field must be
+        provided. Use `new_name` to rename. `slots` replaces the whole loot table.
+        Nothing changes until a club admin approves it.
 
-    Refused if the item changed since the proposal (stale) at approval time.
+        Refused if the item changed since the proposal (stale) at approval time.
 
-    Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
-    At most 20 pending item_update proposals per connection.
+        Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
+        value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
+        At most 20 pending item_update proposals per connection.
 
-    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
-    10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 1 gp is 100 cp.
+        Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     name = (name or "").strip()
     if not name:
