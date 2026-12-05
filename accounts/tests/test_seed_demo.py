@@ -6,7 +6,13 @@ from django.urls import reverse
 
 from accounts.demo import DEMO_LOGINS
 from accounts.models import Club, Membership, Message, SiteFeedback, User, WhitelistEntry
-from agent_access.models import AgentConnection, ProposedBatch, ProposedChange, ProposedItem, ProposedLine
+from agent_access.models import (
+    AgentConnection,
+    ProposedBatch,
+    ProposedChange,
+    ProposedItem,
+    ProposedLine,
+)
 from downtime.models import DowntimePointRequest
 from items.models import ClubWeightSettings, ContainerSlot, ContainerSlotOption, Item
 from items.opening import open_container
@@ -594,10 +600,12 @@ def test_torches_for_the_watch_quest():
     aria = Character.objects.get(club=club, name="Aria Windrunner")
     torch = Item.objects.get(club=club, name="Torch")
     from ledger.services import available_items
+
     held = available_items(aria)
     assert held[torch.pk] >= 4
     # Status should be live
     from django.utils import timezone
+
     assert quest.status_on(timezone.localdate()) == "live"
 
 
@@ -606,6 +614,7 @@ def test_ended_and_upcoming_quests():
     call_command("seed_demo")
     club = Club.objects.get(slug="demo")
     from django.utils import timezone
+
     today = timezone.localdate()
     ended = Quest.objects.get(club=club, name="Rats in the Cellar")
     upcoming = Quest.objects.get(club=club, name="Midwinter Lanterns")

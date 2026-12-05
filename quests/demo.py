@@ -54,9 +54,7 @@ def seed(club):
         },
     )
     torch = Item.objects.get(club=club, name="Torch")
-    QuestRequirement.objects.get_or_create(
-        quest=torch_quest, item=torch, defaults={"quantity": 4}
-    )
+    QuestRequirement.objects.get_or_create(quest=torch_quest, item=torch, defaults={"quantity": 4})
     QuestReward.objects.get_or_create(
         quest=torch_quest, item=None, coins=300, defaults={"quantity": 0}
     )

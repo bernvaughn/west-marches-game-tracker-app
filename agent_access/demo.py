@@ -92,7 +92,11 @@ def seed(club):
             "name": "Lantern of Warding",
             "description": "A brass lantern that glows with a soft blue light.",
             "traits": "Magical, Light",
-            "details": "Sheds bright light in a 30-foot radius and dim light for an additional 30 feet. Undead have disadvantage on attack rolls while in the bright light.",
+            "details": (
+                "Sheds bright light in a 30-foot radius and dim light for an "
+                "additional 30 feet. Undead have disadvantage on attack rolls "
+                "while in the bright light."
+            ),
             "gm_details": "Secret: the lantern's light reveals invisible creatures within 10 feet.",
             "rarity": "uncommon",
             "magic_type": "wondrous",
@@ -143,6 +147,7 @@ def seed(club):
 
     # shop_stock_update (add Healing potion to The Rusty Lantern)
     from shops.models import Shop
+
     lantern = Item.objects.get(club=club, name="Healing potion")
     rusty = Shop.objects.get(club=club, name="The Rusty Lantern")
     stock_update, created = _propose(
@@ -181,6 +186,7 @@ def seed(club):
 
     # bundle: new item + stock line in a new shop using item_ref and shop_ref
     from .change_kinds.bundle import propose_bundle
+
     bundle_change, created = propose_bundle(
         connection,
         [
@@ -191,7 +197,10 @@ def seed(club):
                     "name": "Potion of Climbing",
                     "description": "A shimmering silver liquid.",
                     "traits": "Magical, Potion",
-                    "details": "For 1 hour, you gain a climbing speed equal to your walking speed and advantage on Athletics checks to climb.",
+                    "details": (
+                        "For 1 hour, you gain a climbing speed equal to your "
+                        "walking speed and advantage on Athletics checks to climb."
+                    ),
                     "gm_details": "",
                     "rarity": "common",
                     "magic_type": "potion",
@@ -257,4 +266,8 @@ def seed(club):
         club,
     )
     if retire_created:
-        changes_service.reject(item_retire, gm, "Torches are essential adventuring gear; keep them in the catalogue.")
+        changes_service.reject(
+            item_retire,
+            gm,
+            "Torches are essential adventuring gear; keep them in the catalogue.",
+        )

@@ -138,7 +138,7 @@ def test_demo_gwen_badge(login):
     # The total count is 13 (one category has count 0 in the template context)
     import re
 
-    matches = re.findall(r'approvals-total[^>]*>([^<]+)<', html)
+    matches = re.findall(r"approvals-total[^>]*>([^<]+)<", html)
     assert matches == ["13"], f'Expected ["13"], got {matches}'
 
 
