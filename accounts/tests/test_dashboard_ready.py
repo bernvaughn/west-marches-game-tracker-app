@@ -391,7 +391,11 @@ def test_meter_and_done_text(club, player, character, login):
         answer="yes",
     )
     content = _dashboard_get(login, player, club).content.decode()
-    assert "1 of 1 done" in content
+    # The "N of M done" count shows once: beside the progress bar, not in a
+    # header badge. The <progress> aria-label keeps the accessible name.
+    assert content.count(">1 of 1 done<") == 1
+    assert "wm-ready-count" not in content
+    assert 'aria-label="1 of 1 done"' in content
     assert 'value="1"' in content
     assert 'max="1"' in content
     assert "Done" in content
