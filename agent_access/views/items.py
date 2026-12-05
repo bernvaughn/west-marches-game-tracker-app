@@ -61,7 +61,7 @@ def proposed_item_list(request, club_slug):
     status = request.GET.get("status", "pending")
     if status not in FILTERS:
         status = "pending"
-    qs = club_queryset(request, ProposedItem).select_related("connection")
+    qs = club_queryset(request, ProposedItem).select_related("connection", "connection__user")
     if status != "all":
         qs = qs.filter(status=status)
     rows = [
