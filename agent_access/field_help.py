@@ -16,7 +16,11 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     "description": ("Description", "Up to 5000 characters.", None),
     "traits": ("Traits", "Up to 5000 characters.", None),
     "details": ("Details", "Up to 5000 characters.", None),
-    "gm_details": ("GM-only details", "Details only game masters can see, up to 5000 characters.", None),
+    "gm_details": (
+        "GM-only details",
+        "Details only game masters can see, up to 5000 characters.",
+        None,
+    ),
     "rarity": ("Rarity", "Key from the allowed list.", None),
     "magic_type": ("Magic type", "Magic item type key from the allowed list.", None),
     "value_cp": (
@@ -24,24 +28,56 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Copper pieces. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp. So 1 gp is 100.",
         "cp",
     ),
-    "weight_lb": ("Weight (lb)", "In pounds, up to 2 decimals. Leave blank if the item has no weight.", "lb"),
-    "weight_hundredth_lb": ("Weight (lb)", "In pounds, up to 2 decimals. Leave blank if the item has no weight.", "lb"),
+    "weight_lb": (
+        "Weight (lb)",
+        "In pounds, up to 2 decimals. Leave blank if the item has no weight.",
+        "lb",
+    ),
+    "weight_hundredth_lb": (
+        "Weight (lb)",
+        "In pounds, up to 2 decimals. Leave blank if the item has no weight.",
+        "lb",
+    ),
     "is_container": ("Is container", "Whether this item is a container with a loot table.", None),
-    "is_stacked": ("Is stacked", "Whether this item is a stacked unit (e.g., rope, arrows).", None),
-    "unit_name": ("Unit name", "Name of one unit (e.g., 'foot', 'arrow'), up to 40 chars.", None),
-    "value_units": ("Value units", "How many units per value_cp. For stacked items only.", None),
-    "slots": ("Loot table", "Container slots and options. Each slot has a chance % and item opts.", None),
+    "is_stacked": ("Is stacked", "Whether this item is a stacked unit.", None),
+    "unit_name": (
+        "Unit name",
+        "Name of one unit (e.g., 'foot', 'arrow'), up to 40 chars.",
+        None,
+    ),
+    "value_units": ("Value units", "How many units per value_cp.", None),
+    "slots": (
+        "Loot table",
+        "Container slots and options. Each slot has a chance % and item opts.",
+        None,
+    ),
     # Shops
     "shop_id": ("Shop", "Existing shop ID in this club.", None),
-    "shop_ref": ("Shop (temp)", "Temporary shop reference from this bundle (e.g., $shop1).", None),
+    "shop_ref": (
+        "Shop (temp)",
+        "Temporary shop reference from this bundle (e.g., $shop1).",
+        None,
+    ),
     "keeper_name": ("Keeper name", "Shop keeper's name.", None),
-    "keeper_description": ("Keeper description", "Shop keeper's description, up to 5000 chars.", None),
+    "keeper_description": (
+        "Keeper description",
+        "Shop keeper's description, up to 5000 chars.",
+        None,
+    ),
     "color": ("Color", "Shop banner color from the allowed list.", None),
     "silhouette": ("Silhouette", "Shop silhouette from the allowed list.", None),
     "building": ("Building", "Shop building type from the allowed list.", None),
     "street_position": ("Street position", "Position on the street, integer.", None),
-    "sell_percent": ("Sell percent", "Percent of value the shop pays (0-1000, 100 = 100%).", "percent"),
-    "buy_percent": ("Buy percent", "Percent of value the shop charges (0-1000, 100 = 100%).", "percent"),
+    "sell_percent": (
+        "Sell percent",
+        "Percent of value the shop charges (0-1000, 100 = 100%).",
+        "percent",
+    ),
+    "buy_percent": (
+        "Buy percent",
+        "Percent of value the shop pays (0-1000, 100 = 100%).",
+        "percent",
+    ),
     # Stock lines
     "lines": (
         "Stock lines",
@@ -52,16 +88,30 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "action": ("Action", "Type of stock change: add, change, or remove.", None),
     "item_id": ("Item", "Catalogue item ID in this club.", None),
-    "item_ref": ("Item (temp)", "Temporary item reference from this bundle (e.g., $sword).", None),
+    "item_ref": (
+        "Item (temp)",
+        "Temporary item reference from this bundle (e.g., $sword).",
+        None,
+    ),
     "stock_id": ("Stock line", "Existing stock line ID to change or remove.", None),
-    "bundle_units": ("Bundle", "Number of units per bundle (>=1, non-stacked items must be 1).", None),
+    "bundle_units": (
+        "Bundle",
+        "Number of units per bundle (>=1, non-stacked items must be 1).",
+        None,
+    ),
     "quantity": ("Quantity", "How many in stock (0 or blank = unlimited).", None),
-    "sell_percent": ("Sell %", "Percent of value the shop pays (0-1000, blank=default).", "percent"),
-    "buy_percent": ("Buy %", "Percent of value the shop charges (0-1000, blank=default).", "percent"),
     # Downtime actions
     "cost": ("Cost (points)", "Downtime points to spend on this action (1 or more).", "points"),
-    "start_date": ("Start date", "ISO date YYYY-MM-DD when the action becomes available.", None),
-    "end_date": ("End date", "ISO date YYYY-MM-DD when the action stops being available.", None),
+    "start_date": (
+        "Start date",
+        "ISO date YYYY-MM-DD when the action becomes available.",
+        None,
+    ),
+    "end_date": (
+        "End date",
+        "ISO date YYYY-MM-DD when the action stops being available.",
+        None,
+    ),
     "entries": (
         "Reward entries",
         "List of reward table entries. Each: label, weight (relative chance, >=1), "
@@ -69,11 +119,23 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         None,
     ),
     "label": ("Label", "Short label for this reward entry.", None),
-    "weight": ("Weight (relative chance)", "Relative chance weight for this entry (1 or more).", None),
-    "coins": ("Coins (cp)", "Copper pieces. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp. 1gp=100cp.", "cp"),
+    "weight": (
+        "Weight (relative chance)",
+        "Relative chance weight for this entry (1 or more).",
+        None,
+    ),
+    "coins": (
+        "Coins (cp)",
+        "Copper pieces. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp. 1gp=100cp.",
+        "cp",
+    ),
     "items": ("Items", "List of items in this reward: item_id and quantity (>=1).", None),
     # Quests
-    "max_completions": ("Max completions", "Max times quest can be completed (blank=unlimited).", None),
+    "max_completions": (
+        "Max completions",
+        "Max times quest can be completed (blank=unlimited).",
+        None,
+    ),
     "max_per_character": (
         "Max per character",
         "Maximum times one character can complete this quest (blank=unlimited).",
@@ -86,24 +148,35 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "rewards": (
         "Rewards",
-        "List of rewards for completing the quest. Each: item_id (optional), quantity, coins (cp). "
-        "Each reward needs an item or coins >= 1.",
+        "List of rewards for completing the quest. Each: item_id (optional), "
+        "quantity, coins (cp). Each reward needs an item or coins >= 1.",
         None,
     ),
     # Retire and feature request
     "text": ("Text", "Free-text description of the request.", None),
     "request": ("Request", "Free-text description of the feature request.", None),
-    "related_change_id": ("Related change", "ID of a related proposed change.", None),
+    "related_change_id": (
+        "Related change",
+        "ID of a related proposed change.",
+        None,
+    ),
     "related_tool": ("Related tool", "Name of a related MCP tool.", None),
     # Awards (batch lines)
-    "character_id": ("Character", "ID of the character who receives the award.", None),
-    "proposed_item_id": ("Proposed item", "ID of a proposed item not yet approved.", None),
+    "character_id": (
+        "Character",
+        "ID of the character who receives the award.",
+        None,
+    ),
+    "proposed_item_id": (
+        "Proposed item",
+        "ID of a proposed item not yet approved.",
+        None,
+    ),
     "coins_cp": (
         "Coins (cp)",
         "Copper pieces. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp. So 1 gp is 100.",
         "cp",
     ),
-    "quantity": ("Quantity", "How many items (items only, >=1). Default 1.", None),
     "note": ("Note", "Short reason for this line, up to 1000 characters.", None),
     "date": ("Date", "ISO date YYYY-MM-DD. Default is the batch date.", None),
 }

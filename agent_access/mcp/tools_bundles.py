@@ -120,7 +120,7 @@ def propose_bundle(
     hooded_trader, and a blank building becomes general_store.
 
     Units: item weight_lb in pounds, value_cp in copper; downtime cost in points,
-    entry weight is relative chance; shop percents in permille (100 = 100%);
+    entry weight is relative chance; shop percents are percent (100 = 100%);
     quest reward coins in copper.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """

@@ -123,9 +123,24 @@ def _payload_from_post(request, payload):
                 except ChangeInvalid as exc:
                     error_dict = getattr(exc, "errors", {})
                     if error_dict:
-                        errors[field_label(form_key)] = next(iter(error_dict.values()))
+                        raw_message = next(iter(error_dict.values()))
                     else:
-                        errors[field_label(form_key)] = str(exc)
+                        raw_message = str(exc)
+                    # Build a plain form message using the field label.
+                    label = field_label(form_key)
+                    if "number" in raw_message:
+                        errors[label] = (
+                            "Weight must be a number of pounds with at most 2 decimals, "
+                            "for example 1.25."
+                        )
+                    elif "0 or more" in raw_message:
+                        errors[label] = "Weight must be 0 or more pounds."
+                    elif "2 decimal" in raw_message:
+                        errors[label] = "Weight must have at most 2 decimal places."
+                    elif "exceeds the maximum" in raw_message:
+                        errors[label] = raw_message.replace("weight_lb", label)
+                    else:
+                        errors[label] = raw_message.replace("weight_lb", label)
         else:
             name = f"field_{key}"
             try:

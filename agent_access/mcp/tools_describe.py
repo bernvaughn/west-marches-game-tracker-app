@@ -8,7 +8,7 @@ from typing import Any
 from asgiref.sync import async_to_sync
 
 from agent_access.change_kinds import all_kinds
-from agent_access.field_help import field_help
+from agent_access.field_help import field_unit
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.mcp.server import agent_tool, server
 
@@ -65,20 +65,10 @@ def describe_mcp(ctx) -> dict[str, Any]:
                 if limit_value is not None:
                     field_info["limit"] = {"key": limit_key, "value": limit_value}
 
-            # Attach unit info from field_help
-            help_text = field_help(field_name)
-            if help_text:
-                # Extract unit from help text if present
-                if "pounds" in help_text.lower():
-                    field_info["unit"] = "pounds"
-                elif "copper" in help_text.lower():
-                    field_info["unit"] = "copper"
-                elif "downtime points" in help_text.lower():
-                    field_info["unit"] = "downtime points"
-                elif "relative chance" in help_text.lower():
-                    field_info["unit"] = "relative chance"
-                elif "permille" in help_text.lower():
-                    field_info["unit"] = "permille"
+            # Attach unit info from field_help UNITS map
+            unit = field_unit(field_name)
+            if unit:
+                field_info["unit"] = unit
 
             fields_out.append(field_info)
 
@@ -147,8 +137,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "coins_cp": "copper",
         "cost": "downtime points",
         "entries[].weight": "relative chance",
-        "sell_percent": "permille",
-        "buy_percent": "permille",
+        "sell_percent": "percent",
+        "buy_percent": "percent",
     }
 
     return {

@@ -43,24 +43,6 @@ EDITABLE_FIELDS = [
     "slots",
 ]
 
-FIELD_LABELS = {
-    "name": "Name",
-    "symbol": "Symbol",
-    "description": "Description",
-    "traits": "Traits",
-    "details": "Details",
-    "gm_details": "GM-only details",
-    "rarity": "Rarity",
-    "magic_type": "Magic type",
-    "value_cp": "Value",
-    "weight_lb": "Weight",
-    "is_container": "Is container",
-    "is_stacked": "Is stacked",
-    "unit_name": "Unit name",
-    "value_units": "Value units",
-    "new_name": "New name",
-}
-
 
 def validate(club, raw: dict) -> dict:
     """Validate raw input and return a cleaned dict: name plus fields to change.
@@ -379,8 +361,14 @@ def diff(change) -> list[DiffRow]:
         before_val = before_fields.get(field)
         after_val = payload.get(field, before_val)
         if field == "value_cp":
-            before_str = format_coins(before_val) if before_val else "—"
-            after_str = format_coins(after_val) if after_val else "—"
+            if before_val is not None:
+                before_str = f"{format_coins(before_val)} ({before_val} cp)"
+            else:
+                before_str = "—"
+            if after_val is not None:
+                after_str = f"{format_coins(after_val)} ({after_val} cp)"
+            else:
+                after_str = "—"
         elif field == "weight_lb":
             before_hundredths = before_fields.get("weight_hundredth_lb")
             after_hundredths = payload.get("weight_hundredth_lb", before_hundredths)
