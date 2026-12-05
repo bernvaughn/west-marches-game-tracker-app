@@ -484,9 +484,7 @@ def apply(change, actor):
     """Apply every child of the bundle in dependency order. Approved children
     contribute their target id; pending children are applied. Any error aborts
     the whole services.changes.approve transaction, so nothing remains."""
-    children = list(
-        change.children.select_for_update().order_by("id")
-    )
+    children = list(change.children.select_for_update().order_by("id"))
     # Re-order by dependency while keeping the locked queryset
     ordered = ordered_children(change)
     # Map by pk to preserve the lock
@@ -554,9 +552,7 @@ def approve_child(child, actor):
 def undo(change, actor):
     """Undo every approved child in reverse dependency order, then reverse the
     bundle. A refusal changes nothing (the service transaction rolls back)."""
-    children = list(
-        change.children.select_for_update().order_by("id")
-    )
+    children = list(change.children.select_for_update().order_by("id"))
     # Re-order by dependency while keeping the locked queryset
     ordered = ordered_children(change)
     by_pk = {c.pk: c for c in children}

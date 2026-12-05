@@ -582,6 +582,7 @@ def test_update_bundle_unchanged_admin_edited_child_keeps_edits(gm_connection, c
 
     # No audit row for no-op
     from agent_access.models import TokenAuditLog
+
     audit_count = TokenAuditLog.objects.filter(
         action=TokenAuditLog.Action.CHANGE,
         metadata__proposed_change_id=parent.pk,
