@@ -1912,6 +1912,8 @@ U95 gave every item name a small "i" icon that opens the item's details in a mod
 
 A29 lets an agent change a pending proposal, and `update_pending_proposal` does it. It refuses two cases: a bundle (A20), and a proposal an admin has already edited. Agents now send whole sets as bundles, so the first refusal hits often. These two stories remove both refusals. Nothing is decided until a club admin approves, so an agent changing a pending proposal never changes the site.
 
+Owner decision (2026-12-05): when an agent updates a proposal an admin has edited, all of the admin's edits are replaced. They are shown, not kept (A37).
+
 **A36 Change a pending bundle.** As a game master's agent, I want to change a bundle that is still pending, so I can fix one item or the shop's stock without sending the whole set again. *(agent_access)*
 - `update_pending_proposal` accepts a bundle's id. It takes the bundle's full new content, in the same shape as when the bundle was proposed (A20, A31, A32). It replaces the content, not a patch, as A29 does for other proposals.
 - The whole bundle is checked as `validate` (A24) checks it, including temp ids and refs. If any problem is found, nothing changes and every problem is returned at once.
@@ -1931,8 +1933,6 @@ A29 lets an agent change a pending proposal, and `update_pending_proposal` does 
 - Only the connection that made the proposal can change it, and only while it is pending (A29). A proposal that is approved, rejected or undone cannot be changed.
 - The audit log records the update and that admin edits were replaced.
 
-Open questions:
-- **Keep unrelated admin edits (A37).** Instead of replacing all edits, the app could keep an admin's edit when the agent did not change that field, and flag only fields both changed. It is more work and more to explain. This round replaces all of them and shows them. Say if you want the keep-where-possible rule.
 
 ## Quests
 
