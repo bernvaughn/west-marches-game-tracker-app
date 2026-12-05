@@ -13,7 +13,7 @@ from agent_access.change_kinds import ChangeInvalid, ChangeNotApplicable, Change
 from agent_access.models import ProposedChange
 from agent_access.services.changes import approve, propose, reject, undo
 from items.models import Item
-from quests.models import Quest, QuestCompletion
+from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 
 pytestmark = [pytest.mark.django_db]
 
@@ -2032,3 +2032,40 @@ def test_review_page_retire_shows_diff_and_preview(gm_connection, club_admin, cl
     assert "Herbs" in content
     assert "End date" in content
     assert "2026-01-01" in content
+
+
+def test_review_page_retire_shows_requirements_and_rewards(
+    gm_connection, club_admin, client, club, item
+):
+    """Retire preview shows the live quest's requirements and rewards."""
+    conn, _ = gm_connection
+    quest = _make_quest(club, "Herbs", description="Find wild herbs.")
+    QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
+    QuestReward.objects.create(quest=quest, item=item, quantity=1, coins=50)
+    change, _ = _propose(conn, RETIRE_KIND, {"name": "Herbs", "end_date": "2026-01-01"})
+    _login_club_admin(client, club_admin)
+    response = client.get(f"/c/{club.slug}/agent/proposed-changes/{change.pk}/")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Herbs" in content
+    assert item.name in content
+    assert "50 cp" in content
+    assert "No requirements yet" not in content
+    assert "No rewards yet" not in content
+
+
+def test_review_page_update_empty_description_shows_new_empty(
+    gm_connection, club_admin, client, club
+):
+    """Update with an empty description shows empty, not old text, in the preview card."""
+    conn, _ = gm_connection
+    _make_quest(club, "Herbs", description="Old desc text")
+    change, _ = _propose(conn, UPDATE_KIND, {"name": "Herbs", "description": ""})
+    _login_club_admin(client, club_admin)
+    response = client.get(f"/c/{club.slug}/agent/proposed-changes/{change.pk}/")
+    assert response.status_code == 200
+    content = response.content.decode()
+    # Preview card must not show the old description
+    assert "<dt>Description</dt><dd>Old desc text" not in content
+    # Diff table before column legitimately still shows old text
+    assert "Old desc text" in content

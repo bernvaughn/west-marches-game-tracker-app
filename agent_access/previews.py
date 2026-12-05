@@ -217,11 +217,15 @@ def preview_quest(change):
     payload = change.effective_payload or {}
     before = change.before or {}
 
-    # For update/retire, use before for fields not in payload
+    # For update/retire, use before for fields not in payload.
+    # Use `key in payload` checks so empty-string values (e.g. description: "")
+    # are respected instead of falling back to the old value.
     name = payload.get("name") or before.get("name", "")
-    description = payload.get("description") or before.get("description", "")
-    start_date = payload.get("start_date") or before.get("start_date", "")
-    end_date = payload.get("end_date") or before.get("end_date", "")
+    description = (
+        payload["description"] if "description" in payload else before.get("description", "")
+    )
+    start_date = payload["start_date"] if "start_date" in payload else before.get("start_date", "")
+    end_date = payload["end_date"] if "end_date" in payload else before.get("end_date", "")
     max_completions = payload.get("max_completions", before.get("max_completions"))
     max_per_character = payload.get("max_per_character", before.get("max_per_character"))
 
