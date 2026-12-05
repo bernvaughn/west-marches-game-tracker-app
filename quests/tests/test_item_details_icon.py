@@ -22,11 +22,11 @@ def _scan_templates_for_missing_info_true(template_dir):
     Returns a list of (file_path, line_number, line_content) for each violation.
     """
     violations = []
-    pattern = re.compile(
-        r'{%\s*include\s+["\']items/_item_name\.html["\']'
-        r"\s+with\s+item=\w+(?:\s+\w+=\w+)*\s*%}"
-    )
+    # Match any {% include "items/_item_name.html" ... %} tag, including dotted
+    # item names like ei.item, rw.item, r.item, row.item, reward.item.
+    pattern = re.compile(r'{%\s*include\s+["\']items/_item_name\.html["\'][^%]*%}')
 
+    found_any = False
     for root, _, files in os.walk(template_dir):
         for file in files:
             if file.endswith(".html"):
@@ -34,8 +34,11 @@ def _scan_templates_for_missing_info_true(template_dir):
                 with open(file_path) as f:
                     for i, line in enumerate(f, 1):
                         match = pattern.search(line)
-                        if match and "info=True" not in match.group(0):
-                            violations.append((file_path, i, line.strip()))
+                        if match:
+                            found_any = True
+                            if "info=True" not in match.group(0):
+                                violations.append((file_path, i, line.strip()))
+    assert found_any, f"No _item_name.html includes found in {template_dir}"
     return violations
 
 
@@ -49,6 +52,13 @@ def _detail_url(quest_pk, club_slug="club-a"):
 
 def _print_pack_url(club_slug, character_pk):
     return reverse("characters:print_session_pack", args=[club_slug, character_pk])
+
+
+def _bring_row(body, item_name):
+    """Extract the <dd> content of the Bring row for the given item."""
+    start = body.index("<dt>Bring</dt>")
+    end = body.index("</dd>", start)
+    return body[start:end]
 
 
 def test_notice_shows_icon_for_reward_items(
@@ -70,26 +80,33 @@ def test_notice_shows_icon_for_reward_items(
 def test_notice_shows_icon_for_required_items(
     login, player, character, quest, item, reward_item, give
 ):
-    """Quest notice on index shows icon for required items."""
+    """Quest notice on index shows icon for required items in the Bring row."""
     give(character, item, 2)
     body = login(player).get(_index_url()).content.decode()
 
+    # Scope to the Bring row so we don't match the same item in the progress line
+    bring_row = _bring_row(body, item.name)
+
     # Check required item has icon
-    assert f'aria-label="Details for {item.name}"' in body
-    assert "wm-item-info" in body
-    assert f'href="{reverse("items:detail", args=["club-a", item.pk])}"' in body
-    assert f'hx-get="{reverse("items:details_modal", args=["club-a", item.pk])}"' in body
+    assert f'aria-label="Details for {item.name}"' in bring_row
+    assert "wm-item-info" in bring_row
+    assert f'href="{reverse("items:detail", args=["club-a", item.pk])}"' in bring_row
+    assert f'hx-get="{reverse("items:details_modal", args=["club-a", item.pk])}"' in bring_row
 
 
 def test_notice_shows_icon_for_progress_line_items(login, player, character, quest, item, give):
-    """Quest notice on board shows icon for progress line items."""
+    """Quest notice on board shows icon for progress line items in wm-notice-req span."""
     give(character, item, 1)
     body = login(player).get(_index_url()).content.decode()
 
+    # Scope to the progress-line req span
+    req_start = body.index('class="wm-notice-req"')
+    req_end = body.index("</span>", req_start)
+    req_span = body[req_start:req_end]
+
     # Check progress line item has icon (in wm-notice-req span)
-    assert f'aria-label="Details for {item.name}"' in body
-    assert "wm-item-info" in body
-    assert "wm-notice-req" in body
+    assert f'aria-label="Details for {item.name}"' in req_span
+    assert "wm-item-info" in req_span
 
 
 def test_turn_in_card_shows_icon_for_reward_items(

@@ -17,11 +17,11 @@ def _scan_templates_for_missing_info_true(template_dir):
     Returns a list of (file_path, line_number, line_content) for each violation.
     """
     violations = []
-    pattern = re.compile(
-        r'{%\s*include\s+["\']items/_item_name\.html["\']'
-        r"\s+with\s+item=\w+(?:\s+\w+=\w+)*\s*%}"
-    )
+    # Match any {% include "items/_item_name.html" ... %} tag, including dotted
+    # item names like ei.item, rw.item, r.item, row.item, reward.item.
+    pattern = re.compile(r'{%\s*include\s+["\']items/_item_name\.html["\'][^%]*%}')
 
+    found_any = False
     for root, _, files in os.walk(template_dir):
         for file in files:
             if file.endswith(".html"):
@@ -29,8 +29,11 @@ def _scan_templates_for_missing_info_true(template_dir):
                 with open(file_path) as f:
                     for i, line in enumerate(f, 1):
                         match = pattern.search(line)
-                        if match and "info=True" not in match.group(0):
-                            violations.append((file_path, i, line.strip()))
+                        if match:
+                            found_any = True
+                            if "info=True" not in match.group(0):
+                                violations.append((file_path, i, line.strip()))
+    assert found_any, f"No _item_name.html includes found in {template_dir}"
     return violations
 
 
