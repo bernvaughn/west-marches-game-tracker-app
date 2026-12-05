@@ -537,6 +537,8 @@ def _build_pages() -> list[Page]:
         # items
         P("items-index", "alice", _c("items:index")),
         P("items-index-gm", "gm", _c("items:index")),
+        P("items-index-search", "alice", lambda d: reverse("items:index", args=[d.slug]) + "?q=rope"),
+        P("items-index-search-gm", "gm", lambda d: reverse("items:index", args=[d.slug]) + "?q=rope"),
         P("items-create", "gm", _c("items:create")),
         P("items-detail", "alice", _c("items:detail", "item.pk")),
         P("items-where-to-buy", "alice", _c("items:where_to_buy", "item.pk")),
