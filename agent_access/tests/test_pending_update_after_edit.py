@@ -406,6 +406,104 @@ def test_update_pending_mcp_tool_description_updated(mcp_raw, gm_connection):
     assert "replaced_edits" in desc
 
 
+# --- View-level tests ---
+
+
+@pytest.mark.django_db
+def test_detail_shows_agent_updated_notice(club_admin, club, login, gm_connection):
+    """Detail page shows notice after agent updates an admin-edited proposal."""
+    conn, secret = gm_connection
+
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload=FULL_SHOP_PAYLOAD.copy(),
+        before={},
+        status=ProposedChange.Status.PENDING,
+        edited_payload={**FULL_SHOP_PAYLOAD, "name": "Shop 1 Admin Edit"},
+    )
+
+    # Agent updates the proposal
+    updated_change, changed = update_pending(
+        conn, change.pk, {**FULL_SHOP_PAYLOAD, "name": "Shop 1 Updated"}
+    )
+
+    # GET the detail page as club admin
+    client = login(club_admin)
+    url = f"/c/{club.slug}/agent/proposed-changes/{change.pk}/"
+    response = client.get(url)
+    assert response.status_code == 200
+    assert b"Updated by the agent after your edits" in response.content
+    assert b"Your earlier edits, replaced when the agent updated it" in response.content
+    assert b"Shop 1 Admin Edit" in response.content
+    assert b"Shop 1 Updated" in response.content
+
+
+@pytest.mark.django_db
+def test_list_shows_updated_after_your_edits_badge(club_admin, club, login, gm_connection):
+    """List page shows 'Updated after your edits' badge."""
+    conn, secret = gm_connection
+
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload=FULL_SHOP_PAYLOAD.copy(),
+        before={},
+        status=ProposedChange.Status.PENDING,
+        edited_payload={**FULL_SHOP_PAYLOAD, "name": "Shop 1 Admin Edit"},
+    )
+
+    # Agent updates the proposal
+    update_pending(conn, change.pk, {**FULL_SHOP_PAYLOAD, "name": "Shop 1 Updated"})
+
+    # GET the list page as club admin
+    client = login(club_admin)
+    url = f"/c/{club.slug}/agent/proposed-changes/"
+    response = client.get(url)
+    assert response.status_code == 200
+    assert b"Updated after your edits" in response.content
+
+
+@pytest.mark.django_db
+def test_detail_after_new_admin_edit_hides_notice_keeps_block(
+    club_admin, club, login, gm_connection
+):
+    """After a new admin edit, the notice is hidden but the replaced-edits block remains."""
+    conn, secret = gm_connection
+
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload=FULL_SHOP_PAYLOAD.copy(),
+        before={},
+        status=ProposedChange.Status.PENDING,
+        edited_payload={**FULL_SHOP_PAYLOAD, "name": "Shop 1 Admin Edit"},
+    )
+
+    # Agent updates the proposal
+    update_pending(conn, change.pk, {**FULL_SHOP_PAYLOAD, "name": "Shop 1 Updated"})
+
+    # Admin edits again
+    from agent_access.services.changes import edit
+
+    edit(change, conn.user, {**FULL_SHOP_PAYLOAD, "name": "Admin Edit 2"})
+    change.refresh_from_db()
+
+    # GET the detail page as club admin
+    client = login(club_admin)
+    url = f"/c/{club.slug}/agent/proposed-changes/{change.pk}/"
+    response = client.get(url)
+    assert response.status_code == 200
+    # Notice should NOT be shown (edited_payload is set again)
+    assert b"Updated by the agent after your edits" not in response.content
+    # Replaced-edits block should still be visible
+    assert b"Your earlier edits, replaced when the agent updated it" in response.content
+    assert b"Shop 1 Admin Edit" in response.content
+
+
 # --- Helper to use mcp_raw fixture in tests ---
 @pytest.fixture
 def mcp_raw():

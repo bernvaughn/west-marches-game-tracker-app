@@ -115,8 +115,9 @@ def update_pending(
             return change, False
 
         # 7. If admin edited, set aside their edits.
+        old_edits = change.edited_payload
         admin_edited_fields = _set_aside_admin_edits(change, change.payload)
-        admin_edits_replaced = len(admin_edited_fields) > 0
+        admin_edits_replaced = old_edits is not None
 
         # 8. Update the row.
         all_keys = set(cleaned.keys()) | set(change.payload.keys())

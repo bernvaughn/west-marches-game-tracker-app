@@ -166,13 +166,16 @@ def _detail_context(request, change, edit_errors=None, edit_values=None):
             current_diff = {row.label: row.after for row in kind.diff(current)}
             replaced_rows = []
             for row in replaced_diff:
-                replaced_rows.append(
-                    {
-                        "label": row.label,
-                        "replaced": row.after,
-                        "current": current_diff.get(row.label, row.after),
-                    }
-                )
+                current_val = current_diff.get(row.label, row.after)
+                # Only show fields where the admin's edit differs from the current value
+                if row.after != current_val:
+                    replaced_rows.append(
+                        {
+                            "label": row.label,
+                            "replaced": row.after,
+                            "current": current_val,
+                        }
+                    )
             replaced_at = change.replaced_edits.get("replaced_at")
         except ChangeInvalid:
             replaced_rows = None

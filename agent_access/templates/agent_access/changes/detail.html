@@ -58,23 +58,26 @@
 {% endif %}
 
 {% if replaced_rows %}
-{% include "components/card_open.html" with title="Your earlier edits, replaced when the agent updated it" %}
-<table class="table table-sm table-striped wm-data-table wm-agent-table wm-table-scroll">
-  <thead><tr><th>Field</th><th>Your edit</th><th>Agent's current</th></tr></thead>
-  <tbody>
-  {% for r in replaced_rows %}
-    <tr>
-      <td>{{ r.label }}</td>
-      <td>{{ r.replaced|default:"—" }}</td>
-      <td>{{ r.current|default:"—" }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% if replaced_at %}
-<p class="text-muted small">Replaced: {{ replaced_at }}</p>
-{% endif %}
-{% include "components/card_close.html" %}
+<details class="wm-agent-table" style="border:1px solid #dee2e6; border-radius:0.375rem;">
+  <summary style="padding:0.75rem; cursor:pointer; font-weight:bold; background:#f8f9fa;">
+    Your earlier edits, replaced when the agent updated it
+  </summary>
+  <table class="table table-sm table-striped wm-data-table wm-agent-table wm-table-scroll">
+    <thead><tr><th>Field</th><th>Your edit</th><th>Agent's current</th></tr></thead>
+    <tbody>
+    {% for r in replaced_rows %}
+      <tr>
+        <td>{{ r.label }}</td>
+        <td>{{ r.replaced|default:"—" }}</td>
+        <td>{{ r.current|default:"—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if replaced_at %}
+  <p class="text-muted small" style="padding:0.5rem;">Replaced: {{ replaced_at }}</p>
+  {% endif %}
+</details>
 {% endif %}
 
 {% if change.status == "pending" %}
