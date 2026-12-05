@@ -199,7 +199,8 @@ def validate(club, raw: dict) -> dict:
     """Dry-run validate a bundle. Rolls back every write. Returns the cleaned
     bundle payload with ``item_ref`` / ``shop_ref`` restored at ref positions.
 
-    Accepts either ``children`` (native bundle format) or ``items``/``shops``/``stock``/``action``/``quest``
+    Accepts either ``children`` (native bundle format) or ``items``/``shops``/
+    ``stock``/``action``/``quest``
     (the flat format used by the ``propose_bundle`` MCP tool and ``validate("bundle", ...)``).
     Flat entries are converted to ``children`` with appropriate kinds.
     """
@@ -301,14 +302,16 @@ def validate(club, raw: dict) -> dict:
             for req_idx, req in enumerate(requirements):
                 if isinstance(req, dict) and "item_id" in req and "item_ref" in req:
                     raise ChangeInvalid(
-                        f"{child['temp_id']}: requirements[{req_idx}]: both item_id and item_ref provided."
+                        f"{child['temp_id']}: requirements[{req_idx}]: both item_id and item_ref "
+                        "provided."
                     )
             # Check rewards for both item_id and item_ref
             rewards = payload.get("rewards") or []
             for rew_idx, rew in enumerate(rewards):
                 if isinstance(rew, dict) and "item_id" in rew and "item_ref" in rew:
                     raise ChangeInvalid(
-                        f"{child['temp_id']}: rewards[{rew_idx}]: both item_id and item_ref provided."
+                        f"{child['temp_id']}: rewards[{rew_idx}]: both item_id and item_ref "
+                        "provided."
                     )
 
     declared = {child["temp_id"] for child in cleaned_children}

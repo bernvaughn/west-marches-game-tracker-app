@@ -1,4 +1,5 @@
-"""Agent tools: propose bundles of items, shops, stock, one action and one quest approved in one step.
+"""Agent tools: propose bundles of items, shops, stock, one action and
+one quest approved in one step.
 
 A bundle is a single proposal whose children (items, shops, stock, at most one
 downtime action and at most one quest) are approved, rejected or undone together.
@@ -58,6 +59,7 @@ def _serialize_children(change: ProposedChange) -> list[dict[str, Any]]:
         rewards = payload.get("rewards")
         if isinstance(rewards, list):
             from ledger.coins import format_coins
+
             serialized["rewards"] = []
             for rew in rewards:
                 rew_copy = dict(rew)
@@ -82,7 +84,8 @@ def propose_bundle(
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose a bundle: items, shops, stock, one downtime action and one quest approved in one step.
+    """Propose a bundle: items, shops, stock, one downtime action and
+    one quest approved in one step.
 
     Each item takes the ``propose_item`` fields plus a required ``temp_id``
     (for example ``$rope``). Each shop takes the ``propose_shop`` fields plus a
@@ -138,7 +141,8 @@ def propose_bundle(
 
     if not children_raw:
         raise ToolError(
-            "A bundle needs 1 or more children: provide items, shops, stock, an action and/or a quest."
+            "A bundle needs 1 or more children: provide items, shops, "
+            "stock, an action and/or a quest."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")

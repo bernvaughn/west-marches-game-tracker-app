@@ -148,7 +148,9 @@ def validate_requirements(club, rows):
                 errors[prefix] = "item_id is required (item_ref only works inside a bundle)."
                 continue
             if has_ref:
-                errors[prefix] = "item_ref only works inside a bundle (propose_bundle). Use item_id."
+                errors[prefix] = (
+                    "item_ref only works inside a bundle (propose_bundle). Use item_id."
+                )
                 continue
 
             # Check for unknown keys
@@ -188,7 +190,7 @@ def validate_requirements(club, rows):
             cleaned.append({"item_id": item_id, "quantity": quantity})
 
     if errors:
-            raise ChangeInvalid("Requirements validation failed", errors=errors)
+        raise ChangeInvalid("Requirements validation failed", errors=errors)
     return cleaned
 
 
@@ -221,7 +223,9 @@ def validate_rewards(club, rows):
                 errors[prefix] = "Provide item_id or item_ref, not both."
                 continue
             if has_ref:
-                errors[prefix] = "item_ref only works inside a bundle (propose_bundle). Use item_id."
+                errors[prefix] = (
+                    "item_ref only works inside a bundle (propose_bundle). Use item_id."
+                )
                 continue
 
             coins = row.get("coins", 0)
