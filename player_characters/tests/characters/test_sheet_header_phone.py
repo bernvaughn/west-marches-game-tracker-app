@@ -6,6 +6,7 @@ Covers:
 - Icon-only buttons have tooltip and accessible name
 - Toolbar fits in <= 3 rows at 390 px
 - No duplicate starting equipment button in toolbar when banner shows
+- Print dropdown and More dropdown exist with correct items
 """
 
 import pytest
@@ -227,6 +228,120 @@ class TestIconButtonsHaveTooltipAndName:
         )
 
 
+class TestPrintAndMoreDropdowns:
+    """Print dropdown and More dropdown exist with correct items for each role."""
+
+    def test_print_dropdown_has_print_items(self, club, login, player, character, active_template):
+        """Print dropdown contains Print item cards link."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        print_dropdown = soup.select_one(".wm-toolbar .dropdown-menu")
+        assert print_dropdown is not None, "Print dropdown missing"
+
+        print_items = print_dropdown.find("a", attrs={"aria-label": "Print item cards"})
+        assert print_items is not None, "Print item cards missing from dropdown"
+        assert "/print/" in print_items.get("href", "")
+
+    def test_print_dropdown_has_print_slip(self, club, login, player, character, active_template):
+        """Print dropdown contains Print slip link."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        print_dropdown = soup.select_one(".wm-toolbar .dropdown-menu")
+        assert print_dropdown is not None, "Print dropdown missing"
+
+        print_slip = print_dropdown.find("a", attrs={"aria-label": "Print slip"})
+        assert print_slip is not None, "Print slip missing from dropdown"
+
+    def test_print_dropdown_has_print_sheet(self, club, login, player, character, active_template):
+        """Print dropdown contains Print sheet button."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        print_dropdown = soup.select_one(".wm-toolbar .dropdown-menu")
+        assert print_dropdown is not None, "Print dropdown missing"
+
+        print_sheet = print_dropdown.find("button", attrs={"aria-label": "Print sheet"})
+        assert print_sheet is not None, "Print sheet missing from dropdown"
+        assert print_sheet.get("data-print-sheet") is not None
+
+    def test_more_dropdown_exists_for_owner(self, club, login, player, character, active_template):
+        """More dropdown exists for the character owner."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.died_on = None
+        character.archived_at = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        # Print dropdown + More dropdown = 2 button groups
+        assert len(more_groups) >= 2, "Expected at least 2 button groups (Print + More)"
+
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+    def test_more_dropdown_has_mark_as_dead_for_owner(
+        self, club, login, player, character, active_template
+    ):
+        """More dropdown contains Mark as dead for living character owned by player."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.died_on = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        mark_dead = more_dropdown.find("a", attrs={"aria-label": "Mark as dead"})
+        assert mark_dead is not None, "Mark as dead missing from More dropdown"
+
+    def test_more_dropdown_has_archive_for_owner(
+        self, club, login, player, character, active_template
+    ):
+        """More dropdown contains Archive for non-archived character owned by player."""
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.died_on = None
+        character.archived_at = None
+        character.save()
+
+        content = _get(login(player), club, character)
+        soup = _soup(content)
+
+        more_groups = soup.select(".wm-toolbar .btn-group")
+        more_dropdown = more_groups[1].select_one(".dropdown-menu")
+        assert more_dropdown is not None, "More dropdown missing"
+
+        archive = more_dropdown.find("a", attrs={"aria-label": "Archive"})
+        assert archive is not None, "Archive missing from More dropdown"
+
+
 class TestCssRuleForBadges:
     """CSS rule check: phone rule no longer targets badges inside header paragraph."""
 
@@ -255,14 +370,6 @@ class TestCssRuleForBadges:
 class TestToolbarHeightOnPhone:
     """Browser test: toolbar fits in <= 3 rows at 390 px."""
 
-    @pytest.mark.xfail(
-        strict=False,
-        reason=(
-            "Toolbar is 4 rows (188 px) at 390 px; needs a human decision "
-            "to group print buttons or move Mark as dead/Archive into a "
-            "'More' menu"
-        ),
-    )
     def test_toolbar_max_three_rows_at_390px(
         self, live_server, club, player, funded, active_template
     ):
@@ -326,49 +433,42 @@ class TestToolbarHeightOnPhone:
 
             browser.close()
 
-    def test_toolbar_height_unclaimed_gear_no_taller_than_claimed(
+    def test_toolbar_height_unclaimed_gear_fits_3_rows(
         self, live_server, club, player, character, active_template
     ):
-        """Toolbar height with unclaimed gear (banner showing) should not exceed
-        the height with claimed gear (no banner) at 390px."""
+        """Toolbar height with unclaimed gear (banner showing) fits in 3 rows at 390px."""
         from playwright.sync_api import sync_playwright
 
-        def measure_height(claimed: bool) -> int:
-            character.char_class = "Fighter"
-            character.background = ""
-            character.starting_equipment_claimed = claimed
-            character.save()
+        character.char_class = "Fighter"
+        character.background = ""
+        character.starting_equipment_claimed = False
+        character.save()
 
-            client = Client()
-            client.force_login(player)
-            session_id = client.cookies["sessionid"].value
+        client = Client()
+        client.force_login(player)
+        session_id = client.cookies["sessionid"].value
 
-            with sync_playwright() as pw:
-                browser = pw.chromium.launch()
-                context = browser.new_context(
-                    viewport={"width": 390, "height": 844},
-                    device_scale_factor=1,
-                )
-                context.add_cookies(
-                    [{"name": "sessionid", "value": session_id, "url": live_server.url}]
-                )
-                page = context.new_page()
-                page.goto(live_server.url + detail_url(club, character))
-                page.wait_for_load_state("networkidle")
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context(
+                viewport={"width": 390, "height": 844},
+                device_scale_factor=1,
+            )
+            context.add_cookies(
+                [{"name": "sessionid", "value": session_id, "url": live_server.url}]
+            )
+            page = context.new_page()
+            page.goto(live_server.url + detail_url(club, character))
+            page.wait_for_load_state("networkidle")
 
-                toolbar = page.locator(".wm-sheet-toolbar")
-                assert toolbar.count() == 1
-                height = toolbar.evaluate("el => el.getBoundingClientRect().height")
+            toolbar = page.locator(".wm-sheet-toolbar")
+            assert toolbar.count() == 1
+            height = toolbar.evaluate("el => el.getBoundingClientRect().height")
 
-                browser.close()
+            # Max 3 rows: 3 * 44px (touch target) + 2 * gap
+            max_height = 160  # Allow some tolerance
+            assert height <= max_height, (
+                f"Toolbar too tall with unclaimed gear: {height}px (max {max_height}px)"
+            )
 
-            return height
-
-        claimed_height = measure_height(claimed=True)
-        unclaimed_height = measure_height(claimed=False)
-
-        # Unclaimed should not be taller than claimed (toolbar lost the duplicate button)
-        assert unclaimed_height <= claimed_height, (
-            f"Toolbar taller with unclaimed gear ({unclaimed_height}px) "
-            f"than claimed ({claimed_height}px)"
-        )
+            browser.close()

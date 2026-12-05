@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins downtime_points accounts_tags static character_tags units life_tags %}
+{% load coins downtime_points accounts_tags static character_tags units life_tags death_tags %}
 {% block title %}{{ character.name }}{% endblock %}
 {% block content %}
 {% url 'characters:index' club.slug as index_url %}
@@ -14,21 +14,44 @@
   {% if can_handover %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:handover' club.slug character.pk %}" data-wm-tooltip title="Give this character to another player.">Hand over</a>{% endif %}
   {% if can_request_starting_equipment and has_magic_options %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'starting_equipment:request_new' club.slug character.pk %}" hx-get="{% url 'starting_equipment:request_new' club.slug character.pk %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-tooltip title="Request a magic starting item from the active template for this character." aria-label="Request starting equipment">{% include "components/icon.html" with name="gift" label="Request starting equipment" %}</a>{% endif %}
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">History</a>
-  <a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:print_items' club.slug character.pk %}" data-wm-tooltip title="Print cards for all items, nine to a page, to bring to the table.">Print item cards</a>
-  <a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:slips_print' club.slug %}?characters={{ character.pk }}&from=sheet&character={{ character.pk }}" data-wm-tooltip title="Print an adventurer's pass: name, pronouns, player, species, class, level, AC, passive Perception, Max HP and ability scores.">Print slip</a>
-  <button type="button" class="btn btn-sm btn-outline-secondary" data-print-sheet data-print-sheet-url="{% url 'characters:detail' club.slug character.pk %}" data-csrf-token="{{ csrf_token }}" data-wm-tooltip title="Print this character sheet in black and white.">{% include "components/icon.html" with name="printer" %} Print sheet</button>
-  {% if is_owner %}
-  <a class="btn btn-sm btn-outline-secondary"
-     hx-get="{% url 'accounts:print_session_pack_modal' club.slug character.pk %}"
-     hx-target="#app-modal .modal-content"
-     data-app-modal
-     data-wm-tooltip
-     title="Print a session pack: character sheet, item cards, ready quests, and map options.">
-    {% include "components/icon.html" with name="printer" %} Print session pack
-  </a>
-  {% endif %}
-  {% include "player_characters/characters/_death_actions.html" with character=character %}
-  {% include "player_characters/characters/_archive_actions.html" with character=character %}
+  <div class="btn-group btn-group-sm" role="group" data-wm-tooltip title="Print options">
+    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Print" data-wm-tooltip>
+      {% include "components/icon.html" with name="printer" %} Print
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li><a class="btn btn-sm btn-outline-secondary dropdown-item no-print" href="{% url 'characters:print_items' club.slug character.pk %}" data-wm-tooltip title="Print cards for all items, nine to a page, to bring to the table." aria-label="Print item cards">Print item cards</a></li>
+      <li><a class="btn btn-sm btn-outline-secondary dropdown-item no-print" href="{% url 'characters:slips_print' club.slug %}?characters={{ character.pk }}&from=sheet&character={{ character.pk }}" data-wm-tooltip title="Print an adventurer's pass: name, pronouns, player, species, class, level, AC, passive Perception, Max HP and ability scores." aria-label="Print slip">Print slip</a></li>
+      <li><button class="btn btn-sm btn-outline-secondary dropdown-item no-print" type="button" data-print-sheet data-print-sheet-url="{% url 'characters:detail' club.slug character.pk %}" data-csrf-token="{{ csrf_token }}" data-wm-tooltip title="Print this character sheet in black and white." aria-label="Print sheet">{% include "components/icon.html" with name="printer" %} Print sheet</button></li>
+      {% if is_owner %}
+      <li><a class="btn btn-sm btn-outline-secondary dropdown-item no-print" hx-get="{% url 'accounts:print_session_pack_modal' club.slug character.pk %}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Print a session pack: character sheet, item cards, ready quests, and map options." aria-label="Print session pack">{% include "components/icon.html" with name="printer" %} Print session pack</a></li>
+      {% endif %}
+    </ul>
+  </div>
+  <div class="btn-group btn-group-sm" role="group" data-wm-tooltip title="More actions">
+    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More" data-wm-tooltip>
+      More
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      {% if character.is_dead %}
+        {% can_undo_death_tag request.user character as can_undo %}
+        {% if can_undo %}
+        <li><form method="post" action="{% url 'characters:death_undo' club.slug character.pk %}" class="d-inline"><button class="dropdown-item" type="submit" data-wm-tooltip title="Undo the death mark. Only the player who marked it can do this within 24 hours; GMs and admins can always undo." aria-label="Undo death">{% include "components/icon.html" with name="arrow-counterclockwise" label="Undo death" %} Undo</button></form></li>
+        {% endif %}
+      {% else %}
+        {% can_mark_dead_tag request.user character as can_mark %}
+        {% if can_mark %}
+        <li><a class="dropdown-item" href="{% url 'characters:death' club.slug character.pk %}" hx-get="{% url 'characters:death' club.slug character.pk %}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Mark this character as dead with a date and optional note." aria-label="Mark as dead">{% include "components/icon.html" with name="heartbreak" label="Mark as dead" %} Mark as dead</a></li>
+        {% endif %}
+      {% endif %}
+      {% if is_owner or can_adjust %}
+        {% if not character.is_archived %}
+        <li><a class="dropdown-item" href="{% url 'characters:archive' club.slug character.pk %}" hx-get="{% url 'characters:archive' club.slug character.pk %}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Archive this character. They will be hidden from lists and their stall will close." aria-label="Archive">Archive</a></li>
+        {% else %}
+        <li><a class="dropdown-item" href="{% url 'characters:unarchive' club.slug character.pk %}" hx-get="{% url 'characters:unarchive' club.slug character.pk %}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Unarchive this character. They will reappear in lists but their stall stays closed." aria-label="Unarchive">Unarchive</a></li>
+        {% endif %}
+      {% endif %}
+    </ul>
+  </div>
 </div>
 {% endif %}
 <article class="wm-sheet wm-sheet--page">
