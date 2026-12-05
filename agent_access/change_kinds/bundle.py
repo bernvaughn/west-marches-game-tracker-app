@@ -23,6 +23,7 @@ import copy
 import re
 
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from ..mcp.limits import MAX_BUNDLE_CHILDREN
@@ -385,6 +386,55 @@ def _temp_to_id_map(parent):
     return result
 
 
+def ordered_children(parent):
+    """Return parent's children in dependency order.
+
+    Stable sort: refs pull referenced children earlier. Ties keep id order.
+    For a bundle never updated, this equals id order.
+    """
+    children = list(parent.children.all())
+    if not children:
+        return children
+
+    # Build adjacency: for each child, the temp ids it references (by family).
+    child_by_temp = {c.temp_id: c for c in children}
+    temp_to_child = {c.temp_id: c for c in children}
+
+    # For each child, collect its ref temp ids (by family) that point to siblings.
+    refs_of = {}
+    for child in children:
+        refs = set()
+        payload = child.payload or {}
+        for temp_id, _family in _collect_refs(payload, child.kind):
+            if temp_id in temp_to_child:
+                refs.add(temp_id)
+        refs_of[child.temp_id] = refs
+
+    # Topological sort: referenced children come first. Stable on id for ties.
+    # Kahn's algorithm with id as tiebreaker.
+    in_degree = {c.temp_id: 0 for c in children}
+    dependents = {c.temp_id: [] for c in children}
+    for child in children:
+        for ref_temp in refs_of[child.temp_id]:
+            dependents[ref_temp].append(child.temp_id)
+            in_degree[child.temp_id] += 1
+
+    # Start with zero in-degree, sorted by id for stability.
+    zero_degree = [c.temp_id for c in children if in_degree[c.temp_id] == 0]
+    queue = sorted(zero_degree, key=lambda t: child_by_temp[t].id)
+    result = []
+    while queue:
+        temp = queue.pop(0)
+        result.append(child_by_temp[temp])
+        for dep in dependents[temp]:
+            in_degree[dep] -= 1
+            if in_degree[dep] == 0:
+                # Insert keeping id order
+                queue.append(dep)
+                queue.sort(key=lambda t: child_by_temp[t].id)
+    return result
+
+
 def apply_child(child, actor, ids):
     """Apply one pending child: resolve refs to real ids, run the child kind's
     apply on a probe row, copy applied/target back, and mark the child approved."""
@@ -431,10 +481,10 @@ def undo_child(child, actor):
 
 
 def apply(change, actor):
-    """Apply every child of the bundle in id order. Approved children contribute
-    their target id; pending children are applied. Any error aborts the whole
-    services.changes.approve transaction, so nothing remains."""
-    children = change.children.select_for_update().order_by("id")
+    """Apply every child of the bundle in dependency order. Approved children
+    contribute their target id; pending children are applied. Any error aborts
+    the whole services.changes.approve transaction, so nothing remains."""
+    children = ordered_children(change)
     ids = _temp_to_id_map(change)
     applied_children = {}
     for child in children:
@@ -494,9 +544,9 @@ def approve_child(child, actor):
 
 
 def undo(change, actor):
-    """Undo every approved child in reverse id order, then reverse the bundle.
-    A refusal changes nothing (the service transaction rolls back)."""
-    children = list(change.children.select_for_update().order_by("id"))
+    """Undo every approved child in reverse dependency order, then reverse the
+    bundle. A refusal changes nothing (the service transaction rolls back)."""
+    children = list(ordered_children(change))
     for child in reversed(children):
         if child.status != ProposedChange.Status.APPROVED:
             continue
@@ -766,3 +816,319 @@ def propose_bundle(connection, children_raw, name="", note="", idempotency_key="
         write_audit(change, connection.user, TokenAuditLog.Action.PROPOSE)
 
     return change, True
+
+
+# ---------------------------------------------------------------------------
+# Service: update a pending bundle's children by temp id matching
+
+
+class _BundleUpdateResult:
+    """Result of updating a bundle's children."""
+
+    def __init__(self, added, changed, dropped, changed_flag, admin_edit_children=None):
+        self.added = sorted(added)
+        self.changed_list = sorted(changed)
+        self.dropped = sorted(dropped)
+        self.changed = changed_flag  # bool: whether anything was written
+        # admin_edit_children: dict of temp_id -> list of field names the admin edited
+        self.admin_edit_children = admin_edit_children or {}
+
+
+def _set_aside_admin_edits_inline(child, old_payload):
+    """Inline version of _set_aside_admin_edits to avoid circular import."""
+    from django.utils import timezone
+
+    old_edits = child.edited_payload
+    if old_edits is None:
+        return []
+    admin_edited_fields = sorted(
+        k
+        for k in set(old_edits.keys()) | set(old_payload.keys())
+        if old_edits.get(k) != old_payload.get(k)
+    )
+    child.replaced_edits = {
+        "payload": old_edits,
+        "replaced_at": timezone.now().isoformat(),
+        "revision": child.revision,
+        "admin_edited_fields": admin_edited_fields,
+    }
+    child.edited_payload = None
+    return admin_edited_fields
+
+
+def update_bundle_children(connection, parent, raw, note):
+    """Update a pending bundle's children by temp id matching.
+
+    Children are matched by temp id: known ids update in place, new ids add
+    a child, left-out pending children are dropped. Frozen (approved/rejected/
+    reversed) children cannot be changed or dropped.
+
+    Returns a _BundleUpdateResult with added/changed_list/dropped (sorted temp
+    id lists) and a changed flag. Raises PendingUpdateError on validation
+    failure or refusal; nothing is written (caller is in transaction.atomic()).
+    """
+    from django.db import transaction
+
+    from ..services.pending_update import PendingUpdateError
+
+    club = connection.club
+
+    # 1. Normalize raw input into children list.
+    children_raw = raw.get("children")
+    if children_raw is None:
+        flat = {}
+        for key in ("items", "shops", "stock", "action", "quest"):
+            if key in raw:
+                flat[key] = raw[key]
+        children_raw = flat_to_children(flat)
+
+    # 2. Basic structure validation (same shape checks as validate).
+    if not isinstance(children_raw, list) or not children_raw:
+        raise ChangeInvalid("A bundle needs 1 or more children.")
+    if len(children_raw) > MAX_BUNDLE_CHILDREN:
+        raise ChangeInvalid(
+            f"children exceeds the maximum of {MAX_BUNDLE_CHILDREN}.",
+            errors={"children": f"exceeds the maximum of {MAX_BUNDLE_CHILDREN}."},
+        )
+
+    seen = set()
+    cleaned_children = []
+    for index, child in enumerate(children_raw):
+        where = f"children[{index}]"
+        if not isinstance(child, dict):
+            raise ChangeInvalid(f"{where} must be an object.")
+        temp_id = child.get("temp_id")
+        kind_key = child.get("kind")
+        payload = child.get("payload")
+        _validate_temp_id(temp_id, where)
+        if temp_id in seen:
+            raise ChangeInvalid(
+                f"{where}: duplicate temp id {temp_id}.",
+                errors={where: f"duplicate temp id {temp_id}."},
+            )
+        seen.add(temp_id)
+        if kind_key not in CHILD_KINDS:
+            raise ChangeInvalid(
+                f"{where}: kind {kind_key!r} is not allowed in a bundle. "
+                f"Allowed: {', '.join(sorted(CHILD_KINDS))}.",
+                errors={where: f"kind {kind_key!r} is not allowed in a bundle."},
+            )
+        if not isinstance(payload, dict):
+            raise ChangeInvalid(
+                f"{where}: payload must be an object.",
+                errors={where: f"{where}: payload must be an object."},
+            )
+        cleaned_children.append({"temp_id": temp_id, "kind": kind_key, "payload": payload})
+
+    # One quest rule.
+    quest_count = sum(1 for c in cleaned_children if c["kind"] == "quest_create")
+    if quest_count > 1:
+        raise ChangeInvalid("A bundle may hold at most one quest.")
+
+    new_temp_ids = {c["temp_id"] for c in cleaned_children}
+    new_by_temp = {c["temp_id"]: c for c in cleaned_children}
+
+    # 3. Check frozen children constraints.
+    existing_children = {c.temp_id: c for c in parent.children.all()}
+    frozen_temp_ids = {
+        tid for tid, c in existing_children.items() if c.status != ProposedChange.Status.PENDING
+    }
+
+    errors = {}
+    for temp_id in sorted(frozen_temp_ids):
+        child = existing_children[temp_id]
+        if temp_id not in new_temp_ids:
+            errors[temp_id] = f"{temp_id} is {child.status} and cannot be dropped."
+        else:
+            new_child = new_by_temp[temp_id]
+            if new_child["kind"] != child.kind:
+                errors[temp_id] = f"{temp_id} is {child.status} and its kind cannot change."
+            # Payload comparison happens after validation (step 7) using cleaned payloads.
+
+    if errors:
+        raise PendingUpdateError("Frozen child cannot be changed or dropped.", errors=errors)
+
+    # 4. Diff by temp id against existing children.
+    added = []
+    changed = []
+    dropped = []
+
+    for temp_id, child in existing_children.items():
+        if temp_id not in new_temp_ids:
+            dropped.append(temp_id)
+        elif child.status == ProposedChange.Status.PENDING:
+            new_child = new_by_temp[temp_id]
+            if new_child["kind"] != child.kind:
+                errors[temp_id] = f"Kind cannot change for {temp_id}."
+            elif new_child["payload"] != child.payload:
+                changed.append(temp_id)
+
+    for child_data in cleaned_children:
+        if child_data["temp_id"] not in existing_children:
+            added.append(child_data["temp_id"])
+
+    if errors:
+        raise PendingUpdateError("Validation failed.", errors=errors)
+
+    added.sort()
+    changed.sort()
+    dropped.sort()
+
+    # 5. No-op check: nothing added/changed/dropped and same name/note.
+    if not added and not changed and not dropped:
+        new_name = (raw.get("name") or "").strip()
+        old_name = (parent.payload or {}).get("name", "").strip()
+        if new_name == old_name and (note is None or note == parent.note):
+            return _BundleUpdateResult([], [], [], False)
+
+    # 6. Validate the bundle content.
+    # Build validation raw with all children. Frozen children are unchanged
+    # (same payload verified above), so we keep them in validation but must
+    # avoid name clash in validate's dry run for approved item_create/shop_create.
+    # Temporarily rename frozen children's target rows, call validate(), then
+    # roll back the rename (all inside a savepoint).
+
+    validation_children = []
+    for child_data in cleaned_children:
+        validation_children.append(
+            {
+                "temp_id": child_data["temp_id"],
+                "kind": child_data["kind"],
+                "payload": child_data["payload"],
+            }
+        )
+    validation_raw = {"name": raw.get("name", ""), "children": validation_children}
+
+    if frozen_temp_ids:
+        with transaction.atomic():
+            # Temporarily rename frozen children's targets to avoid name clash
+            for temp_id in frozen_temp_ids:
+                child = existing_children[temp_id]
+                if child.target_id and child.target_content_type:
+                    model_class = child.target_content_type.model_class()
+                    if model_class and hasattr(model_class, "name"):
+                        model_class.objects.filter(pk=child.target_id).update(
+                            name=f"_temp_validate_{child.target_id}"
+                        )
+            try:
+                cleaned = validate(club, validation_raw)
+            except ChangeInvalid as exc:
+                transaction.set_rollback(True)
+                raise PendingUpdateError(str(exc), errors=getattr(exc, "errors", {})) from exc
+            # Roll back the temp renames (savepoint rollback).
+            transaction.set_rollback(True)
+    else:
+        try:
+            cleaned = validate(club, validation_raw)
+        except ChangeInvalid as exc:
+            raise PendingUpdateError(str(exc), errors=getattr(exc, "errors", {})) from exc
+
+    # 7. Compare frozen children's cleaned payloads to stored payloads.
+    for child_data in cleaned["children"]:
+        temp_id = child_data["temp_id"]
+        if temp_id in frozen_temp_ids:
+            stored = existing_children[temp_id].payload
+            if child_data["payload"] != stored:
+                child_status = existing_children[temp_id].status
+                msg = f"{temp_id} is {child_status} and cannot be changed."
+                raise PendingUpdateError(msg, errors={temp_id: msg})
+
+    # 8. Write changes.
+    parent_payload = dict(parent.payload or {})
+    parent_payload["name"] = cleaned["name"]
+    parent.payload = parent_payload
+
+    new_name = cleaned["name"]
+    old_name = (parent.payload or {}).get("name", "") if parent.payload else ""
+    name_changed = new_name != old_name
+
+    new_note = note if note is not None else parent.note
+
+    anything_changed = bool(added or changed or dropped or name_changed)
+
+    if not anything_changed:
+        return _BundleUpdateResult([], [], [], False)
+
+    # Update parent revision and changed_at
+    parent.revision = F("revision") + 1
+    parent.changed_at = timezone.now()
+    parent.note = new_note
+    parent.save(update_fields=["payload", "note", "revision", "changed_at"])
+    parent.refresh_from_db(fields=["revision"])
+
+    # Track admin edits per changed child (returned to caller for _set_aside_admin_edits)
+    admin_edit_children = {}
+
+    # Update changed children in place
+    for temp_id in changed:
+        child = existing_children[temp_id]
+        new_child = new_by_temp[temp_id]
+        # Record if this child has admin edits to set aside
+        if child.edited_payload is not None:
+            admin_edit_children[temp_id] = sorted(
+                k
+                for k in set(child.edited_payload.keys()) | set(child.payload.keys())
+                if child.edited_payload.get(k) != child.payload.get(k)
+            )
+        # Set aside admin edits inline
+        admin_was_set_aside = _set_aside_admin_edits_inline(child, child.payload)
+        child.payload = new_child["payload"]
+        child.before = {}
+        child.revision = F("revision") + 1
+        child.changed_at = timezone.now()
+        update_fields = ["payload", "before", "revision", "changed_at"]
+        if admin_was_set_aside:
+            update_fields.extend(["replaced_edits", "edited_payload"])
+        child.save(update_fields=update_fields)
+        child.refresh_from_db(fields=["revision"])
+
+    # Add new children
+    for temp_id in added:
+        child_data = new_by_temp[temp_id]
+        ProposedChange.objects.create(
+            club=club,
+            connection=connection,
+            kind=child_data["kind"],
+            payload=child_data["payload"],
+            before={},
+            parent=parent,
+            temp_id=child_data["temp_id"],
+            status=ProposedChange.Status.PENDING,
+        )
+
+    # Drop left-out pending children
+    for temp_id in dropped:
+        existing_children[temp_id].delete()
+
+    # 9. Audit the change.
+    target = None
+    if parent.target_content_type and parent.target_id:
+        ct = parent.target_content_type
+        target = f"{ct.app_label}.{ct.model}:{parent.target_id}"
+
+    metadata = {
+        "proposed_change_id": parent.pk,
+        "kind": "bundle",
+        "revision": parent.revision,
+        "added": added,
+        "changed": changed,
+        "dropped": dropped,
+        "target": target,
+    }
+
+    TokenAuditLog.objects.create(
+        connection=parent.connection,
+        user=parent.connection.user,
+        club=club,
+        action=TokenAuditLog.Action.CHANGE,
+        metadata=metadata,
+    )
+
+    # Set transient attributes on parent for the tool result.
+    parent.added = added
+    parent.changed_list = changed
+    parent.dropped = dropped
+    parent.admin_edits_replaced = False
+    parent.admin_edited_fields = []
+
+    return _BundleUpdateResult(added, changed, dropped, True, admin_edit_children)

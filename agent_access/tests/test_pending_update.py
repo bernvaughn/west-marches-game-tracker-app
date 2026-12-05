@@ -313,31 +313,51 @@ def test_update_pending_child_refused(gm_connection, club):
     assert expected_msg in exc.value.message
 
 
-def test_update_pending_bundle_with_children_refused(gm_connection, club):
-    """Bundle row with children is refused."""
+def test_update_pending_bundle_with_children_updated(gm_connection, club):
+    """Bundle row with children can now be updated (children matched by temp id)."""
     conn, secret = gm_connection
 
+    # A bundle parent needs bundle kind and children with temp_ids
     parent = ProposedChange.objects.create(
         club=club,
         connection=conn,
-        kind="shop_create",
-        payload=FULL_SHOP_PAYLOAD.copy(),
+        kind="bundle",
+        payload={"name": "Bundle", "children": []},
         status=ProposedChange.Status.PENDING,
     )
 
     ProposedChange.objects.create(
         club=club,
         connection=conn,
-        kind="shop_stock_update",
-        payload={"shop_id": 1, "lines": []},
+        kind="item_create",
+        payload={"name": "Old Item", "value_cp": 100},
         status=ProposedChange.Status.PENDING,
         parent=parent,
+        temp_id="$item1",
     )
 
-    with pytest.raises(PendingUpdateError) as exc:
-        update_pending(conn, parent.pk, {**FULL_SHOP_PAYLOAD, "name": "Bundle Parent Updated"})
+    # Update the bundle: change the child's payload
+    updated_change, changed = update_pending(
+        conn,
+        parent.pk,
+        {
+            "name": "Bundle Updated",
+            "children": [
+                {
+                    "temp_id": "$item1",
+                    "kind": "item_create",
+                    "payload": {"name": "New Item", "value_cp": 200},
+                }
+            ],
+        },
+    )
 
-    assert "Bundles cannot be changed yet." in exc.value.message
+    assert changed is True
+    assert updated_change.revision == 1
+    assert updated_change.changed_at is not None
+    child = parent.children.get(temp_id="$item1")
+    assert child.payload["name"] == "New Item"
+    assert child.payload["value_cp"] == 200
 
 
 def test_update_pending_audit_written(gm_connection, club):
@@ -582,34 +602,49 @@ def test_update_pending_mcp_bundle_child_refused(call, gm_connection, club):
     assert expected in res["content"][0]["text"]
 
 
-def test_update_pending_mcp_bundle_parent_refused(call, gm_connection, club):
-    """MCP tool refuses bundle parent with children."""
+def test_update_pending_mcp_bundle_parent_updated(call, gm_connection, club):
+    """MCP tool updates a bundle parent with children."""
     conn, secret = gm_connection
 
     parent = ProposedChange.objects.create(
         club=club,
         connection=conn,
-        kind="shop_create",
-        payload=FULL_SHOP_PAYLOAD.copy(),
+        kind="bundle",
+        payload={"name": "Bundle", "children": []},
         status=ProposedChange.Status.PENDING,
     )
     ProposedChange.objects.create(
         club=club,
         connection=conn,
-        kind="shop_stock_update",
-        payload={"shop_id": 1, "lines": []},
+        kind="item_create",
+        payload={"name": "Old Item", "value_cp": 100},
         status=ProposedChange.Status.PENDING,
         parent=parent,
+        temp_id="$item1",
     )
 
     err, res = call(
         secret,
         "update_pending_proposal",
         proposed_change_id=parent.pk,
-        payload={**FULL_SHOP_PAYLOAD, "name": "Bundle Parent Updated"},
+        payload={
+            "name": "Bundle Updated",
+            "children": [
+                {
+                    "temp_id": "$item1",
+                    "kind": "item_create",
+                    "payload": {"name": "New Item", "value_cp": 200},
+                }
+            ],
+        },
     )
-    assert err
-    assert "Bundles cannot be changed yet." in res["content"][0]["text"]
+    assert not err, res["content"][0]["text"]
+    data = res["structuredContent"]
+    assert data["changed"] is True
+    assert data["revision"] == 1
+    assert data["added"] == []
+    assert data["changed_children"] == ["$item1"]
+    assert data["dropped"] == []
 
 
 # --- Helper to use mcp_raw fixture in tests ---

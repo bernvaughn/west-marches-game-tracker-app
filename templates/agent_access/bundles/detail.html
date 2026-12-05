@@ -9,12 +9,20 @@
 {% if parent.note %}
   <p class="mt-3"><strong>Note:</strong> {{ parent.note|linebreaks }}</p>
 {% endif %}
+{% if parent.revision and parent.revision > 0 and parent.status == "pending" %}
+{% include "components/alert.html" with level="info" title="Updated by the agent" text="This bundle has been revised by the agent." %}
+<p><strong>Revision:</strong> {{ parent.revision }}</p>
+<p><strong>Changed at:</strong> {{ parent.changed_at|date:"Y-m-d H:i" }}</p>
+{% endif %}
 
 {% include "components/card_open.html" with title="Children" subtitle="Approved, rejected or undone together. Items first, then shops, then stock, then the action." %}
 {% for card in cards %}
 {% include "components/card_open.html" with title=card.child.temp_id subtitle=card.kind_label %}
 <p><strong>Name:</strong> {{ card.name }}</p>
 <p>{% include "components/status_badge.html" with value=card.status text=card.status_display %}</p>
+{% if card.replaced_edits %}
+{% include "components/alert.html" with level="warning" title="Updated by the agent after your edits" text="Your earlier edits were replaced when the agent updated this child." %}
+{% endif %}
 {% if card.preview and card.preview.0 %}
 {% include card.preview.0 with change=card.child preview=card.preview.1 %}
 {% endif %}

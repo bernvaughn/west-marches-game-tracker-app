@@ -406,7 +406,7 @@ Every tool declares whether it reads or writes. Read tools have `readOnlyHint=tr
 | `propose_shop_stock` | Write | Propose shop stock changes |
 | `propose_feature_request` | Write | Propose a feature request |
 | `propose_bundle` | Write | Propose a bundle of items, shops, stock, action |
-| `update_pending_proposal` | Write | Update a pending proposal's payload |
+| `update_pending_proposal` | Write | Update a pending proposal's payload; bundles accepted (children matched by temp id) |
 
 ### Proposed shops
 
