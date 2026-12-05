@@ -139,12 +139,23 @@ def propose_shop(
     building: str = "",
     street_position: int | None = None,
     symbol: str = "",
+    start_date: str | None = None,
+    end_date: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
     """Propose a new shop. It is not usable until a club admin approves it.
 
     Never creates a shop; a club admin must approve it first.
+
+    Optionally pass start_date and end_date (ISO YYYY-MM-DD) to open and close
+    the shop as a one-shop rotation named after the shop. When approved, the
+    shop and its rotation are created in one transaction. end_date must not be
+    before start_date, and end_date requires start_date. Both dates are
+    inclusive: the shop is open on the start date and on the end date.
+
+    With no dates, no rotation is made, so the shop will not show on the street
+    or agenda until a rotation holds it.
 
     Refused if an active shop in this club already has this name (case-insensitive).
     If you already proposed this name and it is still pending, that proposal is
@@ -201,6 +212,10 @@ def propose_shop(
         raw["street_position"] = street_position
     if symbol:
         raw["symbol"] = symbol
+    if start_date:
+        raw["start_date"] = start_date
+    if end_date:
+        raw["end_date"] = end_date
 
     club = ctx.club
     connection = ctx.connection

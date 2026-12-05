@@ -131,9 +131,11 @@ def validate(club, raw: dict) -> dict:
         existing = Shop.objects.for_club(club).get(name__iexact=name)
         errors["name"] = f"Shop name already exists (id={existing.pk})"
 
-    # Report every problem at once
+    # Report every problem at once. Use the first error as the message so
+    # callers that read str(exc) still see a specific problem.
     if errors:
-        raise ChangeInvalid("Validation failed", errors=errors)
+        first_field, first_msg = next(iter(errors.items()))
+        raise ChangeInvalid(f"{first_field}: {first_msg}", errors=errors)
 
     # Return the 11 form fields plus start_date/end_date as ISO strings when given
     result = {k: cleaned[k] for k in _SHOP_FIELDS if k in cleaned}
@@ -250,24 +252,23 @@ def undo(change, actor) -> None:
 
     # 5. Rotation handling.
     own_id = change.applied.get("rotation_id")
-    if own_id is not None:
+    if shop.rotations.exists():
+        if own_id is None:
+            # Shop was added to a rotation after creation (not via our shorthand).
+            raise ChangeNotUndoable("The shop is in a rotation")
         # Refuse if another rotation uses this shop.
         if shop.rotations.exclude(pk=own_id).exists():
             raise ChangeNotUndoable("The shop is in a rotation")
         # The own rotation, if it still exists, must be unchanged and hold just
         # this shop.
-        own_rotation = (
-            Rotation.objects.for_club(change.club).filter(pk=own_id).first()
-        )
+        own_rotation = Rotation.objects.for_club(change.club).filter(pk=own_id).first()
         if own_rotation is not None:
             if (
                 own_rotation.shops.count() != 1
                 or own_rotation.shops.first().pk != shop.pk
                 or own_rotation.name != shop.name
-                or _date_iso(own_rotation.open_date)
-                != change.applied.get("rotation_open_date")
-                or _date_iso(own_rotation.close_date)
-                != change.applied.get("rotation_close_date")
+                or _date_iso(own_rotation.open_date) != change.applied.get("rotation_open_date")
+                or _date_iso(own_rotation.close_date) != change.applied.get("rotation_close_date")
             ):
                 raise ChangeNotUndoable("The shop is in a rotation")
             own_rotation.delete()
