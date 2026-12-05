@@ -7,6 +7,8 @@ edits, and they tolerate missing fields so they work before the kind's own story
 section for that kind.
 """
 
+from .change_kinds.downtime_action import _date_iso
+
 # Quest preview constants
 COIN_UNIT_SENTENCE = (
     "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."

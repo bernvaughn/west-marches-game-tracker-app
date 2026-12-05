@@ -6,7 +6,6 @@ A proposal never changes a Quest. A club admin must approve it first.
 from typing import Any
 
 from django.db import transaction
-from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import ChangeInvalid
@@ -31,21 +30,6 @@ from .tools_downtime import _serialize_change
 COIN_UNIT_SENTENCE = (
     "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
 )
-
-
-def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
-    """Return the review URL for a proposed change, or empty string if not found."""
-    try:
-        path = reverse(
-            "agent_access:change_detail", kwargs={"club_slug": club.slug, "pk": change.pk}
-        )
-    except NoReverseMatch:
-        return ""
-    try:
-        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
-    except AttributeError:
-        return path
-    return base + path
 
 
 @agent_tool
