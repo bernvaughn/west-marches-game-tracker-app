@@ -3,7 +3,9 @@ import datetime
 from accounts.models import User
 from items.models import Item
 from player_characters.models import Character
+from shops.models import Shop
 
+from .change_kinds.bundle import propose_bundle
 from .models import AgentConnection, ProposedBatch, ProposedChange, ProposedItem, ProposedLine
 from .services import changes as changes_service
 from .tokens import create_token, hash_secret
@@ -12,7 +14,7 @@ from .tokens import create_token, hash_secret
 DEMO_TOKEN = "wm_demo_local_token_change_me"
 
 
-def _propose(connection, kind, payload, key, note, club):
+def _propose(connection, kind, payload, key, note):
     """Propose a change with an idempotency key; returns (change, created)."""
     return changes_service.propose(
         connection,
@@ -59,13 +61,22 @@ def seed(club):
     )
 
     # Seed a proposed change so the review detail page has a demo row.
-    ProposedChange.objects.get_or_create(
-        club=club,
-        connection=connection,
-        kind="shop_create",
-        idempotency_key="demo-shop-create-wandering-flask",
-        defaults={
-            "payload": {
+    # Do not include idempotency_key in the lookup: an existing main-seeded row
+    # may have an empty key. Use filter().first() (not get_or_create) to avoid
+    # MultipleObjectsReturned when both a keyless main-seeded row and a keyed
+    # row from a previous run exist. Adopt any existing row rather than duplicating.
+    shop_create = (
+        ProposedChange.objects.filter(club=club, connection=connection, kind="shop_create")
+        .order_by("-idempotency_key")  # Prefer rows that already have a key
+        .first()
+    )
+    if shop_create is None:
+        shop_create = ProposedChange.objects.create(
+            club=club,
+            connection=connection,
+            kind="shop_create",
+            idempotency_key="demo-shop-create-wandering-flask",
+            payload={
                 "name": "The Wandering Flask",
                 "description": "A new shop for travellers.",
                 "keeper_name": "Marin",
@@ -78,10 +89,12 @@ def seed(club):
                 "sell_percent": 100,
                 "buy_percent": 50,
             },
-            "note": "Agent proposes a new shop at the crossroads.",
-            "status": ProposedChange.Status.PENDING,
-        },
-    )
+            note="Agent proposes a new shop at the crossroads.",
+            status=ProposedChange.Status.PENDING,
+        )
+    elif not shop_create.idempotency_key:
+        shop_create.idempotency_key = "demo-shop-create-wandering-flask"
+        shop_create.save(update_fields=["idempotency_key"])
 
     # Additional proposed changes of each kind for the review page.
     # item_create
@@ -108,7 +121,6 @@ def seed(club):
         },
         "item-create-lantern",
         "Agent proposes a warding lantern for the catalogue.",
-        club,
     )
 
     # item_update (update Wolf pelt description)
@@ -121,7 +133,6 @@ def seed(club):
         },
         "item-update-pelt",
         "Agent proposes updating the wolf pelt description.",
-        club,
     )
 
     # downtime_action_create
@@ -142,12 +153,9 @@ def seed(club):
         },
         "downtime-create-haul",
         "Agent proposes a new downtime action at the docks.",
-        club,
     )
 
     # shop_stock_update (add Healing potion to The Rusty Lantern)
-    from shops.models import Shop
-
     lantern = Item.objects.get(club=club, name="Healing potion")
     rusty = Shop.objects.get(club=club, name="The Rusty Lantern")
     stock_update, created = _propose(
@@ -168,11 +176,10 @@ def seed(club):
         },
         "stock-update-rusty-potion",
         "Agent proposes adding healing potions to The Rusty Lantern.",
-        club,
     )
 
-    # feature_request
-    feature_request, created = _propose(
+    # feature_request - capture fr_created separately (not from propose_bundle)
+    feature_request, fr_created = _propose(
         connection,
         "feature_request",
         {
@@ -181,12 +188,9 @@ def seed(club):
         },
         "feature-request-encounter",
         "Agent requests a random encounter button.",
-        club,
     )
 
     # bundle: new item + stock line in a new shop using item_ref and shop_ref
-    from .change_kinds.bundle import propose_bundle
-
     bundle_change, created = propose_bundle(
         connection,
         [
@@ -253,7 +257,7 @@ def seed(club):
 
     # Approve one (feature_request) and reject one (item_retire of Torch)
     # Only decide when just created to avoid errors on re-runs.
-    if created:
+    if fr_created:
         changes_service.approve(feature_request, gm)
 
     # Create an item_retire proposal for Torch, then reject it
@@ -263,7 +267,6 @@ def seed(club):
         {"name": "Torch"},
         "item-retire-torch",
         "Agent proposes retiring the Torch item.",
-        club,
     )
     if retire_created:
         changes_service.reject(

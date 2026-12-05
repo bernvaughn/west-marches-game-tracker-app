@@ -3,6 +3,7 @@ import datetime
 import pytest
 from django.core.management import call_command
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.demo import DEMO_LOGINS
 from accounts.models import Club, Membership, Message, SiteFeedback, User, WhitelistEntry
@@ -38,6 +39,7 @@ from player_characters.models import (
 from player_characters.sheet import xp_progress
 from player_items.models import PlayerItem, PlayerItemChange, PlayerNotice
 from quests.models import Quest, QuestRequirement, QuestReward
+from shops.buying import buy
 from shops.models import Rotation, Shop, ShopStock
 from starting_equipment.models import (
     MagicItemStartingOption,
@@ -391,8 +393,6 @@ def test_second_seed_demo_adds_no_spare_pelt():
 
 def test_bundle_buy_smoke():
     """Smoke test: buy a bundle through shops.buying.buy."""
-    from shops.buying import buy
-
     call_command("seed_demo")
     club = Club.objects.get(slug="demo")
     aria = Character.objects.get(club=club, name="Aria Windrunner")
@@ -403,8 +403,6 @@ def test_bundle_buy_smoke():
     stock = ShopStock.objects.get(shop=lantern, item=parchment, bundle_units=10)
     buy(aria, stock, quantity=1)  # raises on failure
     # Aria now has 35 sheets (25 + 10)
-    from ledger.services import available_items
-
     assert available_items(aria)[parchment.pk] == 35
 
 
@@ -575,6 +573,22 @@ def test_demo_proposed_changes_exist():
     assert bundle.children.count() == 3  # item_create, shop_create, shop_stock_update
 
 
+def test_demo_shop_create_adopts_keyless_row():
+    """A main-seeded shop_create row with an empty idempotency key must be adopted,
+    not duplicated, on re-seed."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    # Count before blanking the key
+    before_count = ProposedChange.objects.filter(club=club, kind="shop_create").count()
+    # Blank the key on one shop_create row (simulating a main-seeded DB)
+    shop_create = ProposedChange.objects.filter(club=club, kind="shop_create").first()
+    shop_create.idempotency_key = ""
+    shop_create.save()
+    call_command("seed_demo")
+    after_count = ProposedChange.objects.filter(club=club, kind="shop_create").count()
+    assert after_count == before_count
+
+
 def test_gm_can_open_review_page(client):
     """GM can open the proposed changes review page."""
     call_command("seed_demo")
@@ -599,13 +613,10 @@ def test_torches_for_the_watch_quest():
     # Aria holds 5 torches (from seed)
     aria = Character.objects.get(club=club, name="Aria Windrunner")
     torch = Item.objects.get(club=club, name="Torch")
-    from ledger.services import available_items
 
     held = available_items(aria)
     assert held[torch.pk] >= 4
     # Status should be live
-    from django.utils import timezone
-
     assert quest.status_on(timezone.localdate()) == "live"
 
 
@@ -613,7 +624,6 @@ def test_ended_and_upcoming_quests():
     """Ended and upcoming quests have correct status badges."""
     call_command("seed_demo")
     club = Club.objects.get(slug="demo")
-    from django.utils import timezone
 
     today = timezone.localdate()
     ended = Quest.objects.get(club=club, name="Rats in the Cellar")
