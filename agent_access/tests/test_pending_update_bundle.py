@@ -9,6 +9,7 @@ dependency-ordered approve/undo, and the review page notice.
 from datetime import timedelta
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from agent_access.change_kinds.bundle import propose_bundle as propose_bundle_svc
@@ -1163,6 +1164,117 @@ def test_update_bundle_one_audit_row_mcp(call, mcp_raw, gm_connection, club):
         metadata__proposed_change_id=parent.pk,
     ).count()
     assert audit_count == 2
+
+
+# --- Review page tests ---
+
+
+def test_bundle_detail_review_page_notice(gm_connection, club_admin, login):
+    """Review page: no notice before update, notice after update."""
+    conn, _ = gm_connection
+    client = login(club_admin)
+
+    parent, _ = _propose_bundle(gm_connection, name="Test Bundle")
+    url = reverse(
+        "agent_access:bundle_detail",
+        args=[parent.club.slug, parent.pk],
+    )
+
+    # Before update: no "Updated by the agent" notice
+    response = client.get(url)
+    assert response.status_code == 200
+    assert "Updated by the agent" not in response.content.decode()
+
+    # After update: notice shows with revision and changed time
+    children = [
+        {**ITEM_CREATE, "payload": {**ITEM_CREATE["payload"], "name": "Rope Renamed"}},
+        SHOP_CREATE.copy(),
+        STOCK_ADD.copy(),
+        ACTION_CREATE.copy(),
+    ]
+    update_pending(conn, parent.pk, {"name": "Test Bundle Updated", "children": children})
+
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Updated by the agent" in content
+    assert "Revision: 1" in content
+
+
+def test_bundle_detail_review_page_admin_edits_alert(gm_connection, club_admin, login):
+    """Review page: warning alert shows when a child's admin edits were replaced."""
+    conn, _ = gm_connection
+    client = login(club_admin)
+
+    parent, _ = _propose_bundle(gm_connection)
+    rope_child = parent.children.get(temp_id="$rope")
+
+    # Simulate admin edit on the child
+    from agent_access.services.changes import edit
+
+    edit(rope_child, conn.user, {**ITEM_CREATE["payload"], "name": "Admin Edited Rope"})
+    rope_child.refresh_from_db()
+    assert rope_child.edited_payload is not None
+
+    # Agent updates the bundle, changing $rope's payload
+    children = [
+        {**ITEM_CREATE, "payload": {**ITEM_CREATE["payload"], "name": "Agent Rope"}},
+        SHOP_CREATE.copy(),
+        STOCK_ADD.copy(),
+        ACTION_CREATE.copy(),
+    ]
+    update_pending(conn, parent.pk, {"name": "Test Bundle Updated", "children": children})
+
+    url = reverse(
+        "agent_access:bundle_detail",
+        args=[parent.club.slug, parent.pk],
+    )
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Updated by the agent after your edits" in content
+
+
+# --- Audit row content tests ---
+
+
+def test_change_audit_row_has_added_changed_dropped(gm_connection, club):
+    """Audit row: metadata has added, changed, dropped for add/change/drop."""
+    conn, _ = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+
+    # Keep $rope unchanged, change $shop1, add $rope2, drop $stock1
+    children = [
+        ITEM_CREATE.copy(),  # $rope unchanged
+        {**SHOP_CREATE, "payload": {**SHOP_CREATE["payload"], "name": "Shop Renamed"}},  # $shop1 changed
+        ACTION_CREATE.copy(),  # $action unchanged
+        {
+            "temp_id": "$rope2",
+            "kind": "item_create",
+            "payload": {"name": "Extra Rope", "value_cp": 50},
+        },  # $rope2 added
+    ]  # $stock1 dropped
+
+    update_pending(conn, parent.pk, {"name": "Bundle", "children": children})
+
+    from agent_access.models import TokenAuditLog
+
+    audit = TokenAuditLog.objects.filter(
+        action=TokenAuditLog.Action.CHANGE,
+        metadata__proposed_change_id=parent.pk,
+    ).first()
+    assert audit is not None
+    assert "$rope2" in audit.metadata["added"]
+    assert "$shop1" in audit.metadata["changed"]
+    assert "$stock1" in audit.metadata["dropped"]
+
+    # Exactly one audit row
+    count = TokenAuditLog.objects.filter(
+        action=TokenAuditLog.Action.CHANGE,
+        metadata__proposed_change_id=parent.pk,
+    ).count()
+    assert count == 1
 
 
 # --- Helper to use mcp_raw fixture in tests ---
