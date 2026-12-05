@@ -13,11 +13,16 @@ from mcp.server.mcpserver import Context
 from agent_access.change_kinds import ChangeInvalid
 from agent_access.change_kinds.bundle import flat_to_children
 from agent_access.change_kinds.bundle import propose_bundle as propose_bundle_svc
-from agent_access.mcp.limits import MAX_BUNDLE_CHILDREN, MAX_IDEMPOTENCY_KEY, MAX_NOTE
+from agent_access.mcp.limits import (
+    MAX_BUNDLE_CHILDREN,
+    MAX_IDEMPOTENCY_KEY,
+    MAX_NOTE,
+)
 from agent_access.models import ProposedChange
 from agent_access.services.pending import PendingCapExceeded
 
 from .server import ToolError, agent_tool
+from .tools_downtime import _with_coins_formatted
 
 
 def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
@@ -38,14 +43,18 @@ def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
 def _serialize_children(change: ProposedChange) -> list[dict[str, Any]]:
     children = []
     for child in change.children.order_by("id"):
-        children.append(
-            {
-                "temp_id": child.temp_id,
-                "kind": child.kind,
-                "proposed_change_id": child.pk,
-                "status": child.status,
-            }
-        )
+        serialized = {
+            "temp_id": child.temp_id,
+            "kind": child.kind,
+            "proposed_change_id": child.pk,
+            "status": child.status,
+        }
+        # Downtime action children carry reward entries; show coins_formatted beside coins.
+        payload = child.payload or {}
+        entries = payload.get("entries")
+        if isinstance(entries, list):
+            serialized["entries"] = _with_coins_formatted({"entries": entries})["entries"]
+        children.append(serialized)
     return children
 
 
@@ -85,6 +94,11 @@ def propose_bundle(
     Limits: 1 to 25 children total, note at most 2000 characters,
     idempotency_key at most 200 characters, at most 20 pending bundles per
     connection.
+
+    A blank shop look color becomes parchment, a blank silhouette becomes
+    hooded_trader, and a blank building becomes general_store.
+
+    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     # Build flat dict and validate via shared helper
     flat = {}

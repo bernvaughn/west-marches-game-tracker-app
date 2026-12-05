@@ -14,6 +14,8 @@ from agent_access.change_kinds.shop_create import validate as shop_validate
 from agent_access.mcp.limits import COIN_UNIT_SENTENCE, LIMITS
 from agent_access.mcp.server import ToolError, server
 from agent_access.mcp.tools_batches import AwardLine, propose_awards
+from agent_access.mcp.tools_bundles import propose_bundle
+from agent_access.mcp.tools_changes import list_proposed_changes
 from agent_access.mcp.tools_describe import describe_mcp
 from agent_access.mcp.tools_downtime import propose_downtime_action
 from agent_access.mcp.tools_lookup import action_detail, get_quest, search_items
@@ -299,3 +301,68 @@ def test_coin_field_names_unchanged(gm_connection, club, item):
 def test_limits_grew_only(gm_connection):
     """New LIMITS keys were added; none removed (limits + allowed still equal LIMITS)."""
     assert {"shop_colors", "shop_silhouettes", "shop_buildings", "coin_units"} <= set(LIMITS)
+
+
+# --- Rework: tools_bundles.py and tools_changes.py -----------------------------
+
+
+def test_propose_bundle_description_text(gm_connection):
+    """The propose_bundle description mentions blank shop looks and the copper sentence."""
+    tools = {t.name: t for t in async_to_sync(server.list_tools)()}
+    description = tools["propose_bundle"].description
+    assert "parchment" in description
+    assert "hooded_trader" in description
+    assert "general_store" in description
+    assert COIN_UNIT_SENTENCE in description
+
+
+def test_list_proposed_changes_coins_formatted(gm_connection, club):
+    """list_proposed_changes shows coins_formatted beside coins in downtime entries."""
+    conn, _secret = gm_connection
+    ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="downtime_action_create",
+        payload={
+            "name": "Coins Action",
+            "entries": [
+                {"label": "Shift", "weight": 1, "coins": 50},
+                {"label": "Nothing", "weight": 1, "coins": 0},
+            ],
+        },
+        status=ProposedChange.Status.PENDING,
+    )
+
+    ctx = _make_context(gm_connection)
+    result = list_proposed_changes(ctx, None, status="all")
+    row = result["proposed_changes"][0]
+    entries = row["payload"]["entries"]
+    assert entries[0]["coins"] == 50
+    assert entries[0]["coins_formatted"] == format_coins(50)
+    assert entries[1]["coins"] == 0
+    assert entries[1]["coins_formatted"] == format_coins(0)
+
+
+def test_propose_bundle_downtime_rewards_coins_formatted(gm_connection, club):
+    """A bundle result with a downtime action child shows coins_formatted in entries."""
+    ctx = _make_context(gm_connection)
+    result = propose_bundle(
+        ctx,
+        None,
+        name="Bundle with Action",
+        action={
+            "name": "Bundle Action",
+            "entries": [
+                {"label": "Shift", "weight": 1, "coins": 50},
+                {"label": "Nothing", "weight": 1, "coins": 0},
+            ],
+        },
+    )
+    assert result["created"] is True
+    action_children = [c for c in result["children"] if c["kind"] == "downtime_action_create"]
+    assert len(action_children) == 1
+    entries = action_children[0]["entries"]
+    assert entries[0]["coins"] == 50
+    assert entries[0]["coins_formatted"] == format_coins(50)
+    assert entries[1]["coins"] == 0
+    assert entries[1]["coins_formatted"] == format_coins(0)

@@ -14,6 +14,7 @@ from agent_access.mcp.limits import CHANGE_STATUSES, LIST_STATUS_ALL, MAX_LIMIT
 from agent_access.models import ProposedChange
 
 from .server import ToolError, agent_tool
+from .tools_downtime import _with_coins_formatted
 
 VALID_STATUSES = set(CHANGE_STATUSES) | {LIST_STATUS_ALL}
 
@@ -95,9 +96,9 @@ def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any
         "proposed_change_id": change.pk,
         "kind": change.kind,
         "status": change.status,
-        "payload": change.payload,
-        "before": change.before,
-        "applied": change.applied,
+        "payload": _with_coins_formatted(change.payload),
+        "before": _with_coins_formatted(change.before),
+        "applied": _with_coins_formatted(change.applied),
         "note": change.note,
         "review_url": _review_url(mcp_ctx, change.club, change),
         "created": change.created.isoformat() if change.created else None,
