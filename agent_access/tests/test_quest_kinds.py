@@ -1568,7 +1568,7 @@ def test_list_quests_only_this_club(
     _make_quest(club, "Herbs")
     _make_quest(club, "Mushrooms")
     _make_quest(other_club, "Other Club Quest")
-    _, res = call(gm_connection[1], "list_quests")
+    _, res = call(gm_connection[1], "list_quests", status="all")
     assert [q["name"] for q in res["structuredContent"]["quests"]] == ["Herbs", "Mushrooms"]
     _, res = call(other_club_gm_connection[1], "list_quests")
     assert [q["name"] for q in res["structuredContent"]["quests"]] == ["Other Club Quest"]
@@ -1587,7 +1587,7 @@ def test_list_quests_status(call, gm_connection, club):
             f"DEBUG: Quest {q.pk}: {q.name}, start={q.start_date}, end={q.end_date}",
             file=sys.stderr,
         )
-    _, res = call(gm_connection[1], "list_quests")
+    _, res = call(gm_connection[1], "list_quests", status="all")
     print(f"DEBUG: res = {res}", file=sys.stderr)
     quests = res["structuredContent"]["quests"]
     print(f"DEBUG: quests = {quests}", file=sys.stderr)

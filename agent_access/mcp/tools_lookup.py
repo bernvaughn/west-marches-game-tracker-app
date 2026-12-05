@@ -4,7 +4,7 @@ downtime actions (stories A2, A27, A28)."""
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
 
 from accounts.permissions import can_see_gm_details
@@ -12,6 +12,7 @@ from items.containers import loot_preview
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from ledger.coins import format_coins
 from player_characters.models import Character
+from quests.models import Quest
 
 from .server import ToolError, agent_tool
 
@@ -210,6 +211,106 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
     return {
         "items": items_data,
         "limit": limit,
+    }
+
+
+@agent_tool(read_only=True)
+def list_quests(ctx, search: str = "", status: str = "live", limit: int = 25) -> dict[str, Any]:
+    """List quests in this club.
+
+    `search` is a case-insensitive match on name or description; an empty
+    search returns every quest. `status` filters by "live", "upcoming",
+    "ended", or "all" (default: "live"). `limit` is clamped to 1..100
+    (default 25). Only this club's quests are returned.
+    Each row has `id`, `name`, `description`, `start_date`, `end_date`,
+    `status` ("live", "upcoming", or "ended"), `max_completions`,
+    `max_per_character`, and `completions_count`.
+    """
+    limit = max(1, min(int(limit), 100))
+    today = timezone.localdate()
+    qs = Quest.objects.for_club(ctx.club).annotate(completions_count=Count("completions"))
+    search = (search or "").strip()
+    if search:
+        qs = qs.filter(Q(name__icontains=search) | Q(description__icontains=search))
+    status = (status or "live").strip().lower()
+    if status == "live":
+        qs = qs.filter(
+            Q(start_date__isnull=True) | Q(start_date__lte=today),
+            Q(end_date__isnull=True) | Q(end_date__gte=today),
+        )
+    elif status == "upcoming":
+        qs = qs.filter(start_date__isnull=False, start_date__gt=today)
+    elif status == "ended":
+        qs = qs.filter(end_date__isnull=False, end_date__lt=today)
+    elif status != "all":
+        raise ToolError(f"Unknown status '{status}'. Use 'live', 'upcoming', 'ended', or 'all'.")
+    return {
+        "quests": [
+            {
+                "id": q.pk,
+                "name": q.name,
+                "description": q.description,
+                "start_date": q.start_date.isoformat() if q.start_date else None,
+                "end_date": q.end_date.isoformat() if q.end_date else None,
+                "status": q.status_on(today),
+                "max_completions": q.max_completions,
+                "max_per_character": q.max_per_character,
+                "completions_count": q.completions_count,
+            }
+            for q in qs.order_by("name", "pk")[:limit]
+        ],
+        "limit": limit,
+    }
+
+
+@agent_tool(read_only=True)
+def get_quest(ctx, quest_id: int) -> dict[str, Any]:
+    """Get a single quest by ID with its requirements and rewards.
+
+    `quest_id` must belong to this club. Returns the quest details plus
+    `requirements` (list of {item_id, item_name, quantity}), `rewards`
+    (list of {item_id, item_name, quantity, coins}), `completions_count`,
+    and `character_completions` ({character_id: count}).
+    """
+    try:
+        quest = Quest.objects.for_club(ctx.club).get(pk=quest_id)
+    except Quest.DoesNotExist:
+        raise ToolError(f"No quest with id {quest_id} in this club.") from None
+    today = timezone.localdate()
+    character_completions = {
+        str(row["character_id"]): row["count"]
+        for row in quest.completions.values("character_id")
+        .annotate(count=Count("id"))
+        .order_by("character_id")
+    }
+    return {
+        "id": quest.pk,
+        "name": quest.name,
+        "description": quest.description,
+        "start_date": quest.start_date.isoformat() if quest.start_date else None,
+        "end_date": quest.end_date.isoformat() if quest.end_date else None,
+        "status": quest.status_on(today),
+        "max_completions": quest.max_completions,
+        "max_per_character": quest.max_per_character,
+        "requirements": [
+            {
+                "item_id": r.item_id,
+                "item_name": r.item.name,
+                "quantity": r.quantity,
+            }
+            for r in quest.requirements.select_related("item").order_by("id")
+        ],
+        "rewards": [
+            {
+                "item_id": r.item_id,
+                "item_name": r.item.name if r.item else None,
+                "quantity": r.quantity,
+                "coins": r.coins,
+            }
+            for r in quest.rewards.select_related("item").order_by("id")
+        ],
+        "completions_count": quest.completions.count(),
+        "character_completions": character_completions,
     }
 
 
