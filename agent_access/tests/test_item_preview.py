@@ -126,12 +126,13 @@ def test_item_update_symbol_only_shows_real_values(club_admin, club, login, gm_c
     assert "120.0 lb" in content
     assert "CLK" in content  # new symbol
 
-    # Changed label
-    assert "Changed in this proposal" in content
-    assert "Symbol" in content
+    # Changed label - verify exactly which fields are marked
+    import re
 
-    # Only symbol changed, not weight/value
-    assert "Weight" not in content.split("Changed in this proposal")[1].split("<")[0]
+    match = re.search(r"Changed in this proposal:</strong>\s*([^<]+)", content)
+    assert match is not None, "Changed in this proposal paragraph not found"
+    changed_fields = match.group(1).strip()
+    assert changed_fields == "Symbol", f"Expected 'Symbol', got {changed_fields!r}"
 
 
 # ---------------------------------------------------------------------------
@@ -163,10 +164,16 @@ def test_item_update_multi_field_shows_new_values(club_admin, club, login, gm_co
     assert "Rare" in content  # rarity display
 
     assert "Changed in this proposal" in content
-    assert "Symbol" in content
-    assert "Rarity" in content
-    assert "Value" in content
-    assert "Weight" in content
+    # Verify the changed fields are exactly the ones in the payload
+    import re
+
+    match = re.search(r"Changed in this proposal:</strong>\s*([^<]+)", content)
+    assert match is not None
+    changed_fields = match.group(1).strip()
+    assert "Symbol" in changed_fields
+    assert "Rarity" in changed_fields
+    assert "Value" in changed_fields
+    assert "Weight" in changed_fields
 
 
 # ---------------------------------------------------------------------------
@@ -293,6 +300,22 @@ def test_item_retire_shows_real_item_with_retire_note(club_admin, club, login, g
     assert "120.0 lb" in content
 
 
+def test_item_retire_approved_shows_real_item(club_admin, club, login, gm_connection):
+    """Approved retire shows the real item (not 'The item no longer exists')."""
+    _make_item(club)
+    change = _propose_item_retire(club_admin, club, gm_connection)
+    approve(change, club_admin)
+
+    client = login(club_admin)
+    response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
+    content = response.content.decode()
+
+    assert "Grandfather Clock" in content
+    assert "300 gp" in content
+    assert "120.0 lb" in content
+    assert "The item no longer exists" not in content
+
+
 # ---------------------------------------------------------------------------
 # Item update: missing item
 # ---------------------------------------------------------------------------
@@ -316,15 +339,21 @@ def test_item_update_missing_item_shows_message(club_admin, club, login, gm_conn
 
 
 def test_item_update_gm_details_shown_once(club_admin, club, login, gm_connection):
-    """GM details appear for a club admin on the review page."""
+    """GM details appear once in the preview card for a club admin."""
     _make_item(club, gm_details="This clock is cursed.")
     change = _propose_item_update(club_admin, club, gm_connection, {"symbol": "CLK"})
     client = login(club_admin)
     response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
     content = response.content.decode()
 
-    # GM details content should appear (shown once in the preview card)
-    assert "This clock is cursed." in content
+    # Extract the preview card section (between Preview card open and close)
+    preview_start = content.find("Preview (as players will see it)")
+    preview_end = content.find("Original, edits, approved")
+    preview_section = content[preview_start:preview_end]
+
+    # GM details content should appear exactly once in the preview card
+    assert preview_section.count("This clock is cursed.") == 1
+    assert preview_section.count("GM-only details") == 1
 
 
 # ---------------------------------------------------------------------------
@@ -333,8 +362,12 @@ def test_item_update_gm_details_shown_once(club_admin, club, login, gm_connectio
 
 
 def test_item_modal_unchanged(club_admin, club, login, gm_connection):
-    """Player item details modal still works (existing items tests cover this)."""
+    """The shared item details body renders without any 'changed' text for a plain item."""
+    from django.template.loader import render_to_string
+
     item = _make_item(club)
-    # Just confirm the item exists and can be queried
-    assert Item.objects.filter(pk=item.pk).exists()
-    assert item.name == "Grandfather Clock"
+    html = render_to_string("items/_details_body.html", {"item": item, "loot_rows": None})
+    assert "changed" not in html.lower()
+    assert "Grandfather Clock" not in html  # shared body has no name row
+    assert "300 gp" in html
+    assert "120.0 lb" in html

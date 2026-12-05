@@ -7,6 +7,8 @@ edits, and they tolerate missing fields so they work before the kind's own story
 section for that kind.
 """
 
+import copy
+
 from .change_kinds.downtime_action import _date_iso
 
 # Quest preview constants
@@ -186,7 +188,9 @@ def _item_changed_fields(base_item, effective_item, payload):
             base_val = getattr(base_item, attr, None)
             eff_val = getattr(effective_item, attr, None)
             if base_val != eff_val:
-                changed.add(FIELD_LABELS.get(key, key))
+                # weight_hundredth_lb in payload maps to weight_lb label
+                label_key = "weight_lb" if key == "weight_hundredth_lb" else key
+                changed.add(FIELD_LABELS.get(label_key, key))
 
     # new_name -> Name
     if "new_name" in payload:
@@ -200,6 +204,61 @@ def _item_changed_fields(base_item, effective_item, payload):
     return changed
 
 
+def _rows_from_slots_data(club, slots_data):
+    """Build PreviewRow list from slots data (same format as payload slots)."""
+    from items.containers import PreviewOption, PreviewRow
+    from items.models import Item
+
+    item_ids = [opt["item_id"] for slot in slots_data for opt in slot.get("options", [])]
+    names = {it.pk: it.name for it in Item.objects.for_club(club).filter(pk__in=item_ids)}
+    rows = []
+    for slot in slots_data:
+        options = slot.get("options", [])
+        total_weight = sum(o["weight"] for o in options)
+        if len(options) == 1:
+            opt = options[0]
+            opt_item = Item.objects.for_club(club).filter(pk=opt["item_id"]).first()
+            unit_name = opt_item.unit_name if opt_item and opt_item.is_stacked else ""
+            rows.append(
+                PreviewRow(
+                    item=opt_item,
+                    label=opt_item.name if opt_item else f"item {opt['item_id']}",
+                    qty_min=opt["qty_min"],
+                    qty_max=opt["qty_max"],
+                    chance_pct=slot["chance_pct"],
+                    options=(),
+                    unknown=slot.get("unknown", False),
+                    masked=False,
+                    unit_name=unit_name,
+                )
+            )
+        else:
+            preview_options = tuple(
+                PreviewOption(
+                    item=Item.objects.for_club(club).filter(pk=o["item_id"]).first(),
+                    label=names.get(o["item_id"], f"item {o['item_id']}"),
+                    qty_min=o["qty_min"],
+                    qty_max=o["qty_max"],
+                    weight_pct=int(round(o["weight"] * 100 / total_weight)),
+                    unit_name="",
+                )
+                for o in options
+            )
+            rows.append(
+                PreviewRow(
+                    item=None,
+                    label="One of",
+                    qty_min=None,
+                    qty_max=None,
+                    chance_pct=slot["chance_pct"],
+                    options=preview_options,
+                    unknown=slot.get("unknown", False),
+                    masked=False,
+                )
+            )
+    return rows
+
+
 def _build_loot_rows(club, base_item, payload, before_slots=None):
     """Build loot preview rows for the preview card.
 
@@ -208,116 +267,18 @@ def _build_loot_rows(club, base_item, payload, before_slots=None):
     live item's slots via loot_preview.
     Returns None when the item is not a container with no slots to show.
     """
-    from items.containers import PreviewOption, PreviewRow, loot_preview
-    from items.models import Item
+    from items.containers import loot_preview
 
     payload_slots = payload.get("slots")
     if payload_slots is not None:
-        # Build rows from payload slots data
-        item_ids = [opt["item_id"] for slot in payload_slots for opt in slot.get("options", [])]
-        names = {it.pk: it.name for it in Item.objects.for_club(club).filter(pk__in=item_ids)}
-        rows = []
-        for slot in payload_slots:
-            options = slot.get("options", [])
-            total_weight = sum(o["weight"] for o in options)
-            if len(options) == 1:
-                opt = options[0]
-                opt_item = Item.objects.for_club(club).filter(pk=opt["item_id"]).first()
-                unit_name = opt_item.unit_name if opt_item and opt_item.is_stacked else ""
-                rows.append(
-                    PreviewRow(
-                        item=opt_item,
-                        label=opt_item.name if opt_item else f"item {opt['item_id']}",
-                        qty_min=opt["qty_min"],
-                        qty_max=opt["qty_max"],
-                        chance_pct=slot["chance_pct"],
-                        options=(),
-                        unknown=slot.get("unknown", False),
-                        masked=False,
-                        unit_name=unit_name,
-                    )
-                )
-            else:
-                preview_options = tuple(
-                    PreviewOption(
-                        item=Item.objects.for_club(club).filter(pk=o["item_id"]).first(),
-                        label=names.get(o["item_id"], f"item {o['item_id']}"),
-                        qty_min=o["qty_min"],
-                        qty_max=o["qty_max"],
-                        weight_pct=int(round(o["weight"] * 100 / total_weight)),
-                        unit_name="",
-                    )
-                    for o in options
-                )
-                rows.append(
-                    PreviewRow(
-                        item=None,
-                        label="One of",
-                        qty_min=None,
-                        qty_max=None,
-                        chance_pct=slot["chance_pct"],
-                        options=preview_options,
-                        unknown=slot.get("unknown", False),
-                        masked=False,
-                    )
-                )
-        return rows
+        return _rows_from_slots_data(club, payload_slots)
 
-    # No payload slots: use before_slots if provided, else live item's slots
     slots_data = before_slots
     if slots_data is None and base_item and base_item.is_container:
         return loot_preview(base_item, True)
 
     if slots_data:
-        # Build rows from before_slots data (same format as payload slots)
-        item_ids = [opt["item_id"] for slot in slots_data for opt in slot.get("options", [])]
-        names = {it.pk: it.name for it in Item.objects.for_club(club).filter(pk__in=item_ids)}
-        rows = []
-        for slot in slots_data:
-            options = slot.get("options", [])
-            total_weight = sum(o["weight"] for o in options)
-            if len(options) == 1:
-                opt = options[0]
-                opt_item = Item.objects.for_club(club).filter(pk=opt["item_id"]).first()
-                unit_name = opt_item.unit_name if opt_item and opt_item.is_stacked else ""
-                rows.append(
-                    PreviewRow(
-                        item=opt_item,
-                        label=opt_item.name if opt_item else f"item {opt['item_id']}",
-                        qty_min=opt["qty_min"],
-                        qty_max=opt["qty_max"],
-                        chance_pct=slot["chance_pct"],
-                        options=(),
-                        unknown=slot.get("unknown", False),
-                        masked=False,
-                        unit_name=unit_name,
-                    )
-                )
-            else:
-                preview_options = tuple(
-                    PreviewOption(
-                        item=Item.objects.for_club(club).filter(pk=o["item_id"]).first(),
-                        label=names.get(o["item_id"], f"item {o['item_id']}"),
-                        qty_min=o["qty_min"],
-                        qty_max=o["qty_max"],
-                        weight_pct=int(round(o["weight"] * 100 / total_weight)),
-                        unit_name="",
-                    )
-                    for o in options
-                )
-                rows.append(
-                    PreviewRow(
-                        item=None,
-                        label="One of",
-                        qty_min=None,
-                        qty_max=None,
-                        chance_pct=slot["chance_pct"],
-                        options=preview_options,
-                        unknown=slot.get("unknown", False),
-                        masked=False,
-                    )
-                )
-        return rows
+        return _rows_from_slots_data(club, slots_data)
 
     return None
 
@@ -335,6 +296,7 @@ def preview_item(change):
     missing (bool), retiring (bool), title.
     GM-only details are shown and labelled: change review is admin-only.
     """
+    from agent_access.change_kinds.item_update import apply_payload_to_item
     from items.models import Item
 
     kind = change.kind
@@ -376,8 +338,6 @@ def preview_item(change):
                     item = apply_payload_to_item(item, payload)
                     title = payload.get("name", "")
                 else:
-                    import copy
-
                     base_item = copy.copy(item)
                     item = copy.copy(item)
                     item = apply_payload_to_item(item, payload)
@@ -397,8 +357,6 @@ def preview_item(change):
                 item = apply_payload_to_item(item, payload)
                 title = payload.get("name", "")
             else:
-                import copy
-
                 base_item = copy.copy(item)
                 item = copy.copy(item)
                 item = apply_payload_to_item(item, payload)
@@ -407,14 +365,14 @@ def preview_item(change):
                 loot_rows = _build_loot_rows(club, base_item, payload)
     elif kind == "item_retire":
         name = payload.get("name", "")
-        item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
+        # Look up without the retired=False filter: an approved retire has
+        # already set retired=True on the item.
+        item = Item.objects.for_club(club).filter(name__iexact=name).first()
         if item is None:
             missing = True
             item = Item(name=name)
             title = name
         else:
-            import copy
-
             base_item = copy.copy(item)
             item = copy.copy(item)
             title = item.name
@@ -431,22 +389,12 @@ def preview_item(change):
             "payload": payload,
             "item": item,
             "loot_rows": loot_rows,
-            "changed": changed,
+            "changed": sorted(changed),
             "missing": missing,
             "retiring": retiring,
             "title": title,
         },
     )
-
-
-def apply_payload_to_item(item, payload):
-    """Apply cleaned proposal fields to an Item instance (no save).
-
-    Delegates to item_update.apply_payload_to_item to avoid duplicating rules.
-    """
-    from agent_access.change_kinds.item_update import apply_payload_to_item as _apply
-
-    return _apply(item, payload)
 
 
 # ---------------------------------------------------------------------------
