@@ -178,6 +178,57 @@ def validate(club, raw: dict) -> dict:
     return cleaned
 
 
+def apply_payload_to_item(item, payload):
+    """Apply cleaned proposal fields to an Item instance (no save).
+
+    Handles the same field loop and rename as ``apply()``:
+    - Sets each field from payload (symbol, description, traits, details,
+      gm_details, rarity, magic_type, value_cp, weight_hundredth_lb,
+      is_container, is_stacked, unit_name, value_units)
+    - is_stacked false resets unit_name and value_units
+    - new_name renames the item
+    Returns the (mutated, unsaved) item.
+    """
+    for field, value in payload.items():
+        if field in ("name", "slots", "new_name"):
+            continue
+        if field == "description":
+            item.description = value
+        elif field == "traits":
+            item.traits = value
+        elif field == "details":
+            item.details = value
+        elif field == "gm_details":
+            item.gm_details = value
+        elif field == "rarity":
+            item.rarity = value
+        elif field == "magic_type":
+            item.magic_type = value
+        elif field == "value_cp":
+            item.value_cp = value
+        elif field == "weight_hundredth_lb":
+            item.weight_hundredth_lb = value
+        elif field == "is_container":
+            item.is_container = value
+        elif field == "is_stacked":
+            item.is_stacked = value
+            if not value:
+                item.unit_name = ""
+                item.value_units = 1
+        elif field == "unit_name":
+            item.unit_name = value
+        elif field == "value_units":
+            item.value_units = value
+        elif field == "symbol":
+            item.symbol = value
+
+    # Handle rename
+    if "new_name" in payload:
+        item.name = payload["new_name"]
+
+    return item
+
+
 def snapshot(club, cleaned: dict) -> dict:
     """Current field values of the item plus slots and item id."""
     from items.models import Item
@@ -233,43 +284,8 @@ def apply(change, actor):
             "This item's slots changed since it was proposed. Open it again and re-propose.",
         )
 
-    # Apply field changes
-    for field, value in payload.items():
-        if field in ("name", "slots", "new_name"):
-            continue
-        if field == "description":
-            item.description = value
-        elif field == "traits":
-            item.traits = value
-        elif field == "details":
-            item.details = value
-        elif field == "gm_details":
-            item.gm_details = value
-        elif field == "rarity":
-            item.rarity = value
-        elif field == "magic_type":
-            item.magic_type = value
-        elif field == "value_cp":
-            item.value_cp = value
-        elif field == "weight_hundredth_lb":
-            item.weight_hundredth_lb = value
-        elif field == "is_container":
-            item.is_container = value
-        elif field == "is_stacked":
-            item.is_stacked = value
-            if not value:
-                item.unit_name = ""
-                item.value_units = 1
-        elif field == "unit_name":
-            item.unit_name = value
-        elif field == "value_units":
-            item.value_units = value
-        elif field == "symbol":
-            item.symbol = value
-
-    # Handle rename
-    if "new_name" in payload:
-        item.name = payload["new_name"]
+    # Apply field changes (shared with preview)
+    apply_payload_to_item(item, payload)
 
     # If becoming non-container, slots become inert (leave them, don't delete)
     # If becoming container, need slots
