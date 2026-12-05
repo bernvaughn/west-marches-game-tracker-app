@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from agent_access.change_kinds import ChangeInvalid
 from agent_access.change_kinds import get as get_kind
+from agent_access.change_kinds.bundle import update_bundle_children
 from agent_access.models import ProposedChange, TokenAuditLog
 
 
@@ -87,15 +88,17 @@ def update_pending(
                 f"Proposal {change_id} is {change.status} and can no longer be changed."
             )
 
-        # 3. Refuse bundle parent or child.
+        # 3. Refuse child (part of a bundle). Parent (bundle) is handled below.
         if change.parent_id is not None:
             raise PendingUpdateError(
                 f"Proposal {change_id} is part of bundle {change.parent_id}; change the bundle."
             )
-        if change.children.exists():
-            raise PendingUpdateError("Bundles cannot be changed yet.")
 
-        # 4. Validate the new payload against the stored kind.
+        # 4. Bundle: delegate to the bundle helper.
+        if change.kind == "bundle":
+            return _update_bundle(connection, change, raw_payload, note)
+
+        # 5. Validate the new payload against the stored kind.
         kind = get_kind(change.kind)
         try:
             cleaned = kind.validate(connection.club, raw_payload)
@@ -103,24 +106,24 @@ def update_pending(
             raise PendingUpdateError(str(exc), errors=getattr(exc, "errors", {})) from exc
         before = kind.snapshot(connection.club, cleaned)
 
-        # 5. Note handling.
+        # 6. Note handling.
         new_note = note if note is not None else change.note
         if len(new_note) > MAX_NOTE:
             raise PendingUpdateError(f"Note must be at most {MAX_NOTE} characters.")
 
-        # 6. No-op check: same payload and same note -> return unchanged.
+        # 7. No-op check: same payload and same note -> return unchanged.
         # Keep admin's edits on no-op (do not clear edited_payload).
         if cleaned == change.payload and new_note == change.note:
             change.admin_edits_replaced = False
             change.admin_edited_fields = []
             return change, False
 
-        # 7. If admin edited, set aside their edits.
+        # 8. If admin edited, set aside their edits.
         old_edits = change.edited_payload
         admin_edited_fields = _set_aside_admin_edits(change, change.payload)
         admin_edits_replaced = old_edits is not None
 
-        # 8. Update the row.
+        # 9. Update the row.
         all_keys = set(cleaned.keys()) | set(change.payload.keys())
         changed_fields = [k for k in all_keys if cleaned.get(k) != change.payload.get(k)]
         change.payload = cleaned
@@ -142,7 +145,7 @@ def update_pending(
         # Refresh to get the actual revision value after F() assignment.
         change.refresh_from_db(fields=["revision"])
 
-        # 9. Audit the change.
+        # 10. Audit the change.
         target = None
         if change.target_content_type and change.target_id:
             ct = change.target_content_type
@@ -171,5 +174,81 @@ def update_pending(
         # Set transient attributes for the tool result.
         change.admin_edits_replaced = admin_edits_replaced
         change.admin_edited_fields = admin_edited_fields
+
+    return change, True
+
+
+def _update_bundle(
+    connection,
+    change: ProposedChange,
+    raw_payload: dict,
+    note: str | None = None,
+) -> tuple[ProposedChange, bool]:
+    """Update a pending bundle's children by temp id matching.
+
+    Called from update_pending inside the same transaction.atomic() block.
+    Delegates to update_bundle_children for the diff and writes, then bumps
+    the parent revision, sets changed_at, and writes one CHANGE audit row.
+    """
+    from agent_access.mcp.limits import MAX_NOTE
+
+    # Note limit check.
+    new_note = note if note is not None else change.note
+    if len(new_note) > MAX_NOTE:
+        raise PendingUpdateError(f"Note must be at most {MAX_NOTE} characters.")
+
+    try:
+        result = update_bundle_children(connection, change, raw_payload, new_note)
+    except ChangeInvalid as exc:
+        raise PendingUpdateError(str(exc), errors=getattr(exc, "errors", {})) from exc
+
+    if not result.changed:
+        change.admin_edits_replaced = False
+        change.admin_edited_fields = []
+        change.added = []
+        change.changed_list = []
+        change.dropped = []
+        return change, False
+
+    # update_bundle_children already wrote: parent payload/revision/changed_at,
+    # child updates/creates/deletes. Now write the audit row and set transient
+    # attributes for the tool result.
+    change.refresh_from_db(fields=["revision", "changed_at"])
+
+    target = None
+    if change.target_content_type and change.target_id:
+        ct = change.target_content_type
+        target = f"{ct.app_label}.{ct.model}:{change.target_id}"
+
+    metadata = {
+        "proposed_change_id": change.pk,
+        "kind": "bundle",
+        "revision": change.revision,
+        "added": result.added,
+        "changed": result.changed_list,
+        "dropped": result.dropped,
+        "target": target,
+    }
+    if result.admin_edit_children:
+        metadata["admin_edits_replaced"] = True
+        metadata["admin_edited_fields_by_child"] = result.admin_edit_children
+
+    TokenAuditLog.objects.create(
+        connection=change.connection,
+        user=connection.user,
+        club=change.club,
+        action=TokenAuditLog.Action.CHANGE,
+        metadata=metadata,
+    )
+
+    # Set transient attributes for the tool result.
+    change.admin_edits_replaced = bool(result.admin_edit_children)
+    change.admin_edited_fields = sorted(
+        f for fields in result.admin_edit_children.values() for f in fields
+    )
+    change.admin_edited_fields_by_child = result.admin_edit_children
+    change.added = result.added
+    change.changed_list = result.changed_list
+    change.dropped = result.dropped
 
     return change, True

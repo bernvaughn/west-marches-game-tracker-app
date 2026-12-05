@@ -14,7 +14,7 @@ from accounts.scoping import club_get_object_or_404
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
-from ..change_kinds.bundle import _child_name, approve_child
+from ..change_kinds.bundle import _child_name, approve_child, ordered_children
 from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.changes import approve, reject, undo
@@ -23,9 +23,9 @@ from ..services.changes import approve, reject, undo
 def _child_cards(parent):
     """Build the card context for each child of the bundle."""
     club_slug = parent.club.slug
-    children = parent.children.order_by("id")
+    children = ordered_children(parent)
     approved_temp_ids = {
-        child.temp_id for child in children.filter(status=ProposedChange.Status.APPROVED)
+        child.temp_id for child in children if child.status == ProposedChange.Status.APPROVED
     }
     cards = []
     for child in children:
@@ -53,6 +53,8 @@ def _child_cards(parent):
                 created_url = reverse("shops:detail", args=[club_slug, child.target_id])
             elif child.kind == "quest_create":
                 created_url = reverse("quests:edit", args=[club_slug, child.target_id])
+        # Mark children whose admin edits were replaced by the agent
+        replaced = bool(child.replaced_edits)
         cards.append(
             {
                 "child": child,
@@ -63,6 +65,7 @@ def _child_cards(parent):
                 "preview": preview,
                 "waiting": waiting,
                 "created_url": created_url,
+                "replaced_edits": replaced,
             }
         )
     return cards
