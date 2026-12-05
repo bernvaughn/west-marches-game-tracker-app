@@ -13,6 +13,8 @@
 
   function revealResult(result) {
     if (!result) return;
+    var isPhone = window.matchMedia && window.matchMedia("(max-width: 575.98px)").matches;
+    if (!isPhone) return;
     result.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
   }
 
@@ -164,13 +166,6 @@
       var data = JSON.parse(script.textContent);
       if (REDUCED) {
         // With reduced motion, the wheel doesn't animate but the result still needs to be visible.
-        var s = data.slices[data.chosen];
-        var jitter = (Math.random() * 0.7 - 0.35) * s.angle;
-        disc.style.transition = "none";
-        disc.style.transform = "rotate(" + (360 * 5 + data.final_rotation + jitter) + "deg)";
-        nearMiss(data);
-        burst(data);
-        playDing();
         // Reveal result after modal has layout.
         var modal = fig.closest(".modal");
         if (modal && !modal.classList.contains("show")) {
