@@ -166,8 +166,17 @@ def _detail_context(request, change, edit_errors=None, edit_values=None):
             # Build key -> label mapping from the change's diff rows (already computed above).
             key_to_label = {}
             for row in rows or []:
+                row_label = row["label"].lower()
                 for key in admin_edited_fields:
-                    if key.replace("_", " ").lower() == row["label"].lower():
+                    # Try multiple matching strategies
+                    key_normalized = key.replace("_", " ").lower()
+                    key_compact = key.replace("_", "").lower()
+                    label_compact = row_label.replace(" ", "")
+                    if (
+                        key_normalized == row_label
+                        or key_compact == label_compact
+                        or key.lower() == row_label
+                    ):
                         key_to_label[key] = row["label"]
                         break
             replaced_rows = []
