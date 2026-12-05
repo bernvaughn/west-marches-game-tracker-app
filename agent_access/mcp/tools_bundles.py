@@ -121,7 +121,8 @@ def propose_bundle(
 
     Units: item weight_lb in pounds, value_cp in copper; downtime cost in points,
     entry weight is relative chance; shop percents in permille (100 = 100%);
-    quest reward coins in copper. Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    quest reward coins in copper.
+    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     # Build flat dict and validate via shared helper
     flat = {}
