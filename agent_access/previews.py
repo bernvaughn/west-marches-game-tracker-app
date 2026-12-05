@@ -7,6 +7,8 @@ edits, and they tolerate missing fields so they work before the kind's own story
 section for that kind.
 """
 
+import copy
+
 from .change_kinds.downtime_action import _date_iso
 
 # Quest preview constants
@@ -125,33 +127,289 @@ def preview_shop_stock_update(change):
 # ---------------------------------------------------------------------------
 
 
+def _item_from_fields(fields):
+    """Build an unsaved Item from a ``before["fields"]`` snapshot dict.
+
+    ``weight_lb`` (a 2-decimal string) is converted to ``weight_hundredth_lb``
+    via ``validate_weight_lb``. ``weight_hundredth_lb`` takes precedence if present.
+    """
+    from agent_access.change_kinds.item import validate_weight_lb
+    from items.models import Item
+
+    weight_hundredths = fields.get("weight_hundredth_lb")
+    if weight_hundredths is None and "weight_lb" in fields:
+        weight_hundredths = validate_weight_lb(fields["weight_lb"])
+
+    return Item(
+        name=fields.get("name", ""),
+        symbol=fields.get("symbol", ""),
+        description=fields.get("description", ""),
+        traits=fields.get("traits", ""),
+        details=fields.get("details", ""),
+        gm_details=fields.get("gm_details", ""),
+        value_cp=fields.get("value_cp", 0) or 0,
+        rarity=fields.get("rarity", ""),
+        magic_type=fields.get("magic_type", ""),
+        is_container=bool(fields.get("is_container", False)),
+        is_stacked=bool(fields.get("is_stacked", False)),
+        unit_name=fields.get("unit_name", ""),
+        value_units=fields.get("value_units", 1) or 1,
+        weight_hundredth_lb=weight_hundredths,
+    )
+
+
+def _item_changed_fields(base_item, effective_item, payload):
+    """Return the set of field labels whose value differs between base and effective.
+
+    Only fields present in ``payload`` (plus ``new_name``) are considered.
+    """
+    from agent_access.change_kinds.item_update import FIELD_LABELS
+
+    changed = set()
+
+    # Simple field-by-field comparison
+    field_attrs = {
+        "symbol": "symbol",
+        "description": "description",
+        "traits": "traits",
+        "details": "details",
+        "gm_details": "gm_details",
+        "rarity": "rarity",
+        "magic_type": "magic_type",
+        "value_cp": "value_cp",
+        "weight_hundredth_lb": "weight_hundredth_lb",
+        "is_container": "is_container",
+        "is_stacked": "is_stacked",
+        "unit_name": "unit_name",
+        "value_units": "value_units",
+    }
+    for key, attr in field_attrs.items():
+        if key in payload:
+            base_val = getattr(base_item, attr, None)
+            eff_val = getattr(effective_item, attr, None)
+            if base_val != eff_val:
+                # weight_hundredth_lb in payload maps to weight_lb label
+                label_key = "weight_lb" if key == "weight_hundredth_lb" else key
+                changed.add(FIELD_LABELS.get(label_key, key))
+
+    # new_name -> Name
+    if "new_name" in payload:
+        if effective_item.name != base_item.name:
+            changed.add(FIELD_LABELS["new_name"])
+
+    # slots -> Loot table
+    if "slots" in payload:
+        changed.add("Loot table")
+
+    return changed
+
+
+def _rows_from_slots_data(club, slots_data):
+    """Build PreviewRow list from slots data (same format as payload slots)."""
+    from items.containers import PreviewOption, PreviewRow
+    from items.models import Item
+
+    item_ids = [opt["item_id"] for slot in slots_data for opt in slot.get("options", [])]
+    names = {it.pk: it.name for it in Item.objects.for_club(club).filter(pk__in=item_ids)}
+    rows = []
+    for slot in slots_data:
+        options = slot.get("options", [])
+        total_weight = sum(o["weight"] for o in options)
+        if len(options) == 1:
+            opt = options[0]
+            opt_item = Item.objects.for_club(club).filter(pk=opt["item_id"]).first()
+            unit_name = opt_item.unit_name if opt_item and opt_item.is_stacked else ""
+            rows.append(
+                PreviewRow(
+                    item=opt_item,
+                    label=opt_item.name if opt_item else f"item {opt['item_id']}",
+                    qty_min=opt["qty_min"],
+                    qty_max=opt["qty_max"],
+                    chance_pct=slot["chance_pct"],
+                    options=(),
+                    unknown=slot.get("unknown", False),
+                    masked=False,
+                    unit_name=unit_name,
+                )
+            )
+        else:
+            preview_options = tuple(
+                PreviewOption(
+                    item=Item.objects.for_club(club).filter(pk=o["item_id"]).first(),
+                    label=names.get(o["item_id"], f"item {o['item_id']}"),
+                    qty_min=o["qty_min"],
+                    qty_max=o["qty_max"],
+                    weight_pct=int(round(o["weight"] * 100 / total_weight)),
+                    unit_name="",
+                )
+                for o in options
+            )
+            rows.append(
+                PreviewRow(
+                    item=None,
+                    label="One of",
+                    qty_min=None,
+                    qty_max=None,
+                    chance_pct=slot["chance_pct"],
+                    options=preview_options,
+                    unknown=slot.get("unknown", False),
+                    masked=False,
+                )
+            )
+    return rows
+
+
+def _build_loot_rows(club, base_item, payload, before_slots=None):
+    """Build loot preview rows for the preview card.
+
+    If ``slots`` is in payload, build rows from payload slot data (item names
+    looked up once). Otherwise use ``before_slots`` (from the snapshot) or the
+    live item's slots via loot_preview.
+    Returns None when the item is not a container with no slots to show.
+    """
+    from items.containers import loot_preview
+
+    payload_slots = payload.get("slots")
+    if payload_slots is not None:
+        return _rows_from_slots_data(club, payload_slots)
+
+    slots_data = before_slots
+    if slots_data is None and base_item and base_item.is_container:
+        return loot_preview(base_item, True)
+
+    if slots_data:
+        return _rows_from_slots_data(club, slots_data)
+
+    return None
+
+
 def preview_item(change):
     """Item details for item_create / item_update / item_retire.
 
     Builds an unsaved ``Item`` so the existing item details body can be reused.
+    - item_create: blank Item + payload (unchanged).
+    - item_update pending: live item (by item_id or name) + payload applied.
+    - item_update decided: before["fields"] + before["slots"] + payload applied.
+    - item_retire: live item by name, no payload, "Will be retired" note.
+
+    Context: item (unsaved, never saved), loot_rows, changed (set of labels),
+    missing (bool), retiring (bool), title.
     GM-only details are shown and labelled: change review is admin-only.
     """
+    from agent_access.change_kinds.item_update import apply_payload_to_item
     from items.models import Item
 
+    kind = change.kind
     payload = change.effective_payload or {}
-    item = Item(
-        name=payload.get("name", ""),
-        symbol=payload.get("symbol", ""),
-        description=payload.get("description", ""),
-        traits=payload.get("traits", ""),
-        details=payload.get("details", ""),
-        gm_details=payload.get("gm_details", ""),
-        value_cp=payload.get("value_cp", 0) or 0,
-        rarity=payload.get("rarity", ""),
-        magic_type=payload.get("magic_type", ""),
-        is_stacked=bool(payload.get("is_stacked")),
-        unit_name=payload.get("unit_name", ""),
-        value_units=payload.get("value_units", 1) or 1,
-        weight_hundredth_lb=payload.get("weight_hundredth_lb"),
-    )
+    before = change.before or {}
+    club = change.club
+
+    missing = False
+    retiring = kind == "item_retire"
+    retire_text = "Will be retired" if kind == "item_retire" else ""
+    changed = set()
+    loot_rows = None
+    base_item = None
+
+    if kind == "item_create":
+        item = Item()
+        item = apply_payload_to_item(item, payload)
+        title = payload.get("name", "")
+    elif kind == "item_update":
+        item_id = before.get("item_id")
+        if change.status == "approved" or change.status in ("rejected", "undone"):
+            # Decided: build from before snapshot, never from live item.
+            fields = before.get("fields", {})
+            if fields:
+                item = _item_from_fields(fields)
+                base_item = _item_from_fields(fields)
+                item = apply_payload_to_item(item, payload)
+                title = payload.get("new_name") or fields.get("name", "")
+                changed = _item_changed_fields(base_item, item, payload)
+                loot_rows = _build_loot_rows(
+                    club, base_item, payload, before_slots=before.get("slots", [])
+                )
+            else:
+                # No before snapshot: fall back to live item behavior
+                name = payload["name"]
+                item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
+                if item is None:
+                    missing = True
+                    item = Item()
+                    item = apply_payload_to_item(item, payload)
+                    title = payload.get("name", "")
+                else:
+                    base_item = copy.copy(item)
+                    item = copy.copy(item)
+                    item = apply_payload_to_item(item, payload)
+                    title = payload.get("new_name") or item.name
+                    changed = _item_changed_fields(base_item, item, payload)
+                    loot_rows = _build_loot_rows(club, base_item, payload)
+        else:
+            # Pending: use live item.
+            if item_id:
+                item = Item.objects.for_club(club).filter(pk=item_id).first()
+            else:
+                name = payload["name"]
+                item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
+            if item is None:
+                missing = True
+                item = Item()
+                item = apply_payload_to_item(item, payload)
+                title = payload.get("name", "")
+            else:
+                base_item = copy.copy(item)
+                item = copy.copy(item)
+                item = apply_payload_to_item(item, payload)
+                title = payload.get("new_name") or item.name
+                changed = _item_changed_fields(base_item, item, payload)
+                loot_rows = _build_loot_rows(club, base_item, payload)
+    elif kind == "item_retire":
+        name = payload.get("name", "")
+
+        if change.status == "approved" or change.status in ("rejected", "undone"):
+            # Decided retire: use change.target (set by apply).
+            item = change.target
+            if item is None:
+                # Fall back to looking up by name, prefer active item.
+                item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
+                if item is None:
+                    item = Item.objects.for_club(club).filter(name__iexact=name).first()
+            retiring = True
+            retire_text = "Retired"
+        else:
+            # Pending retire: same filter as item_retire.apply (active items only).
+            item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
+            retiring = True
+            retire_text = "Will be retired"
+
+        if item is None:
+            missing = True
+            item = Item(name=name)
+            title = name
+        else:
+            base_item = copy.copy(item)
+            item = copy.copy(item)
+            title = item.name
+    else:
+        # Fallback for unknown item kinds
+        item = Item()
+        item = apply_payload_to_item(item, payload)
+        title = payload.get("name", "")
+
     return (
         "agent_access/changes/preview/item.html",
-        {"change": change, "payload": payload, "item": item},
+        {
+            "change": change,
+            "payload": payload,
+            "item": item,
+            "loot_rows": loot_rows,
+            "changed": sorted(changed),
+            "missing": missing,
+            "retiring": retiring,
+            "retire_text": retire_text if kind == "item_retire" else "Will be retired",
+            "title": title,
+        },
     )
 
 
