@@ -1,13 +1,14 @@
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 from django.conf import settings
 from django.urls import resolve, reverse
 
 from downtime import services
 from downtime.models import DowntimeEntry
 from downtime.views.play import ReplayView
-from downtime.wheel import wheel_payload
+from downtime.wheel import COLOURS, _colour_indexes, wheel_payload
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("D3")]
 
@@ -128,3 +129,64 @@ def test_replay_cross_club_404(login, club, other_club, player, result):
     Membership.objects.create(user=u, club=other_club)
     r = login(u).get(url("replay", club, result.pk), HTTP_HX_REQUEST="true")
     assert r.status_code == 404
+
+
+def _wheel_with_n(character, action, n):
+    """Create n equal-weight entries on the action, spend, and return (result, payload)."""
+    for i in range(n):
+        DowntimeEntry.objects.create(action=action, label=f"Outcome {i + 1}", weight=1, order=i)
+    services.award(character, 1)
+    result = services.spend(character, action, None)
+    return result, wheel_payload(result)
+
+
+@pytest.mark.parametrize("n", [1, 2, 9, 10, 19, 20, 28])
+def test_colour_index_and_colour_match(character, action, n):
+    _, p = _wheel_with_n(character, action, n)
+    assert [s["colour_index"] for s in p["slices"]] == _colour_indexes(n)
+    for s in p["slices"]:
+        assert s["colour"] == COLOURS[s["colour_index"]]
+
+
+@pytest.mark.parametrize("n", [1, 2, 9, 10, 19, 20, 28])
+def test_colour_indexes_stay_in_palette(character, action, n):
+    _, p = _wheel_with_n(character, action, n)
+    assert all(0 <= s["colour_index"] <= 8 for s in p["slices"])
+
+
+@pytest.mark.parametrize("n", [1, 2, 9, 10, 19, 20, 28])
+def test_adjacent_slices_differ(character, action, n):
+    _, p = _wheel_with_n(character, action, n)
+    colours = [s["colour"] for s in p["slices"]]
+    for a, b in zip(colours, colours[1:], strict=False):
+        assert a != b
+
+
+@pytest.mark.parametrize("n", [10, 19])
+def test_last_slice_differs_from_first_and_neighbour(character, action, n):
+    _, p = _wheel_with_n(character, action, n)
+    colours = [s["colour"] for s in p["slices"]]
+    assert colours[-1] != colours[0]
+    assert colours[-1] != colours[-2]
+
+
+@pytest.mark.parametrize("n", [10, 19])
+def test_result_modal_has_swatch_for_every_legend_item(login, club, player, character, action, n):
+    for i in range(n):
+        DowntimeEntry.objects.create(action=action, label=f"Outcome {i + 1}", weight=1, order=i)
+    services.award(character, 1)
+    r = login(player).post(url("spend", club, action.pk), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    body = r.content.decode()
+    assert "data-downtime-wheel" in body
+    soup = BeautifulSoup(body, "html.parser")
+    swatches = soup.select(".wm-wheel-swatch")
+    assert len(swatches) == n, f"expected {n} swatches, got {len(swatches)}"
+    css = Path(settings.BASE_DIR).joinpath("static/css/areas/downtime.css").read_text()
+    for sw in swatches:
+        classes = [c for c in (sw.get("class") or []) if c.startswith("wm-wheel-swatch--")]
+        assert classes, f"swatch missing colour class: {sw}"
+        assert len(classes) == 1
+        idx = int(classes[0].split("--", 1)[1])
+        assert 0 <= idx <= 8
+        assert f".wm-wheel-swatch--{idx} {{" in css, f"no CSS rule for {classes[0]}"

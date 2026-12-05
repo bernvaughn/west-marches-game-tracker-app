@@ -6,9 +6,10 @@
 .wm-wheel-pointer { fill: var(--wm-text, #222); stroke: #fff; stroke-width: 1; }
 .wm-wheel-legend li { display: flex; gap: .4rem; align-items: center; }
 .wm-wheel-swatch { width: .9rem; height: .9rem; border-radius: 2px; flex: none; }
-/* Wheel swatch colours (one class per palette index, matches COLOURS in
-   downtime/wheel.py). A class keeps the swatch colour out of a style
-   attribute, which CSP style-src 'self' would block. */
+/* Wheel swatch colours (one class per palette index, matches colour_index in
+   downtime/wheel.py). Indexes wrap into 0..8, so classes 0-8 cover every
+   swatch. A class keeps the swatch colour out of a style attribute, which
+   CSP style-src 'self' would block. */
 .wm-wheel-swatch--0 { background: var(--wm-shop-ocean-deep); }
 .wm-wheel-swatch--1 { background: var(--wm-shop-forest-deep); }
 .wm-wheel-swatch--2 { background: var(--wm-shop-ember-deep); }

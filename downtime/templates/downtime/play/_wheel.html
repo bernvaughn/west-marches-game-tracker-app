@@ -14,7 +14,7 @@
   <figcaption>
     <ul class="wm-wheel-legend list-unstyled">
       {% for s in wheel.slices %}
-      <li><span class="wm-wheel-swatch wm-wheel-swatch--{{ forloop.counter0 }}"></span> {{ s.label }} <span class="text-muted">({{ s.percent|floatformat:1 }}%)</span></li>
+      <li><span class="wm-wheel-swatch wm-wheel-swatch--{{ s.colour_index }}"></span> {{ s.label }} <span class="text-muted">({{ s.percent|floatformat:1 }}%)</span></li>
       {% endfor %}
     </ul>
   </figcaption>

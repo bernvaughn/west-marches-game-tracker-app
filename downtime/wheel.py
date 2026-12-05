@@ -37,6 +37,26 @@ def _short(label):
     return label if len(label) <= SHORT_MAX else label[: SHORT_MAX - 1].rstrip() + "…"
 
 
+def _colour_indexes(n):
+    """Index into COLOURS for each of n slices, always 0..8.
+
+    The palette wraps for long wheels, but the last slice never takes the
+    colour of the first slice or of its neighbour, so no two adjacent slices
+    (wrapping round) share a colour. For n <= 9 nothing changes.
+    """
+    indexes = [i % len(COLOURS) for i in range(n)]
+    if n > 1:
+        first = indexes[0]
+        prev = indexes[-2]
+        last = indexes[-1]
+        if last == first or last == prev:
+            for k in range(len(COLOURS)):
+                if k not in (first, prev):
+                    indexes[-1] = k
+                    break
+    return indexes
+
+
 def wheel_payload(result):
     """Return the wheel for `result`, or None if the chosen entry is gone."""
     if result.entry_id is None:
@@ -46,6 +66,7 @@ def wheel_payload(result):
     if result.entry_id not in ids:
         return None
     total = sum(e.weight for e in entries)
+    colour_indexes = _colour_indexes(len(entries))
     slices, start = [], 0.0
     for i, e in enumerate(entries):
         angle = e.weight * 360 / total
@@ -60,7 +81,8 @@ def wheel_payload(result):
                 "start": start,
                 "end": end,
                 "angle": angle,
-                "colour": COLOURS[i % len(COLOURS)],
+                "colour_index": colour_indexes[i],
+                "colour": COLOURS[colour_indexes[i]],
                 "path": _path(start, end),
                 "label_x": round(62 * math.sin(mid), 2),
                 "label_y": round(-62 * math.cos(mid), 2),
