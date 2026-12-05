@@ -229,6 +229,10 @@ class SiteFeedback(models.Model):
         HANDLED = "handled", "Handled"
         CLOSED = "closed", "Closed"
 
+    class Source(models.TextChoices):
+        FORM = "form", "Form"
+        AGENT = "agent", "Agent"
+
     user = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="site_feedback"
     )
@@ -239,6 +243,7 @@ class SiteFeedback(models.Model):
     body = models.TextField()
     page_url = models.CharField(max_length=500, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.FORM)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
