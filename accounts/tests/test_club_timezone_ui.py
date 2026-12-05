@@ -30,6 +30,8 @@ def test_club_admin_get_settings(club_admin, login, club):
     # Warning text present
     assert "Changing the time zone keeps the moment of every session" in body
     assert "19:00 can become 16:00" in body
+    # The shift warning appears once: the alert keeps it, the field help no longer repeats it
+    assert body.count("keeps the moment of every session") == 1
     # Sorted option list (first few from zoneinfo) - IANA values still in option values
     assert "America/New_York" in body
     assert "Europe/London" in body
@@ -142,7 +144,9 @@ def test_settings_page_test_email_post_no_key_shows_plain_text(club_admin, login
     assert r.status_code == 400
     body = r.content.decode()
     assert "No RESEND_API_KEY is set" not in body
-    assert "Test email is not available on this site" in body
+    # One message: the unavailable alert. No repeated red line for the blocked reason.
+    assert "Test email unavailable" in body
+    assert 'class="text-danger' not in body
 
 
 def test_post_valid_zone_saves(club_admin, login, club):
