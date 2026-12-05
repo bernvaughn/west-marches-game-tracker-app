@@ -1,0 +1,58 @@
+name: weekly-release
+
+# Every Wednesday at 00:00 UTC (midnight at the start of Wednesday): if code changed since the last release
+# and CI on main is green, publish the next release and start the deploy.
+# Rules and the version bump are in scripts/weekly_release.py.
+#
+# It publishes nothing until you set the repository variable RELEASE_LIVE to "true"
+# (Settings > Secrets and variables > Actions > Variables). Until then a scheduled
+# run is a dry run that only writes a summary. A manual run asks for dry_run.
+
+on:
+  schedule:
+    # GitHub cron is UTC.
+    - cron: "0 0 * * 3"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: check everything, publish nothing"
+        type: boolean
+        default: true
+
+# One release at a time.
+concurrency:
+  group: weekly-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # create the release
+  actions: write # start deploy.yml
+  pull-requests: read # read merged PR titles and labels
+
+jobs:
+  release:
+    name: weekly release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Decide and release
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_LIVE: ${{ vars.RELEASE_LIVE }}
+        run: |
+          # A manual run follows its dry_run box. A scheduled run is live only
+          # when the repository variable RELEASE_LIVE is "true".
+          dry=true
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            [ "$INPUT_DRY_RUN" = "false" ] && dry=false
+          else
+            [ "$RELEASE_LIVE" = "true" ] && dry=false
+          fi
+          flag=""
+          if [ "$dry" = "true" ]; then flag="--dry-run"; fi
+          python3 scripts/weekly_release.py --repo "$GITHUB_REPOSITORY" $flag
