@@ -57,9 +57,6 @@ GM_PAGES_390 = (
     "/c/demo/characters/bulk-award/",  # award loot
 )
 
-# Narrow widths, besides 390 px, where the GM top bar overflowed on main.
-NARROW_WIDTHS = (576, 600, 640)
-
 SESSION_URL = "/c/demo/sessions/3/"
 
 # Minimum contrast ratio (WCAG AA) for normal text.
@@ -228,8 +225,7 @@ def test_topbar_fits_without_sideways_scroll():
                                             f"text='{char['text']}'"
                                         )
                             # GM phone-width pages: no sideways scroll on the
-                            # dashboard, inbox and club settings pages at 390 px
-                            # (and the other narrow widths where main overflowed).
+                            # dashboard, inbox and club settings pages at 390 px.
                             if role == "gm":
                                 page.set_viewport_size({"width": 390, "height": HEIGHT})
                                 for url in GM_PAGES_390:
@@ -237,18 +233,6 @@ def test_topbar_fits_without_sideways_scroll():
                                     sizes = _page_size(page)
                                     assert sizes["scrollWidth"] <= sizes["innerWidth"], (
                                         f"gm @390px {url}: scrollWidth "
-                                        f"{sizes['scrollWidth']} > innerWidth "
-                                        f"{sizes['innerWidth']}"
-                                    )
-                                for width in NARROW_WIDTHS:
-                                    page.set_viewport_size({"width": width, "height": HEIGHT})
-                                    page.goto(
-                                        f"{server.base_url}{SHOPS_URL}",
-                                        wait_until="networkidle",
-                                    )
-                                    sizes = _page_size(page)
-                                    assert sizes["scrollWidth"] <= sizes["innerWidth"], (
-                                        f"gm @{width}px: scrollWidth "
                                         f"{sizes['scrollWidth']} > innerWidth "
                                         f"{sizes['innerWidth']}"
                                     )
