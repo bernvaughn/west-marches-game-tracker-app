@@ -833,6 +833,338 @@ def test_update_bundle_mcp_identical_retry_noop(call, mcp_raw, gm_connection, cl
     assert data["revision"] == 1  # no bump
 
 
+# --- Regression tests for fixed bugs (reviewer-requested) ---
+
+
+def test_update_bundle_identical_retry_default_name_noop_service(gm_connection, club):
+    """Identical retry with default bundle name is a no-op (service).
+
+    Uses minimal raw shape (no defaults). Before fix: changed=True, revision 1,
+    audit row. After fix: changed=False, revision 0, zero audit rows.
+    """
+    conn, secret = gm_connection
+
+    # Propose with minimal children matching the retry
+    parent, _ = propose_bundle_svc(
+        conn,
+        [
+            {
+                "temp_id": "$rope",
+                "kind": "item_create",
+                "payload": {"name": "Hemp Rope", "value_cp": 100},
+            },
+            {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "The Rusty Lantern"}},
+        ],
+        name="Test bundle",
+    )
+    original_revision = parent.revision
+    original_name = parent.payload.get("name", "")
+
+    # Same raw shape as originally proposed
+    children = [
+        {
+            "temp_id": "$rope",
+            "kind": "item_create",
+            "payload": {"name": "Hemp Rope", "value_cp": 100},
+        },
+        {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "The Rusty Lantern"}},
+    ]
+
+    updated_change, changed = update_pending(
+        conn,
+        parent.pk,
+        {"name": original_name, "children": children},
+    )
+
+    assert changed is False
+    assert updated_change.revision == original_revision
+    assert updated_change.changed_at is None
+
+    # Zero audit rows for no-op
+    from agent_access.models import TokenAuditLog
+
+    audit_count = TokenAuditLog.objects.filter(
+        action=TokenAuditLog.Action.CHANGE,
+        metadata__proposed_change_id=parent.pk,
+    ).count()
+    assert audit_count == 0
+
+
+def test_update_bundle_identical_retry_default_name_noop_mcp(call, mcp_raw, gm_connection, club):
+    """Identical retry with default bundle name is a no-op (MCP)."""
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection, name="Test bundle")
+    original_name = parent.payload.get("name", "")
+
+    children = [
+        {
+            "temp_id": "$rope",
+            "kind": "item_create",
+            "payload": {"name": "Hemp Rope", "value_cp": 100},
+        },
+        {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "The Rusty Lantern"}},
+    ]
+
+    # First call
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": original_name, "children": children},
+    )
+    assert not err
+    data = res["structuredContent"]
+    assert data["changed"] is True
+    assert data["revision"] == 1
+
+    # Identical retry
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": original_name, "children": children},
+    )
+    assert not err
+    data = res["structuredContent"]
+    assert data["changed"] is False
+    assert data["revision"] == 1
+
+
+def test_update_bundle_name_only_change(gm_connection, club):
+    """Name-only change bumps revision and writes one audit row.
+
+    Same children, different bundle name -> revision 1, one audit row.
+    """
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection, name="Original Name")
+    original_revision = parent.revision
+
+    children = [
+        {
+            "temp_id": "$rope",
+            "kind": "item_create",
+            "payload": {"name": "Hemp Rope", "value_cp": 100},
+        },
+        {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "The Rusty Lantern"}},
+    ]
+
+    updated_change, changed = update_pending(
+        conn,
+        parent.pk,
+        {"name": "New Bundle Name", "children": children},
+    )
+
+    assert changed is True
+    assert updated_change.revision == original_revision + 1
+    assert updated_change.changed_at is not None
+
+    # Exactly one audit row
+    from agent_access.models import TokenAuditLog
+
+    audit_count = TokenAuditLog.objects.filter(
+        action=TokenAuditLog.Action.CHANGE,
+        metadata__proposed_change_id=parent.pk,
+    ).count()
+    assert audit_count == 1
+
+
+def test_update_bundle_changed_child_stored_cleaned(gm_connection, club):
+    """A changed child is stored with cleaned payload (full defaults).
+
+    Uses minimal raw shape; stored payload equals cleaned output from validate.
+    """
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+    original_name = parent.payload.get("name", "")
+
+    # Change $rope's name using minimal raw shape
+    children = [
+        {
+            "temp_id": "$rope",
+            "kind": "item_create",
+            "payload": {"name": "Rope Renamed", "value_cp": 100},
+        },
+        {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "The Rusty Lantern"}},
+    ]
+
+    update_pending(conn, parent.pk, {"name": original_name, "children": children})
+
+    # Stored payload should be cleaned (includes defaults like symbol, description, etc.)
+
+    rope_child = parent.children.get(temp_id="$rope")
+    assert rope_child.payload["name"] == "Rope Renamed"
+    assert rope_child.payload["value_cp"] == 100
+    # Cleaned fields have defaults
+    assert "symbol" in rope_child.payload
+    assert "description" in rope_child.payload
+
+
+def test_update_bundle_one_audit_row_per_update(gm_connection, club):
+    """Exactly one CHANGE audit row per update (service)."""
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+    parent.payload.get("name", "")
+
+    children = [
+        {
+            "temp_id": "$rope",
+            "kind": "item_create",
+            "payload": {"name": "Hemp Rope", "value_cp": 100},
+        },
+        {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "The Rusty Lantern"}},
+    ]
+
+    # First update
+    update_pending(conn, parent.pk, {"name": "Name 1", "children": children})
+    # Second update
+    update_pending(conn, parent.pk, {"name": "Name 2", "children": children})
+    # Third update - no-op (same as second)
+    update_pending(conn, parent.pk, {"name": "Name 2", "children": children})
+
+    from agent_access.models import TokenAuditLog
+
+    audit_count = TokenAuditLog.objects.filter(
+        action=TokenAuditLog.Action.CHANGE,
+        metadata__proposed_change_id=parent.pk,
+    ).count()
+    assert audit_count == 2  # only two real changes
+
+
+def test_update_bundle_one_audit_row_with_admin_edits(gm_connection, club):
+    """Exactly one CHANGE audit row when admin edits are set aside."""
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+    rope_child = parent.children.get(temp_id="$rope")
+
+    from agent_access.services.changes import edit
+
+    edit(rope_child, conn.user, {"name": "Admin Edited", "value_cp": 100})
+    rope_child.refresh_from_db()
+
+    children = [
+        {
+            "temp_id": "$rope",
+            "kind": "item_create",
+            "payload": {"name": "Agent Rope", "value_cp": 100},
+        },
+        {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "The Rusty Lantern"}},
+    ]
+
+    update_pending(conn, parent.pk, {"name": "Bundle", "children": children})
+
+    from agent_access.models import TokenAuditLog
+
+    audit_count = TokenAuditLog.objects.filter(
+        action=TokenAuditLog.Action.CHANGE,
+        metadata__proposed_change_id=parent.pk,
+    ).count()
+    assert audit_count == 1
+
+    # Audit row has admin_edits_replaced and admin_edited_fields_by_child
+    audit = TokenAuditLog.objects.filter(
+        action=TokenAuditLog.Action.CHANGE,
+        metadata__proposed_change_id=parent.pk,
+    ).first()
+    assert audit.metadata["admin_edits_replaced"] is True
+    assert "$rope" in audit.metadata["admin_edited_fields_by_child"]
+
+
+def test_update_bundle_changed_approved_child_refused(gm_connection, club):
+    """Changed approved child is refused even when nothing else changes.
+
+    Before fix: silently accepted (no-op returned before check).
+    After fix: refused, names child and status.
+    """
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+    original_name = parent.payload.get("name", "")
+
+    from django.contrib.auth import get_user_model
+
+    from agent_access.change_kinds.bundle import approve_child as approve_bundle_child
+
+    user = get_user_model().objects.first()
+
+    rope_child = parent.children.get(temp_id="$rope")
+    approve_bundle_child(rope_child, user)
+    rope_child.refresh_from_db()
+    assert rope_child.status == ProposedChange.Status.APPROVED
+
+    # Try to change $rope while keeping same bundle name
+    children = [
+        {
+            "temp_id": "$rope",
+            "kind": "item_create",
+            "payload": {"name": "Changed Name", "value_cp": 100},
+        },
+        {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "The Rusty Lantern"}},
+    ]
+
+    with pytest.raises(PendingUpdateError) as exc:
+        update_pending(conn, parent.pk, {"name": original_name, "children": children})
+
+    assert "$rope" in exc.value.errors
+    assert "approved" in exc.value.errors["$rope"].lower()
+
+
+def test_update_bundle_one_audit_row_mcp(call, mcp_raw, gm_connection, club):
+    """Exactly one CHANGE audit row per update (MCP)."""
+    conn, secret = gm_connection
+
+    parent, _ = _propose_bundle(gm_connection)
+    parent.payload.get("name", "")
+
+    children = [
+        {
+            "temp_id": "$rope",
+            "kind": "item_create",
+            "payload": {"name": "Hemp Rope", "value_cp": 100},
+        },
+        {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "The Rusty Lantern"}},
+    ]
+
+    # First update
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": "Name 1", "children": children},
+    )
+    assert not err
+    # Second update
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": "Name 2", "children": children},
+    )
+    assert not err
+    # Third update - no-op
+    err, res = call(
+        secret,
+        "update_pending_proposal",
+        proposed_change_id=parent.pk,
+        payload={"name": "Name 2", "children": children},
+    )
+    assert not err
+    data = res["structuredContent"]
+    assert data["changed"] is False
+
+    from agent_access.models import TokenAuditLog
+
+    audit_count = TokenAuditLog.objects.filter(
+        action=TokenAuditLog.Action.CHANGE,
+        metadata__proposed_change_id=parent.pk,
+    ).count()
+    assert audit_count == 2
+
+
 # --- Helper to use mcp_raw fixture in tests ---
 @pytest.fixture
 def mcp_raw():

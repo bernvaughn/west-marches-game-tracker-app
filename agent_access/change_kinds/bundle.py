@@ -845,28 +845,6 @@ class _BundleUpdateResult:
         self.admin_edit_children = admin_edit_children or {}
 
 
-def _set_aside_admin_edits_inline(child, old_payload):
-    """Inline version of _set_aside_admin_edits to avoid circular import."""
-    from django.utils import timezone
-
-    old_edits = child.edited_payload
-    if old_edits is None:
-        return []
-    admin_edited_fields = sorted(
-        k
-        for k in set(old_edits.keys()) | set(old_payload.keys())
-        if old_edits.get(k) != old_payload.get(k)
-    )
-    child.replaced_edits = {
-        "payload": old_edits,
-        "replaced_at": timezone.now().isoformat(),
-        "revision": child.revision,
-        "admin_edited_fields": admin_edited_fields,
-    }
-    child.edited_payload = None
-    return admin_edited_fields
-
-
 def update_bundle_children(connection, parent, raw, note):
     """Update a pending bundle's children by temp id matching.
 
@@ -1052,10 +1030,8 @@ def update_bundle_children(connection, parent, raw, note):
     new_note = note if note is not None else parent.note
     note_changed = new_note != parent.note
 
-    if not added and not changed and not dropped and cleaned_name == old_name and not note_changed:
-        return _BundleUpdateResult([], [], [], False)
-
-    # 6. Check frozen children's cleaned payloads match stored cleaned payloads.
+    # Check frozen children's cleaned payloads match stored cleaned payloads.
+    # Must run before no-op check so a changed approved child is refused.
     for child_data in cleaned["children"]:
         temp_id = child_data["temp_id"]
         if temp_id in frozen_temp_ids:
@@ -1064,6 +1040,9 @@ def update_bundle_children(connection, parent, raw, note):
                 child_status = existing_children[temp_id].status
                 msg = f"{temp_id} is {child_status} and cannot be changed."
                 raise PendingUpdateError(msg, errors={temp_id: msg})
+
+    if not added and not changed and not dropped and cleaned_name == old_name and not note_changed:
+        return _BundleUpdateResult([], [], [], False)
 
     # 7. Write changes using CLEANED payloads and `before` from validate.
     name_changed = cleaned_name != old_name
@@ -1127,35 +1106,13 @@ def update_bundle_children(connection, parent, raw, note):
     for temp_id in dropped:
         existing_children[temp_id].delete()
 
-    # 8. Audit the change.
-    target = None
-    if parent.target_content_type and parent.target_id:
-        ct = parent.target_content_type
-        target = f"{ct.app_label}.{ct.model}:{parent.target_id}"
-
-    metadata = {
-        "proposed_change_id": parent.pk,
-        "kind": "bundle",
-        "revision": parent.revision,
-        "added": added,
-        "changed": changed,
-        "dropped": dropped,
-        "target": target,
-    }
-
-    TokenAuditLog.objects.create(
-        connection=parent.connection,
-        user=parent.connection.user,
-        club=club,
-        action=TokenAuditLog.Action.CHANGE,
-        metadata=metadata,
-    )
-
     # Set transient attributes on parent for the tool result.
     parent.added = added
     parent.changed_list = changed
     parent.dropped = dropped
-    parent.admin_edits_replaced = False
-    parent.admin_edited_fields = []
+    parent.admin_edits_replaced = bool(admin_edit_children)
+    parent.admin_edited_fields = sorted(
+        f for fields in admin_edit_children.values() for f in fields
+    )
 
     return _BundleUpdateResult(added, changed, dropped, True, admin_edit_children)
