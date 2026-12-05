@@ -210,6 +210,7 @@ def preview_quest(change):
     """Preview card for create/update/retire quests.
 
     Falls back to change.before for update/retire fields not in the payload.
+    For retire, fetches the live quest to show its actual requirements and rewards.
     """
     payload = change.effective_payload or {}
     before = change.before or {}
@@ -224,6 +225,34 @@ def preview_quest(change):
 
     requirements = payload.get("requirements") or before.get("requirements", [])
     rewards = payload.get("rewards") or before.get("rewards", [])
+
+    # For quest_retire, the payload only has name and end_date.
+    # Fetch the live quest to show its actual requirements, rewards, and other fields.
+    if change.kind == "quest_retire" and name:
+        from .change_kinds.quest import find_quest
+
+        live_quest = find_quest(change.club, name)
+        if live_quest:
+            # Use live quest data for fields not in payload
+            if "description" not in payload:
+                description = live_quest.description
+            if "start_date" not in payload:
+                start_date = _date_iso(live_quest.start_date)
+            if "end_date" not in payload:
+                end_date = _date_iso(live_quest.end_date)
+            if "max_completions" not in payload:
+                max_completions = live_quest.max_completions
+            if "max_per_character" not in payload:
+                max_per_character = live_quest.max_per_character
+            # Use live requirements and rewards if not in payload
+            if "requirements" not in payload:
+                from .change_kinds.quest import requirements_snapshot
+
+                requirements = requirements_snapshot(live_quest)
+            if "rewards" not in payload:
+                from .change_kinds.quest import rewards_snapshot
+
+                rewards = rewards_snapshot(live_quest)
 
     req_rows = _quest_requirement_rows(change.club, requirements)
     rew_rows = _quest_reward_rows(change.club, rewards)
