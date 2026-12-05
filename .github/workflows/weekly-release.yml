@@ -1,0 +1,61 @@
+name: weekly-release
+
+# Every Wednesday at 10:00 New York time: if code changed since the last release
+# and CI on main is green, publish the next release and start the deploy.
+# Rules and the version bump are in scripts/weekly_release.py.
+#
+# It publishes nothing until you set the repository variable RELEASE_LIVE to "true"
+# (Settings > Secrets and variables > Actions > Variables). Until then a scheduled
+# run is a dry run that only writes a summary. A manual run asks for dry_run.
+
+on:
+  schedule:
+    # GitHub cron is UTC. 10:00 in New York is 14:00 (summer) or 15:00 (winter).
+    # Both run, and the "Is it 10am" step lets only the right one go on.
+    - cron: "0 14 * * 3"
+    - cron: "0 15 * * 3"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: check everything, publish nothing"
+        type: boolean
+        default: true
+
+# One release at a time.
+concurrency:
+  group: weekly-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # create the release
+  actions: write # start deploy.yml
+  pull-requests: read # read merged PR titles and labels
+
+jobs:
+  release:
+    name: weekly release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Is it 10am in New York
+        if: github.event_name == 'schedule'
+        run: |
+          hour=$(TZ=America/New_York date +%H)
+          if [ "$hour" != "10" ]; then
+            echo "It is $hour:xx in New York, not 10. The other cron entry handles this week."
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@v5
+        if: env.SKIP != 'true'
+
+      - name: Decide and release
+        if: env.SKIP != 'true'
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || (vars.RELEASE_LIVE != 'true') }}
+        run: |
+          flag=""
+          if [ "$DRY_RUN" = "true" ]; then flag="--dry-run"; fi
+          python3 scripts/weekly_release.py --repo "$GITHUB_REPOSITORY" $flag
