@@ -5,10 +5,22 @@ from items.models import Item
 from player_characters.models import Character
 
 from .models import AgentConnection, ProposedBatch, ProposedChange, ProposedItem, ProposedLine
+from .services import changes as changes_service
 from .tokens import create_token, hash_secret
 
 # Local use only. This token must never exist on a hosted site.
 DEMO_TOKEN = "wm_demo_local_token_change_me"
+
+
+def _propose(connection, kind, payload, key, note, club):
+    """Propose a change with an idempotency key; returns (change, created)."""
+    return changes_service.propose(
+        connection,
+        kind,
+        payload,
+        note=note,
+        idempotency_key=f"demo-{key}",
+    )
 
 
 def seed(club):
@@ -51,6 +63,7 @@ def seed(club):
         club=club,
         connection=connection,
         kind="shop_create",
+        idempotency_key="demo-shop-create-wandering-flask",
         defaults={
             "payload": {
                 "name": "The Wandering Flask",
@@ -69,3 +82,179 @@ def seed(club):
             "status": ProposedChange.Status.PENDING,
         },
     )
+
+    # Additional proposed changes of each kind for the review page.
+    # item_create
+    item_create, created = _propose(
+        connection,
+        "item_create",
+        {
+            "name": "Lantern of Warding",
+            "description": "A brass lantern that glows with a soft blue light.",
+            "traits": "Magical, Light",
+            "details": "Sheds bright light in a 30-foot radius and dim light for an additional 30 feet. Undead have disadvantage on attack rolls while in the bright light.",
+            "gm_details": "Secret: the lantern's light reveals invisible creatures within 10 feet.",
+            "rarity": "uncommon",
+            "magic_type": "wondrous",
+            "value_cp": 50000,
+            "weight_lb": 2.0,
+            "is_container": False,
+            "is_stacked": False,
+            "symbol": "🔮",
+        },
+        "item-create-lantern",
+        "Agent proposes a warding lantern for the catalogue.",
+        club,
+    )
+
+    # item_update (update Wolf pelt description)
+    item_update, created = _propose(
+        connection,
+        "item_update",
+        {
+            "name": "Wolf pelt",
+            "description": "A thick grey wolf pelt, prized by tanners.",
+        },
+        "item-update-pelt",
+        "Agent proposes updating the wolf pelt description.",
+        club,
+    )
+
+    # downtime_action_create
+    downtime_create, created = _propose(
+        connection,
+        "downtime_action_create",
+        {
+            "name": "Haul cargo at the docks",
+            "description": "Spend a day loading and unloading ships. Hard work, steady pay.",
+            "cost": 1,
+            "start_date": datetime.date.today().isoformat(),
+            "end_date": (datetime.date.today() + datetime.timedelta(days=30)).isoformat(),
+            "entries": [
+                {"label": "Unload crates", "weight": 3, "coins": 50, "items": []},
+                {"label": "Secure cargo", "weight": 2, "coins": 75, "items": []},
+                {"label": "Negotiate rates", "weight": 1, "coins": 100, "items": []},
+            ],
+        },
+        "downtime-create-haul",
+        "Agent proposes a new downtime action at the docks.",
+        club,
+    )
+
+    # shop_stock_update (add Healing potion to The Rusty Lantern)
+    from shops.models import Shop
+    lantern = Item.objects.get(club=club, name="Healing potion")
+    rusty = Shop.objects.get(club=club, name="The Rusty Lantern")
+    stock_update, created = _propose(
+        connection,
+        "shop_stock_update",
+        {
+            "shop_id": rusty.pk,
+            "lines": [
+                {
+                    "action": "add",
+                    "item_id": lantern.pk,
+                    "bundle_units": 1,
+                    "quantity": 10,
+                    "sell_percent": 100,
+                    "buy_percent": 50,
+                }
+            ],
+        },
+        "stock-update-rusty-potion",
+        "Agent proposes adding healing potions to The Rusty Lantern.",
+        club,
+    )
+
+    # feature_request
+    feature_request, created = _propose(
+        connection,
+        "feature_request",
+        {
+            "text": "Please add a 'Roll for random encounter' button to the GM dashboard.",
+            "related_tool": "get_downtime_action",
+        },
+        "feature-request-encounter",
+        "Agent requests a random encounter button.",
+        club,
+    )
+
+    # bundle: new item + stock line in a new shop using item_ref and shop_ref
+    from .change_kinds.bundle import propose_bundle
+    bundle_change, created = propose_bundle(
+        connection,
+        [
+            {
+                "temp_id": "$item1",
+                "kind": "item_create",
+                "payload": {
+                    "name": "Potion of Climbing",
+                    "description": "A shimmering silver liquid.",
+                    "traits": "Magical, Potion",
+                    "details": "For 1 hour, you gain a climbing speed equal to your walking speed and advantage on Athletics checks to climb.",
+                    "gm_details": "",
+                    "rarity": "common",
+                    "magic_type": "potion",
+                    "value_cp": 20000,
+                    "weight_lb": 0.5,
+                    "is_container": False,
+                    "is_stacked": False,
+                    "symbol": "🧗",
+                },
+            },
+            {
+                "temp_id": "$shop1",
+                "kind": "shop_create",
+                "payload": {
+                    "name": "The Wandering Flask",
+                    "description": "A new shop for travellers.",
+                    "keeper_name": "Marin",
+                    "keeper_description": "Greets every traveller with a warm smile.",
+                    "color": "parchment",
+                    "silhouette": "hooded_trader",
+                    "building": "general_store",
+                    "street_position": 0,
+                    "symbol": "",
+                    "sell_percent": 100,
+                    "buy_percent": 50,
+                },
+            },
+            {
+                "temp_id": "$stock1",
+                "kind": "shop_stock_update",
+                "payload": {
+                    "shop_ref": "$shop1",
+                    "lines": [
+                        {
+                            "action": "add",
+                            "item_ref": "$item1",
+                            "bundle_units": 1,
+                            "quantity": 5,
+                            "sell_percent": 100,
+                            "buy_percent": 50,
+                        }
+                    ],
+                },
+            },
+        ],
+        name="Demo bundle: potion and shop",
+        note="Agent proposes a bundle with a new item, a new shop, and a stock line.",
+        idempotency_key="demo-bundle",
+    )
+
+    # Approve one (feature_request) and reject one (item_retire of Torch)
+    # Only decide when just created to avoid errors on re-runs.
+    if created:
+        changes_service.approve(feature_request, gm)
+
+    # Create an item_retire proposal for Torch, then reject it
+    item_retire, retire_created = _propose(
+        connection,
+        "item_retire",
+        {"name": "Torch"},
+        "item-retire-torch",
+        "Agent proposes retiring the Torch item.",
+        club,
+    )
+    if retire_created:
+        changes_service.reject(item_retire, gm, "Torches are essential adventuring gear; keep them in the catalogue.")

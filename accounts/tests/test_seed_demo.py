@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from accounts.demo import DEMO_LOGINS
 from accounts.models import Club, Membership, Message, SiteFeedback, User, WhitelistEntry
+from agent_access.models import AgentConnection, ProposedBatch, ProposedChange, ProposedItem, ProposedLine
 from downtime.models import DowntimePointRequest
 from items.models import ClubWeightSettings, ContainerSlot, ContainerSlotOption, Item
 from items.opening import open_container
@@ -83,6 +84,11 @@ MODELS = [
     CharacterStatusChange,
     ClubWeightSettings,
     ClubMailSettings,
+    AgentConnection,
+    ProposedBatch,
+    ProposedChange,
+    ProposedItem,
+    ProposedLine,
 ]
 
 
@@ -532,3 +538,91 @@ def test_second_seed_demo_adds_no_session_rows():
     assert CharacterStatusChange.objects.filter(character__club=club).count() == status_count
     # No duplicate attendance rows
     assert SessionAttendance.objects.filter(session=session, character=aria).count() == 1
+
+
+def test_demo_proposed_changes_exist():
+    """Demo club has proposed changes of each kind with expected statuses."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    changes = ProposedChange.objects.filter(club=club)
+    # Count by kind and status
+    kind_status = {}
+    for c in changes:
+        key = (c.kind, c.status)
+        kind_status[key] = kind_status.get(key, 0) + 1
+    # Expect: item_create(pending)=1, item_update(pending)=1, item_retire(rejected)=1,
+    # downtime_action_create(pending)=1, shop_stock_update(pending)=1,
+    # feature_request(approved)=1, shop_create(pending)=2 (one standalone, one in bundle),
+    # item_create(pending)=1 (in bundle), shop_stock_update(pending)=1 (in bundle),
+    # bundle(pending)=1
+    assert kind_status.get(("item_create", "pending"), 0) >= 1
+    assert kind_status.get(("item_update", "pending"), 0) >= 1
+    assert kind_status.get(("item_retire", "rejected"), 0) == 1
+    assert kind_status.get(("downtime_action_create", "pending"), 0) >= 1
+    assert kind_status.get(("shop_stock_update", "pending"), 0) >= 1
+    assert kind_status.get(("feature_request", "approved"), 0) == 1
+    assert kind_status.get(("shop_create", "pending"), 0) >= 2
+    assert kind_status.get(("bundle", "pending"), 0) == 1
+    # Bundle has children
+    bundle = ProposedChange.objects.filter(club=club, kind="bundle").first()
+    assert bundle is not None
+    assert bundle.children.count() == 3  # item_create, shop_create, shop_stock_update
+
+
+def test_gm_can_open_review_page(client):
+    """GM can open the proposed changes review page."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    gm = User.objects.get(email="gm@example.com")
+    client.force_login(gm)
+    response = client.get(reverse("agent_access:changes", args=[club.slug]))
+    assert response.status_code == 200
+    # Should see the proposed changes list
+    content = response.content.decode()
+    assert "Proposed changes" in content
+    assert "Lantern of Warding" in content
+
+
+def test_torches_for_the_watch_quest():
+    """Torches for the Watch quest is limited and ready for Aria."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    quest = Quest.objects.get(club=club, name="Torches for the Watch")
+    assert quest.max_completions == 3
+    assert quest.max_per_character == 1
+    # Aria holds 5 torches (from seed)
+    aria = Character.objects.get(club=club, name="Aria Windrunner")
+    torch = Item.objects.get(club=club, name="Torch")
+    from ledger.services import available_items
+    held = available_items(aria)
+    assert held[torch.pk] >= 4
+    # Status should be live
+    from django.utils import timezone
+    assert quest.status_on(timezone.localdate()) == "live"
+
+
+def test_ended_and_upcoming_quests():
+    """Ended and upcoming quests have correct status badges."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    from django.utils import timezone
+    today = timezone.localdate()
+    ended = Quest.objects.get(club=club, name="Rats in the Cellar")
+    upcoming = Quest.objects.get(club=club, name="Midwinter Lanterns")
+    assert ended.status_on(today) == "ended"
+    assert upcoming.status_on(today) == "upcoming"
+    assert ended.end_date is not None
+    assert (today - ended.end_date).days == 5
+    assert (upcoming.start_date - today).days == 10
+
+
+def test_bob_has_generic_notice():
+    """Bob has a GENERIC PlayerNotice about a wolf pelt award."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    bob = Membership.objects.get(club=club, user__email="bob@example.com")
+    notice = PlayerNotice.objects.get(membership=bob, kind=PlayerNotice.Kind.GENERIC)
+    assert "Borin Stonefist" in notice.text
+    assert "Wolf pelt" in notice.text
+    assert notice.character is not None
+    assert notice.character.name == "Borin Stonefist"

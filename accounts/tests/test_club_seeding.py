@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from accounts.club_seeding import seed_new_club
 from accounts.models import Club, Membership, SiteFeedback, User
+from agent_access.models import AgentConnection, ProposedChange
 from character_options.defaults import DEFAULT_CLASSES
 from character_options.models import Background, CharacterClass, Species
 from downtime.models import DowntimeAction, DowntimePointRequest
@@ -14,6 +15,7 @@ from items.models import Item
 from map.models import HexMap, XPLevel
 from map.xp import DEFAULT_XP_TABLE
 from player_characters.models import Character, ItemNote
+from player_items.models import PlayerNotice
 from quests.models import Quest
 from shops.models import Shop
 from starting_equipment.models import (
@@ -464,7 +466,8 @@ def test_seed_new_club_twice_adds_no_stacked_items_or_stock():
 
 def test_new_club_has_no_demo_only_rows():
     """A new club must not have demo-only rows (ItemNote, requests, feedback,
-    sessions, player items, dead/archived characters, mail settings).
+    sessions, player items, dead/archived characters, mail settings,
+    proposed changes, agent connections, player notices, extra quests).
     Stacked ammunition items are now part of standard seeding."""
     new_club = Club.objects.create(name="Parity Club", slug="parity-club-2")
     seed_new_club(new_club)
@@ -519,3 +522,15 @@ def test_new_club_has_no_demo_only_rows():
     from mail.models import ClubMailSettings
 
     assert not ClubMailSettings.objects.filter(club=new_club).exists()
+
+    # No proposed changes
+    assert not ProposedChange.objects.filter(club=new_club).exists()
+
+    # No agent connections
+    assert not AgentConnection.objects.filter(club=new_club).exists()
+
+    # No player notices
+    assert not PlayerNotice.objects.filter(club=new_club).exists()
+
+    # No quests (new clubs start with zero quests)
+    assert not Quest.objects.filter(club=new_club).exists()
