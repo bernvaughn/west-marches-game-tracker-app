@@ -2065,7 +2065,13 @@ def test_review_page_update_empty_description_shows_new_empty(
     response = client.get(f"/c/{club.slug}/agent/proposed-changes/{change.pk}/")
     assert response.status_code == 200
     content = response.content.decode()
-    # Preview card must not show the old description
-    assert "<dt>Description</dt><dd>Old desc text" not in content
+    # Isolate the Quest preview card: it starts at <dl class="wm-dl wm-item-detail">
+    card_start = content.find('<dl class="wm-dl wm-item-detail">')
+    card_end = content.find("</dl>", card_start)
+    card = content[card_start:card_end] if card_start >= 0 else content
+    # Old description must not appear inside the preview card
+    assert "Old desc text" not in card
+    # Empty description hides the row entirely
+    assert "<dt>Description</dt>" not in card
     # Diff table before column legitimately still shows old text
     assert "Old desc text" in content
