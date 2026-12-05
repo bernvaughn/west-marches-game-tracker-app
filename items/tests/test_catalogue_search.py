@@ -3,13 +3,10 @@
 import pytest
 from django.urls import reverse
 from django.utils.html import escape
-from django.test import Client
-from django.contrib.auth import get_user_model
 
 from accounts.models import Membership
 from items.models import Item
 from items.picker import search_items
-from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.story("I1"), pytest.mark.django_db]
 
@@ -104,6 +101,7 @@ def test_search_by_symbol_with_variation_selector(login, club_admin, club):
     assert "Rope" in content2
     # Both should have exactly 1 match in the table
     from bs4 import BeautifulSoup
+
     for content in [content1, content2]:
         soup = BeautifulSoup(content, "html.parser")
         table = soup.select_one("table.wm-items-table")
@@ -174,6 +172,7 @@ def test_player_cannot_search_gm_details(login, player, club):
     assert "Secret Item" not in content
     # The secret text should not appear in the table rows
     from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(content, "html.parser")
     table = soup.select_one("table.wm-items-table")
     assert table is not None
@@ -419,11 +418,12 @@ def test_empty_state_shows_clear_link(login, club_admin, club):
     assert r.status_code == 200
     content = r.content.decode()
     # Quotes are HTML-escaped as &quot;
-    assert 'No items match &quot;nonexistent&quot;.' in content
+    assert "No items match &quot;nonexistent&quot;." in content
     assert 'href="' in content
     assert "Clear" in content
     # Clear link should not have q - check the Clear link specifically
     from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(content, "html.parser")
     clear_link = soup.select_one('a[href*="Clear"]') or soup.select_one('a:-soup-contains("Clear")')
     # The Clear link is the one with "Clear" text
@@ -448,37 +448,37 @@ def test_empty_state_without_search(login, club_admin, club):
 def test_xss_escaped_in_input_value(login, club_admin, club):
     """XSS payload in q is escaped in input value."""
     c = login(club_admin)
-    payload = '<script>alert(1)</script>'
+    payload = "<script>alert(1)</script>"
     r = c.get(url("index", club) + f"?q={payload}")
     assert r.status_code == 200
     content = r.content.decode()
     # The payload should be escaped in the input value
     assert escape(payload) in content
-    assert '<script>' not in content
-    assert '&lt;script&gt;' in content
+    assert "<script>" not in content
+    assert "&lt;script&gt;" in content
 
 
 def test_xss_escaped_in_count_line(login, club_admin, club):
     """XSS payload in q is escaped in count line."""
     Item.objects.create(club=club, name="Test Item", value_cp=100)
     c = login(club_admin)
-    payload = '<script>alert(1)</script>'
+    payload = "<script>alert(1)</script>"
     r = c.get(url("index", club) + f"?q={payload}")
     assert r.status_code == 200
     content = r.content.decode()
     assert escape(payload) in content
-    assert '<script>' not in content
+    assert "<script>" not in content
 
 
 def test_xss_escaped_in_empty_state(login, club_admin, club):
     """XSS payload in q is escaped in empty state."""
     c = login(club_admin)
-    payload = '<script>alert(1)</script>'
+    payload = "<script>alert(1)</script>"
     r = c.get(url("index", club) + f"?q={payload}")
     assert r.status_code == 200
     content = r.content.decode()
     assert escape(payload) in content
-    assert '<script>' not in content
+    assert "<script>" not in content
 
 
 def test_long_query_cut_to_200_chars(login, club_admin, club):
@@ -490,9 +490,9 @@ def test_long_query_cut_to_200_chars(login, club_admin, club):
     assert r.status_code == 200
     content = r.content.decode()
     # Input value should be 200 chars
-    assert f'value="{ "a" * 200 }"' in content
+    assert f'value="{"a" * 200}"' in content
     # Count line should show 200-char query
-    assert f'{ "a" * 200 }"' in content
+    assert f'{"a" * 200}"' in content
 
 
 def test_sort_links_carry_q(login, club_admin, club):
@@ -503,18 +503,18 @@ def test_sort_links_carry_q(login, club_admin, club):
     r = c.get(url("index", club) + "?q=test")
     assert r.status_code == 200
     content = r.content.decode()
-    assert '?q=test&amp;weight=asc' in content or '?q=test&weight=asc' in content
+    assert "?q=test&amp;weight=asc" in content or "?q=test&weight=asc" in content
     # Asc sort - should show desc link
     r2 = c.get(url("index", club) + "?q=test&weight=asc")
     assert r2.status_code == 200
     content2 = r2.content.decode()
-    assert '?q=test&amp;weight=desc' in content2 or '?q=test&weight=desc' in content2
+    assert "?q=test&amp;weight=desc" in content2 or "?q=test&weight=desc" in content2
     # Desc sort - should show off link
     r3 = c.get(url("index", club) + "?q=test&weight=desc")
     assert r3.status_code == 200
     content3 = r3.content.decode()
-    assert '?q=test' in content3
-    assert 'weight=' not in content3  # off link has no weight param
+    assert "?q=test" in content3
+    assert "weight=" not in content3  # off link has no weight param
 
 
 def test_show_retired_link_carries_q(login, club_admin, club):
@@ -525,21 +525,19 @@ def test_show_retired_link_carries_q(login, club_admin, club):
     assert r.status_code == 200
     content = r.content.decode()
     # Show retired link should include q
-    assert 'retired=1' in content
-    assert 'q=test' in content
+    assert "retired=1" in content
+    assert "q=test" in content
 
 
 def test_hide_retired_link_carries_q(login, club_admin, club):
     """Hide retired link carries q, no_weight, and magic_type."""
-    Item.objects.create(
-        club=club, name="Test Item", value_cp=100, retired=True
-    )
+    Item.objects.create(club=club, name="Test Item", value_cp=100, retired=True)
     c = login(club_admin)
     r = c.get(url("index", club) + "?q=test&retired=1")
     assert r.status_code == 200
     content = r.content.decode()
     # Hide retired link should include q
-    assert 'q=test' in content
+    assert "q=test" in content
 
 
 def test_clear_link_drops_q(login, club_admin, club):
@@ -552,6 +550,7 @@ def test_clear_link_drops_q(login, club_admin, club):
     content1 = r1.content.decode()
     # Clear link should not have q
     from bs4 import BeautifulSoup
+
     soup1 = BeautifulSoup(content1, "html.parser")
     clear_link1 = None
     for a in soup1.find_all("a"):
@@ -563,9 +562,7 @@ def test_clear_link_drops_q(login, club_admin, club):
     assert "q=" not in clear_href
 
     # With retired=1
-    Item.objects.create(
-        club=club, name="Retired Item", value_cp=200, retired=True
-    )
+    Item.objects.create(club=club, name="Retired Item", value_cp=200, retired=True)
     r2 = c.get(url("index", club) + "?q=test&retired=1")
     assert r2.status_code == 200
     content2 = r2.content.decode()
@@ -592,8 +589,8 @@ def test_q_url_encoded(login, club_admin, club):
     # Space should be encoded as %20 or +
     assert "hello%20world" in content or "hello+world" in content
 
-    # Ampersand in query
-    r2 = c.get(url("index", club) + "?q=a&b")
+    # Ampersand in query - must be URL-encoded in the request
+    r2 = c.get(url("index", club) + "?q=a%26b")
     assert r2.status_code == 200
     content2 = r2.content.decode()
     assert "a%26b" in content2 or "a&amp;b" in content2
@@ -729,12 +726,8 @@ def test_search_partial_word_match(login, club_admin, club):
 
 def test_weight_sort_preserved_when_filtering(login, club_admin, club):
     """Filter button preserves weight sort."""
-    Item.objects.create(
-        club=club, name="Heavy", weight_hundredth_lb=200, value_cp=100
-    )
-    Item.objects.create(
-        club=club, name="Light", weight_hundredth_lb=50, value_cp=200
-    )
+    Item.objects.create(club=club, name="Heavy", weight_hundredth_lb=200, value_cp=100)
+    Item.objects.create(club=club, name="Light", weight_hundredth_lb=50, value_cp=200)
 
     c = login(club_admin)
     # Apply weight sort
