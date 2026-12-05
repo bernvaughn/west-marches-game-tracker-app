@@ -2,7 +2,7 @@
 {% block title %}{{ kind_label }}{% endblock %}
 {% block content %}
 {% url 'agent_access:changes' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to proposed changes" %}
-{% with who=change.connection.label|default:"unknown" when=change.created|date:"Y-m-d H:i" %}{% include "components/page_header.html" with title=kind_label subtitle="Proposed by "|add:who|add:" on "|add:when %}{% endwith %}
+{% with who=change.connection.proposed_by_label|default:"unknown" when=change.created|date:"Y-m-d H:i" %}{% include "components/page_header.html" with title=kind_label subtitle="Proposed by "|add:who|add:" on "|add:when %}{% endwith %}
 <p>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</p>
 
 {% if show_agent_updated_notice %}

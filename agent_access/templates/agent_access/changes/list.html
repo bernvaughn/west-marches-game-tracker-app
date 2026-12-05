@@ -34,7 +34,7 @@
         {% endif %}
       </td>
       <td>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</td>
-      <td>{{ change.connection.label|default:"—" }}</td>
+      <td>{{ change.connection.proposed_by_label|default:"—" }}</td>
       <td>{{ change.created|date:"Y-m-d H:i" }}</td>
       <td class="actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'agent_access:change_detail' club.slug change.pk %}">Review</a></td>
     </tr>
