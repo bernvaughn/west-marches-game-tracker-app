@@ -366,3 +366,65 @@ def test_propose_bundle_downtime_rewards_coins_formatted(gm_connection, club):
     assert entries[0]["coins_formatted"] == format_coins(50)
     assert entries[1]["coins"] == 0
     assert entries[1]["coins_formatted"] == format_coins(0)
+
+
+def test_list_proposed_changes_edited_payload_coins_formatted(gm_connection, club):
+    """list_proposed_changes shows coins_formatted in edited_payload and effective_payload."""
+    conn, _secret = gm_connection
+    ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="downtime_action_create",
+        payload={
+            "name": "Original Action",
+            "entries": [{"label": "Shift", "weight": 1, "coins": 0}],
+        },
+        edited_payload={
+            "name": "Edited Action",
+            "entries": [{"label": "Shift", "weight": 1, "coins": 50}],
+        },
+        status=ProposedChange.Status.PENDING,
+    )
+
+    ctx = _make_context(gm_connection)
+    result = list_proposed_changes(ctx, None, status="all")
+    row = result["proposed_changes"][0]
+
+    # payload (original) unchanged
+    assert row["payload"]["entries"][0]["coins"] == 0
+    assert row["payload"]["entries"][0]["coins_formatted"] == format_coins(0)
+
+    # edited_payload has coins_formatted
+    edited = row["edited_payload"]
+    assert edited is not None
+    assert edited["entries"][0]["coins"] == 50
+    assert edited["entries"][0]["coins_formatted"] == format_coins(50)
+
+    # effective_payload equals edited_payload and has coins_formatted
+    effective = row["effective_payload"]
+    assert effective is not None
+    assert effective["entries"][0]["coins"] == 50
+    assert effective["entries"][0]["coins_formatted"] == format_coins(50)
+
+
+def test_list_proposed_changes_no_edited_payload(gm_connection, club):
+    """When edited_payload is None, effective_payload == payload and both have coins_formatted."""
+    conn, _secret = gm_connection
+    ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="downtime_action_create",
+        payload={
+            "name": "Action",
+            "entries": [{"label": "Shift", "weight": 1, "coins": 50}],
+        },
+        status=ProposedChange.Status.PENDING,
+    )
+
+    ctx = _make_context(gm_connection)
+    result = list_proposed_changes(ctx, None, status="all")
+    row = result["proposed_changes"][0]
+
+    assert row["edited_payload"] is None
+    assert row["effective_payload"]["entries"][0]["coins"] == 50
+    assert row["effective_payload"]["entries"][0]["coins_formatted"] == format_coins(50)
