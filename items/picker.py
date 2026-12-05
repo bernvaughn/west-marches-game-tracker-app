@@ -82,9 +82,7 @@ def search_items(
         query = query.strip()
         # Always annotate symbol stripped for symbol matching in all modes.
         items = items.annotate(
-            _symbol_stripped=Replace(
-                F("symbol"), Value(_EMOJI_VARIATION_SELECTOR), Value("")
-            ),
+            _symbol_stripped=Replace(F("symbol"), Value(_EMOJI_VARIATION_SELECTOR), Value("")),
         )
         items = items.filter(_query_filter(query, deep=deep, include_gm_details=include_gm_details))
 

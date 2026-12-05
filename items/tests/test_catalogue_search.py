@@ -686,6 +686,64 @@ def test_picker_search_function_deep_symbol_matches(club, membership):
     assert results[0].name == "Rope Item"
 
 
+def test_picker_search_function_default_mode_matches_symbol(club, membership):
+    """Default mode (pickers) matches symbol (emoji)."""
+    Item.objects.create(
+        club=club,
+        name="Rope Item",
+        symbol="🪢🪢",  # Two emojis
+        value_cp=100,
+    )
+    Item.objects.create(
+        club=club,
+        name="Potion Item",
+        symbol="🧪",
+        value_cp=200,
+    )
+
+    # Default mode (deep=False, limit=DEFAULT_LIMIT)
+    results = search_items(club, membership, "🪢")
+    assert len(results) == 1
+    assert results[0].name == "Rope Item"
+
+
+def test_picker_search_function_default_mode_symbol_variation_selector(club, membership):
+    """Default mode matches symbol with/without U+FE0F variation selector."""
+    Item.objects.create(
+        club=club,
+        name="Rope Item",
+        symbol="🪢",  # Single emoji without variation selector
+        value_cp=100,
+    )
+
+    rope_emoji = "🪢"  # U+1FAA2
+    rope_emoji_vs = "🪢️"  # U+1FAA2 + U+FE0F
+
+    # Query without variation selector
+    results1 = search_items(club, membership, rope_emoji)
+    assert len(results1) == 1
+    assert results1[0].name == "Rope Item"
+
+    # Query with variation selector
+    results2 = search_items(club, membership, rope_emoji_vs)
+    assert len(results2) == 1
+    assert results2[0].name == "Rope Item"
+
+
+def test_picker_search_function_query_only_variation_selector_no_match(club, membership):
+    """Query consisting only of U+FE0F matches nothing."""
+    Item.objects.create(
+        club=club,
+        name="Test Item",
+        symbol="🪢",
+        value_cp=100,
+    )
+
+    # Query is only the variation selector
+    results = search_items(club, membership, "\ufe0f")
+    assert len(results) == 0
+
+
 def test_catalogue_shows_more_than_picker_limit(login, club_admin, club):
     """Catalogue shows more matches than picker's 30 limit."""
     for i in range(50):
