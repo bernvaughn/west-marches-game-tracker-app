@@ -261,3 +261,24 @@ def test_guard_no_item_name_include_without_info_true():
         + "\n".join(unexpected)
         + "\n\nAdd to EXCEPTIONS dict with justification if intentional."
     )
+
+
+def test_item_info_swap_is_innerHTML(login, player, character, quest, reward_item, give):
+    """The item details icon swaps innerHTML, not outerHTML, so the modal card survives."""
+    give(character, reward_item, 2)
+    body = login(player).get(_index_url()).content.decode()
+
+    assert f'aria-label="Details for {reward_item.name}"' in body
+    start = body.index(f'aria-label="Details for {reward_item.name}"')
+    icon = body[start - 200 : start + 200]
+    assert "wm-item-info" in icon
+    assert 'hx-swap="innerHTML"' in icon
+
+
+def test_wm_board_disinherits_hx_swap(login, player):
+    """The quests board disinherits hx-swap so child modal triggers keep their own swap."""
+    body = login(player).get(_index_url()).content.decode()
+
+    start = body.index('<div class="wm-board"')
+    board = body[start : start + 300]
+    assert 'hx-disinherit="hx-swap"' in board
