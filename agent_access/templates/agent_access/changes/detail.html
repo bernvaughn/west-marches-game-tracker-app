@@ -88,7 +88,7 @@
     {% if edit_errors %}
       <div class="alert alert-danger wm-alert wm-alert--danger" role="alert">
         {% for field, message in edit_errors.items %}
-          <div><strong>{{ field|default:field }}:</strong> {{ message }}</div>
+          <div><strong>{{ field }}</strong>: {{ message }}</div>
         {% endfor %}
       </div>
     {% endif %}

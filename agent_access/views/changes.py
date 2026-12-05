@@ -52,6 +52,7 @@ def _payload_form_fields(payload, posted=None):
 
     For weight_hundredth_lb, show as weight_lb in pounds with up to 2 decimals.
     When `posted` is given (error re-render), show the posted text for that field.
+    All form field names use the `field_` prefix.
     """
     fields = []
     posted = posted or {}
@@ -61,8 +62,8 @@ def _payload_form_fields(payload, posted=None):
             form_key = "weight_lb"
             kind = "weight"
             # Show posted value if available, else convert from hundredths
-            if form_key in posted:
-                display_value = posted[form_key]
+            if f"field_{form_key}" in posted:
+                display_value = posted[f"field_{form_key}"]
             elif value is not None:
                 display_value = _weight_lb(value)
             else:
@@ -79,7 +80,7 @@ def _payload_form_fields(payload, posted=None):
                 kind = "textarea"
             else:
                 kind = "text"
-            display_value = posted.get(form_key, "" if value is None else value)
+            display_value = posted.get(f"field_{form_key}", "" if value is None else value)
 
         fields.append(
             {
@@ -90,6 +91,7 @@ def _payload_form_fields(payload, posted=None):
                 "value": display_value,
                 "value_json": json.dumps(value) if kind == "json" else "",
                 "input_id": f"id_field_{form_key}",
+                "name": f"field_{form_key}",
             }
         )
     return fields
@@ -100,6 +102,7 @@ def _payload_from_post(request, payload):
 
     Returns None when no field was posted (plain approve with no edits).
     Raises ChangeInvalid on bad JSON or unparsable numbers.
+    All error messages are plain and use field labels.
     """
     posted = any(key.startswith("field_") for key in request.POST)
     if not posted:
@@ -112,17 +115,17 @@ def _payload_from_post(request, payload):
             form_key = "weight_lb"
             raw = request.POST.get(f"field_{form_key}", "").strip()
             if raw == "":
-                out["weight_lb"] = None
+                out["weight_hundredth_lb"] = None
             else:
                 try:
-                    validate_weight_lb(raw)
-                    out["weight_lb"] = raw  # keep clean string for re-render
+                    hundredths = validate_weight_lb(raw)
+                    out["weight_hundredth_lb"] = hundredths
                 except ChangeInvalid as exc:
                     error_dict = getattr(exc, "errors", {})
                     if error_dict:
-                        errors["weight_lb"] = next(iter(error_dict.values()))
+                        errors[field_label(form_key)] = next(iter(error_dict.values()))
                     else:
-                        errors["weight_lb"] = str(exc)
+                        errors[field_label(form_key)] = str(exc)
         else:
             name = f"field_{key}"
             try:

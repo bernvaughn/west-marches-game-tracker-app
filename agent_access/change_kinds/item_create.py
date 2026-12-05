@@ -182,7 +182,10 @@ def diff(change) -> list[DiffRow]:
             continue
         value = payload.get(field)
         if field == "value_cp":
-            after = format_coins(value) if value else "—"
+            if value is not None:
+                after = f"{format_coins(value)} ({value} cp)"
+            else:
+                after = "—"
         elif field == "weight_lb":
             hundredths = payload.get("weight_hundredth_lb")
             if hundredths is not None:
