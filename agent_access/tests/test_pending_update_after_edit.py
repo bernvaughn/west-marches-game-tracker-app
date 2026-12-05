@@ -441,6 +441,91 @@ def test_detail_shows_agent_updated_notice(club_admin, club, login, gm_connectio
 
 
 @pytest.mark.django_db
+def test_detail_only_shows_admin_edited_fields(club_admin, club, login, gm_connection):
+    """The replaced-edits block lists only fields the admin changed.
+
+    Admin edits only `name`. Agent changes `description` only (leaves `name`
+    as the admin set it). The block must show `Name` but NOT `Description`.
+    """
+    conn, secret = gm_connection
+
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload=FULL_SHOP_PAYLOAD.copy(),
+        before={},
+        status=ProposedChange.Status.PENDING,
+        edited_payload={**FULL_SHOP_PAYLOAD, "name": "Shop 1 Admin Edit"},
+    )
+
+    # Agent changes only `description` (a field the admin never touched),
+    # leaving `name` at the admin's value.
+    update_pending(
+        conn,
+        change.pk,
+        {**FULL_SHOP_PAYLOAD, "name": "Shop 1 Admin Edit", "description": "Agent new desc"},
+    )
+
+    client = login(club_admin)
+    url = f"/c/{club.slug}/agent/proposed-changes/{change.pk}/"
+    response = client.get(url)
+    assert response.status_code == 200
+    # Admin's edited field is shown
+    assert b"Shop 1 Admin Edit" in response.content
+    # The agent's change to description should NOT appear in replaced_rows
+    replaced_rows = response.context["replaced_rows"]
+    replaced_labels = {r["label"] for r in replaced_rows}
+    assert "Name" in replaced_labels
+    assert "Description" not in replaced_labels
+    # The block still shows (replaced_edits is set)
+    assert b"Your earlier edits, replaced when the agent updated it" in response.content
+
+
+@pytest.mark.django_db
+def test_detail_shows_admin_field_when_agent_adopts_value(club_admin, club, login, gm_connection):
+    """The replaced-edits block still lists a field even when the agent
+    adopts the admin's value for it.
+
+    Admin edits `name` to "Admin Name". Agent sends `name` = "Admin Name"
+    (same as admin's value) plus a new `description`. The `Name` row must
+    still appear because the admin changed it.
+    """
+    conn, secret = gm_connection
+
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="shop_create",
+        payload=FULL_SHOP_PAYLOAD.copy(),
+        before={},
+        status=ProposedChange.Status.PENDING,
+        edited_payload={**FULL_SHOP_PAYLOAD, "name": "Admin Name"},
+    )
+
+    # Agent adopts the admin's name value, changes description
+    update_pending(
+        conn,
+        change.pk,
+        {**FULL_SHOP_PAYLOAD, "name": "Admin Name", "description": "Agent new desc"},
+    )
+
+    client = login(club_admin)
+    url = f"/c/{club.slug}/agent/proposed-changes/{change.pk}/"
+    response = client.get(url)
+    assert response.status_code == 200
+    # Name row still appears even though agent adopted admin's value
+    assert b"Admin Name" in response.content
+    # Description should NOT appear as a replaced row (admin never edited it)
+    replaced_rows = response.context["replaced_rows"]
+    replaced_labels = {r["label"] for r in replaced_rows}
+    assert "Name" in replaced_labels
+    assert "Description" not in replaced_labels
+    # Block shows
+    assert b"Your earlier edits, replaced when the agent updated it" in response.content
+
+
+@pytest.mark.django_db
 def test_list_shows_updated_after_your_edits_badge(club_admin, club, login, gm_connection):
     """List page shows 'Updated after your edits' badge."""
     conn, secret = gm_connection

@@ -154,34 +154,38 @@ def _detail_context(request, change, edit_errors=None, edit_values=None):
     show_agent_updated_notice = False
     replaced_at = None
     if change.replaced_edits:
-        # Use the same diff trick as diff_versions but with the replaced payload.
+        # Show exactly the fields the admin changed, stored at set-aside time.
+        # Do not re-diff against the current payload — that would drop fields
+        # the agent reverted to the admin's value, and add fields the agent
+        # changed that the admin never touched.
         try:
             kind = get_kind(change.kind)
-            original = copy.copy(change)
-            original.edited_payload = change.replaced_edits.get("payload")
-            replaced_diff = kind.diff(original)
-            # Current effective payload is what the agent set after replacing.
-            current = copy.copy(change)
-            current.edited_payload = change.effective_payload
-            current_diff = {row.label: row.after for row in kind.diff(current)}
+            admin_edited_fields = change.replaced_edits.get("admin_edited_fields") or []
+            admin_payload = change.replaced_edits.get("payload") or {}
+            current_payload = change.effective_payload or {}
+            # Build key -> label mapping from the change's diff rows (already computed above).
+            key_to_label = {}
+            for row in rows or []:
+                for key in admin_edited_fields:
+                    if key.replace("_", " ").lower() == row["label"].lower():
+                        key_to_label[key] = row["label"]
+                        break
             replaced_rows = []
-            for row in replaced_diff:
-                current_val = current_diff.get(row.label, row.after)
-                # Only show fields where the admin's edit differs from the current value
-                if row.after != current_val:
-                    replaced_rows.append(
-                        {
-                            "label": row.label,
-                            "replaced": row.after,
-                            "current": current_val,
-                        }
-                    )
+            for key in admin_edited_fields:
+                label = key_to_label.get(key, key.replace("_", " ").title())
+                replaced_rows.append(
+                    {
+                        "label": label,
+                        "replaced": admin_payload.get(key),
+                        "current": current_payload.get(key),
+                    }
+                )
             replaced_at = change.replaced_edits.get("replaced_at")
         except ChangeInvalid:
             replaced_rows = None
-    # Show notice only while pending and no new admin edits.
+    # Show notice while pending, no new admin edits, and set-aside edits exist.
     if (
-        replaced_rows
+        change.replaced_edits
         and change.status == ProposedChange.Status.PENDING
         and change.edited_payload is None
     ):

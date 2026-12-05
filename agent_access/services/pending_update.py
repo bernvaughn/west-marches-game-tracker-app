@@ -40,6 +40,7 @@ def _set_aside_admin_edits(change, old_payload) -> list[str]:
         "payload": old_edits,
         "replaced_at": timezone.now().isoformat(),
         "revision": change.revision,
+        "admin_edited_fields": admin_edited_fields,
     }
     change.edited_payload = None
     return admin_edited_fields
