@@ -100,6 +100,9 @@ Additional demo data:
 - **Archived character**: Pip Quickfoot (Alice's level 1 Rogue) is archived; the archive list shows her.
 - **Player-written items**: Aria's "Grandmother's locket", Wren's and Borin's "Lockpicks" (grouped for merge review), Borin's "Whetstone". One notice for Alice about a promoted item.
 - **Club mail settings**: Contact email is gm@example.com for the "message the admins" feature.
+- **Proposed changes**: One of each kind (item_create, item_update, item_retire, downtime_action_create, shop_stock_update, feature_request, bundle, shop_create), one approved (feature_request), one rejected (item_retire), one bundle with children.
+- **Quest statuses**: "Torches for the Watch" (limited, 3 max completions, ready for Aria), "Rats in the Cellar" (ended 5 days ago), "Midwinter Lanterns" (starts in 10 days).
+- **Award notice for Bob**: GENERIC PlayerNotice about a Wolf pelt award.
 
 `seed_demo` is safe to run more than once.
 

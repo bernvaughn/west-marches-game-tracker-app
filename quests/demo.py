@@ -42,6 +42,50 @@ def seed(club):
         quest=cartographer, item=None, coins=500, defaults={"quantity": 0}
     )
 
+    # Third quest: limited completions, shows "N left" on session pack
+    torch_quest, _ = Quest.objects.get_or_create(
+        club=club,
+        name="Torches for the Watch",
+        defaults={
+            "description": "The town watch needs torches for the night patrols.",
+            "start_date": timezone.localdate() - timedelta(days=2),
+            "max_completions": 3,
+            "max_per_character": 1,
+        },
+    )
+    torch = Item.objects.get(club=club, name="Torch")
+    QuestRequirement.objects.get_or_create(quest=torch_quest, item=torch, defaults={"quantity": 4})
+    QuestReward.objects.get_or_create(
+        quest=torch_quest, item=None, coins=300, defaults={"quantity": 0}
+    )
+
+    # Fourth quest: ended 5 days ago (ended badge)
+    ended_quest, _ = Quest.objects.get_or_create(
+        club=club,
+        name="Rats in the Cellar",
+        defaults={
+            "description": "Clear the rats from the tavern cellar.",
+            "start_date": timezone.localdate() - timedelta(days=20),
+            "end_date": timezone.localdate() - timedelta(days=5),
+        },
+    )
+    QuestReward.objects.get_or_create(
+        quest=ended_quest, item=None, coins=200, defaults={"quantity": 0}
+    )
+
+    # Fifth quest: starts in 10 days (upcoming badge)
+    upcoming_quest, _ = Quest.objects.get_or_create(
+        club=club,
+        name="Midwinter Lanterns",
+        defaults={
+            "description": "Light the lanterns for the midwinter festival.",
+            "start_date": timezone.localdate() + timedelta(days=10),
+        },
+    )
+    QuestReward.objects.get_or_create(
+        quest=upcoming_quest, item=None, coins=500, defaults={"quantity": 0}
+    )
+
     _give_demo_pelts(club, pelt)
 
 

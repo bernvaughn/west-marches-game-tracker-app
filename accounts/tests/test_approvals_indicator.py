@@ -121,8 +121,6 @@ def test_rendered_badge_and_links(club, game_master, login):
 def test_demo_gwen_badge(login):
     call_command("seed_demo")
     call_command("seed_demo")
-    from accounts.models import User
-
     gwen = User.objects.get(email="gm@example.com")
     html = login(gwen).get("/c/demo/").content.decode()
     assert "approvals-menu" in html
@@ -135,9 +133,10 @@ def test_demo_gwen_badge(login):
         "Downtime point requests",
     ):
         assert label in html
-    # 1 agent batch + 1 proposed change + 1 proposed item + 1 map request
-    # + 3 messages + 1 downtime request = 8
-    assert 'approvals-total">8<' in html
+    # 1 batch + 6 pending proposed changes (shop_create, item_create,
+    # item_update, downtime_action_create, shop_stock_update, bundle) +
+    # 1 proposed item + 1 map request + 3 messages + 1 downtime request = 13
+    assert 'approvals-total">13<' in html
 
 
 def test_no_trade_or_transfer_category_for_any_role(rf):

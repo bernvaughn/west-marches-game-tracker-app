@@ -47,6 +47,15 @@ def seed(club):
         defaults={"club": club},
     )
 
+    # One PlayerNotice for Bob (GENERIC kind)
+    bob = Membership.objects.get(club=club, user__email="bob@example.com")
+    PlayerNotice.objects.get_or_create(
+        membership=bob,
+        kind=PlayerNotice.Kind.GENERIC,
+        text="Gwen the GM awarded Borin Stonefist 1 Wolf pelt (Demo: a spare pelt).",
+        defaults={"club": club, "character": borin},
+    )
+
 
 def _add_item(club, character, name, quantity, note, by):
     """Add a player-written item only when no row with that name_key exists for the character."""
