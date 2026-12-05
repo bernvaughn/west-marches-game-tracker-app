@@ -13,6 +13,7 @@ from agent_access.models import ProposedChange
 from downtime.models import DowntimeAction
 from items.models import Item
 from player_characters.models import Character
+from quests.models import Quest
 from shops.models import Shop
 
 pytestmark = [pytest.mark.django_db]
@@ -52,6 +53,20 @@ VALID_PAYLOADS = {
     "shop_stock_update": {
         "shop_id": 1,
         "lines": [{"action": "add", "item_id": 1, "quantity": 10}],
+    },
+    "quest_create": {
+        "name": "Test Quest",
+        "description": "A test quest",
+        "requirements": [{"item_id": 1, "quantity": 1}],
+        "rewards": [{"coins": 100}],
+    },
+    "quest_update": {
+        "name": "Existing Quest",
+        "description": "Updated description",
+    },
+    "quest_retire": {
+        "name": "Existing Quest",
+        "end_date": "2026-06-01",
     },
 }
 
@@ -381,6 +396,9 @@ VALID_SAMPLES = {
             },
         ],
     },
+    "quest_create": VALID_PAYLOADS["quest_create"],
+    "quest_update": VALID_PAYLOADS["quest_update"],
+    "quest_retire": VALID_PAYLOADS["quest_retire"],
 }
 
 
@@ -412,6 +430,11 @@ def _setup_for_kind(club, kind_key):
         Item.objects.create(club=club, name="Test Item")
     elif kind_key in ("item_update", "item_retire"):
         Item.objects.create(club=club, name="Existing Item", description="Original")
+    elif kind_key in ("quest_update", "quest_retire"):
+        Quest.objects.create(club=club, name="Existing Quest", description="Original")
+    elif kind_key == "quest_create":
+        # Create an item first so item_id=1 exists for the requirement
+        Item.objects.create(club=club, name="Test Item", value_cp=100)
 
 
 @pytest.mark.parametrize("kind_key,payload", VALID_SAMPLES.items())
@@ -612,6 +635,27 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * (lim + 1),
     ),
     (
+        "propose_quest",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_update",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_retire",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
         "propose_downtime_action",
         "description",
         "max_text",
@@ -664,6 +708,58 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * (lim + 1),
     ),
     ("propose_shop", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    # propose_quest fields
+    (
+        "propose_quest",
+        "description",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_quest", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_quest",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_update",
+        "description",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_update",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_update",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_retire",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_retire",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
     ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     # propose_item fields
     ("propose_item", "symbol", "max_symbol", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
@@ -799,6 +895,19 @@ def _base_payload_for_tool(tool_name: str, club) -> dict:
         return {"name": "Existing Item"}
     elif tool_name == "propose_feature_request":
         return {"text": "Add a new feature"}
+    elif tool_name == "propose_quest":
+        Item.objects.create(club=club, name="Test Item", value_cp=100)
+        return {
+            "name": "Test Quest",
+            "requirements": [{"item_id": 1, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        }
+    elif tool_name == "propose_quest_update":
+        Quest.objects.create(club=club, name="Existing Quest", description="Original")
+        return {"name": "Existing Quest", "description": "Updated"}
+    elif tool_name == "propose_quest_retire":
+        Quest.objects.create(club=club, name="Existing Quest", description="Original")
+        return {"name": "Existing Quest"}
     elif tool_name == "propose_awards":
         user = User.objects.create_user(
             "awards@example.com", password="pw", display_name="Awards User"
@@ -819,6 +928,8 @@ def _create_resource_for_tool(tool_name: str, club, name: str) -> None:
         DowntimeAction.objects.create(club=club, name=name, cost=1)
     elif tool_name in ("propose_item_update", "propose_item_retire"):
         Item.objects.create(club=club, name=name, description="Original")
+    elif tool_name in ("propose_quest_update", "propose_quest_retire"):
+        Quest.objects.create(club=club, name=name, description="Original")
 
 
 def _kind_for_tool(tool_name: str) -> str:
@@ -834,6 +945,9 @@ def _kind_for_tool(tool_name: str) -> str:
         "propose_item_retire": "item_retire",
         "propose_feature_request": "feature_request",
         "propose_bundle": "bundle",
+        "propose_quest": "quest_create",
+        "propose_quest_update": "quest_update",
+        "propose_quest_retire": "quest_retire",
     }
     return mapping.get(tool_name, tool_name.replace("propose_", ""))
 
@@ -879,6 +993,8 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_downtime_action_retire",
         "propose_item_update",
         "propose_item_retire",
+        "propose_quest_update",
+        "propose_quest_retire",
     ):
         _create_resource_for_tool(tool_name, club, valid_payload["name"])
     if tool_name == "propose_downtime_action_update" and field_name == "name":
@@ -957,6 +1073,8 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_downtime_action_retire",
         "propose_item_update",
         "propose_item_retire",
+        "propose_quest_update",
+        "propose_quest_retire",
     ):
         _create_resource_for_tool(tool_name, club, invalid_payload["name"])
 
