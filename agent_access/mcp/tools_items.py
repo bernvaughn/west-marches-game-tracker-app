@@ -128,6 +128,8 @@ def propose_item(
     Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
     value_cp 0..2147483647, weight_lb up to 2 decimals, value_units >= 1.
     At most 20 pending item_create proposals per connection.
+
+    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     name = (name or "").strip()
     if not name:

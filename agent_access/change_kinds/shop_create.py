@@ -36,6 +36,12 @@ def validate(club, raw: dict) -> dict:
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
+    # Blank look values fall back to the model default (parchment / hooded_trader /
+    # general_store) so an explicit blank means "use the default".
+    for field in ("color", "silhouette", "building"):
+        if raw.get(field) in ("", None):
+            raw.pop(field, None)
+
     # Start with model defaults for optional fields
     defaults = {}
     for field in _SHOP_FIELDS:
@@ -53,10 +59,23 @@ def validate(club, raw: dict) -> dict:
     # Bind form and validate
     form = ShopForm(data)
     if not form.is_valid():
-        # Convert form errors to a flat dict
+        # Convert form errors to a flat dict. For the shop look fields, list the
+        # valid choices so a bad value's error names every allowed value.
         errors = {}
+        valid_values = {
+            "color": list(Shop.Color.values),
+            "silhouette": list(Shop.Silhouette.values),
+            "building": list(Shop.Building.values),
+        }
         for field, messages in form.errors.items():
-            errors[field] = messages[0] if messages else "Invalid"
+            message = messages[0] if messages else "Invalid"
+            if field in valid_values:
+                value = raw.get(field)
+                message = (
+                    f"'{value}' is not a valid {field}. "
+                    f"Valid values: {', '.join(valid_values[field])}."
+                )
+            errors[field] = message
         raise ChangeInvalid("Validation failed", errors=errors)
 
     cleaned = form.cleaned_data

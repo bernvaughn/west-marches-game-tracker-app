@@ -6,6 +6,8 @@ keeps limits from drifting between tools as new stories land.
 
 from items.magic_types import MagicType
 from items.rarity import GROUPS
+from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
+from shops.models import Shop
 
 MAX_NAME = 200
 MAX_DESCRIPTION = 5000
@@ -43,6 +45,27 @@ MAGIC_TYPES = tuple(MagicType.values)
 # GROUPS is [(label, [(value, label), ...]), ...]
 RARITIES = tuple(value for _label, choices in GROUPS for value, _label in choices)
 
+# Shop look choices, read from the shop model (never copied).
+SHOP_COLORS = tuple({"value": value, "label": label} for value, label in Shop.Color.choices)
+SHOP_SILHOUETTES = tuple(
+    {"value": value, "label": label} for value, label in Shop.Silhouette.choices
+)
+SHOP_BUILDINGS = tuple({"value": value, "label": label} for value, label in Shop.Building.choices)
+
+# Coin unit. Amounts are stored in copper: 1 pp = 10 gp = 100 sp = 1000 cp.
+COIN_UNITS = {
+    "unit": "copper",
+    "conversion": {
+        "sp": CP_PER_SP,
+        "gp": CP_PER_GP,
+        "pp": CP_PER_PP,
+    },
+}
+
+COIN_UNIT_SENTENCE = (
+    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
+)
+
 LIMITS = {
     "max_name": MAX_NAME,
     "max_description": MAX_DESCRIPTION,
@@ -67,6 +90,10 @@ LIMITS = {
     "max_slots": MAX_SLOTS,
     "max_slot_options": MAX_SLOT_OPTIONS,
     "max_bundle_children": MAX_BUNDLE_CHILDREN,
+    "shop_colors": SHOP_COLORS,
+    "shop_silhouettes": SHOP_SILHOUETTES,
+    "shop_buildings": SHOP_BUILDINGS,
+    "coin_units": COIN_UNITS,
 }
 
 # Maps a field name (as it appears in payloads) to the LIMITS key that governs it.

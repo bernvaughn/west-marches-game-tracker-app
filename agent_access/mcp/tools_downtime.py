@@ -25,6 +25,7 @@ from agent_access.services.pending import (
     find_by_idempotency_key,
 )
 from downtime.models import DowntimeAction
+from ledger.coins import format_coins
 
 from .server import ToolError, agent_tool
 
@@ -44,15 +45,39 @@ def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
     return base + path
 
 
+def _with_coins_formatted(payload: Any) -> Any:
+    """Return a copy of `payload` with `coins_formatted` added to each reward entry.
+
+    Never mutates the input. Only entries that are dicts with an int `coins`
+    get the new key; everything else is copied as-is.
+    """
+    if not isinstance(payload, dict):
+        return payload
+    result = {}
+    for key, value in payload.items():
+        if key == "entries" and isinstance(value, list):
+            result[key] = [
+                {**entry, "coins_formatted": format_coins(entry["coins"])}
+                if isinstance(entry, dict)
+                and isinstance(entry.get("coins"), int)
+                and not isinstance(entry.get("coins"), bool)
+                else entry
+                for entry in value
+            ]
+        else:
+            result[key] = value
+    return result
+
+
 def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
     """Serialize a ProposedChange for MCP responses."""
     return {
         "proposed_change_id": change.pk,
         "kind": change.kind,
         "status": change.status,
-        "payload": change.payload,
-        "before": change.before,
-        "applied": change.applied,
+        "payload": _with_coins_formatted(change.payload),
+        "before": _with_coins_formatted(change.before),
+        "applied": _with_coins_formatted(change.applied),
         "review_url": _review_url(mcp_ctx, change.club, change),
     }
 
@@ -120,6 +145,8 @@ def propose_downtime_action(
 
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending downtime action proposals per connection.
+
+    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     name = (name or "").strip()
     if not name:
@@ -227,6 +254,8 @@ def propose_downtime_action_update(
 
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending downtime_action_update proposals per connection.
+
+    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     name = (name or "").strip()
     if not name:

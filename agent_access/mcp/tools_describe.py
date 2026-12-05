@@ -26,8 +26,10 @@ def describe_mcp(ctx) -> dict[str, Any]:
       Each field has: name, type, required, default, enum, limit {key, value}
     - kinds: list of {key, label} from the change kind registry
     - limits: all integer values from LIMITS (e.g., max_name, min_cost)
-    - allowed_values: all non-integer values from LIMITS (e.g., statuses, magic_types)
+    - allowed_values: all non-integer values from LIMITS (e.g., statuses, magic_types,
+      shop_colors, shop_silhouettes, shop_buildings, coin_units)
     - cost_rule: human-readable rule for downtime action cost
+    - coin_rule: human-readable rule for the coin unit (copper pieces)
     """
     # 1. Tools from the MCP server registry
     tools = async_to_sync(server.list_tools)()
@@ -109,10 +111,17 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "Points are spent at downtime actions; items and coins are spent elsewhere (quests, shops)."
     )
 
+    # 5. Coin rule in words
+    coin_rule = (
+        "Coin amounts are stored in copper pieces (cp). "
+        "10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50 cp."
+    )
+
     return {
         "tools": tools_out,
         "kinds": kinds_out,
         "limits": limits_out,
         "allowed_values": allowed_values_out,
         "cost_rule": cost_rule,
+        "coin_rule": coin_rule,
     }

@@ -306,6 +306,7 @@ def get_quest(ctx, quest_id: int) -> dict[str, Any]:
                 "item_name": r.item.name if r.item else None,
                 "quantity": r.quantity,
                 "coins": r.coins,
+                "coins_formatted": format_coins(r.coins),
             }
             for r in quest.rewards.select_related("item").order_by("id")
         ],
@@ -347,6 +348,7 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
                 "weight": entry.weight,
                 "chance_pct": round(pct, 2),
                 "coins": entry.coins,
+                "coins_formatted": format_coins(entry.coins),
                 "items": [
                     {
                         "item_id": ei.item_id,
