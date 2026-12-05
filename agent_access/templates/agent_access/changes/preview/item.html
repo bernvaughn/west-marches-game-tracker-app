@@ -4,7 +4,7 @@
 <p>The item no longer exists.</p>
 {% else %}
 {% if preview.retiring %}
-<p>{% include "components/badge.html" with status="neutral" text="Will be retired" %}</p>
+<p>{% include "components/badge.html" with status="neutral" text=preview.retire_text %}</p>
 {% endif %}
 {% if preview.changed %}
 <p><strong>Changed in this proposal:</strong> {{ preview.changed|join:", " }}</p>

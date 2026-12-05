@@ -306,6 +306,7 @@ def preview_item(change):
 
     missing = False
     retiring = kind == "item_retire"
+    retire_text = "Will be retired" if kind == "item_retire" else ""
     changed = set()
     loot_rows = None
     base_item = None
@@ -365,9 +366,23 @@ def preview_item(change):
                 loot_rows = _build_loot_rows(club, base_item, payload)
     elif kind == "item_retire":
         name = payload.get("name", "")
-        # Look up without the retired=False filter: an approved retire has
-        # already set retired=True on the item.
-        item = Item.objects.for_club(club).filter(name__iexact=name).first()
+
+        if change.status == "approved" or change.status in ("rejected", "undone"):
+            # Decided retire: use change.target (set by apply).
+            item = change.target
+            if item is None:
+                # Fall back to looking up by name, prefer active item.
+                item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
+                if item is None:
+                    item = Item.objects.for_club(club).filter(name__iexact=name).first()
+            retiring = True
+            retire_text = "Retired"
+        else:
+            # Pending retire: same filter as item_retire.apply (active items only).
+            item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
+            retiring = True
+            retire_text = "Will be retired"
+
         if item is None:
             missing = True
             item = Item(name=name)
@@ -392,6 +407,7 @@ def preview_item(change):
             "changed": sorted(changed),
             "missing": missing,
             "retiring": retiring,
+            "retire_text": retire_text if kind == "item_retire" else "Will be retired",
             "title": title,
         },
     )

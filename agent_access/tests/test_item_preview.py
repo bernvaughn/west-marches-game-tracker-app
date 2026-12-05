@@ -316,6 +316,30 @@ def test_item_retire_approved_shows_real_item(club_admin, club, login, gm_connec
     assert "The item no longer exists" not in content
 
 
+def test_item_retire_pending_retired_namesake_shows_active(club_admin, club, login, gm_connection):
+    """Pending retire with a retired same-named item shows the active item's value."""
+    # Retired namesake with same name (lower pk)
+    Item.objects.create(
+        club=club,
+        name="Grandfather Clock",
+        symbol="OLD",
+        value_cp=100,
+        weight_hundredth_lb=100,
+        retired=True,
+    )
+    # Active item to retire (300 gp, 120 lb)
+    _make_item(club)
+    change = _propose_item_retire(club_admin, club, gm_connection)
+    client = login(club_admin)
+    response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
+    content = response.content.decode()
+
+    assert "Grandfather Clock" in content
+    assert "Will be retired" in content
+    assert "300 gp" in content  # active item's value, not the retired one's 1 gp
+    assert "120.0 lb" in content
+
+
 # ---------------------------------------------------------------------------
 # Item update: missing item
 # ---------------------------------------------------------------------------
