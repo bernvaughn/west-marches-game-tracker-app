@@ -7,6 +7,11 @@ fully visible.
 Also checks that the club name and character label are not truncated at
 1200-1599 px for all roles.
 
+At phone width (390 px) the GM top bar must not scroll sideways on the
+dashboard, inbox and club settings pages, every visible header shortcut icon
+must be at least ``--wm-size-touch`` wide for every role, and the player's
+"Maybe" button must show dark ink on its warning fill (contrast >= 4.5:1).
+
 Run with: uv run pytest -m browser scripts/test_topbar_overflow.py
 """
 
@@ -41,6 +46,24 @@ WIDTHS = (
 )
 HEIGHT = 800
 SHOPS_URL = "/c/demo/shops/"
+
+# GM pages that must not scroll sideways at phone width (390 px). The header is
+# shared, so every GM page overflows by the same 6 px on main.
+GM_PAGES_390 = (
+    "/c/demo/",  # dashboard
+    "/c/demo/shops/",  # shops / award loot entry
+    "/c/demo/accounts/messages/",  # inbox
+    "/c/demo/accounts/settings/",  # club settings
+    "/c/demo/characters/bulk-award/",  # award loot
+)
+
+# Narrow widths, besides 390 px, where the GM top bar overflowed on main.
+NARROW_WIDTHS = (576, 600, 640)
+
+SESSION_URL = "/c/demo/sessions/3/"
+
+# Minimum contrast ratio (WCAG AA) for normal text.
+MIN_CONTRAST = 4.5
 
 
 def _page_size(page):
@@ -85,6 +108,53 @@ def _truncation(page):
     }
 
 
+def _shortcut_widths(page):
+    """Width in px of each visible header shortcut icon."""
+    return page.evaluate(
+        """() => [...document.querySelectorAll('.wm-shortcut')]
+        .filter(el => el.offsetParent !== null)
+        .map(el => el.getBoundingClientRect().width)"""
+    )
+
+
+def _touch_size(page):
+    """Px value of the --wm-size-touch token."""
+    return page.evaluate(
+        "parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wm-size-touch'))"
+    )
+
+
+def _maybe_colors(page):
+    """Computed color and background-color of the player's Maybe button."""
+    locator = page.locator(".btn-warning").first
+    if not locator.count():
+        return None
+    return page.evaluate(
+        """el => ({
+            color: getComputedStyle(el).color,
+            backgroundColor: getComputedStyle(el).backgroundColor,
+        })""",
+        locator.element_handle(),
+    )
+
+
+def _contrast_ratio(color_a, color_b):
+    """WCAG contrast ratio between two computed 'rgb(r, g, b)' strings."""
+
+    def linear(c):
+        c = c / 255.0
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    def luminance(color):
+        parts = [float(c) for c in color.strip("rgb() ").split(",")]
+        red, green, blue = parts[0], parts[1], parts[2]
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+
+    light = max(luminance(color_a), luminance(color_b))
+    dark = min(luminance(color_a), luminance(color_b))
+    return (light + 0.05) / (dark + 0.05)
+
+
 @pytest.mark.browser
 def test_topbar_fits_without_sideways_scroll():
     """No sideways scroll on the top bar at any tested width for any role.
@@ -92,6 +162,10 @@ def test_topbar_fits_without_sideways_scroll():
     At 1280 px for the GM the Approvals button and its caret are fully visible
     (right edge within the viewport). Fails on main for GM at 1200, 1240 and
     1280 px.
+
+    At 390 px the GM top bar shows no sideways scroll on the dashboard,
+    inbox and club settings pages (and the shops / award loot pages), because
+    shortcut ranks 7-9 are hidden below 700px.
 
     Also asserts that at 1200-1599 px the club name and character label are
     not truncated for any role.
@@ -153,7 +227,99 @@ def test_topbar_fits_without_sideways_scroll():
                                             f"clientWidth={char['clientWidth']} "
                                             f"text='{char['text']}'"
                                         )
+                            # GM phone-width pages: no sideways scroll on the
+                            # dashboard, inbox and club settings pages at 390 px
+                            # (and the other narrow widths where main overflowed).
+                            if role == "gm":
+                                page.set_viewport_size({"width": 390, "height": HEIGHT})
+                                for url in GM_PAGES_390:
+                                    page.goto(f"{server.base_url}{url}", wait_until="networkidle")
+                                    sizes = _page_size(page)
+                                    assert sizes["scrollWidth"] <= sizes["innerWidth"], (
+                                        f"gm @390px {url}: scrollWidth "
+                                        f"{sizes['scrollWidth']} > innerWidth "
+                                        f"{sizes['innerWidth']}"
+                                    )
+                                for width in NARROW_WIDTHS:
+                                    page.set_viewport_size({"width": width, "height": HEIGHT})
+                                    page.goto(
+                                        f"{server.base_url}{SHOPS_URL}",
+                                        wait_until="networkidle",
+                                    )
+                                    sizes = _page_size(page)
+                                    assert sizes["scrollWidth"] <= sizes["innerWidth"], (
+                                        f"gm @{width}px: scrollWidth "
+                                        f"{sizes['scrollWidth']} > innerWidth "
+                                        f"{sizes['innerWidth']}"
+                                    )
                         finally:
                             context.close()
+                finally:
+                    browser.close()
+
+
+@pytest.mark.browser
+def test_shortcut_icons_meet_touch_target_at_390():
+    """Every visible header shortcut icon is at least --wm-size-touch wide at 390 px."""
+    with tempfile.TemporaryDirectory(prefix="topbar-touch-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    for role in ("gm", "player", "admin"):
+                        context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
+                        page = context.new_page()
+                        try:
+                            login(page, server.base_url, role)
+                            page.goto(
+                                f"{server.base_url}{SHOPS_URL}",
+                                wait_until="networkidle",
+                            )
+                            touch = _touch_size(page)
+                            widths = _shortcut_widths(page)
+                            assert widths, f"{role} @390: no shortcut icons found"
+                            for width in widths:
+                                assert width >= touch - 1, (
+                                    f"{role} @390: shortcut icon {width:.1f}px wide, "
+                                    f"need at least {touch:.0f}px (--wm-size-touch)"
+                                )
+                        finally:
+                            context.close()
+                finally:
+                    browser.close()
+
+
+@pytest.mark.browser
+def test_maybe_button_contrast_at_390():
+    """The player's "Maybe" button has dark ink on its warning fill (>= 4.5:1)."""
+    with tempfile.TemporaryDirectory(prefix="topbar-maybe-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
+                    page = context.new_page()
+                    try:
+                        login(page, server.base_url, "player")
+                        page.goto(
+                            f"{server.base_url}{SESSION_URL}",
+                            wait_until="networkidle",
+                        )
+                        colors = _maybe_colors(page)
+                        assert colors is not None, (
+                            "player @390: Maybe button (.btn-warning) not found"
+                        )
+                        ratio = _contrast_ratio(colors["color"], colors["backgroundColor"])
+                        assert ratio >= MIN_CONTRAST, (
+                            f"player @390: Maybe contrast {ratio:.2f}:1 "
+                            f"({colors['color']} on {colors['backgroundColor']}), "
+                            f"need at least {MIN_CONTRAST}:1"
+                        )
+                    finally:
+                        context.close()
                 finally:
                     browser.close()
