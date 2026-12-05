@@ -17,7 +17,11 @@ from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 
 pytestmark = [pytest.mark.django_db]
 
-TODAY = timezone.localdate()
+
+def _today():
+    return timezone.localdate()
+
+
 CREATE_KIND = "quest_create"
 UPDATE_KIND = "quest_update"
 RETIRE_KIND = "quest_retire"
@@ -250,7 +254,7 @@ def test_validate_create_ended_name_allowed(gm_connection, club, item):
     conn, _ = gm_connection
     from agent_access.change_kinds.quest_create import validate
 
-    _make_quest(club, "Herbs", end_date=TODAY - timedelta(days=1))  # ended
+    _make_quest(club, "Herbs", end_date=_today() - timedelta(days=1))  # ended
     cleaned = validate(
         conn.club,
         {
@@ -708,7 +712,7 @@ def test_validate_retire_valid_defaults_today(gm_connection, club):
 
     _make_quest(club, "Herbs")
     cleaned = validate(conn.club, {"name": "Herbs"})
-    assert cleaned["end_date"] == TODAY.isoformat()
+    assert cleaned["end_date"] == _today().isoformat()
 
 
 def test_validate_retire_with_end_date(gm_connection, club):
@@ -1003,7 +1007,7 @@ def test_undo_create_refuses_completions(club_admin, gm_connection, club, charac
     )
     change = approve(change, club_admin)
     quest = change.target
-    QuestCompletion.objects.create(quest=quest, character=character, date=TODAY)
+    QuestCompletion.objects.create(quest=quest, character=character, date=_today())
 
     with pytest.raises(ChangeNotUndoable, match="completed since it was created"):
         undo(change, club_admin)
@@ -1245,7 +1249,7 @@ def test_undo_update_refuses_completions(club_admin, gm_connection, club, charac
         {"name": "Herbs", "rewards": [{"coins": 200}]},
     )
     change = approve(change, club_admin)
-    QuestCompletion.objects.create(quest=quest, character=character, date=TODAY)
+    QuestCompletion.objects.create(quest=quest, character=character, date=_today())
 
     with pytest.raises(ChangeNotUndoable, match="completed since it was updated"):
         undo(change, club_admin)
@@ -1279,7 +1283,7 @@ def test_approve_retire_defaults_end_date_today(club_admin, gm_connection, club)
     change = approve(change, club_admin)
     quest = change.target
     quest.refresh_from_db()
-    assert quest.end_date == TODAY
+    assert quest.end_date == _today()
 
 
 def test_approve_retire_stale_refuses(club_admin, gm_connection, club):
@@ -1333,7 +1337,7 @@ def test_undo_retire_ignores_completions(club_admin, gm_connection, club, charac
     quest = _make_quest(club, "Herbs")
     change, _ = _propose(conn, RETIRE_KIND, {"name": "Herbs", "end_date": "2026-01-01"})
     change = approve(change, club_admin)
-    QuestCompletion.objects.create(quest=quest, character=character, date=TODAY)
+    QuestCompletion.objects.create(quest=quest, character=character, date=_today())
 
     # This should succeed - retire undo only checks end_date
     undo(change, club_admin)
@@ -1577,8 +1581,8 @@ def test_list_quests_only_this_club(
 def test_list_quests_status(call, gm_connection, club):
     import sys
 
-    q1 = _make_quest(club, "Upcoming", start_date=TODAY + timedelta(days=2))
-    q2 = _make_quest(club, "Ended", end_date=TODAY - timedelta(days=1))
+    q1 = _make_quest(club, "Upcoming", start_date=_today() + timedelta(days=2))
+    q2 = _make_quest(club, "Ended", end_date=_today() - timedelta(days=1))
     q3 = _make_quest(club, "Live")
     print(f"DEBUG: Created quests: {q1.pk}, {q2.pk}, {q3.pk}", file=sys.stderr)
     print(f"DEBUG: Club quests count: {Quest.objects.for_club(club).count()}", file=sys.stderr)
@@ -1904,7 +1908,7 @@ def test_mcp_propose_retire_ok(call, gm_connection, club):
     assert not err
     assert res["structuredContent"]["created"] is True
     assert res["structuredContent"]["kind"] == RETIRE_KIND
-    assert res["structuredContent"]["payload"]["end_date"] == TODAY.isoformat()
+    assert res["structuredContent"]["payload"]["end_date"] == _today().isoformat()
     assert Quest.objects.get(name="Herbs").end_date is None  # unchanged until approval
 
 

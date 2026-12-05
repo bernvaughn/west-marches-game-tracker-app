@@ -19,7 +19,10 @@ from quests.models import Quest, QuestCompletion
 
 pytestmark = [pytest.mark.django_db]
 
-TODAY = timezone.localdate()
+
+def _today():
+    return timezone.localdate()
+
 
 H = {"HTTP_HOST": "testserver"}
 
@@ -495,7 +498,7 @@ def test_undo_refuses_after_quest_completion(gm_connection, club, club_admin, ch
 
     quest_child = change.children.get(temp_id="$quest")
     quest = quest_child.target
-    QuestCompletion.objects.create(quest=quest, character=character, date=TODAY)
+    QuestCompletion.objects.create(quest=quest, character=character, date=_today())
 
     with pytest.raises(ChangeNotUndoable) as exc:
         undo(change, club_admin)

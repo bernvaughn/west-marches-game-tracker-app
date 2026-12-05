@@ -124,7 +124,8 @@ def test_tools_listed(mcp_raw, world):
         assert tools[name]["description"]
 
 
-today = timezone.localdate()
+def _today():
+    return timezone.localdate()
 
 
 @pytest.fixture
@@ -134,7 +135,7 @@ def quests(club, item, other_club):
         club=club,
         name="Pelts for the Tanner",
         description="Bring winter pelts to the tanner.",
-        start_date=today - timedelta(days=7),
+        start_date=_today() - timedelta(days=7),
     )
     QuestRequirement.objects.create(quest=live, item=item, quantity=2)
     QuestReward.objects.create(quest=live, coins=1000)
@@ -143,7 +144,7 @@ def quests(club, item, other_club):
         club=club,
         name="Raid the outpost",
         description="Scout first.",
-        start_date=today + timedelta(days=1),
+        start_date=_today() + timedelta(days=1),
     )
     QuestRequirement.objects.create(quest=upcoming, item=item, quantity=1)
     QuestReward.objects.create(quest=upcoming, coins=500)
@@ -151,8 +152,8 @@ def quests(club, item, other_club):
         club=club,
         name="Old quest",
         description="Finished long ago.",
-        start_date=today - timedelta(days=10),
-        end_date=today - timedelta(days=1),
+        start_date=_today() - timedelta(days=10),
+        end_date=_today() - timedelta(days=1),
     )
     QuestRequirement.objects.create(quest=ended, item=item, quantity=3)
     QuestReward.objects.create(quest=ended, coins=100)
@@ -161,7 +162,7 @@ def quests(club, item, other_club):
         club=other_club,
         name="Other club quest",
         description="Foreign.",
-        start_date=today - timedelta(days=7),
+        start_date=_today() - timedelta(days=7),
     )
     QuestRequirement.objects.create(quest=other, item=other_item, quantity=1)
     QuestReward.objects.create(quest=other, coins=999)
@@ -258,8 +259,8 @@ def test_get_quest(mcp, world, quests, item):
 
 def test_get_quest_completions(mcp, world, quests, character):
     q = quests["live"]
-    QuestCompletion.objects.create(quest=q, character=character, date=today)
-    QuestCompletion.objects.create(quest=q, character=character, date=today)
+    QuestCompletion.objects.create(quest=q, character=character, date=_today())
+    QuestCompletion.objects.create(quest=q, character=character, date=_today())
     data = sc(mcp, world["secret"], "get_quest", quest_id=q.pk)
     assert data["completions_count"] == 2
     assert data["character_completions"] == {str(character.pk): 2}
