@@ -42,6 +42,16 @@ a { text-underline-offset: 2px; }
 .btn-success { --bs-btn-bg: var(--wm-success); --bs-btn-border-color: var(--wm-success); --bs-btn-color: var(--wm-on-accent);
   --bs-btn-hover-bg: var(--wm-success); --bs-btn-hover-border-color: var(--wm-success); --bs-btn-hover-color: var(--wm-on-accent);
   --bs-btn-active-bg: var(--wm-success); --bs-btn-active-border-color: var(--wm-success); --bs-btn-active-color: var(--wm-on-accent); }
+.btn-warning { --bs-btn-bg: var(--wm-warning-bg); --bs-btn-border-color: var(--wm-warning); --bs-btn-color: var(--wm-text);
+  color: var(--wm-text);
+  --bs-btn-hover-bg: var(--bs-warning-border-subtle); --bs-btn-hover-border-color: var(--bs-warning-border-subtle); --bs-btn-hover-color: var(--wm-text);
+  --bs-btn-active-bg: var(--bs-warning-border-subtle); --bs-btn-active-border-color: var(--bs-warning-border-subtle); --bs-btn-active-color: var(--wm-text);
+  --bs-btn-disabled-bg: var(--wm-warning-bg); --bs-btn-disabled-border-color: var(--wm-text-muted); --bs-btn-disabled-color: var(--wm-text-muted); }
+.btn-outline-warning { --bs-btn-color: var(--wm-text); --bs-btn-border-color: var(--wm-warning);
+  color: var(--wm-text);
+  --bs-btn-hover-bg: var(--wm-warning-bg); --bs-btn-hover-border-color: var(--wm-warning); --bs-btn-hover-color: var(--wm-text);
+  --bs-btn-active-bg: var(--wm-warning-bg); --bs-btn-active-border-color: var(--wm-warning); --bs-btn-active-color: var(--wm-text);
+  --bs-btn-disabled-color: var(--wm-text-muted); --bs-btn-disabled-border-color: var(--wm-text-muted); }
 .btn-outline-success { --bs-btn-color: var(--wm-success); --bs-btn-border-color: var(--wm-success);
   --bs-btn-hover-bg: var(--wm-success); --bs-btn-hover-border-color: var(--wm-success); --bs-btn-hover-color: var(--wm-on-accent); }
 .btn-link { --bs-btn-color: var(--wm-accent); --bs-btn-hover-color: var(--wm-accent-hover); }
@@ -314,7 +324,10 @@ a.wm-chip:hover { color: var(--wm-accent); }
 .site-header .approvals-menu { white-space: nowrap; }
 /* Shortcut icons leave from the right: Map, Downtime, Quests, Shops, Character,
    Sessions, The Fallen, Stats.
-   Dashboard (rank 1) always stays. Only Dashboard shows below 400px. */
+   Dashboard (rank 1) always stays. Ranks 2-6 hide as the width drops;
+   ranks 7-9 hide at 768px; at phone width (below 400px) every shortcut
+   but Dashboard hides so the top bar never scrolls. Only Dashboard shows
+   below 400px. */
 @media (max-width: 767.98px) {
   .wm-shortcut-rank-6 { display: none; }
   .wm-shortcut-rank-7 { display: none; }
@@ -325,6 +338,7 @@ a.wm-chip:hover { color: var(--wm-accent); }
 @media (max-width: 519.98px) { .wm-shortcut-rank-4 { display: none; } }
 @media (max-width: 459.98px) { .wm-shortcut-rank-3 { display: none; } }
 @media (max-width: 399.98px) { .wm-shortcut-rank-2 { display: none; } }
+@media (max-width: 399.98px) { .site-header .wm-shortcuts > li:not(.wm-shortcut-rank-1) { display: none; } }
 @media (max-width: 1199.98px) { .site-header .character-selector .dropdown-toggle { max-width: 9rem; } }
 @media (max-width: 575.98px) {
   .site-header > .wm-topbar { gap: var(--wm-space-1); }
@@ -336,7 +350,7 @@ a.wm-chip:hover { color: var(--wm-accent); }
   .site-header .approvals-menu { font-size: 0; padding-inline: .4rem; }
   .site-header .approvals-menu .badge { font-size: .75rem; }
   .site-header .approvals-menu::after { margin-left: .15rem; }
-  .site-header .wm-shortcut { padding-inline: .4rem; }
+  .site-header .wm-shortcut { padding-inline: .4rem; min-width: var(--wm-size-touch); justify-content: center; }
   .site-header .site-header-fixed { gap: var(--wm-space-1) !important; }
 }
 @media (max-width: 399.98px) {

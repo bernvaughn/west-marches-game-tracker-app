@@ -49,6 +49,21 @@ PHONE_WIDTHS = (360, 375, 390, 412, 430, 576, 600, 640)
 HEIGHT = 800
 SHOPS_URL = "/c/demo/shops/"
 
+# GM pages that must not scroll sideways at phone width (390 px). The header is
+# shared, so every GM page overflows by the same 6 px on main.
+GM_PAGES_390 = (
+    "/c/demo/",  # dashboard
+    "/c/demo/shops/",  # shops / award loot entry
+    "/c/demo/accounts/messages/",  # inbox
+    "/c/demo/accounts/settings/",  # club settings
+    "/c/demo/characters/bulk-award/",  # award loot
+)
+
+SESSION_URL = "/c/demo/sessions/3/"
+
+# Minimum contrast ratio (WCAG AA) for normal text.
+MIN_CONTRAST = 4.5
+
 
 def _page_size(page):
     return page.evaluate(
@@ -117,6 +132,67 @@ def _truncation(page):
     }
 
 
+def _shortcut_widths(page):
+    """Width in px of each visible header shortcut icon."""
+    return page.evaluate(
+        """() => [...document.querySelectorAll('.wm-shortcut')]
+        .filter(el => el.offsetParent !== null)
+        .map(el => el.getBoundingClientRect().width)"""
+    )
+
+
+def _touch_size(page):
+    """Px value of the --wm-size-touch token, measured on a probe element.
+
+    The token is ``2.75rem`` (44 px at the default font size). Reading it with
+    ``getComputedStyle`` returns the rem string, so we probe the rendered value
+    in px instead.
+    """
+    return page.evaluate(
+        """() => {
+            const probe = document.createElement('div');
+            probe.style.width = 'var(--wm-size-touch)';
+            probe.style.position = 'absolute';
+            probe.style.visibility = 'hidden';
+            document.documentElement.appendChild(probe);
+            const width = probe.getBoundingClientRect().width;
+            probe.remove();
+            return width;
+        }"""
+    )
+
+
+def _maybe_colors(page):
+    """Computed color and background-color of the filled .btn-warning Maybe button."""
+    locator = page.locator(".btn-warning").first
+    if not locator.count():
+        return None
+    return page.evaluate(
+        """el => ({
+            color: getComputedStyle(el).color,
+            backgroundColor: getComputedStyle(el).backgroundColor,
+        })""",
+        locator.element_handle(),
+    )
+
+
+def _contrast_ratio(color_a, color_b):
+    """WCAG contrast ratio between two computed 'rgb(r, g, b)' strings."""
+
+    def linear(c):
+        c = c / 255.0
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    def luminance(color):
+        parts = [float(c) for c in color.strip("rgb() ").split(",")]
+        red, green, blue = parts[0], parts[1], parts[2]
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+
+    light = max(luminance(color_a), luminance(color_b))
+    dark = min(luminance(color_a), luminance(color_b))
+    return (light + 0.05) / (dark + 0.05)
+
+
 @pytest.mark.browser
 def test_topbar_fits_without_sideways_scroll():
     """No sideways scroll on the top bar at any tested width for any role.
@@ -124,6 +200,10 @@ def test_topbar_fits_without_sideways_scroll():
     At 1280 px for the GM the Approvals button and its caret are fully visible
     (right edge within the viewport). Fails on main for GM at 1200, 1240 and
     1280 px.
+
+    At 390 px the GM top bar shows no sideways scroll on the dashboard,
+    inbox and club settings pages (and the shops / award loot pages), because
+    shortcut ranks 7-9 are hidden below 768px.
 
     Also asserts that at 1200-1599 px the club name and character label are
     not truncated for any role.
@@ -185,6 +265,18 @@ def test_topbar_fits_without_sideways_scroll():
                                             f"clientWidth={char['clientWidth']} "
                                             f"text='{char['text']}'"
                                         )
+                            # GM phone-width pages: no sideways scroll on the
+                            # dashboard, inbox and club settings pages at 390 px.
+                            if role == "gm":
+                                page.set_viewport_size({"width": 390, "height": HEIGHT})
+                                for url in GM_PAGES_390:
+                                    page.goto(f"{server.base_url}{url}", wait_until="networkidle")
+                                    sizes = _page_size(page)
+                                    assert sizes["scrollWidth"] <= sizes["innerWidth"], (
+                                        f"gm @390px {url}: scrollWidth "
+                                        f"{sizes['scrollWidth']} > innerWidth "
+                                        f"{sizes['innerWidth']}"
+                                    )
                         finally:
                             context.close()
                 finally:
@@ -246,6 +338,123 @@ def test_gm_topbar_phone_widths():
                             assert _approvals_button_visible(page), (
                                 f"gm @{width}px: Approvals button not fully visible"
                             )
+                    finally:
+                        context.close()
+                finally:
+                    browser.close()
+
+
+@pytest.mark.browser
+def test_shortcut_icons_meet_touch_target_at_390():
+    """Every visible header shortcut icon is at least --wm-size-touch wide at 390 px."""
+    with tempfile.TemporaryDirectory(prefix="topbar-touch-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    for role in ("gm", "player", "admin"):
+                        context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
+                        page = context.new_page()
+                        try:
+                            login(page, server.base_url, role)
+                            page.goto(
+                                f"{server.base_url}{SHOPS_URL}",
+                                wait_until="networkidle",
+                            )
+                            touch = _touch_size(page)
+                            widths = _shortcut_widths(page)
+                            assert widths, f"{role} @390: no shortcut icons found"
+                            for width in widths:
+                                assert width >= touch - 0.5, (
+                                    f"{role} @390: shortcut icon {width:.1f}px wide, "
+                                    f"need at least {touch:.0f}px (--wm-size-touch)"
+                                )
+                        finally:
+                            context.close()
+                finally:
+                    browser.close()
+
+
+@pytest.mark.browser
+def test_maybe_button_contrast_at_390():
+    """The game master's filled "Maybe" button has dark ink on its warning
+    fill (>= 4.5:1). The player's Maybe is an outline button now; the filled
+    .btn-warning appears on the GM session page.
+    """
+    with tempfile.TemporaryDirectory(prefix="topbar-maybe-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
+                    page = context.new_page()
+                    try:
+                        login(page, server.base_url, "gm")
+                        page.goto(
+                            f"{server.base_url}{SESSION_URL}",
+                            wait_until="networkidle",
+                        )
+                        colors = _maybe_colors(page)
+                        assert colors is not None, "gm @390: Maybe button (.btn-warning) not found"
+                        ratio = _contrast_ratio(colors["color"], colors["backgroundColor"])
+                        assert ratio >= MIN_CONTRAST, (
+                            f"gm @390: Maybe contrast {ratio:.2f}:1 "
+                            f"({colors['color']} on {colors['backgroundColor']}), "
+                            f"need at least {MIN_CONTRAST}:1"
+                        )
+                    finally:
+                        context.close()
+                finally:
+                    browser.close()
+
+
+@pytest.mark.browser
+def test_maybe_outline_contrast_at_390():
+    """The player's unchosen Maybe button (outline) has dark ink on page background (>= 4.5:1)."""
+    with tempfile.TemporaryDirectory(prefix="topbar-maybe-outline-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
+                    page = context.new_page()
+                    try:
+                        login(page, server.base_url, "player")
+                        # Find an open session for alice - try session 4 first
+                        for session_id in (4, 3, 5, 6):
+                            page.goto(
+                                f"{server.base_url}/c/demo/sessions/{session_id}/",
+                                wait_until="networkidle",
+                            )
+                            # Check if RSVP form is present (open)
+                            maybe_btn = page.locator(".btn-outline-warning").first
+                            if maybe_btn.count():
+                                break
+                        else:
+                            pytest.skip("No open session with RSVP found for player")
+                        # Get outline Maybe button colors
+                        colors = page.evaluate(
+                            """el => ({
+                                color: getComputedStyle(el).color,
+                                backgroundColor: getComputedStyle(el).backgroundColor,
+                            })""",
+                            maybe_btn.element_handle(),
+                        )
+                        assert colors is not None, "player @390: Maybe outline button not found"
+                        # For outline button, background is transparent; use page background
+                        page_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
+                        ratio = _contrast_ratio(colors["color"], page_bg)
+                        assert ratio >= MIN_CONTRAST, (
+                            f"player @390: Maybe outline contrast {ratio:.2f}:1 "
+                            f"({colors['color']} on {page_bg}), "
+                            f"need at least {MIN_CONTRAST}:1"
+                        )
                     finally:
                         context.close()
                 finally:

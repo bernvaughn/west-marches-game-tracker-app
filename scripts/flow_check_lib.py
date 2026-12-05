@@ -96,6 +96,7 @@ def fresh_demo_db(path: str | Path) -> dict:
                 break
         else:
             raise RuntimeError("seed_demo did not output a password")
+        os.environ["DEMO_PASSWORD"] = env["DEMO_PASSWORD"]
     return env
 
 
@@ -169,7 +170,7 @@ def launch_browser(pw):
 def login(page, base_url: str, role: str, password: str | None = None) -> None:
     """Log in as a demo role and wait until the browser leaves the login page."""
     email = ROLE_EMAILS.get(role, role)
-    pwd = password or DEMO_PASSWORD
+    pwd = password or os.environ.get("DEMO_PASSWORD", DEMO_PASSWORD)
     page.goto(f"{base_url}/accounts/login/", wait_until="networkidle")
     # The login page also renders the site navigation. When already logged in as
     # another role its "Log out" form button precedes the login submit in the

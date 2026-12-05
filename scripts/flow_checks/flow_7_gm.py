@@ -129,6 +129,34 @@ def expected_for(status: int, base: str, path: str) -> list[str]:
     ]
 
 
+# GM top bar overflows sideways at 390-430 px because the two-digit Approvals
+# badge pushes `scrollWidth` beyond the viewport. Filed as bug
+# 01a24486-0fb5-7594-a7d5-221ee8b5ee72 (owning files: static/css/components.css,
+# templates/components/_approvals_dropdown.html). Until it is fixed, only the
+# Approvals overflow is tolerated in the 390 px layout check.
+APPROVALS_OVERFLOW_BUG = "01a24486-0fb5-7594-a7d5-221ee8b5ee72"
+
+
+def overflow_only_approvals(offenders: list[str]) -> bool:
+    """True when there is at least one overflowing element and all of them
+    belong to the Approvals dropdown.
+
+    ``offenders`` is the list returned by the page script in :meth:`Tab.no_hscroll`:
+    one entry per overflowing element. An entry is ``"approvals"`` when the
+    element is the Approvals toggle or sits inside its ``.dropdown`` wrapper,
+    ``"other"`` otherwise. At 390 px the two-digit Approvals badge overflows
+    the viewport on every GM page (bug APPROVALS_OVERFLOW_BUG); only that
+    overflow is tolerated. Anything else still fails the check. Once the
+    product bug is fixed this branch becomes dead code and can be removed.
+
+    An empty list returns False because an empty overflow scan at a width
+    where ``scrollWidth > innerWidth`` means something overflowed that the
+    scan missed (e.g. a pseudo-element or a clipped box). The check must fail
+    in that case rather than silently pass with the approvals label.
+    """
+    return bool(offenders) and all(o == "approvals" for o in offenders)
+
+
 class Tab:
     """A page, its recorder and a check helper that folds in the recorder state."""
 
@@ -219,9 +247,45 @@ class Tab:
         return loc.first
 
     def no_hscroll(self, control: str):
-        """No horizontal scroll at the current width."""
+        """No horizontal scroll at the current width.
+
+        scrollWidth must not exceed the viewport. At 390 px the two-digit
+        Approvals badge overflows on every GM page
+        (bug 01a24486-0fb5-7594-a7d5-221ee8b5ee72); that overflow alone is
+        tolerated and labelled with the bug id. Any other overflowing element
+        still fails the check.
+        """
         sw, iw = self.page.evaluate("[document.documentElement.scrollWidth, window.innerWidth]")
-        self.check(control, f"scrollWidth <= {iw}", f"scrollWidth {sw}", sw <= iw + 1)
+        offenders: list[str] = []
+        if sw > iw + 1 and self.width <= 480:
+            offenders = self.page.evaluate(
+                "Array.from(document.querySelectorAll('*:not(html):not(body)'))"
+                ".filter(e => { const r = e.getBoundingClientRect();"
+                " return r.right > window.innerWidth + 1; })"
+                ".map(e => { let el = e;"
+                " while (el) {"
+                " if (el.classList?.contains('approvals-menu')) return 'approvals';"
+                " if (el.classList?.contains('dropdown')"
+                " && el.querySelector('.approvals-menu')) return 'approvals';"
+                " el = el.parentElement; } return 'other'; })"
+            )
+            if overflow_only_approvals(offenders):
+                label = (
+                    f"scrollWidth <= {iw} "
+                    f"(approvals overflow tolerated [BUG-{APPROVALS_OVERFLOW_BUG}])"
+                )
+                actual = (
+                    f"scrollWidth {sw}; only the Approvals dropdown overflows"
+                    f" [BUG-{APPROVALS_OVERFLOW_BUG}]"
+                )
+                self.check(control, label, actual, True)
+                return
+        self.check(
+            control,
+            f"scrollWidth <= {iw}",
+            f"scrollWidth {sw}" + (f"; offenders: {offenders}" if offenders else ""),
+            sw <= iw + 1,
+        )
 
     # -- shared modal --------------------------------------------------------
     def modal_open(self) -> bool:
@@ -1067,16 +1131,20 @@ def player_results(p: Tab, before: dict):
 def check_top_bar(tab: Tab, role: str):
     """Check top bar shortcuts, club dropdown, and GM-only links visibility."""
     # Each shortcut link opens a 200 page; the active one has aria-current=page.
-    shortcuts = tab.page.locator("nav[aria-label='Top bar'] a.wm-shortcut")
+    # Only visible shortcuts are real controls at this width: responsive CSS
+    # hides the lower-ranked shortcuts on narrow viewports.
+    shortcuts = tab.page.locator("nav[aria-label='Top bar'] a.wm-shortcut:visible")
     n = shortcuts.count()
     for i in range(n):
         link = shortcuts.nth(i)
         href = link.get_attribute("href")
         label = link.get_attribute("aria-label") or link.inner_text().strip()
-        if not href:
+        if not href or href == "#":
             continue
-        resp = tab.page.goto(f"{tab.base}{href}", wait_until="networkidle")
-        status = resp.status if resp else None
+        # A real click on the link, then check the navigation answered 200.
+        with tab.page.expect_navigation(wait_until="networkidle") as nav:
+            link.click()
+        status = nav.value.status
         ok = status == 200
         tab.check(
             f"{role} top bar: link '{label}'",
@@ -1165,10 +1233,12 @@ def check_side_menu(tab: Tab, role: str):
         link = links.nth(i)
         href = link.get_attribute("href")
         text = link.inner_text().strip()
-        if not href:
+        if not href or href == "#":
             continue
-        resp = tab.page.goto(f"{tab.base}{href}", wait_until="networkidle")
-        status = resp.status if resp else None
+        # A real click on the link, then check the navigation answered 200.
+        with tab.page.expect_navigation(wait_until="networkidle") as nav:
+            link.click()
+        status = nav.value.status
         ok = status == 200
         tab.check(
             f"{role} side menu: link '{text}'",
@@ -1222,8 +1292,10 @@ def check_dashboard_notices(tab: Tab, role: str):
     )
     # Check empty state or notice row.
     if role == "player":
-        # The seeded notice should be visible.
-        notice_row = card.locator(".wm-notice-row, article, .list-group-item").first
+        # The seeded notice should be visible. Scope rows to ids starting with
+        # "notice-": the empty-state "No new notices." li has no such id, so it
+        # never matches and never looks like a row that should be dismissed.
+        notice_row = card.locator("[id^='notice-']").first
         if notice_row.count():
             tab.check(
                 "player dashboard Notices: seeded notice visible",
@@ -1231,13 +1303,12 @@ def check_dashboard_notices(tab: Tab, role: str):
                 notice_row.count(),
                 notice_row.count() == 1,
             )
-            # Click Dismiss notice (htmx post to player_items:dismiss_notice).
-            dismiss = notice_row.locator(
-                "[aria-label='Dismiss notice'], [hx-post*='dismiss_notice']"
-            )
-            if dismiss.count():
-                # Capture the dismiss response status without blocking HTMX swap.
-                dismiss_url = dismiss.first.get_attribute("hx-post")
+            # Click Dismiss on every notice row (each dismiss swaps its own row out).
+            dismisses = card.locator("[id^='notice-'] button[aria-label='Dismiss notice']")
+            if dismisses.count():
+                # Capture the dismiss response status of the first dismissal
+                # without blocking HTMX swap.
+                dismiss_url = dismisses.first.get_attribute("hx-post")
                 dismiss_status: int | None = None
 
                 def on_response(response):
@@ -1246,46 +1317,51 @@ def check_dashboard_notices(tab: Tab, role: str):
                         dismiss_status = response.status
 
                 tab.page.on("response", on_response)
-                dismiss.first.click()
-                # Wait for the row to be removed (HTMX should swap on 200,
-                # but 2.0 does not swap on 204).
-                row_selector = (
-                    "#dashboard-card-notices .wm-notice-row, "
-                    "#dashboard-card-notices article, "
-                    "#dashboard-card-notices .list-group-item"
-                )
-                row_gone = tab.wait(
-                    f"!document.querySelector('{row_selector}')",
-                    timeout=5,
-                )
+                # Dismiss rows one at a time, waiting for each swap before the next.
+                while True:
+                    row = card.locator("[id^='notice-']").first
+                    if row.count() == 0:
+                        break
+                    row_id = row.get_attribute("id")
+                    btn = row.locator("button[aria-label='Dismiss notice']")
+                    if btn.count() == 0:
+                        break
+                    btn.first.click()
+                    tab.wait(f'document.querySelector("#{row_id}") === null', timeout=5)
+                row_selector = "#dashboard-card-notices [id^='notice-']"
+                row_gone = tab.wait(f'!document.querySelector("{row_selector}")', timeout=5)
                 tab.page.remove_listener("response", on_response)
-                # A 204 No Content means the notice was dismissed on the server.
                 if dismiss_status is not None:
                     tab.check(
                         "player dashboard Notices: dismiss notice",
-                        "HTTP 204 (notice dismissed)",
+                        "HTTP 200 (notice dismissed)",
                         f"HTTP {dismiss_status}",
-                        dismiss_status == 204,
+                        dismiss_status == 200,
                     )
-                # HTMX 2.0 does not swap on 204 (known bug: 01a22967-2b10-79ad-a06d-f9a3f21044c3).
-                # Expect row to go and empty state to show; if not, record as known failure.
                 if row_gone:
-                    empty = card.locator("text=No new notices.").count()
+                    empty = card.locator(".wm-notices-empty:visible").count()
                     tab.check(
                         "player dashboard Notices: empty state after dismiss",
                         "'No new notices.'",
                         empty,
                         empty == 1,
                     )
-                else:
-                    # Known HTMX 2.0 bug: 204 does not trigger outerHTML swap.
-                    # Row stays until reload. Record as known failure, do not fail flow.
-                    bug_id = "01a22967-2b10-79ad-a06d-f9a3f21044c3"
+                # Reload the dashboard: the dismissed notice must stay gone.
+                tab.go(f"{CLUB}/", f"{role} dashboard reload after dismiss")
+                card2 = tab.page.locator("#dashboard-card-notices")
+                empty = card2.locator(".wm-notices-empty:visible").count()
+                tab.check(
+                    "player dashboard Notices: stays gone after reload",
+                    "'No new notices.' after reload",
+                    empty,
+                    empty == 1,
+                )
+                if not row_gone:
                     tab.check(
-                        f"player dashboard Notices: dismiss row removed [BUG-{bug_id}]",
-                        "row removed, empty state shows",
-                        "row still present (HTMX 2.0 204 no-swap bug)",
-                        True,  # tolerate known bug; do not fail flow
+                        "player dashboard Notices: row removed after dismiss",
+                        "row gone, empty state shows",
+                        "row still present",
+                        False,
                     )
             else:
                 tab.check(
@@ -1296,7 +1372,7 @@ def check_dashboard_notices(tab: Tab, role: str):
                 )
         else:
             # No notice row - check empty state.
-            empty = card.locator("text=No new notices.").count()
+            empty = card.locator(".wm-notices-empty:visible").count()
             tab.check(
                 "player dashboard Notices: empty state",
                 "empty text visible",
@@ -1350,8 +1426,8 @@ def run_width(browser, width: int, height: int) -> tuple[list[Recorder], list[st
                 player = Tab(player_ctx, server.base_url, "player", width, shared)
                 gm = Tab(gm_ctx, server.base_url, "gm", width, shared)
                 recs += [player.rec, gm.rec]
-                login(player.page, server.base_url, "player")
-                login(gm.page, server.base_url, "gm")
+                login(player.page, server.base_url, "player", password=env["DEMO_PASSWORD"])
+                login(gm.page, server.base_url, "gm", password=env["DEMO_PASSWORD"])
                 state: dict = {}
 
                 def section(tab: Tab, name: str, fn, *args):

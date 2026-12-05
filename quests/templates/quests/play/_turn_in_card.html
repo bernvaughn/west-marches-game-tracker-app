@@ -33,7 +33,7 @@
           {% if reward.coins %}{{ reward.coins|coins }}{% endif %}
           {% if reward.item %}
             {% if reward.coins %}, {% endif %}
-            {{ reward.quantity }}{% if reward.item.is_stacked %} {{ reward.item.unit_name }}{% else %} x{% endif %} {% include "items/_item_name.html" with item=reward.item %}
+            {{ reward.quantity }}{% if reward.item.is_stacked %} {{ reward.item.unit_name }}{% else %} x{% endif %} {% include "items/_item_name.html" with item=reward.item info=True %}
             {% loot_preview reward.item as loot_rows %}
             {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
           {% endif %}

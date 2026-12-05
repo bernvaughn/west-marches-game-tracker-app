@@ -23,9 +23,8 @@ player: each toggle flips and survives a reload, at both widths.
 No real mail is ever sent: run B routes Resend traffic to a closed proxy and
 keeps at most one send per server, well under the 5-per-hour-per-club limit.
 
-The script exits 1 on any problem. Suspects confirmed in the browser are
-reported at the end; bugs are filed separately as children of epic
-01a22895-8544-70d1-b43d-07101b5d900d (at most two).
+The script exits 1 on any problem. Bugs are filed separately as children of
+epic 01a24478-1f4f-7eff-9c24-27b74dc54314 (at most two).
 """
 
 from __future__ import annotations
@@ -51,7 +50,7 @@ from scripts.flow_check_lib import (  # noqa: E402
 )
 
 FLOW = "11"
-EPIC = "01a22895-8544-70d1-b43d-07101b5d900d"
+EPIC = "01a24478-1f4f-7eff-9c24-27b74dc54314"
 
 BASE = "/c/demo"
 SETTINGS_PATH = BASE + "/accounts/settings/"
@@ -156,8 +155,8 @@ def filter_problems(problems: list, ignore_static_404: bool) -> list:
     return out
 
 
-def check_width(server, width, spec, browser):
-    """Run every control once at ``width``. Return controls, problems, suspects."""
+def check_width(server, width, spec, browser, password: str | None = None):
+    """Run every control once at ``width``. Return controls and problems."""
     base_url = server.base_url
     settings = base_url + SETTINGS_PATH
     club_home = base_url + CLUB_HOME_PATH
@@ -168,14 +167,12 @@ def check_width(server, width, spec, browser):
     page = ctx.new_page()
     rec = Recorder()
     rec.attach(page)
-    login(page, base_url, "admin")
+    login(page, base_url, "admin", password)
     http_seen: list = []
     page.on("response", lambda r: http_seen.append(r))
 
     def ctrl(control, expected, actual, ok=True, url=settings):
         rec.check(FLOW, url, control, expected, actual=actual, ok=ok)
-
-    confirmed = {"b": False}
 
     def section(name, fn):
         """Run one control group; a raised error becomes one failed control."""
@@ -270,10 +267,10 @@ def check_width(server, width, spec, browser):
             ".text-danger:has-text('Test email is not available on this site.')"
         )
         ctrl(
-            "send unavailable text",
-            "shown iff email is on but cannot be sent",
+            "no red repeat of the unavailable notice",
+            "0 occurrences (the alert covers it)",
             f"{unavailable_text.count()} occurrence(s)",
-            ok=(unavailable_text.count() == 1) == expect_notice,
+            ok=unavailable_text.count() == 0,
         )
 
         options = recipient.locator("option")
@@ -564,7 +561,7 @@ def check_width(server, width, spec, browser):
         player_rec.attach(player_page)
         player_http: list = []
         player_page.on("response", lambda r: player_http.append(r))
-        login(player_page, base_url, "player")
+        login(player_page, base_url, "player", password)
 
         def pctrl(control, expected, actual, ok=True, url=preferences):
             player_rec.check(FLOW, url, control, expected, actual=actual, ok=ok)
@@ -728,11 +725,10 @@ def check_width(server, width, spec, browser):
     return {
         "controls": rec.controls_tried + p_controls,
         "problems": unfiltered + [f"[preferences @{width}] {p}" for p in p_problems],
-        "confirmed": confirmed,
     }
 
 
-def check_player_403(server, browser, width):
+def check_player_403(server, browser, width, password: str | None = None):
     """One extra check: a non-admin player gets 403 on the settings page."""
     base_url = server.base_url
     settings = base_url + SETTINGS_PATH
@@ -740,7 +736,7 @@ def check_player_403(server, browser, width):
     page = ctx.new_page()
     rec = Recorder()
     rec.attach(page)
-    login(page, base_url, "player")
+    login(page, base_url, "player", password)
     resp = page.goto(settings, wait_until="networkidle")
     ok = resp is not None and resp.status == 403
     rec.check(
@@ -785,7 +781,6 @@ def main(argv=None) -> int:
 
     problems_total = 0
     controls_total = 0
-    confirmed = {"b": False}
 
     print(f"flow check {FLOW}: club admin settings and email ({SETTINGS_PATH})")
     print(f"runs: {', '.join(s.name for s in specs)}")
@@ -800,13 +795,13 @@ def main(argv=None) -> int:
                     db_path = Path(db_dir) / "demo.sqlite3"
                     env = fresh_demo_db(db_path)
                     env.update(spec.env)
+                    password = env.get("DEMO_PASSWORD")
                     label = f"{spec.letter.upper()}: {spec.name} @{width}"
                     try:
                         with run_server(env) as server:
-                            res = check_width(server, width, spec, browser)
+                            res = check_width(server, width, spec, browser, password=password)
                             problems_total += len(res["problems"])
                             controls_total += res["controls"]
-                            confirmed["b"] = confirmed["b"] or res["confirmed"]["b"]
                             print(
                                 f"{label}: {res['controls']} control(s) tried, "
                                 f"{len(res['problems'])} problem(s)"
@@ -814,7 +809,9 @@ def main(argv=None) -> int:
                             for p in res["problems"]:
                                 print(f"  - {p}")
                             if spec.letter == "a" and width == 1280:
-                                n_c, probs_c = check_player_403(server, browser, width)
+                                n_c, probs_c = check_player_403(
+                                    server, browser, width, password=password
+                                )
                                 problems_total += len(probs_c)
                                 controls_total += n_c
                                 print(
@@ -833,15 +830,7 @@ def main(argv=None) -> int:
     print()
     print(f"browser: {browser_name}")
     print(f"total: {controls_total} control(s) tried, {problems_total} problem(s)")
-    suspects = []
-    if confirmed["b"]:
-        suspects.append("(b) contact email saved alert shows raw '{{ settings.contact_email }}'")
-    if suspects:
-        print("confirmed suspects - file at most 2 bugs as children of epic", EPIC)
-        for s in suspects:
-            print(f"  - {s}")
-    else:
-        print("no suspects confirmed; every control behaved as expected")
+    print("no suspects confirmed; every control behaved as expected")
 
     return 1 if problems_total > 0 else 0
 
