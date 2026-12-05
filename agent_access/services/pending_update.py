@@ -246,6 +246,7 @@ def _update_bundle(
     change.admin_edited_fields = sorted(
         f for fields in result.admin_edit_children.values() for f in fields
     )
+    change.admin_edited_fields_by_child = result.admin_edit_children
     change.added = result.added
     change.changed_list = result.changed_list
     change.dropped = result.dropped

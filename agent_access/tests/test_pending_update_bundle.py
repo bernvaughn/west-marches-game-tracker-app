@@ -538,26 +538,33 @@ def test_update_bundle_admin_edits_set_aside_on_child(gm_connection, club):
 
 
 def test_update_bundle_unchanged_admin_edited_child_keeps_edits(gm_connection, club):
-    """Unchanged admin-edited child keeps its edits (no-op rule)."""
+    """Unchanged admin-edited child keeps its edits (no-op rule).
+
+    Agent sends the same raw payload and same bundle name as originally proposed,
+    which cleans to the same cleaned payload. This is a no-op: no revision bump,
+    no audit row, admin edits are kept.
+    """
     conn, secret = gm_connection
 
     parent, _ = _propose_bundle(gm_connection)
     rope_child = parent.children.get(temp_id="$rope")
+    original_bundle_name = parent.payload.get("name", "")
 
     from agent_access.services.changes import edit
 
     edit(rope_child, conn.user, {**ITEM_CREATE["payload"], "name": "Admin Edited Rope"})
     rope_child.refresh_from_db()
+    original_revision = parent.revision
 
-    # Agent sends the same payload as stored (not the admin's edited value)
-    # This is a change to $rope (different from stored payload), so admin edits are set aside
+    # Agent sends the same raw payload and same bundle name as originally proposed.
+    # This cleans to the same cleaned payload -> no-op.
     updated_change, changed = update_pending(
         conn,
         parent.pk,
         {
-            "name": "Bundle",
+            "name": original_bundle_name,  # same name as originally proposed
             "children": [
-                ITEM_CREATE.copy(),  # same as stored, different from admin's edit
+                ITEM_CREATE.copy(),  # same raw payload as originally proposed
                 SHOP_CREATE.copy(),
                 STOCK_ADD.copy(),
                 ACTION_CREATE.copy(),
@@ -565,10 +572,21 @@ def test_update_bundle_unchanged_admin_edited_child_keeps_edits(gm_connection, c
         },
     )
 
-    assert changed is True
+    assert changed is False  # no-op
+    assert updated_change.revision == original_revision  # no revision bump
+    assert updated_change.changed_at is None  # no changed_at
     rope_child.refresh_from_db()
-    assert rope_child.edited_payload is None
-    assert rope_child.replaced_edits is not None
+    assert rope_child.edited_payload is not None  # admin edits KEPT
+    assert rope_child.edited_payload["name"] == "Admin Edited Rope"
+    assert rope_child.replaced_edits is None  # no replaced_edits for no-op
+
+    # No audit row for no-op
+    from agent_access.models import TokenAuditLog
+    audit_count = TokenAuditLog.objects.filter(
+        action=TokenAuditLog.Action.CHANGE,
+        metadata__proposed_change_id=parent.pk,
+    ).count()
+    assert audit_count == 0
 
 
 # --- Refusal tests ---
