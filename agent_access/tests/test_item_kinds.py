@@ -1028,3 +1028,73 @@ def test_item_update_validate_refuses_bool_weight(call, gm_connection, club):
     )
     assert err
     assert "weight must be an integer" in res["content"][0]["text"].lower()
+
+
+# =============================================================================
+# Approve from the review page: it posts every saved payload key back
+# =============================================================================
+
+
+def _review_form(change, **overrides):
+    """What the review page posts: one field_<key> per saved payload key."""
+    import json
+
+    data = {}
+    for key, value in change.payload.items():
+        if isinstance(value, bool):
+            if value:
+                data[f"field_{key}"] = "on"
+        elif isinstance(value, (list, dict)):
+            data[f"field_{key}"] = json.dumps(value)
+        else:
+            data[f"field_{key}"] = "" if value is None else value
+    data.update(overrides)
+    return data
+
+
+@pytest.mark.parametrize("weight_lb, expected", [("1.25", 125), (None, None)])
+def test_approve_item_create_from_review_form(
+    call, call_view, gm_connection, club, club_admin, weight_lb, expected
+):
+    """Approving an item from the review page works, with or without a weight."""
+    _, secret = gm_connection
+    args = {"name": "Form Item", "value_cp": 50}
+    if weight_lb is not None:
+        args["weight_lb"] = weight_lb
+    err, res = call(secret, "propose_item", **args)
+    assert not err
+    change = ProposedChange.objects.get(pk=res["structuredContent"]["proposed_change_id"])
+
+    resp = call_view(club_admin, "change_approve", club.slug, change.pk, _review_form(change))
+    assert resp.status_code == 302, (
+        [str(m) for m in resp.context["messages"]] if resp.status_code == 200 else ""
+    )
+    assert Item.objects.get(name="Form Item").weight_hundredth_lb == expected
+
+
+def test_approve_item_create_with_edited_weight(call, call_view, gm_connection, club, club_admin):
+    """The admin can change the saved weight (in hundredths of a lb) while approving."""
+    _, secret = gm_connection
+    err, res = call(secret, "propose_item", name="Heavier", weight_lb="1.25")
+    assert not err
+    change = ProposedChange.objects.get(pk=res["structuredContent"]["proposed_change_id"])
+
+    form = _review_form(change, field_weight_hundredth_lb="300")
+    resp = call_view(club_admin, "change_approve", club.slug, change.pk, form)
+    assert resp.status_code == 302
+    assert Item.objects.get(name="Heavier").weight_hundredth_lb == 300
+
+
+def test_approve_item_update_from_review_form(call, call_view, gm_connection, club, club_admin):
+    """An item update with a weight can also be approved from the review page."""
+    _, secret = gm_connection
+    Item.objects.create(club=club, name="Lantern", value_cp=10)
+    err, res = call(secret, "propose_item_update", name="Lantern", weight_lb="2.5")
+    assert not err
+    change = ProposedChange.objects.get(pk=res["structuredContent"]["proposed_change_id"])
+
+    resp = call_view(club_admin, "change_approve", club.slug, change.pk, _review_form(change))
+    assert resp.status_code == 302, (
+        [str(m) for m in resp.context["messages"]] if resp.status_code == 200 else ""
+    )
+    assert Item.objects.get(name="Lantern").weight_hundredth_lb == 250

@@ -43,6 +43,25 @@ ITEM_FIELDS = [
 ]
 
 
+def saved_payload_to_raw(raw: dict) -> dict:
+    """Turn a saved proposal payload back into the form agents send.
+
+    A saved proposal keeps cleaned values. The review page posts every saved
+    key back, so validate sees them. Two differ from what an agent sends:
+    the weight is saved as `weight_hundredth_lb`, and a non-container item
+    saves an empty `slots` list. Convert both so a saved proposal can be
+    edited and approved.
+    """
+    raw = dict(raw)
+    if "weight_hundredth_lb" in raw:
+        hundredths = raw.pop("weight_hundredth_lb")
+        if "weight_lb" not in raw:
+            raw["weight_lb"] = _weight_lb(hundredths) if isinstance(hundredths, int) else hundredths
+    if raw.get("slots") == [] and "is_container" in raw and not raw["is_container"]:
+        del raw["slots"]
+    return raw
+
+
 def item_fields(item) -> dict:
     """Read an Item's proposal fields as JSON-safe values."""
     return {
