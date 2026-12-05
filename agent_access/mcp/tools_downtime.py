@@ -139,14 +139,16 @@ def propose_downtime_action(
     idempotency key.
 
     `entries` is the reward table, defaulting to an empty table. Each entry is
-    {"label", "weight" (>= 1), "coins" (>= 0), "items": [{"item_id", "quantity" (>= 1)}]}.
+    {"label", "weight" (>= 1, relative chance), "coins" (>= 0, copper), "items": [{"item_id", "quantity" (>= 1)}]}.
     At most 25 entries and 20 items per entry. An entry with no coins and no
     items is allowed (it pays nothing). Unknown item ids are refused.
+    Weight is a relative chance, not a percent.
 
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending downtime action proposals per connection.
 
-    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    Units: cost is in downtime points. Entry weight is a relative chance.
+    Coins are in copper pieces: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 1 gp is 100 cp.
     """
     name = (name or "").strip()
     if not name:
@@ -247,15 +249,17 @@ def propose_downtime_action_update(
 
     `entries` replaces the whole reward table when provided; omit it to leave
     the table unchanged, or pass [] to clear it. Each entry is
-    {"label", "weight" (>= 1), "coins" (>= 0), "items": [{"item_id", "quantity" (>= 1)}]}.
+    {"label", "weight" (>= 1, relative chance), "coins" (>= 0, copper), "items": [{"item_id", "quantity" (>= 1)}]}.
     At most 25 entries and 20 items per entry. Unknown item ids are refused.
+    Weight is a relative chance, not a percent.
 
     Refused if the action changed since the proposal (stale) at approval time.
 
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending downtime_action_update proposals per connection.
 
-    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    Units: cost is in downtime points. Entry weight is a relative chance.
+    Coins are in copper pieces: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 1 gp is 100 cp.
     """
     name = (name or "").strip()
     if not name:

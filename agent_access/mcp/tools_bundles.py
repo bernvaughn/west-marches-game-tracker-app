@@ -119,7 +119,9 @@ def propose_bundle(
     A blank shop look color becomes parchment, a blank silhouette becomes
     hooded_trader, and a blank building becomes general_store.
 
-    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    Units: item weight_lb in pounds, value_cp in copper; downtime cost in points,
+    entry weight is relative chance; shop percents in permille (100 = 100%);
+    quest reward coins in copper. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp.
     """
     # Build flat dict and validate via shared helper
     flat = {}

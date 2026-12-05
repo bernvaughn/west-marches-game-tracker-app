@@ -34,7 +34,11 @@ class AwardLine(BaseModel):
         None, description="Id of an item you proposed that is not yet approved. One amount kind."
     )
     coins_cp: int | None = Field(
-        None, description="Coins in copper pieces, greater than zero. One amount kind."
+        None,
+        description=(
+            "Coins in copper pieces (cp), greater than zero. "
+            "10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp. One amount kind."
+        ),
     )
     quantity: int | None = Field(
         None, description="How many items, greater than zero. Items only. Default 1."
@@ -131,7 +135,8 @@ def propose_awards(
     review page until the game master either fixes the line (changes the character or removes
     it) or explicitly confirms the archived lines.
 
-    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    Units: coins_cp is in copper pieces.
+    10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 1 gp is 100 cp.
     """
     key = (idempotency_key or "").strip()
     if not key or len(key) > MAX_KEY:

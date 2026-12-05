@@ -88,7 +88,7 @@
     {% if edit_errors %}
       <div class="alert alert-danger wm-alert wm-alert--danger" role="alert">
         {% for field, message in edit_errors.items %}
-          <div><strong>{{ field }}:</strong> {{ message }}</div>
+          <div><strong>{{ field|default:field }}:</strong> {{ message }}</div>
         {% endfor %}
       </div>
     {% endif %}
@@ -96,17 +96,22 @@
       {% csrf_token %}
       {% for f in fields %}
         <div class="mb-3">
-          <label class="form-label">{{ f.key }}</label>
+          <label class="form-label" for="{{ f.input_id }}">{{ f.label }}</label>
+          {% if f.help %}
+            <div class="form-text" id="help_{{ f.input_id }}">{{ f.help }}</div>
+          {% endif %}
           {% if f.kind == "checkbox" %}
-            <div class="form-check"><input type="checkbox" class="form-check-input" name="field_{{ f.key }}" {% if f.value %}checked{% endif %}></div>
+            <div class="form-check"><input type="checkbox" class="form-check-input" name="field_{{ f.key }}" id="{{ f.input_id }}" {% if f.value %}checked{% endif %}></div>
           {% elif f.kind == "number" %}
-            <input type="number" class="form-control" name="field_{{ f.key }}" value="{{ f.value }}">
+            <input type="number" class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" value="{{ f.value }}" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>
           {% elif f.kind == "textarea" %}
-            <textarea class="form-control" name="field_{{ f.key }}" rows="3">{{ f.value }}</textarea>
+            <textarea class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" rows="3" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>{{ f.value }}</textarea>
           {% elif f.kind == "json" %}
-            <textarea class="form-control" name="field_{{ f.key }}" rows="6">{{ f.value_json }}</textarea>
+            <textarea class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" rows="6" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>{{ f.value_json }}</textarea>
+          {% elif f.kind == "weight" %}
+            <input type="text" class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" value="{{ f.value }}" inputmode="decimal" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>
           {% else %}
-            <input type="text" class="form-control" name="field_{{ f.key }}" value="{{ f.value }}">
+            <input type="text" class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" value="{{ f.value }}" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>
           {% endif %}
         </div>
       {% endfor %}

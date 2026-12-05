@@ -1,6 +1,6 @@
 {% load coins accounts_tags weights %}
 {% include "components/card_open.html" with title="Item" %}
-{% include "items/_details_body.html" with item=preview.item loot_rows=None %}
+{% with weight_precision=2 %}{% include "items/_details_body.html" with item=preview.item loot_rows=None %}{% endwith %}
 {% if preview.payload.gm_details %}
 {% include "components/card_open.html" with title="GM-only details" %}
 <dl class="wm-dl wm-item-detail"><dt>GM-only details</dt><dd>{{ preview.payload.gm_details|linebreaks }}</dd></dl>

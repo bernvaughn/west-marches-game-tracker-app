@@ -59,7 +59,7 @@ def propose_quest(
 
     `requirements` is a list of {"item_id" (or "item_ref"), "quantity" (>= 1)}.
     At least one requirement is required. Each item can appear only once.
-    `rewards` is a list of {"item_id" (or "item_ref"), "quantity" (>= 1), "coins" (>= 0)}.
+    `rewards` is a list of {"item_id" (or "item_ref"), "quantity" (>= 1), "coins" (>= 0, copper)}.
     Each reward row needs an item (with quantity >= 1) or coins >= 1.
     At least one reward is required.
 
@@ -69,8 +69,8 @@ def propose_quest(
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending quest_create proposals per connection.
 
-    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp,
-    so 5 sp is 50.
+    Units: reward coins are in copper pieces. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp,
+    so 1 gp is 100 cp.
     """
     name = (name or "").strip()
     if not name:
@@ -186,7 +186,7 @@ def propose_quest_update(
     At least one requirement must remain.
     `rewards` replaces the whole list when provided; omit it to leave
     the list unchanged. Each reward is {"item_id" (or "item_ref"),
-      "quantity" (>= 1), "coins" (>= 0)}.
+      "quantity" (>= 1), "coins" (>= 0, copper)}.
     Each reward row needs an item (with quantity >= 1) or coins >= 1.
     At least one reward must remain.
 
@@ -198,8 +198,8 @@ def propose_quest_update(
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending quest_update proposals per connection.
 
-    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp,
-    so 5 sp is 50.
+    Units: reward coins are in copper pieces. 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp,
+    so 1 gp is 100 cp.
     """
     name = (name or "").strip()
     if not name:

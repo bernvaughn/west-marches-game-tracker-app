@@ -1,12 +1,14 @@
 """The item_update change kind."""
 
+from items.weights import format_weight
+
+from ..field_help import field_label
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     ITEM_FIELDS,
     active_name_clash,
     format_slots_text,
-    format_weight,
     item_fields,
     item_slots,
     replace_slots,
@@ -382,25 +384,27 @@ def diff(change) -> list[DiffRow]:
         elif field == "weight_lb":
             before_hundredths = before_fields.get("weight_hundredth_lb")
             after_hundredths = payload.get("weight_hundredth_lb", before_hundredths)
-            before_str = (
-                format_weight(before_hundredths) if before_hundredths is not None else "not listed"
-            )
-            after_str = (
-                format_weight(after_hundredths) if after_hundredths is not None else "not listed"
-            )
+            if before_hundredths is not None:
+                before_str = format_weight(before_hundredths, precision=2)
+            else:
+                before_str = "not listed"
+            if after_hundredths is not None:
+                after_str = format_weight(after_hundredths, precision=2)
+            else:
+                after_str = "not listed"
         elif field in ("is_container", "is_stacked"):
             before_str = "Yes" if before_val else "No"
             after_str = "Yes" if after_val else "No"
         else:
             before_str = str(before_val) if before_val not in (None, "") else "—"
             after_str = str(after_val) if after_val not in (None, "") else "—"
-        rows.append(DiffRow(label=FIELD_LABELS[field], before=before_str, after=after_str))
+        rows.append(DiffRow(label=field_label(field), before=before_str, after=after_str))
 
     # new_name row if present
     if "new_name" in payload:
         rows.append(
             DiffRow(
-                label=FIELD_LABELS["new_name"],
+                label=field_label("new_name"),
                 before="—",
                 after=payload["new_name"],
             )
@@ -411,7 +415,7 @@ def diff(change) -> list[DiffRow]:
     after_slots = payload.get("slots", before_slots)
     rows.append(
         DiffRow(
-            label="Loot table",
+            label=field_label("slots"),
             before=format_slots_text(before_slots),
             after=format_slots_text(after_slots),
         )

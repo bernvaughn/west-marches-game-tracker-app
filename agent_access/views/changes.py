@@ -12,6 +12,8 @@ from accounts.scoping import club_get_object_or_404, club_queryset
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
+from ..change_kinds.item import _weight_lb, validate_weight_lb
+from ..field_help import field_help, field_label
 from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.changes import approve, edit, reject, undo
@@ -45,26 +47,49 @@ def change_summary(change) -> str:
     return change.kind
 
 
-def _payload_form_fields(payload):
-    """Describe each payload key as an editable form field."""
+def _payload_form_fields(payload, posted=None):
+    """Describe each payload key as an editable form field.
+
+    For weight_hundredth_lb, show as weight_lb in pounds with up to 2 decimals.
+    When `posted` is given (error re-render), show the posted text for that field.
+    """
     fields = []
+    posted = posted or {}
     for key, value in (payload or {}).items():
-        if isinstance(value, bool):
-            kind = "checkbox"
-        elif isinstance(value, int):
-            kind = "number"
-        elif isinstance(value, (list, dict)):
-            kind = "json"
-        elif isinstance(value, str) and len(value) > 60:
-            kind = "textarea"
+        # Special handling for weight: stored as hundredths, shown as pounds
+        if key == "weight_hundredth_lb":
+            form_key = "weight_lb"
+            kind = "weight"
+            # Show posted value if available, else convert from hundredths
+            if form_key in posted:
+                display_value = posted[form_key]
+            elif value is not None:
+                display_value = _weight_lb(value)
+            else:
+                display_value = ""
         else:
-            kind = "text"
+            form_key = key
+            if isinstance(value, bool):
+                kind = "checkbox"
+            elif isinstance(value, int):
+                kind = "number"
+            elif isinstance(value, (list, dict)):
+                kind = "json"
+            elif isinstance(value, str) and len(value) > 60:
+                kind = "textarea"
+            else:
+                kind = "text"
+            display_value = posted.get(form_key, "" if value is None else value)
+
         fields.append(
             {
-                "key": key,
+                "key": form_key,
+                "label": field_label(form_key),
+                "help": field_help(form_key),
                 "kind": kind,
-                "value": "" if value is None else value,
+                "value": display_value,
                 "value_json": json.dumps(value) if kind == "json" else "",
+                "input_id": f"id_field_{form_key}",
             }
         )
     return fields
@@ -80,21 +105,43 @@ def _payload_from_post(request, payload):
     if not posted:
         return None
     out = {}
+    errors = {}
     for key, value in (payload or {}).items():
-        name = f"field_{key}"
-        try:
-            if isinstance(value, bool):
-                out[key] = request.POST.get(name) == "on"
-            elif isinstance(value, int):
-                raw = request.POST.get(name, "")
-                out[key] = int(raw) if raw != "" else value
-            elif isinstance(value, (list, dict)):
-                raw = request.POST.get(name, "")
-                out[key] = json.loads(raw) if raw != "" else value
+        # Special handling for weight: form sends weight_lb, we validate and convert
+        if key == "weight_hundredth_lb":
+            form_key = "weight_lb"
+            raw = request.POST.get(f"field_{form_key}", "").strip()
+            if raw == "":
+                out["weight_lb"] = None
             else:
-                out[key] = request.POST.get(name, "" if value is None else value)
-        except (ValueError, TypeError) as exc:
-            raise ChangeInvalid(f"Invalid value for {key}") from exc
+                try:
+                    hundredths = validate_weight_lb(raw)
+                    out["weight_lb"] = raw  # keep clean string for re-render
+                except ChangeInvalid as exc:
+                    error_dict = getattr(exc, "errors", {})
+                    if error_dict:
+                        errors["weight_lb"] = next(iter(error_dict.values()))
+                    else:
+                        errors["weight_lb"] = str(exc)
+        else:
+            name = f"field_{key}"
+            try:
+                if isinstance(value, bool):
+                    out[key] = request.POST.get(name) == "on"
+                elif isinstance(value, int):
+                    raw = request.POST.get(name, "")
+                    out[key] = int(raw) if raw != "" else value
+                elif isinstance(value, (list, dict)):
+                    raw = request.POST.get(name, "")
+                    out[key] = json.loads(raw) if raw != "" else value
+                else:
+                    out[key] = request.POST.get(name, "" if value is None else value)
+            except (ValueError, TypeError, json.JSONDecodeError) as exc:
+                raise ChangeInvalid(f"Invalid value for {key}") from exc
+
+    if errors:
+        raise ChangeInvalid("Validation failed", errors=errors)
+
     return out
 
 
@@ -136,12 +183,12 @@ def diff_versions(change):
     return rows
 
 
-def _detail_context(request, change, edit_errors=None, edit_values=None):
+def _detail_context(request, change, edit_errors=None, edit_values=None, posted=None):
     try:
         kind = get_kind(change.kind)
         kind_label = kind.label
         rows = diff_versions(change)
-        fields = _payload_form_fields(change.effective_payload)
+        fields = _payload_form_fields(change.effective_payload, posted=posted)
         editable = change.status == ProposedChange.Status.PENDING and not change.children.exists()
     except ChangeInvalid:
         kind_label = change.kind
@@ -286,7 +333,20 @@ def change_edit(request, club_slug, pk):
         return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
 
     if request.method == "POST":
-        raw = _payload_from_post(request, change.effective_payload)
+        try:
+            raw = _payload_from_post(request, change.effective_payload)
+        except ChangeInvalid as exc:
+            return render(
+                request,
+                "agent_access/changes/detail.html",
+                _detail_context(
+                    request,
+                    change,
+                    edit_errors=exc.errors or {},
+                    edit_values=exc.errors or {},
+                    posted=request.POST,
+                ),
+            )
         try:
             edit(change, request.user, raw)
             messages.success(request, "Edits saved.")
@@ -299,6 +359,7 @@ def change_edit(request, club_slug, pk):
                     change,
                     edit_errors=exc.errors or {},
                     edit_values=raw or {},
+                    posted=request.POST,
                 ),
             )
         return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
@@ -316,7 +377,20 @@ def change_approve(request, club_slug, pk):
             kind = None
         edited_raw = None
         if kind is not None:
-            edited_raw = _payload_from_post(request, change.effective_payload)
+            try:
+                edited_raw = _payload_from_post(request, change.effective_payload)
+            except ChangeInvalid as exc:
+                return render(
+                    request,
+                    "agent_access/changes/detail.html",
+                    _detail_context(
+                        request,
+                        change,
+                        edit_errors=exc.errors or {},
+                        edit_values=exc.errors or {},
+                        posted=request.POST,
+                    ),
+                )
         approve(change, request.user, edited_raw=edited_raw)
         messages.success(request, "Proposal approved.")
     except ChangeNotApplicable:

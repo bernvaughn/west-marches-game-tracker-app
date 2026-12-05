@@ -8,6 +8,7 @@ from typing import Any
 from asgiref.sync import async_to_sync
 
 from agent_access.change_kinds import all_kinds
+from agent_access.field_help import field_help
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.mcp.server import agent_tool, server
 
@@ -64,6 +65,21 @@ def describe_mcp(ctx) -> dict[str, Any]:
                 if limit_value is not None:
                     field_info["limit"] = {"key": limit_key, "value": limit_value}
 
+            # Attach unit info from field_help
+            help_text = field_help(field_name)
+            if help_text:
+                # Extract unit from help text if present
+                if "pounds" in help_text.lower():
+                    field_info["unit"] = "pounds"
+                elif "copper" in help_text.lower():
+                    field_info["unit"] = "copper"
+                elif "downtime points" in help_text.lower():
+                    field_info["unit"] = "downtime points"
+                elif "relative chance" in help_text.lower():
+                    field_info["unit"] = "relative chance"
+                elif "permille" in help_text.lower():
+                    field_info["unit"] = "permille"
+
             fields_out.append(field_info)
 
         # Check if tool accepts idempotency_key (has the parameter)
@@ -117,6 +133,24 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50 cp."
     )
 
+    # 6. Weight rule in words
+    weight_rule = (
+        "Reward entry weight is a relative chance, not a percent. "
+        "Higher weight means proportionally higher chance."
+    )
+
+    # 7. Units dict for common fields
+    units = {
+        "weight_lb": "pounds",
+        "value_cp": "copper",
+        "coins": "copper",
+        "coins_cp": "copper",
+        "cost": "downtime points",
+        "entries[].weight": "relative chance",
+        "sell_percent": "permille",
+        "buy_percent": "permille",
+    }
+
     return {
         "tools": tools_out,
         "kinds": kinds_out,
@@ -124,4 +158,6 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "allowed_values": allowed_values_out,
         "cost_rule": cost_rule,
         "coin_rule": coin_rule,
+        "weight_rule": weight_rule,
+        "units": units,
     }

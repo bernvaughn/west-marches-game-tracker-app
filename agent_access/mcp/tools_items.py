@@ -126,10 +126,11 @@ def propose_item(
     idempotency key.
 
     Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-    value_cp 0..2147483647, weight_lb up to 2 decimals, value_units >= 1.
+    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
     At most 20 pending item_create proposals per connection.
 
-    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 1 gp is 100 cp.
     """
     name = (name or "").strip()
     if not name:
@@ -262,8 +263,11 @@ def propose_item_update(
     Refused if the item changed since the proposal (stale) at approval time.
 
     Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-    value_cp 0..2147483647, weight_lb up to 2 decimals, value_units >= 1.
+    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
     At most 20 pending item_update proposals per connection.
+
+    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 1 gp is 100 cp.
     """
     name = (name or "").strip()
     if not name:
