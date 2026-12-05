@@ -51,6 +51,8 @@ def _child_cards(parent):
                 created_url = reverse("downtime:action_edit", args=[club_slug, child.target_id])
             elif child.kind in ("shop_create", "shop_stock_update"):
                 created_url = reverse("shops:detail", args=[club_slug, child.target_id])
+            elif child.kind == "quest_create":
+                created_url = reverse("quests:edit", args=[club_slug, child.target_id])
         cards.append(
             {
                 "child": child,
