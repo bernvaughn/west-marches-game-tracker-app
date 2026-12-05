@@ -37,6 +37,7 @@ def all_kinds() -> list[ChangeKind]:
 # Import shop_create to register it
 # Import downtime action kinds to register them
 # Import item kinds to register them
+# Import quest kinds to register them
 from . import (  # noqa: E402
     bundle,  # noqa: F401
     downtime_action_create,  # noqa: F401
@@ -46,6 +47,9 @@ from . import (  # noqa: E402
     item_create,  # noqa: F401
     item_retire,  # noqa: F401
     item_update,  # noqa: F401
+    quest_create,  # noqa: F401
+    quest_retire,  # noqa: F401
+    quest_update,  # noqa: F401
     shop_create,  # noqa: F401
     shop_stock_update,  # noqa: F401
 )

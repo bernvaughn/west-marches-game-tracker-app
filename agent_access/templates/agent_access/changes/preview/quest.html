@@ -1,0 +1,53 @@
+{% include "components/card_open.html" with title="Quest" %}
+<dl class="wm-dl wm-item-detail">
+  {% if preview.name %}<dt>Name</dt><dd>{{ preview.name }}</dd>{% endif %}
+  {% if preview.description %}<dt>Description</dt><dd>{{ preview.description|linebreaks }}</dd>{% endif %}
+  {% if preview.start_date %}<dt>Start date</dt><dd>{{ preview.start_date }}</dd>{% endif %}
+  {% if preview.end_date %}<dt>End date</dt><dd>{{ preview.end_date }}</dd>{% endif %}
+  {% if preview.max_completions is not None and preview.max_completions != "" %}<dt>Max completions</dt><dd>{{ preview.max_completions }}</dd>{% endif %}
+  {% if preview.max_per_character is not None and preview.max_per_character != "" %}<dt>Max per character</dt><dd>{{ preview.max_per_character }}</dd>{% endif %}
+</dl>
+
+{% if preview.requirements %}
+{% include "components/card_open.html" with title="Requirements" %}
+<div class="table-responsive wm-agent-table">
+<table class="table table-sm table-striped wm-data-table">
+  <thead><tr><th>Item</th><th>Quantity</th></tr></thead>
+  <tbody>
+  {% for req in preview.requirements %}
+    <tr>
+      <td>{{ req.item_name }}</td>
+      <td>{{ req.quantity }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "components/card_close.html" %}
+{% else %}
+<p class="text-muted"><strong>No requirements yet.</strong> Players cannot start this quest until it has requirements.</p>
+{% endif %}
+
+{% if preview.rewards %}
+{% include "components/card_open.html" with title="Rewards" %}
+<div class="table-responsive wm-agent-table">
+<table class="table table-sm table-striped wm-data-table">
+  <thead><tr><th>Item</th><th>Quantity</th><th>Coins</th></tr></thead>
+  <tbody>
+  {% for rew in preview.rewards %}
+    <tr>
+      <td>{{ rew.item_name|default:"—" }}</td>
+      <td>{{ rew.quantity|default:"—" }}</td>
+      <td>{% if rew.coins %}{{ rew.coins_formatted }} ({{ rew.coins }} cp){% else %}—{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "components/card_close.html" %}
+{% else %}
+<p class="text-muted"><strong>No rewards yet.</strong> Players cannot complete this quest until it has rewards.</p>
+{% endif %}
+
+<p class="text-muted small">{{ preview.coin_unit_sentence }}</p>
+{% include "components/card_close.html" %}

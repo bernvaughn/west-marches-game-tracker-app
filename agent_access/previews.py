@@ -7,6 +7,12 @@ edits, and they tolerate missing fields so they work before the kind's own story
 section for that kind.
 """
 
+# Quest preview constants
+COIN_UNIT_SENTENCE = (
+    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, "
+    "so 5 sp is 50."
+)
+
 
 def _chance(weight, total):
     """Whole-number chance percent for a weight share of a total."""
@@ -149,6 +155,99 @@ def preview_item(change):
 
 
 # ---------------------------------------------------------------------------
+# Quests
+# ---------------------------------------------------------------------------
+
+
+def _quest_requirement_rows(club, requirements):
+    """Build requirement rows with item names, tolerant of missing requirements."""
+    if not requirements:
+        return []
+    from items.models import Item
+
+    item_ids = [r["item_id"] for r in requirements if r.get("item_id") is not None]
+    names = {item.pk: item.name for item in Item.objects.for_club(club).filter(pk__in=item_ids)}
+    out = []
+    for req in requirements:
+        item_id = req.get("item_id")
+        name = names.get(item_id, f"item {item_id}") if item_id else "—"
+        out.append(
+            {
+                "item_id": item_id,
+                "item_name": name,
+                "quantity": req.get("quantity", 1),
+            }
+        )
+    return out
+
+
+def _quest_reward_rows(club, rewards):
+    """Build reward rows with item names and formatted coins, tolerant of missing rewards."""
+    if not rewards:
+        return []
+    from items.models import Item
+    from ledger.coins import format_coins
+
+    item_ids = [r["item_id"] for r in rewards if r.get("item_id") is not None]
+    names = {item.pk: item.name for item in Item.objects.for_club(club).filter(pk__in=item_ids)}
+    out = []
+    for rew in rewards:
+        item_id = rew.get("item_id")
+        name = names.get(item_id, f"item {item_id}") if item_id else None
+        coins = rew.get("coins", 0)
+        out.append(
+            {
+                "item_id": item_id,
+                "item_name": name,
+                "quantity": rew.get("quantity", 0),
+                "coins": coins,
+                "coins_formatted": format_coins(coins) if coins else "",
+            }
+        )
+    return out
+
+
+def preview_quest(change):
+    """Preview card for create/update/retire quests.
+
+    Falls back to change.before for update/retire fields not in the payload.
+    """
+    payload = change.effective_payload or {}
+    before = change.before or {}
+
+    # For update/retire, use before for fields not in payload
+    name = payload.get("name") or before.get("name", "")
+    description = payload.get("description") or before.get("description", "")
+    start_date = payload.get("start_date") or before.get("start_date", "")
+    end_date = payload.get("end_date") or before.get("end_date", "")
+    max_completions = payload.get("max_completions", before.get("max_completions"))
+    max_per_character = payload.get("max_per_character", before.get("max_per_character"))
+
+    requirements = payload.get("requirements") or before.get("requirements", [])
+    rewards = payload.get("rewards") or before.get("rewards", [])
+
+    req_rows = _quest_requirement_rows(change.club, requirements)
+    rew_rows = _quest_reward_rows(change.club, rewards)
+
+    ctx = {
+        "change": change,
+        "payload": payload,
+        "name": name,
+        "description": description,
+        "start_date": start_date,
+        "end_date": end_date,
+        "max_completions": max_completions,
+        "max_per_character": max_per_character,
+        "requirements": req_rows,
+        "rewards": rew_rows,
+        "has_requirements": bool(req_rows),
+        "has_rewards": bool(rew_rows),
+        "coin_unit_sentence": COIN_UNIT_SENTENCE,
+    }
+    return ("agent_access/changes/preview/quest.html", ctx)
+
+
+# ---------------------------------------------------------------------------
 # Plain text (retire, feature_request, unknown)
 # ---------------------------------------------------------------------------
 
@@ -171,6 +270,9 @@ PREVIEWS = {
     "item_create": preview_item,
     "item_update": preview_item,
     "item_retire": preview_item,
+    "quest_create": preview_quest,
+    "quest_update": preview_quest,
+    "quest_retire": preview_quest,
     "feature_request": preview_plain_text,
     "retire": preview_plain_text,
 }
