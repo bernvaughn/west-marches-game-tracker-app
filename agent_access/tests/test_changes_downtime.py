@@ -1282,8 +1282,14 @@ def test_mcp_propose_create_with_entries(call, gm_connection, club, item):
     data = res["structuredContent"]
     assert data["created"] is True
     assert data["payload"]["entries"] == [
-        {"label": "Shift", "weight": 2, "coins": 5, "items": []},
-        {"label": "Loot", "weight": 1, "coins": 0, "items": [{"item_id": item.pk, "quantity": 2}]},
+        {"label": "Shift", "weight": 2, "coins": 5, "coins_formatted": "5 cp", "items": []},
+        {
+            "label": "Loot",
+            "weight": 1,
+            "coins": 0,
+            "coins_formatted": "0 cp",
+            "items": [{"item_id": item.pk, "quantity": 2}],
+        },
     ]
     assert DowntimeAction.objects.for_club(club).count() == 0  # no row yet
 

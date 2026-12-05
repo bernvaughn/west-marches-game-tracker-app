@@ -81,6 +81,7 @@ def _serialize(batch, mcp_ctx):
                 "quantity": line.quantity,
                 "coins_cp": line.coins,
                 "coins": format_coins(line.coins) if line.coins else "",
+                "coins_formatted": format_coins(line.coins) if line.coins else "",
                 "note": line.note,
                 "date": line.date.isoformat() if line.date else None,
             }
@@ -129,6 +130,8 @@ def propose_awards(
     with a warning in the response's `warnings` list. The batch will be held back on the
     review page until the game master either fixes the line (changes the character or removes
     it) or explicitly confirms the archived lines.
+
+    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     key = (idempotency_key or "").strip()
     if not key or len(key) > MAX_KEY:

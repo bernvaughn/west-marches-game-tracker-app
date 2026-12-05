@@ -165,6 +165,10 @@ def test_limits_table_contains_all_keys():
         "max_slots",
         "max_slot_options",
         "max_bundle_children",
+        "shop_colors",
+        "shop_silhouettes",
+        "shop_buildings",
+        "coin_units",
     }
     assert set(LIMITS.keys()) == expected
 

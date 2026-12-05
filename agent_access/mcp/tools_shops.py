@@ -156,6 +156,12 @@ def propose_shop(
 
     For a shop that uses items proposed in the same bundle, use `propose_bundle`
     with `shops` and `stock` instead.
+
+    A blank color becomes parchment, a blank silhouette becomes hooded_trader, and
+    a blank building becomes general_store. The allowed color, silhouette and
+    building values (with labels) are listed in `describe_mcp` `allowed_values`
+    under shop_colors, shop_silhouettes and shop_buildings. None of these fields
+    is required.
     """
     name = (name or "").strip()
     if not name:
