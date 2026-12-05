@@ -1310,9 +1310,9 @@ def check_dashboard_notices(tab: Tab, role: str):
                     if btn.count() == 0:
                         break
                     btn.first.click()
-                    tab.wait(f"document.querySelector('#{row_id}') === null", timeout=5)
+                    tab.wait(f"document.querySelector(\"#{row_id}\") === null", timeout=5)
                 row_selector = "#dashboard-card-notices [id^='notice-']"
-                row_gone = tab.wait(f"!document.querySelector('{row_selector}')", timeout=5)
+                row_gone = tab.wait(f"!document.querySelector(\"{row_selector}\")", timeout=5)
                 tab.page.remove_listener("response", on_response)
                 if dismiss_status is not None:
                     tab.check(
