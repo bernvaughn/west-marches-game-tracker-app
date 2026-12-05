@@ -22,7 +22,7 @@
 </section>
 {% include "player_characters/characters/_fanfare_assets.html" %}
 {% endif %}
-<div class="wm-board" hx-get="{% url 'quests:index' club.slug %}" hx-trigger="questCompleted from:body" hx-target=".wm-board" hx-swap="outerHTML">
+<div class="wm-board" hx-get="{% url 'quests:index' club.slug %}" hx-trigger="questCompleted from:body" hx-target=".wm-board" hx-swap="outerHTML" hx-disinherit="hx-swap">
   {% if board %}
   <ul class="wm-board-grid">
     {% for quest in board %}
