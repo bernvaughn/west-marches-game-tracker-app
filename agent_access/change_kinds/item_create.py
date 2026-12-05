@@ -10,6 +10,7 @@ from .item import (
     item_fields,
     item_slots,
     replace_slots,
+    saved_payload_to_raw,
     validate_magic_type,
     validate_name,
     validate_rarity,
@@ -45,6 +46,7 @@ def validate(club, raw: dict) -> dict:
       itself), qty_min>=1, qty_max>=qty_min, weight>=1.
     - Depth (max 3) and cycles checked.
     """
+    raw = saved_payload_to_raw(raw)
     unknown = set(raw.keys()) - set(ITEM_FIELDS)
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
