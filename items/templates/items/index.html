@@ -18,11 +18,14 @@
   {% include "components/page_header.html" with title="Items" %}
 {% endif %}
 {% if is_admin %}
-<p>{% if show_retired %}<a href="{% url 'items:index' club.slug %}{% if magic_type %}?magic_type={{ magic_type }}{% endif %}">Hide retired</a>
+<p>{% if show_retired %}<a href="{% url 'items:index' club.slug %}{{ hide_retired_qs }}">Hide retired</a>
   {% else %}<a href="{% url 'items:index' club.slug %}?retired=1{{ retired_qs }}">Show retired</a>{% endif %}</p>
 {% endif %}
 <form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3 no-print">
   {% if show_retired %}<input type="hidden" name="retired" value="1">{% endif %}
+  {% if weight_sort %}<input type="hidden" name="weight" value="{{ weight_sort }}">{% endif %}
+  <div><label for="id_q" class="form-label">Search items</label>
+  <input type="search" name="q" id="id_q" maxlength="200" value="{{ q }}" class="form-control"></div>
   <div><label for="id_magic_type" class="form-label">Magic item type</label>
   <select name="magic_type" id="id_magic_type" class="form-select">
     <option value="">All items</option>
@@ -30,8 +33,11 @@
   </select></div>
   <div class="form-check"><input type="checkbox" name="no_weight" id="id_no_weight" class="form-check-input"{% if no_weight %} checked{% endif %}><label class="form-check-label" for="id_no_weight">No weight listed</label></div>
   <button class="btn btn-outline-secondary" type="submit">Filter</button>
-  <a class="btn btn-outline-secondary" href="{% url 'items:index' club.slug %}{% if show_retired %}?retired=1{% endif %}">Clear</a>
+  <a class="btn btn-outline-secondary" href="{{ clear_url }}">Clear</a>
 </form>
+{% if searching %}
+<p role="status">{{ result_count }} item{{ result_count|pluralize }} match{{ result_count|pluralize:"es," }} "{{ q }}".</p>
+{% endif %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-items-table">
   <thead><tr><th>Name</th><th class="wm-col-optional">Rarity</th><th class="wm-col-optional">Magic type</th><th class="num">Value</th><th class="num wm-col-optional"><a href="{% if weight_sort == 'asc' %}{{ weight_desc_url }}{% elif weight_sort == 'desc' %}{{ weight_off_url }}{% else %}{{ weight_asc_url }}{% endif %}" class="text-decoration-none">{% if weight_sort == 'asc' %}▲ {% elif weight_sort == 'desc' %}▼ {% endif %}Weight</a></th>{% if show_counts %}<th class="num wm-col-optional">Characters</th><th class="num wm-col-optional">Held</th>{% endif %}<th class="actions"><span class="visually-hidden">Where to buy</span></th></tr></thead>
   <tbody>
@@ -46,7 +52,7 @@
       <td class="actions">{% if i.for_sale and not i.retired %}{% url 'items:where_to_buy' club.slug i.pk as wtb_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ wtb_url }}" hx-get="{{ wtb_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Where to buy" aria-label="Where to buy {{ i.name }}">{% include "components/icon.html" with name="shop" %}</a>{% endif %}</td>
     </tr>
   {% empty %}
-    {% include "components/data_table_empty.html" with cols=show_counts|yesno:"8,6" text="No items." %}
+    {% include "components/data_table_empty.html" with cols=show_counts|yesno:"8,6" text=empty_text action_url=clear_url action_label="Clear" %}
   {% endfor %}
   </tbody>
 </table></div>

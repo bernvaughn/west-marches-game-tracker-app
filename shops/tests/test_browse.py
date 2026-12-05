@@ -42,6 +42,8 @@ def test_detail_shows_price_and_quantity(login, player, club, shop, always_open,
     assert format_coins(100) in body
     assert "Rope" in body
     assert ">2<" in body
+    assert '<th class="num">Amount in stock</th>' in body
+    assert ">Quantity<" not in body
     assert "Sell to" not in body
     assert url("buy", club, shop.id, stock.id) in body
 
