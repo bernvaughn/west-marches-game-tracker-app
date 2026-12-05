@@ -1,6 +1,6 @@
 """The bundle change kind: a parent proposal whose children are applied together.
 
-A bundle is a parent ``ProposedChange`` with one child row per item/action/shop/stock.
+A bundle is a parent ``ProposedChange`` with one child row per item/action/shop/stock/quest.
 Children link to each other by temp id (``$item1``). A ref is written
 ``item_ref: "$temp_id"`` or ``shop_ref: "$temp_id"`` in place of an ``item_id``
 or ``shop_id`` at these locations:
@@ -8,6 +8,7 @@ or ``shop_id`` at these locations:
 * ``item_create``: ``slots[*].options[*].item_ref``
 * ``downtime_action_create``: ``entries[*].items[*].item_ref``
 * ``shop_stock_update``: ``lines[*].item_ref`` and top-level ``shop_ref``
+* ``quest_create``: ``requirements[*].item_ref`` and ``rewards[*].item_ref``
 
 Children must be in dependency order: a ref must point to an earlier child,
 so forward refs (and therefore cycles) are refused.
@@ -36,7 +37,13 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotApplicable, ChangeNotUndoa
 TEMP_ID_RE = re.compile(r"^\$[a-z][a-z0-9_]{0,38}$")
 
 # Child kinds allowed in a bundle (S4). S8 extends this table.
-CHILD_KINDS = {"item_create", "downtime_action_create", "shop_create", "shop_stock_update"}
+CHILD_KINDS = {
+    "item_create",
+    "downtime_action_create",
+    "shop_create",
+    "shop_stock_update",
+    "quest_create",
+}
 
 # Ref spec table: kind -> list of ref specs.
 # Each spec: (container_key, list_key, ref_key, target_key, target_family).
@@ -52,6 +59,10 @@ REF_SPECS = {
     "shop_stock_update": [
         ("lines", None, "item_ref", "item_id", "item"),
         (None, None, "shop_ref", "shop_id", "shop"),
+    ],
+    "quest_create": [
+        ("requirements", None, "item_ref", "item_id", "item"),
+        ("rewards", None, "item_ref", "item_id", "item"),
     ],
 }
 
@@ -188,18 +199,18 @@ def validate(club, raw: dict) -> dict:
     """Dry-run validate a bundle. Rolls back every write. Returns the cleaned
     bundle payload with ``item_ref`` / ``shop_ref`` restored at ref positions.
 
-    Accepts either ``children`` (native bundle format) or ``items``/``shops``/``stock``/``action``
+    Accepts either ``children`` (native bundle format) or ``items``/``shops``/``stock``/``action``/``quest``
     (the flat format used by the ``propose_bundle`` MCP tool and ``validate("bundle", ...)``).
     Flat entries are converted to ``children`` with appropriate kinds.
     """
-    unknown = set(raw.keys()) - {"name", "children", "items", "shops", "stock", "action"}
+    unknown = set(raw.keys()) - {"name", "children", "items", "shops", "stock", "action", "quest"}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
     name = (raw.get("name") or "").strip()
     children_raw = raw.get("children")
 
-    # Convert flat ``items``/``shops``/``stock``/``action`` to ``children`` format.
+    # Convert flat ``items``/``shops``/``stock``/``action``/``quest`` to ``children`` format.
     if children_raw is None:
         # Extract only the flat-format keys for flat_to_children
         flat = {}
@@ -211,6 +222,8 @@ def validate(club, raw: dict) -> dict:
             flat["stock"] = raw["stock"]
         if "action" in raw:
             flat["action"] = raw["action"]
+        if "quest" in raw:
+            flat["quest"] = raw["quest"]
         children_raw = flat_to_children(flat)
     if not isinstance(children_raw, list):
         raise ChangeInvalid("children must be a list of child proposals.")
@@ -246,6 +259,11 @@ def validate(club, raw: dict) -> dict:
             )
         cleaned_children.append({"temp_id": temp_id, "kind": kind_key, "payload": payload})
 
+    # One quest rule: a bundle may hold at most one quest.
+    quest_count = sum(1 for child in cleaned_children if child["kind"] == "quest_create")
+    if quest_count > 1:
+        raise ChangeInvalid("A bundle may hold at most one quest.")
+
     # Validate bundle-specific rules: no id+ref in same position, no change/remove in stock.
     for child in cleaned_children:
         if child["kind"] == "shop_stock_update":
@@ -275,6 +293,22 @@ def validate(club, raw: dict) -> dict:
                         f"{child['temp_id']}: lines[{line_idx}]: "
                         f"Bundle stock lines can only add. Use propose_shop_stock to "
                         "change or remove stock."
+                    )
+        if child["kind"] == "quest_create":
+            payload = child["payload"]
+            # Check requirements for both item_id and item_ref
+            requirements = payload.get("requirements") or []
+            for req_idx, req in enumerate(requirements):
+                if isinstance(req, dict) and "item_id" in req and "item_ref" in req:
+                    raise ChangeInvalid(
+                        f"{child['temp_id']}: requirements[{req_idx}]: both item_id and item_ref provided."
+                    )
+            # Check rewards for both item_id and item_ref
+            rewards = payload.get("rewards") or []
+            for rew_idx, rew in enumerate(rewards):
+                if isinstance(rew, dict) and "item_id" in rew and "item_ref" in rew:
+                    raise ChangeInvalid(
+                        f"{child['temp_id']}: rewards[{rew_idx}]: both item_id and item_ref provided."
                     )
 
     declared = {child["temp_id"] for child in cleaned_children}
@@ -494,6 +528,8 @@ def _child_name(child) -> str:
                 return f"Stock for {shop.name}"
             return f"Stock for shop {shop_id}"
         return f"Stock for {child.temp_id}"
+    if child.kind == "quest_create":
+        return payload.get("name", child.temp_id)
     return payload.get("name", child.temp_id)
 
 
@@ -549,13 +585,14 @@ def diff(change) -> list[DiffRow]:
 def flat_to_children(flat: dict) -> list[dict]:
     """Convert and validate flat bundle format to children list.
 
-    Accepts a dict with optional keys: items, shops, stock, action.
-    Order: items, shops, stock, action. This order ensures refs resolve:
+    Accepts a dict with optional keys: items, shops, stock, action, quest.
+    Order: items, shops, stock, action, quest. This order ensures refs resolve:
     items can be referenced by stock, shops can be referenced by stock,
-    action can reference items.
+    action can reference items, quest can reference items.
 
-    Each item/shop/stock/action dict must have a ``temp_id`` field (required for
-    items and shops; optional for stock and action with defaults $stock1.. and $action).
+    Each item/shop/stock/action/quest dict must have a ``temp_id`` field (required for
+    items and shops; optional for stock, action and quest with defaults
+    $stock1.., $action, $quest).
     Stock entries require shop_ref or shop_id and a non-empty lines list.
     Each line requires item_ref or item_id and action must be 'add'.
 
@@ -579,6 +616,10 @@ def flat_to_children(flat: dict) -> list[dict]:
     if action is not None:
         if not isinstance(action, dict):
             raise ChangeInvalid("action must be an object.")
+    quest = flat.get("quest")
+    if quest is not None:
+        if not isinstance(quest, dict):
+            raise ChangeInvalid("quest must be an object.")
 
     children = []
     # Items
@@ -643,6 +684,18 @@ def flat_to_children(flat: dict) -> list[dict]:
         if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
             raise ChangeInvalid("action: temp_id must match ^\\$[a-z][a-z0-9_]{0,38}$")
         children.append({"temp_id": temp_id, "kind": "downtime_action_create", "payload": payload})
+
+    # Quest (appended last, after action, so its items always come earlier)
+    quest = flat.get("quest")
+    if quest is not None:
+        if not isinstance(quest, dict):
+            raise ChangeInvalid("quest must be an object.")
+        payload = dict(quest)
+        temp_id = payload.pop("temp_id", "$quest")
+        if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+            raise ChangeInvalid("quest: temp_id must match ^\$[a-z][a-z0-9_]{0,38}$")
+        children.append({"temp_id": temp_id, "kind": "quest_create", "payload": payload})
+
     return children
 
 

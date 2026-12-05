@@ -119,99 +119,76 @@ def validate_requirements(club, rows):
     """Validate and clean the requirements list.
 
     Returns a list of {"item_id", "quantity"}.
-    Every error names the requirement index.
+    Collects all errors (one per bad row) and raises once with errors dict.
     """
     from items.models import Item
 
-    if not isinstance(rows, list):
-        raise ChangeInvalid(
-            "Requirements must be a list.", errors={"requirements": "Requirements must be a list."}
-        )
-
+    errors = {}
     cleaned = []
     item_ids = set()
-    for index, row in enumerate(rows):
-        prefix = f"requirements[{index}]"
-        if not isinstance(row, dict):
-            raise ChangeInvalid(
-                f"{prefix} must be an object.", errors={prefix: f"{prefix} must be an object."}
-            )
 
-        # Accept item_id or item_ref (bundle feature); enforce exactly one
-        item_id = row.get("item_id")
-        item_ref = row.get("item_ref")
-        has_id = item_id is not None
-        has_ref = item_ref is not None
-        if has_id and has_ref:
-            raise ChangeInvalid(
-                f"{prefix}: provide item_id or item_ref, not both.",
-                errors={prefix: "Provide item_id or item_ref, not both."},
-            )
-        if not has_id and not has_ref:
-            raise ChangeInvalid(
-                f"{prefix}: item_id is required (item_ref only works inside a bundle).",
-                errors={prefix: "item_id is required (item_ref only works inside a bundle)."},
-            )
-        if has_ref:
-            raise ChangeInvalid(
-                f"{prefix}: item_ref only works inside a bundle (propose_bundle). Use item_id.",
-                errors={
-                    prefix: "item_ref only works inside a bundle (propose_bundle). Use item_id."
-                },
-            )
+    if not isinstance(rows, list):
+        errors["requirements"] = "Requirements must be a list."
+    else:
+        for index, row in enumerate(rows):
+            prefix = f"requirements[{index}]"
+            if not isinstance(row, dict):
+                errors[prefix] = f"{prefix} must be an object."
+                continue
 
-        # Check for unknown keys
-        unknown = set(row.keys()) - {"item_id", "item_ref", "quantity"}
-        if unknown:
-            raise ChangeInvalid(
-                f"{prefix}: unknown fields: {', '.join(sorted(unknown))}",
-                errors={prefix: f"unknown fields: {', '.join(sorted(unknown))}"},
-            )
+            # Accept item_id or item_ref (bundle feature); enforce exactly one
+            item_id = row.get("item_id")
+            item_ref = row.get("item_ref")
+            has_id = item_id is not None
+            has_ref = item_ref is not None
+            if has_id and has_ref:
+                errors[prefix] = "Provide item_id or item_ref, not both."
+                continue
+            if not has_id and not has_ref:
+                errors[prefix] = "item_id is required (item_ref only works inside a bundle)."
+                continue
+            if has_ref:
+                errors[prefix] = "item_ref only works inside a bundle (propose_bundle). Use item_id."
+                continue
 
-        if isinstance(item_id, bool) or not isinstance(item_id, int):
-            raise ChangeInvalid(
-                f"{prefix}: item_id must be a whole number.",
-                errors={prefix: "item_id must be a whole number."},
-            )
+            # Check for unknown keys
+            unknown = set(row.keys()) - {"item_id", "item_ref", "quantity"}
+            if unknown:
+                errors[prefix] = f"unknown fields: {', '.join(sorted(unknown))}"
+                continue
 
-        item = Item.objects.for_club(club).filter(pk=item_id).first()
-        if item is None:
-            raise ChangeInvalid(
-                f"{prefix}: unknown item id {item_id}.",
-                errors={prefix: f"Unknown item id {item_id}."},
-            )
-        if item.retired:
-            raise ChangeInvalid(
-                f"{prefix}: item id {item_id} is retired.",
-                errors={prefix: f"Item id {item_id} is retired."},
-            )
+            if isinstance(item_id, bool) or not isinstance(item_id, int):
+                errors[prefix] = "item_id must be a whole number."
+                continue
 
-        quantity = row.get("quantity", 1)
-        if isinstance(quantity, bool) or not isinstance(quantity, int):
-            raise ChangeInvalid(
-                f"{prefix}: quantity must be a whole number.",
-                errors={prefix: "Quantity must be a whole number."},
-            )
-        if quantity < 1:
-            raise ChangeInvalid(
-                f"{prefix}: quantity must be at least 1.",
-                errors={prefix: "Quantity must be at least 1."},
-            )
-        if quantity > MAX_INT:
-            raise ChangeInvalid(
-                f"{prefix}: quantity must be at most {MAX_INT}.",
-                errors={prefix: f"Quantity must be at most {MAX_INT}."},
-            )
+            item = Item.objects.for_club(club).filter(pk=item_id).first()
+            if item is None:
+                errors[prefix] = f"Unknown item id {item_id}."
+                continue
+            if item.retired:
+                errors[prefix] = f"Item id {item_id} is retired."
+                continue
 
-        if item_id in item_ids:
-            raise ChangeInvalid(
-                f"{prefix}: duplicate item id {item_id} in requirements.",
-                errors={prefix: f"Duplicate item id {item_id} in requirements."},
-            )
-        item_ids.add(item_id)
+            quantity = row.get("quantity", 1)
+            if isinstance(quantity, bool) or not isinstance(quantity, int):
+                errors[prefix] = "Quantity must be a whole number."
+                continue
+            if quantity < 1:
+                errors[prefix] = "Quantity must be at least 1."
+                continue
+            if quantity > MAX_INT:
+                errors[prefix] = f"Quantity must be at most {MAX_INT}."
+                continue
 
-        cleaned.append({"item_id": item_id, "quantity": quantity})
+            if item_id in item_ids:
+                errors[prefix] = f"Duplicate item id {item_id} in requirements."
+                continue
+            item_ids.add(item_id)
 
+            cleaned.append({"item_id": item_id, "quantity": quantity})
+
+    if errors:
+            raise ChangeInvalid("Requirements validation failed", errors=errors)
     return cleaned
 
 
@@ -219,104 +196,79 @@ def validate_rewards(club, rows):
     """Validate and clean the rewards list.
 
     Returns a list of {"item_id" (optional), "quantity", "coins"}.
-    Every error names the reward index.
+    Collects all errors (one per bad row) and raises once with errors dict.
     """
     from items.models import Item
 
-    if not isinstance(rows, list):
-        raise ChangeInvalid(
-            "Rewards must be a list.", errors={"rewards": "Rewards must be a list."}
-        )
-
+    errors = {}
     cleaned = []
-    for index, row in enumerate(rows):
-        prefix = f"rewards[{index}]"
-        if not isinstance(row, dict):
-            raise ChangeInvalid(
-                f"{prefix} must be an object.", errors={prefix: f"{prefix} must be an object."}
-            )
 
-        # Accept item_id or item_ref (bundle feature); enforce exactly one if item present
-        item_id = row.get("item_id")
-        item_ref = row.get("item_ref")
-        has_id = item_id is not None
-        has_ref = item_ref is not None
-        if has_id and has_ref:
-            raise ChangeInvalid(
-                f"{prefix}: provide item_id or item_ref, not both.",
-                errors={prefix: "Provide item_id or item_ref, not both."},
-            )
-        if has_ref:
-            raise ChangeInvalid(
-                f"{prefix}: item_ref only works inside a bundle (propose_bundle). Use item_id.",
-                errors={
-                    prefix: "item_ref only works inside a bundle (propose_bundle). Use item_id."
-                },
-            )
+    if not isinstance(rows, list):
+        errors["rewards"] = "Rewards must be a list."
+    else:
+        for index, row in enumerate(rows):
+            prefix = f"rewards[{index}]"
+            if not isinstance(row, dict):
+                errors[prefix] = f"{prefix} must be an object."
+                continue
 
-        coins = row.get("coins", 0)
-        if isinstance(coins, bool) or not isinstance(coins, int):
-            raise ChangeInvalid(
-                f"{prefix}: coins must be a whole number.",
-                errors={prefix: "Coins must be a whole number."},
-            )
-        if coins < 0:
-            raise ChangeInvalid(
-                f"{prefix}: coins must be at least 0.",
-                errors={prefix: "Coins must be at least 0."},
-            )
-        if coins > MAX_INT:
-            raise ChangeInvalid(
-                f"{prefix}: coins must be at most {MAX_INT}.",
-                errors={prefix: f"Coins must be at most {MAX_INT}."},
-            )
+            # Accept item_id or item_ref (bundle feature); enforce exactly one if item present
+            item_id = row.get("item_id")
+            item_ref = row.get("item_ref")
+            has_id = item_id is not None
+            has_ref = item_ref is not None
+            if has_id and has_ref:
+                errors[prefix] = "Provide item_id or item_ref, not both."
+                continue
+            if has_ref:
+                errors[prefix] = "item_ref only works inside a bundle (propose_bundle). Use item_id."
+                continue
 
-        quantity = row.get("quantity", 0)
-        if item_id is not None:
-            if isinstance(item_id, bool) or not isinstance(item_id, int):
-                raise ChangeInvalid(
-                    f"{prefix}: item_id must be a whole number.",
-                    errors={prefix: "item_id must be a whole number."},
-                )
+            coins = row.get("coins", 0)
+            if isinstance(coins, bool) or not isinstance(coins, int):
+                errors[prefix] = "Coins must be a whole number."
+                continue
+            if coins < 0:
+                errors[prefix] = "Coins must be at least 0."
+                continue
+            if coins > MAX_INT:
+                errors[prefix] = f"Coins must be at most {MAX_INT}."
+                continue
 
-            item = Item.objects.for_club(club).filter(pk=item_id).first()
-            if item is None:
-                raise ChangeInvalid(
-                    f"{prefix}: unknown item id {item_id}.",
-                    errors={prefix: f"Unknown item id {item_id}."},
-                )
-            if item.retired:
-                raise ChangeInvalid(
-                    f"{prefix}: item id {item_id} is retired.",
-                    errors={prefix: f"Item id {item_id} is retired."},
-                )
+            quantity = row.get("quantity", 0)
+            if item_id is not None:
+                if isinstance(item_id, bool) or not isinstance(item_id, int):
+                    errors[prefix] = "item_id must be a whole number."
+                    continue
 
-            if isinstance(quantity, bool) or not isinstance(quantity, int):
-                raise ChangeInvalid(
-                    f"{prefix}: quantity must be a whole number.",
-                    errors={prefix: "Quantity must be a whole number."},
-                )
-            if quantity < 1:
-                raise ChangeInvalid(
-                    f"{prefix}: quantity must be at least 1.",
-                    errors={prefix: "Quantity must be at least 1."},
-                )
-            if quantity > MAX_INT:
-                raise ChangeInvalid(
-                    f"{prefix}: quantity must be at most {MAX_INT}.",
-                    errors={prefix: f"Quantity must be at most {MAX_INT}."},
-                )
-        else:
-            # No item: quantity must be 0, coins must be >= 1
-            quantity = 0
-            if coins < 1:
-                raise ChangeInvalid(
-                    f"{prefix}: a reward needs an item or coins >= 1.",
-                    errors={prefix: "A reward needs an item or coins >= 1."},
-                )
+                item = Item.objects.for_club(club).filter(pk=item_id).first()
+                if item is None:
+                    errors[prefix] = f"Unknown item id {item_id}."
+                    continue
+                if item.retired:
+                    errors[prefix] = f"Item id {item_id} is retired."
+                    continue
 
-        cleaned.append({"item_id": item_id, "quantity": quantity, "coins": coins})
+                if isinstance(quantity, bool) or not isinstance(quantity, int):
+                    errors[prefix] = "Quantity must be a whole number."
+                    continue
+                if quantity < 1:
+                    errors[prefix] = "Quantity must be at least 1."
+                    continue
+                if quantity > MAX_INT:
+                    errors[prefix] = f"Quantity must be at most {MAX_INT}."
+                    continue
+            else:
+                # No item: quantity must be 0, coins must be >= 1
+                quantity = 0
+                if coins < 1:
+                    errors[prefix] = "A reward needs an item or coins >= 1."
+                    continue
 
+            cleaned.append({"item_id": item_id, "quantity": quantity, "coins": coins})
+
+    if errors:
+        raise ChangeInvalid("Rewards validation failed", errors=errors)
     return cleaned
 
 
@@ -372,17 +324,24 @@ def replace_rewards(quest, rows):
 
 
 def requirement_diff_rows(club, before, after):
-    """Diff rows for requirements, showing item name and quantity."""
+    """Diff rows for requirements, showing item name and quantity.
+    Tolerates item_ref (bundle) by showing the ref.
+    """
     from items.models import Item
 
     before = list(before or [])
     after = list(after or [])
 
-    item_ids = {r["item_id"] for r in before + after}
+    item_ids = {r.get("item_id") for r in before + after if r.get("item_id") is not None}
     names = {item.pk: item.name for item in Item.objects.for_club(club).filter(pk__in=item_ids)}
 
     def _row_string(row):
-        name = names.get(row["item_id"], f"item {row['item_id']}")
+        item_id = row.get("item_id")
+        item_ref = row.get("item_ref")
+        if item_ref:
+            name = f"{item_ref} (in this bundle)"
+        else:
+            name = names.get(item_id, f"item {item_id}") if item_id else "—"
         return f"{row['quantity']} x {name}"
 
     if not after:
@@ -422,22 +381,28 @@ def requirement_diff_rows(club, before, after):
 
 
 def reward_diff_rows(club, before, after):
-    """Diff rows for rewards, showing item name, quantity, and coins."""
+    """Diff rows for rewards, showing item name, quantity, and coins.
+    Tolerates item_ref (bundle) by showing the ref.
+    """
     from items.models import Item
     from ledger.coins import format_coins
 
     before = list(before or [])
     after = list(after or [])
 
-    item_ids = {r["item_id"] for r in before + after if r.get("item_id") is not None}
+    item_ids = {r.get("item_id") for r in before + after if r.get("item_id") is not None}
     names = {item.pk: item.name for item in Item.objects.for_club(club).filter(pk__in=item_ids)}
 
     def _row_string(row):
         parts = []
-        if row.get("item_id") is not None:
-            name = names.get(row["item_id"], f"item {row['item_id']}")
-            if row["quantity"]:
-                parts.append(f"{row['quantity']} x {name}")
+        item_id = row.get("item_id")
+        item_ref = row.get("item_ref")
+        if item_ref:
+            name = f"{item_ref} (in this bundle)"
+        else:
+            name = names.get(item_id, f"item {item_id}") if item_id else None
+        if name and row.get("quantity", 0):
+            parts.append(f"{row['quantity']} x {name}")
         if row.get("coins", 0):
             parts.append(f"{format_coins(row['coins'])} ({row['coins']} cp)")
         return ", ".join(parts) if parts else "—"
