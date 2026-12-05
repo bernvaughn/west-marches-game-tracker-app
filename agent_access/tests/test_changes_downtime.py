@@ -17,7 +17,11 @@ from items.models import Item
 
 pytestmark = [pytest.mark.django_db]
 
-TODAY = timezone.localdate()
+
+def _today():
+    return timezone.localdate()
+
+
 CREATE_KIND = "downtime_action_create"
 UPDATE_KIND = "downtime_action_update"
 RETIRE_KIND = "downtime_action_retire"
@@ -177,7 +181,7 @@ def test_validate_create_ended_name_allowed(gm_connection, club):
     conn, _ = gm_connection
     from agent_access.change_kinds.downtime_action_create import validate
 
-    _make_action(club, "Bakery", end_date=TODAY - timedelta(days=1))  # ended
+    _make_action(club, "Bakery", end_date=_today() - timedelta(days=1))  # ended
     cleaned = validate(conn.club, {"name": "Bakery"})
     assert cleaned["name"] == "Bakery"
 
@@ -457,7 +461,7 @@ def test_validate_retire_valid_defaults_today(gm_connection, club):
 
     _make_action(club, "Bakery")
     cleaned = validate(conn.club, {"name": "Bakery"})
-    assert cleaned["end_date"] == TODAY.isoformat()
+    assert cleaned["end_date"] == _today().isoformat()
 
 
 def test_validate_retire_with_end_date(gm_connection, club):
@@ -905,7 +909,7 @@ def test_approve_retire_defaults_end_date_today(club_admin, gm_connection, club)
     change = approve(change, club_admin)
     action = change.target
     action.refresh_from_db()
-    assert action.end_date == TODAY
+    assert action.end_date == _today()
 
 
 def test_approve_retire_stale_refuses(club_admin, gm_connection, club):
@@ -1195,8 +1199,8 @@ def test_list_downtime_actions_only_this_club(
 
 
 def test_list_downtime_actions_status(call, gm_connection, club):
-    _make_action(club, "Upcoming", start_date=TODAY + timedelta(days=2))
-    _make_action(club, "Ended", end_date=TODAY - timedelta(days=1))
+    _make_action(club, "Upcoming", start_date=_today() + timedelta(days=2))
+    _make_action(club, "Ended", end_date=_today() - timedelta(days=1))
     _make_action(club, "Live")
     _, res = call(gm_connection[1], "list_downtime_actions")
     statuses = {a["name"]: a["status"] for a in res["structuredContent"]["actions"]}
@@ -1404,7 +1408,7 @@ def test_mcp_propose_retire_ok(call, gm_connection, club):
     assert not err
     assert res["structuredContent"]["created"] is True
     assert res["structuredContent"]["kind"] == RETIRE_KIND
-    assert res["structuredContent"]["payload"]["end_date"] == TODAY.isoformat()
+    assert res["structuredContent"]["payload"]["end_date"] == _today().isoformat()
     assert DowntimeAction.objects.get(name="Bakery").end_date is None  # unchanged until approval
 
 

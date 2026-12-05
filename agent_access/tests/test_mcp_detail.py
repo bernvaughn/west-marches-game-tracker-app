@@ -14,7 +14,11 @@ from items.models import ContainerSlot, ContainerSlotOption, Item
 
 pytestmark = [pytest.mark.django_db]
 
-TODAY = timezone.localdate()
+
+def _today():
+    return timezone.localdate()
+
+
 H = {"HTTP_HOST": "testserver"}
 
 
@@ -463,7 +467,7 @@ def test_get_downtime_action_other_club_refused(mcp_call, gm_connection, other_c
 
 def test_get_downtime_action_old_keys_intact(mcp_call, gm_connection, club):
     action = _make_action(
-        club, name="Old Keys", cost=3, description="Desc", start_date=TODAY, end_date=None
+        club, name="Old Keys", cost=3, description="Desc", start_date=_today(), end_date=None
     )
     _, secret = gm_connection
     data = sc(mcp_call, secret, "get_downtime_action", action_id=action.pk)
@@ -472,7 +476,7 @@ def test_get_downtime_action_old_keys_intact(mcp_call, gm_connection, club):
     assert data["name"] == "Old Keys"
     assert data["description"] == "Desc"
     assert data["cost"] == 3
-    assert data["start_date"] == TODAY.isoformat()
+    assert data["start_date"] == _today().isoformat()
     assert data["end_date"] is None
     assert data["status"] == "live"
 
