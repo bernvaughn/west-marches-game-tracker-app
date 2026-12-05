@@ -115,5 +115,5 @@ def test_overflow_only_approvals_mixed_with_other_fails():
     assert overflow_only_approvals(["dropdown", "other"]) is False
 
 
-def test_overflow_only_approvals_empty_list_passes():
-    assert overflow_only_approvals([]) is True
+def test_overflow_only_approvals_empty_list_fails():
+    assert overflow_only_approvals([]) is False

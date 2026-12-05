@@ -138,7 +138,8 @@ APPROVALS_OVERFLOW_BUG = "01a24486-0fb5-7594-a7d5-221ee8b5ee72"
 
 
 def overflow_only_approvals(offenders: list[str]) -> bool:
-    """True when every overflowing element belongs to the Approvals dropdown.
+    """True when there is at least one overflowing element and all of them
+    belong to the Approvals dropdown.
 
     ``offenders`` is the list returned by the page script in :meth:`Tab.no_hscroll`:
     one entry per overflowing element. An entry is ``"approvals"`` when the
@@ -147,8 +148,13 @@ def overflow_only_approvals(offenders: list[str]) -> bool:
     the viewport on every GM page (bug APPROVALS_OVERFLOW_BUG); only that
     overflow is tolerated. Anything else still fails the check. Once the
     product bug is fixed this branch becomes dead code and can be removed.
+
+    An empty list returns False because an empty overflow scan at a width
+    where ``scrollWidth > innerWidth`` means something overflowed that the
+    scan missed (e.g. a pseudo-element or a clipped box). The check must fail
+    in that case rather than silently pass with the approvals label.
     """
-    return all(o == "approvals" for o in offenders)
+    return bool(offenders) and all(o == "approvals" for o in offenders)
 
 
 class Tab:
