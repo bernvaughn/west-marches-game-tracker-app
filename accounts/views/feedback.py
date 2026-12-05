@@ -16,6 +16,7 @@ from ..ratelimit import rate_limit
 
 FEEDBACK_LIMIT = 10
 FEEDBACK_WINDOW = 60 * 60  # 10 per hour per user
+FEEDBACK_RATE_PREFIX = "site_feedback"
 
 
 def _safe_page_url(request):

@@ -73,6 +73,9 @@ def search_site_features(
     """Search the site's own features: shipped stories and registered MCP tools.
 
     Read only. Needs no club data.
+    Club feature requests go to this club's admins with propose_feature_request.
+    App bugs and ideas for the site itself go to the site admins with
+    report_to_site_admins.
 
     `query`: space-separated words; every word must appear in a story or tool's
     title or text (case-insensitive AND). Empty query lists everything.
@@ -83,11 +86,17 @@ def search_site_features(
         raise ToolError('kind must be "story" or "tool".')
     limit = max(1, min(int(limit), MAX_LIMIT))
     rows = search_site_features_impl(query, kind=kind, limit=limit)
+    routing = (
+        "Club feature requests go to this club's admins with propose_feature_request. "
+        "App bugs and ideas for the site itself go to the site admins with "
+        "report_to_site_admins."
+    )
     return {
         "query": query,
         "kind": kind or None,
         "limit": limit,
         "results": rows,
+        "routing": routing,
     }
 
 
@@ -101,10 +110,12 @@ def propose_feature_request(
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose a feature request for the club.
+    """Propose a feature request for this club's admins.
 
     Read-only request: nothing on the site changes. A club admin marks it
     handled or closed in the review queue.
+    App bugs and ideas for the site itself go to the site admins with
+    report_to_site_admins.
 
     `text`: the request (required, max 5000 characters).
     `related_change_id`: optional id of a proposal in this club it relates to.

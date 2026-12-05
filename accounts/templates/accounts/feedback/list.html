@@ -38,7 +38,7 @@
     <td class="wm-col-optional">{{ f.user.email|default:"-" }}</td>
     <td class="wm-col-optional">{{ f.club.name|default:"-" }}</td>
     <td class="wm-col-optional"><a href="{{ f.page_url }}" class="wm-feedback-page text-truncate" title="{{ f.page_url }}">{{ f.page_url|default:"-" }}</a></td>
-    <td>{{ f.body|linebreaksbr }}</td>
+    <td>{% if f.source == "agent" %}{% include "components/badge.html" with status="info" text="Agent" %} {% endif %}{{ f.body|linebreaksbr }}</td>
     <td class="wm-col-optional wm-date">{{ f.created|date:"DATETIME_FORMAT" }}</td>
     <td class="text-end actions">
       {% if f.status == "open" %}
