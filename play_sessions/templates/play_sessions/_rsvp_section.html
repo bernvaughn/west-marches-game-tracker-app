@@ -70,13 +70,13 @@
 
     <div class="d-flex flex-wrap gap-2">
       <button type="submit" name="answer" value="yes" class="btn btn-success">
-        {% include "components/icon.html" with name="check-lg" label="Yes" %} Yes
+        {% include "components/icon.html" with name="check-lg" %} Yes
       </button>
       <button type="submit" name="answer" value="maybe" class="btn btn-warning">
-        {% include "components/icon.html" with name="question-lg" label="Maybe" %} Maybe
+        {% include "components/icon.html" with name="question-lg" %} Maybe
       </button>
       <button type="submit" name="answer" value="no" class="btn btn-danger">
-        {% include "components/icon.html" with name="x-lg" label="No" %} No
+        {% include "components/icon.html" with name="x-lg" %} No
       </button>
     </div>
 
@@ -109,8 +109,12 @@
     <li class="list-group-item d-flex justify-content-between align-items-center">
       You
       <span>
-        {% if my_answer %}
+        {% if my_answer == "yes" %}
           {% include "components/badge.html" with text=my_answer|title status="success" %}
+        {% elif my_answer == "maybe" %}
+          {% include "components/badge.html" with text=my_answer|title status="warning" %}
+        {% elif my_answer == "no" %}
+          {% include "components/badge.html" with text=my_answer|title status="danger" %}
         {% else %}
           <span class="text-muted">Not answered</span>
         {% endif %}
@@ -133,14 +137,14 @@
     <input type="hidden" name="next" value="{{ request.path }}">
 
     <div class="d-flex flex-wrap gap-2">
-      <button type="submit" name="answer" value="yes" class="btn btn-success">
-        {% include "components/icon.html" with name="check-lg" label="Yes" %} Yes
+      <button type="submit" name="answer" value="yes" class="btn {% if my_answer == 'yes' %}btn-success{% else %}btn-outline-success{% endif %}" aria-pressed="{% if my_answer == 'yes' %}true{% else %}false{% endif %}">
+        {% include "components/icon.html" with name="check-lg" %} Yes
       </button>
-      <button type="submit" name="answer" value="maybe" class="btn btn-warning">
-        {% include "components/icon.html" with name="question-lg" label="Maybe" %} Maybe
+      <button type="submit" name="answer" value="maybe" class="btn {% if my_answer == 'maybe' %}btn-warning{% else %}btn-outline-warning{% endif %}" aria-pressed="{% if my_answer == 'maybe' %}true{% else %}false{% endif %}">
+        {% include "components/icon.html" with name="question-lg" %} Maybe
       </button>
-      <button type="submit" name="answer" value="no" class="btn btn-danger">
-        {% include "components/icon.html" with name="x-lg" label="No" %} No
+      <button type="submit" name="answer" value="no" class="btn {% if my_answer == 'no' %}btn-danger{% else %}btn-outline-danger{% endif %}" aria-pressed="{% if my_answer == 'no' %}true{% else %}false{% endif %}">
+        {% include "components/icon.html" with name="x-lg" %} No
       </button>
     </div>
 
