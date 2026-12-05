@@ -129,6 +129,14 @@ def expected_for(status: int, base: str, path: str) -> list[str]:
     ]
 
 
+# GM top bar overflows sideways at 390-430 px because the two-digit Approvals
+# badge pushes `scrollWidth` beyond the viewport. Filed as bug
+# 01a24486-0fb5-7594-a7d5-221ee8b5ee72 (owning files: static/css/components.css,
+# templates/components/_approvals_dropdown.html). Until it is fixed, only the
+# Approvals overflow is tolerated in the 390 px layout check.
+APPROVALS_OVERFLOW_BUG = "01a24486-0fb5-7594-a7d5-221ee8b5ee72"
+
+
 def overflow_only_approvals(offenders: list[str]) -> bool:
     """True when every overflowing element belongs to the Approvals dropdown.
 
@@ -136,10 +144,9 @@ def overflow_only_approvals(offenders: list[str]) -> bool:
     one entry per overflowing element. An entry is ``"approvals"`` when the
     element is the Approvals toggle or sits inside its ``.dropdown`` wrapper,
     ``"other"`` otherwise. At 390 px the two-digit Approvals badge overflows
-    the viewport on every GM page (bug 01a24486-0fb5-7594-a7d5-221ee8b5ee72);
-    only that overflow is tolerated. Anything else still fails the check.
-    Once the product bug is fixed this branch becomes dead code and can be
-    removed.
+    the viewport on every GM page (bug APPROVALS_OVERFLOW_BUG); only that
+    overflow is tolerated. Anything else still fails the check. Once the
+    product bug is fixed this branch becomes dead code and can be removed.
     """
     return all(o == "approvals" for o in offenders)
 
@@ -252,16 +259,20 @@ class Tab:
                 ".map(e => { let el = e;"
                 " while (el) {"
                 " if (el.classList?.contains('approvals-menu')) return 'approvals';"
-                " if (el.classList?.contains('dropdown') && el.querySelector('.approvals-menu')) return 'approvals';"
+                " if (el.classList?.contains('dropdown')"
+                " && el.querySelector('.approvals-menu')) return 'approvals';"
                 " el = el.parentElement; } return 'other'; })"
             )
             if overflow_only_approvals(offenders):
-                self.check(
-                    control,
-                    f"scrollWidth <= {iw} (approvals overflow tolerated [BUG-01a24486-0fb5-7594-a7d5-221ee8b5ee72])",
-                    f"scrollWidth {sw}; only the Approvals dropdown overflows [BUG-01a24486-0fb5-7594-a7d5-221ee8b5ee72]",
-                    True,
+                label = (
+                    f"scrollWidth <= {iw} "
+                    f"(approvals overflow tolerated [BUG-{APPROVALS_OVERFLOW_BUG}])"
                 )
+                actual = (
+                    f"scrollWidth {sw}; only the Approvals dropdown overflows"
+                    f" [BUG-{APPROVALS_OVERFLOW_BUG}]"
+                )
+                self.check(control, label, actual, True)
                 return
         self.check(
             control,
@@ -1310,9 +1321,9 @@ def check_dashboard_notices(tab: Tab, role: str):
                     if btn.count() == 0:
                         break
                     btn.first.click()
-                    tab.wait(f"document.querySelector(\"#{row_id}\") === null", timeout=5)
+                    tab.wait(f'document.querySelector("#{row_id}") === null', timeout=5)
                 row_selector = "#dashboard-card-notices [id^='notice-']"
-                row_gone = tab.wait(f"!document.querySelector(\"{row_selector}\")", timeout=5)
+                row_gone = tab.wait(f'!document.querySelector("{row_selector}")', timeout=5)
                 tab.page.remove_listener("response", on_response)
                 if dismiss_status is not None:
                     tab.check(
