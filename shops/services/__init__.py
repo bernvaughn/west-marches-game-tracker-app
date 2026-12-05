@@ -13,6 +13,7 @@ from shops.services._core import (
     get_healing_potion_stock,
     has_healing_potions,
     is_open,
+    is_sold_out,
     leave_dates,
     leaves_street_on,
     open_shops,
@@ -21,6 +22,7 @@ from shops.services._core import (
     sell_price,
     set_street_order,
     shop_sort_key,
+    sold_out_shop_ids,
 )
 
 # Export new junk selling functions
@@ -41,6 +43,7 @@ __all__ = [
     "closing_soon_on",
     "format_vs_base_text",
     "is_open",
+    "is_sold_out",
     "leave_dates",
     "leaves_street_on",
     "open_shops",
@@ -49,6 +52,7 @@ __all__ = [
     "sell_price",
     "set_street_order",
     "shop_sort_key",
+    "sold_out_shop_ids",
     "get_healing_potion_stock",
     "has_healing_potions",
     # New junk selling service

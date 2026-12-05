@@ -174,6 +174,38 @@ def closing_soon_on(leaves_on, today=None):
     return None
 
 
+def is_sold_out(quantities):
+    """Return True when the shop has at least one live row, no quantity is None,
+    and every quantity is 0.
+
+    A live row means the item is not retired (filtered before calling).
+    None means unlimited stock, so any None makes the shop not sold out.
+    An empty list means no live rows, so the shop is not sold out.
+    """
+    quantities = list(quantities)
+    return bool(quantities) and all(q == 0 for q in quantities)
+
+
+def sold_out_shop_ids(shops):
+    """Return the set of shop ids that are sold out.
+
+    A shop is sold out when it has at least one live (non-retired) row,
+    no row has unlimited quantity (None), and every row has quantity 0.
+    Runs a single query for any number of shops. Empty input returns an empty set
+    with zero queries.
+    """
+    if not shops:
+        return set()
+    shop_ids = [s.pk for s in shops]
+    rows = ShopStock.objects.filter(shop_id__in=shop_ids, item__retired=False).values_list(
+        "shop_id", "quantity"
+    )
+    by_shop = defaultdict(list)
+    for shop_id, quantity in rows:
+        by_shop[shop_id].append(quantity)
+    return {shop_id for shop_id, qs in by_shop.items() if is_sold_out(qs)}
+
+
 class ShopError(Exception):
     default_message = "The shop cannot do that."
 
