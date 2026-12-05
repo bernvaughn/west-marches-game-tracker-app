@@ -15,6 +15,20 @@ COLOURS = [
 ]
 RADIUS = 100
 SHORT_MAX = 12
+LABEL_RADIUS = 62
+
+
+def label_font_size(n):
+    """Return the label font size in SVG user units for n slices.
+
+    The SVG viewBox is -110 -110 220 220, so 1 unit = 1/220 of the drawn
+    wheel width. The circumference at the label radius is 2 * pi * 62.
+    Target ~0.45 units per slice; clamp at 6 (the original fixed size).
+    """
+    if n <= 0:
+        return 6
+    size = round(0.45 * 2 * math.pi * LABEL_RADIUS / n, 2)
+    return min(6, max(1, size))
 
 
 def _point(angle):
@@ -98,4 +112,5 @@ def wheel_payload(result):
         "final_rotation": round((-(s["start"] + s["end"]) / 2) % 360, 3),
         "slices": slices,
         "near_miss": {"prev": (chosen - 1) % n, "next": (chosen + 1) % n},
+        "label_size": label_font_size(n),
     }

@@ -8,7 +8,7 @@ from django.urls import resolve, reverse
 from downtime import services
 from downtime.models import DowntimeEntry
 from downtime.views.play import ReplayView
-from downtime.wheel import COLOURS, _colour_indexes, wheel_payload
+from downtime.wheel import COLOURS, _colour_indexes, label_font_size, wheel_payload
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("D3")]
 
@@ -190,3 +190,59 @@ def test_result_modal_has_swatch_for_every_legend_item(login, club, player, char
         idx = int(classes[0].split("--", 1)[1])
         assert 0 <= idx <= 8
         assert f".wm-wheel-swatch--{idx} {{" in css, f"no CSS rule for {classes[0]}"
+
+
+@pytest.mark.parametrize(
+    "n,expected",
+    [
+        (5, 6),
+        (12, 6),
+        (30, 5.84),
+        (60, 2.92),
+        (100, 1.75),
+    ],
+)
+def test_label_font_size(n, expected):
+    assert label_font_size(n) == expected
+
+
+def test_label_font_size_always_positive():
+    for n in range(1, 200):
+        assert label_font_size(n) > 0
+
+
+def test_wheel_payload_includes_label_size(character, action):
+    """The wheel payload includes label_size for use in the template."""
+    for i in range(12):
+        DowntimeEntry.objects.create(action=action, label=f"Outcome {i + 1}", weight=1, order=i)
+    services.award(character, 1)
+    result = services.spend(character, action, None)
+    p = wheel_payload(result)
+    assert "label_size" in p
+    assert p["label_size"] == 6  # 12 slices -> 6
+
+
+def test_rendered_wheel_has_font_size_on_labels(login, club, player, character, action):
+    """The rendered wheel SVG has font-size attribute on each label."""
+    for i in range(12):
+        DowntimeEntry.objects.create(action=action, label=f"Outcome {i + 1}", weight=1, order=i)
+    services.award(character, 1)
+    url = reverse("downtime:spend", args=[club.slug, action.pk])
+    r = login(player).post(url, HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    body = r.content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+    labels = soup.select(".wm-wheel-label")
+    assert len(labels) == 12
+    for label in labels:
+        assert label.has_attr("font-size")
+        assert label["font-size"] == "6"
+
+
+def test_base_html_includes_downtime_css(rf):
+    """base.html links the downtime.css area stylesheet."""
+    from django.template.loader import render_to_string
+
+    request = rf.get("/")
+    html = render_to_string("base.html", {}, request=request)
+    assert "css/areas/downtime.css" in html
