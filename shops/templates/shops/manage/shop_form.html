@@ -9,7 +9,7 @@
 <section class="wm-section wm-stock-section">
 <div class="wm-section-bar"><h2>Stock</h2><a class="btn btn-primary" href="{% url 'shops:stock_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a></div>
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-<thead><tr><th>Item</th><th class="num">Bundle</th><th class="num">Value</th><th class="num">Quantity</th><th class="num">Sell %</th><th class="num">Buy %</th><th class="num">Sell price</th><th class="num">Buy price</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+<thead><tr><th>Item</th><th class="num">Bundle</th><th class="num">Value</th><th class="num">Amount in stock</th><th class="num">Sell %</th><th class="num">Buy %</th><th class="num">Sell price</th><th class="num">Buy price</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
 <tbody>
 {% for row in rows %}
 <tr>

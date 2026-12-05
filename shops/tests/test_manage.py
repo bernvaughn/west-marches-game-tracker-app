@@ -86,6 +86,14 @@ def test_edit_page_shows_soldout_and_retired(admin_client, club, shop, item):
 
 
 @pytest.mark.story("U9")
+def test_stock_table_heading_is_amount_in_stock(admin_client, club, shop, item):
+    ShopStock.objects.create(shop=shop, item=item, quantity=1)
+    html = admin_client.get(u("manage_edit", club, shop.pk)).content.decode()
+    assert '<th class="num">Amount in stock</th>' in html
+    assert ">Quantity<" not in html
+
+
+@pytest.mark.story("U9")
 def test_blank_quantity_is_unlimited(admin_client, club, shop, item):
     admin_client.post(u("stock_add", club, shop.pk), {"item": item.pk, "quantity": ""})
     stock = ShopStock.objects.get(shop=shop, item=item)
