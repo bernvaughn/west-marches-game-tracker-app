@@ -52,11 +52,7 @@
       <td class="actions">{% if i.for_sale and not i.retired %}{% url 'items:where_to_buy' club.slug i.pk as wtb_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ wtb_url }}" hx-get="{{ wtb_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Where to buy" aria-label="Where to buy {{ i.name }}">{% include "components/icon.html" with name="shop" %}</a>{% endif %}</td>
     </tr>
   {% empty %}
-    {% if searching %}
-      {% include "components/data_table_empty.html" with cols=show_counts|yesno:"8,6" text='No items match "{{ q }}".' action_url=clear_url action_label="Clear" %}
-    {% else %}
-      {% include "components/data_table_empty.html" with cols=show_counts|yesno:"8,6" text="No items." %}
-    {% endif %}
+    {% include "components/data_table_empty.html" with cols=show_counts|yesno:"8,6" text=empty_text action_url=clear_url action_label="Clear" %}
   {% endfor %}
   </tbody>
 </table></div>

@@ -126,6 +126,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         clear_url = request.path + ("?retired=1" if show_retired else "")
         result_count = len(items)
         searching = bool(q)
+        empty_text = f'No items match "{q}".' if searching else "No items."
         return render(
             request,
             "items/index.html",
@@ -148,6 +149,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 "result_count": result_count,
                 "searching": searching,
                 "clear_url": clear_url,
+                "empty_text": empty_text,
             },
         )
 

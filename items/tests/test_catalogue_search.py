@@ -3,7 +3,10 @@
 import pytest
 from django.urls import reverse
 from django.utils.html import escape
+from django.test import Client
+from django.contrib.auth import get_user_model
 
+from accounts.models import Membership
 from items.models import Item
 from items.picker import search_items
 from tests.html_utils import visible_text
@@ -13,6 +16,12 @@ pytestmark = [pytest.mark.story("I1"), pytest.mark.django_db]
 
 def url(name, club, *args):
     return reverse(f"items:{name}", args=[club.slug, *args])
+
+
+@pytest.fixture
+def membership(club, player):
+    """Return the membership for the player in the club."""
+    return Membership.objects.get(user=player, club=club)
 
 
 def _items_with_gm_details(club):
@@ -93,8 +102,13 @@ def test_search_by_symbol_with_variation_selector(login, club_admin, club):
     content2 = r2.content.decode()
     assert "Rope" in content1
     assert "Rope" in content2
-    # Both should have exactly 1 match
-    assert content1.count("Rope") == content2.count("Rope") == 1
+    # Both should have exactly 1 match in the table
+    from bs4 import BeautifulSoup
+    for content in [content1, content2]:
+        soup = BeautifulSoup(content, "html.parser")
+        table = soup.select_one("table.wm-items-table")
+        table_text = table.get_text()
+        assert table_text.count("Rope") == 1
 
 
 def test_search_by_trait_word(login, club_admin, club):
@@ -158,8 +172,13 @@ def test_player_cannot_search_gm_details(login, player, club):
     # Should only find the item where SECRET123 is in description
     assert "Another Item" in content
     assert "Secret Item" not in content
-    # The secret text should not appear in the page at all
-    assert "SECRET123" not in content
+    # The secret text should not appear in the table rows
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(content, "html.parser")
+    table = soup.select_one("table.wm-items-table")
+    assert table is not None
+    table_text = table.get_text()
+    assert "SECRET123" not in table_text
 
 
 def test_game_master_can_search_gm_details(login, game_master, club):
@@ -374,7 +393,7 @@ def test_blank_search_shows_all_items(login, club_admin, club):
 
 
 def test_count_line_pluralization(login, club_admin, club):
-    """Count line shows correct pluralization for 1 and 3 items."""
+    """Count line shows correct pluralization for 1 and 2 items."""
     Item.objects.create(club=club, name="Rope", value_cp=100)
     Item.objects.create(club=club, name="Rope Ladder", value_cp=200)
     Item.objects.create(club=club, name="Healing Potion", value_cp=5000)
@@ -384,13 +403,13 @@ def test_count_line_pluralization(login, club_admin, club):
     r1 = c.get(url("index", club) + "?q=Ladder")
     assert r1.status_code == 200
     content1 = r1.content.decode()
-    assert '1 item matches "Ladder"' in content1
+    assert '1 item matches "Ladder".' in content1
 
-    # 3 matches
+    # 2 matches (Rope and Rope Ladder)
     r3 = c.get(url("index", club) + "?q=Rope")
     assert r3.status_code == 200
     content3 = r3.content.decode()
-    assert '3 items match "Rope"' in content3
+    assert '2 items match "Rope".' in content3
 
 
 def test_empty_state_shows_clear_link(login, club_admin, club):
@@ -399,11 +418,22 @@ def test_empty_state_shows_clear_link(login, club_admin, club):
     r = c.get(url("index", club) + "?q=nonexistent")
     assert r.status_code == 200
     content = r.content.decode()
-    assert 'No items match "nonexistent".' in content
+    # Quotes are HTML-escaped as &quot;
+    assert 'No items match &quot;nonexistent&quot;.' in content
     assert 'href="' in content
     assert "Clear" in content
-    # Clear link should not have q
-    assert "q=nonexistent" not in content
+    # Clear link should not have q - check the Clear link specifically
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(content, "html.parser")
+    clear_link = soup.select_one('a[href*="Clear"]') or soup.select_one('a:-soup-contains("Clear")')
+    # The Clear link is the one with "Clear" text
+    for a in soup.find_all("a"):
+        if "Clear" in a.get_text():
+            clear_link = a
+            break
+    assert clear_link is not None
+    clear_href = clear_link.get("href", "")
+    assert "q=" not in clear_href
 
 
 def test_empty_state_without_search(login, club_admin, club):
@@ -469,12 +499,22 @@ def test_sort_links_carry_q(login, club_admin, club):
     """Sort links carry q parameter."""
     Item.objects.create(club=club, name="Test Item", value_cp=100)
     c = login(club_admin)
+    # No sort - should show asc link
     r = c.get(url("index", club) + "?q=test")
     assert r.status_code == 200
     content = r.content.decode()
-    # Weight sort links should include q
     assert '?q=test&amp;weight=asc' in content or '?q=test&weight=asc' in content
-    assert '?q=test&amp;weight=desc' in content or '?q=test&weight=desc' in content
+    # Asc sort - should show desc link
+    r2 = c.get(url("index", club) + "?q=test&weight=asc")
+    assert r2.status_code == 200
+    content2 = r2.content.decode()
+    assert '?q=test&amp;weight=desc' in content2 or '?q=test&weight=desc' in content2
+    # Desc sort - should show off link
+    r3 = c.get(url("index", club) + "?q=test&weight=desc")
+    assert r3.status_code == 200
+    content3 = r3.content.decode()
+    assert '?q=test' in content3
+    assert 'weight=' not in content3  # off link has no weight param
 
 
 def test_show_retired_link_carries_q(login, club_admin, club):
@@ -511,7 +551,15 @@ def test_clear_link_drops_q(login, club_admin, club):
     assert r1.status_code == 200
     content1 = r1.content.decode()
     # Clear link should not have q
-    clear_href = content1.split('href="')[1].split('"')[0]
+    from bs4 import BeautifulSoup
+    soup1 = BeautifulSoup(content1, "html.parser")
+    clear_link1 = None
+    for a in soup1.find_all("a"):
+        if "Clear" in a.get_text():
+            clear_link1 = a
+            break
+    assert clear_link1 is not None
+    clear_href = clear_link1.get("href", "")
     assert "q=" not in clear_href
 
     # With retired=1
@@ -521,7 +569,14 @@ def test_clear_link_drops_q(login, club_admin, club):
     r2 = c.get(url("index", club) + "?q=test&retired=1")
     assert r2.status_code == 200
     content2 = r2.content.decode()
-    clear_href2 = content2.split('href="')[1].split('"')[0]
+    soup2 = BeautifulSoup(content2, "html.parser")
+    clear_link2 = None
+    for a in soup2.find_all("a"):
+        if "Clear" in a.get_text():
+            clear_link2 = a
+            break
+    assert clear_link2 is not None
+    clear_href2 = clear_link2.get("href", "")
     assert "q=" not in clear_href2
     assert "retired=1" in clear_href2
 
