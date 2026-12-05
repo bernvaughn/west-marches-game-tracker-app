@@ -11,6 +11,11 @@
   var REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var AUDIO_CTX = null;
 
+  function revealResult(result) {
+    if (!result) return;
+    result.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
+  }
+
   function soundOn() {
     try { return localStorage.getItem(SOUND_KEY) === "on"; } catch (e) { return false; }
   }
@@ -54,6 +59,7 @@
       done = true;
       result.hidden = false;
       result.focus({ preventScroll: true });
+      revealResult(result);
       nearMiss(data);
       burst(data);
       playDing();
@@ -150,13 +156,30 @@
     root.querySelectorAll("[data-downtime-wheel]").forEach(function (fig) {
       if (fig.dataset.started) return;
       fig.dataset.started = "1";
-      if (REDUCED) return;
       var disc = fig.querySelector(".wm-wheel-disc");
       var script = fig.querySelector('script[type="application/json"]');
       var scope = fig.parentElement;
       var result = scope && scope.querySelector("[data-wheel-result]");
       if (!disc || !script || !result) return;
       var data = JSON.parse(script.textContent);
+      if (REDUCED) {
+        // With reduced motion, the wheel doesn't animate but the result still needs to be visible.
+        var s = data.slices[data.chosen];
+        var jitter = (Math.random() * 0.7 - 0.35) * s.angle;
+        disc.style.transition = "none";
+        disc.style.transform = "rotate(" + (360 * 5 + data.final_rotation + jitter) + "deg)";
+        nearMiss(data);
+        burst(data);
+        playDing();
+        // Reveal result after modal has layout.
+        var modal = fig.closest(".modal");
+        if (modal && !modal.classList.contains("show")) {
+          modal.addEventListener("shown.bs.modal", function () { revealResult(result); }, { once: true });
+        } else {
+          requestAnimationFrame(function () { revealResult(result); });
+        }
+        return;
+      }
       result.hidden = true;
       var modal = fig.closest(".modal");
       if (modal && !modal.classList.contains("show")) {
