@@ -161,7 +161,9 @@ def preview_item(change):
 
 
 def _quest_requirement_rows(club, requirements):
-    """Build requirement rows with item names, tolerant of missing requirements."""
+    """Build requirement rows with item names, tolerant of missing requirements.
+    Handles item_ref (bundle) by showing "$temp (in this bundle)".
+    """
     if not requirements:
         return []
     from items.models import Item
@@ -171,10 +173,15 @@ def _quest_requirement_rows(club, requirements):
     out = []
     for req in requirements:
         item_id = req.get("item_id")
-        name = names.get(item_id, f"item {item_id}") if item_id else "—"
+        item_ref = req.get("item_ref")
+        if item_ref:
+            name = f"{item_ref} (in this bundle)"
+        else:
+            name = names.get(item_id, f"item {item_id}") if item_id else "—"
         out.append(
             {
                 "item_id": item_id,
+                "item_ref": item_ref,
                 "item_name": name,
                 "quantity": req.get("quantity", 1),
             }
@@ -183,7 +190,9 @@ def _quest_requirement_rows(club, requirements):
 
 
 def _quest_reward_rows(club, rewards):
-    """Build reward rows with item names and formatted coins, tolerant of missing rewards."""
+    """Build reward rows with item names and formatted coins, tolerant of missing rewards.
+    Handles item_ref (bundle) by showing "$temp (in this bundle)".
+    """
     if not rewards:
         return []
     from items.models import Item
@@ -194,11 +203,16 @@ def _quest_reward_rows(club, rewards):
     out = []
     for rew in rewards:
         item_id = rew.get("item_id")
-        name = names.get(item_id, f"item {item_id}") if item_id else None
+        item_ref = rew.get("item_ref")
+        if item_ref:
+            name = f"{item_ref} (in this bundle)"
+        else:
+            name = names.get(item_id, f"item {item_id}") if item_id else None
         coins = rew.get("coins", 0)
         out.append(
             {
                 "item_id": item_id,
+                "item_ref": item_ref,
                 "item_name": name,
                 "quantity": rew.get("quantity", 0),
                 "coins": coins,

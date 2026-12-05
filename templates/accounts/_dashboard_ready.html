@@ -10,11 +10,6 @@ progress meter and a small celebration when every row is done.{% endcomment %}
       {% include "components/icon.html" with name="check2-square" %}
       Ready for the next session
     </h3>
-    {% if provider_context.total > 0 %}
-    <span class="badge text-bg-secondary wm-ready-count">
-      {{ provider_context.done_count }} of {{ provider_context.total }} done
-    </span>
-    {% endif %}
   </div>
   <div class="card-body p-0">
     {% if provider_context.total > 0 %}

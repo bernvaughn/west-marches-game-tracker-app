@@ -57,19 +57,26 @@ def validate(club, raw: dict) -> dict:
     - Validates each field; end not before start (merged with existing values)
     - `requirements`/`rewards` replace the whole list when present
     - At least one field must be provided
+
+    Collects all errors and raises once with errors dict.
     """
+    errors = {}
+
     unknown = set(raw.keys()) - set(FIELDS) - {"name", "requirements", "rewards"}
     if unknown:
-        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
 
-    name = validate_name(raw.get("name"))
+    try:
+        name = validate_name(raw.get("name"))
+    except ChangeInvalid as exc:
+        errors["name"] = str(exc)
+        name = None
 
-    quest = find_quest(club, name)
-    if quest is None:
-        raise ChangeInvalid(
-            f"No quest with name {name!r} in this club.",
-            errors={"name": f"No quest with name {name!r} in this club."},
-        )
+    quest = None
+    if name:
+        quest = find_quest(club, name)
+        if quest is None:
+            errors["name"] = f"No quest with name {name!r} in this club."
 
     provided = [field for field in EDITABLE if field in raw]
     if not provided:
@@ -78,48 +85,84 @@ def validate(club, raw: dict) -> dict:
             "max_completions, max_per_character, requirements or rewards "
             "must be provided."
         )
-        raise ChangeInvalid(message, errors={"__all__": message})
+        errors["__all__"] = message
 
-    cleaned = {"name": name}
+    cleaned = {}
+    if name:
+        cleaned["name"] = name
 
     if "description" in raw:
-        cleaned["description"] = validate_description(raw["description"])
+        try:
+            cleaned["description"] = validate_description(raw["description"])
+        except ChangeInvalid as exc:
+            errors["description"] = str(exc)
 
-    start_date = quest.start_date
+    start_date = quest.start_date if quest else None
+    end_date = quest.end_date if quest else None
     if "start_date" in raw:
-        start_date = _parse_date(raw["start_date"])
-    end_date = quest.end_date
+        try:
+            start_date = _parse_date(raw["start_date"])
+            cleaned["start_date"] = _date_iso(start_date)
+        except ChangeInvalid as exc:
+            errors["start_date"] = str(exc)
     if "end_date" in raw:
-        end_date = _parse_date(raw["end_date"])
-    validate_dates(start_date, end_date)
-    if "start_date" in raw:
-        cleaned["start_date"] = _date_iso(start_date)
-    if "end_date" in raw:
-        cleaned["end_date"] = _date_iso(end_date)
+        try:
+            end_date = _parse_date(raw["end_date"])
+            cleaned["end_date"] = _date_iso(end_date)
+        except ChangeInvalid as exc:
+            errors["end_date"] = str(exc)
 
-    max_completions, max_per_character = validate_limits(
-        raw.get("max_completions"), raw.get("max_per_character")
-    )
+    if quest and ("start_date" in raw or "end_date" in raw):
+        try:
+            validate_dates(start_date, end_date)
+        except ChangeInvalid as exc:
+            errors["end_date"] = str(exc)
+
+    try:
+        max_completions, max_per_character = validate_limits(
+            raw.get("max_completions"), raw.get("max_per_character")
+        )
+    except ChangeInvalid as exc:
+        # validate_limits raises with field-specific keys
+        lim_errors = getattr(exc, "errors", {})
+        if lim_errors:
+            errors.update(lim_errors)
+        else:
+            errors["limits"] = str(exc)
+        max_completions = max_per_character = None
     if "max_completions" in raw:
         cleaned["max_completions"] = max_completions
     if "max_per_character" in raw:
         cleaned["max_per_character"] = max_per_character
 
     if "requirements" in raw:
-        cleaned["requirements"] = validate_requirements(club, raw["requirements"])
-        if not cleaned["requirements"]:
-            raise ChangeInvalid(
-                "At least one requirement is required.",
-                errors={"requirements": "At least one requirement is required."},
-            )
+        try:
+            cleaned["requirements"] = validate_requirements(club, raw["requirements"])
+            if not cleaned["requirements"]:
+                errors["requirements"] = "At least one requirement is required."
+        except ChangeInvalid as exc:
+            req_errors = getattr(exc, "errors", {})
+            if req_errors:
+                errors.update(req_errors)
+            else:
+                errors["requirements"] = str(exc)
 
     if "rewards" in raw:
-        cleaned["rewards"] = validate_rewards(club, raw["rewards"])
-        if not cleaned["rewards"]:
-            raise ChangeInvalid(
-                "At least one reward is required.",
-                errors={"rewards": "At least one reward is required."},
-            )
+        try:
+            cleaned["rewards"] = validate_rewards(club, raw["rewards"])
+            if not cleaned["rewards"]:
+                errors["rewards"] = "At least one reward is required."
+        except ChangeInvalid as exc:
+            rew_errors = getattr(exc, "errors", {})
+            if rew_errors:
+                errors.update(rew_errors)
+            else:
+                errors["rewards"] = str(exc)
+
+    if errors:
+        # Include first error in message for backward compatibility with tests
+        first_error = next(iter(errors.values()))
+        raise ChangeInvalid(first_error, errors=errors)
 
     return cleaned
 

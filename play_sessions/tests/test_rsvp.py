@@ -679,3 +679,167 @@ def test_non_htmx_post_with_next_redirects(client, rsvp_setup):
     rsvp = PlayerRSVP.objects.get(session=session, member=player_membership)
     assert rsvp.answer == "yes"
     assert rsvp.answered_by == player_user
+
+
+_CLASSES = {
+    "yes": ("btn-success", "btn-outline-success", "wm-badge--success"),
+    "maybe": ("btn-warning", "btn-outline-warning", "wm-badge--warning"),
+    "no": ("btn-danger", "btn-outline-danger", "wm-badge--danger"),
+}
+
+
+@pytest.mark.parametrize("answer", ["yes", "maybe", "no"])
+def test_session_detail_chosen_button_state(client, rsvp_setup, answer):
+    """The chosen answer button looks chosen; the others stay outline. Badge colour matches."""
+    player_user = rsvp_setup["player_user"]
+    player_membership = rsvp_setup["player_membership"]
+    session = rsvp_setup["session"]
+    club = rsvp_setup["club"]
+
+    PlayerRSVP.objects.create(
+        session=session, member=player_membership, answer=answer, answered_by=player_user
+    )
+
+    client.force_login(player_user)
+    detail_url = reverse(
+        "play_sessions:session_detail",
+        kwargs={"club_slug": club.slug, "pk": session.pk},
+    )
+    response = client.get(detail_url)
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content.decode(), "html.parser")
+    section = soup.find(id="rsvp-section")
+    assert section is not None, "RSVP section not rendered"
+
+    buttons = {b["value"]: b for b in section.find_all("button", {"name": "answer"})}
+    assert set(buttons) == {"yes", "maybe", "no"}
+
+    filled, _, badge = _CLASSES[answer]
+    chosen = buttons[answer]
+    assert chosen["aria-pressed"] == "true"
+    assert filled in chosen.get("class", [])
+    for value, button in buttons.items():
+        if value == answer:
+            continue
+        _, outline, _ = _CLASSES[value]
+        assert button["aria-pressed"] == "false"
+        assert outline in button.get("class", [])
+
+    section_badge = section.find("span", class_=badge)
+    assert section_badge is not None, f"No {badge} badge in RSVP section"
+    assert section_badge.get_text(strip=True) == answer.title()
+
+
+def test_session_detail_no_answer_all_outline(client, rsvp_setup):
+    """With no answer yet, all three buttons are outline and unpressed; no badge."""
+    player_user = rsvp_setup["player_user"]
+    session = rsvp_setup["session"]
+    club = rsvp_setup["club"]
+
+    # No PlayerRSVP created.
+
+    client.force_login(player_user)
+    detail_url = reverse(
+        "play_sessions:session_detail",
+        kwargs={"club_slug": club.slug, "pk": session.pk},
+    )
+    response = client.get(detail_url)
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content.decode(), "html.parser")
+    section = soup.find(id="rsvp-section")
+    assert section is not None
+
+    buttons = section.find_all("button", {"name": "answer"})
+    assert len(buttons) == 3
+    for button in buttons:
+        assert button["aria-pressed"] == "false"
+        assert any(c.startswith("btn-outline-") for c in button.get("class", []))
+
+    assert section.find("span", class_="wm-badge") is None
+    assert "Not answered" in section.get_text()
+
+
+def test_session_detail_htmx_post_chosen_state(client, rsvp_setup):
+    """HTMX POST fragment re-renders the section with the chosen answer state."""
+    player_user = rsvp_setup["player_user"]
+    session = rsvp_setup["session"]
+    club = rsvp_setup["club"]
+
+    client.force_login(player_user)
+    url = reverse("play_sessions:rsvp_set", kwargs={"club_slug": club.slug, "pk": session.pk})
+    response = client.post(url, {"answer": "maybe"}, HTTP_HX_REQUEST="true")
+
+    assert response.status_code == 200
+    assert b'id="rsvp-section"' in response.content
+
+    soup = BeautifulSoup(response.content.decode(), "html.parser")
+    section = soup.find(id="rsvp-section")
+    assert section is not None
+
+    buttons = {b["value"]: b for b in section.find_all("button", {"name": "answer"})}
+    assert buttons["maybe"]["aria-pressed"] == "true"
+    assert "btn-warning" in buttons["maybe"].get("class", [])
+    assert buttons["yes"]["aria-pressed"] == "false"
+    assert "btn-outline-success" in buttons["yes"].get("class", [])
+    assert buttons["no"]["aria-pressed"] == "false"
+    assert "btn-outline-danger" in buttons["no"].get("class", [])
+
+    badge = section.find("span", class_="wm-badge--warning")
+    assert badge is not None
+
+
+def test_answer_buttons_single_accessible_name(client, rsvp_setup):
+    """Player answer buttons expose one accessible name: the visible word only."""
+    player_user = rsvp_setup["player_user"]
+    player_membership = rsvp_setup["player_membership"]
+    session = rsvp_setup["session"]
+    club = rsvp_setup["club"]
+
+    PlayerRSVP.objects.create(
+        session=session, member=player_membership, answer="maybe", answered_by=player_user
+    )
+
+    client.force_login(player_user)
+    detail_url = reverse(
+        "play_sessions:session_detail",
+        kwargs={"club_slug": club.slug, "pk": session.pk},
+    )
+    response = client.get(detail_url)
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content.decode(), "html.parser")
+    section = soup.find(id="rsvp-section")
+    assert section is not None
+
+    for button in section.find_all("button", {"name": "answer"}):
+        assert button.find("span", class_="visually-hidden") is None
+        assert button.get_text(strip=True) in {"Yes", "Maybe", "No"}
+
+
+def test_manager_answer_buttons_single_accessible_name(client, rsvp_setup):
+    """Manager 'Answer for someone' buttons expose one accessible name and keep filled style."""
+    gm_user = rsvp_setup["gm_user"]
+    session = rsvp_setup["session"]
+    club = rsvp_setup["club"]
+
+    client.force_login(gm_user)
+    detail_url = reverse(
+        "play_sessions:session_detail",
+        kwargs={"club_slug": club.slug, "pk": session.pk},
+    )
+    response = client.get(detail_url)
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content.decode(), "html.parser")
+    section = soup.find(id="rsvp-section")
+    assert section is not None
+
+    buttons = section.find_all("button", {"name": "answer"})
+    assert len(buttons) == 3
+    for button in buttons:
+        assert button.find("span", class_="visually-hidden") is None
+        assert button.get_text(strip=True) in {"Yes", "Maybe", "No"}
+        assert "aria-pressed" not in button.attrs
+        assert not any("outline" in c for c in button.get("class", []))

@@ -342,9 +342,9 @@ def check_open_and_reveal(w: Walker) -> int:
     replays = page.locator("#app-modal button:has-text('Replay')")
     w.ck(
         "Replay buttons present",
-        "2 Replay buttons",
+        "1 Replay button (fanfare owns the Replay control)",
         replays.count(),
-        replays.count() == 2,
+        replays.count() == 1,
     )
     for i in range(replays.count()):
         cls = replays.nth(i).get_attribute("class") or ""
