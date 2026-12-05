@@ -1,4 +1,4 @@
-"""Browser test: the GM top bar fits on one row with no sideways scroll at 1280 px.
+"""Browser test: the GM top bar fits on one row with no sideways scroll.
 
 Covers bug C3 (GM top bar overflows by 13 px at exactly 1280 px). The fix lets
 the club/character name shrink first so the Approvals button and its caret stay
@@ -6,6 +6,9 @@ fully visible.
 
 Also checks that the club name and character label are not truncated at
 1200-1599 px for all roles.
+
+And checks phone widths (360-430 px and 576-660 px) for the GM with a two-digit
+approvals badge.
 
 Run with: uv run pytest -m browser scripts/test_topbar_overflow.py
 """
@@ -39,6 +42,10 @@ WIDTHS = (
     1600,
     1920,
 )
+# Phone widths where GM previously overflowed (390, 412, 430) plus nearby
+# breakpoints (360, 375) and the 576-660 px band where the Approvals label
+# was wide but shortcut ranks 7-9 were not yet hidden.
+PHONE_WIDTHS = (360, 375, 390, 412, 430, 576, 600, 640)
 HEIGHT = 800
 SHOPS_URL = "/c/demo/shops/"
 
@@ -57,6 +64,31 @@ def _approvals_right_edge(page):
     if box is None:
         return None
     return box["x"] + box["width"]
+
+
+def _approvals_badge_text(page):
+    locator = page.locator(".approvals-total").first
+    if not locator.count():
+        return None
+    return locator.text_content()
+
+
+def _approvals_button_visible(page):
+    """Check that the approvals button is visible and not clipped."""
+    locator = page.locator(".approvals-menu").first
+    if not locator.count():
+        return False
+    box = locator.bounding_box()
+    if box is None:
+        return False
+    # Button must have non-zero dimensions
+    if box["width"] <= 0 or box["height"] <= 0:
+        return False
+    # Button must be within viewport horizontally
+    viewport = page.evaluate("window.innerWidth")
+    if box["x"] < 0 or box["x"] + box["width"] > viewport:
+        return False
+    return True
 
 
 def _truncation(page):
@@ -107,7 +139,7 @@ def test_topbar_fits_without_sideways_scroll():
                         context = browser.new_context(viewport={"width": 1280, "height": HEIGHT})
                         page = context.new_page()
                         try:
-                            login(page, server.base_url, role)
+                            login(page, server.base_url, role, env.get("DEMO_PASSWORD"))
                             for width in WIDTHS:
                                 page.set_viewport_size({"width": width, "height": HEIGHT})
                                 page.goto(
@@ -155,5 +187,66 @@ def test_topbar_fits_without_sideways_scroll():
                                         )
                         finally:
                             context.close()
+                finally:
+                    browser.close()
+
+
+@pytest.mark.browser
+def test_gm_topbar_phone_widths():
+    """GM top bar has no sideways scroll at phone widths with two-digit badge.
+
+    The seeded GM has 13 waiting approvals (two-digit badge). At 390, 412, 430
+    px the page previously overflowed because shortcut ranks 7-9 (Sessions,
+    The Fallen, Stats) were not hidden below 768 px. Also checks 360, 375,
+    576, 600, 640 px.
+
+    Asserts:
+    - scrollWidth <= innerWidth (no horizontal scroll)
+    - Approvals button right edge <= innerWidth (fully visible)
+    - Approvals badge shows at least two digits
+    - Approvals button is visible and not clipped
+    """
+    with tempfile.TemporaryDirectory(prefix="topbar-phone-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    context = browser.new_context(viewport={"width": 390, "height": HEIGHT})
+                    page = context.new_page()
+                    try:
+                        login(page, server.base_url, "gm", env.get("DEMO_PASSWORD"))
+                        for width in PHONE_WIDTHS:
+                            page.set_viewport_size({"width": width, "height": HEIGHT})
+                            page.goto(
+                                f"{server.base_url}{SHOPS_URL}",
+                                wait_until="networkidle",
+                            )
+                            sizes = _page_size(page)
+                            assert sizes["scrollWidth"] <= sizes["innerWidth"], (
+                                f"gm @{width}px: scrollWidth "
+                                f"{sizes['scrollWidth']} > innerWidth "
+                                f"{sizes['innerWidth']}"
+                            )
+                            # Approvals button right edge within viewport
+                            edge = _approvals_right_edge(page)
+                            assert edge is not None, f"gm @{width}px: Approvals button not found"
+                            assert edge <= sizes["innerWidth"], (
+                                f"gm @{width}px: Approvals right edge {edge} > "
+                                f"innerWidth {sizes['innerWidth']}"
+                            )
+                            # Badge has at least two digits (seeded GM has 13)
+                            badge_text = _approvals_badge_text(page)
+                            assert badge_text is not None, f"gm @{width}px: no approvals badge"
+                            assert len(badge_text.strip()) >= 2, (
+                                f"gm @{width}px: approvals badge '{badge_text}' has < 2 digits"
+                            )
+                            # Button visible and not clipped
+                            assert _approvals_button_visible(page), (
+                                f"gm @{width}px: Approvals button not fully visible"
+                            )
+                    finally:
+                        context.close()
                 finally:
                     browser.close()

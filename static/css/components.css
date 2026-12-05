@@ -312,9 +312,15 @@ a.wm-chip:hover { color: var(--wm-accent); }
 .site-header .character-selector .dropdown-toggle { display: inline-flex; align-items: center; min-width: 0; max-width: 12rem; }
 .site-header .character-selector .character-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-header .approvals-menu { white-space: nowrap; }
-/* Shortcut icons leave from the right: Map, Downtime, Quests, Shops, Character.
+/* Shortcut icons leave from the right: Map, Downtime, Quests, Shops, Character,
+   Sessions, The Fallen, Stats.
    Dashboard (rank 1) always stays. Only Dashboard shows below 400px. */
-@media (max-width: 767.98px) { .wm-shortcut-rank-6 { display: none; } }
+@media (max-width: 767.98px) {
+  .wm-shortcut-rank-6 { display: none; }
+  .wm-shortcut-rank-7 { display: none; }
+  .wm-shortcut-rank-8 { display: none; }
+  .wm-shortcut-rank-9 { display: none; }
+}
 @media (max-width: 639.98px) { .wm-shortcut-rank-5 { display: none; } }
 @media (max-width: 519.98px) { .wm-shortcut-rank-4 { display: none; } }
 @media (max-width: 459.98px) { .wm-shortcut-rank-3 { display: none; } }
