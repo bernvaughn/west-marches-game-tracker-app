@@ -248,3 +248,75 @@ def test_preferences_always_on_kinds_have_no_button(club, player, login):
         assert card.find("button") is None
     # Only the two optional kinds have toggle buttons (inside their cards).
     assert len(soup.select(".wm-card button[type=submit]")) == 2
+
+
+# ---------------------------------------------------------------------------
+# Browser-free test: the seeded demo password reaches login()
+# ---------------------------------------------------------------------------
+
+
+class _FakeServer:
+    """Minimal stand-in for the :class:`Server` returned by :func:`run_server`."""
+
+    base_url = "http://127.0.0.1:1"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class _FakeBrowser:
+    """Minimal stand-in for a Playwright browser; no real browser is started."""
+
+    def new_context(self, **kwargs):
+        return self
+
+    def new_page(self):
+        return self
+
+    def close(self):
+        pass
+
+
+class _FakePlaywright:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def test_seeded_password_reaches_login(monkeypatch):
+    """main() reads env["DEMO_PASSWORD"] and passes it to login() for both roles.
+
+    check_width() and check_player_403() receive the seeded password and forward
+    it to login() (admin and player). No browser and no database are needed.
+    """
+    from scripts.flow_checks import flow_11_club_settings as mod
+
+    captured: dict[str, str | None] = {}
+
+    def fake_check_width(server, width, spec, browser, password=None):
+        captured["check_width"] = password
+        return {"controls": 0, "problems": []}
+
+    def fake_check_player_403(server, browser, width, password=None):
+        captured["check_player_403"] = password
+        return 0, []
+
+    monkeypatch.setattr(
+        mod, "fresh_demo_db", lambda path: {"DEMO_PASSWORD": "seeded-random-pw-123"}
+    )
+    monkeypatch.setattr(mod, "run_server", lambda env: _FakeServer())
+    monkeypatch.setattr(mod, "launch_browser", lambda pw: (_FakeBrowser(), "chromium"))
+    monkeypatch.setattr(mod, "check_width", fake_check_width)
+    monkeypatch.setattr(mod, "check_player_403", fake_check_player_403)
+    monkeypatch.setattr(mod, "sync_playwright", lambda: _FakePlaywright())
+
+    rc = mod.main(argv=["--runs", "a"])
+
+    assert rc == 0
+    assert captured["check_width"] == "seeded-random-pw-123"
+    assert captured["check_player_403"] == "seeded-random-pw-123"
