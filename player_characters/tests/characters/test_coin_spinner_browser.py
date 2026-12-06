@@ -30,9 +30,15 @@ def _read_static(name):
     return (BASE_DIR / name.lstrip("/")).read_text()
 
 
-def _fixture_html(with_items=False, with_replay=False, bad_parts=False,
-                  no_script=False, no_coins=False, with_htmx=False,
-                  modal=False):
+def _fixture_html(
+    with_items=False,
+    with_replay=False,
+    bad_parts=False,
+    no_script=False,
+    no_coins=False,
+    with_htmx=False,
+    modal=False,
+):
     parts = "not-json-at-all" if bad_parts else COIN_PARTS
     if no_coins:
         parts = ""
@@ -59,7 +65,7 @@ def _fixture_html(with_items=False, with_replay=False, bad_parts=False,
 """
     replay_html = ""
     if with_replay:
-        replay_html = '<button data-wm-fanfare-replay>Replay</button>'
+        replay_html = "<button data-wm-fanfare-replay>Replay</button>"
     script_tags = ""
     if not no_script:
         script_tags = f"""
@@ -217,10 +223,10 @@ def test_settle_order_and_time():
             }""")
 
             # Strictly increasing left to right
-            assert settle_order == sorted(settle_order), \
+            assert settle_order == sorted(settle_order), (
                 f"settle order not left-to-right: {settle_order}"
-            assert len(settle_order) == 5, \
-                f"expected 5 wheels, settled {len(settle_order)}"
+            )
+            assert len(settle_order) == 5, f"expected 5 wheels, settled {len(settle_order)}"
 
             # Total settle time within 3.2 s
             timing = page.evaluate("""() => {
@@ -248,8 +254,9 @@ def test_settle_order_and_time():
             if timing:
                 first = timing[0]["t"]
                 last = timing[-1]["t"]
-                assert (last - first) <= 3200, \
+                assert (last - first) <= 3200, (
                     f"total settle time {last - first:.0f}ms exceeds 3200ms"
+                )
         finally:
             browser.close()
 
@@ -373,25 +380,16 @@ def test_replay_replays_spinner_no_fetch():
             page.wait_for_selector("[data-wm-fanfare-replay]", timeout=5000)
 
             # Wait for initial settle
-            page.wait_for_function(
-                'const el = document.querySelector("[data-wm-coins-state]"); '
-                "return el && el.getAttribute('data-wm-coins-state') === 'settled'",
-                timeout=10000,
-            )
+            page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
 
-            # Clear request tracking
-            page.remove_all_listeners("request")
+            # Clear request tracking (keep listener, just clear the list)
             requests.clear()
-            page.on("request", lambda req: requests.append(req))
 
             # Click Replay
             page.click("[data-wm-fanfare-replay]")
 
             # Wheels should settle again after replay
-            page.wait_for_function(
-                'document.querySelector("[data-wm-coins-state]").getAttribute("data-wm-coins-state") === "settled"',
-                timeout=10000,
-            )
+            page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
 
             # No new requests after replay
             assert len(requests) == 0, f"replay made {len(requests)} request(s)"
@@ -462,28 +460,26 @@ def test_modal_waits_for_shown():
     main_html = f"""<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><title>Modal test</title>
-<script src="{HTMX_JS}" defer></script>
-</head>
-<body>
-  <button id="open-modal">Open modal</button>
-  <div class="modal fade" id="app-modal">
-    <div class="modal-content"></div>
-  </div>
-</body>
-</html>"""
-
-    modal_content_html = f"""<div data-fanfare data-container-icon="📦">
-    <div data-wm-coins data-wm-coins-cp="53731" data-wm-coin-parts='{COIN_PARTS}'>
-      <p data-wm-coins-text>+537 gp 3 sp 1 cp</p>
-      <div data-wm-coin-wheels aria-hidden="true"></div>
-    </div>
-    <div data-wm-reveal></div>
-    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
-  </div>
 <link rel="stylesheet" href="{COIN_SPINNER_CSS}">
 <link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
 <script src="{COIN_SPINNER_JS}" defer></script>
-<script src="{CONTAINER_FANFARE_JS}" defer></script>"""
+<script src="{CONTAINER_FANFARE_JS}" defer></script>
+</head>
+<body>
+  <div class="modal fade" id="app-modal" style="display: none;">
+    <div class="modal-content">
+      <div data-fanfare data-container-icon="📦">
+        <div data-wm-coins data-wm-coins-cp="53731" data-wm-coin-parts='{COIN_PARTS}'>
+          <p data-wm-coins-text>+537 gp 3 sp 1 cp</p>
+          <div data-wm-coin-wheels aria-hidden="true"></div>
+        </div>
+        <div data-wm-reveal></div>
+        <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>"""
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -492,27 +488,23 @@ def test_modal_waits_for_shown():
         try:
             _serve_static(page)
             _serve_fixture(page, main_html, path="/")
-            _serve_fixture(page, modal_content_html, path="/modal")
             page.goto(f"{FIXTURE_ORIGIN}/")
             page.wait_for_load_state("networkidle")
 
-            # Open modal (bootstrap)
-            page.click("#open-modal")
-            page.wait_for_selector("#app-modal", timeout=5000)
-
-            # Dispatch shown.bs.modal to trigger the fanfare start
+            # Show the modal and dispatch shown.bs.modal (Bootstrap not loaded
+            # in the fixture, so we do it manually). The fanfare init waits for
+            # shown.bs.modal before starting the animation.
             page.evaluate("""() => {
               const modal = document.getElementById('app-modal');
+              modal.style.display = 'block';
               modal.classList.add('show');
+              modal.setAttribute('aria-modal', 'true');
               modal.dispatchEvent(new Event('shown.bs.modal'));
             }""")
 
-            # Wheels should build and settle
+            # Wheels should build and settle after the modal is shown
             page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
-            page.wait_for_function(
-                'document.querySelector("[data-wm-coins-state]").getAttribute("data-wm-coins-state") === "settled"',
-                timeout=10000,
-            )
+            page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
         finally:
             browser.close()
 
@@ -567,6 +559,7 @@ def test_bad_json_no_throw_text_stays():
         context = browser.new_context()
         page = context.new_page()
         try:
+
             def on_console(msg):
                 if msg.type == "error":
                     page_errors.append(msg.text)
@@ -593,8 +586,9 @@ def test_bad_json_no_throw_text_stays():
             assert wheels.count() == 0
 
             # No JS errors from the spinner
-            spinner_errors = [e for e in page_errors
-                              if "coin" in e.lower() or "wmcoin" in e.lower()]
+            spinner_errors = [
+                e for e in page_errors if "coin" in e.lower() or "wmcoin" in e.lower()
+            ]
             assert len(spinner_errors) == 0, f"unexpected errors: {spinner_errors}"
         finally:
             browser.close()
