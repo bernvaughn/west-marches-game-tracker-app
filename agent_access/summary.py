@@ -9,8 +9,14 @@ from agent_access.change_kinds.quest_update import SUMMARY_LABELS as _QUEST_LABE
 from items.weights import format_weight
 from ledger.coins import format_coins
 
+_COIN_LABELS = {
+    "coins_min_cp": "smallest amount",
+    "coins_max_cp": "largest amount",
+    "coins_round_cp": "round to",
+}
+
 _UPDATE_LABELS = {
-    "item_update": _ITEM_LABELS,
+    "item_update": {**_ITEM_LABELS, **_COIN_LABELS},
     "quest_update": _QUEST_LABELS,
     "downtime_action_update": _DOWNTIME_LABELS,
 }
@@ -37,6 +43,8 @@ def _format_value(key: str, value) -> str:
     if isinstance(value, (list, dict)):
         return f"{len(value)} rows"
     if key == "value_cp":
+        return format_coins(value)
+    if key in ("coins_min_cp", "coins_max_cp", "coins_round_cp"):
         return format_coins(value)
     if key == "weight_hundredth_lb":
         return format_weight(value)

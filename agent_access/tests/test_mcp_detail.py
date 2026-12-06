@@ -214,6 +214,13 @@ def test_get_item_all_fields_present(mcp_call, gm_connection, club):
         "is_stacked": False,
         "unit_name": "",
         "value_units": 1,
+        "coins_min_cp": None,
+        "coins_max_cp": None,
+        "coins_round_cp": None,
+        "coin_range": "",
+        "coins_min": None,
+        "coins_max": None,
+        "coins_round": None,
         "retired": False,
         "gm_details": "Cursed: wielder takes 1d6 damage on crit.",
     }
