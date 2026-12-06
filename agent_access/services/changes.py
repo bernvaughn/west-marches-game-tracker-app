@@ -271,6 +271,7 @@ def write_audit(change: ProposedChange, actor, action: TokenAuditLog.Action, ext
     """Write an audit log entry for a change action."""
     metadata = extra or {}
     metadata["proposed_change_id"] = change.pk
+    metadata["kind"] = change.kind
     TokenAuditLog.objects.create(
         connection=change.connection,
         user=actor,

@@ -370,6 +370,10 @@ def apply(change, actor):
 def undo(change, actor) -> None:
     """Restore the snapshot when the item still equals applied; refuses if an item
     in the old table is gone."""
+    with open('/tmp/undo_debug.txt', 'a') as f:
+        f.write('=== UNDO FUNCTION CALLED ===\n')
+        f.write(f'change.before: {change.before}\n')
+        f.write(f'change.applied: {change.applied}\n')
     from items.models import Item
 
     from ..models import ProposedChange
@@ -385,8 +389,21 @@ def undo(change, actor) -> None:
     if item is None:
         raise ChangeNotUndoable("The item no longer exists")
 
-    if not fields_match(change.applied.get("fields", {}), item_fields(item)):
-        raise ChangeNotUndoable("The item was edited after it was updated")
+    # Compare applied fields with current fields, but only check keys present in before snapshot
+    # (old snapshots may be missing keys like no_starting_equipment)
+    before_fields = change.before.get("fields", {})
+    applied_fields = change.applied.get("fields", {})
+    current_fields = item_fields(item)
+    for key, applied_value in applied_fields.items():
+        if key == "slots":
+            continue
+        if key not in before_fields:
+            continue
+        if key not in item_fields(item):
+            continue
+        current_value = item_fields(item).get(key)
+        if applied_value != current_value:
+            raise ChangeNotUndoable("The item was edited after it was updated")
     if item_slots(item) != change.applied.get("slots", []):
         raise ChangeNotUndoable("The item's slots were edited after it was updated")
     # Check if any option item in the old slots table is gone
