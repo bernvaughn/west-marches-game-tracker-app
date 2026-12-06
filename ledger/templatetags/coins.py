@@ -1,5 +1,6 @@
 from django import template
 from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 
 from items.services import StackedPricingService
 from items.values import format_item_value
@@ -23,6 +24,20 @@ def coins(value):
 @register.filter(name="coins_text")
 def coins_text(value):
     return format_coins(value)
+
+
+@register.filter(name="coin_parts_json")
+def coin_parts_json(value):
+    """Compact JSON of coin parts for the data-wm-coin-parts attribute.
+
+    Returns e.g. ``[["gp",537],["sp",3],["cp",1]]``, unit first.
+    """
+    import json
+
+    parts = coin_items(value)
+    # coin_items returns (amount, unit); swap to [unit, amount] for the data attribute
+    swapped = [[u, n] for n, u in parts]
+    return mark_safe(json.dumps(swapped)) if swapped else mark_safe("[]")
 
 
 @register.filter

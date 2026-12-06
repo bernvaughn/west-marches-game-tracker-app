@@ -51,6 +51,7 @@ def open_container_view(request, club_slug, pk, item_pk):
         "container": container,
         "opening": opening,
         "rows": rows,
+        "coins_cp": opening.coins_cp,
     }
     response = render_modal_or_page(
         request,
