@@ -2031,6 +2031,8 @@ def test_undo_old_snapshot_without_key_keeps_current(
     resp = call_view(club_admin, "change_undo", club.slug, change_id)
     assert resp.status_code == 302
     item.refresh_from_db()
+    print(f"DEBUG: item.description after undo: '{item.description}'")
+    print(f"DEBUG: item.no_starting_equipment after undo: {item.no_starting_equipment}")
     # Flag should remain True (not restored from old snapshot)
     assert item.no_starting_equipment is True
     # But description should be restored to original (empty string)

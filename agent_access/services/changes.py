@@ -269,9 +269,12 @@ def undo(change: ProposedChange, actor) -> ProposedChange:
 
 def write_audit(change: ProposedChange, actor, action: TokenAuditLog.Action, extra: dict | None = None):
     """Write an audit log entry for a change action."""
+    metadata = extra or {}
+    metadata["proposed_change_id"] = change.pk
     TokenAuditLog.objects.create(
-        change=change,
-        actor=actor,
+        connection=change.connection,
+        user=actor,
+        club=change.club,
         action=action,
-        extra=extra or {},
+        metadata=metadata,
     )
