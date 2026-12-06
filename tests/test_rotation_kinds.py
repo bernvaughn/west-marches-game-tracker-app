@@ -699,7 +699,11 @@ def test_approve_retire_sets_end_date_never_deletes(club_admin, gm_connection, c
     rotation.refresh_from_db()
     assert rotation.close_date == date(2026, 1, 1)
     assert Rotation.objects.filter(pk=rotation.pk).exists()  # never deleted
-    assert change.applied == {"end_date": "2026-01-01"}
+    # applied is now full rotation_fields snapshot
+    assert change.applied["end_date"] == "2026-01-01"
+    assert change.applied["name"] == "Market rotation"
+    assert change.applied["start_date"] == "2026-01-01"
+    assert change.applied["shops"] == []
 
 
 def test_approve_retire_defaults_end_date_today(club_admin, gm_connection, club):
@@ -1227,6 +1231,204 @@ def test_diff_retire_shows_end_date(gm_connection, club):
         kind=RETIRE_KIND,
         payload={"rotation_id": 1, "end_date": "2026-01-01"},
         before={"end_date": None},
+        status=ProposedChange.Status.PENDING,
+    )
+    rows = {r.label: r for r in diff(change)}
+    assert rows["End date"].before == "—"
+    assert rows["End date"].after == "2026-01-01"
+
+
+# =============================================================================
+# Stale retire: full rotation state check
+# =============================================================================
+
+
+def test_approve_retire_stale_name_change(club_admin, gm_connection, club):
+    """Retire refuses if rotation name changed after proposal."""
+    conn, _ = gm_connection
+    rotation = _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
+    change, _ = _propose(conn, RETIRE_KIND, {"rotation_id": rotation.pk, "end_date": "2026-01-01"})
+    # The name is edited after the proposal.
+    rotation.name = "Renamed"
+    rotation.save()
+
+    with pytest.raises(ChangeInvalid, match="changed since it was proposed"):
+        approve(change, club_admin)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.PENDING
+    rotation.refresh_from_db()
+    assert rotation.name == "Renamed"
+
+
+def test_approve_retire_stale_shop_list_change(club_admin, gm_connection, club):
+    """Retire refuses if rotation shop list changed after proposal."""
+    conn, _ = gm_connection
+    shop1 = _make_shop(club, "Lantern")
+    shop2 = _make_shop(club, "Cart")
+    rotation = _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
+    rotation.shops.add(shop1)
+    change, _ = _propose(conn, RETIRE_KIND, {"rotation_id": rotation.pk, "end_date": "2026-01-01"})
+    # The shop list is changed after the proposal.
+    rotation.shops.add(shop2)
+    rotation.save()
+
+    with pytest.raises(ChangeInvalid, match="changed since it was proposed"):
+        approve(change, club_admin)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.PENDING
+    rotation.refresh_from_db()
+    assert set(rotation.shops.values_list("id", flat=True)) == {shop1.pk, shop2.pk}
+
+
+def test_approve_retire_stale_start_date_change(club_admin, gm_connection, club):
+    """Retire refuses if rotation start date changed after proposal."""
+    conn, _ = gm_connection
+    rotation = _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
+    change, _ = _propose(conn, RETIRE_KIND, {"rotation_id": rotation.pk, "end_date": "2026-06-01"})
+    # The start date is moved after the proposal (now after proposed end date).
+    rotation.open_date = date(2026, 7, 1)
+    rotation.save()
+
+    with pytest.raises(ChangeInvalid, match="changed since it was proposed"):
+        approve(change, club_admin)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.PENDING
+    rotation.refresh_from_db()
+    assert rotation.open_date == date(2026, 7, 1)
+
+
+def test_approve_retire_stale_end_date_before_start_at_apply(club_admin, gm_connection, club):
+    """Retire refuses at apply if start date moved after proposed end date.
+    The stale check (full state comparison) catches it first."""
+    conn, _ = gm_connection
+    rotation = _make_rotation(club, "Market rotation", open_date=date(2026, 1, 1))
+    change, _ = _propose(conn, RETIRE_KIND, {"rotation_id": rotation.pk, "end_date": "2026-06-01"})
+    # The start date is moved after the proposed end date.
+    rotation.open_date = date(2026, 7, 1)
+    rotation.save()
+
+    with pytest.raises(ChangeInvalid, match="changed since it was proposed"):
+        approve(change, club_admin)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.PENDING
+
+
+# =============================================================================
+# Deleted shop at approval
+# =============================================================================
+
+
+def test_approve_create_deleted_shop_refuses(club_admin, gm_connection, club):
+    """Create refuses if a shop is deleted between proposal and approval."""
+    conn, _ = gm_connection
+    shop = _make_shop(club, "Lantern")
+    change, _ = _propose(
+        conn,
+        CREATE_KIND,
+        {"name": "Market rotation", "start_date": "2026-01-01", "shops": [{"shop_id": shop.pk}]},
+    )
+    # The shop is deleted between proposal and approval.
+    shop.delete()
+
+    with pytest.raises(ChangeInvalid, match="no longer exist in this club"):
+        approve(change, club_admin)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.PENDING
+    assert not Rotation.objects.for_club(club).exists()
+
+
+def test_approve_update_deleted_shop_refuses(club_admin, gm_connection, club):
+    """Update refuses if a shop is deleted between proposal and approval."""
+    conn, _ = gm_connection
+    shop1 = _make_shop(club, "Lantern")
+    shop2 = _make_shop(club, "Cart")
+    rotation = _make_rotation(club, "Market rotation")
+    rotation.shops.add(shop1)
+    change, _ = _propose(
+        conn,
+        UPDATE_KIND,
+        {"rotation_id": rotation.pk, "shops": [{"shop_id": shop2.pk}]},
+    )
+    # The shop is deleted between proposal and approval.
+    shop2.delete()
+
+    with pytest.raises(ChangeInvalid, match="no longer exist in this club"):
+        approve(change, club_admin)
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.PENDING
+
+
+# =============================================================================
+# Diff shows shop names
+# =============================================================================
+
+
+def test_diff_create_shows_shop_names(gm_connection, club):
+    """Create diff shows shop names, not just IDs."""
+    conn, _ = gm_connection
+    shop1 = _make_shop(club, "Lantern")
+    shop2 = _make_shop(club, "Cart")
+    from agent_access.change_kinds.rotation_create import diff
+
+    change = ProposedChange(
+        club=conn.club,
+        connection=conn,
+        kind=CREATE_KIND,
+        payload={
+            "name": "Market rotation",
+            "start_date": "2026-01-01",
+            "end_date": None,
+            "shops": [{"shop_id": shop1.pk}, {"shop_id": shop2.pk}],
+        },
+        status=ProposedChange.Status.PENDING,
+    )
+    rows = {r.label: r for r in diff(change)}
+    assert rows["Shops"].after == "Lantern, Cart"
+
+
+def test_diff_update_shows_shop_names(gm_connection, club):
+    """Update diff shows shop names, not just IDs."""
+    conn, _ = gm_connection
+    shop1 = _make_shop(club, "Lantern")
+    shop2 = _make_shop(club, "Cart")
+    from agent_access.change_kinds.rotation_update import diff
+
+    change = ProposedChange(
+        club=conn.club,
+        connection=conn,
+        kind=UPDATE_KIND,
+        payload={"rotation_id": 1, "shops": [{"shop_id": shop2.pk}]},
+        before={
+            "rotation_id": 1,
+            "name": "Old name",
+            "start_date": "2026-01-01",
+            "end_date": None,
+            "shops": [{"shop_id": shop1.pk}],
+        },
+        status=ProposedChange.Status.PENDING,
+    )
+    rows = {r.label: r for r in diff(change)}
+    assert rows["Shops"].before == "Lantern"
+    assert rows["Shops"].after == "Cart"
+
+
+def test_diff_retire_shows_end_date_full_snapshot(gm_connection, club):
+    """Retire diff works with full snapshot before."""
+    conn, _ = gm_connection
+    from agent_access.change_kinds.rotation_retire import diff
+
+    change = ProposedChange(
+        club=conn.club,
+        connection=conn,
+        kind=RETIRE_KIND,
+        payload={"rotation_id": 1, "end_date": "2026-01-01"},
+        before={"end_date": None, "name": "Old name", "start_date": "2026-01-01", "shops": []},
         status=ProposedChange.Status.PENDING,
     )
     rows = {r.label: r for r in diff(change)}

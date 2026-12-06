@@ -7,6 +7,7 @@ from .rotation import (
     FIELDS,
     find_rotation,
     rotation_fields,
+    shop_names,
     validate_rotation_id,
     validate_shops,
 )
@@ -124,8 +125,9 @@ def apply(change, actor):
 
     Refuses (ChangeInvalid) if the rotation's current fields or shop list no
     longer match the snapshot taken at proposal time ("changed since proposal").
+    Re-checks that the shops still exist in the club.
     """
-    from shops.models import Rotation
+    from shops.models import Rotation, Shop
 
     rotation_id = change.effective_payload["rotation_id"]
     rotation = Rotation.objects.for_club(change.club).filter(pk=rotation_id).first()
@@ -148,6 +150,17 @@ def apply(change, actor):
         rotation.close_date = _parse_date(payload["end_date"])
     if "shops" in payload:
         shop_ids = [s["shop_id"] for s in payload["shops"]]
+        # Re-check that every shop id is still in the club.
+        existing_ids = set(
+            Shop.objects.for_club(change.club).filter(pk__in=shop_ids).values_list("pk", flat=True)
+        )
+        missing = [sid for sid in shop_ids if sid not in existing_ids]
+        if missing:
+            msg = f"Shop(s) no longer exist in this club: {', '.join(map(str, sorted(missing)))}"
+            raise ChangeInvalid(
+                msg,
+                errors={"shops": msg},
+            )
         rotation.shops.set(shop_ids)
     rotation.save()
 
@@ -200,14 +213,14 @@ def diff(change) -> list[DiffRow]:
         rows.append(
             DiffRow(
                 label=FIELD_LABELS[field],
-                before=_fmt(before.get(field), field),
-                after=_fmt(payload.get(field, before.get(field)), field),
+                before=_fmt(before.get(field), field, change.club),
+                after=_fmt(payload.get(field, before.get(field)), field, change.club),
             )
         )
     return rows
 
 
-def _fmt(value, field):
+def _fmt(value, field, club):
     if value is None or value == "":
         if field == "end_date":
             return "No close date"
@@ -215,8 +228,18 @@ def _fmt(value, field):
             return "—"
         return "—"
     if field == "shops":
-        return ", ".join(f"shop #{s['shop_id']}" for s in value)
+        shop_ids = [s["shop_id"] for s in value]
+        names = shop_names(club, shop_ids)
+        return ", ".join(f"{names.get(sid) or f'shop #{sid}'}" for sid in shop_ids)
     return str(value)
+
+
+def _fmt_shops(club, shops):
+    if not shops:
+        return "—"
+    shop_ids = [s["shop_id"] for s in shops]
+    names = shop_names(club, shop_ids)
+    return ", ".join(f"{names.get(sid) or f'shop #{sid}'}" for sid in shop_ids)
 
 
 rotation_update = ChangeKind(

@@ -5,7 +5,7 @@ from django.utils import timezone
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .downtime_action import _date_iso, _parse_date
-from .rotation import find_rotation, validate_rotation_id
+from .rotation import find_rotation, rotation_fields, validate_rotation_id
 
 FIELD_LABELS = {
     "end_date": "End date",
@@ -60,17 +60,18 @@ def validate(club, raw: dict) -> dict:
 
 
 def snapshot(club, cleaned: dict) -> dict:
-    """Snapshot of the rotation's current end_date."""
+    """Full snapshot of the rotation's current state for stale checking."""
     rotation_id = cleaned.get("rotation_id")
     rotation = find_rotation(club, rotation_id) if rotation_id else None
-    return {"end_date": _date_iso(rotation.close_date)} if rotation else {}
+    return rotation_fields(rotation) if rotation else {}
 
 
 def apply(change, actor):
     """Set the rotation's end_date (never deletes it), store `applied`, return it.
 
-    Refuses (ChangeInvalid) if the rotation's end_date no longer matches the
+    Refuses (ChangeInvalid) if the rotation's state no longer matches the
     snapshot taken at proposal time ("changed since proposal").
+    Re-checks end-not-before-start at apply time.
     """
     from shops.models import Rotation
 
@@ -79,16 +80,25 @@ def apply(change, actor):
     if rotation is None:
         raise ChangeInvalid(f"No rotation with id {rotation_id} in this club.")
 
-    # Stale check: current end_date must match the snapshot taken at proposal.
-    if _date_iso(rotation.close_date) != change.before.get("end_date"):
+    # Stale check: full rotation state must match the snapshot taken at proposal.
+    current = rotation_fields(rotation)
+    if current != change.before:
         raise ChangeInvalid(
             "This rotation changed since it was proposed. Open it again and re-propose.",
         )
 
-    rotation.close_date = _parse_date(change.effective_payload["end_date"])
+    # Re-check end-not-before-start at apply time (start_date could have changed).
+    new_end_date = _parse_date(change.effective_payload["end_date"])
+    if rotation.open_date and new_end_date and new_end_date < rotation.open_date:
+        raise ChangeInvalid(
+            "The end date must not be before the start date.",
+            errors={"end_date": "The end date must not be before the start date."},
+        )
+
+    rotation.close_date = new_end_date
     rotation.save()
 
-    change.applied = {"end_date": _date_iso(rotation.close_date)}
+    change.applied = rotation_fields(rotation)
     change.target = rotation
     return rotation
 
@@ -107,11 +117,15 @@ def undo(change, actor) -> None:
     if rotation is None:
         raise ChangeNotUndoable("The rotation no longer exists")
 
-    if _date_iso(rotation.close_date) != change.applied.get("end_date"):
+    # Check if the rotation was edited after it was retired (compare full state).
+    if rotation_fields(rotation) != change.applied:
         raise ChangeNotUndoable("The rotation was edited after it was retired")
 
-    rotation.close_date = _parse_date(change.before.get("end_date"))
-    rotation.save()
+    # Restore only the end_date from the snapshot.
+    before = change.before or {}
+    if "end_date" in before:
+        rotation.close_date = _parse_date(before["end_date"])
+        rotation.save()
 
 
 def diff(change) -> list[DiffRow]:

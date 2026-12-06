@@ -108,6 +108,19 @@ def describe_mcp(ctx) -> dict[str, Any]:
             else:
                 allowed_values_out[key] = value
 
+    # 4. Cost rule in words
+    cost_rule = (
+        "Downtime actions cost a whole number of downtime points (1 or more). "
+        'There is no cost unit: no "days" unit, no coin cost, no item cost. '
+        "Points are spent at downtime actions; items and coins are spent elsewhere (quests, shops)."
+    )
+
+    # 5. Coin rule in words
+    coin_rule = (
+        "Coin amounts are stored in copper pieces (cp). "
+        "10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50 cp."
+    )
+
     # 6. Rotation rule in words
     rotation_rule = (
         "A rotation has a name, a start date (start_date) and an optional end date "

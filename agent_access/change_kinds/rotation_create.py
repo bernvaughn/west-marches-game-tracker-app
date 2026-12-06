@@ -3,7 +3,7 @@
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .downtime_action import _date_iso, _parse_date, validate_dates, validate_name
-from .rotation import FIELDS, rotation_fields, validate_shops
+from .rotation import FIELDS, rotation_fields, shop_names, validate_shops
 
 LABELS = {
     "name": "Name",
@@ -75,9 +75,22 @@ def apply(change, actor):
 
     Re-checks that the shops still exist in the club.
     """
-    from shops.models import Rotation
+    from shops.models import Rotation, Shop
 
     payload = change.effective_payload
+
+    # Re-check that every shop id is still in the club.
+    shop_ids = [s["shop_id"] for s in payload["shops"]]
+    existing_ids = set(
+        Shop.objects.for_club(change.club).filter(pk__in=shop_ids).values_list("pk", flat=True)
+    )
+    missing = [sid for sid in shop_ids if sid not in existing_ids]
+    if missing:
+        msg = f"Shop(s) no longer exist in this club: {', '.join(map(str, sorted(missing)))}"
+        raise ChangeInvalid(
+            msg,
+            errors={"shops": msg},
+        )
 
     rotation = Rotation.objects.create(
         club=change.club,
@@ -85,7 +98,6 @@ def apply(change, actor):
         open_date=_parse_date(payload["start_date"]),
         close_date=_parse_date(payload["end_date"]),
     )
-    shop_ids = [s["shop_id"] for s in payload["shops"]]
     rotation.shops.set(shop_ids)
 
     change.applied = rotation_fields(rotation)
@@ -150,7 +162,7 @@ def diff(change) -> list[DiffRow]:
         DiffRow(
             label=LABELS["shops"],
             before="—",
-            after=_fmt_shops(payload.get("shops", [])),
+            after=_fmt_shops(change.club, payload.get("shops", [])),
         )
     )
     return rows
@@ -168,10 +180,12 @@ def _fmt_end(value):
     return str(value)
 
 
-def _fmt_shops(shops):
+def _fmt_shops(club, shops):
     if not shops:
         return "—"
-    return ", ".join(f"shop #{s['shop_id']}" for s in shops)
+    shop_ids = [s["shop_id"] for s in shops]
+    names = shop_names(club, shop_ids)
+    return ", ".join(f"{names.get(sid) or f'shop #{sid}'}" for sid in shop_ids)
 
 
 rotation_create = ChangeKind(
