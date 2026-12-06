@@ -261,14 +261,15 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         )
 
 
-def _stock_context(character, shop):
+def _stock_context(character, shop, rows=None):
     """Build the stock fragment context: rows annotated with afford/need, plus coin balance.
 
     `need_more` = max(0, price - available). `affordable` = price <= available.
     Uses available coins (owned minus held) so the cue matches what buy() accepts.
     Dead/archived characters get no balance, no cue, no afford annotation.
     """
-    rows = _visible_rows(shop)
+    if rows is None:
+        rows = _visible_rows(shop)
     if character is None or not can_buy(character):
         return {"rows": rows, "stock_character": None, "stock_coins": None}
     from player_characters.inventory import coin_summary
@@ -366,7 +367,7 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
             "all_sold_out": is_sold_out([r.quantity for r in rows]),
         }
         character = selected_character(request)
-        context.update(_stock_context(character, shop))
+        context.update(_stock_context(character, shop, rows))
         return render(request, "shops/browse/_stock.html", context)
 
 

@@ -7,7 +7,7 @@
 <div class="wm-shop-balance" role="status">
   Balance: {{ stock_coins.owned|coins }}
   {% if stock_coins.held %}
-    <span class="wm-shop-held">({{ stock_coins.held }} held)</span>
+    <span class="wm-shop-held">({{ stock_coins.held|coins }} held)</span>
   {% endif %}
 </div>
 {% endif %}

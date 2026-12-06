@@ -239,3 +239,86 @@ def test_all_sold_out_banner(login, club, shop, always_open, character, rope):
     c = login(character.owner.user)
     body = c.get(url("stock_fragment", club, shop.id)).content.decode()
     assert "Everything here has been sold" in body
+
+
+# --- Browser test: filter at 390 px ------------------------------------
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+def test_stock_filter_at_390px(live_server):
+    """At 390 px: cues don't widen the Price column; filter survives stock swap."""
+    from django.test import Client
+    from django.utils import timezone
+    from playwright.sync_api import sync_playwright
+
+    from accounts.models import Club, Membership, User
+    from player_characters.models import Character
+
+    def session_id(user):
+        client = Client()
+        client.force_login(user)
+        return client.cookies["sessionid"].value
+
+    club = Club.objects.create(name="Demo", slug="demo-browser")
+    user = User.objects.create_user("bob@example.com", password="demo-password")
+    Membership.objects.create(user=user, club=club)
+    character = Character.objects.create(
+        club=club, owner=Membership.objects.get(user=user, club=club), name="Boris"
+    )
+    record(character, "award", [Line(coins=200)])
+
+    shop = Shop.objects.create(club=club, name="General Store")
+    rotation = Rotation.objects.create(club=club, name="Always", open_date=timezone.localdate())
+    rotation.shops.add(shop)
+
+    # 12 items: first 6 affordable at 200 cp, last 6 dearer (300-800 cp).
+    for i in range(12):
+        item = Item.objects.create(club=club, name=f"Item {i}", value_cp=100 * (i + 1))
+        ShopStock.objects.create(shop=shop, item=item, quantity=1, sell_percent=100)
+
+    sid = session_id(user)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": 390, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": sid, "url": live_server.url}])
+        page = context.new_page()
+        console = []
+        page.on("console", lambda msg: console.append(msg.text))
+        try:
+            page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
+            page.wait_for_load_state("networkidle")
+
+            # Balance shows
+            assert page.locator(".wm-shop-balance").is_visible()
+
+            # Cue shows on a dearer row
+            assert page.locator(".wm-shop-need").count() > 0
+
+            # No horizontal scroll on the table at 390 px
+            scroll_ok = page.evaluate(
+                "() => {"
+                "const t = document.querySelector('.wm-shop-stock');"
+                "return t ? t.scrollWidth <= t.clientWidth : true;"
+                "}"
+            )
+            assert scroll_ok, "Table has inner horizontal scroll at 390 px"
+
+            # Search for nonsense -> no-match message shows
+            page.fill("#shop-stock-q", "zzznothing")
+            page.wait_for_timeout(300)
+            no_match = page.locator(".wm-shop-no-matches")
+            assert no_match.is_visible(), "No-items-match message not shown"
+
+            # Trigger a stock swap and check filter still applies
+            page.evaluate("() => htmx.trigger(document.body, 'shopStockChanged')")
+            page.wait_for_timeout(500)
+            assert no_match.is_visible(), "Filter lost after stock swap"
+
+            assert not any("CSP" in m or "unsafe-eval" in m for m in console), (
+                f"Console CSP/eval errors: {console}"
+            )
+        finally:
+            context.close()
+            browser.close()
