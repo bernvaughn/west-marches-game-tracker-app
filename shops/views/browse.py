@@ -15,9 +15,9 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required
 from ledger.services import available_coins
+from player_characters.life import can_buy
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
-from player_characters.life import can_buy
 from player_characters.selection import selected_character
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.services import (
