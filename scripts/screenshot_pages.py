@@ -595,12 +595,6 @@ def _build_pages() -> list[Page]:
         # ledger
         P("ledger-index", "gm", _c("ledger:index")),
         P("ledger-character-history", "alice", _c("ledger:character_history", "aria.pk")),
-        # starting equipment
-        P(
-            "starting-equipment-request-new",
-            "alice",
-            _c("starting_equipment:request_new", "aria.pk"),
-        ),
         # map
         P("map-index-alice", "alice", _c("map:index")),
         P("map-index-gm", "gm", _c("map:index")),

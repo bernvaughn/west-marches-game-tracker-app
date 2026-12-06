@@ -1,7 +1,13 @@
-{% comment %}
-_slot_request_button.html: Placeholder for S4 "Request a new item" button.
-
-S4 will replace this with a real button that opens the request modal.
-S3 intentionally leaves this empty so the slot row has a visible place for it.
-{% endcomment %}
-{# S4 will add the request button here #}
+<button
+    type="button"
+    class="btn btn-sm btn-outline-secondary"
+    hx-get="{% url 'starting_equipment:magic_request' club.slug character.pk slot.pk %}"
+    hx-target="#app-modal .modal-content"
+    hx-swap="innerHTML"
+    data-app-modal
+    data-wm-tooltip
+    title="Request a new {{ slot.get_rarity_display|lower }} magic item for this slot"
+    aria-label="Request a new {{ slot.get_rarity_display|lower }} magic item"
+>
+    {% include "components/icon.html" with name="gift" label="Request item" %} Request a new item
+</button>

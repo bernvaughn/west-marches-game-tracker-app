@@ -15,11 +15,6 @@ urlpatterns = [
         name="claim",
     ),
     path(
-        "characters/<int:character_pk>/request/",
-        requests.request_new,
-        name="request_new",
-    ),
-    path(
         "requests/<int:pk>/decide/<slug:decision>/",
         requests.request_decide,
         name="request_decide",
