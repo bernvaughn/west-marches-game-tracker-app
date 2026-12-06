@@ -1390,6 +1390,74 @@ def test_item_update_flip_to_non_container_with_blank_coin_keys_succeeds(
     assert item.coins_round_cp is None
 
 
+# --- Review detail page with blank coin values (regression for 500 error) ----
+
+
+def test_item_update_review_detail_with_blank_coin_values_200(
+    club_admin, club, login, gm_connection
+):
+    """Review detail page for item_update with blank coin values returns 200."""
+    from agent_access.models import ProposedChange
+
+    bag = Item.objects.create(
+        club=club,
+        name="Bag",
+        is_container=True,
+        coins_min_cp=500,
+        coins_max_cp=5000,
+        coins_round_cp=25,
+        value_cp=100,
+    )
+    conn, _ = gm_connection
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="item_update",
+        payload={
+            "name": "Bag",
+            "coins_min_cp": "",
+            "coins_max_cp": "",
+            "coins_round_cp": "",
+        },
+        before={"item_id": bag.pk},
+        status="pending",
+    )
+    client = login(club_admin)
+    from django.urls import reverse
+
+    resp = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
+    assert resp.status_code == 200
+
+
+def test_item_create_review_detail_with_blank_coin_values_200(
+    club_admin, club, login, gm_connection
+):
+    """Review detail page for item_create with blank coin values returns 200."""
+    from agent_access.models import ProposedChange
+
+    conn, _ = gm_connection
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="item_create",
+        payload={
+            "name": "Empty Bag",
+            "is_container": True,
+            "coins_min_cp": "",
+            "coins_max_cp": "",
+            "coins_round_cp": "",
+            "value_cp": 100,
+        },
+        before={},
+        status="pending",
+    )
+    client = login(club_admin)
+    from django.urls import reverse
+
+    resp = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
+    assert resp.status_code == 200
+
+
 def test_item_retire_with_retired_and_active_same_name(
     call, call_view, gm_connection, club, club_admin
 ):
