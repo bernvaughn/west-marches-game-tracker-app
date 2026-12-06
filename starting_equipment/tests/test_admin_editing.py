@@ -6,7 +6,6 @@ from django.core import checks
 from django.urls import reverse
 
 from starting_equipment.models import (
-    MagicItemStartingOption,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
@@ -57,11 +56,6 @@ def _get_model_admin(model_class):
             "admin:starting_equipment_startingequipmentlevelcoins_changelist",
         ),
         (
-            MagicItemStartingOption,
-            "magic_option",
-            "admin:starting_equipment_magicitemstartingoption_changelist",
-        ),
-        (
             StartingEquipmentRequest,
             "pending_request",
             "admin:starting_equipment_startingequipmentrequest_changelist",
@@ -100,7 +94,6 @@ def test_starting_equipment_admin_changelist_and_forms(
         (StartingEquipmentBackgroundEntry, ("template", "background_option"), ()),
         (StartingEquipmentBackgroundLine, ("background_entry", "item"), ()),
         (StartingEquipmentLevelCoins, ("template",), ()),
-        (MagicItemStartingOption, ("template", "item"), ()),
         (StartingEquipmentRequest, ("club", "character", "item"), ("message",)),
     ],
 )
@@ -122,7 +115,6 @@ def test_starting_equipment_admin_fk_widgets(model_class, expected_autocomplete,
         (StartingEquipmentBackgroundEntry, "bg_entry", ("template", "background_option"), ()),
         (StartingEquipmentBackgroundLine, "bg_line", ("background_entry", "item"), ()),
         (StartingEquipmentLevelCoins, "level_coins", ("template",), ()),
-        (MagicItemStartingOption, "magic_option", ("template", "item"), ()),
         (StartingEquipmentRequest, "pending_request", ("club", "character", "item"), ("message",)),
     ],
 )

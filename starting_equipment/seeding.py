@@ -17,7 +17,9 @@ from items.models import Item
 from items.pack_seeding import PackSeedingError, seed_pack_containers
 from items.seed_coin_range import coin_range_fields
 from items.seed_weights import STARTING_EQUIPMENT_WEIGHTS
+from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
+    MagicEntitlement,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
@@ -524,6 +526,8 @@ class SeedSummary:
     background_entries_updated: int = 0
     level_coins_created: int = 0
     level_coins_updated: int = 0
+    magic_entitlements_created: int = 0
+    magic_entitlements_updated: int = 0
     packs_configured: int = 0
 
 
@@ -761,6 +765,32 @@ def _create_level_coins(template: StartingEquipmentTemplate, force: bool) -> tup
     return created_count, updated_count
 
 
+def _create_magic_entitlements(template: StartingEquipmentTemplate, force: bool) -> tuple[int, int]:
+    """Create MagicEntitlement rows from DMG_MAGIC_TABLE.
+
+    Returns (created_count, updated_count).
+    """
+    created_count = 0
+    updated_count = 0
+
+    for min_level, max_level, rarity, count in DMG_MAGIC_TABLE:
+        ent, created = MagicEntitlement.objects.get_or_create(
+            template=template,
+            min_level=min_level,
+            max_level=max_level,
+            rarity=rarity.value,
+            defaults={"count": count},
+        )
+        if created:
+            created_count += 1
+        elif force:
+            ent.count = count
+            ent.save(update_fields=["count"])
+            updated_count += 1
+
+    return created_count, updated_count
+
+
 def seed_default_starting_equipment(
     club: Club,
     *,
@@ -833,5 +863,11 @@ def seed_default_starting_equipment(
             summary.level_coins_created,
             summary.level_coins_updated,
         ) = _create_level_coins(template, force)
+
+        # Create magic entitlements
+        (
+            summary.magic_entitlements_created,
+            summary.magic_entitlements_updated,
+        ) = _create_magic_entitlements(template, force)
 
         return summary

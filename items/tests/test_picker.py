@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.models import Membership
 from items.models import Item, RecentItemPick
 from items.picker import record_pick, search_items
+from items.tests.factories import make_coin_bag
 from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.django_db]
@@ -248,3 +249,14 @@ def test_record_pick_trims_to_limit(club, membership):
     assert picks.first().item.name == "Item 14"
     # Oldest kept should be Item 5
     assert picks.last().item.name == "Item 5"
+
+
+def test_picker_results_show_coin_range_for_coin_bag(login, club_admin, club):
+    """Picker results show 'Coins: 5 gp to 50 gp' for a coin bag."""
+    make_coin_bag(club, min_cp=500, max_cp=5000)
+    c = login(club_admin)
+    r = c.get(reverse("items:picker_search", args=[club.slug]) + "?q=Coin")
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "Coin Bag" in content
+    assert "5 gp to 50 gp" in content

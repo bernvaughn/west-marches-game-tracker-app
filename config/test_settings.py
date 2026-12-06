@@ -85,9 +85,6 @@ TEMPLATE_LOADERS = [
 INSTALLED_APPS = [app for app in INSTALLED_APPS if app != "debug_toolbar"]  # noqa: F405
 MIDDLEWARE = [m for m in MIDDLEWARE if "debug_toolbar" not in m]  # noqa: F405
 
-# Speed up static files
-STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"
-
 # Mailers (Django 6.1): locmem backend for tests, replaces EMAIL_BACKEND.
 MAILERS = {
     "default": {

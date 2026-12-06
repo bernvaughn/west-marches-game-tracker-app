@@ -3,7 +3,8 @@
 import pytest
 from django.template import Context, Template
 
-from items.tests.factories import _get_or_create_item, add_slot, make_container
+from items.models import Item
+from items.tests.factories import _get_or_create_item, add_slot, make_coin_bag, make_container
 
 
 @pytest.mark.django_db
@@ -206,3 +207,46 @@ class TestLootPreviewTag:
         assert "One of" in result
         assert "25" in result  # 1/4 * 100
         assert "75" in result  # 3/4 * 100
+
+
+class TestCoinRangeFilter:
+    """Tests for the coin_range template filter."""
+
+    def test_returns_range_text_for_coin_bag(self, club):
+        """The filter returns the formatted range for a coin bag."""
+        bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+        template = Template("{% load loot_tags %}{{ bag|coin_range }}")
+        context = Context({"bag": bag})
+        result = template.render(context)
+        assert result == "5 gp to 50 gp"
+
+    def test_returns_empty_for_item_without_range(self, club):
+        """The filter returns empty string for an item with no coin range."""
+        item = Item.objects.create(club=club, name="Sword", value_cp=100)
+        template = Template("{% load loot_tags %}{{ item|coin_range }}")
+        context = Context({"item": item})
+        result = template.render(context)
+        assert result == ""
+
+    def test_returns_empty_for_none(self):
+        """The filter returns empty string for None."""
+        template = Template("{% load loot_tags %}{{ item|coin_range }}")
+        context = Context({"item": None})
+        result = template.render(context)
+        assert result == ""
+
+    def test_loot_tag_returns_coin_row_for_coin_bag(self, club, game_master):
+        """The loot_preview tag returns a coin row for a coin bag."""
+        bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+        template = Template(
+            "{% load loot_tags %}{% loot_preview bag as rows %}"
+            "{{ rows.0.label }}|{{ rows.0.is_coins }}"
+        )
+        context = Context(
+            {
+                "request": type("Request", (), {"user": game_master, "club": club})(),
+                "bag": bag,
+            }
+        )
+        result = template.render(context)
+        assert "5 gp to 50 gp|True" in result

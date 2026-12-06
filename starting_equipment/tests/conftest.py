@@ -207,9 +207,17 @@ def magic_item_2(club):
 
 @pytest.fixture
 def magic_option(template, magic_item):
-    """Magic item starting option."""
+    """Magic item starting option (legacy allow list)."""
     return MagicItemStartingOption.objects.create(
         template=template, item=magic_item, max_per_character=1, notes="Level 1+ only"
+    )
+
+
+@pytest.fixture
+def magic_entitlement(template):
+    """Magic entitlement row for common items at levels 2-4."""
+    return MagicEntitlement.objects.create(
+        template=template, min_level=2, max_level=4, rarity="common", count=1
     )
 
 

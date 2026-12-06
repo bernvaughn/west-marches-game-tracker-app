@@ -7,6 +7,7 @@ from items.models import ContainerOpening, Item
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import available_items
 from starting_equipment.models import (
+    MagicEntitlement,
     MagicItemStartingOption,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassLine,
@@ -48,6 +49,13 @@ def pack_option(template, diplomats_pack):
     )
 
 
+@pytest.fixture
+def entitlement_option(template, diplomats_pack):
+    return MagicEntitlement.objects.create(
+        template=template, min_level=5, max_level=10, rarity="uncommon", count=1
+    )
+
+
 def _get(client, name, **kwargs):
     resp = client.get(reverse(f"starting_equipment:{name}", kwargs=kwargs), HTTP_HX_REQUEST="true")
     assert resp.status_code == 200
@@ -64,16 +72,16 @@ def _assert_full_preview(body):
 
 
 def test_template_detail_shows_preview(
-    login, club, club_admin, template, pack_class_line, pack_bg_line, pack_option
+    login, club, club_admin, template, pack_class_line, pack_bg_line, entitlement_option
 ):
     body = _get(login(club_admin), "template_detail", club_slug=club.slug, pk=template.pk)
-    assert body.count('wm-loot-preview"') == 3
+    assert body.count('wm-loot-preview"') == 2
     _assert_full_preview(body)
 
 
-@pytest.mark.parametrize("name", ["class_entry_list", "background_entry_list", "magic_option_list"])
+@pytest.mark.parametrize("name", ["class_entry_list", "background_entry_list"])
 def test_entry_lists_show_preview(
-    login, club, club_admin, template, pack_class_line, pack_bg_line, pack_option, name
+    login, club, club_admin, template, pack_class_line, pack_bg_line, name
 ):
     body = _get(login(club_admin), name, club_slug=club.slug, template_pk=template.pk)
     _assert_full_preview(body)

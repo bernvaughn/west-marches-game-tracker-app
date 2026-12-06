@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import (
+    MagicEntitlement,
     MagicItemStartingOption,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
@@ -48,14 +49,6 @@ class StartingEquipmentLevelCoinsInline(admin.StackedInline):
     fields = ["level", "coins_cp"]
 
 
-class MagicItemStartingOptionInline(admin.StackedInline):
-    model = MagicItemStartingOption
-    extra = 0
-    fields = ["item", "max_per_character", "notes"]
-    autocomplete_fields = ["item"]
-    search_fields = ["item__name"]
-
-
 class StartingEquipmentRequestInline(admin.StackedInline):
     model = StartingEquipmentRequest
     extra = 0
@@ -91,7 +84,6 @@ class StartingEquipmentTemplateAdmin(admin.ModelAdmin):
         StartingEquipmentClassEntryInline,
         StartingEquipmentBackgroundEntryInline,
         StartingEquipmentLevelCoinsInline,
-        MagicItemStartingOptionInline,
     ]
 
 
@@ -159,6 +151,34 @@ class MagicItemStartingOptionAdmin(admin.ModelAdmin):
     list_select_related = ["template", "item"]
     ordering = ["template", "item"]
     search_fields = ["item__name"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MagicEntitlement)
+class MagicEntitlementAdmin(admin.ModelAdmin):
+    list_display = ["template", "min_level", "max_level", "rarity", "count"]
+    list_filter = ["template__club", "template", "rarity"]
+    autocomplete_fields = ["template"]
+    list_select_related = ["template"]
+    ordering = ["template", "min_level", "rarity"]
+    search_fields = ["template__name"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(StartingEquipmentRequest)
