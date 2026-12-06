@@ -24,7 +24,8 @@ def format_weight(hundredths: int | None, precision: int = 1) -> str:
         precision: Number of decimal places (default 1, use 2 for stacked totals).
 
     Returns:
-        Formatted string like "1.3 lb" or "not listed".
+        Formatted string like "1.3 lb" or "not listed". Trailing zeros after the
+        decimal point are trimmed, but at least one decimal place is kept.
     """
     if hundredths is None:
         return "not listed"
@@ -32,7 +33,15 @@ def format_weight(hundredths: int | None, precision: int = 1) -> str:
     pounds = Decimal(hundredths) / Decimal(100)
     quantizer = Decimal(10) ** -precision
     rounded = pounds.quantize(quantizer, rounding=ROUND_HALF_UP)
-    return f"{rounded:.{precision}f} lb"
+    # Format number with fixed precision, then trim trailing zeros
+    number_str = f"{rounded:.{precision}f}"
+    if "." in number_str:
+        integer_part, decimal_part = number_str.split(".")
+        decimal_part = decimal_part.rstrip("0")
+        if not decimal_part:
+            decimal_part = "0"
+        number_str = f"{integer_part}.{decimal_part}"
+    return f"{number_str} lb"
 
 
 def item_weight_total(item, units: int) -> int | None:

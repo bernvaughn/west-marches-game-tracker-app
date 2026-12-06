@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY
 from agent_access.models import ProposedBatch, ProposedItem, ProposedLine
+from agent_access.previews import COIN_UNIT_SENTENCE
 from items.models import Item
 from ledger.coins import format_coins
 from player_characters.models import Character
@@ -34,7 +35,12 @@ class AwardLine(BaseModel):
         None, description="Id of an item you proposed that is not yet approved. One amount kind."
     )
     coins_cp: int | None = Field(
-        None, description="Coins in copper pieces, greater than zero. One amount kind."
+        None,
+        description=(
+            "Coins in copper pieces (cp), greater than zero. "
+            + COIN_UNIT_SENTENCE
+            + " One amount kind."
+        ),
     )
     quantity: int | None = Field(
         None, description="How many items, greater than zero. Items only. Default 1."
@@ -131,7 +137,7 @@ def propose_awards(
     review page until the game master either fixes the line (changes the character or removes
     it) or explicitly confirms the archived lines.
 
-    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    Units: Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     key = (idempotency_key or "").strip()
     if not key or len(key) > MAX_KEY:
