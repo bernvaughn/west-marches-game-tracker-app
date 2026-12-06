@@ -2,7 +2,7 @@
 .wm-wheel { max-width: 320px; margin: 0 auto 1rem; position: relative; }
 .wm-wheel svg { width: 100%; height: auto; display: block; }
 .wm-wheel-disc { transform-origin: 0 0; transform-box: view-box; }
-.wm-wheel-label { fill: #fff; font-size: 6px; pointer-events: none; }
+.wm-wheel-label { fill: #fff; pointer-events: none; }
 .wm-wheel-pointer { fill: var(--wm-text, #222); stroke: #fff; stroke-width: 1; }
 .wm-wheel-legend li { display: flex; gap: .4rem; align-items: center; }
 .wm-wheel-swatch { width: .9rem; height: .9rem; border-radius: 2px; flex: none; }
@@ -33,6 +33,18 @@
   .wm-wheel-disc { transition: none !important; }
   .wm-wheel-slice-near-miss { animation: none !important; }
   .wm-wheel-particles { display: none !important; }
+}
+@media (max-width: 575.98px) {
+  .wm-wheel { max-width: 240px; }
+  .wm-wheel-legend {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: .25rem .5rem;
+    font-size: .75rem;
+  }
+  .wm-wheel-legend li { gap: .25rem; }
+  .wm-wheel-legend .text-muted { display: none; }
+  .wm-wheel-result { scroll-margin-bottom: 4rem; }
 }
 /* Replay and sound controls in the result modal footer. */
 .wm-spin-again { position: relative; }

@@ -1,0 +1,145 @@
+"""Tests for the wheel result visibility fix on phone."""
+
+import pytest
+from django.template.loader import render_to_string
+from django.urls import reverse
+
+from downtime import services
+
+pytestmark = [pytest.mark.django_db, pytest.mark.story("D3")]
+
+
+def test_result_body_has_data_wheel_result_and_aria_live(character, action, entries):
+    """The result body template includes data-wheel-result and aria-live."""
+    services.award(character, 3)
+    result = services.spend(character, action, None)
+
+    html = render_to_string(
+        "downtime/play/_result_body.html",
+        {"result": result, "entry": result.entry, "items": [], "balance": 2},
+    )
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html, "html.parser")
+    result_div = soup.select_one("[data-wheel-result]")
+    assert result_div is not None
+    assert result_div.get("aria-live") == "polite"
+    assert result_div.get("tabindex") == "-1"
+    assert result_div.has_attr("class") and "wm-wheel-result" in result_div["class"]
+
+
+def test_result_body_shows_prize_text(character, action, entries):
+    """The result body shows the prize text (coins and label)."""
+    services.award(character, 3)
+    result = services.spend(character, action, None)
+
+    html = render_to_string(
+        "downtime/play/_result_body.html",
+        {"result": result, "entry": result.entry, "items": [], "balance": 2},
+    )
+    assert "Bread" in html
+    assert "1 sp" in html  # coins rendered via coins filter
+    assert "sp" in html or "gp" in html or "cp" in html
+
+
+def test_replay_modal_renders_with_wheel_and_result(
+    login, club, player, character, action, entries
+):
+    """The replay modal renders both the wheel and the result body."""
+    services.award(character, 3)
+    result = services.spend(character, action, None)
+
+    # The replay endpoint includes spin=True, so the wheel is rendered
+    url = reverse("downtime:replay", args=[club.slug, result.pk])
+    r = login(player).get(url, HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    body = r.content.decode()
+    assert "data-downtime-wheel" in body
+    assert "data-wheel-result" in body
+    assert result.entry.label in body
+
+
+# Browser test that runs the real page and asserts the result is visible
+# in the modal body after the spin completes.
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 360])
+def test_wheel_result_visible_in_modal_body(transactional_db, live_server, width):
+    """After a spin, the prize text is fully visible inside the modal body at phone widths."""
+    from django.core.management import call_command
+    from playwright.sync_api import sync_playwright
+
+    from accounts.models import User
+
+    call_command("seed_demo", verbosity=0)
+    user = User.objects.get(email="alice@example.com")
+
+    def _session_id(u):
+        from django.test import Client
+
+        client = Client()
+        client.force_login(u)
+        return client.cookies["sessionid"].value
+
+    session_id = _session_id(user)
+
+    def _wait_for(page, expression, timeout=5.0):
+        import time
+
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if page.evaluate(expression):
+                return
+            page.wait_for_timeout(50)
+        raise AssertionError(f"Timed out waiting for: {expression}")
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/demo/downtime/")
+            page.wait_for_load_state("networkidle")
+
+            # Click "Take the job" on "Work at a bakery"
+            page.locator(
+                'li.wm-chalk-job:has(h3:has-text("Work at a bakery")) button[type=submit]'
+            ).click()
+
+            # Wait for the result modal to appear with the wheel
+            page.wait_for_selector(
+                "#app-modal .modal-content [data-downtime-wheel]",
+                state="attached",
+                timeout=10000,
+            )
+
+            # Wait for the spin to finish and the result to be revealed
+            _wait_for(
+                page,
+                "document.querySelector('#app-modal [data-wheel-result]') && "
+                "!document.querySelector('#app-modal [data-wheel-result]').hidden",
+            )
+
+            # Get the bounding boxes of the result element and the modal body
+            result_box = page.locator("#app-modal [data-wheel-result]").bounding_box()
+            body_box = page.locator("#app-modal .modal-body").bounding_box()
+
+            assert result_box is not None, "Result element not found"
+            assert body_box is not None, "Modal body not found"
+
+            # The result should be fully inside the modal body's visible area
+            assert result_box["y"] >= body_box["y"], (
+                f"Result top ({result_box['y']}) is above modal body top ({body_box['y']})"
+            )
+            assert result_box["y"] + result_box["height"] <= body_box["y"] + body_box["height"], (
+                f"Result bottom ({result_box['y'] + result_box['height']}) "
+                f"is below modal body bottom ({body_box['y'] + body_box['height']})"
+            )
+
+            # Also verify the result contains some prize text (label, coins, or items)
+            result_text = page.locator("#app-modal [data-wheel-result]").text_content()
+            # The result should have some meaningful text (label, coins, items, or downtime points)
+            assert result_text.strip(), "Result text is empty"
+            assert "downtime point" in result_text
+        finally:
+            browser.close()

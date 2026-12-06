@@ -29,6 +29,7 @@ from ..containers import loot_preview, validate_container_config
 from ..forms import ConvertToStackedForm, ItemForm, SlotFormSet
 from ..magic_types import NONE_LABEL, MagicType
 from ..models import Item
+from ..picker import search_items
 from ..rarity import Rarity
 from ..references import reference_items
 from ..services import (
@@ -47,6 +48,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         is_gm = self.is_game_master(request.user, request.club)
         show_retired = is_admin and request.GET.get("retired") == "1"
         no_weight = request.GET.get("no_weight") == "1"
+        q = request.GET.get("q", "").strip()[:200]
         items = self.get_club_queryset(Item)
         if not show_retired:
             items = items.filter(retired=False)
@@ -59,6 +61,17 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
             magic_type = ""
         if no_weight:
             items = items.filter(weight_hundredth_lb__isnull=True)
+        if q:
+            matches = search_items(
+                request.club,
+                request.membership,
+                q,
+                include_retired=show_retired,
+                limit=None,
+                deep=True,
+                include_gm_details=can_see_gm_details(request.user, request.club),
+            )
+            items = items.filter(pk__in=matches.values("pk"))
         items = list(items)
         for_sale = available_item_ids(request.club, timezone.localdate())
         show_counts = is_admin or is_gm
@@ -75,10 +88,12 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         elif weight_sort == "desc":
             items.sort(key=lambda i: (i.weight_hundredth_lb is None, -(i.weight_hundredth_lb or 0)))
         # Build sort URLs preserving other params
-        from urllib.parse import parse_qsl, urlencode
-
         base_params = dict(parse_qsl(request.META.get("QUERY_STRING", "")))
         base_params.pop("weight", None)
+        if q:
+            base_params["q"] = q
+        else:
+            base_params.pop("q", None)
 
         def url_for(sort_val):
             params = dict(base_params)
@@ -89,13 +104,29 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         weight_off_url = url_for("")
         weight_asc_url = url_for("asc")
         weight_desc_url = url_for("desc")
-        # retired_qs now includes no_weight
+        # retired_qs now includes no_weight and q
         retired_qs_parts = []
         if magic_type:
-            retired_qs_parts.append(f"magic_type={magic_type}")
+            retired_qs_parts.append(("magic_type", magic_type))
         if no_weight:
-            retired_qs_parts.append("no_weight=1")
-        retired_qs = "&" + "&".join(retired_qs_parts) if retired_qs_parts else ""
+            retired_qs_parts.append(("no_weight", "1"))
+        if q:
+            retired_qs_parts.append(("q", q))
+        retired_qs = "&" + urlencode(retired_qs_parts) if retired_qs_parts else ""
+        # Hide retired link keeps magic_type, no_weight, and q
+        hide_qs_parts = []
+        if magic_type:
+            hide_qs_parts.append(("magic_type", magic_type))
+        if no_weight:
+            hide_qs_parts.append(("no_weight", "1"))
+        if q:
+            hide_qs_parts.append(("q", q))
+        hide_retired_qs = "?" + urlencode(hide_qs_parts) if hide_qs_parts else ""
+        # Clear link drops q, keeps retired=1 if showing retired
+        clear_url = request.path + ("?retired=1" if show_retired else "")
+        result_count = len(items)
+        searching = bool(q)
+        empty_text = f'No items match "{q}".' if searching else "No items."
         return render(
             request,
             "items/index.html",
@@ -108,11 +139,17 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 "magic_type": magic_type,
                 "magic_types": [("none", NONE_LABEL), *MagicType.choices],
                 "retired_qs": retired_qs,
+                "hide_retired_qs": hide_retired_qs,
                 "weight_sort": weight_sort,
                 "weight_asc_url": weight_asc_url,
                 "weight_desc_url": weight_desc_url,
                 "weight_off_url": weight_off_url,
                 "no_weight": no_weight,
+                "q": q,
+                "result_count": result_count,
+                "searching": searching,
+                "clear_url": clear_url,
+                "empty_text": empty_text,
             },
         )
 

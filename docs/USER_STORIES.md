@@ -1933,6 +1933,99 @@ Owner decision (2026-12-05): when an agent updates a proposal an admin has edite
 - Only the connection that made the proposal can change it, and only while it is pending (A29). A proposal that is approved, rejected or undone cannot be changed.
 - The audit log records the update and that admin edits were replaced.
 
+## Round 38: approving many proposed changes at once (2026-12-05)
+
+A club game master's agent sent about a dozen "Update item" proposals that only change an icon (the item symbol). Each one takes a visit to its own page to approve (A18). The list shows only the kind, the name, the status, who proposed it and when, so the admin also cannot tell what a proposal changes without opening it. This story lets an admin approve many at once, and shows enough of each change to trust that.
+
+**A38 Approve many proposed changes at once.** As a club admin, I want to tick several pending proposals and approve them together, and to see what each update changes in the list, so a long queue of small, safe changes does not take one page visit each. *(agent_access)*
+- Select. On the Pending tab, each row has a tick box. There are "Select all" and "Clear" controls, in the same style as the bulk award page (D5) and the inbox (`data-wm-check-all`). They only touch the rows on screen. They are hidden if scripts are off, as on those pages.
+- Approve selected. An "Approve selected" button opens a confirm modal. The modal says how many will be approved and lists them by kind and name. It has no fields to edit. To edit a proposal, the admin opens its page (A23).
+- Same rules as one approval. Each proposal is approved in its own step, with the same checks as a single approval (A18): the stale check, validation, club admin only (a game master or player gets 403), and the audit log entry. One refusal does not stop the others, and a refused proposal stays pending.
+- After. The page says how many were approved. It lists each refusal with the proposal's kind and name and the reason, as the single page would have shown it. Each approved proposal in the result links to its own page.
+- Which ones. Only pending, top-level proposals can be ticked. A bundle (A20) is ticked as a whole and approves as one, as it does now. Its children are not in the list. A proposal the admin has edited is approved with the edits, as now (A23). A proposal the agent changed after an edit (A37) is approved as it shows now.
+- The selection is only what is on screen. With a "Kind" filter on, "Select all" ticks only the shown rows, and the modal lists only ticked rows. A tick never hides inside a filter: changing the filter clears the ticks. The server also refuses an id that is not pending, not top-level or not in this club. It treats that as a refusal for that proposal, not as an error for the request.
+- Limit. At most 50 proposals per bulk approval, so one request stays short. With more than 50 ticked, "Approve selected" is off and a line says "Tick at most 50 at a time." The server refuses a request above 50 and approves none of it. It does not approve the first 50. The admin approves in rounds of 50.
+- See what changes. For an update, the Summary column shows the name, then what changes, for example `Bag of Tricks (Gray): symbol → 🪄`. It shows up to three fields, then "+2 more". Each field is the form's label with the new value, cut to about 40 characters. A rename shows as `name → New name`. The full change (every field, before and after) is on the review page only, which each row already links to (A11, A18). There is no hover text, so it works by keyboard and on a phone.
+- Undo does not change. Each approved change can still be undone on its own page, with the same refusals (A13, A18). Bulk approval has no "undo all".
+- The audit log records each approval as its own entry, the same as a single approval. It does not record that it was part of a bulk approval.
+- The agent sees each outcome as before (A28). Bulk approval is not visible to it.
+- Not in this story: bulk reject. See Open questions.
+
+Open questions:
+- **Bulk reject.** Should there be a "Reject selected"? Options: (a) not now, reject one at a time; (b) add "Reject selected" with one shared reason, which every agent then reads (A28); (c) add it with a reason box for each row. The owner asked for approve only.
+- **The 50 limit.** Is 50 right? Options: 25, 50, 100, or no limit with a progress page. And above the limit: refuse the whole request (this story's choice) or approve the first 50 and report the rest as skipped.
+- **The modal list.** Should the modal list every ticked row (this story's choice, so the admin sees each one) or only a count by kind, such as "12 Update item, 2 New shop"? A long list is safer but may need scrolling at 50 rows.
+- **Summary for other kinds.** Should the Summary column show what changes for every kind (a new item's value, a shop's stock lines, a quest's dates) or only for updates (this story's choice)? Showing it for creates makes rows long. Retire proposals show as "retire" plus the name today.
+- **Hover.** Should a row also show the full change on hover, in addition to the review page? This story says no.
+- **Result links.** Should the result link to each approved change (this story's choice), or only list names?
+
+
+## Round 38: sold-out shops (2026-12-05)
+
+Today, when a shop's limited stock reaches zero, players cannot see it. Sold-out rows just vanish in the shop, and when every item is gone the page says "Nothing in stock right now.", the same text a shop with no stock at all gets. On the street the shop building looks the same whatever its stock; the only street badges are "★ Recent" and "Closing soon" (S13). Only the admin shop edit form marks a row "(Sold out)".
+
+The owner wants a visible out-of-stock indicator on the street, and in the shop view when a player clicks into it.
+
+**U187 Show when a shop is sold out.** As a player, I want to see when a shop has sold out of everything, so I do not waste time walking into an empty shop. *(shops)*
+- **Street ribbon.** A "Sold out" ribbon on the shop's sign, styled like the "Closing soon" ribbon (S13). It shows when the shop has at least one live limited-stock row and every live row is at 0. A shop with any unlimited row (quantity null), any quantity left, or no live rows at all does not show it. A partly sold-out shop looks normal. The ribbon can show together with "Closing soon". Player stalls (U64, U65) never show it.
+- **Shop page.** Sold-out rows stay in the table, dimmed, with a "Sold out" badge in place of the quantity and the Buy button. When every live row is sold out, a banner at the top says "Everything here has been sold." A shop with no stock rows at all keeps "Nothing in stock right now."
+- **Retired items.** Retired items stay hidden everywhere, as today. They do not count for the ribbon or the banner.
+- **Accessibility.** The ribbon and badges use text, not only colour. Sold-out rows have no Buy button, so they cannot be bought by keyboard. Dimmed text still meets contrast. Each sold-out row has screen-reader text.
+- **Open status and pickers.** Open status is decided only by rotations (`open_shops`, `is_open`), never by stock. A sold-out shop stays open on the street, in the shop switcher (S14), and in the sell and junk shop picker (U117). Selling never touches stock, so players can still sell to a sold-out shop.
+- **Where to buy (U73).** A sold-out item is not offered: `_open_stock` excludes quantity 0. A test checks this rule stays. `get_healing_potion_stock` also uses `quantity__gt=0`.
+- **Buying a stale row.** A stale page answers "Already sold: someone bought the last one." Buy modal is U31.
+- **Restock.** No restock rule exists. Stock rises only by hand: an admin edits quantity on the shop form, a rotation "Copy stock" overwrites quantity with the source's, and an agent proposal needs admin approval (A31). So the banner does not promise a restock, because no rule restocks a shop.
+- **Admin views.** Unchanged except that they match the same words ("Sold out").
+- **Performance.** The street reads one stock query per page (no N+1).
+
+### Open questions
+- Add a restock rule (weekly refill, or per rotation) or a "restocks on <date>" note? Options: none (as now) / manual note per shop / automatic refill.
+- Should a sold-out shop sort last on the street or stay in its position? Options: keep position (proposed) / move last.
+- Should the "Recent" and favourite filters/tabs hide sold-out shops? Options: no (proposed) / add a filter.
+- Should a "notify me when back in stock" exist? Likely out of scope.
+
+
+## Round 39: shop rotations and shop dates, from club feedback (2026-12-05)
+
+A game master at Vassalboro Public Library sent feedback through the site feedback form. Downtime actions (A16) and quests (A32) already take start and end dates and show on the agenda (U70). Shop rotations are the one part of the agenda that agents cannot propose at all. This round adds two stories. The first lets agents propose rotations themselves. The second lets agents give a proposed shop opening and closing dates. Everything agents propose still needs a club admin to approve it.
+
+**A39 Agents propose rotations.** As a game master's agent, I want to propose, change or retire a shop rotation. So a club admin can approve when a group of shops opens and closes. *(agent_access, shops)*
+- Add `propose_rotation`, `propose_rotation_update` and `propose_rotation_retire`. They work like the downtime action and quest ones (A16, A17, A32). A club admin approves them (A18). Nothing exists or changes until then.
+- A rotation has a name, a start date (`start_date`), an optional end date (`end_date`), and one or more shops. None for the end date means it never closes. The field names match downtime actions, even though the model calls them `open_date` and `close_date`. Name a shop by `shop_id`, or by `shop_ref` for a shop in the same bundle (A20, A31).
+- A bundle can hold rotations, so a seasonal set is one approval. A set can hold items, shops, stock, a downtime action, a quest, and the rotation that opens the shops. The rotation waits for its shops. Rejection creates nothing.
+- Update changes the dates, the name, or the list of shops. The full new list replaces the old one. Retire sets an end date and never deletes a rotation.
+- Rotation names are not unique (S2), so update and retire name a rotation by id. Agents read rotations first through a read tool (`list_rotations`, or rotations inside `get_shop`). It returns id, name, dates, shops and which shops are open today.
+- Update and retire refuse with a clear reason if the rotation changed since the proposal (A17's stale check).
+- `validate` (A24) covers the new kinds. It returns every problem at once and creates nothing. The usual limits apply: an idempotency key and the pending cap.
+- Undo works as in A13 and A18. It removes a rotation the approval created, or puts back the old dates and shops. It is refused with a reason if the rotation was changed after approval.
+- Approving one rotation of a bundle alone works with its rotation; the rotation waits for its shops. This changes A20 and A24.
+
+Open questions:
+- May a rotation have no shops? Suggest: at least one shop on create.
+- May `propose_rotation_update` add or remove one shop without the whole list?
+- May rotation dates be in the past? Suggest: yes, as the admin form allows them.
+
+**A40 Shop dates as a shorthand.** As a game master's agent, I want `propose_shop` and bundle shops to take optional opening and closing dates. So approval creates the shop and a one-shop rotation named after the shop in one step. *(agent_access, shops)*
+- `propose_shop` and shops in `propose_bundle` (A10, A20, A31) take optional `start_date` and `end_date`. The names and date rules match downtime actions (A16): ISO dates, end not before start, same day allowed.
+- Approval creates the shop and a one-shop rotation named after the shop, in one transaction. The shop shows on the street and on the agenda (U70). Rejection creates nothing.
+- Only `start_date`: open from that day with no close date. Both dates: open for that range, both days inclusive (as S2).
+- An `end_date` with no `start_date`: refused with a clear reason that names the field.
+- Neither date: no rotation is made, as today. The shop is created with no rotation. The `propose_shop` description says plainly that the shop will not show until a rotation holds it.
+- The review page, the diff and the dry run show the rotation that will be made. It shows name, open date, close date (or "no close date").
+- `validate` (A24) and the dry run check the dates and report every problem at once with the others.
+- `describe_mcp` (A30) lists the new fields, the date rules and the no-date behaviour.
+- Undo of the shop also removes the one-shop rotation it made, when nothing else uses it (as A13). Undo is still refused if the shop has stock, history, favourites, or was edited, as today.
+- Do not add `rotation_name`. A season with several shops uses A39's rotation, which lists its shops.
+- A shop proposal with dates plus a rotation that lists the same shop in one bundle is refused. This keeps a shop from getting two rotations by accident.
+- Approving one shop of a bundle alone works with its rotation; the one-shop rotation waits for nothing. Audit log, idempotency key and pending cap are unchanged from A10.
+- This changes A10 and A20.
+
+Open questions:
+- Neither date on `propose_shop`: keep "no rotation" (proposed), or add `always_open` to make a rotation from the approval date?
+
+Out of scope:
+- Changing the dates of an existing shop (no `propose_shop_update`).
+- Rotations for player stalls (they have none).
 
 ## Quests
 
