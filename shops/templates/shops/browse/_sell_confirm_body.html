@@ -2,6 +2,7 @@
 {% if not in_modal %}<h2 class="h5">{% include "items/_item_name.html" with item=item %}</h2>{% endif %}
 {% if item.description %}<p>{{ item.description }}</p>{% endif %}
 <dl class="wm-dl wm-shop-sums">
+  {% include "shops/_sell_rate.html" %}
   <dt>Price each</dt><dd>{{ price|coins }}</dd>
   <dt>Total</dt><dd>{{ total|coins }}</dd>
 </dl>

@@ -1,5 +1,6 @@
 {% load coins units quest_needs %}
 <dl class="wm-dl wm-shop-sums">
+  {% include "shops/_sell_rate.html" %}
   <dt>Units</dt><dd>{{ unit_text }}</dd>
   {% if item.is_stacked %}
   <dt>Pays</dt><dd>{{ total|coins }}</dd>

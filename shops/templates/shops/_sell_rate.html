@@ -1,0 +1,8 @@
+{% load coins %}
+{% if item.is_stacked and item.value_units > 1 %}
+<dt>Base value per {{ item.value_units }} {{ item.unit_name }}</dt>
+{% else %}
+<dt>Base value</dt>
+{% endif %}
+<dd>{{ item.value_cp|coins }}</dd>
+<dt>Shop pays</dt><dd>{{ buy_percent }}% of base value</dd>
