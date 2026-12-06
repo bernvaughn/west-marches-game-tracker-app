@@ -9,6 +9,15 @@
 {% if preview.changed %}
 <p><strong>Changed in this proposal:</strong> {{ preview.changed|join:", " }}</p>
 {% endif %}
+{% if preview.coin_range_touched %}
+<p>
+  {% if preview.coin_range_text %}
+    Coin range in this proposal: {{ preview.coin_range_text }}
+  {% else %}
+    Coin range will be removed
+  {% endif %}
+</p>
+{% endif %}
 {% with weight_precision=2 %}{% include "items/_details_body.html" with item=preview.item loot_rows=preview.loot_rows %}{% endwith %}
 {% endif %}
 {% include "components/card_close.html" %}

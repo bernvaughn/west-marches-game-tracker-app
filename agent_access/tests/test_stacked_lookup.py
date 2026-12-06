@@ -87,6 +87,14 @@ class TestAgentSearchItemsStacked:
             "value_units",
             "weight_hundredth_lb",
             "weight",
+            # Coin range (present on every row; None when unset).
+            "coins_min_cp",
+            "coins_max_cp",
+            "coins_round_cp",
+            "coin_range",
+            "coins_min",
+            "coins_max",
+            "coins_round",
         }
         # Check non-stacked item (sword) has only base keys
         assert set(sword_data.keys()) == base_keys

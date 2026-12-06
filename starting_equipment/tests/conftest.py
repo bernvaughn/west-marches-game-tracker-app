@@ -8,7 +8,9 @@ from character_options.services import seed_default_options
 from items.models import Item
 from player_characters.models import Character
 from starting_equipment.models import (
+    MagicEntitlement,
     MagicItemStartingOption,
+    MagicStartingSlot,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
@@ -481,3 +483,69 @@ def character_homebrew_class(
         background_option=bg_option_acolyte,
         level=1,
     )
+
+
+@pytest.fixture
+def magic_template(club):
+    """Active starting equipment template seeded with DMG_MAGIC_TABLE entitlement rows."""
+    from starting_equipment.magic import DMG_MAGIC_TABLE
+
+    template = StartingEquipmentTemplate.objects.create(
+        club=club,
+        name="Magic Template",
+        is_active=True,
+        description="Template seeded with DMG magic entitlements",
+    )
+    for min_level, max_level, rarity, count in DMG_MAGIC_TABLE:
+        MagicEntitlement.objects.create(
+            template=template,
+            min_level=min_level,
+            max_level=max_level,
+            rarity=rarity,
+            count=count,
+        )
+    return template
+
+
+@pytest.fixture
+def make_slot():
+    """Factory for MagicStartingSlot."""
+
+    def _make_slot(
+        character,
+        rarity="common",
+        position=1,
+        state="open",
+        item=None,
+        request=None,
+    ):
+        return MagicStartingSlot.objects.create(
+            character=character,
+            rarity=rarity,
+            position=position,
+            state=state,
+            item=item,
+            request=request,
+        )
+
+    return _make_slot
+
+
+@pytest.fixture
+def make_magic_item(club):
+    """Factory for a magic Item with unique default names."""
+    _counter = [0]
+
+    def _make_magic_item(club=club, name=None, rarity="common", **kw):
+        if name is None:
+            _counter[0] += 1
+            name = f"Magic Item {_counter[0]}"
+        return Item.objects.create(
+            club=club,
+            name=name,
+            rarity=rarity,
+            value_cp=5000,
+            **kw,
+        )
+
+    return _make_magic_item
