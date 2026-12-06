@@ -438,6 +438,232 @@ def test_item_create_retired_name_allowed(call, gm_connection, club):
 
 
 # =============================================================================
+# item_create: coin range
+# =============================================================================
+
+
+def test_item_create_coin_range_roundtrips(call, call_view, gm_connection, club, club_admin):
+    """Container with coin range + step round-trips through create."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Coin Bag",
+        is_container=True,
+        coins_min_cp=500,
+        coins_max_cp=5000,
+        coins_round_cp=100,
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item = Item.objects.get(name="Coin Bag")
+    assert item.coins_min_cp == 500
+    assert item.coins_max_cp == 5000
+    assert item.coins_round_cp == 100
+
+
+def test_item_create_coin_range_no_slots(call, call_view, gm_connection, club, club_admin):
+    """Container with coin range but no slots creates."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Coin Bag",
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+        slots=[],
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item = Item.objects.get(name="Coin Bag")
+    assert item.coins_min_cp == 100
+    assert item.coins_max_cp == 500
+
+
+def test_item_create_coin_range_plus_slots(call, call_view, gm_connection, club, club_admin):
+    """Container with coin range and slots creates both."""
+    _, secret = gm_connection
+    option_item = Item.objects.create(club=club, name="Option Item", value_cp=100)
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Coin Bag",
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+        slots=[
+            {
+                "chance_pct": 100,
+                "options": [{"item_id": option_item.pk, "qty_min": 1, "qty_max": 1, "weight": 1}],
+            }
+        ],
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item = Item.objects.get(name="Coin Bag")
+    assert item.coins_min_cp == 100
+    assert item.coins_max_cp == 500
+    assert item.slots.count() == 1
+
+
+def test_item_create_coin_range_on_non_container_refused(call, gm_connection, club):
+    """Range on non-container refused, naming the field."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Not Container",
+        is_container=False,
+        coins_min_cp=100,
+        coins_max_cp=500,
+    )
+    assert err
+    assert "coins_min_cp" in str(res["content"][0]).lower()
+    assert "only allowed on a container" in res["content"][0]["text"].lower()
+
+
+def test_item_create_coin_range_min_gt_max_refused(call, gm_connection, club):
+    """min > max refused, naming coins_max_cp."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Bad Range",
+        is_container=True,
+        coins_min_cp=500,
+        coins_max_cp=100,
+    )
+    assert err
+    assert "coins_max_cp" in str(res["content"][0]).lower()
+
+
+def test_item_create_coin_range_max_zero_refused(call, gm_connection, club):
+    """max 0 refused, naming coins_max_cp."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Bad Range",
+        is_container=True,
+        coins_min_cp=0,
+        coins_max_cp=0,
+    )
+    assert err
+    assert "coins_max_cp" in str(res["content"][0]).lower()
+
+
+def test_item_create_coin_range_step_no_multiple_refused(call, gm_connection, club):
+    """Step with no multiple in range refused, naming coins_round_cp."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Bad Range",
+        is_container=True,
+        coins_min_cp=10,
+        coins_max_cp=20,
+        coins_round_cp=100,
+    )
+    assert err
+    assert "coins_round_cp" in str(res["content"][0]).lower()
+
+
+def test_item_create_coin_range_step_no_range_refused(call, gm_connection, club):
+    """Step with no range refused, naming coins_round_cp."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Bad Range",
+        is_container=True,
+        coins_round_cp=100,
+    )
+    assert err
+    assert "coins_round_cp" in str(res["content"][0]).lower()
+
+
+def test_item_create_coin_range_one_end_only_refused(call, gm_connection, club):
+    """One end only refused, naming the missing end."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Bad Range",
+        is_container=True,
+        coins_min_cp=100,
+    )
+    assert err
+    assert "coins_max_cp" in str(res["content"][0]).lower()
+
+
+def test_item_create_coin_range_negative_refused(call, gm_connection, club):
+    """Negative value refused, naming the field."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Bad Range",
+        is_container=True,
+        coins_min_cp=-1,
+        coins_max_cp=100,
+    )
+    assert err
+    assert "coins_min_cp" in str(res["content"][0]).lower()
+
+
+def test_item_create_coin_range_bool_refused(call, gm_connection, club):
+    """Bool refused, naming the field."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Bad Range",
+        is_container=True,
+        coins_min_cp=True,
+        coins_max_cp=100,
+    )
+    assert err
+    assert "coins_min_cp" in str(res["content"][0]).lower()
+
+
+def test_item_create_coin_range_junk_string_refused(call, gm_connection, club):
+    """Junk string refused, naming the field."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Bad Range",
+        is_container=True,
+        coins_min_cp="abc",
+        coins_max_cp=100,
+    )
+    assert err
+    assert "coins_min_cp" in str(res["content"][0]).lower()
+
+
+def test_item_create_coin_range_over_max_int_refused(call, gm_connection, club):
+    """Over MAX_INT refused, naming the field."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Bad Range",
+        is_container=True,
+        coins_min_cp=9999999999,
+        coins_max_cp=100,
+    )
+    assert err
+    assert "coins_min_cp" in str(res["content"][0]).lower()
+
+
+# =============================================================================
 # item_update
 # =============================================================================
 
@@ -865,6 +1091,181 @@ def test_item_update_flip_to_container_no_slots_refused(call, gm_connection, clu
     )
     assert err
     assert "at least one slot" in res["content"][0]["text"].lower()
+
+
+def test_item_update_coin_range_unset_keeps(call, call_view, gm_connection, club, club_admin):
+    """Unset coin fields keep the current value on update."""
+    item = Item.objects.create(
+        club=club,
+        name="Bag",
+        value_cp=100,
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+        coins_round_cp=50,
+    )
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        description="New desc",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.coins_min_cp == 100
+    assert item.coins_max_cp == 500
+    assert item.coins_round_cp == 50
+
+
+def test_item_update_coin_range_blank_clears(call, call_view, gm_connection, club, club_admin):
+    """Explicit blank clears all three coin fields on update."""
+    item = Item.objects.create(
+        club=club,
+        name="Bag",
+        value_cp=100,
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+        coins_round_cp=50,
+    )
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        coins_min_cp="",
+        coins_max_cp="",
+        coins_round_cp="",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.coins_min_cp is None
+    assert item.coins_max_cp is None
+    assert item.coins_round_cp is None
+
+
+def test_item_update_coin_range_clear_one_end_refused(call, gm_connection, club):
+    """Clearing only one end on update is refused."""
+    item = Item.objects.create(
+        club=club,
+        name="Bag",
+        value_cp=100,
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+        coins_round_cp=50,
+    )
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        coins_min_cp="",
+    )
+    assert err
+    # Should name a coin field (coins_min_cp, coins_max_cp, or coins_round_cp)
+    text = str(res["content"][0]).lower()
+    assert any(f in text for f in ("coins_min_cp", "coins_max_cp", "coins_round_cp"))
+
+
+def test_item_update_coin_range_change_one_end_validated(call, gm_connection, club):
+    """Changing one end validates against the kept other."""
+    item = Item.objects.create(
+        club=club,
+        name="Bag",
+        value_cp=100,
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+        coins_round_cp=50,
+    )
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        coins_min_cp=600,  # Now min > max (500)
+    )
+    assert err
+    assert "coins_max_cp" in str(res["content"][0]).lower()
+
+
+def test_item_update_coin_range_undo_restores(call, call_view, gm_connection, club, club_admin):
+    """Undo restores the coin range."""
+    item = Item.objects.create(
+        club=club,
+        name="Bag",
+        value_cp=100,
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+        coins_round_cp=50,
+    )
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        coins_min_cp="",
+        coins_max_cp="",
+        coins_round_cp="",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    # Now undo
+    resp = call_view(club_admin, "change_undo", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.coins_min_cp == 100
+    assert item.coins_max_cp == 500
+    assert item.coins_round_cp == 50
+
+
+def test_item_update_flip_to_non_container_keeping_range_refused(call, gm_connection, club):
+    """Flip to non-container keeping the range is refused."""
+    item = Item.objects.create(
+        club=club,
+        name="Bag",
+        value_cp=100,
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+    )
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        is_container=False,
+        coins_min_cp=100,
+        coins_max_cp=500,
+    )
+    assert err
+    assert "coins_min_cp" in str(res["content"][0]).lower()
+
+
+def test_item_update_set_range_on_non_container_refused(call, gm_connection, club):
+    """Set range on a non-container is refused."""
+    item = Item.objects.create(club=club, name="Sword", value_cp=100)
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        coins_min_cp=100,
+        coins_max_cp=500,
+    )
+    assert err
+    assert "coins_min_cp" in str(res["content"][0]).lower()
 
 
 def test_item_retire_with_retired_and_active_same_name(

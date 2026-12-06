@@ -13,6 +13,7 @@ from .item import (
     item_slots,
     replace_slots,
     saved_payload_to_raw,
+    validate_coin_fields,
     validate_magic_type,
     validate_name,
     validate_rarity,
@@ -41,12 +42,14 @@ def validate(club, raw: dict) -> dict:
       unit_name or value_units != 1 refused.
     - Stacked and container together refused.
     - slots only when is_container true. New container needs at least
-      one slot.
+      one slot (unless a coin range is set, then slots may be empty).
     - Each slot: chance_pct 1-100, unknown default false. 1 to
       MAX_SLOT_OPTIONS options.
     - Each option: item_id (non-retired, same club, not container
       itself), qty_min>=1, qty_max>=qty_min, weight>=1.
     - Depth (max 3) and cycles checked.
+    - Coin range: coins_min_cp, coins_max_cp, coins_round_cp in copper.
+      Only on a container. Errors name the field.
     """
     raw = saved_payload_to_raw(raw)
     unknown = set(raw.keys()) - set(ITEM_FIELDS)
@@ -68,6 +71,9 @@ def validate(club, raw: dict) -> dict:
     unit_name = validate_unit_name(raw.get("unit_name"))
     value_units = validate_value_units(raw.get("value_units", 1))
     slots = raw.get("slots")
+    coins_min_cp = raw.get("coins_min_cp")
+    coins_max_cp = raw.get("coins_max_cp")
+    coins_round_cp = raw.get("coins_round_cp")
 
     validate_stack_rules(is_stacked, unit_name, value_units, is_container)
 
@@ -79,7 +85,10 @@ def validate(club, raw: dict) -> dict:
             errors={"name": msg},
         )
 
-    cleaned_slots = validate_slots(club, is_container, slots)
+    has_range = coins_min_cp is not None or coins_max_cp is not None or coins_round_cp is not None
+    cleaned_slots = validate_slots(club, is_container, slots, allow_empty=has_range)
+
+    coin_fields = validate_coin_fields(raw, is_container)
 
     return {
         "name": name,
@@ -97,6 +106,9 @@ def validate(club, raw: dict) -> dict:
         "unit_name": unit_name,
         "value_units": value_units,
         "slots": cleaned_slots,
+        "coins_min_cp": coin_fields["coins_min_cp"],
+        "coins_max_cp": coin_fields["coins_max_cp"],
+        "coins_round_cp": coin_fields["coins_round_cp"],
     }
 
 
@@ -194,6 +206,11 @@ def diff(change) -> list[DiffRow]:
                 after = "not listed"
         elif field in ("is_container", "is_stacked"):
             after = "Yes" if value else "No"
+        elif field in ("coins_min_cp", "coins_max_cp", "coins_round_cp"):
+            if value is not None:
+                after = f"{format_coins(value)} ({value} cp)"
+            else:
+                after = "—"
         else:
             after = str(value) if value not in (None, "") else "—"
         rows.append(DiffRow(label=field_label(field), before="—", after=after))

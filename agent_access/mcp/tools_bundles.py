@@ -131,6 +131,9 @@ def propose_bundle(
     Units: item weight_lb in pounds, value_cp in copper; downtime cost in points,
     entry weight is relative chance; shop percents are percent (100 = 100%);
     quest reward coins in copper.
+    Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
+    Each item accepts coins_min_cp, coins_max_cp, coins_round_cp (all in copper)
+    for an optional coin range on a container.
 
     Each shop also accepts optional start_date and end_date (ISO YYYY-MM-DD).
     When approved, a shop with a start_date gets a one-shop rotation named after

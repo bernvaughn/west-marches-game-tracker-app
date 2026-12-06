@@ -845,3 +845,62 @@ def test_bundle_name_defaults(call_view, gm_connection, club):
     ]
     change, _ = propose_bundle_svc(conn, children, name="")
     assert change.payload["name"] == "Bundle: Hemp Rope"
+
+
+# =============================================================================
+# Coin range in bundles
+# =============================================================================
+
+
+def test_bundle_item_with_coin_range_approves(call_view, gm_connection, club, club_admin):
+    """Item child with coin range creates the item with range on approve."""
+    conn, _ = gm_connection
+    children = [
+        {
+            "temp_id": "$bag",
+            "kind": "item_create",
+            "payload": {
+                "name": "Coin Bag",
+                "is_container": True,
+                "coins_min_cp": 100,
+                "coins_max_cp": 500,
+                "coins_round_cp": 50,
+            },
+        },
+    ]
+    change, _ = propose_bundle_svc(conn, children)
+
+    resp = call_view(club_admin, "bundle_approve", club.slug, change.pk)
+    assert resp.status_code == 302
+
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.APPROVED
+    bag_id = change.applied["children"]["$bag"]["id"]
+    bag = Item.objects.get(pk=bag_id)
+    assert bag.coins_min_cp == 100
+    assert bag.coins_max_cp == 500
+    assert bag.coins_round_cp == 50
+
+
+def test_bundle_invalid_coin_range_reports_temp_id(gm_connection, club):
+    """Invalid coin range in bundle reports the temp id with field."""
+    conn, _ = gm_connection
+    children = [
+        {
+            "temp_id": "$bag",
+            "kind": "item_create",
+            "payload": {
+                "name": "Coin Bag",
+                "is_container": True,
+                "coins_min_cp": 500,
+                "coins_max_cp": 100,  # min > max
+            },
+        },
+    ]
+    try:
+        propose_bundle_svc(conn, children)
+        raise AssertionError("Should have raised ChangeInvalid")
+    except ChangeInvalid as exc:
+        assert exc.errors is not None
+        # Error should be keyed with the temp id
+        assert "$bag.coins_max_cp" in exc.errors

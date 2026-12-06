@@ -375,6 +375,9 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "unit_name",
         "value_units",
         "slots",
+        "coins_min_cp",
+        "coins_max_cp",
+        "coins_round_cp",
         "note",
         "idempotency_key",
     }
