@@ -493,6 +493,26 @@ class TestMagicRequestView:
         assert r.status_code == 200
         assert "<html" in r.content.decode().lower()
 
+    def test_modal_has_submit_button(
+        self, login, club, player, character_level_5, magic_template, make_slot
+    ):
+        """The request modal footer has a submit button (the bug fix)."""
+        character_level_5.starting_equipment_claimed = True
+        character_level_5.level = 5
+        character_level_5.save()
+        slots = make_slot(character_level_5, rarity="common", position=1, state="open")
+
+        client = login(player)
+        r = client.get(
+            magic_request_url(club, character_level_5, slots),
+            HTTP_HX_REQUEST="true",
+        )
+        assert r.status_code == 200
+        content = r.content.decode()
+        # A submit control must exist so the form can be submitted from the browser.
+        assert 'type="submit"' in content
+        assert "Send request" in content
+
     def test_slot_not_open_shows_error(
         self, login, club, player, character_level_5, magic_template, make_slot, make_magic_item
     ):
