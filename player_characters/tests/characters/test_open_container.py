@@ -277,6 +277,50 @@ def test_history_shows_opened_entry(login, player, club, character, club_admin):
     assert f"+1 {rope.name}" in content
 
 
+def test_history_shows_opened_entry_with_zero_coins_has_no_coin_block(
+    login, player, club, character, club_admin
+):
+    """An old opening with coins_cp=0 and a slot result renders the slot on
+    history with no coin block."""
+    container = make_container(club, name="Old Bag")
+    rope = Item.objects.create(club=club, name="Rope", value_cp=1)
+    add_slot(container, [(rope, 1, 1, 1)], chance_pct=100)
+    award(character, container, actor=club_admin)
+
+    entry = record(
+        character,
+        "opened",
+        [Line(item=container, quantity=-1), Line(item=rope, quantity=1)],
+        note="Opened Old Bag",
+        actor=club_admin,
+    )
+    ContainerOpening.objects.create(
+        entry=entry,
+        container=container,
+        character=character,
+        result=[
+            {"slot_id": 1, "position": 0, "hit": True, "option_id": 1, "item_id": rope.pk, "qty": 1}
+        ],
+        coins_cp=0,
+    )
+
+    r = login(player).get(
+        reverse(
+            "ledger:character_history",
+            kwargs={
+                "club_slug": club.slug,
+                "pk": character.pk,
+            },
+        )
+    )
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert rope.name in content
+    assert f"+1 {rope.name}" in content
+    # No coin block for an opening that paid out no coins.
+    assert "data-wm-coins" not in content
+
+
 def test_recent_changes_includes_opened(club, character, club_admin):
     container, rope = fixed_container(club)
     award(character, container, actor=club_admin)
