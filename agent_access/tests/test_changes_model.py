@@ -784,7 +784,7 @@ def test_diff_rows(gm_connection):
 
     rows = diff(change)
 
-    assert len(rows) == 11
+    assert len(rows) == 12  # 11 shop fields + 1 rotation row
     # Check a few specific rows
     name_row = next(r for r in rows if r.label == "Name")
     assert name_row.before == ""
@@ -796,6 +796,9 @@ def test_diff_rows(gm_connection):
 
     sil_row = next(r for r in rows if r.label == "Silhouette")
     assert sil_row.after == "Dwarf smith"
+
+    rot_row = next(r for r in rows if r.label == "Rotation")
+    assert rot_row.after == "None. The shop will not show until a rotation holds it."
 
     bld_row = next(r for r in rows if r.label == "Building")
     assert bld_row.after == "Smithy"

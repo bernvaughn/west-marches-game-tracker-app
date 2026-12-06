@@ -34,6 +34,18 @@
   .wm-wheel-slice-near-miss { animation: none !important; }
   .wm-wheel-particles { display: none !important; }
 }
+@media (max-width: 575.98px) {
+  .wm-wheel { max-width: 240px; }
+  .wm-wheel-legend {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: .25rem .5rem;
+    font-size: .75rem;
+  }
+  .wm-wheel-legend li { gap: .25rem; }
+  .wm-wheel-legend .text-muted { display: none; }
+  .wm-wheel-result { scroll-margin-bottom: 4rem; }
+}
 /* Replay and sound controls in the result modal footer. */
 .wm-spin-again { position: relative; }
 .wm-spin-again:disabled { opacity: .6; cursor: not-allowed; filter: grayscale(.6); }
