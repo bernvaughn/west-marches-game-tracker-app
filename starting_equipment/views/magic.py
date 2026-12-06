@@ -1,0 +1,209 @@
+"""Views for the magic starting items step and pick flow."""
+
+from django.contrib import messages as flash
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods
+
+from accounts.htmx import hx_response, is_htmx
+from accounts.permissions import club_member_required
+from accounts.scoping import club_get_object_or_404
+from items.models import Item
+from player_characters import life
+from player_characters.models import Character
+from starting_equipment.magic import (
+    ItemNotPickable,
+    SlotNotOpen,
+    ensure_slots,
+    magic_step_open,
+    pick_item_for_slot,
+    pickable_items,
+)
+from starting_equipment.models import MagicStartingSlot, StartingEquipmentTemplate
+from starting_equipment.views.claim import _can_claim
+
+
+@club_member_required
+def magic_step(request, club_slug, character_pk):
+    """
+    GET: Show the magic starting items step with slots.
+
+    The step is open when:
+    - starting_equipment_claimed is True, OR
+    - the regular claim has nothing to grant (would_grant is False)
+    - AND the character can act
+
+    Creates slots on first open via ensure_slots (with row lock).
+    """
+    character = club_get_object_or_404(request, Character, pk=character_pk)
+
+    # Permission check: owner, admin, or GM
+    if not _can_claim(request, character):
+        raise Http404
+
+    # Get active template for club (may be None)
+    template = StartingEquipmentTemplate.objects.filter(club=request.club, is_active=True).first()
+
+    # Check character can act
+    if not life.can_act(character):
+        flash.error(request, life.act_block_reason(character))
+        return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
+
+    # Check if magic step is open
+    if not magic_step_open(character, template):
+        flash.warning(request, "Claim your starting equipment first.")
+        return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
+
+    # Create/get slots (this is idempotent and uses a row lock)
+    slots = ensure_slots(character, template)
+
+    # Group slots by rarity for display
+    from starting_equipment.magic import MAGIC
+
+    slots_by_rarity = {}
+    for slot in slots:
+        slots_by_rarity.setdefault(slot.rarity, []).append(slot)
+
+    # Build ordered list of (rarity_label, slots) for template
+    rarity_order = []
+    for rarity in MAGIC:
+        if rarity in slots_by_rarity:
+            slot_list = slots_by_rarity[rarity]
+            # Count total slots of this rarity for the "X of Y" label
+            total = len(slot_list)
+            for slot in slot_list:
+                slot.display_label = f"{slot.get_rarity_display()}, {slot.position} of {total}"
+            rarity_order.append((rarity, slot_list))
+
+    return render(
+        request,
+        "starting_equipment/magic/step.html",
+        {
+            "character": character,
+            "club": request.club,
+            "template": template,
+            "slots_by_rarity": rarity_order,
+            "sheet_url": reverse(
+                "characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk}
+            ),
+        },
+    )
+
+
+@club_member_required
+@require_http_methods(["GET", "POST"])
+def magic_pick(request, club_slug, character_pk, slot_pk):
+    """
+    GET: Render the pick modal (htmx) or page with search box.
+    GET with ?results=1&q=: Return only the results partial for htmx search.
+    POST: Pick an item for the slot.
+    """
+    character = club_get_object_or_404(request, Character, pk=character_pk)
+
+    # Permission check: owner, admin, or GM
+    if not _can_claim(request, character):
+        raise Http404
+
+    # Get slot - ensure it belongs to this character
+    slot = club_get_object_or_404(request, MagicStartingSlot, pk=slot_pk, character_id=character.pk)
+
+    # Check character can act
+    if not life.can_act(character):
+        flash.error(request, life.act_block_reason(character))
+        if is_htmx(request):
+            return hx_response(refresh=True)
+        return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
+
+    # Check slot is open (on GET too, so the modal doesn't show for filled slots)
+    if slot.state != MagicStartingSlot.State.OPEN:
+        flash.error(request, "This slot is no longer available.")
+        if is_htmx(request):
+            return hx_response(refresh=True)
+        return redirect(
+            "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+        )
+
+    if request.method == "POST":
+        item_pk = request.POST.get("item")
+        if not item_pk:
+            flash.error(request, "No item selected.")
+            if is_htmx(request):
+                return hx_response(refresh=True)
+            return redirect(
+                "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+            )
+
+        try:
+            item = Item.objects.for_club(request.club).get(pk=item_pk)
+        except Item.DoesNotExist:
+            flash.error(request, "Item not found.")
+            if is_htmx(request):
+                return hx_response(refresh=True)
+            return redirect(
+                "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+            )
+
+        try:
+            pick_item_for_slot(slot, item, request.user)
+        except SlotNotOpen:
+            flash.error(request, "This slot has already been filled.")
+            if is_htmx(request):
+                return hx_response(refresh=True)
+            return redirect(
+                "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+            )
+        except ItemNotPickable as exc:
+            flash.error(request, str(exc))
+            if is_htmx(request):
+                return hx_response(refresh=True)
+            return redirect(
+                "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+            )
+
+        flash.success(request, f"Picked {item.name}.")
+        if is_htmx(request):
+            return hx_response(refresh=True)
+        return redirect(
+            "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+        )
+
+    # GET request
+    query = request.GET.get("q", "").strip()
+    results_only = request.GET.get("results") == "1"
+
+    # Get pickable items for this slot's rarity
+    items = pickable_items(request.club, request.membership, slot.rarity, query)
+
+    # Format display values
+    from items.values import format_item_value
+
+    for item in items:
+        item.display_value = format_item_value(item)
+
+    pick_url = reverse(
+        "starting_equipment:magic_pick",
+        kwargs={"club_slug": club_slug, "character_pk": character.pk, "slot_pk": slot.pk},
+    )
+
+    context = {
+        "character": character,
+        "club": request.club,
+        "slot": slot,
+        "items": items,
+        "query": query,
+        "pick_url": pick_url,
+        "rarity_label": slot.get_rarity_display().lower(),
+        "results_only": results_only,
+        "sheet_url": reverse(
+            "characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk}
+        ),
+    }
+
+    if results_only:
+        return render(request, "starting_equipment/magic/_picker_results.html", context)
+
+    if is_htmx(request):
+        return render(request, "starting_equipment/magic/_pick_modal.html", context)
+
+    return render(request, "starting_equipment/magic/pick.html", context)

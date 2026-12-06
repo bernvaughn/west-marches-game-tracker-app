@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static accounts_tags life_tags %}
+{% block title %}Magic starting items{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Magic starting items" back_url=sheet_url back_label="Back to sheet" %}
+<article class="wm-sheet wm-sheet--page">
+  <header class="wm-sheet-header">
+    <h1>Magic starting items</h1>
+    <p>Select a magic item for each slot below for {{ character.name }} ({{ club.name }}).</p>
+  </header>
+  {% flash_messages %}
+  {% if slots_by_rarity %}
+  <section class="wm-sheet-box wm-sheet-full" aria-labelledby="magic-slots">
+    <h2 class="wm-sheet-box-title" id="magic-slots">Your magic item slots</h2>
+    <div class="wm-sheet-grid wm-sheet-layout">
+      {% for rarity, slot_list in slots_by_rarity %}
+      <div class="wm-sheet-box wm-sheet-full mb-3">
+        <fieldset class="border p-3 mb-0">
+          <legend class="wm-sheet-box-title wm-sheet-full wm-sheet-notice wm-sheet-box-title--inline-size">{{ rarity|title }} ({{ slot_list|length }})</legend>
+          <div class="wm-sheet-magic-slots mt-2">
+            {% for slot in slot_list %}
+            <div class="wm-magic-slot-row d-flex align-items-center gap-3 p-2 mb-2 rounded bg-body-tertiary" data-slot-pk="{{ slot.pk }}">
+              <span class="wm-magic-slot-label fw-medium min-width-150">{{ slot.display_label }}</span>
+              {% if slot.state == "picked" %}
+                <span class="wm-magic-slot-item flex-grow-1">
+                  {% include "items/_item_name.html" with item=slot.item info=True %}
+                </span>
+                <span class="badge bg-success">Picked</span>
+              {% elif slot.state == "requested" %}
+                <span class="wm-magic-slot-item flex-grow-1 text-muted">Requested</span>
+                <span class="badge bg-info">Requested</span>
+              {% else %}
+                <span class="wm-magic-slot-item flex-grow-1 text-muted">Open</span>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-primary"
+                  hx-get="{% url 'starting_equipment:magic_pick' club.slug character.pk slot.pk %}"
+                  hx-target="#app-modal .modal-content"
+                  hx-swap="innerHTML"
+                  data-app-modal
+                  data-wm-tooltip
+                  title="Pick a {{ slot.get_rarity_display|lower }} magic item for this slot"
+                  aria-label="Pick a {{ slot.get_rarity_display|lower }} magic item"
+                >
+                  {% include "components/icon.html" with name="magic" label="Pick item" %} Pick item
+                </button>
+                {% include "starting_equipment/magic/_slot_request_button.html" with slot=slot %}
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% else %}
+  <section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" aria-labelledby="magic-none" role="status">
+    <h2 class="wm-sheet-box-title" id="magic-none">No magic item slots</h2>
+    <p class="wm-sheet-notice-text">This character has no magic starting item slots at their current level.</p>
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

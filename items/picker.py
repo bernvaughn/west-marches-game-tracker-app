@@ -56,6 +56,8 @@ def search_items(
     limit: int | None = DEFAULT_LIMIT,
     deep: bool = False,
     include_gm_details: bool = False,
+    rarity: str | None = None,
+    allowed_as_starting: bool = False,
 ):
     """
     Search items in a club, scoped to the membership's recent picks.
@@ -69,6 +71,9 @@ def search_items(
         deep: Also match the symbol, description and details.
         include_gm_details: Also match gm_details (deep only; callers must
             confirm the user may see GM-only details first).
+        rarity: Filter by item rarity (e.g., "common", "uncommon").
+        allowed_as_starting: When True, only include items with
+            no_starting_equipment=False.
 
     Returns:
         QuerySet of Items ordered by recent picks first, then by name.
@@ -77,6 +82,12 @@ def search_items(
 
     if not include_retired:
         items = items.filter(retired=False)
+
+    if rarity:
+        items = items.filter(rarity=rarity)
+
+    if allowed_as_starting:
+        items = items.filter(no_starting_equipment=False)
 
     if query:
         query = query.strip()

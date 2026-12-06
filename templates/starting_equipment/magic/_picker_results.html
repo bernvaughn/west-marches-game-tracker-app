@@ -1,0 +1,59 @@
+{% comment %}
+_picker_results: partial template for magic item pick search results.
+
+Context:
+- items: queryset of Items with display_value attribute
+- query: search query string
+- pick_url: URL to POST to when picking an item
+- rarity_label: label for the empty state (e.g., "uncommon")
+- results_only: boolean, when True this is an htmx partial update
+{% endcomment %}
+{% load accounts_tags loot_tags %}
+
+{% if items %}
+  {% for item in items %}
+    <form method="post" action="{{ pick_url }}" class="wm-item-picker-form" role="option">
+      {% csrf_token %}
+      <input type="hidden" name="item" value="{{ item.pk }}">
+      <button
+        type="submit"
+        class="dropdown-item wm-item-picker-result d-flex align-items-center gap-2"
+        hx-post="{{ pick_url }}"
+        hx-target="#app-modal .modal-content"
+        hx-swap="innerHTML"
+        hx-include="[name='item']"
+      >
+        {% if item.symbol %}
+          <span class="wm-item-symbol" aria-hidden="true">{{ item.symbol }}</span>
+        {% else %}
+          <span class="wm-item-symbol wm-item-symbol-empty" aria-hidden="true">{% include "components/icon.html" with name="box" %}</span>
+        {% endif %}
+        <div class="flex-grow-1 text-start">
+          <div class="fw-medium">{{ item.name }}</div>
+          {% if item.traits %}
+            <div class="small text-muted">{{ item.traits|truncatewords:8 }}</div>
+          {% endif %}
+          {% if item.magic_type %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
+          {% endif %}
+          {% with r=item|coin_range %}{% if r %}
+            <div class="small text-muted">Coins: {{ r }}</div>
+          {% endif %}{% endwith %}
+        </div>
+        <div class="wm-item-picker-value text-end">
+          <span class="small text-muted">{{ item.display_value }}</span>
+        </div>
+      </button>
+    </form>
+  {% endfor %}
+{% else %}
+  <div class="dropdown-item-text text-muted text-center py-3">
+    {% if query %}
+      No items match "{{ query }}".
+    {% elif rarity_label %}
+      No {{ rarity_label }} items available.
+    {% else %}
+      Start typing to search items.
+    {% endif %}
+  </div>
+{% endif %}

@@ -212,22 +212,14 @@ def test_magic_claim_done_slots_exist_table_emptied(club, character_with_class_b
 
 
 # ---------------------------------------------------------------------------
-# Stubs raise NotImplementedError
+# Remaining stub (S4) raises NotImplementedError
 # ---------------------------------------------------------------------------
 
 
-def test_stubs_raise_not_implemented():
-    """Three stubs raise NotImplementedError."""
-    from starting_equipment.magic import (
-        ensure_slots,
-        pick_item_for_slot,
-        request_item_for_slot,
-    )
+def test_remaining_stub_raise_not_implemented():
+    """S4 stub still raises NotImplementedError."""
+    from starting_equipment.magic import request_item_for_slot
 
-    with pytest.raises(NotImplementedError):
-        ensure_slots(None, None)
-    with pytest.raises(NotImplementedError):
-        pick_item_for_slot(None, None, None)
     with pytest.raises(NotImplementedError):
         request_item_for_slot(None, "name", "desc", None)
 
