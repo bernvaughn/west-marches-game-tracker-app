@@ -15,6 +15,8 @@
   var REVEAL_ATTR = "data-wm-reveal";
   var REVEAL_ITEM_ATTR = "data-wm-reveal-item";
   var LIVE_ATTR = "data-wm-live";
+  var COINS_ATTR = "data-wm-coins";
+  var ANNOUNCE_ATTR = "data-wm-coins-announce";
   var REPLAY_ATTR = "data-wm-fanfare-replay";
   var SOUND_TOGGLE_ATTR = "data-wm-fanfare-sound";
   var ARMED_CLASS = "wm-fanfare--armed";
@@ -88,6 +90,27 @@
     if (live) live.textContent = text;
   }
 
+  /* Play the coin spinner for the given fanfare root. If the spinner script
+     is not yet loaded (fragment script race), listen once for
+     wm:coin-spinner-ready and then play. After playing, refresh the live text
+     so the coin sentence appears even when the spinner loaded late.
+     The COIN_SPINNER_READY flag prevents stacking listeners if Replay is
+     clicked before the script loads. */
+  var COIN_SPINNER_READY = false;
+  function playCoinSpinner(root) {
+    if (window.wmCoinSpinner) {
+      window.wmCoinSpinner.play(root);
+      liveText(root, messageFor(root));
+      return;
+    }
+    if (COIN_SPINNER_READY) return;
+    COIN_SPINNER_READY = true;
+    document.addEventListener("wm:coin-spinner-ready", function () {
+      window.wmCoinSpinner.play(root);
+      liveText(root, messageFor(root));
+    }, { once: true });
+  }
+
   function messageFor(root) {
     var items = Array.from(root.querySelectorAll("[" + REVEAL_ITEM_ATTR + "]"));
     var heading = root.querySelector("h2");
@@ -95,7 +118,16 @@
     if (heading && heading.textContent) parts.push(heading.textContent.trim());
     if (items.length) {
       parts.push("You received: " + items.map(function (item) { return item.textContent.trim(); }).join(", ") + ".");
+    }
+    var coinSentence = "";
+    if (window.wmCoinSpinner) {
+      coinSentence = window.wmCoinSpinner.announcement(root);
     } else {
+      var block = root.querySelector("[" + COINS_ATTR + "]");
+      if (block) coinSentence = block.getAttribute(ANNOUNCE_ATTR) || "";
+    }
+    if (coinSentence) parts.push(coinSentence);
+    if (!items.length && !coinSentence) {
       parts.push("Nothing was inside.");
     }
     return parts.join(" ");
@@ -128,9 +160,13 @@
   }
 
   function animateFanfare(root) {
+    /* Play the coin spinner if there are coins. Runs with the items pop. */
+    playCoinSpinner(root);
+
     var reveal = root.querySelector("[" + REVEAL_ATTR + "]");
     var items = Array.from(reveal ? reveal.querySelectorAll("[" + REVEAL_ITEM_ATTR + "]") : []);
     var containerIconEl = root.querySelector("." + CONTAINER_ICON_CLASS);
+    var hasCoins = !!root.querySelector("[" + COINS_ATTR + "]");
 
     if (!items.length) {
       liveText(root, messageFor(root));
@@ -275,7 +311,8 @@
       if (!reveal) return;
 
       var items = Array.from(reveal.querySelectorAll("[" + REVEAL_ITEM_ATTR + "]"));
-      if (!items.length) {
+      var hasCoins = !!container.querySelector("[" + COINS_ATTR + "]");
+      if (!items.length && !hasCoins) {
         liveText(container, messageFor(container));
         return;
       }
