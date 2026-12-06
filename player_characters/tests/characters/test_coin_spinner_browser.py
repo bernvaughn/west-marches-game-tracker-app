@@ -534,6 +534,52 @@ def test_replay_replays_spinner_no_fetch():
 
 
 # ----------------------------------------------------------------------
+# Test 5b: Replay with reduced motion
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_replay_with_reduced_motion():
+    """Replay works with prefers-reduced-motion: wheels settle at once,
+    no fetch, state settles after click."""
+    html = _fixture_html(with_replay=True)
+    requests = []
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(reduced_motion="reduce")
+        page = context.new_page()
+        try:
+            page.on("request", lambda req: requests.append(req))
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+            page.wait_for_selector("[data-wm-fanfare-replay]", timeout=5000)
+
+            # Wait for initial settle
+            page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+
+            # Clear request tracking
+            requests.clear()
+
+            # Click Replay
+            page.click("[data-wm-fanfare-replay]")
+
+            # Wheels settle again after replay
+            page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+
+            # State is settled after replay
+            state = page.evaluate(
+                'document.querySelector("[data-wm-coins-state]").getAttribute("data-wm-coins-state")'
+            )
+            assert state == "settled", f"expected settled, got {state}"
+
+            # No new requests after replay
+            assert len(requests) == 0, f"replay made {len(requests)} request(s)"
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
 # Test 6: htmx swap
 # ----------------------------------------------------------------------
 
@@ -641,6 +687,65 @@ def test_modal_waits_for_shown():
             # Wheels should build and settle after the modal is shown
             page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
             page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 7b: Full page (no modal shown)
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_full_page_no_modal_starts_at_once():
+    """On the full result page (not inside a modal), the spinner starts
+    immediately even though a hidden, closed #app-modal exists as a sibling.
+    No shown.bs.modal event is ever dispatched. Wheels build and settle."""
+    main_html = f"""<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Full page test</title>
+<link rel="stylesheet" href="{COIN_SPINNER_CSS}">
+<link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
+<script src="{COIN_SPINNER_JS}" defer></script>
+<script src="{CONTAINER_FANFARE_JS}" defer></script>
+</head>
+<body>
+  <div class="modal fade" id="app-modal" style="display: none;">
+    <div class="modal-content"></div>
+  </div>
+  <div data-fanfare data-container-icon="📦">
+    <div data-wm-coins data-wm-coins-cp="53731" data-wm-coin-parts='{COIN_PARTS}'>
+      <p data-wm-coins-text>+537 gp 3 sp 1 cp</p>
+      <div data-wm-coin-wheels aria-hidden="true"></div>
+    </div>
+    <div data-wm-reveal></div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+</body>
+</html>"""
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _serve_static(page)
+            _serve_fixture(page, main_html, path="/")
+            page.goto(f"{FIXTURE_ORIGIN}/")
+            page.wait_for_load_state("networkidle")
+
+            # No shown.bs.modal is dispatched. Spinner must start anyway
+            # because the fanfare container is NOT inside #app-modal.
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+            page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+
+            # Live text holds the coin sentence
+            page.wait_for_function(
+                'document.querySelector("[data-wm-live]").textContent.includes("You received")',
+                timeout=5000,
+            )
+            live = page.locator("[data-wm-live]")
+            assert "You received 537 gp 3 sp 1 cp." in live.text_content()
         finally:
             browser.close()
 

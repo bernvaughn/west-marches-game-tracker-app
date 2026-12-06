@@ -156,6 +156,10 @@
         });
       });
 
+      /* Clear state at the start of each run so a replay is distinguishable
+         from the initial settle. Set back to "settled" when all wheels done. */
+      block.removeAttribute(STATE_ATTR);
+
       if (allWheels.length === 0) {
         block.setAttribute(STATE_ATTR, "settled");
         return;

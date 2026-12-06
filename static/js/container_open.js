@@ -164,7 +164,7 @@
       };
 
       var modal = document.getElementById(MODAL_ID);
-      if (modal && !modal.classList.contains("show")) {
+      if (modal && !modal.classList.contains("show") && modal.contains(container)) {
         modal.addEventListener("shown.bs.modal", start, { once: true });
       } else {
         start();
