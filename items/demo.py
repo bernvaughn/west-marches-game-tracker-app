@@ -13,6 +13,9 @@ DEMO_WEIGHTS = {
     "Hempen cord": 2,  # 0.02 lb per foot
 }
 
+# Demo items that are flagged as not allowed as starting equipment.
+NO_STARTING_EQUIPMENT = {"Moonstone amulet"}
+
 ITEMS = [
     ("Rope", 100, "🪢", "standard", "", ""),
     ("Healing potion", 5000, "🧪", "common", "potion", ""),
@@ -58,6 +61,7 @@ STACKED_ITEMS = [
 
 def seed(club):
     for name, value, symbol, rarity, magic_type, gm_details in ITEMS:
+        no_starting_equipment = name in NO_STARTING_EQUIPMENT
         item, _ = Item.objects.get_or_create(
             club=club,
             name=name,
@@ -67,6 +71,7 @@ def seed(club):
                 "rarity": rarity,
                 "magic_type": magic_type,
                 "gm_details": gm_details,
+                "no_starting_equipment": no_starting_equipment,
             },
         )
         if not item.symbol:

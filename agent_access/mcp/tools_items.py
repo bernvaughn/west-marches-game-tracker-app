@@ -3,12 +3,11 @@
 A proposal never creates an items.Item. A game master or club admin must approve it first.
 """
 
-from typing import Annotated, Any
+from typing import Any, Union
 
 from django.db import transaction
 from django.urls import reverse
 from mcp.server.mcpserver import Context
-from pydantic import BeforeValidator
 
 from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
@@ -29,15 +28,7 @@ from ledger.coins import format_coins
 
 from .server import ToolError, agent_tool
 
-
-def _reject_bool(v):
-    """Pydantic validator to reject bool while accepting int/str."""
-    if isinstance(v, bool):
-        raise ValueError("must be a whole number of copper pieces, not a boolean")
-    return v
-
-
-CoinValue = Annotated[int | str | None, BeforeValidator(_reject_bool)]
+CoinValue = Union[int, str, None]
 
 
 def _review_url(mcp_ctx, club, proposal):
@@ -122,6 +113,7 @@ def propose_item(
     weight_lb: str | None = None,
     is_container: bool = False,
     is_stacked: bool = False,
+    no_starting_equipment: bool = False,
     unit_name: str = "",
     value_units: int = 1,
     slots: list | None = None,
@@ -145,6 +137,7 @@ def propose_item(
 
     Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    `no_starting_equipment` true means players cannot pick the item as a magic starting item.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
     Pass coins_min_cp, coins_max_cp, coins_round_cp (all in copper) for a coin
     range on a container. Send blank to clear.
@@ -192,6 +185,8 @@ def propose_item(
         raw["is_container"] = True
     if is_stacked:
         raw["is_stacked"] = True
+    if no_starting_equipment:
+        raw["no_starting_equipment"] = True
     if unit_name:
         raw["unit_name"] = unit_name
     if value_units != 1:
@@ -270,6 +265,7 @@ def propose_item_update(
     weight_lb: str | None = None,
     is_container: bool | None = None,
     is_stacked: bool | None = None,
+    no_starting_equipment: bool | None = None,
     unit_name: str | None = None,
     value_units: int | None = None,
     slots: list | None = None,
@@ -294,6 +290,7 @@ def propose_item_update(
 
     Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    `no_starting_equipment` true means players cannot pick the item as a magic starting item.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
     Pass coins_min_cp, coins_max_cp, coins_round_cp (all in copper) to set a coin
     range on a container. Send blank ("") to clear all three. Unset (None) keeps
@@ -332,6 +329,8 @@ def propose_item_update(
         raw["is_container"] = is_container
     if is_stacked is not None:
         raw["is_stacked"] = is_stacked
+    if no_starting_equipment is not None:
+        raw["no_starting_equipment"] = no_starting_equipment
     if unit_name is not None:
         raw["unit_name"] = unit_name
     if value_units is not None:

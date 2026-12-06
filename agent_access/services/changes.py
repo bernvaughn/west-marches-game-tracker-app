@@ -245,7 +245,6 @@ def undo(change: ProposedChange, actor) -> ProposedChange:
             )
 
         kind = get_kind(change.kind)
-
         try:
             kind.undo(change, actor)
         except NotImplementedError:
@@ -266,3 +265,16 @@ def undo(change: ProposedChange, actor) -> ProposedChange:
         write_audit(change, actor, TokenAuditLog.Action.UNDO)
 
         return change
+
+
+def write_audit(change: ProposedChange, actor, action: TokenAuditLog.Action, extra: dict | None = None):
+    """Write an audit log entry for a change action."""
+    metadata = extra or {}
+    metadata["proposed_change_id"] = change.pk
+    TokenAuditLog.objects.create(
+        connection=change.connection,
+        user=actor,
+        club=change.club,
+        action=action,
+        metadata=metadata,
+    )

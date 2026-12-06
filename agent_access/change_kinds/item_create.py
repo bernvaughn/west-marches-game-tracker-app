@@ -68,6 +68,7 @@ def validate(club, raw: dict) -> dict:
     weight_hundredth_lb = validate_weight_lb(raw.get("weight_lb"))
     is_container = bool(raw.get("is_container", False))
     is_stacked = bool(raw.get("is_stacked", False))
+    no_starting_equipment = bool(raw.get("no_starting_equipment", False))
     unit_name = validate_unit_name(raw.get("unit_name"))
     value_units = validate_value_units(raw.get("value_units", 1))
     slots = raw.get("slots")
@@ -104,6 +105,7 @@ def validate(club, raw: dict) -> dict:
         "weight_hundredth_lb": weight_hundredth_lb,
         "is_container": is_container,
         "is_stacked": is_stacked,
+        "no_starting_equipment": no_starting_equipment,
         "unit_name": unit_name,
         "value_units": value_units,
         "slots": cleaned_slots,
@@ -205,7 +207,7 @@ def diff(change) -> list[DiffRow]:
                 after = format_weight(hundredths, precision=2)
             else:
                 after = "not listed"
-        elif field in ("is_container", "is_stacked"):
+        elif field in ("is_container", "is_stacked", "no_starting_equipment"):
             after = "Yes" if value else "No"
         elif field in ("coins_min_cp", "coins_max_cp", "coins_round_cp"):
             if value not in (None, ""):

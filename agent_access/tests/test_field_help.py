@@ -372,6 +372,7 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "weight_lb",
         "is_container",
         "is_stacked",
+        "no_starting_equipment",
         "unit_name",
         "value_units",
         "slots",
