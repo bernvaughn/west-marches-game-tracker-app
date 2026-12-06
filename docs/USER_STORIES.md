@@ -793,10 +793,11 @@ These features shipped in the week of 2026-11-13 to 2026-11-20 without a written
 - When XP is blank, nothing new shows.
 - The progress bar and the badge link do not print.
 
-**U116 New characters start with 10 in every ability.** As a player, I want the six ability scores to start at 10 on the new-character form, so I only change the ones that differ. *(player_characters)*
-- The new-character form pre-fills Strength, Dexterity, Constitution, Intelligence, Wisdom and Charisma with 10. This is the same for players and for game masters or club admins creating a character for someone else.
-- Players can change any score or clear it. A blank score still shows "—" on the sheet, the edit form and the slips.
-- Characters made before this change keep their saved values, including blanks.
+**U116 New characters start with blank ability scores.** As a player, I want the six ability scores to start blank on the new-character form, so the app can tell whether I chose them. *(player_characters)*
+- The new-character form starts Strength, Dexterity, Constitution, Intelligence, Wisdom and Charisma blank. This is the same for players and for game masters or club admins creating a character for someone else.
+- Players enter any score they want. A blank score shows "—" on the sheet, the edit form and the slips, and no modifier is shown for it.
+- Characters made before this change keep their saved values, including 10s; those are treated as chosen.
+- A "Set your ability scores" row appears on the Ready card while any score is blank, linking to the edit form, and disappears once all six are set.
 
 **U117 Sell junk from the character sheet.** As a player, I want a "Sell junk" button on my character sheet that asks which shop to sell in, so I can clear junk without walking the street first. *(player_characters, shops)*
 - The button acts for the selected character. It opens a modal that lists the club's open shops in street order. Picking one continues into that shop's junk selling modal from U45.
@@ -1773,6 +1774,7 @@ Goal: make the days around a game night easier. A game master sees one checklist
 **U173 Ready for the next session.** As a player, I want a card under the dashboard header that lists what I can do before the next session, with a progress meter, so I know what is left. *(accounts, play_sessions, quests, downtime, items, player_characters)*
 - A "Ready" card shows right under the header on the player dashboard.
 - Rows appear only when they apply: answer the RSVP for the next session, turn in N quests, spend points on a live downtime action you can afford, level up (U135), sell junk, and claim starting equipment.
+- Character-info rows nudge the player to finish the sheet: choose class, species and background; set level, HP and AC; set ability scores; write a description. The ability-scores row ("Set your ability scores") shows while any of the six is blank and names the missing ones; it links to the edit form and never shows as done. Up to two character-info rows show at once.
 - Each row links to the card or page that does the work. The counts match the existing cards, because the card reuses their helpers.
 - A done row shows a tick and text, not colour only.
 - The card shows "N of M done" with a meter.

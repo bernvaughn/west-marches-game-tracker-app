@@ -44,7 +44,7 @@ def test_site_admin_must_pick_owner(club, login, site_admin):
 
 
 @pytest.mark.story("U2")
-def test_create_defaults_abilities_to_ten(club, login, player):
+def test_create_defaults_abilities_blank(club, login, player):
     r = login(player).post(u("characters:create", club), {"name": "New"})
     assert r.status_code == 302
     c = Character.objects.get(name="New")
@@ -56,7 +56,7 @@ def test_create_defaults_abilities_to_ten(club, login, player):
         "wisdom",
         "charisma",
     ):
-        assert getattr(c, field) == 10
+        assert getattr(c, field) is None
 
 
 @pytest.mark.story("U2")

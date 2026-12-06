@@ -276,7 +276,7 @@ These are the 12 project apps installed in `INSTALLED_APPS` today. Most of their
 | --- | --- |
 | `accounts` | User accounts, each club's email whitelist, who holds which permission in which club, and messages to club admins (a separate messaging app may make sense later) |
 | `character_options` | Each club's lists of species, classes, and backgrounds that players pick from on a character sheet |
-| `player_characters` | The characters players play as (a player can have several; game masters can have them too): sheet details (ability scores, class, species), coins, owned items |
+| `player_characters` | The characters players play as (a player can have several; game masters can have them too): sheet details (the six ability scores default to blank until the player chooses them; class, species), coins, owned items |
 | `items` | Each club's item catalogue: names, descriptions, traits and other details, and prices |
 | `core` | Shared service base classes (transaction handling and same-club checks) used by the other apps; no models |
 | `shops` | Named shops and shopkeepers, their rotating and fixed inventories (a stock amount of items from the club's catalogue), shop rotations (open and close dates only; inventory and stock stay with the shop), and buying and selling at percentages of an item's value, with per-item overrides |
