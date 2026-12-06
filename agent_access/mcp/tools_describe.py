@@ -141,6 +141,16 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "buy_percent": "percent",
     }
 
+    # 8. Shop dates rule
+    shop_dates_rule = (
+        "propose_shop and bundle shops accept optional start_date and end_date "
+        "(ISO YYYY-MM-DD). When start_date is given, approval creates the shop "
+        "plus a one-shop rotation named after the shop, open from start_date "
+        "through end_date (inclusive). end_date requires start_date and must "
+        "not be before it. With no dates, no rotation is made, so the shop will "
+        "not show on the street or agenda until a rotation holds it."
+    )
+
     return {
         "tools": tools_out,
         "kinds": kinds_out,
@@ -150,4 +160,5 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "coin_rule": coin_rule,
         "weight_rule": weight_rule,
         "units": units,
+        "shop_dates_rule": shop_dates_rule,
     }
