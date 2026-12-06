@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('items', '0011_clubweightsettings'),
+        ('items', '0012_item_coin_range_containeropening_coins_cp'),
     ]
 
     operations = [

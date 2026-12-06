@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('accounts', '0011_add_magic_item_request_kind'),
-        ('items', '0012_add_no_starting_equipment'),
+        ('items', '0013_add_no_starting_equipment'),
         ('player_characters', '0018_character_carrying_capacity_lb'),
         ('starting_equipment', '0005_drop_entry_name_columns'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
