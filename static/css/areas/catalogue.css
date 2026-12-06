@@ -143,6 +143,36 @@
 .wm-history-pager-count { color: var(--wm-text-muted, var(--bs-secondary-color)); font-size: var(--wm-text-sm); }
 .wm-ledger-filter { display: flex; flex-wrap: wrap; gap: var(--wm-space-2); align-items: end; }
 .wm-ledger-filter-actions { display: flex; flex-wrap: wrap; gap: var(--wm-space-2); align-items: center; }
+
+/* ---- Items table (I166) ---- */
+.wm-items-table :is(th, td) { vertical-align: middle; }
+
+.wm-items-table th .wm-sort-link {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-1);
+}
+
+.wm-items-table th .wm-sort-link:hover,
+.wm-items-table th .wm-sort-link:focus {
+  color: var(--wm-accent);
+  text-decoration: none;
+}
+
+.wm-items-table th .wm-sort-link:focus-visible {
+  outline: var(--wm-focus-outline);
+  outline-offset: 2px;
+}
+
+.wm-items-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wm-space-2);
+  align-items: end;
+}
+
 @media (max-width: 575.98px) {
   /* Six tracks: three selects per row, then two wider fields per row. */
   .wm-ledger-filter { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: var(--wm-space-2); row-gap: var(--wm-space-1); }
@@ -151,6 +181,27 @@
   .wm-ledger-filter .form-select, .wm-ledger-filter .form-control { width: 100%; }
   .wm-ledger-filter > .wm-ledger-filter-actions { grid-column: 1 / -1; }
   .wm-items-table td { height: var(--wm-size-touch); vertical-align: middle; }
+  .wm-items-filter {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .wm-items-filter > div,
+  .wm-items-filter > .form-check {
+    grid-column: 1 / -1;
+  }
+  .wm-items-filter .form-control,
+  .wm-items-filter .form-select {
+    width: 100%;
+  }
+  .wm-items-filter button[type="submit"],
+  .wm-items-filter a.btn {
+    width: 100%;
+    min-height: var(--wm-size-touch);
+    text-align: center;
+  }
+  .wm-items-filter input[type="hidden"] {
+    display: none;
+  }
   /* Area exception to "modal_frame is full screen below sm": this small table does not need it. */
   #app-modal .modal-dialog:has(.wm-where-to-buy) { width: auto; height: auto; min-height: 0; margin: var(--wm-space-3); max-width: none; }
   #app-modal .modal-dialog:has(.wm-where-to-buy) .modal-content { height: auto; border-radius: var(--wm-radius-md); }
