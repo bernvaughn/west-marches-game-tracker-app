@@ -81,6 +81,64 @@ class StartingEquipmentResult:
 # ---------------------------------------------------------------------------
 
 
+def would_grant(
+    character: "Character",
+    template: "StartingEquipmentTemplate | None",
+) -> bool:
+    """
+    Return True if applying starting equipment would grant any items or coins.
+
+    Pure: no writes. Uses the same logic as `apply_starting_equipment` but
+    only checks if anything would be granted.
+
+    Args:
+        character: The character to check.
+        template: The starting equipment template (may be None).
+
+    Returns:
+        True if at least one item line or coin amount would be granted.
+    """
+    reasons = explain_starting_equipment(character, template)
+
+    # No template or empty template: nothing to grant.
+    if any(reason.code in ("no_template", "empty_template") for reason in reasons):
+        return False
+
+    character_level = character.level or 1
+    class_entry, bg_entry = _matched_entries(character, template)
+
+    # Check class equipment
+    if class_entry:
+        if class_entry.coins_cp > 0:
+            return True
+        # Check if any non-choice lines exist
+        if class_entry.lines.filter(is_choice=False).exists():
+            return True
+        # Check choice groups - they grant the first line by default
+        if class_entry.lines.filter(is_choice=True, choice_group__gt="").exists():
+            return True
+
+    # Check background equipment
+    if bg_entry is not None:
+        if bg_entry.coins_cp > 0:
+            return True
+        if bg_entry.lines.filter(is_choice=False).exists():
+            return True
+        if bg_entry.lines.filter(is_choice=True, choice_group__gt="").exists():
+            return True
+
+    # Check level coins
+    if character_level > 1:
+        if template.level_coins.filter(level=character_level).exists():
+            return True
+
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Reason messages
+# ---------------------------------------------------------------------------
+
 def _no_template_message() -> str:
     return "No starting equipment template exists for this club. Ask a club admin to create one."
 
@@ -515,6 +573,7 @@ __all__ = [
     "claim_starting_equipment",
     "explain_starting_equipment",
     "get_choice_groups",
+    "would_grant",
     "AlreadyClaimed",
     "InvalidChoices",
     "CharacterCannotClaim",
