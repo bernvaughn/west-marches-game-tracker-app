@@ -15,6 +15,7 @@ from character_options.models import Background, CharacterClass
 from character_options.services import seed_default_options
 from items.models import Item
 from items.pack_seeding import PackSeedingError, seed_pack_containers
+from items.seed_coin_range import coin_range_fields
 from items.seed_weights import STARTING_EQUIPMENT_WEIGHTS
 from starting_equipment.models import (
     StartingEquipmentBackgroundEntry,
@@ -43,6 +44,10 @@ STACKED_AMMO_SPECS = {
     "Sling Bullets": (4, "⚪", "trivial", "", "bullet", 20),
     "Needles": (100, "📌", "trivial", "", "needle", 50),
 }
+
+# Coin ranges for starting equipment items (name -> {coins_min_cp, coins_max_cp, coins_round_cp}).
+# Empty: another epic owns starting equipment coin bags.
+ITEM_COIN_RANGES: dict[str, dict] = {}
 
 # 2024 D&D Class starting equipment (PHB 2024)
 # Each item tuple: (name, value_cp, symbol, rarity, magic_type, quantity, is_choice, choice_group)
@@ -549,6 +554,8 @@ def _create_items(club: Club) -> int:
                 weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
                 if weight_lb is not None:
                     specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                # Add coin range fields (empty ITEM_COIN_RANGES for now)
+                specs.update(coin_range_fields(ITEM_COIN_RANGES.get(name, {})))
                 item_specs[name] = specs
 
     # Collect all unique items from background equipment
@@ -570,6 +577,8 @@ def _create_items(club: Club) -> int:
                 weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
                 if weight_lb is not None:
                     specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                # Add coin range fields (empty ITEM_COIN_RANGES for now)
+                specs.update(coin_range_fields(ITEM_COIN_RANGES.get(name, {})))
                 item_specs[name] = specs
 
     # Create items

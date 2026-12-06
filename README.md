@@ -48,6 +48,7 @@ Each "X or Y" option of the 2024 PHB is a choice group in that template.
 All 12 classes have choice groups, and so do the Artisan, Entertainer and Soldier backgrounds.
 A claim grants the first option of each group.
 The seven standard starting packs are containers with their PHB contents, so a character can open them.
+Coin bags are containers with a coin range (min, max, optional round-to step) instead of slots; opening one rolls an amount and adds a coin line to the ledger.
 It also seeds a General Store run by Mabel Packwell (a halfling grocer) on the main street,
 stocked with all basic adventuring gear at 100%/75% buy/sell.
 It does not seed characters, quests, maps, downtime actions or messages.

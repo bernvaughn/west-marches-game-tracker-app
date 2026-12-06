@@ -120,10 +120,11 @@ A player's email is shown only to club admins (U17). Email is optional and never
 ### items
 
 - **Item**: belongs to a club. Name, description, traits and other details, a value in copper (I1), and an optional emoji symbol shown before the name (U44). Items already held or in the ledger are retired rather than deleted. A "unique" item is just an item a shop stocks one of or a game master gives out once; nothing is tracked individually. New clubs start with the default catalogue (167 items). **`is_container`** (bool, default false) marks an item as openable.
+- **Coin range fields**: **`coins_min_cp`** (int, nullable), **`coins_max_cp`** (int, nullable), **`coins_round_cp`** (int, nullable) define a coin range for a container item. All amounts are in copper. A container with a coin range rolls one amount when opened. DB CHECK constraints (migration 0012): both ends or neither; `max >= min`; `max >= 1`; `step >= 1`; step only with a range; at least one multiple of step in range. "Only on a container" is enforced in forms and MCP, not in the DB; toggling `is_container` off clears the range.
 - **Stacked item fields**: **`is_stacked`** (bool, default false) marks an item that is sold in bundles but used one unit at a time; an item is a container or stacked, never both. **`unit_name`** (char, 40, blank) names the unit, such as `sheet`, `ft`, or `arrow`; unit names are never pluralised. **`value_units`** (positive int, default 1) is the number of units that `value_cp` covers (1 for normal items). CHECK rules: a stacked item cannot be a container; `value_units` is at least 1; a stacked item must have a non-blank `unit_name`.
-- **Container slot**: belongs to a container item. `chance_pct` (1–100), `unknown` (bool, masks the slot as `???` before opening), `position` (order). At least one slot is required.
+- **Container slot**: belongs to a container item. `chance_pct` (1–100), `unknown` (bool, masks the slot as `???` before opening), `position` (order). At least one slot or a coin range is required.
 - **Container slot option**: one row per possible outcome in a slot. `item` (FK Item, PROTECT), `qty_min`, `qty_max` (range, min≤max), `weight` (≥1). One option = fixed entry; several = weighted "pick one" table. Roll order: chance check, then weighted pick, then uniform quantity in [min, max].
-- **Container opening**: links one `opened` ledger entry to the container item, the character, and a JSON `result` (per-slot outcomes in slot order). Write-once; drives the replay and result page.
+- **Container opening**: links one `opened` ledger entry to the container item, the character, and a JSON `result` (per-slot outcomes in slot order). Write-once; drives the replay and result page. The opening stores the rolled coins in **`coins_cp`** (int, default 0). Old rows hold 0. The ledger entry may carry one item-less coin line (a `Line` with `item=None`, `quantity=0`, `coins=N`) when `N > 0`. The `result` list stays slot outcomes only.
 
 ### character_options
 
@@ -276,6 +277,10 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 11. Agent/MCP output calls `loot_preview(..., viewer_can_see_unknown=False)`. Unknown items never leak.
 12. Residual: an unknown slot's content item is a normal catalogue item; its name may appear elsewhere (shops, catalogue) without revealing it is in a box.
 13. Default starting equipment seeding configures the seven standard packs as containers on every run (`items/pack_seeding.py`). The `seed_pack_containers` command uses the same service.
+14. Coin range: a container may have `coins_min_cp`, `coins_max_cp`, and optional `coins_round_cp` (all in copper). A container with no slots but a coin range is openable.
+15. Roll rule: with no step, `randint(min, max)`. With a step, uniform over multiples from the first at or above `min` to the last at or below `max`. A fixed amount without a step draws nothing.
+16. Coin line: an `opened` entry gains a coin line (`item=None`, `quantity=0`, `coins=N`) only when the roll is above 0 cp. The `coins_cp` column on `ContainerOpening` stores the amount for replay.
+17. Seeding: the demo bag is seeded; starting equipment coin bags are owned by a separate epic and are not seeded here.
 
 ## Decisions: stacked items
 

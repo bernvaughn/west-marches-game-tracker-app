@@ -12,6 +12,7 @@ from django.db import transaction
 from accounts.models import Club
 from items.containers import validate_container_config
 from items.models import ContainerSlot, ContainerSlotOption, Item
+from items.seed_coin_range import coin_range_fields
 from items.seed_names import MAP_CASE, SCROLL_CASE
 from items.seed_weights import STARTING_EQUIPMENT_WEIGHTS
 
@@ -130,11 +131,18 @@ def _get_pack_item(club: Club, pack_name: str) -> Item | None:
 
 
 def _get_or_create_content_item(
-    club: Club, content_name: str, value_cp: int, symbol: str
+    club: Club,
+    content_name: str,
+    value_cp: int,
+    symbol: str,
+    coin_range: dict | None = None,
 ) -> tuple[Item, bool]:
     """Get or create a content item (case-insensitive match).
 
     Returns (item, created).
+    If ``coin_range`` is given, it should contain coin range fields
+    (coins_min_cp, coins_max_cp, coins_round_cp) and the item is created
+    as a container with that range.
     """
     existing = (
         Item.objects.filter(club=club, name__iexact=content_name).order_by("retired", "pk").first()
@@ -142,14 +150,16 @@ def _get_or_create_content_item(
     if existing:
         return existing, False
 
+    has_coin_range = coin_range is not None and coin_range
     item = Item.objects.create(
         club=club,
         name=content_name,
         value_cp=value_cp,
         symbol=symbol,
         retired=False,
-        is_container=False,
+        is_container=has_coin_range,
         weight_hundredth_lb=_content_item_weight(content_name),
+        **(coin_range or {}),
     )
     return item, True
 
@@ -211,7 +221,7 @@ def _process_pack(club: Club, pack_name: str, contents: list, log: Callable[[str
         )
         for content_name, qty_min, qty_max, value_cp, symbol in options:
             content_item, created = _get_or_create_content_item(
-                club, content_name, value_cp, symbol
+                club, content_name, value_cp, symbol, coin_range=None
             )
             if created:
                 content_items_created += 1
