@@ -133,9 +133,13 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "(end_date), which map to the rotation's open_date and close_date. No end "
         "date means the rotation never closes. At least one shop is required on "
         "create and on update; the shop list replaces the whole list on update. "
-        "Retire sets the end date (defaults to today) and never deletes a rotation. "
-        "Update and retire name a rotation by rotation_id and are refused if the "
-        "rotation changed since the proposal (stale check). Past dates are allowed."
+        "Shops are named by shop_id, or by shop_ref (a temp id of a shop in the "
+        "same bundle) when the rotation is a bundle child. Retire sets the end "
+        "date (defaults to today) and never deletes a rotation. Update and retire "
+        "name a rotation by rotation_id and are refused if the rotation changed "
+        "since the proposal (stale check). Past dates are allowed. In a bundle, "
+        "the rotation waits for its shops and a bundle may hold at most one "
+        "rotation."
     )
 
     # 7. Weight rule in words

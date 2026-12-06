@@ -8,7 +8,7 @@
   <dd>
     <ul class="list-unstyled">
     {% for shop in preview.shops %}
-      <li>{{ shop.name }} (shop {{ shop.shop_id }})</li>
+      <li>{{ shop.name }}{% if shop.shop_id %} (shop {{ shop.shop_id }}){% endif %}</li>
     {% endfor %}
     </ul>
   </dd>

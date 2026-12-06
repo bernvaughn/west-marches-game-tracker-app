@@ -67,6 +67,25 @@ def _ready_result(club, player, character):
     )
 
 
+# Override the shared blank `character` fixture with a complete one so existing
+# tests do not suddenly gain info rows.
+@pytest.fixture
+def character(club, player):
+    owner = Membership.objects.get(user=player, club=club)
+    return Character.objects.create(
+        club=club,
+        owner=owner,
+        name="Aria",
+        char_class="Fighter",
+        species="Human",
+        background="Soldier",
+        level=1,
+        max_hp=10,
+        armor_class=12,
+        description="Bold",
+    )
+
+
 # ---------------------------------------------------------------------------
 # Fixtures for downtime
 # ---------------------------------------------------------------------------
@@ -365,6 +384,10 @@ def test_starting_equipment_row(club, player, character):
 @pytest.mark.django_db
 @pytest.mark.story("U173")
 def test_starting_equipment_row_absent(club, player, character):
+    # Blank out class/background so the equipment row does not show
+    character.char_class = ""
+    character.background = ""
+    character.save(update_fields=["char_class", "background"])
     StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
     result = _ready_result(club, player, character)
     assert all(row["key"] != "starting_equipment" for row in result["rows"])
@@ -500,10 +523,281 @@ def test_dashboard_partial_ready(club, player, character, login):
     club2 = Club.objects.create(name="Empty", slug="empty")
     user2 = User.objects.create_user("e@example.com", password="pw", display_name="E")
     membership2 = Membership.objects.create(user=user2, club=club2)
-    Character.objects.create(club=club2, owner=membership2, name="Eria")
+    Character.objects.create(
+        club=club2,
+        owner=membership2,
+        name="Eria",
+        char_class="Fighter",
+        species="Human",
+        background="Soldier",
+        level=1,
+        max_hp=10,
+        armor_class=12,
+        description="Bold",
+    )
     c.force_login(user2)
     resp = c.get(reverse("accounts:dashboard_partial", args=[club2.slug, "ready"]))
     assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Character info rows
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_identity_row_blank_class_species_background(club, player, character):
+    character.char_class = ""
+    character.species = ""
+    character.background = ""
+    character.save(update_fields=["char_class", "species", "background"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_identity"), None)
+    assert row is not None
+    assert row["label"] == "Choose your class, species and background"
+    assert row["detail"] == "Missing: class, species, background"
+    assert (
+        row["url"] == reverse("characters:edit", args=[club.slug, character.pk]) + "#form-details"
+    )
+    assert row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_identity_row_partial(club, player, character):
+    character.char_class = ""
+    character.species = "Human"
+    character.background = ""
+    character.save(update_fields=["char_class", "background"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_identity"), None)
+    assert row is not None
+    assert row["detail"] == "Missing: class, background"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_identity_row_absent_when_complete(club, player, character):
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_identity" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_stats_row_blank_level_hp_ac(club, player, character):
+    character.level = None
+    character.max_hp = None
+    character.armor_class = None
+    character.save(update_fields=["level", "max_hp", "armor_class"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_stats"), None)
+    assert row is not None
+    assert row["label"] == "Set your level, HP and AC"
+    assert row["detail"] == "Missing: level, HP, AC"
+    assert (
+        row["url"] == reverse("characters:edit", args=[club.slug, character.pk]) + "#form-details"
+    )
+    assert row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_stats_row_ac_zero_is_set(club, player, character):
+    character.level = None
+    character.max_hp = None
+    character.armor_class = 0
+    character.save(update_fields=["level", "max_hp", "armor_class"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_stats"), None)
+    assert row is not None
+    assert row["detail"] == "Missing: level, HP"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_stats_row_only_hp_ac_missing_anchor_combat(club, player, character):
+    character.level = 1
+    character.max_hp = None
+    character.armor_class = None
+    character.save(update_fields=["level", "max_hp", "armor_class"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_stats"), None)
+    assert row is not None
+    assert row["url"] == reverse("characters:edit", args=[club.slug, character.pk]) + "#form-combat"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_stats_row_absent_when_complete(club, player, character):
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_stats" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_description_row_blank(club, player, character):
+    character.description = ""
+    character.pronouns = ""
+    character.alignment = ""
+    character.save(update_fields=["description", "pronouns", "alignment"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_description"), None)
+    assert row is not None
+    assert row["label"] == "Write a short description"
+    assert row["detail"] == "Also: pronouns, alignment"
+    assert (
+        row["url"]
+        == reverse("characters:edit", args=[club.slug, character.pk]) + "#form-description"
+    )
+    assert row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_description_row_only_description_blank(club, player, character):
+    character.description = ""
+    character.pronouns = "they/them"
+    character.alignment = "Neutral"
+    character.save(update_fields=["description", "pronouns", "alignment"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_description"), None)
+    assert row is not None
+    assert row["detail"] is None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_description_row_whitespace_blank(club, player, character):
+    character.description = "   "
+    character.pronouns = "they/them"
+    character.alignment = "Neutral"
+    character.save(update_fields=["description", "pronouns", "alignment"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_description"), None)
+    assert row is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_description_row_absent_when_description_set(club, player, character):
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_description" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_complete_character_no_info_rows(club, player, character):
+    result = _ready_result(club, player, character)
+    info_keys = {r["key"] for r in result["rows"] if r["key"].startswith("info_")}
+    assert info_keys == set()
+    assert all(r["done"] is not True for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_rows_two_row_cap_and_order(club, player, character):
+    # All blank -> identity then stats (first two that apply)
+    character.char_class = ""
+    character.species = ""
+    character.background = ""
+    character.level = None
+    character.max_hp = None
+    character.armor_class = None
+    character.description = ""
+    character.save()
+    result = _ready_result(club, player, character)
+    info_keys = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
+    assert info_keys == ["info_identity", "info_stats"]
+
+    # Fill identity -> stats then description on next call
+    character.char_class = "Fighter"
+    character.species = "Human"
+    character.background = "Soldier"
+    character.save(update_fields=["char_class", "species", "background"])
+    result = _ready_result(club, player, character)
+    info_keys = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
+    assert info_keys == ["info_stats", "info_description"]
+
+    # Fill stats too -> only description remains
+    character.level = 1
+    character.max_hp = 10
+    character.armor_class = 12
+    character.save(update_fields=["level", "max_hp", "armor_class"])
+    result = _ready_result(club, player, character)
+    info_keys = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
+    assert info_keys == ["info_description"]
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_rows_dead_character(club, player, character):
+    character.died_on = timezone.localdate()
+    character.save(update_fields=["died_on"])
+    result = _ready_result(club, player, character)
+    assert all(r["key"].startswith("info_") is False for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_rows_archived_character(club, player, character):
+    character.archived_at = timezone.now()
+    character.save(update_fields=["archived_at"])
+    result = _ready_result(club, player, character)
+    assert all(r["key"].startswith("info_") is False for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_rows_character_none(club, player):
+    provider = get_provider("ready")
+    result = provider.get_context(
+        _provider_request(club, player), club, None, _membership(player, club)
+    )
+    assert all(r["key"].startswith("info_") is False for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_rows_can_act_false(club, player, character, monkeypatch):
+    from player_characters import life
+
+    monkeypatch.setattr(life, "can_act", lambda c: False)
+    result = _ready_result(club, player, character)
+    assert all(r["key"].startswith("info_") is False for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_rows_equipment_agreement(club, player, character):
+    # Blank class and background with active template -> info row shows, no equipment row
+    character.char_class = ""
+    character.background = ""
+    character.save(update_fields=["char_class", "background"])
+    StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
+    result = _ready_result(club, player, character)
+    info_keys = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
+    assert "info_identity" in info_keys
+    assert all(r["key"] != "starting_equipment" for r in result["rows"])
+
+    # Set class -> equipment row appears
+    character.char_class = "Fighter"
+    character.save(update_fields=["char_class"])
+    result = _ready_result(club, player, character)
+    assert any(r["key"] == "starting_equipment" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_rows_card_shows_without_session(club, player, character, login):
+    # No upcoming session, only info rows -> card still shows
+    character.char_class = ""
+    character.species = ""
+    character.background = ""
+    character.save(update_fields=["char_class", "species", "background"])
+    content = _dashboard_get(login, player, club).content.decode()
+    assert 'id="dashboard-card-ready"' in content
+    assert "Choose your class, species and background" in content
 
 
 # ---------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 {% block content %}
 {% url 'agent_access:changes' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to proposed changes" %}
 {% with name=parent.payload.name|default:"Bundle" %}
-{% include "components/page_header.html" with title="Bundle proposal" subtitle="Items first, then shops, then stock, then the action." %}
+{% include "components/page_header.html" with title="Bundle proposal" subtitle="Items first, then shops, then stock, then the rotation, then the action, then the quest." %}
 {% endwith %}
 <p>{% include "components/status_badge.html" with value=parent.status text=parent.get_status_display %}</p>
 {% if parent.note %}
@@ -15,7 +15,7 @@
 <p><strong>Changed at:</strong> {{ parent.changed_at|date:"Y-m-d H:i" }}</p>
 {% endif %}
 
-{% include "components/card_open.html" with title="Children" subtitle="Approved, rejected or undone together. Items first, then shops, then stock, then the action." %}
+{% include "components/card_open.html" with title="Children" subtitle="Approved, rejected or undone together. Items first, then shops, then stock, then the rotation, then the action, then the quest." %}
 {% for card in cards %}
 {% include "components/card_open.html" with title=card.child.temp_id subtitle=card.kind_label %}
 <p><strong>Name:</strong> {{ card.name }}</p>
@@ -58,7 +58,7 @@
 {% include "components/card_close.html" %}
 {% elif parent.status == "approved" %}
 {% include "components/card_open.html" with title="Undo the whole bundle" %}
-<p class="text-danger">Undoing reverses every approved child in reverse order: stock, then shops, then items, then the action.</p>
+<p class="text-danger">Undoing reverses every approved child in reverse order: quest, action, rotation, stock, shops, items.</p>
 <form class="wm-form" method="post" action="{% url 'agent_access:bundle_undo' club.slug parent.pk %}">
   {% csrf_token %}
   <button class="btn btn-outline-danger" type="submit">Undo bundle</button>
