@@ -67,7 +67,7 @@ PLAYWRIGHT_BROWSERS_PATH=./pw-browsers uv run python scripts/console_sweep.py
 
 The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue, a default starting equipment template and a General Store. It seeds no characters, quests or maps. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
 
-`seed_demo` fills a demo club with characters, shops, quests and sessions so every page has something to show. Seeding commands for existing clubs live under `*/management/commands/`. Run `uv run python manage.py help` to list them. They are dry runs unless you pass `--apply`, where they say so.
+`seed_demo` fills a demo club with characters, shops, quests and sessions so every page has something to show. Clubs that already exist do not get seed data added later. [docs/EXISTING_CLUBS.md](docs/EXISTING_CLUBS.md) lists the catch-up commands that bring them up to date.
 
 ### Trying the MCP endpoint
 

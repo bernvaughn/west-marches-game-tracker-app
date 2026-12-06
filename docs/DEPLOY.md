@@ -123,7 +123,7 @@ set -a && . /etc/downtime.env && set +a
 exit
 ```
 
-Log in to the site admin and use the "new club" form to create the first club; it seeds the XP table, options, items, starting equipment, and a General Store. The `seed_*` commands (`seed_starting_equipment`, `seed_pack_containers`, `seed_general_store`, each with `--club <slug>`) are for existing clubs only.
+Log in to the site admin and use the "new club" form to create the first club; it seeds the XP table, options, items, starting equipment, and a General Store. The `seed_*` commands (`seed_starting_equipment`, `seed_pack_containers`, `seed_general_store`, each with `--club <slug>`) are for existing clubs only. See [EXISTING_CLUBS.md](EXISTING_CLUBS.md) for the full list of catch-up commands.
 
 **Never run `seed_demo` in production.** It creates a known login (`admin@example.com` / `demo-password`) and a known agent token (`wm_demo_local_token_change_me`). It is for local use only and must never exist on a hosted site.
 
