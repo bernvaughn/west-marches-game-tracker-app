@@ -1,6 +1,6 @@
 from django.urls import path
 
-from starting_equipment.views import choices, requests
+from starting_equipment.views import choices, requests, magic_requests
 from starting_equipment.views.claim import claim_starting_equipment
 
 urlpatterns = [
@@ -33,5 +33,16 @@ urlpatterns = [
         "requests/<int:pk>/status/",
         requests.request_status,
         name="request_status",
+    ),
+    # Magic item request admin decisions
+    path(
+        "requests/magic/<int:pk>/decide/<slug:decision>/confirm/",
+        magic_requests.magic_request_decide_confirm,
+        name="magic_request_decide_confirm",
+    ),
+    path(
+        "requests/magic/<int:pk>/decide/<slug:decision>/",
+        magic_requests.magic_request_decide,
+        name="magic_request_decide",
     ),
 ]

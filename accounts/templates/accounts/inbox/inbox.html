@@ -71,6 +71,17 @@
           {% endif %}
           {% endwith %}
         {% endif %}
+      {% elif m.kind == "magic_item_request" %}
+        {% if request.membership.is_club_admin %}
+          {% with m.magic_request as mr %}
+          {% if mr and mr.status == "pending" %}
+          <div class="btn-group btn-group-sm" role="group" aria-label="Decision">
+          {% url 'starting_equipment:magic_request_decide_confirm' request.club.slug mr.pk "approve" as u %}<a class="btn btn-sm btn-outline-success" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Approve magic item request" aria-label="Approve">{% include "components/icon.html" with name="hand-thumbs-up" %}</a>
+          {% url 'starting_equipment:magic_request_decide_confirm' request.club.slug mr.pk "decline" as u %}<a class="btn btn-sm btn-outline-danger" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Decline magic item request" aria-label="Decline">{% include "components/icon.html" with name="hand-thumbs-down" %}</a>
+          </div>
+          {% endif %}
+          {% endwith %}
+        {% endif %}
       {% elif m.kind != "stock_request" %}
       <div class="btn-group btn-group-sm" role="group" aria-label="Give">
       {% url 'accounts:message_give_coins' request.club.slug m.pk as u %}<a class="btn btn-sm btn-outline-primary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Give coins" aria-label="Give coins">{% include "components/icon.html" with name="coin" %}</a>
