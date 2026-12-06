@@ -792,8 +792,8 @@ def test_item_update_diff_shows_weight_and_new_name(
     resp = client.get(url)
     assert resp.status_code == 200
     content = resp.content.decode()
-    assert "1.50 lb" in content  # before weight
-    assert "2.50 lb" in content  # after weight
+    assert "1.5 lb" in content  # before weight
+    assert "2.5 lb" in content  # after weight
     assert "Hemp Rope" in content  # new name in diff
     assert "Rope" in content  # old name in diff
 
@@ -915,8 +915,8 @@ def test_item_update_diff_weight_unchanged_when_not_proposed(
     resp = client.get(url)
     assert resp.status_code == 200
     content = resp.content.decode()
-    # Weight should show same before and after (1.50 lb)
-    assert "1.50 lb" in content
+    # Weight should show same before and after (1.5 lb)
+    assert "1.5 lb" in content
     # Should not show "not listed" for after weight
     # The diff table should have a row with Weight and both columns showing 1.50 lb
     from bs4 import BeautifulSoup
@@ -931,8 +931,8 @@ def test_item_update_diff_weight_unchanged_when_not_proposed(
     assert weight_row is not None, "Weight row not found in diff"
     before_cell = weight_row.find_all("td")[1].get_text(strip=True)
     after_cell = weight_row.find_all("td")[2].get_text(strip=True)
-    assert before_cell == after_cell == "1.50 lb", (
-        f"Expected both to be 1.50 lb, got {before_cell} -> {after_cell}"
+    assert before_cell == after_cell == "1.5 lb", (
+        f"Expected both to be 1.5 lb, got {before_cell} -> {after_cell}"
     )
 
 
