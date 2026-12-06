@@ -32,9 +32,7 @@ class TestNoStartingEquipmentForm(TestCase):
         self.assertIsInstance(field, forms.BooleanField)
         self.assertFalse(field.required)
         self.assertEqual(field.label, "Not allowed as starting equipment")
-        self.assertEqual(
-            field.help_text, "Players cannot pick this item as a magic starting item."
-        )
+        self.assertEqual(field.help_text, "Players cannot pick this item as a magic starting item.")
 
     def test_form_default_off(self):
         """Field defaults to False (off by default)."""

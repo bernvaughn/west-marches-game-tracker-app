@@ -187,4 +187,5 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "weight_rule": weight_rule,
         "units": units,
         "shop_dates_rule": shop_dates_rule,
+        "starting_equipment_rule": starting_equipment_rule,
     }

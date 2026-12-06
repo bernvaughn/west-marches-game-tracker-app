@@ -128,7 +128,6 @@ def validate(club, raw: dict) -> dict:
     # Cross-field validation: use effective values (proposed or current)
     eff_is_container = cleaned.get("is_container", item.is_container)
     eff_is_stacked = cleaned.get("is_stacked", item.is_stacked)
-    eff_no_starting_equipment = cleaned.get("no_starting_equipment", item.no_starting_equipment)
     eff_unit_name = cleaned.get("unit_name", item.unit_name)
     eff_value_units = cleaned.get("value_units", item.value_units)
 
@@ -340,6 +339,7 @@ def undo(change, actor) -> None:
     before_fields = change.before.get("fields", {})
     applied_fields = change.applied.get("fields", {})
     current_fields = item_fields(item)
+
     # Create a filter function that only checks keys present in before_fields
     def check_match(applied, current, before):
         for key, applied_value in applied.items():
@@ -353,6 +353,7 @@ def undo(change, actor) -> None:
             if applied_value != current_value:
                 return False
         return True
+
     if not check_match(applied_fields, current_fields, before_fields):
         raise ChangeNotUndoable("The item was edited after it was updated")
     if item_slots(item) != change.before.get("slots", []):

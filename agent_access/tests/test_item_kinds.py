@@ -6,8 +6,8 @@ MCP-level tests with approve/undo at the kind level.
 import pytest
 from django.urls import reverse
 
-from agent_access.models import ProposedChange
 from agent_access.change_kinds import get as get_kind
+from agent_access.models import ProposedChange
 from items.models import ContainerSlot, ContainerSlotOption, Item
 
 pytestmark = [pytest.mark.django_db]
@@ -1116,7 +1116,9 @@ def test_approve_item_update_from_review_form(call, call_view, gm_connection, cl
 # =============================================================================
 
 
-def test_mcp_propose_item_with_no_starting_equipment(call, call_view, gm_connection, club, club_admin):
+def test_mcp_propose_item_with_no_starting_equipment(
+    call, call_view, gm_connection, club, club_admin
+):
     """MCP propose_item accepts no_starting_equipment and approve sets the flag."""
     _, secret = gm_connection
     err, res = call(
@@ -1128,15 +1130,15 @@ def test_mcp_propose_item_with_no_starting_equipment(call, call_view, gm_connect
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     # Check payload has the flag
     change = ProposedChange.objects.get(pk=change_id)
     assert change.payload.get("no_starting_equipment") is True
-    
+
     # Approve
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
     assert resp.status_code == 302
-    
+
     # Item should have flag set
     item = Item.objects.get(name="Flagged Item")
     assert item.no_starting_equipment is True
@@ -1155,20 +1157,18 @@ def test_mcp_propose_item_without_no_starting_equipment_defaults_false(
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     change = ProposedChange.objects.get(pk=change_id)
     assert change.payload.get("no_starting_equipment") is False
-    
+
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
     assert resp.status_code == 302
-    
+
     item = Item.objects.get(name="Normal Item")
     assert item.no_starting_equipment is False
 
 
-def test_mcp_propose_item_update_flag_only_valid(
-    call, call_view, gm_connection, club, club_admin
-):
+def test_mcp_propose_item_update_flag_only_valid(call, call_view, gm_connection, club, club_admin):
     """MCP propose_item_update with only no_starting_equipment is valid."""
     item = Item.objects.create(club=club, name="Existing Item", value_cp=100)
     _, secret = gm_connection
@@ -1180,20 +1180,20 @@ def test_mcp_propose_item_update_flag_only_valid(
     )
     assert not err, f"Expected no error, got: {res}"
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     # Approve
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
     assert resp.status_code == 302
-    
+
     item.refresh_from_db()
     assert item.no_starting_equipment is True
 
 
-def test_mcp_propose_item_update_clear_flag(
-    call, call_view, gm_connection, club, club_admin
-):
+def test_mcp_propose_item_update_clear_flag(call, call_view, gm_connection, club, club_admin):
     """MCP propose_item_update with no_starting_equipment=False clears the flag."""
-    item = Item.objects.create(club=club, name="Flagged Item", value_cp=100, no_starting_equipment=True)
+    item = Item.objects.create(
+        club=club, name="Flagged Item", value_cp=100, no_starting_equipment=True
+    )
     _, secret = gm_connection
     err, res = call(
         secret,
@@ -1203,10 +1203,10 @@ def test_mcp_propose_item_update_clear_flag(
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
     assert resp.status_code == 302
-    
+
     item.refresh_from_db()
     assert item.no_starting_equipment is False
 
@@ -1225,11 +1225,11 @@ def test_mcp_propose_item_update_diff_shows_no_to_yes(
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     change = ProposedChange.objects.get(pk=change_id)
     kind = get_kind(change.kind)
     diff_rows = kind.diff(change)
-    
+
     flag_row = next(r for r in diff_rows if r.label == "Not allowed as starting equipment")
     assert flag_row.before == "No"
     assert flag_row.after == "Yes"
@@ -1238,7 +1238,8 @@ def test_mcp_propose_item_update_diff_shows_no_to_yes(
 def test_old_snapshot_without_key_does_not_raise_stale(
     call, call_view, gm_connection, club, club_admin
 ):
-    """Old proposal snapshot without no_starting_equipment key does not raise 'changed since proposed'."""
+    """Old proposal snapshot without no_starting_equipment key does not
+    raise 'changed since proposed'."""
     item = Item.objects.create(club=club, name="Old Item", value_cp=100)
     _, secret = gm_connection
     err, res = call(
@@ -1249,29 +1250,29 @@ def test_old_snapshot_without_key_does_not_raise_stale(
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     # Manually remove no_starting_equipment from before snapshot to simulate old proposal
     change = ProposedChange.objects.get(pk=change_id)
     before_fields = change.before.get("fields", {})
     before_fields.pop("no_starting_equipment", None)
     change.before["fields"] = before_fields
     change.save(update_fields=["before"])
-    
+
     # Approve should work (no stale error)
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
     assert resp.status_code == 302, (
         [str(m) for m in resp.context["messages"]] if resp.status_code == 200 else ""
     )
-    
+
     item.refresh_from_db()
     assert item.description == "Updated description"
 
 
-def test_real_flag_change_does_raise_stale(
-    call, call_view, gm_connection, club, club_admin
-):
+def test_real_flag_change_does_raise_stale(call, call_view, gm_connection, club, club_admin):
     """A real flag change after proposal raises 'changed since proposed'."""
-    item = Item.objects.create(club=club, name="Flagged Item", value_cp=100, no_starting_equipment=False)
+    item = Item.objects.create(
+        club=club, name="Flagged Item", value_cp=100, no_starting_equipment=False
+    )
     _, secret = gm_connection
     err, res = call(
         secret,
@@ -1281,11 +1282,11 @@ def test_real_flag_change_does_raise_stale(
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     # Another admin changes the flag after proposal
     item.no_starting_equipment = True
     item.save()
-    
+
     # Approve should fail with stale error
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
     assert resp.status_code == 200  # Stays on page with error
@@ -1305,17 +1306,18 @@ def test_change_summary_shows_flag_only_update(call, call_view, gm_connection, c
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     change = ProposedChange.objects.get(pk=change_id)
     kind = get_kind(change.kind)
     diff_rows = kind.diff(change)
-    
+
     flag_row = next(r for r in diff_rows if r.label == "Not allowed as starting equipment")
     assert flag_row.before == "No"
     assert flag_row.after == "Yes"
-    
+
     # Summary label should use SUMMARY_LABELS mapping
     from agent_access.change_kinds.item_update import SUMMARY_LABELS
+
     assert SUMMARY_LABELS["no_starting_equipment"] == "not allowed as starting equipment"
 
 
@@ -1331,8 +1333,9 @@ def test_preview_changed_list_includes_flag(call, call_view, gm_connection, club
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     from agent_access.previews import preview_for
+
     change = ProposedChange.objects.get(pk=change_id)
     preview = preview_for(change)
     assert preview is not None
@@ -1344,7 +1347,7 @@ def test_bundle_with_item_child_sets_flag(call, call_view, gm_connection, club, 
     """Bundle with an item child that sets the flag creates item with flag."""
     connection, secret = gm_connection
     from agent_access.change_kinds.bundle import propose_bundle
-    
+
     bundle_change, created = propose_bundle(
         connection,
         [
@@ -1361,11 +1364,11 @@ def test_bundle_with_item_child_sets_flag(call, call_view, gm_connection, club, 
         note="Test bundle",
     )
     assert created
-    
+
     # Approve the bundle
     resp = call_view(club_admin, "change_approve", club.slug, bundle_change.pk)
     assert resp.status_code == 302
-    
+
     # Item should have flag set
     item = Item.objects.get(name="Bundled Flagged Item")
     assert item.no_starting_equipment is True
@@ -1373,7 +1376,9 @@ def test_bundle_with_item_child_sets_flag(call, call_view, gm_connection, club, 
 
 def test_undo_restores_flag_from_snapshot(call, call_view, gm_connection, club, club_admin):
     """Undo restores no_starting_equipment from before snapshot."""
-    item = Item.objects.create(club=club, name="Flagged Item", value_cp=100, no_starting_equipment=False)
+    item = Item.objects.create(
+        club=club, name="Flagged Item", value_cp=100, no_starting_equipment=False
+    )
     _, secret = gm_connection
     err, res = call(
         secret,
@@ -1383,13 +1388,13 @@ def test_undo_restores_flag_from_snapshot(call, call_view, gm_connection, club, 
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     # Approve
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
     assert resp.status_code == 302
     item.refresh_from_db()
     assert item.no_starting_equipment is True
-    
+
     # Undo
     resp = call_view(club_admin, "change_undo", club.slug, change_id)
     assert resp.status_code == 302
@@ -1397,9 +1402,13 @@ def test_undo_restores_flag_from_snapshot(call, call_view, gm_connection, club, 
     assert item.no_starting_equipment is False
 
 
-def test_undo_old_snapshot_without_key_keeps_current(call, call_view, gm_connection, club, club_admin):
+def test_undo_old_snapshot_without_key_keeps_current(
+    call, call_view, gm_connection, club, club_admin
+):
     """Undo with old snapshot (no key) keeps current flag value."""
-    item = Item.objects.create(club=club, name="Flagged Item", value_cp=100, no_starting_equipment=False)
+    item = Item.objects.create(
+        club=club, name="Flagged Item", value_cp=100, no_starting_equipment=False
+    )
     _, secret = gm_connection
     err, res = call(
         secret,
@@ -1409,24 +1418,24 @@ def test_undo_old_snapshot_without_key_keeps_current(call, call_view, gm_connect
     )
     assert not err
     change_id = res["structuredContent"]["proposed_change_id"]
-    
+
     # Approve
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
     assert resp.status_code == 302
     item.refresh_from_db()
     assert item.description == "Updated description"
-    
+
     # Another admin changes flag after approval
     item.no_starting_equipment = True
     item.save()
-    
+
     # Manually remove no_starting_equipment from before snapshot to simulate old proposal
     change = ProposedChange.objects.get(pk=change_id)
     before_fields = change.before.get("fields", {})
     before_fields.pop("no_starting_equipment", None)
     change.before["fields"] = before_fields
     change.save(update_fields=["before"])
-    
+
     # Undo should not fail and should not restore the flag (key missing from before)
     resp = call_view(club_admin, "change_undo", club.slug, change_id)
     assert resp.status_code == 302
@@ -1440,14 +1449,14 @@ def test_undo_old_snapshot_without_key_keeps_current(call, call_view, gm_connect
 def test_fields_match_helper():
     """fields_match helper skips missing keys and compares correctly."""
     from agent_access.change_kinds.item import fields_match
-    
+
     recorded = {"name": "Test", "is_container": False}
     current = {"name": "Test", "is_container": False, "no_starting_equipment": True}
     assert fields_match(recorded, current) is True
-    
+
     current_different = {"name": "Test", "is_container": True, "no_starting_equipment": True}
     assert fields_match(recorded, current_different) is False
-    
+
     # Missing key in current should not cause issues
     recorded_with_key = {"name": "Test", "no_starting_equipment": True}
     current_without = {"name": "Test"}
