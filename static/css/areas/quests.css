@@ -12,6 +12,14 @@
 .wm-notice-info { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--wm-space-1) var(--wm-space-3); font-size: var(--wm-text-sm); }
 .wm-notice-info dt { font-weight: 600; }
 .wm-notice-info dd { margin: 0; }
+
+/* Keep item name + info icon on one line inside notices. */
+.wm-notice-item { display: inline-flex; align-items: center; max-width: 100%; }
+.wm-notice-info .wm-item-info { margin-block: calc(var(--wm-space-3) * -1); }
+
+/* Align dt/dd on same baseline inside the notice grid. */
+.wm-notice-info dt,
+.wm-notice-info dd { align-self: baseline; }
 .wm-notice-left, .wm-notice-label { margin: var(--wm-space-2) 0 0; font-size: var(--wm-text-sm); color: var(--wm-text-muted); }
 .wm-notice-label { margin: 0 0 var(--wm-space-2); }
 
@@ -30,12 +38,24 @@
 
 /* U136: per-requirement progress under a board notice. */
 .wm-notice-progress { margin: var(--wm-space-3) 0 0; padding: 0; list-style: none; font-size: var(--wm-text-sm); }
-.wm-notice-progress li { display: flex; align-items: baseline; gap: var(--wm-space-2); margin: 0 0 var(--wm-space-1); }
+.wm-notice-progress li { display: flex; align-items: baseline; gap: var(--wm-space-2); margin: 0 0 var(--wm-space-1); flex-wrap: wrap; }
 .wm-notice-req { flex: 0 0 auto; }
 .wm-notice-have { flex: 0 0 auto; }
-.wm-notice-bar { flex: 1; appearance: none; border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); background: var(--wm-neutral-bg); height: 6px; overflow: hidden; }
+.wm-notice-bar { flex: 1 0 100%; appearance: none; border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); background: var(--wm-neutral-bg); height: 6px; overflow: hidden; }
 .wm-notice-bar::-webkit-progress-value { background: var(--wm-accent); }
 .wm-notice-bar::-moz-progress-bar { background: var(--wm-accent); }
+
+/* Met requirement row: success colour and check icon. */
+.wm-notice-row--met .wm-notice-bar::-webkit-progress-value { background: var(--wm-success); }
+.wm-notice-row--met .wm-notice-bar::-moz-progress-bar { background: var(--wm-success); }
+.wm-notice-row--met .wm-notice-have { color: var(--wm-success); }
+
+/* Extra note when player has more than needed. */
+.wm-notice-extra { color: var(--wm-text-muted); }
+
+/* Check icon for met rows. */
+.wm-notice-met { color: var(--wm-success); }
+
 .wm-notice-short { margin: var(--wm-space-2) 0 0; font-size: var(--wm-text-sm); color: var(--wm-danger); }
 
 @media print {

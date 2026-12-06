@@ -58,6 +58,7 @@ def _progress(quest, have):
                 "have": have_n,
                 "need": need,
                 "short": short,
+                "shown": min(have_n, need),
                 "percent": min(100, have_n * 100 // need) if need else 100,
                 "unit_name": r.item.unit_name if r.item.is_stacked else "",
             }
