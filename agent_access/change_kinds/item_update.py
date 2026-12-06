@@ -127,9 +127,13 @@ def validate(club, raw: dict) -> dict:
     if has_new_name:
         cleaned["new_name"] = validate_name(raw["new_name"])
 
-    # Coin fields: validate via validate_coin_fields with effective values
+    # Coin fields: validate via validate_coin_fields with effective values.
+    # Also validate when is_container changes, so a stored range on a
+    # non-container is refused (flip to non-container keeping the range).
     coin_keys = {"coins_min_cp", "coins_max_cp", "coins_round_cp"}
-    if coin_keys & set(raw.keys()):
+    has_coin_key = bool(coin_keys & set(raw.keys()))
+    has_container_key = "is_container" in raw
+    if has_coin_key or has_container_key:
         coin_raw = {k: raw[k] for k in coin_keys if k in raw}
         coin_current = {
             "coins_min_cp": item.coins_min_cp,

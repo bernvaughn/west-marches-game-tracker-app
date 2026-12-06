@@ -71,10 +71,6 @@ def validate(club, raw: dict) -> dict:
     unit_name = validate_unit_name(raw.get("unit_name"))
     value_units = validate_value_units(raw.get("value_units", 1))
     slots = raw.get("slots")
-    # coins_min_cp, coins_max_cp, coins_round_cp are extracted in validate_coin_fields
-    _ = raw.get("coins_min_cp")
-    _ = raw.get("coins_max_cp")
-    _ = raw.get("coins_round_cp")
 
     validate_stack_rules(is_stacked, unit_name, value_units, is_container)
 

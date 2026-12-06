@@ -1331,6 +1331,65 @@ def test_item_create_blank_range_no_slots_refused(call, gm_connection, club):
     assert "at least one slot" in res["content"][0]["text"].lower()
 
 
+# --- Bug 3 regression tests -------------------------------------------------
+
+
+def test_item_update_flip_to_non_container_without_coin_keys_refused(call, gm_connection, club):
+    """Flip to non-container keeping stored range is refused even without coin keys."""
+    item = Item.objects.create(
+        club=club,
+        name="Bag",
+        value_cp=100,
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+        coins_round_cp=50,
+    )
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        is_container=False,
+    )
+    assert err
+    assert "coins_min_cp" in str(res["content"][0]).lower()
+
+
+def test_item_update_flip_to_non_container_with_blank_coin_keys_succeeds(
+    call, call_view, gm_connection, club, club_admin
+):
+    """Flip to non-container with blank coin keys succeeds and clears the range."""
+    item = Item.objects.create(
+        club=club,
+        name="Bag",
+        value_cp=100,
+        is_container=True,
+        coins_min_cp=100,
+        coins_max_cp=500,
+        coins_round_cp=50,
+    )
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        is_container=False,
+        coins_min_cp="",
+        coins_max_cp="",
+        coins_round_cp="",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.is_container is False
+    assert item.coins_min_cp is None
+    assert item.coins_max_cp is None
+    assert item.coins_round_cp is None
+
+
 def test_item_retire_with_retired_and_active_same_name(
     call, call_view, gm_connection, club, club_admin
 ):
