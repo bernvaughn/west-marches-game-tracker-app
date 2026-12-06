@@ -13,6 +13,7 @@ from accounts.models import Club
 from items.containers import validate_container_config
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from items.seed_names import MAP_CASE, SCROLL_CASE
+from items.seed_weights import STARTING_EQUIPMENT_WEIGHTS
 
 # Pack definitions: pack name -> list of slots.
 # A slot is either:
@@ -148,8 +149,17 @@ def _get_or_create_content_item(
         symbol=symbol,
         retired=False,
         is_container=False,
+        weight_hundredth_lb=_content_item_weight(content_name),
     )
     return item, True
+
+
+def _content_item_weight(content_name: str) -> int | None:
+    """Return the SRD weight (hundredths of a lb) for a pack-content item, or None."""
+    weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(content_name)
+    if weight_lb is None:
+        return None
+    return round(weight_lb * 100)
 
 
 def _noop(_message: str) -> None:
