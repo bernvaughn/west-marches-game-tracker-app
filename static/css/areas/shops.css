@@ -246,7 +246,11 @@
   font-size: var(--wm-text-xs); color: var(--wm-text-muted); margin-left: var(--wm-space-2);
 }
 .wm-shop-need {
-  color: var(--wm-warning); font-size: var(--wm-text-xs); display: block;
+  color: var(--wm-warning);
+  font-size: var(--wm-text-xs);
+  white-space: normal;
+  max-width: 7rem;
+  overflow-wrap: break-word;
 }
 @media (max-width: 389px) {
   .wm-shop-toolbar { flex-direction: column; align-items: stretch; }
