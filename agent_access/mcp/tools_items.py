@@ -111,6 +111,7 @@ def propose_item(
     weight_lb: str | None = None,
     is_container: bool = False,
     is_stacked: bool = False,
+    no_starting_equipment: bool = False,
     unit_name: str = "",
     value_units: int = 1,
     slots: list | None = None,
@@ -131,6 +132,7 @@ def propose_item(
 
         Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    `no_starting_equipment` true means players cannot pick the item as a magic starting item.
     """
     name = (name or "").strip()
     if not name:
@@ -247,6 +249,7 @@ def propose_item_update(
     weight_lb: str | None = None,
     is_container: bool | None = None,
     is_stacked: bool | None = None,
+    no_starting_equipment: bool | None = None,
     unit_name: str | None = None,
     value_units: int | None = None,
     slots: list | None = None,
@@ -268,6 +271,7 @@ def propose_item_update(
 
         Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    `no_starting_equipment` true means players cannot pick the item as a magic starting item.
     """
     name = (name or "").strip()
     if not name:

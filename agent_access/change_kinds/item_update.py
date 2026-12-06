@@ -269,15 +269,14 @@ def apply(change, actor):
     payload = change.effective_payload or {}
 
     # Stale check: compare only the fields that are in ITEM_FIELDS
+    # Use fields_match to skip keys missing from the recorded snapshot
+    # (old proposals don't have no_starting_equipment in before.fields)
     before_fields = change.before.get("fields", {})
     current_fields = item_fields(item)
-    for field in ITEM_FIELDS:
-        if field == "slots":
-            continue
-        if before_fields.get(field) != current_fields.get(field):
-            raise ChangeInvalid(
-                "This item changed since it was proposed. Open it again and re-propose.",
-            )
+    if not fields_match(before_fields, current_fields):
+        raise ChangeInvalid(
+            "This item changed since it was proposed. Open it again and re-propose.",
+        )
     if item_slots(item) != change.before.get("slots", []):
         raise ChangeInvalid(
             "This item's slots changed since it was proposed. Open it again and re-propose.",
@@ -368,6 +367,9 @@ def undo(change, actor) -> None:
         item.weight_hundredth_lb = None
     item.is_container = before_fields.get("is_container", False)
     item.is_stacked = before_fields.get("is_stacked", False)
+    # Restore no_starting_equipment only if it was in the snapshot
+    if "no_starting_equipment" in before_fields:
+        item.no_starting_equipment = before_fields.get("no_starting_equipment", False)
     item.unit_name = before_fields.get("unit_name", "")
     item.value_units = before_fields.get("value_units", 1)
 
@@ -411,7 +413,7 @@ def diff(change) -> list[DiffRow]:
                 after_str = format_weight(after_hundredths, precision=2)
             else:
                 after_str = "not listed"
-        elif field in ("is_container", "is_stacked"):
+        elif field in ("is_container", "is_stacked", "no_starting_equipment"):
             before_str = "Yes" if before_val else "No"
             after_str = "Yes" if after_val else "No"
         else:

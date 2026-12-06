@@ -118,6 +118,7 @@ def seed(club):
             "weight_lb": 2.0,
             "is_container": False,
             "is_stacked": False,
+            "no_starting_equipment": True,
             "symbol": "🔮",
         },
         "item-create-lantern",
@@ -166,6 +167,7 @@ def seed(club):
         {
             "name": "Wolf pelt",
             "description": "A thick grey wolf pelt, prized by tanners.",
+            "no_starting_equipment": False,
         },
         "item-update-pelt",
         "Agent proposes updating the wolf pelt description.",
