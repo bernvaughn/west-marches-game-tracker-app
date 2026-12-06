@@ -24,8 +24,10 @@
 </div>
 <div class="wm-shop-toolbar">
   {% if rows|length >= 10 %}
-  <label class="wm-shop-search-label" for="shop-stock-q">Search</label>
-  <input type="search" id="shop-stock-q" aria-label="Search this shop" autocomplete="off" placeholder="Search items" class="form-control form-control-sm wm-shop-search">
+  <div class="wm-shop-search-field">
+    <label class="wm-shop-search-label" for="shop-stock-q">Search</label>
+    <input type="search" id="shop-stock-q" aria-label="Search this shop" autocomplete="off" placeholder="Search items" class="form-control form-control-sm wm-shop-search">
+  </div>
   {% endif %}
   {% if stock_character and rows %}
   <label class="wm-shop-afford-label" for="shop-stock-afford">
