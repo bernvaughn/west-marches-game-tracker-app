@@ -261,3 +261,70 @@ tail -n 50 /var/log/downtime-backup.log
 - 400 Bad Request: `DJANGO_ALLOWED_HOSTS` does not match the host name (check `/etc/downtime.env`).
 - Redirect loop: the proxy header is missing — Caddy must set `X-Forwarded-Proto: https` (Django trusts it and redirects plain HTTP to HTTPS).
 - If gunicorn will not start, check `/etc/downtime.env` and `sudo systemctl status downtime`.
+
+
+## 9. Sending email
+
+DigitalOcean blocks outgoing mail on ports 25, 465, and 587 on all Droplets and recommends a third-party email service ([DigitalOcean docs](https://docs.digitalocean.com/support/why-is-smtp-blocked/)); the account's support replies say the block can't be lifted. Some providers offer another port, such as 2525, or an HTTPS API, which are not blocked ([Ghost's guide](https://docs.ghost.org/faq/digitalocean-smtp-blocked)).
+
+**Decision (updated 2026-11-21): send email through Resend's HTTPS API.** This replaces the earlier "no email for now" decision. The uses are a welcome link for new accounts, password reset links, and session reminders with RSVP links (stories E1-E9). Email is never required: admins can still hand out temporary passwords and reset passwords by hand. The Resend key goes in `/etc/downtime.env` as `RESEND_API_KEY`, with `EMAIL_FROM` on a domain verified in Resend. The key never goes in code or logs.
+
+Do not run your own mail server on the Droplet.
+
+### Email: Configuration
+
+Add these to `/etc/downtime.env`:
+
+```
+RESEND_API_KEY=re_...           # From Resend dashboard
+RESEND_WEBHOOK_SECRET=whsec_... # From Resend webhook settings
+EMAIL_FROM="Your Club <noreply@yourdomain.com>"
+```
+
+`RESEND_API_KEY` enables sending. Without it, email is disabled (or uses console backend in DEBUG).
+`RESEND_WEBHOOK_SECRET` is required for the bounce/complaint webhook.
+`EMAIL_FROM` must use a domain verified in Resend.
+
+### Email: Running mail jobs
+
+The app uses a single systemd timer that runs every minute:
+
+```bash
+# Install the service and timer
+sudo cp deploy/downtime-mail.service /etc/systemd/system/
+sudo cp deploy/downtime-mail.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now downtime-mail.timer
+```
+
+This runs `run_mail_jobs` which:
+1. Sends due queued emails (`send_queued_email`)
+2. Runs all registered mail jobs (reminders, etc.)
+3. Records each job run in the `JobRun` table
+
+### Email: Manual commands
+
+```bash
+# Send queued emails now
+uv run python manage.py send_queued_email
+
+# Run all mail jobs (sending + registered jobs)
+uv run python manage.py run_mail_jobs
+
+# Send a test email to verify configuration
+uv run python manage.py send_test_email you@example.com
+```
+
+### Email: Retry behavior
+
+- Failed sends are retried 3 times with exponential backoff: 1 min, 5 min, 30 min
+- After 3 failures, the message is marked `failed` with a plain-text reason in `last_error`
+- Email payloads (body content) are deleted after successful send or final failure
+- Expired payloads (older than 24 hours) are deleted by `send_queued_email`
+
+### Email: Security
+
+- The API key is never logged, printed, or stored in the database
+- `last_error` contains only a short error code and message (max 200 chars), never the key
+- Webhook endpoint validates Svix signatures using `RESEND_WEBHOOK_SECRET`
+
