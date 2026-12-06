@@ -203,3 +203,36 @@
   .wm-shop-picker .wm-building { width: 40px; height: 40px; }
   .wm-shop-picker .wm-silhouette-label { font-size: var(--wm-text-xs); overflow-wrap: break-word; }
 }
+
+/* ---- Shop stock toolbar, balance, afford cue (Story S) ---- */
+.wm-shop-toolbar {
+  display: flex; flex-wrap: wrap; gap: var(--wm-space-3);
+  align-items: center; margin: var(--wm-space-3) 0;
+}
+.wm-shop-toolbar label { margin: 0; font-size: var(--wm-text-sm); cursor: pointer; }
+.wm-shop-toolbar input[type="search"] {
+  min-width: 12rem; padding: var(--wm-space-1) var(--wm-space-2);
+  min-height: var(--wm-size-touch);
+}
+.wm-shop-toolbar input[type="checkbox"] {
+  min-height: var(--wm-size-touch); min-width: var(--wm-size-touch);
+}
+.wm-shop-balance {
+  font-size: var(--wm-text-sm); margin: 0 0 var(--wm-space-2);
+  color: var(--wm-text); background: var(--wm-neutral-bg);
+  border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm);
+  padding: var(--wm-space-2) var(--wm-space-3); display: inline-block;
+}
+.wm-shop-held {
+  font-size: var(--wm-text-xs); color: var(--wm-text-muted); margin-left: var(--wm-space-2);
+}
+.wm-shop-need {
+  color: var(--wm-warning); font-size: var(--wm-text-xs); display: block;
+}
+@media (max-width: 389px) {
+  .wm-shop-toolbar { flex-direction: column; align-items: stretch; }
+  .wm-shop-toolbar input[type="search"] { min-width: 0; width: 100%; }
+}
+@media print {
+  .wm-shop-toolbar { display: none; }
+}

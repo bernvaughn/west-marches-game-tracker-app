@@ -1,0 +1,211 @@
+from datetime import date
+
+import pytest
+from django.urls import reverse
+
+from items.models import Item
+from ledger.services import Line, record
+from player_characters.life import mark_dead
+from shops.models import Rotation, Shop, ShopStock
+from tests.html_utils import visible_text
+
+pytestmark = pytest.mark.django_db
+
+
+def url(name, club, *args):
+    return reverse(f"shops:{name}", args=[club.slug, *args])
+
+
+@pytest.fixture
+def shop(club):
+    return Shop.objects.create(
+        club=club, name="Lantern", keeper_name="Marta", sell_percent=100, buy_percent=50
+    )
+
+
+@pytest.fixture
+def always_open(club, shop):
+    rotation = Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1))
+    rotation.shops.add(shop)
+    return rotation
+
+
+@pytest.fixture
+def rope(club):
+    return Item.objects.create(club=club, name="Rope", value_cp=100)
+
+
+@pytest.fixture
+def torch(club):
+    return Item.objects.create(club=club, name="Torch", value_cp=10)
+
+
+@pytest.fixture
+def rich_character(character):
+    record(character, "award", [Line(coins=1000)])
+    return character
+
+
+def stock_rows(shop, items_and_qtys):
+    """Create ShopStock rows for several items at sell_percent=100 (price = value_cp)."""
+    rows = []
+    for item, qty in items_and_qtys:
+        rows.append(ShopStock.objects.create(shop=shop, item=item, quantity=qty, sell_percent=100))
+    return rows
+
+
+# --- Balance shown for selected character, none for no character -----------
+
+
+def test_detail_shows_balance(login, club, shop, always_open, character, rope):
+    record(character, "award", [Line(coins=1000)])
+    c = login(character.owner.user)
+    stock_rows(shop, [(rope, 2)])
+    body = c.get(url("detail", club, shop.id)).content.decode()
+    assert "Balance" in body
+    assert "10 gp" in body
+
+
+def test_fragment_shows_balance(login, club, shop, always_open, character, rope):
+    record(character, "award", [Line(coins=1000)])
+    c = login(character.owner.user)
+    stock_rows(shop, [(rope, 2)])
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Balance" in body
+    assert "10 gp" in body
+
+
+def test_no_character_no_balance(login, club, shop, always_open, rope):
+    # Log in as a user with no selected character
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    user = User.objects.create_user("nobody@example.com", password="pw")
+    from accounts.models import Membership
+
+    Membership.objects.create(user=user, club=club)
+    c = login(user)
+    stock_rows(shop, [(rope, 2)])
+    body = c.get(url("detail", club, shop.id)).content.decode()
+    assert "Balance" not in body
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Balance" not in body
+
+
+# --- Cue: price above coins shows "Need N more" --------------------------
+
+
+def test_need_cue_when_dearer(login, club, shop, always_open, character, rope):
+    record(character, "award", [Line(coins=50)])  # 50 cp available
+    stock_rows(shop, [(rope, 2)])  # 100 cp price
+    c = login(character.owner.user)
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Need 5 sp more" in body
+    assert 'data-afford="0"' in body
+
+
+def test_no_cue_when_affordable(login, club, shop, always_open, rich_character, torch):
+    # rich_character has 1000 cp; torch costs 10 cp
+    stock_rows(shop, [(torch, 2)])
+    c = login(rich_character.owner.user)
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Need" not in body
+    assert 'data-afford="1"' in body
+
+
+def test_exactly_affordable_no_cue(login, club, shop, always_open, character, rope):
+    record(character, "award", [Line(coins=100)])  # 100 cp available
+    stock_rows(shop, [(rope, 2)])  # 100 cp price
+    c = login(character.owner.user)
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Need" not in body
+    assert 'data-afford="1"' in body
+
+
+# --- Dead / archived character: no cue, no afford box --------------------
+
+
+def test_dead_character_no_cue_no_afford(login, club, shop, always_open, character, rope):
+    mark_dead(character, by=character.owner)
+    record(character, "award", [Line(coins=50)])
+    stock_rows(shop, [(rope, 2)])  # 100 cp
+    c = login(character.owner.user)
+    body = c.get(url("detail", club, shop.id)).content.decode()
+    assert "Need" not in body
+    assert "I can afford" not in body
+
+
+def test_archived_character_no_cue_no_afford(login, club, shop, always_open, character, rope):
+    character.archived_at = date.today()
+    character.save()
+    record(character, "award", [Line(coins=50)])
+    stock_rows(shop, [(rope, 2)])  # 100 cp
+    c = login(character.owner.user)
+    body = c.get(url("detail", club, shop.id)).content.decode()
+    assert "Need" not in body
+    assert "I can afford" not in body
+
+
+# --- Search box: absent at 9 rows, present at 10 --------------------------
+
+
+def test_search_box_absent_under_10_rows(login, club, shop, always_open, character):
+    items = [Item.objects.create(club=club, name=f"Item {i}", value_cp=10) for i in range(9)]
+    stock_rows(shop, [(it, 1) for it in items])
+    c = login(character.owner.user)
+    body = c.get(url("detail", club, shop.id)).content.decode()
+    assert 'id="shop-stock-q"' not in body
+
+
+def test_search_box_present_at_10_rows(login, club, shop, always_open, character):
+    items = [Item.objects.create(club=club, name=f"Item {i}", value_cp=10) for i in range(10)]
+    stock_rows(shop, [(it, 1) for it in items])
+    c = login(character.owner.user)
+    body = c.get(url("detail", club, shop.id)).content.decode()
+    assert 'id="shop-stock-q"' in body
+
+
+# --- Afford box present for living character -----------------------------
+
+
+def test_afford_box_present_for_living(login, club, shop, always_open, character, rope):
+    stock_rows(shop, [(rope, 1)])
+    c = login(character.owner.user)
+    body = c.get(url("detail", club, shop.id)).content.decode()
+    assert "I can afford" in body
+
+
+# --- Script tag in detail page, not in fragment --------------------------
+
+
+def test_script_in_detail_not_fragment(login, club, shop, always_open, character, rope):
+    stock_rows(shop, [(rope, 1)])
+    c = login(character.owner.user)
+    detail = c.get(url("detail", club, shop.id)).content.decode()
+    fragment = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "shop_stock_filter.js" in detail
+    assert "shop_stock_filter.js" not in fragment
+
+
+# --- After purchase: balance and cue reflect new coins -------------------
+
+
+def test_after_purchase_balance_and_cue(login, club, shop, always_open, character, rope):
+    record(character, "award", [Line(coins=150)])  # 150 cp available
+    stock_rows(shop, [(rope, 2)])  # 100 cp price, 2 in stock
+    c = login(character.owner.user)
+
+    # Before buying: balance 1 gp 5 sp, affordable (need 0)
+    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    assert "1 gp 5 sp" in body
+    assert "Need" not in body
+
+    # Buy one rope (100 cp) via POST to buy view
+    stock = ShopStock.objects.get(shop=shop, item=rope)
+    buy_url = url("buy", club, shop.id, stock.pk)
+    c.post(buy_url, {"quantity": 1, "expected_price": 100})
+
+    # After buying: balance 5 sp, rope still in stock (1 left) but now unaffordable
+    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    assert "5 sp" in body
+    assert "Need 5 sp more" in body

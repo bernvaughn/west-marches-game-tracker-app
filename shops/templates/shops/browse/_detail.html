@@ -22,6 +22,18 @@
     </div>
   </div>
 </div>
+<div class="wm-shop-toolbar">
+  {% if rows|length >= 10 %}
+  <label class="wm-shop-search-label" for="shop-stock-q">Search</label>
+  <input type="search" id="shop-stock-q" aria-label="Search this shop" autocomplete="off" placeholder="Search items" class="form-control form-control-sm wm-shop-search">
+  {% endif %}
+  {% if stock_character and rows %}
+  <label class="wm-shop-afford-label" for="shop-stock-afford">
+    <input type="checkbox" id="shop-stock-afford" class="wm-shop-afford"> I can afford
+  </label>
+  {% endif %}
+</div>
 <div id="stock" class="wm-shop-counter" hx-get="{% url 'shops:stock_fragment' club.slug shop.id %}" hx-trigger="shopStockChanged from:body" hx-swap="innerHTML">{% include "shops/browse/_stock.html" %}</div>
 {% include "shops/browse/_your_inventory.html" %}
 <script src="{% static 'js/shop_banner.js' %}" defer></script>
+<script src="{% static 'js/shop_stock_filter.js' %}" defer></script>
