@@ -131,7 +131,7 @@ class TestTemplateDetailView:
     """Tests for the template detail view."""
 
     def test_detail_shows_template_info(
-        self, client, club_admin, club, template, class_entry, bg_entry, level_coins, magic_option
+        self, client, club_admin, club, template, class_entry, bg_entry, level_coins, magic_entitlement
     ):
         """Detail view shows template and related entries."""
         client.force_login(club_admin)
@@ -144,7 +144,11 @@ class TestTemplateDetailView:
         assert b"Fighter" in response.content  # class entry
         assert b"Acolyte" in response.content  # background entry
         assert b"5" in response.content  # level coins (level number)
-        assert b"Potion of Healing" in response.content  # magic option
+        # Check for level band (2-4 with regular dash or en dash)
+        content_bytes = response.content
+        assert b"2-4" in content_bytes or b"2\xe2\x80\x934" in content_bytes  # magic entitlement band
+        assert b"Common" in response.content  # magic entitlement rarity
+        assert b"1" in response.content  # magic entitlement count
 
     def test_non_admin_receives_403(self, client, player, club, template):
         """Non-admin receives 403 on detail."""
@@ -582,10 +586,10 @@ class TestTemplateDetailItemNames:
         if bg_item.symbol:
             assert 'class="wm-item-symbol"' in content
 
-    def test_template_detail_shows_item_names_in_magic_options(
-        self, client, club_admin, club, template, magic_option, magic_item
+    def test_template_detail_shows_magic_entitlements(
+        self, client, club_admin, club, template, magic_entitlement
     ):
-        """Plain GET test: item names from items/_item_name.html in magic options."""
+        """Plain GET test: magic entitlements shown in template detail."""
         client.force_login(club_admin)
         url = reverse(
             "starting_equipment:template_detail",
@@ -595,10 +599,7 @@ class TestTemplateDetailItemNames:
         assert response.status_code == 200
         content = response.content.decode()
 
-        # Assert the magic item name appears (rendered via items/_item_name.html)
-        # Note: info=True is NOT used for magic options in template_detail.html
-        assert magic_item.name in content
-        # Assert the wm-item-symbol class appears if item has a symbol
-        if magic_item.symbol:
-            assert 'class="wm-item-symbol"' in content
-        # No info link expected since info=True is not used
+        # Assert the entitlement band and rarity appear
+        assert "2–4" in content or "2-4" in content
+        assert "Common" in content
+        assert "1" in content  # count

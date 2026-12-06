@@ -8,10 +8,10 @@ from items.widgets import ItemPickerWidget
 from starting_equipment.forms import (
     BackgroundLineForm,
     ClassLineForm,
-    MagicOptionForm,
+    MagicEntitlementForm,
 )
 from starting_equipment.models import (
-    MagicItemStartingOption,
+    MagicEntitlement,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
@@ -26,8 +26,8 @@ def u(name, club, *ids):
         "class_entry_create": ["template_pk"],
         "class_entry_edit": ["template_pk", "pk"],
         "background_entry_edit": ["template_pk", "pk"],
-        "magic_option_create": ["template_pk"],
-        "magic_option_edit": ["template_pk", "pk"],
+        "magic_entitlement_create": ["template_pk"],
+        "magic_entitlement_edit": ["template_pk", "pk"],
     }[name]
     kwargs = {"club_slug": club.slug, **dict(zip(keys, ids, strict=True))}
     return reverse(f"starting_equipment:{name}", kwargs=kwargs)
@@ -54,18 +54,6 @@ def class_item_2(club):
 def bg_item(club):
     """Item for background equipment."""
     return Item.objects.create(club=club, name="Holy Symbol", value_cp=500)
-
-
-@pytest.fixture
-def magic_item(club):
-    """Magic item for starting options."""
-    return Item.objects.create(
-        club=club,
-        name="Potion of Healing",
-        value_cp=5000,
-        rarity="uncommon",
-        magic_type="potion",
-    )
 
 
 @pytest.fixture
@@ -107,10 +95,10 @@ def bg_line(bg_entry, bg_item):
 
 
 @pytest.fixture
-def magic_option(template, magic_item):
-    """Magic item starting option."""
-    return MagicItemStartingOption.objects.create(
-        template=template, item=magic_item, max_per_character=1, notes="Level 1+ only"
+def magic_entitlement(template):
+    """Magic entitlement row."""
+    return MagicEntitlement.objects.create(
+        template=template, min_level=5, max_level=10, rarity="uncommon", count=1
     )
 
 
@@ -131,11 +119,10 @@ def test_background_line_form_uses_item_picker_widget(club, bg_entry, bg_item):
 
 
 @pytest.mark.story("S5")
-def test_magic_option_form_uses_item_picker_widget(club, magic_option):
-    """MagicOptionForm's item field uses ItemPickerWidget."""
-    form = MagicOptionForm(club=club)
-    assert isinstance(form.fields["item"].widget, ItemPickerWidget)
-    assert form.fields["item"].widget.club == club
+def test_magic_entitlement_form_no_item_picker(club, magic_entitlement):
+    """MagicEntitlementForm does not use ItemPickerWidget (no item field)."""
+    form = MagicEntitlementForm(club=club)
+    assert "item" not in form.fields
 
 
 @pytest.mark.story("S5")
@@ -210,23 +197,22 @@ def test_saved_background_line_data_identical(admin_client, club, template, bg_e
 
 
 @pytest.mark.story("S5")
-def test_saved_magic_option_data_identical(admin_client, club, template, magic_item):
-    """POSTing to create a magic option saves the same data as before."""
-    url = u("magic_option_create", club, template.pk)
+def test_saved_magic_entitlement_data_identical(admin_client, club, template):
+    """POSTing to create a magic entitlement saves the same data as before."""
+    url = u("magic_entitlement_create", club, template.pk)
 
     response = admin_client.post(
         url,
         {
-            "item": magic_item.pk,
-            "max_per_character": "2",
-            "notes": "Test notes",
+            "band": "5-10",
+            "rarity": "uncommon",
+            "count": "2",
         },
     )
     assert response.status_code == 302
 
-    option = MagicItemStartingOption.objects.get(template=template, item=magic_item)
-    assert option.max_per_character == 2
-    assert option.notes == "Test notes"
+    ent = MagicEntitlement.objects.get(template=template, min_level=5, max_level=10, rarity="uncommon")
+    assert ent.count == 2
 
 
 @pytest.mark.story("S5")
@@ -247,18 +233,22 @@ def test_entry_form_page_renders_picker_widget(admin_client, club, template, cla
 
 
 @pytest.mark.story("S5")
-def test_magic_option_form_page_renders_picker_widget(admin_client, club, template):
-    """The magic option create page renders the picker widget."""
-    url = u("magic_option_create", club, template.pk)
+def test_magic_entitlement_form_page_renders_band_rarity(admin_client, club, template):
+    """The magic entitlement create page renders band and rarity fields."""
+    url = u("magic_entitlement_create", club, template.pk)
     response = admin_client.get(url)
     assert response.status_code == 200
 
     html = response.content.decode()
-    assert 'type="search"' in html
-    assert 'placeholder="Search items by name, type, or trait..."' in html
-    assert 'name="item"' in html
-    assert 'type="hidden"' in html
-    assert "Browse catalogue" in html
+    # No item picker, but band and rarity dropdowns
+    assert "Level band" in html
+    assert "2–4" in html or "2-4" in html
+    assert "Common" in html
+    assert "Uncommon" in html
+    assert "Rare" in html
+    assert "Very rare" in html
+    # No "Browse catalogue" button
+    assert "Browse catalogue" not in html
 
 
 @pytest.mark.story("S5")
@@ -267,7 +257,7 @@ def test_entry_form_has_back_link_and_cancel_href(admin_client, club, template, 
     cases = [
         (u("class_entry_create", club, template.pk), "class_entry_list"),
         (u("class_entry_edit", club, template.pk, class_entry.pk), "class_entry_list"),
-        (u("magic_option_create", club, template.pk), "magic_option_list"),
+        (u("magic_entitlement_create", club, template.pk), "magic_entitlement_list"),
     ]
     for entry_url, list_name in cases:
         list_url = reverse(f"starting_equipment:{list_name}", args=[club.slug, template.pk])
@@ -295,15 +285,14 @@ def test_entry_form_shows_item_value_on_each_line(
 
 
 @pytest.mark.story("S5")
-def test_magic_option_form_shows_item_value(admin_client, club, template, magic_option):
-    """The magic option form shows the item's value."""
-    url = u("magic_option_edit", club, template.pk, magic_option.pk)
+def test_magic_entitlement_form_no_item_value(admin_client, club, template, magic_entitlement):
+    """The magic entitlement form does not show item value."""
+    url = u("magic_entitlement_edit", club, template.pk, magic_entitlement.pk)
     response = admin_client.get(url)
     html = response.content.decode()
 
-    # The item value should be displayed (5000 cp = 50 gp)
-    assert "Value:" in html
-    assert "50 gp" in html
+    # No item value since there's no item field
+    assert "Value:" not in html
 
 
 @pytest.mark.story("S5")
@@ -320,14 +309,13 @@ def test_browse_catalogue_button_still_works_in_entry_form(
 
 
 @pytest.mark.story("S5")
-def test_browse_catalogue_button_still_works_in_magic_option_form(admin_client, club, template):
-    """The 'Browse catalogue' button is present in magic option form."""
-    url = u("magic_option_create", club, template.pk)
+def test_browse_catalogue_button_absent_in_magic_entitlement_form(admin_client, club, template):
+    """The 'Browse catalogue' button is NOT present in magic entitlement form."""
+    url = u("magic_entitlement_create", club, template.pk)
     response = admin_client.get(url)
     html = response.content.decode()
 
-    assert "Browse catalogue" in html
-    assert f"/c/{club.slug}/items/references/" in html
+    assert "Browse catalogue" not in html
 
 
 @pytest.mark.story("S5")
