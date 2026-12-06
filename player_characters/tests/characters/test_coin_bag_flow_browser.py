@@ -19,13 +19,13 @@ import pytest
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
+from playwright.sync_api import sync_playwright
 
 from accounts.models import User
 from items.models import Item
 from items.tests.factories import add_slot, make_coin_bag
 from ledger.services import Line, record
 from player_characters.models import Character
-from playwright.sync_api import sync_playwright
 
 DEMO_CLUB_SLUG = "demo"
 DEMO_PLAYER_EMAIL = "alice@example.com"
@@ -76,9 +76,7 @@ def _award(character, item, quantity=1, actor=None):
 
 
 def _detail_url(club_slug, character):
-    return reverse(
-        "characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk}
-    )
+    return reverse("characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk})
 
 
 def _open_url(club_slug, character, item):
@@ -112,7 +110,9 @@ def _assert_wheels(page, parts=COIN_PARTS_EXPECTED):
         """() => {
           const block = document.querySelector('[data-wm-coins]');
           const parts = JSON.parse(block.getAttribute('data-wm-coin-parts'));
-          const groups = Array.from(document.querySelectorAll('[data-wm-coin-wheels] .wm-coin-group'));
+          const groups = Array.from(
+            document.querySelectorAll('[data-wm-coin-wheels] .wm-coin-group')
+          );
           return {
             groups: groups.length,
             perGroup: groups.map(g => {
@@ -162,9 +162,7 @@ def _assert_live_and_text(page):
 @pytest.mark.parametrize(
     "viewport", [{"width": 1280, "height": 800}, {"width": 390, "height": 800}]
 )
-def test_coin_bag_modal_wheels_settle_and_live_text(
-    viewport, transactional_db, live_server
-):
+def test_coin_bag_modal_wheels_settle_and_live_text(viewport, transactional_db, live_server):
     """Modal: wheels settle, digits match the stored parts, live text reads
     the amount, Replay replays without a POST."""
     _seed_demo()
@@ -172,9 +170,7 @@ def test_coin_bag_modal_wheels_settle_and_live_text(
     character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
     session_id = _session_id(user)
 
-    bag = make_coin_bag(
-        character.club, name=BAG_NAME, min_cp=BAG_CP, max_cp=BAG_CP
-    )
+    bag = make_coin_bag(character.club, name=BAG_NAME, min_cp=BAG_CP, max_cp=BAG_CP)
     _award(character, bag, actor=user)
 
     with sync_playwright() as pw:
@@ -206,9 +202,7 @@ def test_coin_bag_modal_wheels_settle_and_live_text(
             page.wait_for_selector(COINS_STATE, timeout=10000)
             _assert_wheels(page)
 
-            assert len(post_requests) == 0, (
-                f"Replay made {len(post_requests)} POST request(s)"
-            )
+            assert len(post_requests) == 0, f"Replay made {len(post_requests)} POST request(s)"
         finally:
             browser.close()
 
@@ -227,9 +221,7 @@ def test_coin_bag_full_page_wheels_settle_and_live_text(transactional_db, live_s
     character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
     session_id = _session_id(user)
 
-    bag = make_coin_bag(
-        character.club, name=BAG_NAME, min_cp=BAG_CP, max_cp=BAG_CP
-    )
+    bag = make_coin_bag(character.club, name=BAG_NAME, min_cp=BAG_CP, max_cp=BAG_CP)
     _award(character, bag, actor=user)
 
     with sync_playwright() as pw:
@@ -237,10 +229,12 @@ def test_coin_bag_full_page_wheels_settle_and_live_text(transactional_db, live_s
         context = browser.new_context(viewport={"width": 1280, "height": 800})
         # Django CSRF compares the csrfmiddlewaretoken POST field with the
         # csrftoken cookie, so both must be present and equal.
-        context.add_cookies([
-            {"name": "sessionid", "value": session_id, "url": live_server.url},
-            {"name": "csrftoken", "value": "testtoken", "url": live_server.url},
-        ])
+        context.add_cookies(
+            [
+                {"name": "sessionid", "value": session_id, "url": live_server.url},
+                {"name": "csrftoken", "value": "testtoken", "url": live_server.url},
+            ]
+        )
         page = context.new_page()
         try:
             page.goto(live_server.url + _detail_url(DEMO_CLUB_SLUG, character))
@@ -290,9 +284,7 @@ def test_coin_bag_reduced_motion_settles_at_once(transactional_db, live_server):
     character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
     session_id = _session_id(user)
 
-    bag = make_coin_bag(
-        character.club, name=BAG_NAME, min_cp=BAG_CP, max_cp=BAG_CP
-    )
+    bag = make_coin_bag(character.club, name=BAG_NAME, min_cp=BAG_CP, max_cp=BAG_CP)
     _award(character, bag, actor=user)
 
     with sync_playwright() as pw:
@@ -345,9 +337,7 @@ def test_coin_bag_with_items_and_coins(transactional_db, live_server):
     character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
     session_id = _session_id(user)
 
-    bag = make_coin_bag(
-        character.club, name="Coin Bag with Item", min_cp=BAG_CP, max_cp=BAG_CP
-    )
+    bag = make_coin_bag(character.club, name="Coin Bag with Item", min_cp=BAG_CP, max_cp=BAG_CP)
     sword = Item.objects.create(club=character.club, name="Sword", value_cp=100)
     add_slot(bag, [(sword, 1, 1, 1)], chance_pct=100)
     _award(character, bag, actor=user)
@@ -385,9 +375,7 @@ def test_coin_bag_zero_cp_roll(transactional_db, live_server, monkeypatch):
     character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name__startswith="Aria")
     session_id = _session_id(user)
 
-    bag = make_coin_bag(
-        character.club, name="Zero Coin Bag", min_cp=0, max_cp=10
-    )
+    bag = make_coin_bag(character.club, name="Zero Coin Bag", min_cp=0, max_cp=10)
     _award(character, bag, actor=user)
 
     # Force roll_coins to return 0 so the bag pays out no coins.
