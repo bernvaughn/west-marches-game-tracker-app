@@ -26,7 +26,7 @@
         row.setAttribute("hidden", "");
       }
     });
-    var noMatch = stock.nextElementSibling;
+    var noMatch = stock.querySelector(".wm-shop-no-matches");
     if (noMatch && noMatch.classList.contains("wm-shop-no-matches")) {
       if (anyVisible) noMatch.setAttribute("hidden", "");
       else noMatch.removeAttribute("hidden");

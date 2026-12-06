@@ -209,3 +209,33 @@ def test_after_purchase_balance_and_cue(login, club, shop, always_open, characte
     body = visible_text(c.get(url("stock_fragment", club, shop.id)))
     assert "5 sp" in body
     assert "Need 5 sp more" in body
+
+
+# --- Sold-out rows: hidden by afford filter, no cue ----------------------
+
+
+def test_sold_out_row_not_affordable_no_cue(login, club, shop, always_open, character, rope):
+    record(character, "award", [Line(coins=1000)])  # plenty of coins
+    ShopStock.objects.create(shop=shop, item=rope, quantity=0, sell_percent=100)
+    c = login(character.owner.user)
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert 'data-afford="0"' in body
+    assert "Need" not in body
+
+
+# --- No items match message ---------------------------------------------
+
+
+def test_no_items_match_when_search_matches_nothing(login, club, shop, always_open, character, rope):
+    stock_rows(shop, [(rope, 2)])
+    c = login(character.owner.user)
+    body = c.get(url("detail", club, shop.id)).content.decode()
+    assert 'class="wm-shop-no-matches"' in body
+    assert "hidden" in body
+
+
+def test_all_sold_out_banner(login, club, shop, always_open, character, rope):
+    ShopStock.objects.create(shop=shop, item=rope, quantity=0, sell_percent=100)
+    c = login(character.owner.user)
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Everything here has been sold" in body
