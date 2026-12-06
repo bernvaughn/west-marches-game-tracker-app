@@ -23,8 +23,8 @@
 
 /* Each cell shows one digit, centered in the wheel viewport. */
 .wm-coin-cell {
-  height: 1em;
-  line-height: 1em;
+  height: 1.2em;
+  line-height: 1.2em;
   text-align: center;
   color: #e0e0e0;
   font-variant-numeric: tabular-nums;

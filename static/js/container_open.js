@@ -10,6 +10,8 @@
   var REVEALED_ATTR = "data-wm-revealed";
   var ITEM_ATTR = "data-wm-reveal-item";
   var LIVE_ATTR = "data-wm-live";
+  var COINS_ATTR = "data-wm-coins";
+  var ANNOUNCE_ATTR = "data-wm-coins-announce";
   var REPLAY_ATTR = "data-wm-replay";
   var FANFARE_ATTR = "data-fanfare";
   var ARMED_CLASS = "wm-reveal--armed";
@@ -34,7 +36,13 @@
     if (items.length) {
       parts.push("You received: " + items.map(function (item) { return item.textContent.trim(); }).join(", ") + ".");
     }
-    var coinSentence = window.wmCoinSpinner ? window.wmCoinSpinner.announcement(root) : "";
+    var coinSentence = "";
+    if (window.wmCoinSpinner) {
+      coinSentence = window.wmCoinSpinner.announcement(root);
+    } else {
+      var block = root.querySelector("[" + COINS_ATTR + "]");
+      if (block) coinSentence = block.getAttribute(ANNOUNCE_ATTR) || "";
+    }
     if (coinSentence) parts.push(coinSentence);
     if (!items.length && !coinSentence) {
       parts.push("Nothing was inside.");

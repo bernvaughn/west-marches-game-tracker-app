@@ -16,6 +16,7 @@
   var REVEAL_ITEM_ATTR = "data-wm-reveal-item";
   var LIVE_ATTR = "data-wm-live";
   var COINS_ATTR = "data-wm-coins";
+  var ANNOUNCE_ATTR = "data-wm-coins-announce";
   var REPLAY_ATTR = "data-wm-fanfare-replay";
   var SOUND_TOGGLE_ATTR = "data-wm-fanfare-sound";
   var ARMED_CLASS = "wm-fanfare--armed";
@@ -92,14 +93,19 @@
   /* Play the coin spinner for the given fanfare root. If the spinner script
      is not yet loaded (fragment script race), listen once for
      wm:coin-spinner-ready and then play. After playing, refresh the live text
-     so the coin sentence appears even when the spinner loaded late. */
+     so the coin sentence appears even when the spinner loaded late.
+     The COIN_SPINNER_READY flag prevents stacking listeners if Replay is
+     clicked before the script loads. */
+  var COIN_SPINNER_READY = false;
   function playCoinSpinner(root) {
     if (window.wmCoinSpinner) {
       window.wmCoinSpinner.play(root);
       liveText(root, messageFor(root));
       return;
     }
+    if (COIN_SPINNER_READY) return;
     document.addEventListener("wm:coin-spinner-ready", function () {
+      COIN_SPINNER_READY = true;
       window.wmCoinSpinner.play(root);
       liveText(root, messageFor(root));
     }, { once: true });
@@ -113,7 +119,13 @@
     if (items.length) {
       parts.push("You received: " + items.map(function (item) { return item.textContent.trim(); }).join(", ") + ".");
     }
-    var coinSentence = window.wmCoinSpinner ? window.wmCoinSpinner.announcement(root) : "";
+    var coinSentence = "";
+    if (window.wmCoinSpinner) {
+      coinSentence = window.wmCoinSpinner.announcement(root);
+    } else {
+      var block = root.querySelector("[" + COINS_ATTR + "]");
+      if (block) coinSentence = block.getAttribute(ANNOUNCE_ATTR) || "";
+    }
     if (coinSentence) parts.push(coinSentence);
     if (!items.length && !coinSentence) {
       parts.push("Nothing was inside.");

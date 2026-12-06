@@ -14,11 +14,12 @@
   var STATE_ATTR = "data-wm-coins-state";
   var WHEEL_STATE_ATTR = "data-wm-wheel-state";
   var DIGIT_ATTR = "data-wm-digit";
+  var ANNOUNCE_ATTR = "data-wm-coins-announce";
   var VALID_UNITS = { pp: 1, gp: 1, sp: 1, cp: 1 };
   var REDUCED_MQ = "(prefers-reduced-motion: reduce)";
   var BASE_MS = 1000;
   var DELTA_MAX = 250;
-  var TOTAL_CAP_MS = 2800;
+  var TOTAL_CAP_MS = 1800;
 
   var mq = window.matchMedia && window.matchMedia(REDUCED_MQ);
   var RUN_TOKEN = 0;
@@ -30,6 +31,8 @@
   function announcement(root) {
     var block = root && root.querySelector ? root.querySelector("[" + COINS_ATTR + "]") : null;
     if (!block) return "";
+    var announce = block.getAttribute(ANNOUNCE_ATTR);
+    if (announce) return announce;
     var partsText = block.getAttribute(PARTS_ATTR);
     if (!partsText) return "";
     var parts;
@@ -205,7 +208,7 @@
         var anim = strip.animate(
           [
             { transform: "translateY(0)" },
-            { transform: "translateY(-" + (20 + digitVal) + "em)" }
+            { transform: "translateY(-" + (digitVal * 1.2) + "em)" }
           ],
           {
             duration: duration,
@@ -217,6 +220,7 @@
         wheel.setAttribute(WHEEL_STATE_ATTR, "spinning");
 
         anim.onfinish = function () {
+          if (runId !== RUN_TOKEN) return;
           settleWheel(wheel, digit);
           wheelSettled();
         };

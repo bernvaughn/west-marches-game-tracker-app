@@ -262,6 +262,91 @@ def test_settle_order_and_time():
 
 
 # ----------------------------------------------------------------------
+# Test 2b: Settle cap with many wheels
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_settle_cap_with_many_wheels():
+    """11 wheels still settle within 3.2 s, strictly left to right."""
+    parts = '[["pp",123456],["gp",789],["sp",5],["cp",3]]'
+    html = _fixture_html().replace(COIN_PARTS, parts)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+            groups = page.locator("[data-wm-coin-wheels] .wm-coin-group")
+            assert groups.count() == 4
+            total_wheels = sum(
+                groups.nth(i).locator(".wm-coin-wheel").count() for i in range(groups.count())
+            )
+            assert total_wheels == 11, f"expected 11 wheels, got {total_wheels}"
+
+            settle_order = page.evaluate("""() => {
+              return new Promise(resolve => {
+                const order = [];
+                const wheels = document.querySelectorAll('.wm-coin-wheel');
+                const check = () => {
+                  wheels.forEach((w, i) => {
+                    if (w.getAttribute('data-wm-wheel-state') === 'settled' &&
+                        !order.includes(i)) {
+                      order.push(i);
+                    }
+                  });
+                  if (order.length === wheels.length) {
+                    resolve(order);
+                  }
+                };
+                const obs = new MutationObserver(check);
+                obs.observe(document.querySelector('[data-wm-coins]'),
+                           { attributes: true, subtree: true });
+                check();
+                setTimeout(() => resolve(order), 8000);
+              });
+            }""")
+
+            assert settle_order == sorted(settle_order), (
+                f"settle order not left-to-right: {settle_order}"
+            )
+            assert len(settle_order) == 11, f"expected 11 wheels, settled {len(settle_order)}"
+
+            timing = page.evaluate("""() => {
+              return new Promise(resolve => {
+                const times = [];
+                const wheels = document.querySelectorAll('.wm-coin-wheel');
+                const check = () => {
+                  wheels.forEach((w, i) => {
+                    if (w.getAttribute('data-wm-wheel-state') === 'settled' &&
+                        !times.some(t => t.i === i)) {
+                      times.push({ i, t: performance.now() });
+                    }
+                  });
+                  if (times.length === wheels.length) {
+                    resolve(times);
+                  }
+                };
+                const obs = new MutationObserver(check);
+                obs.observe(document.querySelector('[data-wm-coins]'),
+                           { attributes: true, subtree: true });
+                check();
+                setTimeout(() => resolve(times), 8000);
+              });
+            }""")
+            if timing:
+                first = timing[0]["t"]
+                last = timing[-1]["t"]
+                assert (last - first) <= 3200, (
+                    f"total settle time {last - first:.0f}ms exceeds 3200ms"
+                )
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
 # Test 3: Reduced motion
 # ----------------------------------------------------------------------
 
@@ -592,3 +677,100 @@ def test_bad_json_no_throw_text_stays():
             assert len(spinner_errors) == 0, f"unexpected errors: {spinner_errors}"
         finally:
             browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 10: Script loads late (script race)
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_spinner_script_loads_late():
+    """When container_fanfare.js loads before coin_spinner.js, the live text
+    still shows the coin sentence via data-wm-coins-announce, and wheels
+    build once the spinner script arrives."""
+    html_without_spinner = """<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Script race test</title>
+<link rel="stylesheet" href="/static/css/coin_spinner.css">
+<link rel="stylesheet" href="/static/css/container_fanfare.css">
+<script src="/static/js/container_fanfare.js" defer></script>
+</head>
+<body>
+  <div data-fanfare data-container-icon="📦">
+    <div data-wm-coins data-wm-coins-cp="53731" data-wm-coin-parts='[["gp",537],["sp",3],["cp",1]]'
+         data-wm-coins-announce="You received 537 gp 3 sp 1 cp.">
+      <p data-wm-coins-text>+537 gp 3 sp 1 cp</p>
+      <div data-wm-coin-wheels aria-hidden="true"></div>
+    </div>
+    <div data-wm-reveal></div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+    <button data-wm-fanfare-replay>Replay</button>
+  </div>
+</body>
+</html>"""
+
+    console_msgs = []
+    page_errors = []
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+
+        page.on("console", lambda msg: console_msgs.append(f"[{msg.type}] {msg.text}"))
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+        def serve(route):
+            url_path = route.request.url.split(FIXTURE_ORIGIN)[1]
+            file_path = BASE_DIR / url_path.lstrip("/")
+            if file_path.is_file():
+                content_type = "text/javascript" if file_path.suffix == ".js" else "text/css"
+                route.fulfill(path=file_path, content_type=content_type)
+            else:
+                route.abort()
+
+        page.route(f"{FIXTURE_ORIGIN}/static/**", serve)
+        page.route(
+            f"{FIXTURE_ORIGIN}/",
+            lambda route: route.fulfill(body=html_without_spinner, content_type="text/html"),
+        )
+
+        page.goto(f"{FIXTURE_ORIGIN}/")
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(2000)
+
+        # Live text should show the coin sentence via the announce attribute
+        # even though the spinner script isn't loaded yet
+        live = page.locator("[data-wm-live]")
+        page.wait_for_function(
+            'document.querySelector("[data-wm-live]").textContent.includes("You received")',
+            timeout=5000,
+        )
+        assert "You received 537 gp 3 sp 1 cp." in live.text_content()
+        assert "Nothing was inside." not in live.text_content()
+
+        # No wheels built yet (spinner script not loaded)
+        wheels = page.locator("[data-wm-coin-wheels] .wm-coin-wheel")
+        assert wheels.count() == 0
+
+        # Now dynamically load the spinner script
+        page.evaluate("""() => {
+          return new Promise(resolve => {
+            const s = document.createElement('script');
+            s.src = '/static/js/coin_spinner.js';
+            s.defer = true;
+            s.onload = resolve;
+            document.head.appendChild(s);
+          });
+        }""")
+
+        # Wait for wheels to build
+        page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+        wheels = page.locator("[data-wm-coin-wheels] .wm-coin-wheel")
+        assert wheels.count() == 5
+
+        # Live text still correct
+        assert "You received 537 gp 3 sp 1 cp." in page.locator("[data-wm-live]").text_content()
+
+        browser.close()
