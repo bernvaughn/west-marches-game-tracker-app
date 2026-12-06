@@ -131,12 +131,14 @@ def test_demo_gwen_badge(login):
         "Map requests",
         "Messages",
         "Downtime point requests",
+        "Player items to review",
     ):
         assert label in html
     # 1 batch + 6 pending proposed changes (shop_create, item_create,
     # item_update, downtime_action_create, shop_stock_update, bundle) +
-    # 1 proposed item + 1 map request + 3 messages + 1 downtime request = 13
-    assert 'approvals-total">13<' in html
+    # 1 proposed item + 1 map request + 3 messages + 1 downtime request
+    # + 3 player item review groups (Grandmother's locket, Lockpicks, Whetstone) = 16
+    assert 'approvals-total">16<' in html
 
 
 def test_no_trade_or_transfer_category_for_any_role(rf):
