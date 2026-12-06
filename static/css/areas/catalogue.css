@@ -107,6 +107,13 @@
 .wm-your-inventory-junk:empty { display: none; }
 
 /* ---- Forms and tables in this area ---- */
+
+/* Coin range fields: show only when "Is container" is checked.
+   The multi-widget renders as fieldset.wm-field (templates/forms/field.html). */
+#item-form:not(:has(input[name="is_container"]:checked)) .wm-field:has(input[name^="coins_"]) {
+  display: none;
+}
+
 .wm-stock-section { margin-top: var(--wm-space-6); }
 @media (max-width: 575.98px) {
   .wm-inline-form .btn, .wm-quest-turnin .btn, td.actions .btn { min-height: var(--wm-size-touch); }
