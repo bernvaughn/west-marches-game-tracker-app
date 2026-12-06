@@ -16,13 +16,13 @@ from accounts.dashboard_providers import (
     DowntimeDashboardProvider,
     QuestsDashboardProvider,
 )
-from player_characters.junk import get_junk_summary
-from player_characters.player_shop import listed_rows
 from downtime.models import DowntimePointEntry
 from ledger.models import LedgerEntry
 from play_sessions.last_session import latest_ended_session
 from play_sessions.upcoming import upcoming_sessions
 from player_characters import life
+from player_characters.junk import get_junk_summary
+from player_characters.player_shop import listed_rows
 from player_characters.sheet import xp_progress
 from starting_equipment.models import StartingEquipmentTemplate
 
@@ -168,25 +168,28 @@ def build_ready(request, club, character, membership, now):
     # --- Sell junk -------------------------------------------------------
     junk_rows = get_junk_summary(character)["rows"]
     has_junk = bool(junk_rows)
-    
+
     # What the open stall lists (empty list when stall is closed)
     listed = {r.item.pk: r.quantity for r in listed_rows(character)}
-    
+
     # Junk item types that are not fully listed in the open stall
     pending = [r for r in junk_rows if listed.get(r.item.pk, 0) < r.quantity]
-    
+
     # Done via stall: all junk exists and every item type is fully listed
     stall_done = has_junk and not pending
-    
+
     # Done via sale: no junk left and a sale happened since last session
     sold_done = since_date is not None and not has_junk and _junk_done_since(character, since_date)
-    
+
     if pending or stall_done or sold_done:
         if pending:
             label = f"Sell {len(pending)} junk item{'s' if len(pending) != 1 else ''}"
             done = False
         elif stall_done:
-            label = f"Listed {sum(listed.values())} junk item{'s' if sum(listed.values()) != 1 else ''} in your stall"
+            listed_total = sum(listed.values())
+            label = (
+                f"Listed {listed_total} junk item{'s' if listed_total != 1 else ''} in your stall"
+            )
             done = True
         else:  # sold_done
             label = "Sold junk"

@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from django.db import connection
@@ -13,8 +14,8 @@ from accounts.dashboard_providers import get_provider
 from accounts.models import Club, Membership, User
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimePointEntry
-from unittest.mock import patch
-from ledger.services import Line, held_items, record
+from items.models import Item
+from ledger.services import Line, record
 from play_sessions.models import PlayerRSVP, PlaySession
 from player_characters.junk import set_junk
 from player_characters.models import Character
@@ -22,7 +23,6 @@ from player_characters.player_shop import listed_quantity
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 from quests.services import turn_in as quest_turn_in
 from starting_equipment.models import StartingEquipmentTemplate
-from items.models import Item
 
 
 def _membership(player, club):
@@ -391,10 +391,7 @@ def test_junk_row_to_do_when_stall_closed(club, player, character, item, give):
 
 @pytest.mark.django_db
 @pytest.mark.story("U173")
-def test_junk_row_to_do_when_partial_listing_due_to_held_items(
-    club, player, character, item, give
-):
-    print("TEST STARTED")
+def test_junk_row_to_do_when_partial_listing_due_to_held_items(club, player, character, item, give):
     _ended_session(club)
     item.retired = False
     item.save(update_fields=["retired"])
@@ -405,18 +402,11 @@ def test_junk_row_to_do_when_partial_listing_due_to_held_items(
     character.save(update_fields=["shop_open"])
     # Hold 3 units - this simulates a pending trade/hold
     # The stall lists min(junk_qty, owned - held) = min(3, 5-3) = 2
-    from player_characters.player_shop import listed_rows
     import ledger.services
-    rows = listed_rows(character)
-    print(f"DEBUG BEFORE PATCH: listed_rows = {rows}")
-    with patch.object(ledger.services._service, 'held_items', return_value={item.pk: 3}):
-        rows = listed_rows(character)
-        print(f"DEBUG INSIDE PATCH: listed_rows = {rows}")
-        print(f"DEBUG INSIDE PATCH: listed = {{r.item.pk: r.quantity for r in rows}}")
-        
+
+    with patch.object(ledger.services._service, "held_items", return_value={item.pk: 3}):
         result = _ready_result(club, player, character)
         row = next((row for row in result["rows"] if row["key"] == "junk"), None)
-        print(f"DEBUG: row = {row}")
         assert row is not None
         assert row["done"] is False
         # Only 1 type of junk, partially listed -> Sell 1 junk item
@@ -462,7 +452,8 @@ def test_junk_row_sell_count_is_unlisted_types(club, player, character, item, gi
     character.save(update_fields=["shop_open"])
     # Hold all of item2 so only item1 is listed
     import ledger.services
-    with patch.object(ledger.services._service, 'held_items', return_value={item2.pk: 5}):
+
+    with patch.object(ledger.services._service, "held_items", return_value={item2.pk: 5}):
         result = _ready_result(club, player, character)
         row = next((row for row in result["rows"] if row["key"] == "junk"), None)
         assert row is not None
@@ -473,9 +464,7 @@ def test_junk_row_sell_count_is_unlisted_types(club, player, character, item, gi
 
 @pytest.mark.django_db
 @pytest.mark.story("U173")
-def test_junk_row_back_to_todo_when_stall_closed_after_done(
-    club, player, character, item, give
-):
+def test_junk_row_back_to_todo_when_stall_closed_after_done(club, player, character, item, give):
     _ended_session(club)
     item.retired = False
     item.save(update_fields=["retired"])
