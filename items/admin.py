@@ -37,6 +37,7 @@ class ItemAdminForm(forms.ModelForm):
             "retired",
             "is_container",
             "is_stacked",
+            "no_starting_equipment",
             "unit_name",
             "value_units",
         ]
@@ -83,7 +84,7 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 class ItemAdmin(admin.ModelAdmin):
     form = ItemAdminForm
     list_display = ["name", "club", "rarity", "magic_type", "value_cp", "is_stacked"]
-    list_filter = ["club", "rarity", "magic_type", "is_stacked"]
+    list_filter = ["club", "rarity", "magic_type", "is_stacked", "no_starting_equipment"]
     search_fields = ["name", "description"]
     autocomplete_fields = ["club"]
     date_hierarchy = "club__created"

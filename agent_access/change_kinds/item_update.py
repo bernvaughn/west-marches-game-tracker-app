@@ -8,6 +8,7 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     ITEM_FIELDS,
     active_name_clash,
+    fields_match,
     format_slots_text,
     item_fields,
     item_slots,
@@ -38,6 +39,7 @@ EDITABLE_FIELDS = [
     "weight_lb",
     "is_container",
     "is_stacked",
+    "no_starting_equipment",
     "unit_name",
     "value_units",
     "slots",
@@ -49,6 +51,7 @@ SUMMARY_LABELS = {
     "weight_hundredth_lb": "weight",
     "value_cp": "value",
     "gm_details": "gm details",
+    "no_starting_equipment": "not allowed as starting equipment",
 }
 
 
@@ -111,6 +114,8 @@ def validate(club, raw: dict) -> dict:
         cleaned["is_container"] = bool(raw["is_container"])
     if "is_stacked" in raw:
         cleaned["is_stacked"] = bool(raw["is_stacked"])
+    if "no_starting_equipment" in raw:
+        cleaned["no_starting_equipment"] = bool(raw["no_starting_equipment"])
     if "unit_name" in raw:
         cleaned["unit_name"] = validate_unit_name(raw["unit_name"])
     if "value_units" in raw:
@@ -207,6 +212,8 @@ def apply_payload_to_item(item, payload):
             if not value:
                 item.unit_name = ""
                 item.value_units = 1
+        elif field == "no_starting_equipment":
+            item.no_starting_equipment = value
         elif field == "unit_name":
             item.unit_name = value
         elif field == "value_units":
