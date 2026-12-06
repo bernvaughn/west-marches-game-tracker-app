@@ -3,7 +3,9 @@
 import pytest
 
 from items.models import Item
+from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
+    MagicEntitlement,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
@@ -339,6 +341,74 @@ class TestSeedDefaultStartingEquipment:
 
         holy_symbol_line.refresh_from_db()
         assert holy_symbol_line.quantity == 1  # Original
+
+    def test_magic_entitlements_created_on_first_run(self, club):
+        """First run creates magic entitlement rows matching DMG_MAGIC_TABLE."""
+        summary = seed_default_starting_equipment(club)
+
+        assert summary.magic_entitlements_created == len(DMG_MAGIC_TABLE)
+        assert summary.magic_entitlements_updated == 0
+
+        template = StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
+        entitlements = MagicEntitlement.objects.filter(template=template).all()
+        assert entitlements.count() == len(DMG_MAGIC_TABLE)
+
+        # Check each DMG table row exists
+        for min_level, max_level, rarity, count in DMG_MAGIC_TABLE:
+            ent = entitlements.get(min_level=min_level, max_level=max_level, rarity=rarity.value)
+            assert ent.count == count
+
+    def test_magic_entitlements_skipped_on_second_run(self, club):
+        """Second run without force adds no magic entitlement rows."""
+        # First run
+        summary1 = seed_default_starting_equipment(club)
+        assert summary1.magic_entitlements_created == len(DMG_MAGIC_TABLE)
+
+        # Second run
+        summary2 = seed_default_starting_equipment(club)
+        assert summary2.skipped is True
+        assert summary2.magic_entitlements_created == 0
+        assert summary2.magic_entitlements_updated == 0
+
+        # Count unchanged
+        template = StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
+        assert MagicEntitlement.objects.filter(template=template).count() == len(DMG_MAGIC_TABLE)
+
+    def test_force_updates_magic_entitlements(self, club):
+        """force=True updates magic entitlement counts."""
+        seed_default_starting_equipment(club)
+
+        # Modify an entitlement
+        template = StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
+        ent = MagicEntitlement.objects.filter(template=template, min_level=5, max_level=10).first()
+        ent.count = 99
+        ent.save()
+
+        # Run with force
+        summary = seed_default_starting_equipment(club, force=True)
+
+        assert summary.magic_entitlements_updated > 0
+        assert summary.magic_entitlements_created == 0
+
+        # Verify restored to DMG value
+        ent.refresh_from_db()
+        for min_level, max_level, rarity, count in DMG_MAGIC_TABLE:
+            if (
+                min_level == ent.min_level
+                and max_level == ent.max_level
+                and rarity.value == ent.rarity
+            ):
+                assert ent.count == count
+                break
+
+    def test_magic_entitlements_seed_summary_fields(self, club):
+        """SeedSummary includes magic_entitlements_created and updated fields."""
+        summary = seed_default_starting_equipment(club)
+
+        assert isinstance(summary.magic_entitlements_created, int)
+        assert isinstance(summary.magic_entitlements_updated, int)
+        assert summary.magic_entitlements_created == len(DMG_MAGIC_TABLE)
+        assert summary.magic_entitlements_updated == 0
 
     def test_force_updates_level_coins(self, club):
         """force=True updates level coins."""

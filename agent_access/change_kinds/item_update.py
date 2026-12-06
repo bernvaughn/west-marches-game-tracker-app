@@ -14,6 +14,7 @@ from .item import (
     item_slots,
     replace_slots,
     saved_payload_to_raw,
+    validate_coin_fields,
     validate_magic_type,
     validate_name,
     validate_rarity,
@@ -43,6 +44,9 @@ EDITABLE_FIELDS = [
     "unit_name",
     "value_units",
     "slots",
+    "coins_min_cp",
+    "coins_max_cp",
+    "coins_round_cp",
 ]
 
 # Lowercase labels for the Summary column of the Proposed changes list.
@@ -52,6 +56,9 @@ SUMMARY_LABELS = {
     "value_cp": "value",
     "gm_details": "gm details",
     "no_starting_equipment": "not allowed as starting equipment",
+    "coins_min_cp": "coins min",
+    "coins_max_cp": "coins max",
+    "coins_round_cp": "coins round",
 }
 
 
@@ -125,6 +132,22 @@ def validate(club, raw: dict) -> dict:
     if has_new_name:
         cleaned["new_name"] = validate_name(raw["new_name"])
 
+    # Coin fields: validate via validate_coin_fields with effective values.
+    # Also validate when is_container changes, so a stored range on a
+    # non-container is refused (flip to non-container keeping the range).
+    coin_keys = {"coins_min_cp", "coins_max_cp", "coins_round_cp"}
+    has_coin_key = bool(coin_keys & set(raw.keys()))
+    has_container_key = "is_container" in raw
+    if has_coin_key or has_container_key:
+        coin_raw = {k: raw[k] for k in coin_keys if k in raw}
+        coin_current = {
+            "coins_min_cp": item.coins_min_cp,
+            "coins_max_cp": item.coins_max_cp,
+            "coins_round_cp": item.coins_round_cp,
+        }
+        eff_is_container = cleaned.get("is_container", item.is_container)
+        cleaned.update(validate_coin_fields(coin_raw, eff_is_container, coin_current))
+
     # Cross-field validation: use effective values (proposed or current)
     eff_is_container = cleaned.get("is_container", item.is_container)
     eff_is_stacked = cleaned.get("is_stacked", item.is_stacked)
@@ -155,17 +178,33 @@ def validate(club, raw: dict) -> dict:
             )
 
     # If becoming container (wasn't before), need slots in payload or existing
+    # (unless a coin range is set, then slots may be empty)
     if eff_is_container and not item.is_container:
+        has_range = bool(
+            cleaned.get("coins_min_cp") is not None
+            or cleaned.get("coins_max_cp") is not None
+            or cleaned.get("coins_round_cp") is not None
+        )
         if "slots" not in cleaned or not cleaned.get("slots"):
-            raise ChangeInvalid(
-                "A new container needs at least one slot.",
-                errors={"slots": "A new container needs at least one slot."},
-            )
+            if not has_range:
+                raise ChangeInvalid(
+                    "A new container needs at least one slot.",
+                    errors={"slots": "A new container needs at least one slot."},
+                )
 
     # Validate slots if provided
     if "slots" in cleaned:
+        has_range = bool(
+            cleaned.get("coins_min_cp") is not None
+            or cleaned.get("coins_max_cp") is not None
+            or cleaned.get("coins_round_cp") is not None
+        )
         cleaned["slots"] = validate_slots(
-            club, eff_is_container, cleaned["slots"], container_pk=item.pk
+            club,
+            eff_is_container,
+            cleaned["slots"],
+            container_pk=item.pk,
+            allow_empty=has_range,
         )
     elif eff_is_container and cleaned.get("is_container") is True:
         # is_container changed to true but no slots provided
@@ -220,6 +259,12 @@ def apply_payload_to_item(item, payload):
             item.value_units = value
         elif field == "symbol":
             item.symbol = value
+        elif field == "coins_min_cp":
+            item.coins_min_cp = value
+        elif field == "coins_max_cp":
+            item.coins_max_cp = value
+        elif field == "coins_round_cp":
+            item.coins_round_cp = value
 
     # Handle rename
     if "new_name" in payload:
@@ -237,12 +282,11 @@ def snapshot(club, cleaned: dict) -> dict:
         return {}
     fields = item_fields(item)
     fields["weight_hundredth_lb"] = item.weight_hundredth_lb
-    result = {
+    return {
         "fields": fields,
         "slots": item_slots(item),
         "item_id": item.pk,
     }
-    return result
 
 
 def apply(change, actor):
@@ -292,7 +336,13 @@ def apply(change, actor):
     was_container = change.before.get("fields", {}).get("is_container", False)
     if payload.get("is_container") is True and not was_container:
         # Was not a container, now is - need slots
-        if not payload.get("slots"):
+        # (unless a coin range is set, then slots may be empty)
+        has_range = bool(
+            payload.get("coins_min_cp") is not None
+            or payload.get("coins_max_cp") is not None
+            or payload.get("coins_round_cp") is not None
+        )
+        if not payload.get("slots") and not has_range:
             raise ChangeInvalid(
                 "A new container needs at least one slot.",
                 errors={"slots": "A new container needs at least one slot."},
@@ -335,28 +385,9 @@ def undo(change, actor) -> None:
     if item is None:
         raise ChangeNotUndoable("The item no longer exists")
 
-    # Compare applied fields with current fields, skipping keys missing from before snapshot
-    before_fields = change.before.get("fields", {})
-    applied_fields = change.applied.get("fields", {})
-    current_fields = item_fields(item)
-
-    # Create a filter function that only checks keys present in before_fields
-    def check_match(applied, current, before):
-        for key, applied_value in applied.items():
-            if key == "slots":
-                continue
-            if key not in before:
-                continue
-            if key not in current:
-                continue
-            current_value = current[key]
-            if applied_value != current_value:
-                return False
-        return True
-
-    if not check_match(applied_fields, current_fields, before_fields):
+    if not fields_match(change.applied.get("fields", {}), item_fields(item)):
         raise ChangeNotUndoable("The item was edited after it was updated")
-    if item_slots(item) != change.before.get("slots", []):
+    if item_slots(item) != change.applied.get("slots", []):
         raise ChangeNotUndoable("The item's slots were edited after it was updated")
     # Check if any option item in the old slots table is gone
     old_slots = change.before.get("slots", [])
@@ -391,29 +422,13 @@ def undo(change, actor) -> None:
         item.no_starting_equipment = before_fields.get("no_starting_equipment", False)
     item.unit_name = before_fields.get("unit_name", "")
     item.value_units = before_fields.get("value_units", 1)
-
-    # Restore slots
-    replace_slots(item, change.before.get("slots", []))
-
-    item.save()
-    item.details = before_fields.get("details", "")
-    item.gm_details = before_fields.get("gm_details", "")
-    item.rarity = before_fields.get("rarity", "")
-    item.magic_type = before_fields.get("magic_type", "")
-    item.value_cp = before_fields.get("value_cp", 0)
-    # Convert weight_lb string back to hundredths
-    weight_lb_str = before_fields.get("weight_lb")
-    if weight_lb_str is not None:
-        item.weight_hundredth_lb = validate_weight_lb(weight_lb_str)
-    else:
-        item.weight_hundredth_lb = None
-    item.is_container = before_fields.get("is_container", False)
-    item.is_stacked = before_fields.get("is_stacked", False)
-    # Restore no_starting_equipment only if it was in the snapshot
-    if "no_starting_equipment" in before_fields:
-        item.no_starting_equipment = before_fields.get("no_starting_equipment", False)
-    item.unit_name = before_fields.get("unit_name", "")
-    item.value_units = before_fields.get("value_units", 1)
+    # Restore coin fields if present
+    if "coins_min_cp" in before_fields:
+        item.coins_min_cp = before_fields.get("coins_min_cp")
+    if "coins_max_cp" in before_fields:
+        item.coins_max_cp = before_fields.get("coins_max_cp")
+    if "coins_round_cp" in before_fields:
+        item.coins_round_cp = before_fields.get("coins_round_cp")
 
     # Restore slots
     replace_slots(item, change.before.get("slots", []))
@@ -458,6 +473,15 @@ def diff(change) -> list[DiffRow]:
         elif field in ("is_container", "is_stacked", "no_starting_equipment"):
             before_str = "Yes" if before_val else "No"
             after_str = "Yes" if after_val else "No"
+        elif field in ("coins_min_cp", "coins_max_cp", "coins_round_cp"):
+            if before_val not in (None, ""):
+                before_str = f"{format_coins(before_val)} ({before_val} cp)"
+            else:
+                before_str = "—"
+            if after_val not in (None, ""):
+                after_str = f"{format_coins(after_val)} ({after_val} cp)"
+            else:
+                after_str = "—"
         else:
             before_str = str(before_val) if before_val not in (None, "") else "—"
             after_str = str(after_val) if after_val not in (None, "") else "—"

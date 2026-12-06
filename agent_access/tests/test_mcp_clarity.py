@@ -428,3 +428,53 @@ def test_list_proposed_changes_no_edited_payload(gm_connection, club):
     assert row["edited_payload"] is None
     assert row["effective_payload"]["entries"][0]["coins"] == 50
     assert row["effective_payload"]["entries"][0]["coins_formatted"] == format_coins(50)
+
+
+# --- Coin range (A41) ---------------------------------------------------------
+
+
+def test_describe_mcp_units_has_coin_range_keys(gm_connection):
+    """units includes coins_min_cp, coins_max_cp, coins_round_cp as copper."""
+    ctx = _make_context(gm_connection)
+    result = describe_mcp(ctx)
+    units = result["units"]
+    assert units.get("coins_min_cp") == "copper"
+    assert units.get("coins_max_cp") == "copper"
+    assert units.get("coins_round_cp") == "copper"
+
+
+def test_describe_mcp_has_coin_range_rule(gm_connection):
+    """describe_mcp returns coin_range_rule with the conversion."""
+    ctx = _make_context(gm_connection)
+    result = describe_mcp(ctx)
+    assert "coin_range_rule" in result
+    rule = result["coin_range_rule"]
+    assert "5 gp = 500 cp" in rule
+    assert "1 pp = 1,000 cp" in rule
+
+
+def test_propose_item_description_has_coin_range_conversion(gm_connection):
+    """propose_item description mentions the copper conversion for coin range."""
+    tools = {t.name: t for t in async_to_sync(server.list_tools)()}
+    assert "propose_item" in tools
+    desc = tools["propose_item"].description
+    assert "5 gp = 500 cp" in desc
+    assert "1 pp = 1,000 cp" in desc
+
+
+def test_propose_item_update_description_has_coin_range_conversion(gm_connection):
+    """propose_item_update description mentions the copper conversion for coin range."""
+    tools = {t.name: t for t in async_to_sync(server.list_tools)()}
+    assert "propose_item_update" in tools
+    desc = tools["propose_item_update"].description
+    assert "5 gp = 500 cp" in desc
+    assert "1 pp = 1,000 cp" in desc
+
+
+def test_propose_bundle_description_has_coin_range_conversion(gm_connection):
+    """propose_bundle description mentions the copper conversion for coin range."""
+    tools = {t.name: t for t in async_to_sync(server.list_tools)()}
+    assert "propose_bundle" in tools
+    desc = tools["propose_bundle"].description
+    assert "5 gp = 500 cp" in desc
+    assert "1 pp = 1,000 cp" in desc

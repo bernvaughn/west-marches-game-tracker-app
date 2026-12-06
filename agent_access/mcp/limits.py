@@ -72,6 +72,8 @@ STARTING_EQUIPMENT_RULE = (
     "starting items. The flag is off by default. Admins can set it on any item."
 )
 
+COIN_RANGE_SENTENCE = "Coin range amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp."
+
 LIMITS = {
     "max_name": MAX_NAME,
     "max_description": MAX_DESCRIPTION,

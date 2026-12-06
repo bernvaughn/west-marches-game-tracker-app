@@ -81,6 +81,10 @@ class Command(BaseCommand):
             f"Level coins: {summary.level_coins_created} created, "
             f"{summary.level_coins_updated} updated"
         )
+        self.stdout.write(
+            f"Magic entitlements: {summary.magic_entitlements_created} created, "
+            f"{summary.magic_entitlements_updated} updated"
+        )
         if summary.packs_configured:
             self.stdout.write(f"Packs configured: {summary.packs_configured}")
 

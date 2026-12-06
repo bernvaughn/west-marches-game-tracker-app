@@ -2,6 +2,9 @@
 {% block content %}
 <form method="post" action="{% url 'items:create' club.slug %}" hx-post="{% url 'items:create' club.slug %}" hx-target="#app-modal .modal-content">
   {% csrf_token %}
+  {% if magic_request %}
+    <input type="hidden" name="magic_request" value="{{ magic_request.pk }}">
+  {% endif %}
   {{ block.super }}
 </form>
 {% endblock %}

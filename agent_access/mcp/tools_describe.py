@@ -127,7 +127,15 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50 cp."
     )
 
-    # 6. Rotation rule in words
+    # 6. Coin range rule in words
+    coin_range_rule = (
+        "A container may carry an optional coin range: coins_min_cp, coins_max_cp, "
+        "coins_round_cp, all in copper pieces. 5 gp = 500 cp, 1 pp = 1,000 cp. "
+        "A range on a non-container is refused. On update, unset keeps the value "
+        "and an explicit blank clears it."
+    )
+
+    # 7. Rotation rule in words
     rotation_rule = (
         "A rotation has a name, a start date (start_date) and an optional end date "
         "(end_date), which map to the rotation's open_date and close_date. No end "
@@ -154,6 +162,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "value_cp": "copper",
         "coins": "copper",
         "coins_cp": "copper",
+        "coins_min_cp": "copper",
+        "coins_max_cp": "copper",
+        "coins_round_cp": "copper",
         "cost": "downtime points",
         "entries[].weight": "relative chance",
         "sell_percent": "percent",
@@ -183,6 +194,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "allowed_values": allowed_values_out,
         "cost_rule": cost_rule,
         "coin_rule": coin_rule,
+        "coin_range_rule": coin_range_rule,
         "rotation_rule": rotation_rule,
         "weight_rule": weight_rule,
         "units": units,

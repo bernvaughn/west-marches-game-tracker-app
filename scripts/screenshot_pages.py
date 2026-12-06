@@ -271,10 +271,10 @@ EXCLUDED = {
     "starting_equipment:level_coins_create": "Stub view, Entry Mgmt child task.",
     "starting_equipment:level_coins_edit": "Stub view, Entry Mgmt child task.",
     "starting_equipment:level_coins_delete": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_option_list": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_option_create": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_option_edit": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_option_delete": "Stub view, Entry Mgmt child task.",
+    "starting_equipment:magic_entitlement_list": "Stub view, Entry Mgmt child task.",
+    "starting_equipment:magic_entitlement_create": "Stub view, Entry Mgmt child task.",
+    "starting_equipment:magic_entitlement_edit": "Stub view, Entry Mgmt child task.",
+    "starting_equipment:magic_entitlement_delete": "Stub view, Entry Mgmt child task.",
     "starting_equipment:claim": "POST only; claim starting equipment for a character.",
     "starting_equipment:choices": (
         "GET picker page; needs an unclaimed character with choice groups (demo state varies)."
@@ -285,6 +285,8 @@ EXCLUDED = {
     "starting_equipment:request_decide": "POST only; admin/GM approve or decline.",
     "starting_equipment:request_decide_confirm": "HTMX confirm modal; needs a starting request PK.",
     "starting_equipment:request_status": "HTMX partial for a request status row.",
+    "starting_equipment:magic_request_decide": "Club admin approve/decline magic item request.",
+    "starting_equipment:magic_request_decide_confirm": "HTMX confirm modal; magic item request PK.",
     "mcp": "A JSON-RPC endpoint, not a page.",
     "oauth2_provider:oauth-server-metadata": "A JSON metadata document.",
     "oauth2_provider:oauth-resource-metadata": "A JSON metadata document.",

@@ -3,7 +3,7 @@
 A proposal never creates an items.Item. A game master or club admin must approve it first.
 """
 
-from typing import Any
+from typing import Any, Union
 
 from django.db import transaction
 from django.urls import reverse
@@ -27,6 +27,8 @@ from agent_access.services.pending import (
 from ledger.coins import format_coins
 
 from .server import ToolError, agent_tool
+
+CoinValue = Union[int, str, None]
 
 
 def _review_url(mcp_ctx, club, proposal):
@@ -115,24 +117,30 @@ def propose_item(
     unit_name: str = "",
     value_units: int = 1,
     slots: list | None = None,
+    coins_min_cp: CoinValue = None,
+    coins_max_cp: CoinValue = None,
+    coins_round_cp: CoinValue = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
     """Propose a new catalogue item. It is not usable until a game master approves it.
 
-        Accepts every stored item field plus `slots` for containers.
-        Refused if an active item already has this name.
-        If you already proposed this name and it is still pending, that proposal is
-        returned with created: false. The same applies if you repeat the same
-        idempotency key.
+    Accepts every stored item field plus `slots` for containers.
+    Refused if an active item already has this name.
+    If you already proposed this name and it is still pending, that proposal is
+    returned with created: false. The same applies if you repeat the same
+    idempotency key.
 
-        Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-        value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
-        At most 20 pending item_create proposals per connection.
+    Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
+    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
+    At most 20 pending item_create proposals per connection.
 
-        Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     `no_starting_equipment` true means players cannot pick the item as a magic starting item.
+    Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
+    Pass coins_min_cp, coins_max_cp, coins_round_cp (all in copper) for a coin
+    range on a container. Send blank to clear.
     """
     name = (name or "").strip()
     if not name:
@@ -185,6 +193,12 @@ def propose_item(
         raw["value_units"] = value_units
     if slots is not None:
         raw["slots"] = slots
+    if coins_min_cp is not None:
+        raw["coins_min_cp"] = coins_min_cp
+    if coins_max_cp is not None:
+        raw["coins_max_cp"] = coins_max_cp
+    if coins_round_cp is not None:
+        raw["coins_round_cp"] = coins_round_cp
 
     club = ctx.club
     connection = ctx.connection
@@ -255,25 +269,32 @@ def propose_item_update(
     unit_name: str | None = None,
     value_units: int | None = None,
     slots: list | None = None,
+    coins_min_cp: CoinValue = None,
+    coins_max_cp: CoinValue = None,
+    coins_round_cp: CoinValue = None,
     new_name: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
     """Change named fields of one catalogue item.
 
-        Identifies the item by name (case-insensitive). At least one field must be
-        provided. Use `new_name` to rename. `slots` replaces the whole loot table.
-        Nothing changes until a club admin approves it.
+    Identifies the item by name (case-insensitive). At least one field must be
+    provided. Use `new_name` to rename. `slots` replaces the whole loot table.
+    Nothing changes until a club admin approves it.
 
-        Refused if the item changed since the proposal (stale) at approval time.
+    Refused if the item changed since the proposal (stale) at approval time.
 
-        Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-        value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
-        At most 20 pending item_update proposals per connection.
+    Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
+    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
+    At most 20 pending item_update proposals per connection.
 
-        Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     `no_starting_equipment` true means players cannot pick the item as a magic starting item.
+    Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
+    Pass coins_min_cp, coins_max_cp, coins_round_cp (all in copper) to set a coin
+    range on a container. Send blank ("") to clear all three. Unset (None) keeps
+    the current value.
     """
     name = (name or "").strip()
     if not name:
@@ -316,6 +337,12 @@ def propose_item_update(
         raw["value_units"] = value_units
     if slots is not None:
         raw["slots"] = slots
+    if coins_min_cp is not None:
+        raw["coins_min_cp"] = coins_min_cp
+    if coins_max_cp is not None:
+        raw["coins_max_cp"] = coins_max_cp
+    if coins_round_cp is not None:
+        raw["coins_round_cp"] = coins_round_cp
     if new_name is not None:
         raw["new_name"] = new_name
 

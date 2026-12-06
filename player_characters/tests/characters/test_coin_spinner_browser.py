@@ -86,7 +86,7 @@ def _fixture_html(
     return f"""<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><title>Coin spinner fixture</title>{script_tags}</head>
-<body>
+<body style="font-family: system-ui, sans-serif;">
 {modal_html}
   <div data-fanfare data-container-icon="📦">
 {coins_block}{items_html}
@@ -336,6 +336,65 @@ def test_wheel_shows_right_digit():
 
             finally:
                 browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 2d: No digit clipping
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_no_digit_clipping():
+    """Wheel width is sufficient to show each digit without clipping.
+    For each wheel, the cell's text width must be <= wheel clientWidth."""
+    html = _fixture_html()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+            page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+
+            # For each wheel, find the visible cell and compare its text
+            # width with the wheel's clientWidth. Text width must be <= clientWidth.
+            result = page.evaluate("""() => {
+              const wheels = document.querySelectorAll('.wm-coin-wheel');
+              return Array.from(wheels).map(w => {
+                const wrect = w.getBoundingClientRect();
+                const wcy = wrect.top + wrect.height / 2;
+                const strip = w.querySelector('.wm-coin-strip');
+                let visibleCell = null;
+                strip.querySelectorAll('.wm-coin-cell').forEach(cell => {
+                  const crect = cell.getBoundingClientRect();
+                  const ccy = crect.top + crect.height / 2;
+                  if (ccy >= wrect.top && ccy <= wrect.bottom) {
+                    visibleCell = cell;
+                  }
+                });
+                if (!visibleCell) return { ok: false, reason: 'no visible cell' };
+                // Create a temporary span to measure text width
+                const measure = document.createElement('span');
+                measure.style.visibility = 'hidden';
+                measure.style.position = 'absolute';
+                measure.style.font = window.getComputedStyle(visibleCell).font;
+                measure.textContent = visibleCell.textContent;
+                document.body.appendChild(measure);
+                const textWidth = measure.getBoundingClientRect().width;
+                document.body.removeChild(measure);
+                const clientWidth = w.clientWidth;
+                return { ok: textWidth <= clientWidth, textWidth, clientWidth };
+              });
+            }""")
+
+            for i, r in enumerate(result):
+                assert r["ok"], (
+                    f"wheel {i}: text width {r['textWidth']:.1f}px > "
+                    f"wheel clientWidth {r['clientWidth']:.1f}px"
+                )
+        finally:
+            browser.close()
 
 
 # ----------------------------------------------------------------------

@@ -122,10 +122,14 @@ class ItemForm(forms.ModelForm):
         ]
         widgets = {"rarity": forms.Select(attrs={"data-rarity-select": ""})}
 
-    def __init__(self, *args, club, **kwargs):
+    def __init__(self, *args, club, locked_rarity=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
         self.fields["rarity"].choices = [("", "—"), *rarity.GROUPS]
+        if locked_rarity:
+            self.fields["rarity"].initial = locked_rarity
+            self.fields["rarity"].disabled = True
+            self.fields["rarity"].help_text = "Locked to the slot's rarity"
         self.fields["magic_type"].choices = [("", NONE_LABEL), *MagicType.choices]
         self.fields["magic_type"].label = "Magic item type"
         self.fields["value"].help_text = format_html(

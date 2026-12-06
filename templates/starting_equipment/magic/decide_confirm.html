@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ action }} Magic Item Request{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'accounts:message_inbox' request.club.slug %}">Inbox</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ action }} Magic Item Request</li>
+    </ol>
+  </nav>
+
+  <div class="card">
+    <div class="card-header">
+      <h1 class="h4 mb-0">{{ action }} Magic Item Request</h1>
+    </div>
+    <div class="card-body">
+      <form method="post" action="{% url 'starting_equipment:magic_request_decide' request.club.slug magic_request.pk decision %}">
+        {% csrf_token %}
+        <input type="hidden" name="filter" value="{{ request.GET.filter|default:'open' }}">
+        <input type="hidden" name="kind" value="{{ request.GET.kind|default:'all' }}">
+
+        <p>Are you sure you want to {{ decision }} the magic item request
+        for <strong>{{ magic_request.character.name }}</strong>
+        {% if magic_request.character.is_archived %}
+          <span class="badge text-bg-secondary">Archived</span>
+        {% endif %}
+        ({{ magic_request.name }}, {{ magic_request.slot.get_rarity_display }})?</p>
+
+        <div class="mb-3">
+          <label class="form-label">Description</label>
+          <div class="form-control-plaintext">{{ magic_request.description|linebreaksbr }}</div>
+        </div>
+
+        {% if decision == "decline" %}
+          <div class="mb-3">
+            <label class="form-label" for="id_decision_note">Decision note <span class="text-danger">*</span></label>
+            <textarea
+              name="decision_note"
+              id="id_decision_note"
+              class="form-control"
+              rows="3"
+              placeholder="Reason for declining..."
+              required></textarea>
+            <div class="form-text">A note is required when declining a magic item request.</div>
+          </div>
+        {% elif decision == "approve" %}
+          <div class="alert alert-info">
+            <strong>Approve flow:</strong> This will open the item creation form pre-filled with the requested
+            name and description, and the rarity locked to <strong>{{ magic_request.slot.get_rarity_display }}</strong>.
+            Complete the item form to create the catalogue item and grant it to the character in one transaction.
+          </div>
+        {% endif %}
+
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-{% if decision == "approve" %}success{% else %}danger{% endif %}">{{ action }}</button>
+          <a href="{% url 'accounts:message_inbox' request.club.slug %}?status={{ request.GET.filter|default:'open' }}&kind={{ request.GET.kind|default:'all' }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
