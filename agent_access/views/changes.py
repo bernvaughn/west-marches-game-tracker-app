@@ -14,6 +14,7 @@ from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
 from ..models import ProposedChange
 from ..previews import preview_for
+from ..services.bulk import SESSION_KEY, BulkResult
 from ..services.changes import approve, edit, reject, undo
 
 FILTERS = ["pending", "approved", "rejected", "reversed"]
@@ -240,6 +241,7 @@ def change_list(request, club_slug):
         change.summary = change_summary(change)
         changes.append(change)
         kinds[change.kind] = change.kind_label
+    bulk_result = BulkResult.from_session(request.session.pop(SESSION_KEY, None))
     return render(
         request,
         "agent_access/changes/list.html",
@@ -249,6 +251,7 @@ def change_list(request, club_slug):
             "filters": FILTERS,
             "kind_filter": kind_filter,
             "kinds": sorted(kinds.items()),
+            "bulk_result": bulk_result,
         },
     )
 
