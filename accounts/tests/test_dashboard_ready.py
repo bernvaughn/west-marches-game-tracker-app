@@ -22,7 +22,12 @@ from player_characters.models import Character
 from player_characters.player_shop import listed_quantity
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 from quests.services import turn_in as quest_turn_in
-from starting_equipment.models import StartingEquipmentTemplate
+from starting_equipment.models import (
+    MagicEntitlement,
+    MagicStartingSlot,
+    StartingEquipmentLevelCoins,
+    StartingEquipmentTemplate,
+)
 
 
 def _membership(player, club):
@@ -618,6 +623,143 @@ def test_starting_equipment_row_absent(club, player, character):
     character.save(update_fields=["char_class", "starting_equipment_claimed"])
     result = _ready_result(club, player, character)
     assert all(row["key"] != "starting_equipment" for row in result["rows"])
+
+
+# ---------------------------------------------------------------------------
+# Claim magic starting items row (story U194)
+# ---------------------------------------------------------------------------
+
+
+def _make_magic_character(club, player, level=5, claimed=True, dead=False, archived=False):
+    owner = Membership.objects.get(user=player, club=club)
+    return Character.objects.create(
+        club=club,
+        owner=owner,
+        name="Ready Char",
+        char_class="Fighter",
+        background="Acolyte",
+        level=level,
+        starting_equipment_claimed=claimed,
+        died_on=timezone.localdate() if dead else None,
+        archived_at=timezone.now() if archived else None,
+    )
+
+
+def _make_magic_template(club):
+    template = StartingEquipmentTemplate.objects.create(
+        club=club, name="Magic Template", is_active=True
+    )
+    MagicEntitlement.objects.create(
+        template=template, min_level=2, max_level=4, rarity="common", count=1
+    )
+    MagicEntitlement.objects.create(
+        template=template, min_level=5, max_level=10, rarity="uncommon", count=1
+    )
+    return template
+
+
+def _magic_row(result, club, character):
+    row = next((row for row in result["rows"] if row["key"] == "magic_starting_items"), None)
+    assert row is not None
+    assert row["label"] == "Claim magic starting items"
+    assert row["url"] == reverse(
+        "starting_equipment:magic_step",
+        kwargs={"club_slug": club.slug, "character_pk": character.pk},
+    )
+    assert row["done"] is False
+    return row
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_magic_row_shows_for_claimed_level_5_character_no_slots(club, player):
+    _make_magic_template(club)
+    character = _make_magic_character(club, player, level=5, claimed=True)
+    result = _ready_result(club, player, character)
+    _magic_row(result, club, character)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_magic_row_shows_with_open_slot(club, player):
+    _make_magic_template(club)
+    character = _make_magic_character(club, player, level=5, claimed=True)
+    MagicStartingSlot.objects.create(
+        character=character, rarity="uncommon", position=1, state="open"
+    )
+    result = _ready_result(club, player, character)
+    _magic_row(result, club, character)
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_magic_row_clears_when_all_slots_picked(club, player):
+    _make_magic_template(club)
+    character = _make_magic_character(club, player, level=5, claimed=True)
+    item = Item.objects.create(club=club, name="Potion", value_cp=5000, rarity="uncommon")
+    MagicStartingSlot.objects.create(
+        character=character, rarity="uncommon", position=1, state="picked", item=item
+    )
+    result = _ready_result(club, player, character)
+    assert all(row["key"] != "magic_starting_items" for row in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_magic_row_absent_at_level_1(club, player):
+    _make_magic_template(club)
+    character = _make_magic_character(club, player, level=1, claimed=True)
+    result = _ready_result(club, player, character)
+    assert all(row["key"] != "magic_starting_items" for row in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_magic_row_absent_with_no_template(club, player):
+    character = _make_magic_character(club, player, level=5, claimed=True)
+    result = _ready_result(club, player, character)
+    assert all(row["key"] != "magic_starting_items" for row in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_magic_row_absent_when_gear_unclaimed_and_gear_exists(club, player):
+    # Not claimed and regular claim would grant gear (level coins) -> step closed.
+    template = StartingEquipmentTemplate.objects.create(
+        club=club, name="Magic Template", is_active=True
+    )
+    MagicEntitlement.objects.create(
+        template=template, min_level=5, max_level=10, rarity="uncommon", count=1
+    )
+    StartingEquipmentLevelCoins.objects.create(template=template, level=5, coins_cp=5000)
+    character = _make_magic_character(club, player, level=5, claimed=False)
+    MagicStartingSlot.objects.create(
+        character=character, rarity="uncommon", position=1, state="open"
+    )
+    result = _ready_result(club, player, character)
+    assert all(row["key"] != "magic_starting_items" for row in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_magic_row_absent_for_dead_character(club, player):
+    _make_magic_template(club)
+    character = _make_magic_character(club, player, level=5, claimed=True, dead=True)
+    MagicStartingSlot.objects.create(
+        character=character, rarity="uncommon", position=1, state="open"
+    )
+    result = _ready_result(club, player, character)
+    assert all(row["key"] != "magic_starting_items" for row in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_magic_row_does_not_affect_regular_starting_equipment_row(club, player):
+    StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
+    character = _make_magic_character(club, player, level=1, claimed=False)
+    result = _ready_result(club, player, character)
+    assert any(row["key"] == "starting_equipment" for row in result["rows"])
+    assert all(row["key"] != "magic_starting_items" for row in result["rows"])
 
 
 # ---------------------------------------------------------------------------

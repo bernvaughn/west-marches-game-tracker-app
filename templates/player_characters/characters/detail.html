@@ -13,6 +13,7 @@
   {% endif %}
   {% if can_handover %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:handover' club.slug character.pk %}" data-wm-tooltip title="Give this character to another player.">Hand over</a>{% endif %}
   {% if can_request_starting_equipment and has_magic_options %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'starting_equipment:request_new' club.slug character.pk %}" hx-get="{% url 'starting_equipment:request_new' club.slug character.pk %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-tooltip title="Request a magic starting item from the active template for this character." aria-label="Request starting equipment">{% include "components/icon.html" with name="gift" label="Request starting equipment" %}</a>{% endif %}
+  {% if can_open_magic_step %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'starting_equipment:magic_step' club.slug character.pk %}" data-wm-tooltip title="Open the magic starting items step to pick or request items for your slots." aria-label="Magic items">{% include "components/icon.html" with name="magic" label="Magic items" %}</a>{% endif %}
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">History</a>
   <div class="btn-group btn-group-sm" role="group" data-wm-tooltip title="Print options">
     <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Print" data-wm-tooltip>
@@ -222,10 +223,37 @@
       {% endif %}
       {% include "player_characters/characters/_carrying.html" %}
     </section>
-    <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-starting-requests">
-      <h2 class="wm-sheet-box-title" id="sheet-starting-requests">Magic starting item requests</h2>
-      {% if starting_requests %}
+    <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-magic-slots">
+      <h2 class="wm-sheet-box-title" id="sheet-magic-slots">Magic starting items</h2>
+      {% if magic_slots %}
       <div class="wm-table-scroll"><table class="table table-sm wm-data-table wm-sheet-table">
+        <thead><tr><th>Rarity</th><th>State</th><th>Item</th><th>Note</th></tr></thead>
+        <tbody>
+        {% for slot in magic_slots %}
+        <tr>
+          <td>{{ slot.rarity|title }}</td>
+          <td>
+            {% if slot.state == "open" %}{% include "components/badge.html" with text="Open" status="info" %}
+            {% elif slot.state == "requested" %}{% include "components/badge.html" with text="Waiting on an admin" status="warning" %}
+            {% elif slot.state == "picked" %}{% include "components/badge.html" with text="Picked" status="success" %}
+            {% else %}{% include "components/badge.html" with text=slot.state|title status="neutral" %}{% endif %}
+          </td>
+          <td>{% if slot.item %}{% include "items/_item_name.html" with item=slot.item %}{% else %}<span class="wm-sheet-note">—</span>{% endif %}</td>
+          <td>{% if slot.decline_note %}{{ slot.decline_note }}{% else %}<span class="wm-sheet-note">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <p class="wm-sheet-note">
+        {% if can_open_magic_step %}Open the Magic items step to see your slots.{% else %}No magic starting items.{% endif %}
+      </p>
+      {% endif %}
+    </section>
+    {% if starting_requests %}
+    <details class="wm-sheet-box wm-sheet-full mt-3" aria-labelledby="sheet-legacy-requests">
+      <summary class="wm-sheet-box-title" id="sheet-legacy-requests">Legacy magic item requests</summary>
+      <div class="wm-table-scroll mt-2"><table class="table table-sm wm-data-table wm-sheet-table">
         <thead><tr><th>Item</th><th class="num">Qty</th><th>Note</th><th>Status</th><th class="no-print">Decided</th></tr></thead>
         <tbody>
         {% for req in starting_requests %}
@@ -256,10 +284,8 @@
         {% endfor %}
         </tbody>
       </table></div>
-      {% else %}
-      <p class="wm-sheet-note">No magic starting item requests.</p>
-      {% endif %}
-    </section>
+    </details>
+    {% endif %}
     <section class="wm-sheet-box wm-sheet-full wm-sheet-ledger-box" aria-labelledby="sheet-ledger">
       <h2 class="wm-sheet-box-title" id="sheet-ledger">Recent ledger entries</h2>
       <ul class="wm-sheet-ledger">
