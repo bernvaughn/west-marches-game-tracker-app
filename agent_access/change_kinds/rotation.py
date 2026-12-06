@@ -133,8 +133,6 @@ def shop_labels(change, shops):
     ``change.parent.children`` by temp id, or fall back to the temp id when the
     change is unsaved or has no sibling.
     """
-    from shops.models import Shop
-
     club = change.club
     rows = []
     shop_ids = [s.get("shop_id") for s in shops if s.get("shop_id") is not None]

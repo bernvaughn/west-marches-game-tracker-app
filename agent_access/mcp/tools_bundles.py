@@ -78,14 +78,15 @@ def propose_bundle(
     items: list[dict] | None = None,
     shops: list[dict] | None = None,
     stock: list[dict] | None = None,
+    rotation: dict | None = None,
     action: dict | None = None,
     quest: dict | None = None,
     name: str = "",
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose a bundle: items, shops, stock, one downtime action and
-    one quest approved in one step.
+    """Propose a bundle: items, shops, stock, at most one rotation, one
+    downtime action and one quest approved in one step.
 
     Each item takes the ``propose_item`` fields plus a required ``temp_id``
     (for example ``$rope``). Each shop takes the ``propose_shop`` fields plus a
@@ -96,6 +97,13 @@ def propose_bundle(
       ``bundle_units``, ``quantity``, ``sell_percent``, ``buy_percent``
     - optional ``temp_id`` (default ``$stock1``, ``$stock2``...)
 
+    The rotation takes the ``propose_rotation`` fields plus an optional
+    ``temp_id`` (default ``$rotation``). Its ``shops`` entries name bundle
+    shops by ``shop_ref`` (temp id of a shop in this bundle) or ``shop_id``
+    (existing shop id). The rotation waits for its shops: it can only be
+    approved after the shops it lists are approved. A bundle may hold at most
+    one rotation.
+
     The action takes the ``propose_downtime_action`` fields plus an optional
     ``temp_id`` (default ``$action``).
 
@@ -104,13 +112,14 @@ def propose_bundle(
     ``item_ref`` (temp id of an item in this bundle) in place of ``item_id``.
     A bundle may hold at most one quest.
 
-    Children are created in order: items first, then shops, then stock, then the
-    action, then the quest. An action's reward items and a container's slot
-    options can reference earlier items via ``item_ref: "$temp_id"`` in place of
-    ``item_id`` (for example ``entries[*].items[*].item_ref`` or
-    ``slots[*].options[*].item_ref``). Stock lines reference their items via
-    ``item_ref`` and their shop via ``shop_ref`` (or ``shop_id`` for an existing
-    shop). Quest requirements and rewards reference items via ``item_ref``.
+    Children are created in order: items first, then shops, then stock, then
+    the rotation, then the action, then the quest. An action's reward items and
+    a container's slot options can reference earlier items via
+    ``item_ref: "$temp_id"`` in place of ``item_id`` (for example
+    ``entries[*].items[*].item_ref`` or ``slots[*].options[*].item_ref``).
+    Stock lines reference their items via ``item_ref`` and their shop via
+    ``shop_ref`` (or ``shop_id`` for an existing shop). Quest requirements and
+    rewards reference items via ``item_ref``.
 
     Limits: 1 to 25 children total, note at most 2000 characters,
     idempotency_key at most 200 characters, at most 20 pending bundles per
@@ -139,6 +148,8 @@ def propose_bundle(
         flat["shops"] = shops
     if stock is not None:
         flat["stock"] = stock
+    if rotation is not None:
+        flat["rotation"] = rotation
     if action is not None:
         flat["action"] = action
     if quest is not None:

@@ -361,8 +361,11 @@ def validate(club, raw: dict) -> dict:
                     )
         if child["kind"] == "rotation_create":
             payload = child["payload"]
-            if "shop_id" in payload and "shop_ref" in payload:
-                errors[temp_id] = f"{temp_id}: both shop_id and shop_ref provided."
+            for shop_idx, s in enumerate(payload.get("shops") or []):
+                if isinstance(s, dict) and "shop_id" in s and "shop_ref" in s:
+                    errors[f"{temp_id}.shops[{shop_idx}]"] = (
+                        f"{temp_id}: shops[{shop_idx}]: both shop_id and shop_ref provided."
+                    )
 
     if errors:
         raise ChangeInvalid(next(iter(errors.values())), errors=errors)
@@ -837,6 +840,17 @@ def flat_to_children(flat: dict) -> list[dict]:
                         f"Use propose_shop_stock to change or remove stock."
                     )
             children.append({"temp_id": temp_id, "kind": "shop_stock_update", "payload": payload})
+    # Rotation (after stock, before action: order is items, shops, stock,
+    # rotation, action, quest; the rotation waits for its shops).
+    rotation = flat.get("rotation")
+    if rotation is not None:
+        if not isinstance(rotation, dict):
+            raise ChangeInvalid("rotation must be an object.")
+        payload = dict(rotation)
+        temp_id = payload.pop("temp_id", "$rotation")
+        if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+            raise ChangeInvalid("rotation: temp_id must match ^\\$[a-z][a-z0-9_]{0,38}$")
+        children.append({"temp_id": temp_id, "kind": "rotation_create", "payload": payload})
     # Action
     if action is not None:
         payload = dict(action)
@@ -966,7 +980,7 @@ def update_bundle_children(connection, parent, raw, note):
     children_raw = raw.get("children")
     if children_raw is None:
         flat = {}
-        for key in ("items", "shops", "stock", "action", "quest"):
+        for key in ("items", "shops", "stock", "rotation", "action", "quest"):
             if key in raw:
                 flat[key] = raw[key]
         children_raw = flat_to_children(flat)
@@ -1011,6 +1025,11 @@ def update_bundle_children(connection, parent, raw, note):
     quest_count = sum(1 for c in children_raw if c.get("kind") == "quest_create")
     if quest_count > 1:
         raise ChangeInvalid("A bundle may hold at most one quest.")
+
+    # One rotation rule.
+    rotation_count = sum(1 for c in children_raw if c.get("kind") == "rotation_create")
+    if rotation_count > 1:
+        raise ChangeInvalid("A bundle may hold at most one rotation.")
 
     # 3. Check frozen children for DROPPED before validate (refs would fail).
     existing_children = {c.temp_id: c for c in parent.children.all()}

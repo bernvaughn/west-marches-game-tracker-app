@@ -53,6 +53,8 @@ def _child_cards(parent):
                 created_url = reverse("shops:detail", args=[club_slug, child.target_id])
             elif child.kind == "quest_create":
                 created_url = reverse("quests:edit", args=[club_slug, child.target_id])
+            elif child.kind == "rotation_create":
+                created_url = reverse("shops:rotation_edit", args=[club_slug, child.target_id])
         # Mark children whose admin edits were replaced by the agent
         replaced = bool(child.replaced_edits)
         cards.append(
