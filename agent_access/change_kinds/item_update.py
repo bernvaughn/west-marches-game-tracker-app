@@ -43,6 +43,14 @@ EDITABLE_FIELDS = [
     "slots",
 ]
 
+# Lowercase labels for the Summary column of the Proposed changes list.
+SUMMARY_LABELS = {
+    "new_name": "name",
+    "weight_hundredth_lb": "weight",
+    "value_cp": "value",
+    "gm_details": "gm details",
+}
+
 
 def validate(club, raw: dict) -> dict:
     """Validate raw input and return a cleaned dict: name plus fields to change.
