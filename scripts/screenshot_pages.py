@@ -285,6 +285,7 @@ EXCLUDED = {
     "starting_equipment:request_decide": "POST only; admin/GM approve or decline.",
     "starting_equipment:request_decide_confirm": "HTMX confirm modal; needs a starting request PK.",
     "starting_equipment:request_status": "HTMX partial for a request status row.",
+    "starting_equipment:magic_request": "New magic item request modal; needs a slot pk.",
     "starting_equipment:magic_request_decide": "Club admin approve/decline magic item request.",
     "starting_equipment:magic_request_decide_confirm": "HTMX confirm modal; magic item request PK.",
     "starting_equipment:magic_step": "New magic starting items step; "

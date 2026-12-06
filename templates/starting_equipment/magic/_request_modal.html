@@ -30,8 +30,7 @@
         rows="4"
         maxlength="5000"
         placeholder="What does it look like? What does it do?"
-        required
-    ></textarea>
+        required>{{ form.description.value|default:'' }}</textarea>
     <div class="form-text">Describe the item (max 5000 characters).</div>
 </div>
 {% endblock %}

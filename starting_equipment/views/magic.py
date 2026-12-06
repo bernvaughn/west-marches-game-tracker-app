@@ -277,7 +277,7 @@ def magic_request(request, club_slug, character_pk, slot_pk):
                 club_slug=club_slug,
                 character_pk=character.pk,
             )
-        # Invalid form: re-render modal with errors
+        # Invalid form: re-render modal (htmx) or page (non-htmx) with errors
         if is_htmx(request):
             context = {
                 "character": character,
@@ -298,6 +298,26 @@ def magic_request(request, club_slug, character_pk, slot_pk):
                 ),
             }
             return render(request, "starting_equipment/magic/_request_modal.html", context)
+
+        # Non-htmx: render full page with bound form and errors
+        context = {
+            "character": character,
+            "club": request.club,
+            "slot": slot,
+            "form": form,
+            "request_url": reverse(
+                "starting_equipment:magic_request",
+                kwargs={
+                    "club_slug": club_slug,
+                    "character_pk": character.pk,
+                    "slot_pk": slot.pk,
+                },
+            ),
+            "sheet_url": reverse(
+                "characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk}
+            ),
+        }
+        return render(request, "starting_equipment/magic/request.html", context)
 
     # GET request
     form = MagicItemRequestForm()
