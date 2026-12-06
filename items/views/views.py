@@ -388,6 +388,7 @@ class CreateView(ClubScopedMixin, View):
             magic_request = club_get_object_or_404(request, MagicItemRequest, pk=magic_request_pk)
             if magic_request.status != MagicItemRequest.Status.PENDING:
                 from django.http import Http404
+
                 raise Http404("This request has already been decided.")
             locked_rarity = magic_request.slot.rarity
             initial = {
@@ -422,6 +423,7 @@ class CreateView(ClubScopedMixin, View):
             magic_request = club_get_object_or_404(request, MagicItemRequest, pk=magic_request_pk)
             if magic_request.status != MagicItemRequest.Status.PENDING:
                 from django.http import Http404
+
                 raise Http404("This request has already been decided.")
             locked_rarity = magic_request.slot.rarity
 
