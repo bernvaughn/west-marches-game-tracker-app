@@ -40,7 +40,10 @@
 
 @media print {
   .wm-notice-bar { display: none; }
+  .wm-notice-turnin { display: none; }
 }
+.wm-notice-turnin { margin: var(--wm-space-3) 0 0; }
+.wm-notice-turnin button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .wm-notice--large .wm-notice-title { font-size: var(--wm-text-2xl); }
 .wm-notice--large .wm-notice-info { font-size: var(--wm-text-md); }
 

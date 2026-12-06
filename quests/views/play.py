@@ -86,16 +86,20 @@ def index(request, club_slug):
         .annotate(done=Count("completions"))
     )
     board, taken_down = [], []
+    blocked = life.buy_block_reason(character) if character is not None else None
     for q in quests:
         q.left = None if q.max_completions is None else max(0, q.max_completions - q.done)
         q.tilt = _tilt(q)
         status = q.status_on(today)
         full = q.left == 0
         q.stamp = _stamp(q, have, counts, full) if character is not None else None
+        q.turn_in_url = None
         if status == "live" and not full:
             q.progress = (
                 _progress(q, have) if (character is not None and q.stamp != "done") else None
             )
+            if q.stamp == "ready" and not blocked:
+                q.turn_in_url = reverse("quests:turn_in", args=[request.club.slug, q.pk])
             board.append(q)
             continue
         if status == "ended":
