@@ -44,21 +44,25 @@ urlpatterns = [
         entry_views.LevelCoinsDeleteView.as_view(),
         name="level_coins_delete",
     ),
-    # Magic options
-    path("magic-options/", entry_views.MagicOptionListView.as_view(), name="magic_option_list"),
+    # Magic entitlements
     path(
-        "magic-options/new/",
-        entry_views.MagicOptionCreateView.as_view(),
-        name="magic_option_create",
+        "magic-entitlements/",
+        entry_views.MagicEntitlementListView.as_view(),
+        name="magic_entitlement_list",
     ),
     path(
-        "magic-options/<int:pk>/edit/",
-        entry_views.MagicOptionEditView.as_view(),
-        name="magic_option_edit",
+        "magic-entitlements/new/",
+        entry_views.MagicEntitlementCreateView.as_view(),
+        name="magic_entitlement_create",
     ),
     path(
-        "magic-options/<int:pk>/delete/",
-        entry_views.MagicOptionDeleteView.as_view(),
-        name="magic_option_delete",
+        "magic-entitlements/<int:pk>/edit/",
+        entry_views.MagicEntitlementEditView.as_view(),
+        name="magic_entitlement_edit",
+    ),
+    path(
+        "magic-entitlements/<int:pk>/delete/",
+        entry_views.MagicEntitlementDeleteView.as_view(),
+        name="magic_entitlement_delete",
     ),
 ]

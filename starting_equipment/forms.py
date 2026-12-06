@@ -10,6 +10,7 @@ from character_options.models import Background, CharacterClass
 from items.models import Item
 from items.widgets import ItemPickerWidget
 from starting_equipment.models import (
+    MagicEntitlement,
     MagicItemStartingOption,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
@@ -137,6 +138,113 @@ class LevelCoinsForm(forms.ModelForm):
     class Meta:
         model = StartingEquipmentLevelCoins
         fields = ["level", "coins_cp"]
+
+
+class MagicEntitlementForm(forms.ModelForm):
+    """Form for MagicEntitlement with band dropdown and rarity selection.
+
+    Band maps to min_level/max_level. Rarity excludes legendary.
+    Duplicate (template, band, rarity) is rejected in clean().
+    """
+
+    BAND_CHOICES = [
+        (2, 4, "2–4"),
+        (5, 10, "5–10"),
+        (11, 16, "11–16"),
+        (17, 20, "17–20"),
+    ]
+
+    band = forms.ChoiceField(
+        label="Level band",
+        choices=[],  # Populated in __init__
+        help_text="Select the character level range this entitlement applies to.",
+    )
+    count = forms.IntegerField(
+        min_value=1,
+        label="Count",
+        help_text="Number of items of this rarity for this level band.",
+    )
+
+    class Meta:
+        model = MagicEntitlement
+        fields = ["rarity", "count"]
+
+    def __init__(self, *args, club=None, template=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.template = template
+
+        # Build band choices from the standard bands
+        band_choices = [(f"{min_l}-{max_l}", label) for min_l, max_l, label in self.BAND_CHOICES]
+
+        # If editing an existing row with an off-table band, add it so edit still works
+        if self.instance and self.instance.pk:
+            existing_band = f"{self.instance.min_level}-{self.instance.max_level}"
+            if existing_band not in [c[0] for c in band_choices]:
+                band_choices.append((existing_band, f"{existing_band} (custom)"))
+
+        self.fields["band"].choices = band_choices
+
+        # Pre-select the band for existing instances
+        if self.instance and self.instance.pk:
+            self.initial["band"] = f"{self.instance.min_level}-{self.instance.max_level}"
+
+        # Rarity: exclude legendary from the form
+        from items.rarity import Rarity
+
+        self.fields["rarity"].choices = [
+            (Rarity.COMMON.value, Rarity.COMMON.label),
+            (Rarity.UNCOMMON.value, Rarity.UNCOMMON.label),
+            (Rarity.RARE.value, Rarity.RARE.label),
+            (Rarity.VERY_RARE.value, Rarity.VERY_RARE.label),
+        ]
+
+        # If editing an existing legendary row, add it back as an option
+        if self.instance and self.instance.pk and self.instance.rarity == Rarity.LEGENDARY.value:
+            self.fields["rarity"].choices.append(
+                (Rarity.LEGENDARY.value, f"{Rarity.LEGENDARY.label} (legacy)")
+            )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        band = cleaned_data.get("band")
+        rarity = cleaned_data.get("rarity")
+
+        if band and rarity and self.template:
+            # Parse band
+            try:
+                min_level, max_level = map(int, band.split("-"))
+            except ValueError:
+                self.add_error("band", "Invalid level band.")
+                return cleaned_data
+
+            # Check for duplicate (template, band, rarity) excluding this instance
+            qs = MagicEntitlement.objects.filter(
+                template=self.template,
+                min_level=min_level,
+                max_level=max_level,
+                rarity=rarity,
+            )
+            if self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                band_label = dict(self.fields["band"].choices).get(band, band)
+                rarity_label = dict(self.fields["rarity"].choices).get(rarity, rarity)
+                self.add_error(
+                    "rarity",
+                    f"This template already has {rarity_label} entries for levels {band_label}. "
+                    "Edit that row instead.",
+                )
+        return cleaned_data
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        # Set min_level and max_level from band
+        band = self.cleaned_data.get("band")
+        if band:
+            instance.min_level, instance.max_level = map(int, band.split("-"))
+        if commit:
+            instance.save()
+        return instance
 
 
 class MagicOptionForm(ClubItemMixin, forms.ModelForm):

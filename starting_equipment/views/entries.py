@@ -17,10 +17,10 @@ from starting_equipment.forms import (
     ClassEntryForm,
     ClassLineFormSet,
     LevelCoinsForm,
-    MagicOptionForm,
+    MagicEntitlementForm,
 )
 from starting_equipment.models import (
-    MagicItemStartingOption,
+    MagicEntitlement,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentClassEntry,
     StartingEquipmentLevelCoins,
@@ -325,36 +325,58 @@ class LevelCoinsDeleteView(_EntryDeleteView):
 
 
 # ---------------------------------------------------------------------------
-# Magic item options
+# Magic entitlements
 # ---------------------------------------------------------------------------
 
 
-class MagicOptionListView(_EntryListView):
-    related_name = "magic_options"
-    select_related = ("item",)
-    page_title = "Magic item options"
-    entry_type = "magic-options"
-    create_url_name = "magic_option_create"
-    edit_url_name = "magic_option_edit"
-    delete_url_name = "magic_option_delete"
+class MagicEntitlementListView(_EntryListView):
+    related_name = "magic_entitlements"
+    select_related = ()
+    page_title = "Magic entitlements"
+    entry_type = "magic-entitlements"
+    create_url_name = "magic_entitlement_create"
+    edit_url_name = "magic_entitlement_edit"
+    delete_url_name = "magic_entitlement_delete"
+
+    def get(self, request, club_slug, template_pk):
+        template = self.get_club_template_or_404(pk=template_pk)
+        entries = getattr(template, self.related_name).all()
+        # Order by band (min_level) then rarity rank
+        from items.rarity import Rarity
+
+        rarity_rank = {r.value: i for i, r in enumerate(Rarity)}
+        entries = sorted(
+            entries,
+            key=lambda e: (e.min_level, rarity_rank.get(e.rarity, 99)),
+        )
+        ctx = self.get_template_context(template=template)
+        ctx.update(
+            {
+                "entries": entries,
+                "page_title": self.page_title,
+                "entry_type": self.entry_type,
+                "create_url": _entry_url(self.create_url_name, club_slug, template_pk),
+                "edit_url_name": self.edit_url_name,
+                "delete_url_name": self.delete_url_name,
+            }
+        )
+        return render(request, self.template_name, ctx)
 
 
-class MagicOptionCreateView(_EntryFormView):
-    form_class = MagicOptionForm
+class MagicEntitlementCreateView(_EntryFormView):
+    form_class = MagicEntitlementForm
     formset_class = None
-    model = MagicItemStartingOption
-    page_title = "Magic item option"
-    list_url_name = "magic_option_list"
-    template_name = "starting_equipment/magic_option_form.html"
-    modal_template_name = "starting_equipment/_magic_option_form_modal.html"
+    model = MagicEntitlement
+    page_title = "Magic entitlement"
+    list_url_name = "magic_entitlement_list"
 
 
-class MagicOptionEditView(MagicOptionCreateView):
+class MagicEntitlementEditView(MagicEntitlementCreateView):
     pass
 
 
-class MagicOptionDeleteView(_EntryDeleteView):
-    model = MagicItemStartingOption
-    page_title = "Magic item option"
-    list_url_name = "magic_option_list"
-    delete_url_name = "magic_option_delete"
+class MagicEntitlementDeleteView(_EntryDeleteView):
+    model = MagicEntitlement
+    page_title = "Magic entitlement"
+    list_url_name = "magic_entitlement_list"
+    delete_url_name = "magic_entitlement_delete"
