@@ -66,6 +66,12 @@ COIN_UNIT_SENTENCE = (
     "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
 )
 
+# Starting equipment rule for magic starting items by level
+STARTING_EQUIPMENT_RULE = (
+    "Items flagged with no_starting_equipment=true cannot be picked as magic "
+    "starting items. The flag is off by default. Admins can set it on any item."
+)
+
 LIMITS = {
     "max_name": MAX_NAME,
     "max_description": MAX_DESCRIPTION,

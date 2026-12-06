@@ -9,7 +9,7 @@ from asgiref.sync import async_to_sync
 
 from agent_access.change_kinds import all_kinds
 from agent_access.field_help import field_unit
-from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
+from agent_access.mcp.limits import FIELD_LIMITS, LIMITS, STARTING_EQUIPMENT_RULE
 from agent_access.mcp.server import agent_tool, server
 
 
@@ -172,6 +172,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "rotation's shops by shop_ref; the bundle is refused and the message "
         "names both."
     )
+
+    # 10. Starting equipment rule
+    starting_equipment_rule = STARTING_EQUIPMENT_RULE
 
     return {
         "tools": tools_out,

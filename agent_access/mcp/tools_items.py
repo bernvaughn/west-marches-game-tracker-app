@@ -177,6 +177,8 @@ def propose_item(
         raw["is_container"] = True
     if is_stacked:
         raw["is_stacked"] = True
+    if no_starting_equipment:
+        raw["no_starting_equipment"] = True
     if unit_name:
         raw["unit_name"] = unit_name
     if value_units != 1:
@@ -306,6 +308,8 @@ def propose_item_update(
         raw["is_container"] = is_container
     if is_stacked is not None:
         raw["is_stacked"] = is_stacked
+    if no_starting_equipment is not None:
+        raw["no_starting_equipment"] = no_starting_equipment
     if unit_name is not None:
         raw["unit_name"] = unit_name
     if value_units is not None:

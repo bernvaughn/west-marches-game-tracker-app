@@ -154,6 +154,7 @@ class ItemForm(forms.ModelForm):
             self.initial["coins_min"] = self.instance.coins_min_cp
             self.initial["coins_max"] = self.instance.coins_max_cp
             self.initial["coins_round"] = self.instance.coins_round_cp
+            self.initial["no_starting_equipment"] = self.instance.no_starting_equipment
             # Add is_container field only on edit page (instance exists)
             self.fields["is_container"] = forms.BooleanField(
                 required=False,
