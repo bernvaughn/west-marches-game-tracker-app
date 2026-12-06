@@ -32,7 +32,12 @@ class StartingEquipmentTemplate(models.Model):
     objects = ClubScopedManager()
 
     class Meta:
-        unique_together = ["club", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["club", "name"],
+                name="starting_equipment_unique_club_name",
+            ),
+        ]
         ordering = ["name"]
         indexes = [
             models.Index(fields=["club", "is_active"]),
