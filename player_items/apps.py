@@ -9,9 +9,10 @@ class PlayerItemsConfig(AppConfig):
     verbose_name = "Player items"
 
     def ready(self):
-        from accounts import navigation
+        from accounts import approvals, navigation
         from accounts.apps import is_admin
-        from player_items.models import PlayerItem, PlayerNotice
+        from player_items.approvals import open_review_group_count, pending_player_item_reviews
+        from player_items.models import PlayerNotice
 
         def notices_context(request, character):
             """Return the undismissed notices for a character's owner."""
@@ -39,13 +40,7 @@ class PlayerItemsConfig(AppConfig):
 
         def open_review_group_label(request):
             """Label for the review nav entry, including open-group count."""
-            count = (
-                PlayerItem.objects.for_club(request.club)
-                .filter(review=PlayerItem.Review.OPEN)
-                .values("name_key")
-                .distinct()
-                .count()
-            )
+            count = open_review_group_count(request.club)
             if count:
                 return f"Review player items ({count})"
             return "Review player items"
@@ -59,3 +54,5 @@ class PlayerItemsConfig(AppConfig):
             70,
             icon="eye",
         )
+
+        approvals.register(pending_player_item_reviews)
