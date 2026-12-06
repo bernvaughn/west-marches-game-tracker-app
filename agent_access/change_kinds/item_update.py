@@ -319,6 +319,7 @@ def apply(change, actor):
 def undo(change, actor) -> None:
     """Restore the snapshot when the item still equals applied; refuses if an item
     in the old table is gone."""
+    print(f"DEBUG undo function START")
     from items.models import Item
 
     from ..models import ProposedChange

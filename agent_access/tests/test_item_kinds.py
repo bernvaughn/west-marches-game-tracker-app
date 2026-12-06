@@ -1423,9 +1423,7 @@ def test_undo_old_snapshot_without_key_keeps_current(call, call_view, gm_connect
     # Manually remove no_starting_equipment from before snapshot to simulate old proposal
     change = ProposedChange.objects.get(pk=change_id)
     before_fields = change.before.get("fields", {})
-    print(f"DEBUG before_fields before pop: {before_fields}")
     before_fields.pop("no_starting_equipment", None)
-    print(f"DEBUG before_fields after pop: {before_fields}")
     change.before["fields"] = before_fields
     change.save(update_fields=["before"])
     
@@ -1433,7 +1431,6 @@ def test_undo_old_snapshot_without_key_keeps_current(call, call_view, gm_connect
     resp = call_view(club_admin, "change_undo", club.slug, change_id)
     assert resp.status_code == 302
     item.refresh_from_db()
-    print(f"DEBUG item.description after undo: {item.description}")
     # Flag should remain True (not restored from old snapshot)
     assert item.no_starting_equipment is True
     # But description should be restored to original (empty string)
