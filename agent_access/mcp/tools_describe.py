@@ -167,7 +167,10 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "plus a one-shop rotation named after the shop, open from start_date "
         "through end_date (inclusive). end_date requires start_date and must "
         "not be before it. With no dates, no rotation is made, so the shop will "
-        "not show on the street or agenda until a rotation holds it."
+        "not show on the street or agenda until a rotation holds it. "
+        "A shop with start_date or end_date must not also appear in the "
+        "rotation's shops by shop_ref; the bundle is refused and the message "
+        "names both."
     )
 
     return {

@@ -213,6 +213,53 @@ def _collect_refs(payload, kind):
     return refs
 
 
+def _shop_date_clash_errors(cleaned_children) -> dict:
+    """Clash errors: a dated shop child that a rotation child lists by shop_ref.
+
+    A shop with start_date or end_date already gets its own one-shop rotation
+    at approval, so a bundle rotation must not list that shop. Returns a dict
+    keyed ``{rotation_temp}.shops[{i}]`` -> message, or {} when there is no
+    clash. The message names the shop and the rotation and says how to fix.
+    """
+    errors = {}
+    dated_by_temp = {}
+    for child in cleaned_children:
+        if child["kind"] != "shop_create":
+            continue
+        payload = child["payload"] or {}
+        if payload.get("start_date") is None and payload.get("end_date") is None:
+            continue
+        dated_by_temp[child["temp_id"]] = child
+
+    for child in cleaned_children:
+        if child["kind"] != "rotation_create":
+            continue
+        rot_temp = child["temp_id"]
+        shops = (child["payload"] or {}).get("shops") or []
+        if not isinstance(shops, list):
+            continue
+        for shop_idx, entry in enumerate(shops):
+            if not isinstance(entry, dict):
+                continue
+            shop_ref = entry.get("shop_ref")
+            if shop_ref is None or shop_ref not in dated_by_temp:
+                continue
+            shop_child = dated_by_temp[shop_ref]
+            shop_name = (shop_child["payload"] or {}).get("name")
+            if isinstance(shop_name, str) and shop_name.strip():
+                shop_text = f"{shop_ref} ({shop_name.strip()})"
+            else:
+                shop_text = shop_ref
+            errors[f"{rot_temp}.shops[{shop_idx}]"] = (
+                f"{rot_temp}: shops[{shop_idx}]: shop {shop_text} has "
+                f"start_date/end_date, and rotation {rot_temp} also lists it. "
+                f"A shop with dates already gets its own one-shop rotation. "
+                f"Remove the dates from the shop, or take the shop out of "
+                f"the rotation."
+            )
+    return errors
+
+
 def _waiting_names(child, parent, approved_temp_ids):
     """Names of siblings this pending child waits for (not yet approved)."""
     names = []
@@ -368,6 +415,11 @@ def validate(club, raw: dict) -> dict:
 
     if errors:
         raise ChangeInvalid(next(iter(errors.values())), errors=errors)
+
+    # Clash rule: a shop with dates plus a rotation that lists it by shop_ref.
+    # Seeded here (after the early raise above, before the dry run) so child
+    # errors join the same dict and every problem reports at once.
+    errors.update(_shop_date_clash_errors(cleaned_children))
 
     declared = {child["temp_id"] for child in cleaned_children}
     # Map temp_id -> kind for type checking refs.
@@ -1055,6 +1107,8 @@ def update_bundle_children(connection, parent, raw, note):
     # 4. Validate and normalize the WHOLE bundle via bundle.validate.
     # This returns cleaned children with full defaults and restored refs.
     # For frozen children, temporarily rename their targets to avoid name clash.
+    # The shop-dates vs rotation clash rule runs inside validate, so updates
+    # are checked by the same rule as new bundles.
     validation_children = []
     for child_data in children_raw:
         validation_children.append(
