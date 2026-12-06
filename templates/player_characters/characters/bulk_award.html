@@ -74,10 +74,11 @@
     {% include "components/alert.html" with level="warning" title="Archived character." text=c.name|add:" is archived. It cannot act or shop. The award still applies." %}
     {% endif %}
     <div class="row g-3 mb-3">
-      <div class="col-md-4">
-        <label class="form-label" for="coins_{{ c.pk }}">Coins (cp)</label>
-        <input type="text" inputmode="numeric" class="form-control wm-coins-input" name="coins_{{ c.pk }}" id="coins_{{ c.pk }}"
-               placeholder="Copper pieces, e.g. 250" value="{{ request.POST|get_coins:c.pk|default_if_none:'' }}">
+      <div class="col-md-8">
+        <fieldset class="wm-bulk-coins">
+          <legend class="form-label">Coins</legend>
+          {{ cd.coins_form.coins }}{{ cd.coins_form.coins.errors }}
+        </fieldset>
       </div>
     </div>
 
