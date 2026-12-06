@@ -14,7 +14,6 @@ from player_characters import life
 from player_characters.models import Character
 from starting_equipment.forms import MagicItemRequestForm
 from starting_equipment.magic import (
-    InvalidRequestText,
     ItemNotPickable,
     RequestPending,
     SlotNotOpen,
@@ -227,9 +226,7 @@ def magic_request(request, club_slug, character_pk, slot_pk):
         raise Http404
 
     # Get slot - ensure it belongs to this character
-    slot = club_get_object_or_404(
-        request, MagicStartingSlot, pk=slot_pk, character_id=character.pk
-    )
+    slot = club_get_object_or_404(request, MagicStartingSlot, pk=slot_pk, character_id=character.pk)
 
     # Check character can act
     if not life.can_act(character):
@@ -272,9 +269,7 @@ def magic_request(request, club_slug, character_pk, slot_pk):
                     club_slug=club_slug,
                     character_pk=character.pk,
                 )
-            flash.success(
-                request, f"Requested {name}. Waiting on an admin to decide."
-            )
+            flash.success(request, f"Requested {name}. Waiting on an admin to decide.")
             if is_htmx(request):
                 return hx_response(refresh=True)
             return redirect(

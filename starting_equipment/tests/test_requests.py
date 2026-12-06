@@ -8,11 +8,7 @@ from django.utils import timezone
 
 from accounts.models import Membership, Message
 from ledger.models import LedgerEntry
-from starting_equipment.models import (
-    MagicItemStartingOption,
-    StartingEquipmentRequest,
-    StartingEquipmentTemplate,
-)
+from starting_equipment.models import StartingEquipmentRequest
 
 pytestmark = [pytest.mark.django_db]
 

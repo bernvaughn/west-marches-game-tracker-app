@@ -1,12 +1,11 @@
 """Tests for requesting a new magic item for a slot (story U191, slice S4)."""
 
+import pytest
 from django.db import IntegrityError
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
-import pytest
-
-from accounts.models import Message, Membership, User
+from accounts.models import Membership, Message, User
 from items.models import Item
 from player_characters.models import Character
 from starting_equipment.magic import (
@@ -59,9 +58,7 @@ class TestRequestItemForSlotService:
 
         actor = character_level_5.owner.user
 
-        req = request_item_for_slot(
-            slots, "Moonblade", "A shimmering blade of moonlight.", actor
-        )
+        req = request_item_for_slot(slots, "Moonblade", "A shimmering blade of moonlight.", actor)
 
         assert req.club == club
         assert req.character == character_level_5
@@ -83,9 +80,7 @@ class TestRequestItemForSlotService:
         assert "Moonblade" in msg.body
         assert req.message == msg
 
-    def test_no_item_created(
-        self, club, player, character_level_5, magic_template, make_slot
-    ):
+    def test_no_item_created(self, club, player, character_level_5, magic_template, make_slot):
         """Requesting creates no Item (it's just a name + description)."""
         character_level_5.starting_equipment_claimed = True
         character_level_5.level = 5
@@ -123,9 +118,7 @@ class TestRequestItemForSlotService:
         character_level_5.level = 5
         character_level_5.save()
         item = make_magic_item(name="Existing Item", rarity="common")
-        slots = make_slot(
-            character_level_5, rarity="common", position=1, state="picked", item=item
-        )
+        slots = make_slot(character_level_5, rarity="common", position=1, state="picked", item=item)
 
         actor = character_level_5.owner.user
 
@@ -225,9 +218,7 @@ class TestRequestItemForSlotService:
         req = request_item_for_slot(slots, "Item name", "y" * 5000, actor)
         assert req.description == "y" * 5000
 
-    def test_strips_whitespace(
-        self, club, player, character_level_5, magic_template, make_slot
-    ):
+    def test_strips_whitespace(self, club, player, character_level_5, magic_template, make_slot):
         """Leading/trailing whitespace is stripped from name and description."""
         character_level_5.starting_equipment_claimed = True
         character_level_5.level = 5
@@ -236,9 +227,7 @@ class TestRequestItemForSlotService:
 
         actor = character_level_5.owner.user
 
-        req = request_item_for_slot(
-            slots, "  Moonblade  ", "  A shimmering blade.  ", actor
-        )
+        req = request_item_for_slot(slots, "  Moonblade  ", "  A shimmering blade.  ", actor)
         assert req.name == "Moonblade"
         assert req.description == "A shimmering blade."
 
@@ -346,8 +335,6 @@ class TestMagicRequestView:
         character_level_5.save()
         slots = make_slot(character_level_5, rarity="common", position=1, state="open")
 
-        from accounts.models import User
-
         stranger = User.objects.create_user("stranger@example.com", password="pw")
         client = login(stranger)
         r = client.get(magic_request_url(club, character_level_5, slots))
@@ -363,7 +350,7 @@ class TestMagicRequestView:
         slots = make_slot(character_level_5, rarity="common", position=1, state="open")
 
         # player is a member of other_club (not this club), accessing this club's slot
-        other_membership = Membership.objects.create(
+        Membership.objects.create(
             user=player, club=other_club, is_club_admin=False, is_game_master=False
         )
         # The character belongs to `club`, but we access via `other_club` slug
@@ -371,9 +358,7 @@ class TestMagicRequestView:
         r = client.get(magic_request_url(other_club, character_level_5, slots))
         assert r.status_code == 404
 
-    def test_dead_character_refused(
-        self, login, club, player, magic_template, make_slot
-    ):
+    def test_dead_character_refused(self, login, club, player, magic_template, make_slot):
         """Dead character cannot request."""
         owner = club.memberships.get(user=player)
         dead_char = Character.objects.create(
@@ -395,9 +380,7 @@ class TestMagicRequestView:
         slots.refresh_from_db()
         assert slots.state == MagicStartingSlot.State.OPEN
 
-    def test_archived_character_refused(
-        self, login, club, player, magic_template, make_slot
-    ):
+    def test_archived_character_refused(self, login, club, player, magic_template, make_slot):
         """Archived character cannot request."""
         owner = club.memberships.get(user=player)
         archived_char = Character.objects.create(
@@ -452,9 +435,7 @@ class TestMagicRequestView:
         character_level_5.level = 5
         character_level_5.save()
         item = make_magic_item(name="Existing Item", rarity="common")
-        slots = make_slot(
-            character_level_5, rarity="common", position=1, state="picked", item=item
-        )
+        slots = make_slot(character_level_5, rarity="common", position=1, state="picked", item=item)
 
         client = login(player)
         r = client.post(
@@ -520,9 +501,7 @@ class TestMagicRequestView:
         character_level_5.level = 5
         character_level_5.save()
         item = make_magic_item(name="Existing Item", rarity="common")
-        slots = make_slot(
-            character_level_5, rarity="common", position=1, state="picked", item=item
-        )
+        slots = make_slot(character_level_5, rarity="common", position=1, state="picked", item=item)
 
         client = login(player)
         r = client.get(magic_request_url(club, character_level_5, slots))
@@ -606,9 +585,7 @@ class TestMagicRequestAdminInbox:
             {"name": "Moonblade", "description": "A shimmering blade."},
         )
 
-        msgs = Message.objects.filter(
-            club=club, kind=Message.Kind.MAGIC_ITEM_REQUEST
-        )
+        msgs = Message.objects.filter(club=club, kind=Message.Kind.MAGIC_ITEM_REQUEST)
         assert msgs.count() == 1
 
     def test_message_body_format(

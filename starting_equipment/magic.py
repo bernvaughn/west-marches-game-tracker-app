@@ -4,10 +4,10 @@ This module contains the shared contract for magic starting items (stories U188,
 Slices S3, S4, S5 implement the stubs below.
 """
 
-from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
 from django.db import IntegrityError, transaction
 
-from accounts.models import Message, Membership
+from accounts.models import Membership, Message
+from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
 from items.rarity import Rarity
 from starting_equipment.models import (
     MagicEntitlement,
@@ -300,9 +300,7 @@ def request_item_for_slot(
 
             # Create the inbox message and link it
             rarity_label = locked_slot.get_rarity_display()
-            body = (
-                f"{locked_slot.character.name} requests a new {rarity_label} magic item: {name}"
-            )
+            body = f"{locked_slot.character.name} requests a new {rarity_label} magic item: {name}"
             msg = Message.objects.create(
                 club=locked_slot.character.club,
                 sender=membership,
@@ -320,7 +318,7 @@ def request_item_for_slot(
 
         return request_obj
     except IntegrityError:
-        raise RequestPending("A pending request already exists for this slot.")
+        raise RequestPending("A pending request already exists for this slot.") from None
 
 
 def _grant_into_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlot:
