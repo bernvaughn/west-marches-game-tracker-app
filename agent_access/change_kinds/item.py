@@ -65,7 +65,7 @@ def saved_payload_to_raw(raw: dict) -> dict:
 
 def item_fields(item) -> dict:
     """Read an Item's proposal fields as JSON-safe values."""
-    return {
+    result = {
         "name": item.name,
         "symbol": item.symbol,
         "description": item.description,
@@ -82,6 +82,8 @@ def item_fields(item) -> dict:
         "unit_name": item.unit_name,
         "value_units": item.value_units,
     }
+    print(f"DEBUG item_fields: {result}")
+    return result
 
 
 def item_slots(item) -> list[dict]:
@@ -701,13 +703,17 @@ def fields_match(recorded: dict, current: dict) -> bool:
     in their snapshots. This helper avoids false 'changed since proposal' refusals.
     Also skips keys that are in recorded but not in current (e.g., weight_hundredth_lb).
     """
+    print(f"DEBUG fields_match recorded: {recorded}")
+    print(f"DEBUG fields_match current: {current}")
     for key, recorded_value in recorded.items():
         if key == "slots":
             continue
         if key not in current:
+            print(f"DEBUG fields_match skipping key not in current: {key}")
             continue
         current_value = current[key]
         if recorded_value != current_value:
+            print(f"DEBUG fields_match mismatch key={key}, recorded={recorded_value}, current={current_value}")
             return False
     return True
 

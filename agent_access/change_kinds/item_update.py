@@ -128,6 +128,7 @@ def validate(club, raw: dict) -> dict:
     # Cross-field validation: use effective values (proposed or current)
     eff_is_container = cleaned.get("is_container", item.is_container)
     eff_is_stacked = cleaned.get("is_stacked", item.is_stacked)
+    eff_no_starting_equipment = cleaned.get("no_starting_equipment", item.no_starting_equipment)
     eff_unit_name = cleaned.get("unit_name", item.unit_name)
     eff_value_units = cleaned.get("value_units", item.value_units)
 
@@ -237,11 +238,15 @@ def snapshot(club, cleaned: dict) -> dict:
         return {}
     fields = item_fields(item)
     fields["weight_hundredth_lb"] = item.weight_hundredth_lb
-    return {
+    print(f"DEBUG snapshot fields: {fields}")
+    fields["weight_hundredth_lb"] = item.weight_hundredth_lb
+    result = {
         "fields": fields,
         "slots": item_slots(item),
         "item_id": item.pk,
     }
+    print(f"DEBUG snapshot result: {result}")
+    return result
 
 
 def apply(change, actor):
@@ -319,7 +324,10 @@ def apply(change, actor):
 def undo(change, actor) -> None:
     """Restore the snapshot when the item still equals applied; refuses if an item
     in the old table is gone."""
-    print(f"DEBUG undo function START")
+    print(f"DEBUG undo function START - PRINT")
+    with open('/tmp/undo_debug.txt', 'a') as f:
+        f.write('DEBUG undo function START - FILE\n')
+        f.write(f'DEBUG undo change.before: {change.before}\n')
     from items.models import Item
 
     from ..models import ProposedChange
@@ -335,11 +343,35 @@ def undo(change, actor) -> None:
     if item is None:
         raise ChangeNotUndoable("The item no longer exists")
 
-    if item_fields(item) != change.applied.get("fields", {}):
+    print(f"DEBUG undo before item_fields check")
+    # Compare applied fields with current fields, skipping keys missing from before snapshot
+    before_fields = change.before.get("fields", {})
+    applied_fields = change.applied.get("fields", {})
+    current_fields = item_fields(item)
+    print(f"DEBUG undo before_fields: {before_fields}")
+    print(f"DEBUG undo applied_fields: {applied_fields}")
+    print(f"DEBUG undo current_fields: {current_fields}")
+    # Create a filter function that only checks keys present in before_fields
+    def check_match(applied, current, before):
+        for key, applied_value in applied.items():
+            if key == "slots":
+                continue
+            if key not in before:
+                continue
+            if key not in current:
+                continue
+            current_value = current[key]
+            if applied_value != current_value:
+                return False
+        return True
+    if not check_match(applied_fields, current_fields, before_fields):
+        print(f"DEBUG undo item_fields check FAILED")
         raise ChangeNotUndoable("The item was edited after it was updated")
-    if item_slots(item) != change.applied.get("slots", []):
+    print(f"DEBUG undo before item_slots check")
+    if item_slots(item) != change.before.get("slots", []):
+        print(f"DEBUG undo item_slots check FAILED")
         raise ChangeNotUndoable("The item's slots were edited after it was updated")
-
+    print(f"DEBUG undo before old_slots check")
     # Check if any option item in the old slots table is gone
     old_slots = change.before.get("slots", [])
     for slot in old_slots:
@@ -351,9 +383,20 @@ def undo(change, actor) -> None:
 
     # Restore fields
     before_fields = change.before.get("fields", {})
+    print(f"DEBUG undo before_fields: {before_fields}")
+    print(f"DEBUG undo before_fields has description: {'description' in before_fields}")
+    print(f"DEBUG undo before_fields description value: {repr(before_fields.get('description'))}")
+    print(f"DEBUG undo item.description before assignment: {repr(item.description)}")
     item.name = before_fields.get("name", item.name)
     item.symbol = before_fields.get("symbol", "")
     item.description = before_fields.get("description", "")
+    print(f"DEBUG undo item.description after assignment: {repr(item.description)}")
+    print(f"DEBUG undo calling item.save()")
+    item.save()
+    print(f"DEBUG undo item.save() completed")
+    print(f"DEBUG undo item.description after save: {repr(item.description)}")
+    item.refresh_from_db()
+    print(f"DEBUG undo item.description after refresh: {repr(item.description)}")
     item.traits = before_fields.get("traits", "")
     item.details = before_fields.get("details", "")
     item.gm_details = before_fields.get("gm_details", "")

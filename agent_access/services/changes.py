@@ -30,6 +30,7 @@ def propose(
     Returns (change, created). If idempotency_key is given and a row exists
     for this connection+key, returns the existing row with created=False.
     """
+    print(f"DEBUG propose START for {kind_key}")
     if len(note) > 2000:
         raise ChangeInvalid("Note exceeds 2000 characters")
 
@@ -61,7 +62,9 @@ def propose(
     )
 
     # Validate and snapshot (no DB writes yet)
+    print(f"DEBUG propose calling kind.validate for {kind_key}")
     cleaned = kind.validate(connection.club, raw)
+    print(f"DEBUG propose calling kind.snapshot for {kind_key}")
     before = kind.snapshot(connection.club, cleaned)
 
     change.payload = cleaned
@@ -235,6 +238,7 @@ def reject(change: ProposedChange, actor, reason: str = "") -> ProposedChange:
 
 def undo(change: ProposedChange, actor) -> ProposedChange:
     """Undo an approved change. Calls kind.undo."""
+    print(f"DEBUG service undo START for change {change.pk}")
 
     with transaction.atomic():
         change = ProposedChange.objects.select_for_update().get(pk=change.pk)
@@ -245,6 +249,7 @@ def undo(change: ProposedChange, actor) -> ProposedChange:
             )
 
         kind = get_kind(change.kind)
+        print(f"DEBUG service undo calling kind.undo for {change.kind}")
         try:
             kind.undo(change, actor)
         except NotImplementedError:
