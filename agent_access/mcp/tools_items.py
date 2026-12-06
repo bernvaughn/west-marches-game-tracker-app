@@ -3,13 +3,12 @@
 A proposal never creates an items.Item. A game master or club admin must approve it first.
 """
 
-from typing import Any, Union
-from typing_extensions import Annotated
-from pydantic import BeforeValidator
+from typing import Annotated, Any
 
 from django.db import transaction
 from django.urls import reverse
 from mcp.server.mcpserver import Context
+from pydantic import BeforeValidator
 
 from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
@@ -39,7 +38,7 @@ def _reject_bool(v):
 
 NonBoolInt = Annotated[int, BeforeValidator(_reject_bool)]
 
-CoinValue = Union[NonBoolInt, str, None]
+CoinValue = NonBoolInt | str | None
 
 
 def _review_url(mcp_ctx, club, proposal):
