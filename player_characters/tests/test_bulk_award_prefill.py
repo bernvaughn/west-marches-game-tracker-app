@@ -157,16 +157,27 @@ def test_prefill_post_ignores_prefill(client, _make_club_and_session_with_attend
     client.force_login(gm.user)
     url = reverse("characters:bulk_award", args=[club.slug]) + f"?session={session.pk}"
     # POST with only char2 selected (not the prefilled ones)
+    from ledger.coins import split_copper
+
+    def coin_fields(pk, cp):
+        pp, gp, sp, copper = split_copper(cp)
+        return {
+            f"award_{pk}-coins_pp": str(pp),
+            f"award_{pk}-coins_gp": str(gp),
+            f"award_{pk}-coins_sp": str(sp),
+            f"award_{pk}-coins_cp": str(copper),
+        }
+
     data = {
         "characters": [str(char2.pk)],
         "note": "Custom note",
         "date": "2024-06-01",
-        "coins_" + str(char2.pk): "100",
-        f"items_{char2.pk}-TOTAL_FORMS": "0",
-        f"items_{char2.pk}-INITIAL_FORMS": "0",
-        f"items_{char2.pk}-MIN_NUM_FORMS": "0",
-        f"items_{char2.pk}-MAX_NUM_FORMS": "500",
     }
+    data.update(coin_fields(char2.pk, 100))
+    data[f"items_{char2.pk}-TOTAL_FORMS"] = "0"
+    data[f"items_{char2.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{char2.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{char2.pk}-MAX_NUM_FORMS"] = "500"
     response = client.post(url, data)
     # Should redirect on success
     assert response.status_code == 302
@@ -208,39 +219,50 @@ def test_bulk_award_creates_notice_per_owner_with_gains(client, _make_club_and_c
     club, gm, player, other, item, char1, char2, char3, char_gm = _make_club_and_characters
     client.force_login(gm.user)
     url = reverse("characters:bulk_award", args=[club.slug])
+    from ledger.coins import split_copper
+
+    def coin_fields(pk, cp):
+        pp, gp, sp, copper = split_copper(cp)
+        return {
+            f"award_{pk}-coins_pp": str(pp),
+            f"award_{pk}-coins_gp": str(gp),
+            f"award_{pk}-coins_sp": str(sp),
+            f"award_{pk}-coins_cp": str(copper),
+        }
+
     data = {
         "characters": [str(char1.pk), str(char2.pk), str(char3.pk), str(char_gm.pk)],
         "note": "Test Session",
         "date": "2024-06-01",
-        f"coins_{char1.pk}": "5000",  # 50 gp
-        f"items_{char1.pk}-TOTAL_FORMS": "1",
-        f"items_{char1.pk}-INITIAL_FORMS": "0",
-        f"items_{char1.pk}-MIN_NUM_FORMS": "0",
-        f"items_{char1.pk}-MAX_NUM_FORMS": "500",
-        f"items_{char1.pk}-0-item_id": str(item.pk),
-        f"items_{char1.pk}-0-item": "Healing potion",
-        f"items_{char1.pk}-0-quantity": "2",
-        f"items_{char1.pk}-0-value_override": "",
-        f"coins_{char2.pk}": "0",
-        f"items_{char2.pk}-TOTAL_FORMS": "1",
-        f"items_{char2.pk}-INITIAL_FORMS": "0",
-        f"items_{char2.pk}-MIN_NUM_FORMS": "0",
-        f"items_{char2.pk}-MAX_NUM_FORMS": "500",
-        f"items_{char2.pk}-0-item_id": str(item.pk),
-        f"items_{char2.pk}-0-item": "Healing potion",
-        f"items_{char2.pk}-0-quantity": "1",
-        f"items_{char2.pk}-0-value_override": "",
-        f"coins_{char3.pk}": "0",
-        f"items_{char3.pk}-TOTAL_FORMS": "0",
-        f"items_{char3.pk}-INITIAL_FORMS": "0",
-        f"items_{char3.pk}-MIN_NUM_FORMS": "0",
-        f"items_{char3.pk}-MAX_NUM_FORMS": "500",
-        f"coins_{char_gm.pk}": "1000",  # 10 gp for GM's own char
-        f"items_{char_gm.pk}-TOTAL_FORMS": "0",
-        f"items_{char_gm.pk}-INITIAL_FORMS": "0",
-        f"items_{char_gm.pk}-MIN_NUM_FORMS": "0",
-        f"items_{char_gm.pk}-MAX_NUM_FORMS": "500",
     }
+    data.update(coin_fields(char1.pk, 5000))  # 50 gp
+    data[f"items_{char1.pk}-TOTAL_FORMS"] = "1"
+    data[f"items_{char1.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{char1.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{char1.pk}-MAX_NUM_FORMS"] = "500"
+    data[f"items_{char1.pk}-0-item_id"] = str(item.pk)
+    data[f"items_{char1.pk}-0-item"] = "Healing potion"
+    data[f"items_{char1.pk}-0-quantity"] = "2"
+    data[f"items_{char1.pk}-0-value_override"] = ""
+    data.update(coin_fields(char2.pk, 0))
+    data[f"items_{char2.pk}-TOTAL_FORMS"] = "1"
+    data[f"items_{char2.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{char2.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{char2.pk}-MAX_NUM_FORMS"] = "500"
+    data[f"items_{char2.pk}-0-item_id"] = str(item.pk)
+    data[f"items_{char2.pk}-0-item"] = "Healing potion"
+    data[f"items_{char2.pk}-0-quantity"] = "1"
+    data[f"items_{char2.pk}-0-value_override"] = ""
+    data.update(coin_fields(char3.pk, 0))
+    data[f"items_{char3.pk}-TOTAL_FORMS"] = "0"
+    data[f"items_{char3.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{char3.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{char3.pk}-MAX_NUM_FORMS"] = "500"
+    data.update(coin_fields(char_gm.pk, 1000))  # 10 gp for GM's own char
+    data[f"items_{char_gm.pk}-TOTAL_FORMS"] = "0"
+    data[f"items_{char_gm.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{char_gm.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{char_gm.pk}-MAX_NUM_FORMS"] = "500"
     response = client.post(url, data)
     assert response.status_code == 302
 
@@ -261,16 +283,27 @@ def test_bulk_award_no_notice_for_empty_row(client, _make_club_and_characters):
     client.force_login(gm.user)
     url = reverse("characters:bulk_award", args=[club.slug])
     # Only char3 selected, no coins/items - form should reject this
+    from ledger.coins import split_copper
+
+    def coin_fields(pk, cp):
+        pp, gp, sp, copper = split_copper(cp)
+        return {
+            f"award_{pk}-coins_pp": str(pp),
+            f"award_{pk}-coins_gp": str(gp),
+            f"award_{pk}-coins_sp": str(sp),
+            f"award_{pk}-coins_cp": str(copper),
+        }
+
     data = {
         "characters": [str(char3.pk)],
         "note": "Test Session",
         "date": "2024-06-01",
-        f"coins_{char3.pk}": "0",
-        f"items_{char3.pk}-TOTAL_FORMS": "0",
-        f"items_{char3.pk}-INITIAL_FORMS": "0",
-        f"items_{char3.pk}-MIN_NUM_FORMS": "0",
-        f"items_{char3.pk}-MAX_NUM_FORMS": "500",
     }
+    data.update(coin_fields(char3.pk, 0))
+    data[f"items_{char3.pk}-TOTAL_FORMS"] = "0"
+    data[f"items_{char3.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{char3.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{char3.pk}-MAX_NUM_FORMS"] = "500"
     response = client.post(url, data)
     # Form rejects empty submission (no coins/items)
     assert response.status_code == 200
@@ -293,16 +326,27 @@ def test_bulk_award_with_session_returns_to_session_page(client, _make_club_and_
 
     client.force_login(gm.user)
     url = reverse("characters:bulk_award", args=[club.slug]) + f"?session={session.pk}"
+    from ledger.coins import split_copper
+
+    def coin_fields(pk, cp):
+        pp, gp, sp, copper = split_copper(cp)
+        return {
+            f"award_{pk}-coins_pp": str(pp),
+            f"award_{pk}-coins_gp": str(gp),
+            f"award_{pk}-coins_sp": str(sp),
+            f"award_{pk}-coins_cp": str(copper),
+        }
+
     data = {
         "characters": [str(char1.pk)],
         "note": "Test Session",
         "date": "2024-06-15",
-        f"coins_{char1.pk}": "5000",
-        f"items_{char1.pk}-TOTAL_FORMS": "0",
-        f"items_{char1.pk}-INITIAL_FORMS": "0",
-        f"items_{char1.pk}-MIN_NUM_FORMS": "0",
-        f"items_{char1.pk}-MAX_NUM_FORMS": "500",
     }
+    data.update(coin_fields(char1.pk, 5000))
+    data[f"items_{char1.pk}-TOTAL_FORMS"] = "0"
+    data[f"items_{char1.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{char1.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{char1.pk}-MAX_NUM_FORMS"] = "500"
     response = client.post(url, data)
     # Should redirect to session detail page
     assert response.status_code == 302
@@ -313,16 +357,27 @@ def test_bulk_award_without_session_redirects_to_ledger(client, _make_club_and_c
     club, gm, player, other, item, char1, char2, char3, char_gm = _make_club_and_characters
     client.force_login(gm.user)
     url = reverse("characters:bulk_award", args=[club.slug])
+    from ledger.coins import split_copper
+
+    def coin_fields(pk, cp):
+        pp, gp, sp, copper = split_copper(cp)
+        return {
+            f"award_{pk}-coins_pp": str(pp),
+            f"award_{pk}-coins_gp": str(gp),
+            f"award_{pk}-coins_sp": str(sp),
+            f"award_{pk}-coins_cp": str(copper),
+        }
+
     data = {
         "characters": [str(char1.pk)],
         "note": "Test Session",
         "date": "2024-06-15",
-        f"coins_{char1.pk}": "5000",
-        f"items_{char1.pk}-TOTAL_FORMS": "0",
-        f"items_{char1.pk}-INITIAL_FORMS": "0",
-        f"items_{char1.pk}-MIN_NUM_FORMS": "0",
-        f"items_{char1.pk}-MAX_NUM_FORMS": "500",
     }
+    data.update(coin_fields(char1.pk, 5000))
+    data[f"items_{char1.pk}-TOTAL_FORMS"] = "0"
+    data[f"items_{char1.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{char1.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{char1.pk}-MAX_NUM_FORMS"] = "500"
     response = client.post(url, data)
     # Should redirect to ledger
     assert response.status_code == 302
@@ -346,16 +401,27 @@ def test_bulk_award_foreign_session_ignored_on_post(client, _make_club_and_chara
 
     client.force_login(gm.user)
     url = reverse("characters:bulk_award", args=[club.slug]) + f"?session={other_session.pk}"
+    from ledger.coins import split_copper
+
+    def coin_fields(pk, cp):
+        pp, gp, sp, copper = split_copper(cp)
+        return {
+            f"award_{pk}-coins_pp": str(pp),
+            f"award_{pk}-coins_gp": str(gp),
+            f"award_{pk}-coins_sp": str(sp),
+            f"award_{pk}-coins_cp": str(copper),
+        }
+
     data = {
         "characters": [str(char1.pk)],
         "note": "Test Session",
         "date": "2024-06-01",
-        f"coins_{char1.pk}": "5000",
-        f"items_{char1.pk}-TOTAL_FORMS": "0",
-        f"items_{char1.pk}-INITIAL_FORMS": "0",
-        f"items_{char1.pk}-MIN_NUM_FORMS": "0",
-        f"items_{char1.pk}-MAX_NUM_FORMS": "500",
     }
+    data.update(coin_fields(char1.pk, 5000))
+    data[f"items_{char1.pk}-TOTAL_FORMS"] = "0"
+    data[f"items_{char1.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{char1.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{char1.pk}-MAX_NUM_FORMS"] = "500"
     response = client.post(url, data)
     # Should redirect to ledger (foreign session ignored)
     assert response.status_code == 302
