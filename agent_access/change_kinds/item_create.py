@@ -95,6 +95,7 @@ def validate(club, raw: dict) -> dict:
         "weight_hundredth_lb": weight_hundredth_lb,
         "is_container": is_container,
         "is_stacked": is_stacked,
+        "no_starting_equipment": no_starting_equipment,
         "unit_name": unit_name,
         "value_units": value_units,
         "slots": cleaned_slots,

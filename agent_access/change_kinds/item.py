@@ -699,11 +699,14 @@ def fields_match(recorded: dict, current: dict) -> bool:
 
     Old proposals (before no_starting_equipment was added) don't have that key
     in their snapshots. This helper avoids false 'changed since proposal' refusals.
+    Also skips keys that are in recorded but not in current (e.g., weight_hundredth_lb).
     """
     for key, recorded_value in recorded.items():
         if key == "slots":
             continue
-        current_value = current.get(key)
+        if key not in current:
+            continue
+        current_value = current[key]
         if recorded_value != current_value:
             return False
     return True
