@@ -29,6 +29,7 @@ from shops.services import (
     percent_price,
     sell_price,
     shop_sort_key,
+    sold_out_shop_ids,
 )
 
 MAX_RECENT_SHOPS = 10
@@ -219,6 +220,11 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         for shop in shops:
             leaves = leave_map.get(shop.pk)
             shop.closing_soon_on = closing_soon_on(leaves, today)
+
+        # Compute sold_out for each shop (one batch query)
+        sold_out_ids = sold_out_shop_ids(shops)
+        for shop in shops:
+            shop.sold_out = shop.pk in sold_out_ids
 
         stalls = street_stalls(self.club)
         # Filter stalls for favorites tab
