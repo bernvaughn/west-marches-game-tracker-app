@@ -9,6 +9,6 @@
 {% if preview.changed %}
 <p><strong>Changed in this proposal:</strong> {{ preview.changed|join:", " }}</p>
 {% endif %}
-{% include "items/_details_body.html" with item=preview.item loot_rows=preview.loot_rows %}
+{% with weight_precision=2 %}{% include "items/_details_body.html" with item=preview.item loot_rows=preview.loot_rows %}{% endwith %}
 {% endif %}
 {% include "components/card_close.html" %}

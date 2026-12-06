@@ -1,12 +1,14 @@
 """The item_update change kind."""
 
+from items.weights import format_weight
+
+from ..field_help import field_label
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     ITEM_FIELDS,
     active_name_clash,
     format_slots_text,
-    format_weight,
     item_fields,
     item_slots,
     replace_slots,
@@ -40,24 +42,6 @@ EDITABLE_FIELDS = [
     "value_units",
     "slots",
 ]
-
-FIELD_LABELS = {
-    "name": "Name",
-    "symbol": "Symbol",
-    "description": "Description",
-    "traits": "Traits",
-    "details": "Details",
-    "gm_details": "GM-only details",
-    "rarity": "Rarity",
-    "magic_type": "Magic type",
-    "value_cp": "Value",
-    "weight_lb": "Weight",
-    "is_container": "Is container",
-    "is_stacked": "Is stacked",
-    "unit_name": "Unit name",
-    "value_units": "Value units",
-    "new_name": "New name",
-}
 
 
 def validate(club, raw: dict) -> dict:
@@ -393,30 +377,38 @@ def diff(change) -> list[DiffRow]:
         before_val = before_fields.get(field)
         after_val = payload.get(field, before_val)
         if field == "value_cp":
-            before_str = format_coins(before_val) if before_val else "—"
-            after_str = format_coins(after_val) if after_val else "—"
+            if before_val is not None:
+                before_str = f"{format_coins(before_val)} ({before_val} cp)"
+            else:
+                before_str = "—"
+            if after_val is not None:
+                after_str = f"{format_coins(after_val)} ({after_val} cp)"
+            else:
+                after_str = "—"
         elif field == "weight_lb":
             before_hundredths = before_fields.get("weight_hundredth_lb")
             after_hundredths = payload.get("weight_hundredth_lb", before_hundredths)
-            before_str = (
-                format_weight(before_hundredths) if before_hundredths is not None else "not listed"
-            )
-            after_str = (
-                format_weight(after_hundredths) if after_hundredths is not None else "not listed"
-            )
+            if before_hundredths is not None:
+                before_str = format_weight(before_hundredths, precision=2)
+            else:
+                before_str = "not listed"
+            if after_hundredths is not None:
+                after_str = format_weight(after_hundredths, precision=2)
+            else:
+                after_str = "not listed"
         elif field in ("is_container", "is_stacked"):
             before_str = "Yes" if before_val else "No"
             after_str = "Yes" if after_val else "No"
         else:
             before_str = str(before_val) if before_val not in (None, "") else "—"
             after_str = str(after_val) if after_val not in (None, "") else "—"
-        rows.append(DiffRow(label=FIELD_LABELS[field], before=before_str, after=after_str))
+        rows.append(DiffRow(label=field_label(field), before=before_str, after=after_str))
 
     # new_name row if present
     if "new_name" in payload:
         rows.append(
             DiffRow(
-                label=FIELD_LABELS["new_name"],
+                label=field_label("new_name"),
                 before="—",
                 after=payload["new_name"],
             )
@@ -427,7 +419,7 @@ def diff(change) -> list[DiffRow]:
     after_slots = payload.get("slots", before_slots)
     rows.append(
         DiffRow(
-            label="Loot table",
+            label=field_label("slots"),
             before=format_slots_text(before_slots),
             after=format_slots_text(after_slots),
         )

@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import redirect, render
@@ -9,6 +10,7 @@ from accounts.scoping import club_get_object_or_404
 from items.containers import loot_preview
 from items.models import Item
 from items.unit_notes import with_unit_summary
+from ledger.coins import CoinsField
 from ledger.services import (
     LedgerError,
     Line,
@@ -34,6 +36,12 @@ from ..forms_consume import consume_line_formset
 from ..models import Character
 
 NO_AMOUNT = "Enter at least one coin or item amount."
+
+
+class BulkCoinsForm(forms.Form):
+    """Form for a single character's coins in bulk award."""
+
+    coins = CoinsField(required=False, label="Coins")
 
 
 def _handle(request, character, form, formset, sign, kind):
@@ -181,11 +189,16 @@ def _render_bulk_award(
         else:
             checked = prefill_pks is not None and character.pk in prefill_pks
 
+        # Build coins form for this character (bound if POST, else unbound)
+        coins_prefix = f"award_{character.pk}"
+        coins_form = BulkCoinsForm(post if post else None, prefix=coins_prefix)
+
         character_data.append(
             {
                 "character": character,
                 "checked": checked,
                 "item_rows": item_rows,
+                "coins_form": coins_form,
             }
         )
     # Build loot previews for container items (view is admin_or_gm_required, so unmasked)
@@ -238,17 +251,14 @@ def bulk_award(request, club_slug):
         # Fetch characters with owner to avoid N+1 in notify
         characters_with_owner = list(characters.select_related("owner"))
         for character in characters_with_owner:
-            # Get per-character coins from POST.
-            coins_key = f"coins_{character.pk}"
-            coins_raw = request.POST.get(coins_key, "")
-            if not coins_raw:
-                coins = 0
-            elif _is_int(coins_raw):
-                coins = int(coins_raw)
-            else:
+            # Get per-character coins from POST via BulkCoinsForm.
+            coins_prefix = f"award_{character.pk}"
+            coins_form = BulkCoinsForm(request.POST, prefix=coins_prefix)
+            if not coins_form.is_valid():
                 form.add_error(None, f"Invalid coins amount for {character.name}.")
                 return _render_bulk_award(request, form, club, items, status=400)
 
+            coins = coins_form.cleaned_data["coins"]
             lines = []
             if coins:
                 lines.append(Line(coins=coins))

@@ -229,7 +229,7 @@ def test_card_shows_per_unit_and_total_for_stacked(club):
     )
     assert "Weight</span>" in html
     assert "0.2 lb per arrow" in html
-    assert "3.00 lb total" in html
+    assert "3.0 lb total" in html
 
 
 @pytest.mark.django_db

@@ -94,7 +94,7 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 - `--force` upgrades an existing template. It resets entry coins and makes each entry's lines match the default data in order. It deletes stale lines, for example an old fixed line that is now a choice default. A forced run on a template that already matches writes no lines.
 - `seed_pack_containers --club <slug>` configures the packs only. It skips a pack that already has slots.
 - `seed_general_store --club <slug>` adds the General Store to an existing club. It never runs automatically; a deleted shop does not return on its own.
-- `seed_item_weights --club <slug> --apply` backfills SRD and gear-list weights onto seeded items whose weight is blank for an existing club. Dry run without `--apply`; never overwrites an admin-set weight. Idempotent.
+- `seed_item_weights --club <slug> --apply` backfills SRD and gear-list weights onto seeded items whose weight is blank for an existing club. Use `--all` instead of `--club <slug>` to backfill every club. Dry run without `--apply`; never overwrites an admin-set weight. Idempotent.
 
 ### Choice groups in the default template
 

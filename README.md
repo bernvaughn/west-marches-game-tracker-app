@@ -70,7 +70,8 @@ To add the General Store to an existing club, run `uv run python manage.py seed_
 
 Item weights from the SRD and gear lists are set on catalogue and General Store items
 when a new club is created. Existing clubs can backfill missing weights with
-`uv run python manage.py seed_item_weights --club <slug> --apply` (dry run without `--apply`).
+`uv run python manage.py seed_item_weights --club <slug> --apply` (dry run without `--apply`),
+or `seed_item_weights --all --apply` to backfill every club at once.
 See [DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with).
 
 ## Demo data

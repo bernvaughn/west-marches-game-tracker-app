@@ -15,6 +15,7 @@ from character_options.models import Background, CharacterClass
 from character_options.services import seed_default_options
 from items.models import Item
 from items.pack_seeding import PackSeedingError, seed_pack_containers
+from items.seed_weights import STARTING_EQUIPMENT_WEIGHTS
 from starting_equipment.models import (
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
@@ -25,26 +26,12 @@ from starting_equipment.models import (
 )
 
 # SRD weights (lb) for starting-equipment items that have a listed weight.
-# Values match shops/gear.py for overlapping names; weight is per unit for
-# stacked items (Arrows, Crossbow Bolts). Items not listed here have no
-# listed SRD weight and are left blank.
-STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
-    "Leather Armor": 5,
-    "Component Pouch": 2,
-    "Amulet (Holy Symbol)": 1,
-    "Crowbar": 5,
-    "Costume": 4,
-    "Arrows": 0.05,
-    "Crossbow Bolts": 0.1,
-    "Longsword": 4,
-    "Greataxe": 7,
-    "Shield": 6,
-    "Chain Mail": 55,
-    "Scale Mail": 45,
-    "Spellbook": 3,
-    "Thieves' Tools": 1,
-    "Dart": 0.25,
-}
+# Defined in items/seed_weights.py (shared with items/pack_seeding.py) and
+# imported above so existing imports keep working. Values match shops/gear.py
+# for overlapping names; the general-store value wins on overlap (Waterskin and
+# Manacles differ from the SRD). Weight is per unit for stacked items
+# (Arrows, Crossbow Bolts). Seeded items with no SRD weight stay blank and are
+# named in items/seed_weights.NO_SRD_WEIGHT with a short reason.
 
 # Stacked ammunition items shared with the General Store gear list.
 # Each entry: name -> (value_cp, symbol, rarity, magic_type, unit_name, value_units)

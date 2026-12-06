@@ -119,6 +119,10 @@ def propose_bundle(
     A blank shop look color becomes parchment, a blank silhouette becomes
     hooded_trader, and a blank building becomes general_store.
 
+    Units: item weight_lb in pounds, value_cp in copper; downtime cost in points,
+    entry weight is relative chance; shop percents are percent (100 = 100%);
+    quest reward coins in copper.
+
     Each shop also accepts optional start_date and end_date (ISO YYYY-MM-DD).
     When approved, a shop with a start_date gets a one-shop rotation named after
     it, open from start_date through end_date (inclusive). end_date requires

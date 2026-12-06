@@ -9,7 +9,7 @@
 {% if preview.entries %}
 {% include "components/card_open.html" with title="Reward entries" %}
 <table class="table table-sm table-striped wm-data-table wm-agent-table">
-  <thead><tr><th>Label</th><th>Weight</th><th>Chance</th><th>Reward</th></tr></thead>
+  <thead><tr><th>Label</th><th>Weight (relative chance)</th><th>Chance</th><th>Reward</th></tr></thead>
   <tbody>
   {% for entry in preview.entries %}
     <tr>
