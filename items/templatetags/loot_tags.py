@@ -3,6 +3,7 @@
 from django import template
 
 from accounts.permissions import can_see_gm_details
+from items.coin_range import format_coin_range
 from items.containers import loot_preview as _loot_preview
 
 register = template.Library()
@@ -25,3 +26,9 @@ def loot_preview(context, item):
 
     viewer_can_see_unknown = can_see_gm_details(request.user, request.club)
     return _loot_preview(item, viewer_can_see_unknown)
+
+
+@register.filter
+def coin_range(item):
+    """Return the formatted coin range for an item, or ``""`` when none."""
+    return format_coin_range(item)

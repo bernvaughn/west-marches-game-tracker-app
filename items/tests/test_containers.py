@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from items.containers import (
     PreviewOption,
+    coin_preview_row,
     loot_preview,
     roll_container,
     validate_container_config,
@@ -467,3 +468,147 @@ def test_opened_kind_exists_and_records(club, character, item):
     assert entry.character == character
     assert entry.note == "opened a pack"
     assert entry.date == timezone.localdate()
+
+
+# ---------------------------------------------------------------------------
+# coin_preview_row
+# ---------------------------------------------------------------------------
+
+
+class TestCoinPreviewRow:
+    """Tests for coin_preview_row()."""
+
+    def test_returns_none_for_item_without_range(self, club):
+        """coin_preview_row returns None for an item with no coin range."""
+        item = Item.objects.create(club=club, name="Sword", value_cp=100)
+        assert coin_preview_row(item) is None
+
+    def test_returns_none_for_non_container(self, club):
+        """coin_preview_row returns None when coins_max_cp is None."""
+        item = Item.objects.create(club=club, name="Sword", value_cp=100)
+        assert coin_preview_row(item) is None
+
+    def test_returns_row_for_coin_bag(self, club):
+        """coin_preview_row returns a row with the formatted range."""
+        bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+        row = coin_preview_row(bag)
+        assert row is not None
+        assert row.is_coins is True
+        assert row.label == "5 gp to 50 gp"
+        assert row.masked is False
+        assert row.unknown is False
+        assert row.chance_pct == 100
+        assert row.item is None
+        assert row.options == ()
+
+    def test_returns_row_with_step(self, club):
+        """coin_preview_row includes the step text when set."""
+        bag = make_coin_bag(club, min_cp=0, max_cp=2500, round_cp=250)
+        row = coin_preview_row(bag)
+        assert row is not None
+        assert "rounded to 2 gp 5 sp" in row.label
+
+    def test_fixed_range_shows_one_amount(self, club):
+        """coin_preview_row shows a single amount when min == max."""
+        bag = make_coin_bag(club, min_cp=500, max_cp=500)
+        row = coin_preview_row(bag)
+        assert row is not None
+        assert row.label == "5 gp"
+
+
+# ---------------------------------------------------------------------------
+# loot_preview with coin range
+# ---------------------------------------------------------------------------
+
+
+class TestLootPreviewWithCoinRange:
+    """Tests for loot_preview() when the container has a coin range."""
+
+    def test_coin_row_first_for_bag_with_slots(self, club):
+        """loot_preview puts the coin row first when the bag has slots."""
+        bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+        rope = Item.objects.create(club=club, name="Rope", value_cp=1)
+        add_slot(bag, [(rope, 1, 1, 1)], chance_pct=100)
+
+        rows = loot_preview(bag, viewer_can_see_unknown=True)
+        assert len(rows) == 2
+        assert rows[0].is_coins is True
+        assert rows[0].label == "5 gp to 50 gp"
+        assert rows[1].is_coins is False
+        assert rows[1].label == "Rope"
+
+    def test_bag_with_no_slots_returns_coin_row_only(self, club):
+        """A coin bag with no slots returns exactly one row: the coin row."""
+        bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+        rows = loot_preview(bag, viewer_can_see_unknown=True)
+        assert len(rows) == 1
+        assert rows[0].is_coins is True
+        assert rows[0].label == "5 gp to 50 gp"
+
+    def test_plain_container_unchanged(self, club):
+        """A plain container without a coin range returns only slot rows."""
+        container = make_container(club, name="Box")
+        rope = Item.objects.create(club=club, name="Rope", value_cp=1)
+        add_slot(container, [(rope, 1, 1, 1)], chance_pct=100)
+
+        rows = loot_preview(container, viewer_can_see_unknown=True)
+        assert len(rows) == 1
+        assert rows[0].is_coins is False
+        assert rows[0].label == "Rope"
+
+    def test_non_container_unchanged(self, club):
+        """A non-container item returns an empty list."""
+        item = Item.objects.create(club=club, name="Sword", value_cp=100)
+        rows = loot_preview(item, viewer_can_see_unknown=True)
+        assert rows == []
+
+    def test_coin_row_unmasked_while_slot_masked_for_player(self, club):
+        """The coin row shows the range for a player while unknown slots are masked."""
+        bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+        sealed_letter = Item.objects.create(club=club, name="Sealed letter", value_cp=1)
+        add_slot(bag, [(sealed_letter, 1, 1, 1)], chance_pct=100, unknown=True)
+
+        rows = loot_preview(bag, viewer_can_see_unknown=False)
+        assert len(rows) == 2
+        # Coin row is never masked.
+        assert rows[0].is_coins is True
+        assert rows[0].masked is False
+        assert rows[0].label == "5 gp to 50 gp"
+        # Slot row is masked.
+        assert rows[1].masked is True
+        assert rows[1].label == "???"
+
+    def test_coin_row_same_label_for_gm_and_player(self, club):
+        """The coin row label is identical for GM and player viewers."""
+        bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+        rows_gm = loot_preview(bag, viewer_can_see_unknown=True)
+        rows_player = loot_preview(bag, viewer_can_see_unknown=False)
+        assert rows_gm[0].label == rows_player[0].label
+
+    def test_prefetched_slots_path_yields_coin_row(self, club):
+        """loot_preview yields the coin row when slots are prefetched."""
+        bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+        rope = Item.objects.create(club=club, name="Rope", value_cp=1)
+        add_slot(bag, [(rope, 1, 1, 1)], chance_pct=100)
+
+        # Simulate prefetched_slots by setting the attribute.
+        bag.prefetched_slots = list(bag.slots.all())
+        rows = loot_preview(bag, viewer_can_see_unknown=True)
+        assert len(rows) == 2
+        assert rows[0].is_coins is True
+        assert rows[0].label == "5 gp to 50 gp"
+
+    def test_no_extra_queries_for_coin_row(self, club):
+        """The coin row adds no database queries beyond the slot query."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+        bag.prefetched_slots = []
+
+        with CaptureQueriesContext(connection) as ctx:
+            rows = loot_preview(bag, viewer_can_see_unknown=True)
+        assert len(rows) == 1
+        assert rows[0].is_coins is True
+        # Coin row needs no query; prefetched_slots avoids the slot query too.
+        assert len(ctx.captured_queries) == 0

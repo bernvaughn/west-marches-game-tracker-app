@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 
 from items.models import Item
-from items.tests.factories import make_diplomats_pack
+from items.tests.factories import make_coin_bag, make_diplomats_pack
 from ledger.services import Line, record
 from player_characters.models import Character
 
@@ -154,3 +154,71 @@ def test_full_page_no_item_id_leaked_in_links(login, club, player):
     html = r.content.decode()
     sealed = Item.objects.get(club=club, name="Sealed letter")
     assert "items:detail" not in html or str(sealed.pk) not in html
+
+
+def test_coin_bag_detail_shows_coin_range(login, club, player):
+    """Detail page shows 'Coins: 5 gp to 50 gp' for a coin bag."""
+    bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+    r = login(player).get(_detail(club, bag))
+    assert r.status_code == 200
+    html = r.content.decode()
+    assert "5 gp to 50 gp" in html
+
+
+def test_coin_bag_detail_shows_step(login, club, player):
+    """Detail page shows 'rounded to' text when step is set."""
+    bag = make_coin_bag(club, min_cp=0, max_cp=2500, round_cp=250)
+    r = login(player).get(_detail(club, bag))
+    assert r.status_code == 200
+    html = r.content.decode()
+    assert "rounded to 2 gp 5 sp" in html
+
+
+def test_coin_bag_modal_shows_coin_row_in_contents(login, club, player):
+    """Details modal Contents card shows the coin row for a coin bag with slots."""
+    bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+    rope = Item.objects.create(club=club, name="Rope", value_cp=1)
+    from items.tests.factories import add_slot
+
+    add_slot(bag, [(rope, 1, 1, 1)], chance_pct=100)
+
+    r = login(player).get(_details_modal(club, bag), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    html = r.content.decode()
+    assert "Contents" in html
+    assert "5 gp to 50 gp" in html
+    assert "Rope" in html
+
+
+def test_empty_coin_bag_shows_coin_row_only(login, club, player):
+    """A coin bag with no slots shows Contents with only the coin row."""
+    bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+    r = login(player).get(_details_modal(club, bag), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    html = r.content.decode()
+    assert "Contents" in html
+    assert "5 gp to 50 gp" in html
+
+
+def test_empty_container_without_range_no_contents_card(login, club, player):
+    """An empty container without a range shows no Contents card."""
+    pack = Item.objects.create(club=club, name="Empty Box", is_container=True, value_cp=0)
+    r = login(player).get(_details_modal(club, pack), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    html = r.content.decode()
+    assert "Contents" not in html
+
+
+def test_coin_range_never_masked_for_player(login, club, player):
+    """The coin range shows for a player even when unknown slots are masked."""
+    bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+    sealed_letter = Item.objects.create(club=club, name="Sealed letter", value_cp=1)
+    from items.tests.factories import add_slot
+
+    add_slot(bag, [(sealed_letter, 1, 1, 1)], chance_pct=100, unknown=True)
+
+    r = login(player).get(_details_modal(club, bag), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    html = r.content.decode()
+    assert "5 gp to 50 gp" in html
+    assert "???" in html
