@@ -34,6 +34,7 @@ from ..services.pending import PendingCapExceeded, check_pending_cap
 from . import get as get_kind
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotApplicable, ChangeNotUndoable, DiffRow
+from .shop_create import rotation_summary
 
 TEMP_ID_RE = re.compile(r"^\$[a-z][a-z0-9_]{0,38}$")
 
@@ -613,11 +614,14 @@ def diff(change) -> list[DiffRow]:
             except ChangeInvalid:
                 kind_label = child.kind
             name = _child_name(child)
+            after = f"{kind_label}: {name} ({child.get_status_display()})"
+            if child.kind == "shop_create":
+                after += rotation_summary(child.payload or {})
             rows.append(
                 DiffRow(
                     label=child.temp_id,
                     before="—",
-                    after=f"{kind_label}: {name} ({child.get_status_display()})",
+                    after=after,
                 )
             )
     else:
@@ -636,11 +640,14 @@ def diff(change) -> list[DiffRow]:
                     name = f"Stock for {shop_ref}"
                 elif shop_id:
                     name = f"Stock for shop {shop_id}"
+            after = f"{kind_label}: {name} (pending)"
+            if child.get("kind") == "shop_create":
+                after += rotation_summary(child.get("payload") or {})
             rows.append(
                 DiffRow(
                     label=child.get("temp_id", "?"),
                     before="—",
-                    after=f"{kind_label}: {name} (pending)",
+                    after=after,
                 )
             )
     return rows
