@@ -212,9 +212,11 @@ def test_rule_min_only_errors_on_min(login, club_admin, club):
     )
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200
+    form = r.context["form"]
     assert b"A coin range needs both a min and a max amount" in r.content
-    # Check the min field is rendered (label should be present)
-    assert b"Smallest coin amount" in r.content
+    assert "coins_max" in form.errors
+    assert "A coin range needs both a min and a max amount" in str(form.errors["coins_max"])
+    assert not form.non_field_errors()
 
 
 def test_rule_max_only_errors_on_max(login, club_admin, club):
@@ -230,7 +232,11 @@ def test_rule_max_only_errors_on_max(login, club_admin, club):
     )
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200
+    form = r.context["form"]
     assert b"A coin range needs both a min and a max amount" in r.content
+    assert "coins_min" in form.errors
+    assert "A coin range needs both a min and a max amount" in str(form.errors["coins_min"])
+    assert not form.non_field_errors()
 
 
 def test_rule_max_lt_min_errors_on_max(login, club_admin, club):
@@ -249,7 +255,11 @@ def test_rule_max_lt_min_errors_on_max(login, club_admin, club):
     )
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200
+    form = r.context["form"]
     assert b"The maximum coin amount must be at least the minimum" in r.content
+    assert "coins_max" in form.errors
+    assert "The maximum coin amount must be at least the minimum" in str(form.errors["coins_max"])
+    assert not form.non_field_errors()
 
 
 def test_rule_max_zero_errors_on_max(login, club_admin, club):
@@ -268,7 +278,11 @@ def test_rule_max_zero_errors_on_max(login, club_admin, club):
     )
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200
+    form = r.context["form"]
     assert b"The maximum coin amount must be at least 1" in r.content
+    assert "coins_max" in form.errors
+    assert "The maximum coin amount must be at least 1" in str(form.errors["coins_max"])
+    assert not form.non_field_errors()
 
 
 def test_rule_step_no_range_errors_on_round(login, club_admin, club):
@@ -284,7 +298,13 @@ def test_rule_step_no_range_errors_on_round(login, club_admin, club):
     )
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200
+    form = r.context["form"]
     assert b"A round-to step needs both a min and a max coin amount" in r.content
+    assert "coins_round" in form.errors
+    assert "A round-to step needs both a min and a max coin amount" in str(
+        form.errors["coins_round"]
+    )
+    assert not form.non_field_errors()
 
 
 def test_rule_step_no_multiple_errors_on_round(login, club_admin, club):
@@ -307,7 +327,13 @@ def test_rule_step_no_multiple_errors_on_round(login, club_admin, club):
     )
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200
+    form = r.context["form"]
     assert b"The round-to step has no multiple inside the coin range" in r.content
+    assert "coins_round" in form.errors
+    assert "The round-to step has no multiple inside the coin range" in str(
+        form.errors["coins_round"]
+    )
+    assert not form.non_field_errors()
 
 
 def test_rule_step_zero_errors_on_round(login, club_admin, club):
@@ -330,7 +356,11 @@ def test_rule_step_zero_errors_on_round(login, club_admin, club):
     )
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200
+    form = r.context["form"]
     assert b"The round-to step must be at least 1" in r.content
+    assert "coins_round" in form.errors
+    assert "The round-to step must be at least 1" in str(form.errors["coins_round"])
+    assert not form.non_field_errors()
 
 
 # ---------------------------------------------------------------------------
@@ -520,7 +550,10 @@ def test_admin_range_on_non_container_errors(login, site_admin, club):
     }
     r = client.post(url, post)
     assert r.status_code == 200
+    admin_form = r.context["adminform"].form
     assert b"Only a container can have a coin range" in r.content
+    assert "coins_max_cp" in admin_form.errors
+    assert "Only a container can have a coin range" in str(admin_form.errors["coins_max_cp"])
 
 
 def test_admin_max_lt_min_errors_on_max(login, site_admin, club):
@@ -552,7 +585,12 @@ def test_admin_max_lt_min_errors_on_max(login, site_admin, club):
     }
     r = client.post(url, post)
     assert r.status_code == 200
+    admin_form = r.context["adminform"].form
     assert b"The maximum coin amount must be at least the minimum" in r.content
+    assert "coins_max_cp" in admin_form.errors
+    assert "The maximum coin amount must be at least the minimum" in str(
+        admin_form.errors["coins_max_cp"]
+    )
 
 
 def test_admin_step_no_multiple_errors_on_round(login, site_admin, club):
@@ -584,7 +622,12 @@ def test_admin_step_no_multiple_errors_on_round(login, site_admin, club):
     }
     r = client.post(url, post)
     assert r.status_code == 200
+    admin_form = r.context["adminform"].form
     assert b"The round-to step has no multiple inside the coin range" in r.content
+    assert "coins_round_cp" in admin_form.errors
+    assert "The round-to step has no multiple inside the coin range" in str(
+        admin_form.errors["coins_round_cp"]
+    )
 
 
 # ---------------------------------------------------------------------------
