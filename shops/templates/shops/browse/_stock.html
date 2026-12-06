@@ -17,7 +17,7 @@
   {% for stock in rows %}
     {% with reason=selected_character|buy_block_reason %}
     <tr data-stock-row data-name="{{ stock.item.name|lower }}" data-afford="{% if stock.affordable %}1{% else %}0{% endif %}"{% if stock.sold_out %} class="wm-stock-row--sold-out"{% endif %}>
-      <td>{% include "items/_item_name.html" with item=stock.item info=True %}{% if stock.sold_out %}<small class="d-block wm-stock-qty-inline" aria-hidden="true"><span class="badge wm-sold-out-badge">Sold out</span></small>{% elif stock.quantity is None %}<small class="d-block wm-stock-qty-inline" aria-hidden="true">Unlimited</small>{% else %}<small class="d-block wm-stock-qty-inline" aria-hidden="true">In stock: {{ stock.quantity }}</small>{% endif %}{% if stock.item.description %}<small class="d-block text-muted">{{ stock.item.description }}</small>{% endif %}
+      <td>{% include "items/_item_name.html" with item=stock.item info=True %}{% if stock.sold_out %}<small class="wm-stock-qty-inline" aria-hidden="true"><span class="badge wm-sold-out-badge">Sold out</span></small>{% elif stock.quantity is None %}<small class="wm-stock-qty-inline" aria-hidden="true">Unlimited</small>{% else %}<small class="wm-stock-qty-inline" aria-hidden="true">In stock: {{ stock.quantity }}</small>{% endif %}{% if stock.item.description %}<small class="d-block text-muted">{{ stock.item.description }}</small>{% endif %}
           {% if stock.item.is_stacked %}<small class="d-block text-muted">{{ stock.item|bundle_label:stock.bundle_units }}</small>{% endif %}
           {% loot_preview stock.item as loot_rows %}
           {% if loot_rows %}<details class="wm-loot-stock-preview"><summary>Preview contents</summary>{% include "components/loot_rows.html" with rows=loot_rows %}</details>{% endif %}

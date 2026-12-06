@@ -32,7 +32,8 @@ def test_inline_stock_under_item_name(login, player, club, shop, always_open, st
     """The Item cell carries wm-stock-qty-inline with the quantity."""
     c = login(player)
     body = c.get(url("detail", club, shop.id)).content.decode()
-    assert 'class="d-block wm-stock-qty-inline"' in body
+    assert 'class="wm-stock-qty-inline"' in body
+    assert "d-block wm-stock-qty-inline" not in body
     assert "In stock: 2" in body
 
 
@@ -41,7 +42,8 @@ def test_inline_stock_unlimited(login, player, club, shop, always_open, unlimite
     """An unlimited row shows "Unlimited" inline."""
     c = login(player)
     body = c.get(url("detail", club, shop.id)).content.decode()
-    assert 'class="d-block wm-stock-qty-inline"' in body
+    assert 'class="wm-stock-qty-inline"' in body
+    assert "d-block wm-stock-qty-inline" not in body
     assert "Unlimited" in body
 
 
@@ -52,7 +54,8 @@ def test_sold_out_row_badge_inline_once(login, player, club, shop, always_open, 
     stock.save()
     c = login(player)
     body = c.get(url("detail", club, shop.id)).content.decode()
-    assert 'class="d-block wm-stock-qty-inline"' in body
+    assert 'class="wm-stock-qty-inline"' in body
+    assert "d-block wm-stock-qty-inline" not in body
     assert "Sold out" in body
     assert "cannot be bought" in body
 
