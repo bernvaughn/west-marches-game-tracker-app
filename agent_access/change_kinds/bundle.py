@@ -45,6 +45,7 @@ CHILD_KINDS = {
     "shop_create",
     "shop_stock_update",
     "quest_create",
+    "rotation_create",
 }
 
 # Ref spec table: kind -> list of ref specs.
@@ -66,6 +67,9 @@ REF_SPECS = {
         ("requirements", None, "item_ref", "item_id", "item"),
         ("rewards", None, "item_ref", "item_id", "item"),
     ],
+    "rotation_create": [
+        ("shops", None, "shop_ref", "shop_id", "shop"),
+    ],
 }
 
 
@@ -74,6 +78,32 @@ def _validate_temp_id(temp_id, where):
         raise ChangeInvalid(
             f"{where}: temp_id is required and must match ^$[a-z][a-z0-9_]{{0,38}}$."
         )
+
+
+def _kind_label(kind):
+    """Return a short label for a child kind, used in ref type-check messages."""
+    if kind == "item_create":
+        return "item"
+    if kind == "shop_create":
+        return "shop"
+    if kind == "rotation_create":
+        return "rotation"
+    return kind
+
+
+def _record_child_error(errors, failed, temp_id, exc):
+    """Record one child's dry-run failure in ``errors`` and mark it failed.
+
+    ``failed`` temp ids cascade: later children that reference them are skipped
+    silently because the root cause is already listed.
+    """
+    failed.add(temp_id)
+    exc_errors = getattr(exc, "errors", {})
+    if exc_errors:
+        for field, fmsg in exc_errors.items():
+            errors[f"{temp_id}.{field}"] = f"{temp_id}: {fmsg}"
+    else:
+        errors[temp_id] = f"{temp_id}: {exc}"
 
 
 def _walk_refs(payload, kind, fn):
@@ -131,7 +161,7 @@ def _resolve_refs(payload, kind, temp_to_id, declared, temp_id_to_kind):
         actual_kind = temp_id_to_kind.get(temp_id)
         if actual_kind and actual_kind != expected_kind:
             kind_label = "item" if target_family == "item" else "shop"
-            actual_label = "shop" if actual_kind == "shop_create" else "item"
+            actual_label = _kind_label(actual_kind)
             raise ChangeInvalid(f"{temp_id} is a {actual_label}, not a {kind_label}.")
         if key not in temp_to_id:
             if temp_id in declared:
@@ -183,6 +213,53 @@ def _collect_refs(payload, kind):
     return refs
 
 
+def _shop_date_clash_errors(cleaned_children) -> dict:
+    """Clash errors: a dated shop child that a rotation child lists by shop_ref.
+
+    A shop with start_date or end_date already gets its own one-shop rotation
+    at approval, so a bundle rotation must not list that shop. Returns a dict
+    keyed ``{rotation_temp}.shops[{i}]`` -> message, or {} when there is no
+    clash. The message names the shop and the rotation and says how to fix.
+    """
+    errors = {}
+    dated_by_temp = {}
+    for child in cleaned_children:
+        if child["kind"] != "shop_create":
+            continue
+        payload = child["payload"] or {}
+        if payload.get("start_date") is None and payload.get("end_date") is None:
+            continue
+        dated_by_temp[child["temp_id"]] = child
+
+    for child in cleaned_children:
+        if child["kind"] != "rotation_create":
+            continue
+        rot_temp = child["temp_id"]
+        shops = (child["payload"] or {}).get("shops") or []
+        if not isinstance(shops, list):
+            continue
+        for shop_idx, entry in enumerate(shops):
+            if not isinstance(entry, dict):
+                continue
+            shop_ref = entry.get("shop_ref")
+            if shop_ref is None or shop_ref not in dated_by_temp:
+                continue
+            shop_child = dated_by_temp[shop_ref]
+            shop_name = (shop_child["payload"] or {}).get("name")
+            if isinstance(shop_name, str) and shop_name.strip():
+                shop_text = f"{shop_ref} ({shop_name.strip()})"
+            else:
+                shop_text = shop_ref
+            errors[f"{rot_temp}.shops[{shop_idx}]"] = (
+                f"{rot_temp}: shops[{shop_idx}]: shop {shop_text} has "
+                f"start_date/end_date, and rotation {rot_temp} also lists it. "
+                f"A shop with dates already gets its own one-shop rotation. "
+                f"Remove the dates from the shop, or take the shop out of "
+                f"the rotation."
+            )
+    return errors
+
+
 def _waiting_names(child, parent, approved_temp_ids):
     """Names of siblings this pending child waits for (not yet approved)."""
     names = []
@@ -206,27 +283,29 @@ def validate(club, raw: dict) -> dict:
     (the flat format used by the ``propose_bundle`` MCP tool and ``validate("bundle", ...)``).
     Flat entries are converted to ``children`` with appropriate kinds.
     """
-    unknown = set(raw.keys()) - {"name", "children", "items", "shops", "stock", "action", "quest"}
+    unknown = set(raw.keys()) - {
+        "name",
+        "children",
+        "items",
+        "shops",
+        "stock",
+        "rotation",
+        "action",
+        "quest",
+    }
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
     name = (raw.get("name") or "").strip()
     children_raw = raw.get("children")
 
-    # Convert flat ``items``/``shops``/``stock``/``action``/``quest`` to ``children`` format.
+    # Convert flat ``items``/``shops``/``stock``/``rotation``/``action``/``quest``
+    # to ``children`` format. Order: items, shops, stock, rotation, action, quest.
     if children_raw is None:
-        # Extract only the flat-format keys for flat_to_children
         flat = {}
-        if "items" in raw:
-            flat["items"] = raw["items"]
-        if "shops" in raw:
-            flat["shops"] = raw["shops"]
-        if "stock" in raw:
-            flat["stock"] = raw["stock"]
-        if "action" in raw:
-            flat["action"] = raw["action"]
-        if "quest" in raw:
-            flat["quest"] = raw["quest"]
+        for key in ("items", "shops", "stock", "rotation", "action", "quest"):
+            if key in raw:
+                flat[key] = raw[key]
         children_raw = flat_to_children(flat)
     if not isinstance(children_raw, list):
         raise ChangeInvalid("children must be a list of child proposals.")
@@ -235,66 +314,79 @@ def validate(club, raw: dict) -> dict:
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ChangeInvalid(f"children exceeds the maximum of {MAX_BUNDLE_CHILDREN}.")
 
-    cleaned_children = []
+    errors = {}  # "<temp_id>" or "<temp_id>.<field>" -> message
+    failed = set()  # temp ids whose child failed; cascades to dependents
     seen = set()
+    cleaned_children = []
+
+    # Per-child shape checks, collected so every problem is reported at once.
     for index, child in enumerate(children_raw):
         where = f"children[{index}]"
         if not isinstance(child, dict):
-            raise ChangeInvalid(
-                f"{where} must be an object.", errors={where: f"{where} must be an object."}
-            )
+            errors[where] = f"{where} must be an object."
+            continue
         temp_id = child.get("temp_id")
         kind_key = child.get("kind")
         payload = child.get("payload")
-        _validate_temp_id(temp_id, where)
+        try:
+            _validate_temp_id(temp_id, where)
+        except ChangeInvalid as exc:
+            errors[where] = str(exc)
+            continue
         if temp_id in seen:
-            raise ChangeInvalid(f"{where}: duplicate temp id {temp_id}.")
+            errors[where] = f"{where}: duplicate temp id {temp_id}."
+            continue
         seen.add(temp_id)
         if kind_key not in CHILD_KINDS:
-            raise ChangeInvalid(
+            errors[where] = (
                 f"{where}: kind {kind_key!r} is not allowed in a bundle. "
                 f"Allowed: {', '.join(sorted(CHILD_KINDS))}."
             )
+            continue
         if not isinstance(payload, dict):
-            raise ChangeInvalid(
-                f"{where}: payload must be an object.",
-                errors={where: f"{where}: payload must be an object."},
-            )
+            errors[where] = f"{where}: payload must be an object."
+            continue
         cleaned_children.append({"temp_id": temp_id, "kind": kind_key, "payload": payload})
+
+    if errors:
+        raise ChangeInvalid(next(iter(errors.values())), errors=errors)
 
     # One quest rule: a bundle may hold at most one quest.
     quest_count = sum(1 for child in cleaned_children if child["kind"] == "quest_create")
     if quest_count > 1:
         raise ChangeInvalid("A bundle may hold at most one quest.")
 
-    # Validate bundle-specific rules: no id+ref in same position, no change/remove in stock.
+    # One rotation rule: a bundle may hold at most one rotation.
+    rotation_count = sum(1 for child in cleaned_children if child["kind"] == "rotation_create")
+    if rotation_count > 1:
+        raise ChangeInvalid("A bundle may hold at most one rotation.")
+
+    # Bundle-specific rules: no id+ref in same position, no change/remove in stock.
     for child in cleaned_children:
+        temp_id = child["temp_id"]
+        payload = child["payload"]
         if child["kind"] == "shop_stock_update":
-            payload = child["payload"]
             # Check for shop_ref or shop_id
             if "shop_id" not in payload and "shop_ref" not in payload:
-                raise ChangeInvalid(
-                    f"{child['temp_id']}: stock entry requires shop_ref or shop_id."
-                )
+                errors[temp_id] = f"{temp_id}: stock entry requires shop_ref or shop_id."
             # Check for both shop_id and shop_ref
             if "shop_id" in payload and "shop_ref" in payload:
-                raise ChangeInvalid(f"{child['temp_id']}: both shop_id and shop_ref provided.")
+                errors[temp_id] = f"{temp_id}: both shop_id and shop_ref provided."
             lines = payload.get("lines") or []
             for line_idx, line in enumerate(lines):
                 if not isinstance(line, dict):
                     continue
                 # Check for both item_id and item_ref
                 if "item_id" in line and "item_ref" in line:
-                    raise ChangeInvalid(
-                        f"{child['temp_id']}: lines[{line_idx}]: both item_id and item_ref "
-                        "provided."
+                    errors[f"{temp_id}.lines[{line_idx}]"] = (
+                        f"{temp_id}: lines[{line_idx}]: both item_id and item_ref provided."
                     )
                 # Check for change/remove actions (bundle stock lines can only add)
                 action = line.get("action")
                 if action in ("change", "remove"):
-                    raise ChangeInvalid(
-                        f"{child['temp_id']}: lines[{line_idx}]: "
-                        f"Bundle stock lines can only add. Use propose_shop_stock to "
+                    errors[f"{temp_id}.lines[{line_idx}]"] = (
+                        f"{temp_id}: lines[{line_idx}]: "
+                        "Bundle stock lines can only add. Use propose_shop_stock to "
                         "change or remove stock."
                     )
         if child["kind"] == "quest_create":
@@ -303,45 +395,74 @@ def validate(club, raw: dict) -> dict:
             requirements = payload.get("requirements") or []
             for req_idx, req in enumerate(requirements):
                 if isinstance(req, dict) and "item_id" in req and "item_ref" in req:
-                    raise ChangeInvalid(
-                        f"{child['temp_id']}: requirements[{req_idx}]: both item_id and item_ref "
-                        "provided."
+                    errors[f"{temp_id}.requirements[{req_idx}]"] = (
+                        f"{temp_id}: requirements[{req_idx}]: both item_id and item_ref provided."
                     )
             # Check rewards for both item_id and item_ref
             rewards = payload.get("rewards") or []
             for rew_idx, rew in enumerate(rewards):
                 if isinstance(rew, dict) and "item_id" in rew and "item_ref" in rew:
-                    raise ChangeInvalid(
-                        f"{child['temp_id']}: rewards[{rew_idx}]: both item_id and item_ref "
-                        "provided."
+                    errors[f"{temp_id}.rewards[{rew_idx}]"] = (
+                        f"{temp_id}: rewards[{rew_idx}]: both item_id and item_ref provided."
                     )
+        if child["kind"] == "rotation_create":
+            payload = child["payload"]
+            for shop_idx, s in enumerate(payload.get("shops") or []):
+                if isinstance(s, dict) and "shop_id" in s and "shop_ref" in s:
+                    errors[f"{temp_id}.shops[{shop_idx}]"] = (
+                        f"{temp_id}: shops[{shop_idx}]: both shop_id and shop_ref provided."
+                    )
+
+    if errors:
+        raise ChangeInvalid(next(iter(errors.values())), errors=errors)
+
+    # Clash rule: a shop with dates plus a rotation that lists it by shop_ref.
+    # Seeded here (after the early raise above, before the dry run) so child
+    # errors join the same dict and every problem reports at once.
+    errors.update(_shop_date_clash_errors(cleaned_children))
 
     declared = {child["temp_id"] for child in cleaned_children}
     # Map temp_id -> kind for type checking refs.
     temp_id_to_kind = {child["temp_id"]: child["kind"] for child in cleaned_children}
 
     # Dry run: validate and apply each child in order so later children see the
-    # real rows the earlier children would create (name clashes, entry item
-    # checks, container depth/cycles all reuse the child kinds' own code).
+    # real rows the earlier children would create. Every problem is collected
+    # instead of stopping at the first; a child that references a failed child
+    # is skipped silently because the root cause is already listed.
     with transaction.atomic():
         temp_to_id = {}  # (family, temp_id) -> real id created in this dry run
         id_to_temp = {}  # (family, real_id) -> temp_id (for restoring refs)
         for child in cleaned_children:
+            temp_id = child["temp_id"]
             kind = get_kind(child["kind"])
             payload = copy.deepcopy(child["payload"])
+
+            # Cascade: skip children that reference a failed child.
+            child_refs = [
+                ref_temp
+                for ref_temp, _fam in _collect_refs(payload, child["kind"])
+                if ref_temp in failed
+            ]
+            if child_refs:
+                failed.add(temp_id)
+                continue
+
             try:
                 _resolve_refs(payload, child["kind"], temp_to_id, declared, temp_id_to_kind)
             except ChangeInvalid as exc:
-                raise ChangeInvalid(f"{child['temp_id']}: {exc}", errors=exc.errors) from exc
+                _record_child_error(errors, failed, temp_id, exc)
+                continue
             try:
                 cleaned = kind.validate(club, payload)
             except ChangeInvalid as exc:
-                raise ChangeInvalid(f"{child['temp_id']}: {exc}", errors=exc.errors) from exc
+                _record_child_error(errors, failed, temp_id, exc)
+                continue
             probe = ProposedChange(club=club, kind=child["kind"], payload=cleaned, before={})
             try:
                 target = kind.apply(probe, None)
             except ChangeInvalid as exc:
-                raise ChangeInvalid(f"{child['temp_id']}: {exc}", errors=exc.errors) from exc
+                _record_child_error(errors, failed, temp_id, exc)
+                continue
             # Register ref targets: only item_create and shop_create children
             # provide ref targets for other children to use.
             if child["kind"] in ("item_create", "shop_create"):
@@ -353,8 +474,12 @@ def validate(club, raw: dict) -> dict:
             child["before"] = probe.before
         # Restore refs so the stored payload keeps temp ids.
         for child in cleaned_children:
-            _restore_refs(child["cleaned"], child["kind"], id_to_temp)
+            if "cleaned" in child:
+                _restore_refs(child["cleaned"], child["kind"], id_to_temp)
         transaction.set_rollback(True)
+
+    if errors:
+        raise ChangeInvalid(next(iter(errors.values())), errors=errors)
 
     first_name = (cleaned_children[0]["cleaned"] or {}).get("name") or "unnamed"
     return {
@@ -598,6 +723,23 @@ def _child_name(child) -> str:
     return payload.get("name", child.temp_id)
 
 
+def _rotation_diff_tail(payload) -> str:
+    """Dates and shops fragment for a rotation_create diff row.
+
+    Example: ", opens 2026-06-01, no close date, shops $s1, $s2"
+    """
+    tail = rotation_summary(payload)
+    shops = payload.get("shops") or []
+    shop_refs = [
+        s.get("shop_ref") or str(s.get("shop_id"))
+        for s in shops
+        if s.get("shop_ref") or s.get("shop_id") is not None
+    ]
+    if shop_refs:
+        tail += ", shops " + ", ".join(shop_refs)
+    return tail
+
+
 def diff(change) -> list[DiffRow]:
     """One row per child: temp id, kind label and name/status.
 
@@ -617,6 +759,8 @@ def diff(change) -> list[DiffRow]:
             after = f"{kind_label}: {name} ({child.get_status_display()})"
             if child.kind == "shop_create":
                 after += rotation_summary(child.payload or {})
+            if child.kind == "rotation_create":
+                after += _rotation_diff_tail(child.payload or {})
             rows.append(
                 DiffRow(
                     label=child.temp_id,
@@ -643,6 +787,8 @@ def diff(change) -> list[DiffRow]:
             after = f"{kind_label}: {name} (pending)"
             if child.get("kind") == "shop_create":
                 after += rotation_summary(child.get("payload") or {})
+            if child.get("kind") == "rotation_create":
+                after += _rotation_diff_tail(child.get("payload") or {})
             rows.append(
                 DiffRow(
                     label=child.get("temp_id", "?"),
@@ -748,6 +894,17 @@ def flat_to_children(flat: dict) -> list[dict]:
                         f"Use propose_shop_stock to change or remove stock."
                     )
             children.append({"temp_id": temp_id, "kind": "shop_stock_update", "payload": payload})
+    # Rotation (after stock, before action: order is items, shops, stock,
+    # rotation, action, quest; the rotation waits for its shops).
+    rotation = flat.get("rotation")
+    if rotation is not None:
+        if not isinstance(rotation, dict):
+            raise ChangeInvalid("rotation must be an object.")
+        payload = dict(rotation)
+        temp_id = payload.pop("temp_id", "$rotation")
+        if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+            raise ChangeInvalid("rotation: temp_id must match ^\\$[a-z][a-z0-9_]{0,38}$")
+        children.append({"temp_id": temp_id, "kind": "rotation_create", "payload": payload})
     # Action
     if action is not None:
         payload = dict(action)
@@ -877,7 +1034,7 @@ def update_bundle_children(connection, parent, raw, note):
     children_raw = raw.get("children")
     if children_raw is None:
         flat = {}
-        for key in ("items", "shops", "stock", "action", "quest"):
+        for key in ("items", "shops", "stock", "rotation", "action", "quest"):
             if key in raw:
                 flat[key] = raw[key]
         children_raw = flat_to_children(flat)
@@ -923,6 +1080,11 @@ def update_bundle_children(connection, parent, raw, note):
     if quest_count > 1:
         raise ChangeInvalid("A bundle may hold at most one quest.")
 
+    # One rotation rule.
+    rotation_count = sum(1 for c in children_raw if c.get("kind") == "rotation_create")
+    if rotation_count > 1:
+        raise ChangeInvalid("A bundle may hold at most one rotation.")
+
     # 3. Check frozen children for DROPPED before validate (refs would fail).
     existing_children = {c.temp_id: c for c in parent.children.all()}
     frozen_temp_ids = {
@@ -945,6 +1107,8 @@ def update_bundle_children(connection, parent, raw, note):
     # 4. Validate and normalize the WHOLE bundle via bundle.validate.
     # This returns cleaned children with full defaults and restored refs.
     # For frozen children, temporarily rename their targets to avoid name clash.
+    # The shop-dates vs rotation clash rule runs inside validate, so updates
+    # are checked by the same rule as new bundles.
     validation_children = []
     for child_data in children_raw:
         validation_children.append(

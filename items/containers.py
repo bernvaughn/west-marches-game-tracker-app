@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
 
+from .coin_range import coin_candidates, roll_coins, validate_coin_range
 from .models import ContainerSlotOption, Item
 
 MAX_DEPTH = 3
@@ -34,6 +35,7 @@ class Roll:
 
     slots: list[SlotOutcome]
     lines: dict[Item, int]
+    coins: int = 0
 
     def as_result(self) -> list[dict]:
         """JSON-safe per-slot outcome list, in slot order."""
@@ -146,7 +148,24 @@ def roll_container(container, rng=None) -> Roll:
         if hit and item_id is not None:
             lines[option.item] = lines.get(option.item, 0) + qty
 
-    return Roll(slots=outcomes, lines=lines)
+    # Roll coins last, after slots, so scripted rng draw lists keep working.
+    if container.coins_min_cp is not None and container.coins_max_cp is not None:
+        _first, _last, count = coin_candidates(
+            container.coins_min_cp, container.coins_max_cp, container.coins_round_cp
+        )
+        if count == 0:
+            coins = 0
+        else:
+            coins = roll_coins(
+                container.coins_min_cp,
+                container.coins_max_cp,
+                container.coins_round_cp,
+                rng,
+            )
+    else:
+        coins = 0
+
+    return Roll(slots=outcomes, lines=lines, coins=coins)
 
 
 def loot_preview(container, viewer_can_see_unknown) -> list[PreviewRow]:
@@ -313,8 +332,17 @@ def validate_container_config(container):
     club = container.club
 
     slots = list(container.slots.prefetch_related("options__item").order_by("position", "id"))
-    if not slots:
-        errors.append("A container must have at least one slot.")
+    if not slots and container.coins_max_cp is None:
+        errors.append("A container needs at least one slot or a coin range.")
+
+    try:
+        validate_coin_range(
+            container.coins_min_cp, container.coins_max_cp, container.coins_round_cp
+        )
+    except ValidationError as exc:
+        for field, messages in exc.error_dict.items():
+            for msg in messages:
+                errors.append(f"{field}: {msg}")
 
     for slot in slots:
         options = list(slot.options.all())

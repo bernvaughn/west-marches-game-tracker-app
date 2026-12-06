@@ -793,10 +793,11 @@ These features shipped in the week of 2026-11-13 to 2026-11-20 without a written
 - When XP is blank, nothing new shows.
 - The progress bar and the badge link do not print.
 
-**U116 New characters start with 10 in every ability.** As a player, I want the six ability scores to start at 10 on the new-character form, so I only change the ones that differ. *(player_characters)*
-- The new-character form pre-fills Strength, Dexterity, Constitution, Intelligence, Wisdom and Charisma with 10. This is the same for players and for game masters or club admins creating a character for someone else.
-- Players can change any score or clear it. A blank score still shows "—" on the sheet, the edit form and the slips.
-- Characters made before this change keep their saved values, including blanks.
+**U116 New characters start with blank ability scores.** As a player, I want the six ability scores to start blank on the new-character form, so the app can tell whether I chose them. *(player_characters)*
+- The new-character form starts Strength, Dexterity, Constitution, Intelligence, Wisdom and Charisma blank. This is the same for players and for game masters or club admins creating a character for someone else.
+- Players enter any score they want. A blank score shows "—" on the sheet, the edit form and the slips, and no modifier is shown for it.
+- Characters made before this change keep their saved values, including 10s; those are treated as chosen.
+- A "Set your ability scores" row appears on the Ready card while any score is blank, linking to the edit form, and disappears once all six are set.
 
 **U117 Sell junk from the character sheet.** As a player, I want a "Sell junk" button on my character sheet that asks which shop to sell in, so I can clear junk without walking the street first. *(player_characters, shops)*
 - The button acts for the selected character. It opens a modal that lists the club's open shops in street order. Picking one continues into that shop's junk selling modal from U45.
@@ -1773,6 +1774,7 @@ Goal: make the days around a game night easier. A game master sees one checklist
 **U173 Ready for the next session.** As a player, I want a card under the dashboard header that lists what I can do before the next session, with a progress meter, so I know what is left. *(accounts, play_sessions, quests, downtime, items, player_characters)*
 - A "Ready" card shows right under the header on the player dashboard.
 - Rows appear only when they apply: answer the RSVP for the next session, turn in N quests, spend points on a live downtime action you can afford, level up (U135), sell junk, and claim starting equipment.
+- Character-info rows nudge the player to finish the sheet: choose class, species and background; set level, HP and AC; set ability scores; write a description. The ability-scores row ("Set your ability scores") shows while any of the six is blank and names the missing ones; it links to the edit form and never shows as done. Up to two character-info rows show at once.
 - Each row links to the card or page that does the work. The counts match the existing cards, because the card reuses their helpers.
 - A done row shows a tick and text, not colour only.
 - The card shows "N of M done" with a meter.
@@ -2148,6 +2150,275 @@ Open questions:
 - **U107 Approve or Decline Magic Requests.** Rewritten. The admin decision becomes U192. It no longer approves a pick, because picks need no approval.
 - **U105 Configure Level-Based Coins** and **D4 Level-based coins table.** Kept. Coins are untouched; the coin bag stories own them.
 - **D3 Choice groups in data model.** Kept. The magic step comes after the choice groups.
+
+## Round 42: coin bags, the coin spinner, and coin bag starting equipment (2026-12-06)
+
+A container item can hold an optional coin range: a minimum and a maximum amount of coins. The amounts are stored in copper and entered in pp, gp, sp and cp (1 pp = 10 gp = 100 sp = 1000 cp). Opening the container rolls one amount in that range. A container with a coin range is a coin bag. It may have no item slots. It may hold slots too. Then one opening gives coins and items. Round 41 left coins to this round (U188). This round covers the range, the roll, and opening a coin bag. It also covers the gas-pump spinner that shows the result. It covers the field cascade through forms, views, previews and the MCP. It covers starting equipment coin bags that replace the flat level coins. And it covers a catch-up command for existing clubs.
+
+**U197 Coin range on a container.** As a club admin, I want to set an optional coin range on a container item, so a container can roll coins as well as items. *(items)*
+- A container gets an optional minimum and a maximum amount of coins.
+- The amounts are stored in copper and entered in pp, gp, sp and cp with the existing `CoinsField`.
+- Conversion: 1 pp = 10 gp = 100 sp = 1000 cp (ledger/coins.py).
+- Both ends are set, or neither.
+- Rules: max >= min, and max >= 1 cp.
+- A container can also have an optional "round to" step, stored in copper.
+- Step >= 1 cp, and only when a range is set.
+- Container validation becomes "at least one slot or a coin range".
+- A container with a coin range and no slots can be opened.
+- A container with neither is still refused.
+- Stacked items still cannot be containers.
+
+**U198 How the coin amount is rolled.** As a player, I want the opened bag to roll one coin amount in the range, so every result is fair. *(items, ledger)*
+- Without a step, every whole copper amount from min to max inclusive is equally likely.
+- For example 537 gp 3 sp 1 cp can come up.
+- With step S, the candidates are the multiples of S inside [min, max].
+- First = ceil(min / S) x S. Last = floor(max / S) x S.
+- Both ends are inclusive.
+- The roll picks uniformly among the candidates.
+- A min that is not a multiple of S is not a candidate.
+- The first candidate is the first multiple above min (min 110 gp, step 25 gp: 125, 150, ...).
+- Max rounds down the same way.
+- Min = max with no step: a fixed amount.
+- Min = max with a step: one candidate when the value is a multiple of S.
+- Otherwise none.
+- The roll is server-side and stored.
+- The animation never rolls (U200).
+- Edge cases are undecided except the min-not-a-multiple rule. See Open questions at the end of the round.
+
+**U199 Open a coin bag.** As a player, I want to open a coin bag from my inventory and receive the rolled coins, so I can spend them. *(items, player_characters, ledger)*
+- A bag is a container with a coin range.
+- It may have no item slots.
+- It may hold slots too: one opening gives coins and items.
+- `open_container` now refuses only a container with neither slots nor a coin range.
+- This replaces the U109 rule "a container with no slots cannot be opened".
+- Owner, game master, and club admin may open (as U109).
+- The container is consumed (quantity -1).
+- Blocked by the inventory lock (U195).
+- The check runs in the view and server-side in `open_container`.
+- Single open with a row lock.
+- A second open on the same instance fails, as U109.
+- One `opened` ledger entry: container -1, one line per rolled item.
+- And one coin line when coins > 0.
+- The coin line is `LedgerLine(item=None, quantity=0, coins=N)` with a positive copper amount.
+- The `ContainerOpening` record stores the rolled coins in copper.
+- History, `opening_view_model`, and Replay show the coins, for example "+537 gp 3 sp 1 cp".
+- Old openings wrote no coins.
+- They show no coins and replay as before.
+- The empty message shows only when no items and no coins.
+- Coin bag preview: "5 gp to 50 gp" next to the slot rows through `loot_preview`.
+- Plus "rounded to 25 gp" when a step is set (U110).
+- Unknown slots stay masked (U110).
+- The range has no unknown flag: it is always shown.
+
+**U200 Coin spinner (gas pump).** As a player, I want digit wheels that spin into the coin total when a bag opens, so the reveal feels like a gas pump. *(items, player_characters)*
+- One digit wheel group per denomination.
+- The wheels spin and tick into the final digits of each part.
+- The animation reads the stored amount from `ContainerOpening.result`.
+- It never rolls and never fetches: the result is already decided (same rule as U164 and D11).
+- With `prefers-reduced-motion`, the final amount shows at once with no spin.
+- An aria-live region announces the result, for example "You received 537 gp 3 sp 1 cp."
+- Replay re-plays the stored result.
+- The fanfare Replay button inside `[data-fanfare]` owns Replay (U164).
+- Without JavaScript, the amount shows as text.
+- Wheel count follows the digits of each part.
+- Leading zeros are not shown.
+- Wheels settle left to right.
+- Total time is capped at about 3 seconds.
+- Sound: none by default. See Open questions.
+- Works in the result modal and on the full result page.
+- Coin amounts show as text too, not only as wheels.
+- Bag with items and coins: items pop (U164) while the wheels spin.
+- Denominations: the wheels follow `display_parts` in ledger/coins.py — gp, sp and cp under 10,000 gp, pp added from 10,000 gp up — or always pp, gp, sp and cp. Undecided: see Open questions. Default: follow the rule.
+
+**A41 Agents propose the coin range.** As a game master's agent, I want to propose the coin range on a container item, so an approved item needs no manual editing. *(agent_access, items)*
+- `propose_item` and `propose_item_update` accept `coins_min_cp`, `coins_max_cp` and `coins_round_cp`, in copper like `value_cp` (A35).
+- Descriptions and `describe_mcp` state the unit (copper) and the conversion.
+- Example: 5 gp = 500 cp, 1 pp = 1,000 cp.
+- On update, unset leaves the value as is.
+- An explicit blank clears it, the same rule as other optional fields.
+- `search_items` and `get_item` return the fields, with formatted text beside the number.
+- For example 500 and "5 gp".
+- Validation errors name the field.
+- Bundles carry the range through item creation (A20).
+- Review page labels and help text show units, for example "Smallest amount (copper)", and formatted ranges.
+- A range on a non-container is refused.
+
+**U201 The range goes everywhere item fields go.** As a club admin, I want the coin range wherever item fields appear, so nothing is missed. *(items, agent_access, starting_equipment)*
+Checklist:
+- `items/models.py` and its migration: `coins_min_cp`, `coins_max_cp`, `coins_round_cp` on `Item`.
+- `items/forms.py`: add and edit forms, two `CoinsField`s plus the round-to step, shown only for containers.
+- `items/admin.py`.
+- `items/templates/items/_details_body.html` (item detail) and `items/templates/items/index.html` (catalogue).
+- Container preview: `items/containers.py` (`loot_preview`), `templates/components/loot_rows.html`, `items/templatetags/loot_tags.py`, showing "5 gp to 50 gp" plus "rounded to 25 gp".
+- The picker, if it shows containers, shows the range too.
+- `agent_access/change_kinds/item.py`, `item_create.py`, `item_update.py`, `bundle.py`.
+- `agent_access/previews.py`.
+- `agent_access/mcp/tools_items.py` (`propose_item`, `propose_item_update`), `tools_describe.py`, `limits.py`, `tools_lookup.py` (`search_items`, `get_item`).
+- The three review templates: `changes/preview/item.html`, `items/detail.html`, `items/list.html`.
+- `agent_access/demo.py`.
+- Seeding: `starting_equipment/seeding.py`, `items/demo.py`, club seeding.
+- Opening: `items/opening.py`, `player_characters/views/character_open.py`, `_open_result_body.html`, `static/js/container_open.js`.
+- `docs/DATA_MODEL.md` (Items section, Container opening, Decisions: containers).
+- `README.md`.
+- Update U109 and U111 wording (see What this changes).
+- MCP descriptions state the units: copper, with the conversion example.
+
+**U202 Starting equipment grants a coin bag.** As a player, I want my level band to grant a coin bag I open myself, so my starting coins arrive as a bag in my inventory. *(starting_equipment, items, player_characters)*
+- A level row can hold flat coins, a coin bag item, or both.
+- Default: both are supported for custom templates.
+- The level band grants the bag as an item line in the single "Starting equipment" award entry.
+- The player opens it from inventory.
+- Seeded bags (as decided):
+
+  | Levels | Bag | Rounding |
+  |---|---|---|
+  | 2 to 4 | 100 to 250 gp | none |
+  | 5 to 10 | 525 to 750 gp | 25 gp |
+  | 11 to 16 | 5,250 to 7,500 gp | 250 gp |
+  | 17 to 20 | 20,250 to 22,500 gp | 250 gp |
+
+- Level 1 gets none.
+- The level is the character's level at claim time (`character.level or 1`).
+- The seeded flat level coins (250, 500, 750, 1,000 gp) are replaced for new clubs.
+- Base class and background coins stay.
+- Bag names are catalogue items with value 0.
+- Names: "Coin Bag (Levels 2-4)", "Coin Bag (Levels 5-10)", "Coin Bag (Levels 11-16)", "Coin Bag (Levels 17-20)".
+- The inventory lock (U195) keeps the bag unopenable until both claims are done.
+- No top-up: a character with `starting_equipment_claimed` gets nothing new.
+- Unclaimed characters get the bags when they claim (after the club is caught up, else the old flat coins).
+- U99 coin animation still covers class and background coins only.
+- Sheet and claim reason codes unchanged.
+- Interaction with U188 magic step: none.
+
+**U203 Catch up existing clubs with the coin bags.** As a site admin, I want existing clubs to move to the coin bags, so clubs made before this round are not stuck with the old flat level coins. *(starting_equipment, items)*
+- Command: `seed_coin_bags`, shaped like `seed_item_weights.py` (U154, U152).
+- Dry run by default: the whole run is one rolled-back transaction.
+- `--apply` makes changes.
+- Exactly one of `--club <slug>` or `--all`.
+- Step 1: add the four bag items to the club catalogue, matched by exact name per club.
+- Missing -> created with value 0.
+- Present -> left as is and never changed.
+- Retired or ambiguous -> skipped and listed.
+- Step 2: for each template in the club, convert a level coin row to a bag grant.
+- Only where `coins_cp` still equals the old seeded value for that band.
+- The flat coins become 0 and the bag is set.
+- Bands: 25,000 cp (2-4), 50,000 cp (5-10), 75,000 cp (11-16), 100,000 cp (17-20).
+- Rows with other values are left alone and listed (template, level, value).
+- Rows already holding a bag are skipped.
+- Missing level rows are not recreated.
+- Output: per-change lines and counts.
+- Safe to run twice: the second apply changes nothing.
+- Ledger and inventories are never touched.
+
+**What this changes**
+- **U109 Open a pack like a loot box.** The "no slots cannot be opened" rule becomes "neither slots nor a coin range cannot be opened". The ledger entry gains an optional coin line.
+- **U110 Preview container contents with unknowns masked.** The preview now also shows the coin range ("5 gp to 50 gp", plus "rounded to 25 gp").
+- **U111 Configure container contents (admin).** Validation becomes "at least one slot or a coin range".
+- **U164 Items pop out of the container.** The coin spinner joins the fanfare: items pop while the wheels spin.
+- **U97 Automatic Starting Equipment, U105 Configure Level-Based Coins, D4 Level-based coins table.** Kept. Level coins are replaced by coin bags for the seeded table. Flat coins still work on level rows for custom templates. Coins are otherwise untouched.
+- **U188 Magic item entitlement table.** Its note "Coins are handled by the coin bag stories (a separate docs task)" now points at this round.
+- **U195 Inventory lock.** Opening a coin bag is blocked by the lock. The lock story is otherwise unchanged.
+- **A21 Full item configuration.** Item fields now include the coin range.
+- **A35 Agents know the coin unit.** Copper units apply to the new fields, with the conversion stated.
+- **U154 Give items a weight** and **U152 Catch up existing clubs.** The catch-up command follows the same dry-run / `--apply` / `--club` / `--all` pattern. Referenced only.
+
+**Open questions**
+- **Rounding edge cases.** Min not a multiple: this round's rule is the first multiple above min. No multiple in the range: refuse on save. Step larger than the range: refuse on save. Step with no range: refused. Min = 0 cp: allowed or refused?
+- **Which wheels show.** Follow `display_parts` (gp, sp, cp under 10,000 gp; pp added from 10,000 gp up), or always show pp, gp, sp and cp? Default: follow the rule.
+- **Flat level coins for custom templates.** Default: both flat coins and a bag are supported on a level row.
+- **Sound for the ticking.** Default: none.
+- **Optional extras.** GM or admin opening for a locked character: same open question as U195. Whether a coin bag may be marked "unknown" in preview.
+
+## Round 43: agents propose starting equipment tables (2026-12-06)
+
+The owner wants MCP proposals for all starting tables: "Allow MCP proposals for all starting tables, so I could propose changes to Barbarian starting equipment, or initial gold by level." This round builds on the magic starting items round (U188) and the coin bag round (U202). It adds a read tool, upsert and remove kinds for class entries and background entries, upsert and remove for level grants and magic entitlement rows, template targeting, and the review page. This round changes docs only; it changes no code or templates.
+
+**Rules for every kind in this round**
+- Whole-entry replace. One proposal replaces a whole entry, like "replace all" in A36 and A37. The agent sends the full content: class, level range, base coins, and every line for a class entry; background, coins, and every line for a background entry; the band, flat coins, and bag item for a level grant; the band and every rarity count for magic entitlement rows.
+- Stale check. At approval, refuse if the entry differs from the snapshot taken at proposal (A17, A18, A39). For a new entry, refuse if one now exists.
+- Undo. Undo restores the previous entry, or removes a created one (A13, A18). Refuse with a reason if the entry changed since approval.
+- Items by id. Lines reference items by id, like `propose_shop_stock`. A bundle temp id is allowed (A20, A31), so a bundle can propose a new item and use it in a line. Retired items are refused. Quantity is 1 or more.
+- Coins in copper. Coin amounts are stored in copper and shown with the unit and conversion (A35): 1 pp = 10 gp = 100 sp = 1000 cp, for example 500 cp is "5 gp".
+- Approver and lifecycle. A club admin approves (A25). Idempotency key, pending cap, and audit log work as for other kinds: propose, approve, reject, undo.
+- Unknown class or background. Refuse an entry for a class or background the club does not have, or that is archived, with a plain message naming it. The admin adds it first on the Character options page. Creating, renaming, deleting, or activating templates stays admin-only (U102, U108). Adding classes or backgrounds is a later enhancement.
+
+**A42 Read the starting equipment tables.** As a game master's agent, I want to read the starting equipment tables of a template, so I can see an entry before I propose a change. *(agent_access, starting_equipment)*
+- `list_starting_equipment(template="")` is read only and club scoped. With no template name, it returns the club's active template.
+- It returns the template name and `is_active`.
+- It returns the names of all the club's templates.
+- It returns class entries: id, class, level range, base coins, and lines (item id, name, quantity, choice group).
+- It returns background entries.
+- Level grants show flat coins and bag item.
+- It returns magic entitlement rows and the club's active class and background names.
+- An unknown template name is refused, and the refusal lists the club's template names.
+
+**A43 Propose a class entry.** As a game master's agent, I want to propose a class entry, whole, so I can set Barbarian starting equipment for a level range. *(agent_access, starting_equipment)*
+- Fields: class, `min_level` and `max_level` (1 to 20, min <= max), `coins_cp` for base coins, and the full `lines` (item id, quantity, optional `choice_group`; blank means fixed).
+- Match an existing entry by class and exact level range, or by `entry_id` from A42 (so the range can change). The proposal replaces the whole entry.
+- Overlap with another range of the same class is refused, naming both ranges.
+- A choice group needs two or more lines (D3).
+
+**A44 Remove a class entry.** As a game master's agent, I want to remove a class entry, so I can take Barbarian gear out of a level band. *(agent_access, starting_equipment)*
+- Identify the entry by `entry_id`. Undo restores the class, range, coins, and lines.
+
+**A45 Propose a background entry.** As a game master's agent, I want to propose a background entry, whole, so I can set a background's starting gear and coins. *(agent_access, starting_equipment)*
+- Fields: background, `coins_cp`, and the full `lines` (item id, quantity, optional `choice_group`).
+- One entry per background per template. The proposal replaces the whole entry.
+
+**A46 Remove a background entry.** As a game master's agent, I want to remove a background entry, so I can take a background's starting gear out of a template. *(agent_access, starting_equipment)*
+- Identify the entry by `entry_id`. Undo restores the background, coins, and lines.
+
+**A47 Propose level grants.** As a game master's agent, I want to propose a level grant, so a level band gives flat coins, a coin bag item, or both. *(agent_access, starting_equipment)*
+- Fields: level band, flat `coins_cp`, and an optional coin bag item (U202). The bag item can be new in the bundle, with a coin range (A41).
+- Band overlap is refused, naming both bands.
+- Remove a level row: `table` is `coins` or `magic`, and the band identifies the row.
+
+**A48 Propose magic item entitlement rows.** As a game master's agent, I want to propose magic entitlement rows for a level band, so a level 12 character gets the magic items the table promises. *(agent_access, starting_equipment)*
+- Upsert the full set of rarity counts for a band (U188). Bands: 2 to 4, 5 to 10, 11 to 16, 17 to 20. Level 1 gets none.
+- A proposal replaces one band's full rarity list.
+
+**A49 Choose the template.** As a game master's agent, I want to target an inactive template by name, so I can draft changes for next season without touching the live table. *(agent_access, starting_equipment)*
+- The optional `template` name defaults to the club's active template. It is resolved at proposal time and stored.
+- Out of scope here: create, rename, delete, or activate templates stays admin-only (U102, U108). Adding classes or backgrounds is a later enhancement.
+
+**A50 Review page.** As a club admin, I want to see before and after for a starting equipment proposal, so I can check it before I approve. *(agent_access, starting_equipment)*
+- Before and after show as lists through `loot_preview` / `loot_rows` (U110), with choice groups visible and coins formatted.
+- When the target is not the active template, the page says: "This is not the active template. It is not live."
+- The page also says if the active template changed after the proposal.
+- Fixed line: "This change affects future claims only. It never changes a character who already claimed."
+- Admin edits (A23) apply.
+
+**A51 Everything the new kinds touch.** As a developer, I want the cascade written down, so the build does not miss a file. *(agent_access, starting_equipment, docs)*
+- `describe_mcp` (A30, `tools_describe.py`, `limits.py`).
+- Propose tool descriptions, with units: coins in copper.
+- Review page labels and help text (`agent_access/field_help.py`, preview templates), and `previews.py`.
+- `bundle.py` children: starting entries alongside other children in one bundle.
+- `validate` (A24, `tools_validate.py`).
+- `demo.py`.
+- `docs/DATA_MODEL.md` (starting_equipment section).
+- `README.md` (MCP tool list).
+- Suggested tool names: `propose_starting_class_entry`, `propose_starting_class_entry_remove`, `propose_starting_background_entry`, `propose_starting_background_entry_remove`, `propose_starting_level_grant`, `propose_starting_magic_entitlement`, `propose_starting_level_remove`. The build may pick other names.
+
+**What this changes**
+- **A13 / A18 Undo.** Undo restores the previous entry or removes a created one, with the same stale-entry refusals.
+- **A20 Bundles.** Starting entries are bundle children. A bundle can propose a new item (coin bag or gear) and use it in a line in the same bundle.
+- **A24 Validate.** `validate` checks starting entries before the admin sees them.
+- **A30 `describe_mcp`.** The new tools and their fields appear in the MCP description.
+- **U103 / U104 / U105.** Class entries, background entries, and level grants are now also editable by agent, not only by admin on the Character options page.
+- **U188 / U202.** Magic entitlement rows and level coin bag grants are now editable by agent.
+
+**Out of scope**
+- Creating, renaming, deleting, or activating templates stays admin-only (U102, U108).
+- Adding classes or backgrounds is a later enhancement. A missing class or background is refused with a plain message naming it.
+- Editing one line of an entry is a later enhancement. The agent sends the whole entry.
+- The review page design and screenshots are decided in review.
+
+**Open questions**
+- Can lines be edited one by one later?
+- How does the review page show a draft template: banner or badge?
+- Can a bundle mix starting entries with shops, rotations, actions, and quests? Items plus entries is allowed (owner rule 6). Can one bundle hold entries for two templates?
+- Stored shape of level bands: Round 42 says "level row" and bands; the model today has one row per level (`StartingEquipmentLevelCoins`, levels 2 to 20). Row per level or per band?
+- Is the template resolved at proposal time or at approval time?
 
 ## Quests
 

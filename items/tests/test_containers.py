@@ -18,7 +18,7 @@ from items.containers import (
 )
 from items.models import ContainerOpening, ContainerSlot, ContainerSlotOption, Item
 from items.services import item_is_referenced
-from items.tests.factories import add_slot, make_container
+from items.tests.factories import add_slot, make_coin_bag, make_container
 from ledger.models import AppendOnlyError, LedgerEntry, LedgerLine
 from ledger.services import Line, record
 
@@ -168,6 +168,80 @@ def test_roll_as_result_is_json_serialisable(diplomats_pack):
         assert row["option_id"] == outcome.option_id
         if row["hit"]:
             assert row["option_id"] is not None
+
+
+# ---------------------------------------------------------------------------
+# Roll.coins
+# ---------------------------------------------------------------------------
+
+
+def test_roll_coins_default_zero(club):
+    """Roll.coins defaults to 0 when the container has no coin range."""
+    container = make_container(club, name="Box")
+    roll = roll_container(container, rng=random.Random(1))
+    assert roll.coins == 0
+
+
+def test_roll_coins_with_range(club):
+    """Roll.coins is within the configured min/max range."""
+    bag = make_coin_bag(club, min_cp=100, max_cp=1000)
+    seen = set()
+    for seed in range(100):
+        roll = roll_container(bag, rng=random.Random(seed))
+        assert 100 <= roll.coins <= 1000
+        seen.add(roll.coins)
+    assert len(seen) > 1
+
+
+def test_roll_coins_step_multiple(club):
+    """Roll.coins with a step is a multiple of the step."""
+    bag = make_coin_bag(club, min_cp=0, max_cp=1000, round_cp=250)
+    for seed in range(100):
+        roll = roll_container(bag, rng=random.Random(seed))
+        assert roll.coins % 250 == 0
+        assert 0 <= roll.coins <= 1000
+
+
+def test_roll_coins_fixed_amount(club):
+    """Roll.coins equals min/max when they are equal (fixed amount, no step)."""
+    bag = make_coin_bag(club, min_cp=500, max_cp=500)
+    roll = roll_container(bag, rng=random.Random(1))
+    assert roll.coins == 500
+
+
+def test_roll_coins_zero_cp(club):
+    """Roll.coins can be 0 when min is 0."""
+    bag = make_coin_bag(club, min_cp=0, max_cp=10)
+    roll = roll_container(bag, rng=StubRNG([0]))
+    assert roll.coins == 0
+
+
+def test_roll_coins_draws_after_slots(club):
+    """Coins are rolled after slots, so scripted rng draws are slot draws first."""
+    rope = Item.objects.create(club=club, name="Rope", value_cp=1)
+    container = make_container(club)
+    add_slot(container, [(rope, 1, 1, 1)], chance_pct=100)
+    bag = make_coin_bag(club, name="Bag", min_cp=10, max_cp=20)
+    add_slot(bag, [(rope, 1, 1, 1)], chance_pct=100)
+
+    # StubRNG: first draw is the chance check (100 -> no draw), then coin randint
+    # With chance_pct=100, no chance draw. Then roll_coins calls randint(10, 20).
+    class StubRNG2:
+        def __init__(self):
+            self.calls = []
+
+        def randint(self, a, b):
+            self.calls.append((a, b))
+            return 15
+
+        def randrange(self, n):
+            self.calls.append(("randrange", n))
+            return 0
+
+    rng = StubRNG2()
+    roll = roll_container(bag, rng=rng)
+    assert roll.coins == 15
+    assert roll.slots[0].hit is True
 
 
 # ---------------------------------------------------------------------------

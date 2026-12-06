@@ -1,13 +1,14 @@
 """Views for bulk approve of proposed changes."""
 
-from django.shortcuts import render
+from django.contrib import messages
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_queryset
 
 from ..models import ProposedChange
-from ..services.bulk import BULK_APPROVE_LIMIT
+from ..services.bulk import BULK_APPROVE_LIMIT, SESSION_KEY, BulkLimitExceeded, bulk_approve
 from .changes import _kind_label
 
 
@@ -80,7 +81,25 @@ def change_bulk_confirm(request, club_slug):
 @club_admin_required
 @require_POST
 def change_bulk_approve(request, club_slug):
-    """Approve the ticked changes in bulk. Stub: 501."""
-    from django.http import HttpResponse
+    """Approve the ticked changes in bulk."""
+    ids = request.POST.getlist("change_ids")
 
-    return HttpResponse(status=501)
+    if not ids:
+        messages.info(request, "Tick at least one proposal.")
+        return redirect("agent_access:changes", club_slug=club_slug)
+
+    try:
+        result = bulk_approve(request.club, ids, request.user)
+    except BulkLimitExceeded as exc:
+        messages.error(
+            request,
+            (
+                f"You ticked {exc.count} proposals. "
+                f"Approve at most {exc.limit} at a time. "
+                "None were approved."
+            ),
+        )
+        return redirect("agent_access:changes", club_slug=club_slug)
+
+    request.session[SESSION_KEY] = result.to_session()
+    return redirect("agent_access:changes", club_slug=club_slug)
