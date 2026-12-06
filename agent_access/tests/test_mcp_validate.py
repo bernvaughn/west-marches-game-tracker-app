@@ -1,5 +1,7 @@
 """Tests for the validate and describe_mcp MCP tools (A24, A30)."""
 
+from datetime import date
+
 import pytest
 from asgiref.sync import async_to_sync
 
@@ -14,7 +16,7 @@ from downtime.models import DowntimeAction
 from items.models import Item
 from player_characters.models import Character
 from quests.models import Quest
-from shops.models import Shop
+from shops.models import Rotation, Shop
 
 pytestmark = [pytest.mark.django_db]
 
@@ -399,6 +401,14 @@ VALID_SAMPLES = {
     "quest_create": VALID_PAYLOADS["quest_create"],
     "quest_update": VALID_PAYLOADS["quest_update"],
     "quest_retire": VALID_PAYLOADS["quest_retire"],
+    "rotation_create": {
+        "name": "Test Rotation",
+        "start_date": "2026-01-01",
+        "end_date": "2026-12-31",
+        "shops": [{"shop_id": 1}],
+    },
+    "rotation_update": {"rotation_id": 1, "name": "Updated Rotation"},
+    "rotation_retire": {"rotation_id": 1, "end_date": "2026-06-01"},
 }
 
 
@@ -435,6 +445,10 @@ def _setup_for_kind(club, kind_key):
     elif kind_key == "quest_create":
         # Create an item first so item_id=1 exists for the requirement
         Item.objects.create(club=club, name="Test Item", value_cp=100)
+    elif kind_key == "rotation_create":
+        Shop.objects.create(club=club, name="Test Shop")
+    elif kind_key in ("rotation_update", "rotation_retire"):
+        Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
 
 
 @pytest.mark.parametrize("kind_key,payload", VALID_SAMPLES.items())
@@ -760,6 +774,62 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * lim,
         lambda lim: "x" * (lim + 1),
     ),
+    (
+        "propose_rotation",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_update",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_update",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_update",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_retire",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_retire",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
     ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     # propose_item fields
     ("propose_item", "symbol", "max_symbol", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
@@ -908,6 +978,15 @@ def _base_payload_for_tool(tool_name: str, club) -> dict:
     elif tool_name == "propose_quest_retire":
         Quest.objects.create(club=club, name="Existing Quest", description="Original")
         return {"name": "Existing Quest"}
+    elif tool_name == "propose_rotation":
+        Shop.objects.create(club=club, name="Test Shop")
+        return {"name": "Test Rotation", "shops": [{"shop_id": 1}]}
+    elif tool_name == "propose_rotation_update":
+        Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
+        return {"rotation_id": 1, "name": "Updated Rotation"}
+    elif tool_name == "propose_rotation_retire":
+        Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
+        return {"rotation_id": 1, "end_date": "2026-06-01"}
     elif tool_name == "propose_awards":
         user = User.objects.create_user(
             "awards@example.com", password="pw", display_name="Awards User"
@@ -930,6 +1009,8 @@ def _create_resource_for_tool(tool_name: str, club, name: str) -> None:
         Item.objects.create(club=club, name=name, description="Original")
     elif tool_name in ("propose_quest_update", "propose_quest_retire"):
         Quest.objects.create(club=club, name=name, description="Original")
+    elif tool_name in ("propose_rotation_update", "propose_rotation_retire"):
+        Rotation.objects.create(club=club, name=name, open_date=date(2026, 1, 1))
 
 
 def _kind_for_tool(tool_name: str) -> str:
@@ -948,6 +1029,9 @@ def _kind_for_tool(tool_name: str) -> str:
         "propose_quest": "quest_create",
         "propose_quest_update": "quest_update",
         "propose_quest_retire": "quest_retire",
+        "propose_rotation": "rotation_create",
+        "propose_rotation_update": "rotation_update",
+        "propose_rotation_retire": "rotation_retire",
     }
     return mapping.get(tool_name, tool_name.replace("propose_", ""))
 
