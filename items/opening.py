@@ -39,8 +39,9 @@ def open_container(character, container, actor, rng=None) -> ContainerOpening:
 
         list(Character.objects.select_for_update().filter(pk=character.pk))
 
-        if not container.slots.exists():
-            raise OpenError(f"{container} has no slots and cannot be opened.")
+        has_coin_range = container.coins_min_cp is not None and container.coins_max_cp is not None
+        if not container.slots.exists() and not has_coin_range:
+            raise OpenError(f"{container} has no slots or coin range and cannot be opened.")
 
         if available_items(character).get(container.pk, 0) < 1:
             raise OpenError(f"{character} has no {container} available to open.")
@@ -49,6 +50,8 @@ def open_container(character, container, actor, rng=None) -> ContainerOpening:
 
         lines = [Line(item=container, quantity=-1)]
         lines.extend(Line(item=item, quantity=qty) for item, qty in roll.lines.items())
+        if roll.coins > 0:
+            lines.append(Line(item=None, quantity=0, coins=roll.coins))
 
         try:
             entry = record(
@@ -66,6 +69,7 @@ def open_container(character, container, actor, rng=None) -> ContainerOpening:
             container=container,
             character=character,
             result=roll.as_result(),
+            coins_cp=roll.coins,
         )
 
 
@@ -82,3 +86,9 @@ def opening_view_model(opening):
         row = merged.setdefault(line.item_id, {"item": line.item, "qty": 0})
         row["qty"] += line.quantity
     return list(merged.values())
+
+
+def opening_coins(opening) -> int:
+    """Return the stored coin amount (cp) for an opening, or 0 for old rows."""
+
+    return opening.coins_cp
