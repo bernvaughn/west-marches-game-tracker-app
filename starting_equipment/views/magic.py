@@ -21,7 +21,6 @@ from starting_equipment.magic import (
     pickable_items,
 )
 from starting_equipment.models import MagicStartingSlot, StartingEquipmentTemplate
-from starting_equipment.services import would_grant
 from starting_equipment.views.claim import _can_claim
 
 
@@ -61,7 +60,6 @@ def magic_step(request, club_slug, character_pk):
 
     # Group slots by rarity for display
     from starting_equipment.magic import MAGIC
-    from items.rarity import Rarity
 
     slots_by_rarity = {}
     for slot in slots:
