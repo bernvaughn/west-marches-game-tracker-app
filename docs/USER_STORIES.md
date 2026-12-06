@@ -6,8 +6,8 @@ Roles and permissions:
 
 - **Site admin**: runs the whole site (you). Sees every club and sets up the donate button.
 - Inside each club, **admin** and **game master (GM)** are two separate permissions on an account. A club's admins are expected to be the same people as its game masters, but one account can hold either permission or both.
-  - **Club admin**: manages the club's email whitelist, shops, items, content, starting equipment templates, and magic item starting options.
-  - **Game master (GM)**: runs a game; awards loot, keeps track of what players use up, and approves or declines magic starting item requests via the inbox.
+  - **Club admin**: manages the club's email whitelist, shops, items, content, starting equipment templates, the magic item entitlement table, and the "Not allowed as starting equipment" flag on items.
+  - **Game master (GM)**: runs a game; awards loot, keeps track of what players use up, and sees magic item requests in the inbox; a club admin decides them.
 - **Player**: owns one or more characters and spends their coins. Anyone in a club without those permissions is a player. Game masters can also own characters and play as players when they are not running a session. A person can have characters in more than one club, but a character never moves between clubs.
 
 In the stories below, "admin" means a club admin, except U11 (donate button) and C7 and C8 (backup and cost), which are the site admin's.
@@ -660,7 +660,7 @@ Stories for the player experience of starting equipment: automatic grants on cha
 **U97 Automatic Starting Equipment.** As a player, I want my new character to receive starting equipment and coins automatically based on their class, background, and level, so I don't need to ask an admin for basic gear. *(player_characters, starting_equipment, ledger)*
 - Matching uses the character's class-option and background-option FKs against the active template's entries (case-insensitive by club-scoped name).
 - Starting coins come from the level coins table per the configured template.
-- Approved magic item requests are granted as part of the starting equipment.
+- Magic items come from the Magic items step (U189-U192), not from the old request flow.
 - Applying starting equipment returns additive reason codes (`no_template`, `empty_template`, `class_missing`, `class_custom`, `class_no_entry`, `class_level_not_covered`, `background_missing`, `background_custom`, `background_no_entry`). Unmatched or custom values surface as warnings instead of blocking a grant.
 - When the active template has choice groups for the character's class/background, the player is sent to the choices page to pick one option per group before the single "Starting equipment" ledger entry is granted. Templates without choice groups grant the default pick immediately.
 
@@ -672,13 +672,16 @@ Stories for the player experience of starting equipment: automatic grants on cha
 - It respects `prefers-reduced-motion` and shows the result straight away when reduced motion is on.
 
 **U100 Request Magic Starting Item.** As a player, I want to request a magic item as starting equipment, so I can start with a special item if my admin allows it. *(player_characters, starting_equipment)*
-- A modal item picker lists only items flagged as `MagicItemStartingOption`.
-- Requesting creates a `StartingEquipmentRequest` with `PENDING` status.
-- The request appears in the club admins' and game masters' inbox for approval.
+- Replaced by U190 (pick) and U191 (request a new item).
+- A slot picker lists catalogue items of the slot's rarity that are not retired and not flagged `no_starting_equipment`.
+- A request needs a name and description (no item FK) and creates a `MagicItemRequest`.
+- Goes to the inbox as `magic_item_request`.
+- Note: the old picker and `StartingEquipmentRequest` flow are retired.
 
 **U101 Magic Request Status.** As a player, I want to see the status of my magic item request on my character sheet, so I know if it was approved or declined. *(player_characters, starting_equipment)*
-- The status is rendered via an HTMX partial (`_status_row.html`).
-- It shows `PENDING`, `APPROVED`, or `DECLINED` with the admin's decision note.
+- Status moves to the slot: open, waiting on an admin (requested), or picked.
+- Shows the decline note after a decline.
+- The old `_status_row.html` partial and PENDING/APPROVED/DECLINED statuses from the `StartingEquipmentRequest` flow are retired.
 
 ### Technical Decisions (Clarifying Stories)
 
@@ -721,11 +724,17 @@ Stories for club admins and game masters to manage starting equipment templates 
 **U105 Configure Level-Based Coins.** As a club admin, I want to configure level-based starting coins per the 2024 DMG table, so higher-level characters start with appropriate wealth. *(starting_equipment)*
 - LevelCoins table per template, levels 2-20, from the 2024 DMG "Starting Equipment at Higher Levels" table.
 
-**U106 Mark Magic Starting Options.** As a club admin, I want to mark specific magic items as available for starting equipment requests, so players can request them. *(starting_equipment, items)*
-- MagicItemStartingOption flags catalogue items; feeds the player request picker (U100).
+**U106 Mark Magic Starting Options.** (Retired) As a club admin, I want to mark specific magic items as available for starting equipment requests, so players can request them. *(starting_equipment, items)*
+- Retired. The "Not allowed as starting equipment" flag (U193) replaces the marked-options list.
+- `MagicItemStartingOption` table stays read-only in the Django admin and is never read by the app; no rows are lost.
 
-**U107 Approve or Decline Magic Requests.** As a club admin or GM, I want to approve or decline magic starting item requests from the inbox, so I control which magic items enter play. *(starting_equipment, accounts, ledger)*
-- Pending requests appear in the club inbox (U28). Decisions set status and decision note; approved items grant with starting equipment (U97).
+**U107 Approve or Decline Magic Requests.** As a club admin, I want to approve or decline magic starting item requests from the inbox, so I control which magic items enter play. *(starting_equipment, accounts, ledger)*
+- Rewritten as U192. Club admin only; a GM sees the message but gets no decide button.
+- Approve opens the item form pre-filled, rarity locked, grants into the slot in one transaction.
+- Decline needs a note and reopens the slot.
+- Stale check refuses if the slot is already filled.
+- Picks need no approval.
+- Legacy `StartingEquipmentRequest` rows still resolve through the old decide views.
 
 **U108 Set Active Template.** As a club admin, I want to set one template as active per club, so there's a single source of truth for starting equipment. *(starting_equipment)*
 - Exactly one template per club is active; activating a template clears the active flag on the club's other templates.
