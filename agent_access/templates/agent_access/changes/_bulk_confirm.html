@@ -1,0 +1,42 @@
+{% extends "components/modal_frame.html" %}
+{% load static %}
+
+{% block title %}Approve {{ count }} proposed change{{ count|pluralize }}?{% endblock %}
+
+{% block body %}
+{% if too_many %}
+<div class="alert alert-danger">
+  <strong>Too many changes selected.</strong> You ticked {{ count }} changes, but the limit is {{ limit }}.
+  Please clear some and try again.
+</div>
+{% elif count == 0 %}
+<div class="alert alert-info">
+  Nothing to approve. No eligible pending changes were selected.
+</div>
+{% else %}
+<form method="post" action="{% url 'agent_access:change_bulk_approve' club.slug %}">
+  {% csrf_token %}
+  {% for row in rows %}
+  <input type="hidden" name="change_ids" value="{{ row.pk }}">
+  {% endfor %}
+  <div style="max-height: 40vh; overflow-y: auto;">
+    <ul class="list-unstyled mb-0">
+    {% for row in rows %}
+      <li class="mb-1"><strong>{{ row.kind_label }}:</strong> {{ row.name }}</li>
+    {% endfor %}
+    </ul>
+    {% if skipped %}
+    <p class="text-muted small mt-2 mb-0">{{ skipped }} ticked change{{ skipped|pluralize }} not eligible (not pending, not top-level, or not in this club) and will be skipped.</p>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block footer %}
+{% if too_many or count == 0 %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+{% else %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+<button type="submit" class="btn btn-primary">Approve</button>
+{% endif %}
+{% endblock %}
