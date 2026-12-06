@@ -22,6 +22,21 @@ def make_container(club, name="Mystery Box", **kw):
     return Item.objects.create(**defaults)
 
 
+def make_coin_bag(club, name="Coin Bag", min_cp=500, max_cp=5000, round_cp=None, **kw):
+    """Create a coin bag container in ``club`` with a coin range."""
+
+    defaults = {
+        "club": club,
+        "name": name,
+        "is_container": True,
+        "coins_min_cp": min_cp,
+        "coins_max_cp": max_cp,
+        "coins_round_cp": round_cp,
+    }
+    defaults.update(kw)
+    return Item.objects.create(**defaults)
+
+
 def add_slot(container, options, chance_pct=100, unknown=False, position=None):
     """Add a slot to ``container``.
 

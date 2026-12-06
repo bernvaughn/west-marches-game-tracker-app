@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
 
+from .coin_range import validate_coin_range
 from .models import ContainerSlotOption, Item
 
 MAX_DEPTH = 3
@@ -313,8 +314,17 @@ def validate_container_config(container):
     club = container.club
 
     slots = list(container.slots.prefetch_related("options__item").order_by("position", "id"))
-    if not slots:
-        errors.append("A container must have at least one slot.")
+    if not slots and container.coins_max_cp is None:
+        errors.append("A container needs at least one slot or a coin range.")
+
+    try:
+        validate_coin_range(
+            container.coins_min_cp, container.coins_max_cp, container.coins_round_cp
+        )
+    except ValidationError as exc:
+        for field, messages in exc.error_dict.items():
+            for msg in messages:
+                errors.append(f"{field}: {msg}")
 
     for slot in slots:
         options = list(slot.options.all())
