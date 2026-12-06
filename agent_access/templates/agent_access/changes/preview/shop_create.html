@@ -11,5 +11,12 @@
   {% if preview.symbol %}<dt>Symbol</dt><dd>{{ preview.symbol }}</dd>{% endif %}
   <dt>Sell percent</dt><dd>{{ preview.sell_percent }}</dd>
   <dt>Buy percent</dt><dd>{{ preview.buy_percent }}</dd>
+  {% if preview.open_date %}
+  <dt>Rotation</dt><dd>{{ preview.rotation_name }}</dd>
+  <dt>Opens</dt><dd>{{ preview.open_date }}</dd>
+  <dt>Closes</dt><dd>{{ preview.close_date|default:"no close date" }}</dd>
+  {% else %}
+  <dt>Rotation</dt><dd>None. The shop will not show until a rotation holds it.</dd>
+  {% endif %}
 </dl>
 {% include "components/card_close.html" %}
