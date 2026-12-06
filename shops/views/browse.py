@@ -22,6 +22,7 @@ from shops.models import FavoriteShop, Shop, ShopStock
 from shops.services import (
     closing_soon_on,
     is_open,
+    is_sold_out,
     leave_dates,
     leaves_street_on,
     open_shops,
@@ -100,13 +101,13 @@ def _load_shop(view, shop_id, is_club_admin):
 def _visible_rows(shop):
     stocks = (
         ShopStock.objects.filter(shop=shop, item__retired=False)
-        .exclude(quantity=0)
         .select_related("item", "shop")
         .order_by("item__name", "bundle_units")
     )
     rows = list(stocks)
     for stock in rows:
         stock.price = sell_price(stock)
+        stock.sold_out = stock.quantity == 0
     return rows
 
 
@@ -304,7 +305,13 @@ class ShopDetailView(
     def get(self, request, club_slug, shop_id):
         is_admin = self.is_club_admin(request.user, self.club)
         shop, open_now = _load_shop(self, shop_id, is_admin)
-        context = {"shop": shop, "is_open": open_now, "rows": _visible_rows(shop)}
+        rows = _visible_rows(shop)
+        context = {
+            "shop": shop,
+            "is_open": open_now,
+            "rows": rows,
+            "all_sold_out": is_sold_out([r.quantity for r in rows]),
+        }
         if open_now:
             today = timezone.localdate()
             leaves = leaves_street_on(shop, today)
@@ -321,8 +328,11 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
     def get(self, request, club_slug, shop_id):
         is_admin = self.is_club_admin(request.user, self.club)
         shop, _ = _load_shop(self, shop_id, is_admin)
+        rows = _visible_rows(shop)
         return render(
-            request, "shops/browse/_stock.html", {"shop": shop, "rows": _visible_rows(shop)}
+            request,
+            "shops/browse/_stock.html",
+            {"shop": shop, "rows": rows, "all_sold_out": is_sold_out([r.quantity for r in rows])},
         )
 
 
