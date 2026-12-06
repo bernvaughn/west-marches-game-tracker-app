@@ -8,6 +8,7 @@ from typing import Any
 from asgiref.sync import async_to_sync
 
 from agent_access.change_kinds import all_kinds
+from agent_access.field_help import field_unit
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.mcp.server import agent_tool, server
 
@@ -67,6 +68,11 @@ def describe_mcp(ctx) -> dict[str, Any]:
                 limit_value = LIMITS.get(limit_key)
                 if limit_value is not None:
                     field_info["limit"] = {"key": limit_key, "value": limit_value}
+
+            # Attach unit info from field_help UNITS map
+            unit = field_unit(field_name)
+            if unit:
+                field_info["unit"] = unit
 
             fields_out.append(field_info)
 
@@ -132,7 +138,25 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "rotation changed since the proposal (stale check). Past dates are allowed."
     )
 
-    # 7. Shop dates rule
+    # 7. Weight rule in words
+    weight_rule = (
+        "Reward entry weight is a relative chance, not a percent. "
+        "Higher weight means proportionally higher chance."
+    )
+
+    # 8. Units dict for common fields
+    units = {
+        "weight_lb": "pounds",
+        "value_cp": "copper",
+        "coins": "copper",
+        "coins_cp": "copper",
+        "cost": "downtime points",
+        "entries[].weight": "relative chance",
+        "sell_percent": "percent",
+        "buy_percent": "percent",
+    }
+
+    # 9. Shop dates rule
     shop_dates_rule = (
         "propose_shop and bundle shops accept optional start_date and end_date "
         "(ISO YYYY-MM-DD). When start_date is given, approval creates the shop "
@@ -150,5 +174,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "cost_rule": cost_rule,
         "coin_rule": coin_rule,
         "rotation_rule": rotation_rule,
+        "weight_rule": weight_rule,
+        "units": units,
         "shop_dates_rule": shop_dates_rule,
     }

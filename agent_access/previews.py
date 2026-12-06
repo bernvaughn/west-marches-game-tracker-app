@@ -169,7 +169,7 @@ def _item_changed_fields(base_item, effective_item, payload):
 
     Only fields present in ``payload`` (plus ``new_name``) are considered.
     """
-    from agent_access.change_kinds.item_update import FIELD_LABELS
+    from agent_access.field_help import field_label
 
     changed = set()
 
@@ -196,12 +196,12 @@ def _item_changed_fields(base_item, effective_item, payload):
             if base_val != eff_val:
                 # weight_hundredth_lb in payload maps to weight_lb label
                 label_key = "weight_lb" if key == "weight_hundredth_lb" else key
-                changed.add(FIELD_LABELS.get(label_key, key))
+                changed.add(field_label(label_key))
 
     # new_name -> Name
     if "new_name" in payload:
         if effective_item.name != base_item.name:
-            changed.add(FIELD_LABELS["new_name"])
+            changed.add(field_label("new_name"))
 
     # slots -> Loot table
     if "slots" in payload:
