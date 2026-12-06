@@ -30,7 +30,7 @@
   Nothing to approve. No eligible pending changes were selected.
 </div>
 {% else %}
-<div style="max-height: 40vh; overflow-y: auto;">
+<div class="wm-bulk-confirm-list">
   <ul class="list-unstyled mb-0">
   {% for row in rows %}
     <li class="mb-1"><strong>{{ row.kind_label }}:</strong> {{ row.name }}</li>

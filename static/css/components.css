@@ -232,6 +232,7 @@ a.wm-chip:hover { color: var(--wm-accent); }
 .modal-backdrop { --bs-backdrop-bg: var(--wm-text); }
 .modal-content > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: 100%; overflow: hidden; }
 .modal-content > form > .modal-body { overflow-y: auto; }
+.wm-bulk-confirm-list { max-height: 40vh; overflow-y: auto; }
 .wm-modal-subtitle { color: var(--wm-text-muted); font-size: var(--wm-text-sm); margin: 0; }
 
 /* ---- Touch targets (phones) ---- */

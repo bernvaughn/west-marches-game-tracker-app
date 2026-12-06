@@ -142,6 +142,21 @@ def test_list_no_onclick_or_hx_on(club_admin_client, club, make_pending_change):
 
 
 @pytest.mark.django_db
+def test_confirm_no_inline_style(club_admin_client, club, make_pending_change):
+    """Confirm fragment has no inline style attribute (CSP style-src 'self')."""
+    c1 = make_pending_change(payload={"name": "Shop Alpha"})
+    c2 = make_pending_change(payload={"name": "Shop Beta"})
+
+    confirm_url = reverse("agent_access:change_bulk_confirm", args=[club.slug])
+    response = club_admin_client.post(confirm_url, {"change_ids": [c1.pk, c2.pk]})
+    assert response.status_code == 200
+
+    content = response.content.decode()
+
+    assert "style=" not in content
+
+
+@pytest.mark.django_db
 def test_list_scripts_loaded_on_pending_tab_only(club_admin_client, club, make_pending_change):
     """check_all.js and bulk_approve.js loaded on Pending tab only."""
     make_pending_change()
@@ -522,10 +537,14 @@ def test_bulk_approve_browser_check(club_admin, club, make_pending_change, live_
         modal = page.locator("#app-modal")
         expect(modal).to_be_visible()
 
-        # Modal should list 2 rows
+        # Read the names of the two ticked rows from the page (ordered -created, -pk)
+        row0_name = page.locator("table tbody tr td:nth-child(3)").first.inner_text()
+        row1_name = page.locator("table tbody tr td:nth-child(3)").nth(1).inner_text()
+
+        # Modal should list both ticked rows
         modal_content = page.locator("#app-modal .modal-content")
-        expect(modal_content).to_contain_text("Shop 0")
-        expect(modal_content).to_contain_text("Shop 1")
+        expect(modal_content).to_contain_text(row0_name)
+        expect(modal_content).to_contain_text(row1_name)
 
         # Click Approve in the modal - should POST to bulk-approve
         def is_bulk_approve(req):
