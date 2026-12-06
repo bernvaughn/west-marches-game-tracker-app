@@ -75,6 +75,80 @@ def _junk_done_since(character, since_date):
     ).exists()
 
 
+def _character_info_rows(character):
+    """Build up to two rows nudging the player to fill in missing character info.
+
+    Returns rows with ``done`` always False: they show while something is
+    missing and disappear once filled in. They never appear as "done".
+    """
+    if not life.can_act(character):
+        return []
+
+    rows = []
+
+    # 1. Choose your class, species and background
+    missing_identity = []
+    if not character.char_class:
+        missing_identity.append("class")
+    if not character.species:
+        missing_identity.append("species")
+    if not character.background:
+        missing_identity.append("background")
+    if missing_identity:
+        rows.append(
+            {
+                "key": "info_identity",
+                "label": "Choose your class, species and background",
+                "detail": "Missing: " + ", ".join(missing_identity),
+                "url": reverse("characters:edit", args=[character.club.slug, character.pk])
+                + "#form-details",
+                "done": False,
+            }
+        )
+
+    # 2. Set your level, HP and AC
+    missing_stats = []
+    if character.level is None:
+        missing_stats.append("level")
+    if character.max_hp is None:
+        missing_stats.append("HP")
+    if character.armor_class is None:
+        missing_stats.append("AC")
+    if missing_stats:
+        anchor = "#form-details" if character.level is None else "#form-combat"
+        rows.append(
+            {
+                "key": "info_stats",
+                "label": "Set your level, HP and AC",
+                "detail": "Missing: " + ", ".join(missing_stats),
+                "url": reverse("characters:edit", args=[character.club.slug, character.pk])
+                + anchor,
+                "done": False,
+            }
+        )
+
+    # 3. Write a short description
+    if not (character.description or "").strip():
+        also_missing = []
+        if not (character.pronouns or "").strip():
+            also_missing.append("pronouns")
+        if not (character.alignment or "").strip():
+            also_missing.append("alignment")
+        detail = "Also: " + ", ".join(also_missing) if also_missing else None
+        rows.append(
+            {
+                "key": "info_description",
+                "label": "Write a short description",
+                "detail": detail,
+                "url": reverse("characters:edit", args=[character.club.slug, character.pk])
+                + "#form-description",
+                "done": False,
+            }
+        )
+
+    return rows[:2]
+
+
 def build_ready(request, club, character, membership, now):
     """Build the ready-card context dict.
 
@@ -180,6 +254,9 @@ def build_ready(request, club, character, membership, now):
                 "done": junk_done,
             }
         )
+
+    # --- Character info rows ---------------------------------------------
+    rows.extend(_character_info_rows(character))
 
     # --- Claim starting equipment ----------------------------------------
     if (
