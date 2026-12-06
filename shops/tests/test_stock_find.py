@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from items.models import Item
 from ledger.services import Line, record
@@ -136,7 +137,7 @@ def test_dead_character_no_cue_no_afford(login, club, shop, always_open, charact
 
 
 def test_archived_character_no_cue_no_afford(login, club, shop, always_open, character, rope):
-    character.archived_at = date.today()
+    character.archived_at = timezone.now()
     character.save()
     record(character, "award", [Line(coins=50)])
     stock_rows(shop, [(rope, 2)])  # 100 cp

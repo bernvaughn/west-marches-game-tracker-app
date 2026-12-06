@@ -92,3 +92,19 @@ def test_css_contrast_and_print():
     bg = re.search(r"--wm-coin-pp-bg: (#\w+)", TOKENS).group(1)
     assert ratio(fg, bg) >= 4.5
     assert re.search(r"@media print\s*\{[^}]*#000", CSS)
+
+
+@pytest.mark.story("U31")
+def test_coin_parts_json_filter():
+    out = render("{{ v|coin_parts_json }}", 53731)
+    import json
+
+    parts = json.loads(out)
+    assert parts == [["gp", 537], ["sp", 3], ["cp", 1]]
+
+    out = render("{{ v|coin_parts_json }}", 0)
+    assert json.loads(out) == [["cp", 0]]
+
+    out = render("{{ v|coin_parts_json }}", 1000000)
+    parts = json.loads(out)
+    assert parts == [["pp", 1000]]

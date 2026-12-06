@@ -1,5 +1,7 @@
 """Tests for the container open result template (S1: Server markup and no-animation view)."""
 
+import random
+
 import pytest
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -7,7 +9,7 @@ from django.urls import reverse
 from items.containers import loot_preview
 from items.models import Item
 from items.opening import open_container, opening_view_model
-from items.tests.factories import add_slot, make_container
+from items.tests.factories import add_slot, make_coin_bag, make_container
 from ledger.services import Line, record
 
 pytestmark = pytest.mark.django_db
@@ -22,6 +24,12 @@ def open_url(club, character, item):
 
 def award(character, item, quantity=1, actor=None):
     return record(character, "award", [Line(item=item, quantity=quantity)], actor=actor)
+
+
+def assert_no_raw_template_syntax(content):
+    """Catch template tags or comments that Django printed as text."""
+    for token in ("{\\{", "%}", "{#", "#}", "{{", "}}"):
+        assert token not in content, f"raw template syntax {token!r} in response"
 
 
 def fixed_container(club, name="Pack", item_name="Rope"):
@@ -373,3 +381,196 @@ def test_result_modal_shows_container_name(login, player, club, character, club_
     assert r.status_code == 200
     content = r.content.decode()
     assert "You opened Special Chest" in content
+
+
+# ---------------------------------------------------------------------------
+# Coin block tests (S1)
+# ---------------------------------------------------------------------------
+
+
+def test_coin_block_renders_with_data_attributes(club):
+    """The coin block renders data-wm-coins, data-wm-coins-cp, parts JSON."""
+    container = make_container(
+        club, "Coin Bag", is_container=True, coins_min_cp=53731, coins_max_cp=53731
+    )
+
+    html = render_to_string(
+        "player_characters/characters/_open_result_body.html",
+        {"container": container, "rows": [], "error": None, "coins_cp": 53731},
+    )
+    assert "data-wm-coins" in html
+    assert 'data-wm-coins-cp="53731"' in html
+    assert "data-wm-coin-parts" in html
+    assert 'data-wm-coins-announce="You received 537 gp 3 sp 1 cp."' in html
+    assert "+537 gp 3 sp 1 cp" in html
+    assert "data-wm-coin-wheels" in html
+    assert "aria-hidden=" in html
+
+
+def test_coin_block_inside_fanfare_beside_reveal(club):
+    """The coin block is inside [data-fanfare] and beside [data-wm-reveal]."""
+    container = make_container(
+        club, "Coin Bag", is_container=True, coins_min_cp=53731, coins_max_cp=53731
+    )
+
+    html = render_to_string(
+        "player_characters/characters/_open_result_body.html",
+        {"container": container, "rows": [], "error": None, "coins_cp": 53731},
+    )
+    fanfare_start = html.index("data-fanfare")
+    div_start = html.rindex("<div", 0, fanfare_start)
+    depth = 0
+    fanfare_end = div_start
+    for i in range(div_start, len(html)):
+        if html.startswith("<div", i):
+            depth += 1
+        elif html.startswith("</div>", i):
+            depth -= 1
+            if depth == 0:
+                fanfare_end = i + 6
+                break
+    fanfare_block = html[div_start:fanfare_end]
+    assert "data-wm-reveal" in fanfare_block
+    assert "data-wm-coins" in fanfare_block
+    assert "data-wm-coin-wheels" in fanfare_block
+
+
+def test_coin_block_absent_when_coins_cp_zero(club):
+    """No coin block when coins_cp is 0."""
+    container = make_container(club, "Coin Bag", is_container=True)
+
+    html = render_to_string(
+        "player_characters/characters/_open_result_body.html",
+        {"container": container, "rows": [], "error": None, "coins_cp": 0},
+    )
+    assert "data-wm-coins" not in html
+    assert "data-wm-coin-parts" not in html
+    assert "data-wm-coins-text" not in html
+
+
+def test_coins_only_hides_nothing_was_inside(club):
+    """A coins-only bag does not show 'Nothing was inside.'"""
+    container = make_container(
+        club, "Coin Bag", is_container=True, coins_min_cp=100, coins_max_cp=100
+    )
+
+    html = render_to_string(
+        "player_characters/characters/_open_result_body.html",
+        {"container": container, "rows": [], "error": None, "coins_cp": 100},
+    )
+    assert "Nothing was inside." not in html
+    assert "+1 gp" in html
+
+
+def test_items_only_unchanged(club):
+    """Items-only opening is unchanged (no coin block)."""
+    container = make_container(club, "Box", is_container=True)
+    sword = Item.objects.create(club=club, name="Sword", symbol="\u2694\ufe0f", value_cp=100)
+    add_slot(container, [(sword, 1, 1, 1)], chance_pct=100)
+
+    html = render_to_string(
+        "player_characters/characters/_open_result_body.html",
+        {"container": container, "rows": [{"item": sword, "qty": 1}], "error": None, "coins_cp": 0},
+    )
+    assert "\u2694\ufe0f" in html
+    assert "Sword" in html
+    assert "+1" in html
+    assert "data-wm-coins" not in html
+
+
+def test_pp_parts_at_10000_gp(club):
+    """Parts include pp at 10,000 gp (display_parts rule)."""
+    container = make_container(
+        club, "Coin Bag", is_container=True, coins_min_cp=1000000, coins_max_cp=1000000
+    )
+
+    html = render_to_string(
+        "player_characters/characters/_open_result_body.html",
+        {"container": container, "rows": [], "error": None, "coins_cp": 1000000},
+    )
+    assert "data-wm-coin-parts=" in html
+    assert "1,000 pp" in html
+
+
+# ---------------------------------------------------------------------------
+# Integration tests via view (S1)
+# ---------------------------------------------------------------------------
+
+
+def test_view_opens_coin_bag_htmx_shows_coins(login, player, club, character, club_admin):
+    """HTMX open of a coin bag shows coins in the result."""
+    bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+    award(character, bag, actor=club_admin)
+
+    r = login(player).post(open_url(club, character, bag), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "data-wm-coins" in content
+    assert "data-wm-coins-cp" in content
+    assert "data-wm-coin-parts" in content
+    assert "data-wm-coins-text" in content
+    assert_no_raw_template_syntax(content)
+
+
+def test_view_opens_coin_bag_full_page_shows_coins(login, player, club, character, club_admin):
+    """Full-page open of a coin bag shows coins in the result."""
+    bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+    award(character, bag, actor=club_admin)
+
+    r = login(player).post(open_url(club, character, bag))
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "data-wm-coins" in content
+    assert "data-wm-coins-cp" in content
+    assert "data-wm-coin-parts" in content
+    assert "data-wm-coins-text" in content
+    assert_no_raw_template_syntax(content)
+
+
+def test_history_shows_coins_for_opened_entry(login, player, club, character, club_admin):
+    """History page shows coin amount for a coin bag opening."""
+    bag = make_coin_bag(club, min_cp=500, max_cp=5000)
+    award(character, bag, actor=club_admin)
+    open_container(character, bag, club_admin, rng=random.Random(42))
+
+    r = login(player).get(
+        reverse(
+            "ledger:character_history",
+            kwargs={"club_slug": club.slug, "pk": character.pk},
+        )
+    )
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "Opened" in content
+
+
+def test_old_opening_shows_no_coin_text(login, player, club, character, club_admin):
+    """An old opening (no coin line) shows no coin text in history."""
+    from ledger.models import LedgerEntry
+
+    entry = LedgerEntry.objects.create(
+        club=club,
+        character=character,
+        kind=LedgerEntry.Kind.OPENED,
+        note="old opening",
+    )
+    bag = make_container(club, name="Old Box")
+    from items.models import ContainerOpening
+
+    ContainerOpening.objects.create(
+        entry=entry,
+        container=bag,
+        character=character,
+        result=[],
+        coins_cp=0,
+    )
+
+    r = login(player).get(
+        reverse(
+            "ledger:character_history",
+            kwargs={"club_slug": club.slug, "pk": character.pk},
+        )
+    )
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "Opened" in content

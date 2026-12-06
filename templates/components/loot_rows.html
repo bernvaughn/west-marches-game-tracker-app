@@ -7,8 +7,9 @@ Usage:
     {% loot_preview item as rows %}
     {% if rows %}{% include "components/loot_rows.html" with rows=rows %}{% endif %}
 
-This is a wrapper around items/_loot_preview.html so call sites don't need to change
-if the inner template moves.
+A row with ``is_coins=True`` is a coin range row (see ``coin_preview_row``) and is
+never masked.  This is a wrapper around items/_loot_preview.html so call sites don't
+need to change if the inner template moves.
 {% endcomment %}
 {% if rows %}
     {% include "items/_loot_preview.html" with rows=rows %}

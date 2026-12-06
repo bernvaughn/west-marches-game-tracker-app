@@ -6,8 +6,8 @@ Roles and permissions:
 
 - **Site admin**: runs the whole site (you). Sees every club and sets up the donate button.
 - Inside each club, **admin** and **game master (GM)** are two separate permissions on an account. A club's admins are expected to be the same people as its game masters, but one account can hold either permission or both.
-  - **Club admin**: manages the club's email whitelist, shops, items, content, starting equipment templates, and magic item starting options.
-  - **Game master (GM)**: runs a game; awards loot, keeps track of what players use up, and approves or declines magic starting item requests via the inbox.
+  - **Club admin**: manages the club's email whitelist, shops, items, content, starting equipment templates, the magic item entitlement table, and the "Not allowed as starting equipment" flag on items.
+  - **Game master (GM)**: runs a game; awards loot, keeps track of what players use up, and sees magic item requests in the inbox; a club admin decides them.
 - **Player**: owns one or more characters and spends their coins. Anyone in a club without those permissions is a player. Game masters can also own characters and play as players when they are not running a session. A person can have characters in more than one club, but a character never moves between clubs.
 
 In the stories below, "admin" means a club admin, except U11 (donate button) and C7 and C8 (backup and cost), which are the site admin's.
@@ -660,7 +660,7 @@ Stories for the player experience of starting equipment: automatic grants on cha
 **U97 Automatic Starting Equipment.** As a player, I want my new character to receive starting equipment and coins automatically based on their class, background, and level, so I don't need to ask an admin for basic gear. *(player_characters, starting_equipment, ledger)*
 - Matching uses the character's class-option and background-option FKs against the active template's entries (case-insensitive by club-scoped name).
 - Starting coins come from the level coins table per the configured template.
-- Approved magic item requests are granted as part of the starting equipment.
+- Magic items come from the Magic items step (U189-U192), not from the old request flow.
 - Applying starting equipment returns additive reason codes (`no_template`, `empty_template`, `class_missing`, `class_custom`, `class_no_entry`, `class_level_not_covered`, `background_missing`, `background_custom`, `background_no_entry`). Unmatched or custom values surface as warnings instead of blocking a grant.
 - When the active template has choice groups for the character's class/background, the player is sent to the choices page to pick one option per group before the single "Starting equipment" ledger entry is granted. Templates without choice groups grant the default pick immediately.
 
@@ -672,13 +672,16 @@ Stories for the player experience of starting equipment: automatic grants on cha
 - It respects `prefers-reduced-motion` and shows the result straight away when reduced motion is on.
 
 **U100 Request Magic Starting Item.** As a player, I want to request a magic item as starting equipment, so I can start with a special item if my admin allows it. *(player_characters, starting_equipment)*
-- A modal item picker lists only items flagged as `MagicItemStartingOption`.
-- Requesting creates a `StartingEquipmentRequest` with `PENDING` status.
-- The request appears in the club admins' and game masters' inbox for approval.
+- Replaced by U190 (pick) and U191 (request a new item).
+- A slot picker lists catalogue items of the slot's rarity that are not retired and not flagged `no_starting_equipment`.
+- A request needs a name and description (no item FK) and creates a `MagicItemRequest`.
+- Goes to the inbox as `magic_item_request`.
+- Note: the old picker and `StartingEquipmentRequest` flow are retired.
 
 **U101 Magic Request Status.** As a player, I want to see the status of my magic item request on my character sheet, so I know if it was approved or declined. *(player_characters, starting_equipment)*
-- The status is rendered via an HTMX partial (`_status_row.html`).
-- It shows `PENDING`, `APPROVED`, or `DECLINED` with the admin's decision note.
+- Status moves to the slot: open, waiting on an admin (requested), or picked.
+- Shows the decline note after a decline.
+- The old `_status_row.html` partial and PENDING/APPROVED/DECLINED statuses from the `StartingEquipmentRequest` flow are retired.
 
 ### Technical Decisions (Clarifying Stories)
 
@@ -721,11 +724,17 @@ Stories for club admins and game masters to manage starting equipment templates 
 **U105 Configure Level-Based Coins.** As a club admin, I want to configure level-based starting coins per the 2024 DMG table, so higher-level characters start with appropriate wealth. *(starting_equipment)*
 - LevelCoins table per template, levels 2-20, from the 2024 DMG "Starting Equipment at Higher Levels" table.
 
-**U106 Mark Magic Starting Options.** As a club admin, I want to mark specific magic items as available for starting equipment requests, so players can request them. *(starting_equipment, items)*
-- MagicItemStartingOption flags catalogue items; feeds the player request picker (U100).
+**U106 Mark Magic Starting Options.** (Retired) As a club admin, I want to mark specific magic items as available for starting equipment requests, so players can request them. *(starting_equipment, items)*
+- Retired. The "Not allowed as starting equipment" flag (U193) replaces the marked-options list.
+- `MagicItemStartingOption` table stays read-only in the Django admin and is never read by the app; no rows are lost.
 
-**U107 Approve or Decline Magic Requests.** As a club admin or GM, I want to approve or decline magic starting item requests from the inbox, so I control which magic items enter play. *(starting_equipment, accounts, ledger)*
-- Pending requests appear in the club inbox (U28). Decisions set status and decision note; approved items grant with starting equipment (U97).
+**U107 Approve or Decline Magic Requests.** As a club admin, I want to approve or decline magic starting item requests from the inbox, so I control which magic items enter play. *(starting_equipment, accounts, ledger)*
+- Rewritten as U192. Club admin only; a GM sees the message but gets no decide button.
+- Approve opens the item form pre-filled, rarity locked, grants into the slot in one transaction.
+- Decline needs a note and reopens the slot.
+- Stale check refuses if the slot is already filled.
+- Picks need no approval.
+- Legacy `StartingEquipmentRequest` rows still resolve through the old decide views.
 
 **U108 Set Active Template.** As a club admin, I want to set one template as active per club, so there's a single source of truth for starting equipment. *(starting_equipment)*
 - Exactly one template per club is active; activating a template clears the active flag on the club's other templates.
@@ -793,10 +802,11 @@ These features shipped in the week of 2026-11-13 to 2026-11-20 without a written
 - When XP is blank, nothing new shows.
 - The progress bar and the badge link do not print.
 
-**U116 New characters start with 10 in every ability.** As a player, I want the six ability scores to start at 10 on the new-character form, so I only change the ones that differ. *(player_characters)*
-- The new-character form pre-fills Strength, Dexterity, Constitution, Intelligence, Wisdom and Charisma with 10. This is the same for players and for game masters or club admins creating a character for someone else.
-- Players can change any score or clear it. A blank score still shows "—" on the sheet, the edit form and the slips.
-- Characters made before this change keep their saved values, including blanks.
+**U116 New characters start with blank ability scores.** As a player, I want the six ability scores to start blank on the new-character form, so the app can tell whether I chose them. *(player_characters)*
+- The new-character form starts Strength, Dexterity, Constitution, Intelligence, Wisdom and Charisma blank. This is the same for players and for game masters or club admins creating a character for someone else.
+- Players enter any score they want. A blank score shows "—" on the sheet, the edit form and the slips, and no modifier is shown for it.
+- Characters made before this change keep their saved values, including 10s; those are treated as chosen.
+- A "Set your ability scores" row appears on the Ready card while any score is blank, linking to the edit form, and disappears once all six are set.
 
 **U117 Sell junk from the character sheet.** As a player, I want a "Sell junk" button on my character sheet that asks which shop to sell in, so I can clear junk without walking the street first. *(player_characters, shops)*
 - The button acts for the selected character. It opens a modal that lists the club's open shops in street order. Picking one continues into that shop's junk selling modal from U45.
@@ -1773,6 +1783,7 @@ Goal: make the days around a game night easier. A game master sees one checklist
 **U173 Ready for the next session.** As a player, I want a card under the dashboard header that lists what I can do before the next session, with a progress meter, so I know what is left. *(accounts, play_sessions, quests, downtime, items, player_characters)*
 - A "Ready" card shows right under the header on the player dashboard.
 - Rows appear only when they apply: answer the RSVP for the next session, turn in N quests, spend points on a live downtime action you can afford, level up (U135), sell junk, and claim starting equipment.
+- Character-info rows nudge the player to finish the sheet: choose class, species and background; set level, HP and AC; set ability scores; write a description. The ability-scores row ("Set your ability scores") shows while any of the six is blank and names the missing ones; it links to the edit form and never shows as done. Up to two character-info rows show at once.
 - Each row links to the card or page that does the work. The counts match the existing cards, because the card reuses their helpers.
 - A done row shows a tick and text, not colour only.
 - The card shows "N of M done" with a meter.

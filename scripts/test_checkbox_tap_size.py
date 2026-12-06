@@ -70,7 +70,6 @@ def _checkbox_tap_info(page):
                     continue;
                 }
                 const box = cb.getBoundingClientRect();
-                
                 // Check parent label
                 let parentLabel = null;
                 let parent = cb.parentElement;
@@ -84,13 +83,10 @@ def _checkbox_tap_info(page):
 
                 // Check table cell
                 const cell = cb.closest('td, th');
-                
                 // Check form-check div (Bootstrap wrapper)
                 const formCheck = cb.closest('.form-check');
-                
                 let tapTarget = null;
                 let tapTargetType = 'none';
-                
                 if (parentLabel) {
                     tapTarget = parentLabel;
                     tapTargetType = 'label';
@@ -105,7 +101,6 @@ def _checkbox_tap_info(page):
                 let tapTargetBigEnough = false;
                 let checkboxInsideTarget = false;
                 let tapTargetRect = null;
-                
                 if (tapTarget) {
                     tapTargetRect = tapTarget.getBoundingClientRect();
                     // Check if tap target is at least 44x44
@@ -125,7 +120,7 @@ def _checkbox_tap_info(page):
                     forLabels = [...document.querySelectorAll(`label[for="${cb.id}"]`)];
                 }
                 const forLabelRects = forLabels.map(l => l.getBoundingClientRect());
-                let forLabelBigEnough = forLabels.length === 0 || 
+                let forLabelBigEnough = forLabels.length === 0 ||
                     forLabelRects.every(r => r.width >= 43 && r.height >= 43);
 
                 results.push({

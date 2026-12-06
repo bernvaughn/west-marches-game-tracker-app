@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from django.core.exceptions import ValidationError
 
-from .coin_range import validate_coin_range
+from .coin_range import coin_candidates, format_coin_range, roll_coins, validate_coin_range
 from .models import ContainerSlotOption, Item
 
 MAX_DEPTH = 3
@@ -35,6 +35,7 @@ class Roll:
 
     slots: list[SlotOutcome]
     lines: dict[Item, int]
+    coins: int = 0
 
     def as_result(self) -> list[dict]:
         """JSON-safe per-slot outcome list, in slot order."""
@@ -66,7 +67,13 @@ class PreviewOption:
 
 @dataclass(frozen=True)
 class PreviewRow:
-    """One preview row per slot, in slot order."""
+    """One preview row per slot, in slot order.
+
+    When ``is_coins`` is true this row represents the container's coin range
+    rather than a slot.  ``coins_min_cp``/``coins_max_cp``/``coins_round_cp``
+    mirror the range values; they are not used for rendering but are kept for
+    consumers that need the raw values.
+    """
 
     item: Item | None
     label: str
@@ -77,6 +84,10 @@ class PreviewRow:
     unknown: bool
     masked: bool
     unit_name: str = ""
+    is_coins: bool = False
+    coins_min_cp: int | None = None
+    coins_max_cp: int | None = None
+    coins_round_cp: int | None = None
 
 
 def roll_container(container, rng=None) -> Roll:
@@ -147,7 +158,50 @@ def roll_container(container, rng=None) -> Roll:
         if hit and item_id is not None:
             lines[option.item] = lines.get(option.item, 0) + qty
 
-    return Roll(slots=outcomes, lines=lines)
+    # Roll coins last, after slots, so scripted rng draw lists keep working.
+    if container.coins_min_cp is not None and container.coins_max_cp is not None:
+        _first, _last, count = coin_candidates(
+            container.coins_min_cp, container.coins_max_cp, container.coins_round_cp
+        )
+        if count == 0:
+            coins = 0
+        else:
+            coins = roll_coins(
+                container.coins_min_cp,
+                container.coins_max_cp,
+                container.coins_round_cp,
+                rng,
+            )
+    else:
+        coins = 0
+
+    return Roll(slots=outcomes, lines=lines, coins=coins)
+
+
+def coin_preview_row(item) -> PreviewRow | None:
+    """Return a ``PreviewRow`` for ``item``'s coin range, or ``None`` when unset.
+
+    The row is always visible (never masked) and carries ``is_coins=True``.
+    """
+
+    text = format_coin_range(item)
+    if not text:
+        return None
+    return PreviewRow(
+        item=None,
+        label=text,
+        qty_min=None,
+        qty_max=None,
+        chance_pct=100,
+        options=(),
+        unknown=False,
+        masked=False,
+        unit_name="",
+        is_coins=True,
+        coins_min_cp=item.coins_min_cp,
+        coins_max_cp=item.coins_max_cp,
+        coins_round_cp=item.coins_round_cp,
+    )
 
 
 def loot_preview(container, viewer_can_see_unknown) -> list[PreviewRow]:
@@ -157,11 +211,17 @@ def loot_preview(container, viewer_can_see_unknown) -> list[PreviewRow]:
     rows keep ``chance_pct`` and ``unknown=True`` but reveal no item, id or
     quantity.
 
+    When ``container`` has a coin range, a coin row is inserted first.  It is
+    never masked regardless of ``viewer_can_see_unknown``.
+
     If ``container`` has a ``prefetched_slots`` attribute (set by a Prefetch),
     those slots are used instead of querying, avoiding N+1.
     """
 
     rows: list[PreviewRow] = []
+    coin_row = coin_preview_row(container)
+    if coin_row is not None:
+        rows.append(coin_row)
     if hasattr(container, "prefetched_slots"):
         slots = container.prefetched_slots
     else:

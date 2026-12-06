@@ -159,6 +159,7 @@ class Message(models.Model):
         MESSAGE = "message", "Message"
         STOCK_REQUEST = "stock_request", "Stock request"
         STARTING_REQUEST = "starting_request", "Starting request"
+        MAGIC_ITEM_REQUEST = "magic_item_request", "Magic item request"
 
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="messages")

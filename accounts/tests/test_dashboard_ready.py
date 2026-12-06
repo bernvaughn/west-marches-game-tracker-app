@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from django.db import connection
@@ -13,10 +14,12 @@ from accounts.dashboard_providers import get_provider
 from accounts.models import Club, Membership, User
 from downtime import services as downtime_services
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimePointEntry
+from items.models import Item
 from ledger.services import Line, record
 from play_sessions.models import PlayerRSVP, PlaySession
 from player_characters.junk import set_junk
 from player_characters.models import Character
+from player_characters.player_shop import listed_quantity
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 from quests.services import turn_in as quest_turn_in
 from starting_equipment.models import StartingEquipmentTemplate
@@ -82,6 +85,12 @@ def character(club, player):
         level=1,
         max_hp=10,
         armor_class=12,
+        strength=10,
+        dexterity=14,
+        constitution=12,
+        intelligence=13,
+        wisdom=15,
+        charisma=11,
         description="Bold",
     )
 
@@ -363,6 +372,218 @@ def test_junk_row_absent_no_junk_no_evidence(club, player, character):
 
 
 # ---------------------------------------------------------------------------
+# Junk row: stall-listed junk
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_junk_row_done_when_open_stall_lists_all_junk(club, player, character, item, give):
+    _ended_session(club)
+    item.retired = False
+    item.save(update_fields=["retired"])
+    give(character, item, 5)
+    set_junk(character, item, 3, player)
+    character.shop_open = True
+    character.save(update_fields=["shop_open"])
+
+    result = _ready_result(club, player, character)
+    row = next((row for row in result["rows"] if row["key"] == "junk"), None)
+    assert row is not None
+    assert row["done"] is True
+    assert row["label"] == "Listed 3 junk items in your stall"
+    # Parity: label count equals listed_quantity
+    assert listed_quantity(character) == 3
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_junk_row_to_do_when_stall_closed(club, player, character, item, give):
+    _ended_session(club)
+    item.retired = False
+    item.save(update_fields=["retired"])
+    give(character, item, 5)
+    set_junk(character, item, 3, player)
+    character.shop_open = False
+    character.save(update_fields=["shop_open"])
+
+    result = _ready_result(club, player, character)
+    row = next((row for row in result["rows"] if row["key"] == "junk"), None)
+    assert row is not None
+    assert row["done"] is False
+    assert row["label"] == "Sell 1 junk item"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_junk_row_to_do_when_partial_listing_due_to_held_items(club, player, character, item, give):
+    _ended_session(club)
+    item.retired = False
+    item.save(update_fields=["retired"])
+    # Own 5, hold 3 (e.g. pending trade), mark 3 as junk
+    give(character, item, 5)
+    set_junk(character, item, 3, player)
+    character.shop_open = True
+    character.save(update_fields=["shop_open"])
+    # Hold 3 units - this simulates a pending trade/hold
+    # The stall lists min(junk_qty, owned - held) = min(3, 5-3) = 2
+    import ledger.services
+
+    with patch.object(ledger.services._service, "held_items", return_value={item.pk: 3}):
+        result = _ready_result(club, player, character)
+        row = next((row for row in result["rows"] if row["key"] == "junk"), None)
+        assert row is not None
+        assert row["done"] is False
+        # Only 1 type of junk, partially listed -> Sell 1 junk item
+        assert row["label"] == "Sell 1 junk item"
+        # listed_quantity should be 2 (only 2 units can be listed)
+        assert listed_quantity(character) == 2
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_junk_row_done_when_some_sold_rest_listed(club, player, character, item, give):
+    _ended_session(club)
+    item.retired = False
+    item.save(update_fields=["retired"])
+    # Own 10, mark 5 as junk, sell 5, list remaining 5 in stall
+    give(character, item, 10)
+    set_junk(character, item, 5, player)
+    # Sell 5 units (the non-junk portion)
+    record(character, "sale", [Line(item=item, quantity=-5)], note="sold", actor=player)
+    character.shop_open = True
+    character.save(update_fields=["shop_open"])
+    # Now owns 5, junk mark is 5, all 5 can be listed
+
+    result = _ready_result(club, player, character)
+    row = next((row for row in result["rows"] if row["key"] == "junk"), None)
+    assert row is not None
+    assert row["done"] is True
+    assert row["label"] == "Listed 5 junk items in your stall"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_junk_row_sell_count_is_unlisted_types(club, player, character, item, give):
+    _ended_session(club)
+    item2 = Item.objects.create(club=club, name="Junk B", value_cp=10, retired=False)
+    item.retired = False
+    item.save(update_fields=["retired"])
+    give(character, item, 5)
+    give(character, item2, 5)
+    set_junk(character, item, 3, player)
+    set_junk(character, item2, 2, player)
+    character.shop_open = True
+    character.save(update_fields=["shop_open"])
+    # Hold all of item2 so only item1 is listed
+    import ledger.services
+
+    with patch.object(ledger.services._service, "held_items", return_value={item2.pk: 5}):
+        result = _ready_result(club, player, character)
+        row = next((row for row in result["rows"] if row["key"] == "junk"), None)
+        assert row is not None
+        assert row["done"] is False
+        # Only item2 is unlisted (1 type)
+        assert row["label"] == "Sell 1 junk item"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_junk_row_back_to_todo_when_stall_closed_after_done(club, player, character, item, give):
+    _ended_session(club)
+    item.retired = False
+    item.save(update_fields=["retired"])
+    give(character, item, 5)
+    set_junk(character, item, 3, player)
+    character.shop_open = True
+    character.save(update_fields=["shop_open"])
+
+    # First: stall open -> done
+    result = _ready_result(club, player, character)
+    row = next((row for row in result["rows"] if row["key"] == "junk"), None)
+    assert row["done"] is True
+    assert row["label"] == "Listed 3 junk items in your stall"
+
+    # Close stall
+    character.shop_open = False
+    character.save(update_fields=["shop_open"])
+
+    # Fresh request -> back to todo
+    result = _ready_result(club, player, character)
+    row = next((row for row in result["rows"] if row["key"] == "junk"), None)
+    assert row["done"] is False
+    assert row["label"] == "Sell 1 junk item"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_junk_row_progress_count_includes_stall_done(club, player, character, item, give):
+    _upcoming_session(club)
+    _ended_session(club)
+    item.retired = False
+    item.save(update_fields=["retired"])
+    give(character, item, 5)
+    set_junk(character, item, 3, player)
+    character.shop_open = True
+    character.save(update_fields=["shop_open"])
+
+    result = _ready_result(club, player, character)
+    # Junk row is done, RSVP row is pending (no RSVP yet)
+    assert result["total"] == 2
+    assert result["done_count"] == 1
+    assert result["percent"] == 50
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_junk_row_done_without_ended_session(club, player, character, item, give):
+    # No _ended_session, so no since_date
+    item.retired = False
+    item.save(update_fields=["retired"])
+    give(character, item, 5)
+    set_junk(character, item, 3, player)
+    character.shop_open = True
+    character.save(update_fields=["shop_open"])
+
+    result = _ready_result(club, player, character)
+    row = next((row for row in result["rows"] if row["key"] == "junk"), None)
+    assert row is not None
+    assert row["done"] is True
+    assert row["label"] == "Listed 3 junk items in your stall"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_query_count_no_query_per_row_with_stall(club, player, character, item, give, quest):
+    _ended_session(club)
+    _upcoming_session(club)
+    give(character, item, 2)
+    set_junk(character, item, 2, player)
+    character.shop_open = True
+    character.save(update_fields=["shop_open"])
+    downtime_services.award([character], 5, note="test", by=player)
+    character.char_class = "Fighter"
+    character.save(update_fields=["char_class"])
+    StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
+
+    bound = 40
+    with CaptureQueriesContext(connection) as ctx:
+        _ready_result(club, player, character)
+    assert len(ctx.captured_queries) <= bound, f"too many queries: {len(ctx.captured_queries)}"
+
+    # Add a second ready quest - row count grows without adding per-row queries
+    second = Quest.objects.create(
+        club=club, name="Second quest", start_date=timezone.localdate() - timedelta(days=7)
+    )
+    QuestRequirement.objects.create(quest=second, item=item, quantity=1)
+    QuestReward.objects.create(quest=second, coins=10)
+    give(character, item, 1)
+    with CaptureQueriesContext(connection) as ctx:
+        _ready_result(club, player, character)
+    assert len(ctx.captured_queries) <= bound, f"too many queries: {len(ctx.captured_queries)}"
+
+
+# ---------------------------------------------------------------------------
 # Starting equipment row
 # ---------------------------------------------------------------------------
 
@@ -533,6 +754,12 @@ def test_dashboard_partial_ready(club, player, character, login):
         level=1,
         max_hp=10,
         armor_class=12,
+        strength=10,
+        dexterity=14,
+        constitution=12,
+        intelligence=13,
+        wisdom=15,
+        charisma=11,
         description="Bold",
     )
     c.force_login(user2)
@@ -798,6 +1025,104 @@ def test_info_rows_card_shows_without_session(club, player, character, login):
     content = _dashboard_get(login, player, club).content.decode()
     assert 'id="dashboard-card-ready"' in content
     assert "Choose your class, species and background" in content
+
+
+# ---------------------------------------------------------------------------
+# Ability score info row
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_names_blanks(club, player, character):
+    character.wisdom = None
+    character.charisma = None
+    character.save(update_fields=["wisdom", "charisma"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_abilities"), None)
+    assert row is not None
+    assert row["label"] == "Set your ability scores"
+    assert row["detail"] == "Missing: wisdom, charisma"
+    assert (
+        row["url"] == reverse("characters:edit", args=[club.slug, character.pk]) + "#form-abilities"
+    )
+    assert row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_hidden_when_all_set(club, player, character):
+    # Six 10s (deliberate or not) hides the row: nothing is missing.
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_order_and_cap(club, player, character):
+    # stats -> abilities -> description; the two-row cap drops description.
+    character.level = None
+    character.max_hp = None
+    character.armor_class = None
+    character.wisdom = None
+    character.description = ""
+    character.save()
+    result = _ready_result(club, player, character)
+    info_keys = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
+    assert info_keys == ["info_stats", "info_abilities"]
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_never_done(club, player, character):
+    character.wisdom = None
+    character.save(update_fields=["wisdom"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_abilities"), None)
+    assert row is not None
+    assert row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_dead_character(club, player, character):
+    character.died_on = timezone.localdate()
+    character.wisdom = None
+    character.save(update_fields=["died_on", "wisdom"])
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_archived_character(club, player, character):
+    character.archived_at = timezone.now()
+    character.wisdom = None
+    character.save(update_fields=["archived_at", "wisdom"])
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_no_character(club, player):
+    provider = get_provider("ready")
+    result = provider.get_context(
+        _provider_request(club, player), club, None, _membership(player, club)
+    )
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_can_act_false(club, player, character, monkeypatch):
+    from player_characters import life
+
+    character.wisdom = None
+    character.save(update_fields=["wisdom"])
+    monkeypatch.setattr(life, "can_act", lambda c: False)
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
 
 
 # ---------------------------------------------------------------------------

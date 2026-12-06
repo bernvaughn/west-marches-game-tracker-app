@@ -4,7 +4,10 @@
 <ul class="wm-loot-preview">
     {% for row in rows %}
     <li class="wm-loot-preview__row">
-        {% if row.masked %}
+        {% if row.is_coins %}
+            <span class="wm-loot-preview__label">Coins</span>
+            <span class="wm-loot-preview__coins">{{ row.label }}</span>
+        {% elif row.masked %}
             <span class="wm-loot-preview__masked" aria-label="Unknown item">???</span>
             {% if row.chance_pct < 100 %}
             {% include "components/badge.html" with status="info" text=row.chance_pct|stringformat:"d"|add:"% chance" %}

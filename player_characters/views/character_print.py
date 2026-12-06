@@ -16,7 +16,7 @@ from ..inventory import coin_summary, inventory_rows
 from ..item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
 from ..junk import junk_rows
 from ..models import Character
-from ..sheet import ability_groups, ability_modifier, ability_rows, passive_perception
+from ..sheet import DASH, ability_groups, ability_modifier, ability_rows, passive_perception
 
 LAYOUTS = ("full", "grid")
 COPIES = ("type", "item")
@@ -160,6 +160,9 @@ def print_session_pack(request, club_slug, pk):
     abilities = ability_rows(character)
     ability_groups_val = ability_groups(character)
     passive_perception_val = passive_perception(ability_modifier(character.wisdom))
+    if passive_perception_val is None:
+        # Blank wisdom -> no modifier, so show a dash instead of "None".
+        passive_perception_val = DASH
 
     # Item cards data
     pairs = [(r.item, r.owned) for r in inv_rows]

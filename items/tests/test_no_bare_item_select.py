@@ -41,7 +41,6 @@ REQUIRED_PICKER_FORMS = [
     # S5: Starting equipment
     ("starting_equipment.forms", "ClassLineForm", "item"),
     ("starting_equipment.forms", "BackgroundLineForm", "item"),
-    ("starting_equipment.forms", "MagicOptionForm", "item"),
     # S6: Agent batch review
     ("agent_access.forms_batches", "LineForm", "item"),
     # S7: Player characters adjust/consume/bulk
@@ -107,7 +106,6 @@ def test_required_forms_use_picker_widget():
         "shops.forms.manage.StockAddForm": {"shop": shop},
         "starting_equipment.forms.ClassLineForm": {"club": club},
         "starting_equipment.forms.BackgroundLineForm": {"club": club},
-        "starting_equipment.forms.MagicOptionForm": {"club": club},
         "agent_access.forms_batches.LineForm": {"club": club, "line": line},
         "player_characters.forms.ItemLineForm": {"items": Item.objects.none(), "club": club},
         "player_characters.forms_adjust.BulkAwardItemLineForm": {
