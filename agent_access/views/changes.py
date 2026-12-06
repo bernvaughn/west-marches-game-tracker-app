@@ -17,6 +17,7 @@ from ..field_help import field_help, field_label
 from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.changes import approve, edit, reject, undo
+from ..summary import change_summary  # noqa: F401
 
 FILTERS = ["pending", "approved", "rejected", "reversed"]
 
@@ -27,24 +28,6 @@ def _kind_label(change):
         return get_kind(change.kind).label
     except ChangeInvalid:
         return change.kind
-
-
-def change_summary(change) -> str:
-    """Short summary of a change for the list view.
-
-    Prefers the payload name, then a kind-specific summary, then the first 60
-    characters of text/request for a feature request.
-    """
-    payload = change.effective_payload or {}
-    if payload.get("name"):
-        return str(payload["name"])
-    if change.kind == "feature_request":
-        text = str(payload.get("text") or payload.get("request") or "")
-        return text[:60]
-    if change.kind == "shop_stock_update":
-        lines = payload.get("lines") or []
-        return f"{len(lines)} stock line(s)"
-    return change.kind
 
 
 def _payload_form_fields(payload, posted=None):
