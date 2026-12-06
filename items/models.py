@@ -30,6 +30,10 @@ class Item(models.Model):
     retired = models.BooleanField(default=False)
     is_container = models.BooleanField(default=False)
     is_stacked = models.BooleanField(default=False)
+    no_starting_equipment = models.BooleanField(
+        default=False,
+        verbose_name="Not allowed as starting equipment",
+    )
     unit_name = models.CharField(max_length=40, blank=True)
     value_units = models.PositiveIntegerField(default=1)
     weight_hundredth_lb = models.PositiveIntegerField(

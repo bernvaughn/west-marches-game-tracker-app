@@ -2,6 +2,15 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from accounts.scoping import ClubScopedManager
+from items.rarity import Rarity
+
+MAGIC_CHOICES = [
+    (Rarity.COMMON.value, Rarity.COMMON.label),
+    (Rarity.UNCOMMON.value, Rarity.UNCOMMON.label),
+    (Rarity.RARE.value, Rarity.RARE.label),
+    (Rarity.VERY_RARE.value, Rarity.VERY_RARE.label),
+    (Rarity.LEGENDARY.value, Rarity.LEGENDARY.label),
+]
 
 
 class StartingEquipmentTemplate(models.Model):
@@ -233,6 +242,181 @@ class MagicItemStartingOption(models.Model):
 
     def __str__(self):
         return f"{self.item} (max {self.max_per_character})"
+
+
+class MagicEntitlement(models.Model):
+    """Magic item entitlement row for a template (level band, rarity, count)."""
+
+    club_path = "template__club"
+
+    template = models.ForeignKey(
+        StartingEquipmentTemplate,
+        on_delete=models.CASCADE,
+        related_name="magic_entitlements",
+    )
+    min_level = models.PositiveSmallIntegerField()
+    max_level = models.PositiveSmallIntegerField()
+    rarity = models.CharField(max_length=16, choices=MAGIC_CHOICES)
+    count = models.PositiveSmallIntegerField()
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["min_level", "rarity"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["template", "min_level", "max_level", "rarity"],
+                name="unique_entitlement_per_template_band_rarity",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(min_level__lte=models.F("max_level")),
+                name="entitlement_min_level_lte_max_level",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(min_level__gte=2) & models.Q(max_level__lte=20),
+                name="entitlement_level_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(count__gte=1),
+                name="entitlement_count_ge_1",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["template", "min_level", "max_level"]),
+        ]
+
+    def __str__(self):
+        return f"{self.template}: L{self.min_level}-{self.max_level} {self.rarity} x{self.count}"
+
+
+class MagicStartingSlot(models.Model):
+    """A single magic starting item slot for a character."""
+
+    club_path = "character__club"
+
+    class State(models.TextChoices):
+        OPEN = "open", "Open"
+        PICKED = "picked", "Picked"
+        REQUESTED = "requested", "Requested"
+
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.CASCADE,
+        related_name="magic_slots",
+    )
+    rarity = models.CharField(max_length=16, choices=MAGIC_CHOICES)
+    position = models.PositiveSmallIntegerField()  # 1-based within rarity
+    state = models.CharField(
+        max_length=10,
+        choices=State.choices,
+        default=State.OPEN,
+    )
+    item = models.ForeignKey(
+        "items.Item",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    request = models.ForeignKey(
+        "MagicItemRequest",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["character", "rarity", "position"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["character", "rarity", "position"],
+                name="unique_slot_per_character_rarity_position",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(state="picked") | ~models.Q(item=None),
+                name="slot_picked_implies_item",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["character", "rarity", "state"]),
+        ]
+
+    def __str__(self):
+        return f"{self.character}: {self.rarity} #{self.position} ({self.state})"
+
+
+class MagicItemRequest(models.Model):
+    """Player request for a new magic starting item."""
+
+    club_path = "club"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+
+    club = models.ForeignKey(
+        "accounts.Club",
+        on_delete=models.CASCADE,
+        related_name="magic_requests",
+    )
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.CASCADE,
+        related_name="magic_requests",
+    )
+    slot = models.ForeignKey(
+        "MagicStartingSlot",
+        on_delete=models.CASCADE,
+        related_name="requests",
+    )
+    name = models.CharField(max_length=200)
+    description = models.TextField()
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    decided_by = models.ForeignKey(
+        "accounts.User",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True)
+    message = models.ForeignKey(
+        "accounts.Message",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="magic_request",
+    )
+    created = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-created"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["slot"],
+                condition=models.Q(status="pending"),
+                name="unique_pending_request_per_slot",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["club", "status"]),
+            models.Index(fields=["character", "status"]),
+            models.Index(fields=["club", "character", "status"]),
+        ]
+
+    def __str__(self):
+        return f"{self.character} requests {self.name} ({self.get_status_display()})"
 
 
 class StartingEquipmentRequest(models.Model):
