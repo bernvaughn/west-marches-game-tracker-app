@@ -384,6 +384,7 @@ class CreateView(ClubScopedMixin, View):
         if magic_request_pk:
             from accounts.scoping import club_get_object_or_404
             from starting_equipment.models import MagicItemRequest
+
             magic_request = club_get_object_or_404(request, MagicItemRequest, pk=magic_request_pk)
             if magic_request.status != MagicItemRequest.Status.PENDING:
                 magic_request = None
@@ -407,10 +408,12 @@ class CreateView(ClubScopedMixin, View):
         magic_request = None
         locked_rarity = None
         if magic_request_pk:
-            from accounts.scoping import club_get_object_or_404
-            from starting_equipment.models import MagicItemRequest
-            from starting_equipment.magic import StaleDecision, decide_request
             from django.db import transaction
+
+            from accounts.scoping import club_get_object_or_404
+            from starting_equipment.magic import StaleDecision, decide_request
+            from starting_equipment.models import MagicItemRequest
+
             magic_request = club_get_object_or_404(request, MagicItemRequest, pk=magic_request_pk)
             if magic_request.status != MagicItemRequest.Status.PENDING:
                 magic_request = None
@@ -432,42 +435,68 @@ class CreateView(ClubScopedMixin, View):
                         if item.retired:
                             raise ValueError("Item is retired")
                         if item.no_starting_equipment:
-                            raise ValueError("Item is flagged as not allowed for starting equipment")
+                            raise ValueError(
+                                "Item is flagged as not allowed for starting equipment"
+                            )
                         decide_request(magic_request, request.user, approve=True, item=item)
                 except StaleDecision:
                     form.add_error(None, "This request has already been decided.")
+                    ctx = {
+                        "form": form,
+                        "item": None,
+                        "next_url": next_url,
+                        "magic_request": magic_request,
+                    }
                     return render_modal_or_page(
                         request,
                         "items/_form_modal.html",
                         "items/form.html",
-                        {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request},
+                        ctx,
                     )
                 except ValueError as e:
                     form.add_error(None, str(e))
+                    ctx = {
+                        "form": form,
+                        "item": None,
+                        "next_url": next_url,
+                        "magic_request": magic_request,
+                    }
                     return render_modal_or_page(
                         request,
                         "items/_form_modal.html",
                         "items/form.html",
-                        {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request},
+                        ctx,
                     )
                 if is_htmx(request):
-                    return hx_response(trigger={"appModalClose": True, "inboxChanged": True, "itemCreated": {"id": item.pk, "name": item.name}})
-                messages.success(request, f"Item created and granted to {magic_request.character.name}.")
+                    return hx_response(
+                        trigger={
+                            "appModalClose": True,
+                            "inboxChanged": True,
+                            "itemCreated": {"id": item.pk, "name": item.name},
+                        }
+                    )
+                messages.success(
+                    request, f"Item created and granted to {magic_request.character.name}."
+                )
                 return redirect("accounts:message_inbox", club_slug=club_slug)
             else:
                 item = form.save()
                 if is_htmx(request):
-                    trigger = {"appModalClose": True, "itemCreated": {"id": item.pk, "name": item.name}}
+                    trigger = {
+                        "appModalClose": True,
+                        "itemCreated": {"id": item.pk, "name": item.name},
+                    }
                     return hx_response(trigger=trigger)
                 messages.success(request, f"Saved {item.name}.")
                 if next_url:
                     return redirect(_with_item(next_url, item.pk))
                 return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
+        ctx = {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request}
         return render_modal_or_page(
             request,
             "items/_form_modal.html",
             "items/form.html",
-            {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request},
+            ctx,
         )
 
 

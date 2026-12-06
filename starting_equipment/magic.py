@@ -146,6 +146,7 @@ def _grant_into_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlot:
     swap to use that shared helper at merge.
     """
     from django.db import transaction
+
     from ledger.services import Line, record
 
     with transaction.atomic():

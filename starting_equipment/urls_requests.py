@@ -1,6 +1,6 @@
 from django.urls import path
 
-from starting_equipment.views import choices, requests, magic_requests
+from starting_equipment.views import choices, magic_requests, requests
 from starting_equipment.views.claim import claim_starting_equipment
 
 urlpatterns = [

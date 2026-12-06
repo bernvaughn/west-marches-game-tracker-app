@@ -1,27 +1,19 @@
 """Views for magic starting item requests (admin decision)."""
 
 from django.contrib import messages as flash
-from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponseBadRequest
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
-from accounts.models import Message
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404
-from items.models import Item
-from ledger.models import LedgerLine
-from ledger.services import record as ledger_record
-from player_characters.models import Character
 from starting_equipment.magic import (
-    ItemNotPickable,
     StaleDecision,
     decide_request,
 )
-from starting_equipment.models import MagicItemRequest, MagicStartingSlot
+from starting_equipment.models import MagicItemRequest
 
 
 @club_admin_required
@@ -39,9 +31,8 @@ def magic_request_decide_confirm(request, club_slug, pk, decision):
         MagicItemRequest,
         pk=pk,
     )
-    magic_request = MagicItemRequest.objects.select_related("character", "slot", "slot__character").get(
-        pk=magic_request.pk
-    )
+    qs = MagicItemRequest.objects.select_related("character", "slot", "slot__character")
+    magic_request = qs.get(pk=magic_request.pk)
 
     action = "Approve" if decision == "approve" else "Decline"
     confirm_url = reverse(
@@ -83,9 +74,8 @@ def magic_request_decide(request, club_slug, pk, decision):
         MagicItemRequest,
         pk=pk,
     )
-    magic_request = MagicItemRequest.objects.select_related("character", "slot", "slot__character").get(
-        pk=magic_request.pk
-    )
+    qs = MagicItemRequest.objects.select_related("character", "slot", "slot__character")
+    magic_request = qs.get(pk=magic_request.pk)
 
     if decision == "approve":
         # Approve should go through the item create form, not directly here
