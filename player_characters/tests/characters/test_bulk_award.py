@@ -3,6 +3,7 @@ import datetime
 import pytest
 from django.urls import reverse
 
+from ledger.coins import split_copper
 from ledger.models import LedgerEntry
 from ledger.services import coin_balance, item_quantities
 
@@ -11,6 +12,17 @@ pytestmark = pytest.mark.django_db
 
 def bulk_award_url(club):
     return reverse("characters:bulk_award", kwargs={"club_slug": club.slug})
+
+
+def coin_fields(pk, cp):
+    """Return dict of four coin fields for a character from a copper amount."""
+    pp, gp, sp, copper = split_copper(cp)
+    return {
+        f"award_{pk}-coins_pp": str(pp),
+        f"award_{pk}-coins_gp": str(gp),
+        f"award_{pk}-coins_sp": str(sp),
+        f"award_{pk}-coins_cp": str(copper),
+    }
 
 
 def bulk_payload(characters, items, coins=None, note="Party loot", date="2025-01-15"):
@@ -22,7 +34,7 @@ def bulk_payload(characters, items, coins=None, note="Party loot", date="2025-01
     }
     if coins:
         for c, cp in coins.items():
-            data[f"coins_{c.pk}"] = str(cp)
+            data.update(coin_fields(c.pk, cp))
     for c, item_lines in items.items():
         prefix = f"items_{c.pk}"
         data[f"{prefix}-TOTAL_FORMS"] = "3"
@@ -48,8 +60,8 @@ def bulk_payload_many_items(
         "date": date,
         "characters": [str(character.pk)],
     }
-    if coins:
-        data[f"coins_{character.pk}"] = str(coins)
+    if coins is not None:
+        data.update(coin_fields(character.pk, coins))
     prefix = f"items_{character.pk}"
     data[f"{prefix}-TOTAL_FORMS"] = str(num_rows)
     data[f"{prefix}-INITIAL_FORMS"] = "0"
@@ -219,7 +231,7 @@ def test_bulk_award_bad_coins_returns_400(login, game_master, club, character):
             "note": "x",
             "date": "2025-01-15",
             "characters": [str(character.pk)],
-            f"coins_{character.pk}": "not-a-number",
+            f"award_{character.pk}-coins_gp": "not-a-number",
         },
     )
     assert r.status_code == 400
