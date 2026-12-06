@@ -47,6 +47,12 @@ class GearItem:
     For stacked items this is the weight of ONE unit (e.g. a single arrow), so a
     bundle of `value_units` units weighs `weight_lb * value_units` pounds.
     """
+    coins_min_cp: int | None = None
+    coins_max_cp: int | None = None
+    coins_round_cp: int | None = None
+    """Optional coin range for a container item (in copper). If set, the item is
+    seeded as a container with this coin range. No gear gets a range today.
+    """
 
 
 GENERAL_STORE_GEAR = [
