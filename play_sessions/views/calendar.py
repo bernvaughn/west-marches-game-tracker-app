@@ -26,7 +26,6 @@ def calendar_page(request, club_slug):
     today = core.to_club_local(club, now).date()
     year, month = calendar_helpers.parse_month(request.GET.get("month"), today)
     grid = calendar_helpers.month_grid(club, year, month, today)
-    upcoming = calendar_helpers.upcoming_list(club, year, month, today)
 
     # Shared upcoming-sessions query (S0/S1): next 5 sessions across any months.
     membership = getattr(request, "membership", None)
@@ -40,6 +39,10 @@ def calendar_page(request, club_slug):
         show_month_link = True
         month_link = f"{first_month[0]:04d}-{first_month[1]:02d}"
         month_link_label = f"{cal_module.month_name[first_month[1]]} {first_month[0]}"
+
+    # Phone month list excludes sessions already shown in "Upcoming sessions".
+    exclude_ids = {s["id"] for s in coming_up}
+    upcoming = calendar_helpers.upcoming_list(club, year, month, today, exclude_ids=exclude_ids)
 
     token = get_or_create_token(club)  # creates the token on first use
     feed_url = request.build_absolute_uri(reverse("play_sessions_public:feed", args=[token]))

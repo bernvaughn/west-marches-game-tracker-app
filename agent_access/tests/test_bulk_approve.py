@@ -8,7 +8,6 @@ from accounts.models import Membership, User
 from agent_access.models import ProposedChange
 from agent_access.services.bulk import (
     BULK_APPROVE_LIMIT,
-    SESSION_KEY,
     BulkLimitExceeded,
     bulk_approve,
 )
@@ -536,58 +535,46 @@ def test_bulk_approve_view_stores_result_and_redirects(
 
 @pytest.mark.django_db
 def test_bulk_approve_view_follow_redirect_shows_result(
-    club, club_admin, club_admin_user, gm_connection, pending_shop_create
+    club, club_admin, gm_connection, pending_shop_create
 ):
     """Follow redirect and see count, refusal reason and approved link in HTML."""
     url = reverse("agent_access:change_bulk_approve", args=[club.slug])
     data = {"change_ids": [str(pending_shop_create.pk)]}
+
+    # POST to approve
     response = club_admin.post(url, data)
-
-    # Check redirect
     assert response.status_code == 302
-    assert response.url == reverse("agent_access:changes", args=[club.slug])
-
-    # Manually set session (test client doesn't persist through redirect)
-    from django.conf import settings
-
-    result = bulk_approve(club, [str(pending_shop_create.pk)], club_admin_user)
-    club_admin.session[SESSION_KEY] = result.to_session()
-    club_admin.session.save()
-    club_admin.cookies[settings.SESSION_COOKIE_NAME] = club_admin.session.session_key
 
     # Now GET the list page - session should have the result
     list_url = reverse("agent_access:changes", args=[club.slug])
     response = club_admin.get(list_url)
     assert response.status_code == 200
     content = response.content.decode()
-    assert "1 proposal(s) approved" in content
+    # The template now uses "1 proposal approved" (singular for 1)
+    assert "1 proposal approved" in content
     assert "The Wandering Cart" in content
     assert f'href="/c/{club.slug}/agent/proposed-changes/{pending_shop_create.pk}/"' in content
 
 
 @pytest.mark.django_db
 def test_bulk_approve_view_second_get_no_result(
-    club, club_admin, club_admin_user, gm_connection, pending_shop_create
+    club, club_admin, gm_connection, pending_shop_create
 ):
     """A second GET of the list does not show the result again (session popped)."""
-    # Manually set session
-    from django.conf import settings
+    url = reverse("agent_access:change_bulk_approve", args=[club.slug])
+    data = {"change_ids": [str(pending_shop_create.pk)]}
 
-    result = bulk_approve(club, [str(pending_shop_create.pk)], club_admin_user)
-    club_admin.session[SESSION_KEY] = result.to_session()
-    club_admin.session.save()
-    club_admin.cookies[settings.SESSION_COOKIE_NAME] = club_admin.session.session_key
-
-    # First GET shows result
+    # First POST, then GET shows result
+    club_admin.post(url, data)
     list_url = reverse("agent_access:changes", args=[club.slug])
     response = club_admin.get(list_url)
     content = response.content.decode()
-    assert "1 proposal(s) approved" in content
+    assert "1 proposal approved" in content
 
-    # Second GET does not show result
+    # Second GET does not show result (session was popped)
     response = club_admin.get(list_url)
     content = response.content.decode()
-    assert "1 proposal(s) approved" not in content
+    assert "1 proposal approved" not in content
 
 
 @pytest.mark.django_db
@@ -604,9 +591,7 @@ def test_bulk_approve_view_get_405(club, club_admin):
 
 
 @pytest.mark.django_db
-def test_bulk_result_html_escapes_agent_written_name(
-    club, club_admin_user, club_admin, gm_connection
-):
+def test_bulk_result_html_escapes_agent_written_name(club, club_admin, gm_connection):
     """Result block HTML escapes an agent-written name (<script> in name)."""
     # Create a proposal with a malicious name
     malicious_change = ProposedChange.objects.create(
@@ -617,17 +602,10 @@ def test_bulk_result_html_escapes_agent_written_name(
         status=ProposedChange.Status.PENDING,
     )
 
-    # Approve it via the service
-    from agent_access.services.bulk import bulk_approve
-
-    result = bulk_approve(club, [str(malicious_change.pk)], club_admin_user)
-
-    # Store in session and render list
-    from django.conf import settings
-
-    club_admin.session[SESSION_KEY] = result.to_session()
-    club_admin.session.save()
-    club_admin.cookies[settings.SESSION_COOKIE_NAME] = club_admin.session.session_key
+    # POST to bulk approve, then GET the list
+    url = reverse("agent_access:change_bulk_approve", args=[club.slug])
+    data = {"change_ids": [str(malicious_change.pk)]}
+    club_admin.post(url, data)
 
     list_url = reverse("agent_access:changes", args=[club.slug])
     response = club_admin.get(list_url)

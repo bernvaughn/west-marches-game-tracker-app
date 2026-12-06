@@ -2,15 +2,29 @@
   {% with total_approved=bulk_result.approved|length total_refused=bulk_result.refused|length %}
     {% if total_approved > 0 or total_refused > 0 %}
       {% if total_approved > 0 and total_refused == 0 %}
-        {% include "components/alert.html" with level="success" title="Done" text=total_approved|add:" proposal(s) approved" %}
+        {% with approved_count=total_approved|stringformat:"s" %}
+          {% with approved_plural=total_approved|pluralize:"s" %}
+            {% with approved_text=approved_count|add:" proposal"|add:approved_plural|add:" approved" %}
+              {% include "components/alert.html" with level="success" title="Done" text=approved_text %}
+            {% endwith %}
+          {% endwith %}
+        {% endwith %}
       {% elif total_approved == 0 and total_refused > 0 %}
-        {% with total_refused|add:" refused, still pending where they were pending" as msg %}
-          {% include "components/alert.html" with level="danger" title="None approved" text=msg %}
+        {% with refused_count=total_refused|stringformat:"s" %}
+          {% with msg=refused_count|add:" refused, still pending where they were pending" %}
+            {% include "components/alert.html" with level="danger" title="None were approved" text=msg %}
+          {% endwith %}
         {% endwith %}
       {% else %}
-        {% with total_approved|add:" proposal(s) approved, " as part1 %}
-          {% with part1|add:total_refused|add:" refused, still pending where they were pending" as msg %}
-            {% include "components/alert.html" with level="warning" title="Partial" text=msg %}
+        {% with approved_count=total_approved|stringformat:"s" %}
+          {% with approved_plural=total_approved|pluralize:"s" %}
+            {% with part1=approved_count|add:" proposal"|add:approved_plural|add:" approved, " %}
+              {% with refused_count=total_refused|stringformat:"s" %}
+                {% with msg=part1|add:refused_count|add:" refused, still pending where they were pending" %}
+                  {% include "components/alert.html" with level="warning" title="Partial" text=msg %}
+                {% endwith %}
+              {% endwith %}
+            {% endwith %}
           {% endwith %}
         {% endwith %}
       {% endif %}

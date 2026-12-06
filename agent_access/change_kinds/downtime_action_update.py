@@ -29,6 +29,9 @@ FIELD_LABELS = {
     "entries": "Rewards",
 }
 
+# Lowercase labels for the Summary column of the Proposed changes list.
+SUMMARY_LABELS = {key: value.lower() for key, value in FIELD_LABELS.items()}
+
 
 def validate(club, raw: dict) -> dict:
     """Validate raw input and return a cleaned dict: name plus the fields to change.
