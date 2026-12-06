@@ -208,7 +208,7 @@ def diff(change) -> list[DiffRow]:
         elif field in ("is_container", "is_stacked"):
             after = "Yes" if value else "No"
         elif field in ("coins_min_cp", "coins_max_cp", "coins_round_cp"):
-            if value is not None:
+            if value not in (None, ""):
                 after = f"{format_coins(value)} ({value} cp)"
             else:
                 after = "—"

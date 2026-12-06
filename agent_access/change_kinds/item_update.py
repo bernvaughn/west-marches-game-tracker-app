@@ -462,11 +462,11 @@ def diff(change) -> list[DiffRow]:
             before_str = "Yes" if before_val else "No"
             after_str = "Yes" if after_val else "No"
         elif field in ("coins_min_cp", "coins_max_cp", "coins_round_cp"):
-            if before_val is not None:
+            if before_val not in (None, ""):
                 before_str = f"{format_coins(before_val)} ({before_val} cp)"
             else:
                 before_str = "—"
-            if after_val is not None:
+            if after_val not in (None, ""):
                 after_str = f"{format_coins(after_val)} ({after_val} cp)"
             else:
                 after_str = "—"
