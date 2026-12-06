@@ -15,6 +15,7 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required
 from ledger.services import available_coins
+from player_characters.life import can_buy
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
@@ -260,6 +261,36 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         )
 
 
+def _stock_context(character, shop, rows=None):
+    """Build the stock fragment context: rows annotated with afford/need, plus coin balance.
+
+    `need_more` = max(0, price - available). `affordable` = price <= available.
+    Uses available coins (owned minus held) so the cue matches what buy() accepts.
+    Dead/archived characters get no balance, no cue, no afford annotation.
+    """
+    if rows is None:
+        rows = _visible_rows(shop)
+    if character is None or not can_buy(character):
+        return {"rows": rows, "stock_character": None, "stock_coins": None}
+    from player_characters.inventory import coin_summary
+
+    coins = coin_summary(character)
+    available = coins.available
+    for stock in rows:
+        price = stock.price
+        if stock.sold_out:
+            stock.need_more = 0
+            stock.affordable = False
+        else:
+            stock.need_more = max(0, price - available)
+            stock.affordable = price <= available
+    return {
+        "rows": rows,
+        "stock_character": character,
+        "stock_coins": coins,
+    }
+
+
 def _inventory_context(character, shop):
     if character is None:
         return {"inventory_character": None}
@@ -317,6 +348,7 @@ class ShopDetailView(
             leaves = leaves_street_on(shop, today)
             context["closing_soon_on"] = closing_soon_on(leaves, today)
         character = self.get_selected_character()
+        context.update(_stock_context(character, shop))
         context.update(_inventory_context(character, shop))
         return render_modal_or_page(
             request, "shops/browse/_detail_fragment.html", "shops/browse/detail.html", context
@@ -329,11 +361,14 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
         is_admin = self.is_club_admin(request.user, self.club)
         shop, _ = _load_shop(self, shop_id, is_admin)
         rows = _visible_rows(shop)
-        return render(
-            request,
-            "shops/browse/_stock.html",
-            {"shop": shop, "rows": rows, "all_sold_out": is_sold_out([r.quantity for r in rows])},
-        )
+        context = {
+            "shop": shop,
+            "rows": rows,
+            "all_sold_out": is_sold_out([r.quantity for r in rows]),
+        }
+        character = selected_character(request)
+        context.update(_stock_context(character, shop, rows))
+        return render(request, "shops/browse/_stock.html", context)
 
 
 @method_decorator(club_member_required, name="dispatch")
