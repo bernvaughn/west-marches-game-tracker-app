@@ -351,6 +351,40 @@ def test_confirm_50_ids_works(club_admin_client, club, make_pending_change):
     assert "50 proposed change" in content
 
 
+@pytest.mark.django_db
+def test_confirm_form_structure(club_admin_client, club, make_pending_change):
+    """Confirm fragment has submit button inside form with hidden inputs for eligible rows."""
+    from bs4 import BeautifulSoup
+
+    c1 = make_pending_change(payload={"name": "Shop Alpha"})
+    c2 = make_pending_change(payload={"name": "Shop Beta"})
+
+    confirm_url = reverse("agent_access:change_bulk_confirm", args=[club.slug])
+    response = club_admin_client.post(confirm_url, {"change_ids": [c1.pk, c2.pk]})
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.content, "html.parser")
+
+    # Find the form
+    form = soup.find("form")
+    assert form is not None, "Form should exist for eligible rows"
+    assert form.get("method") == "post"
+    approve_url = reverse("agent_access:change_bulk_approve", args=[club.slug])
+    assert form.get("action") == approve_url
+
+    # Find hidden inputs for eligible rows
+    hidden_inputs = form.find_all("input", type="hidden", attrs={"name": "change_ids"})
+    assert len(hidden_inputs) == 2, "Should have 2 hidden inputs for 2 eligible rows"
+    values = {inp.get("value") for inp in hidden_inputs}
+    assert str(c1.pk) in values
+    assert str(c2.pk) in values
+
+    # Find submit button - should be inside the form
+    submit_btn = form.find("button", type="submit")
+    assert submit_btn is not None, "Submit button should be inside the form"
+    assert submit_btn.get_text(strip=True) == "Approve"
+
+
 # ---------------------------------------------------------------------------
 # Permissions and methods tests
 # ---------------------------------------------------------------------------
@@ -493,13 +527,21 @@ def test_bulk_approve_browser_check(club_admin, club, make_pending_change, live_
         expect(modal_content).to_contain_text("Shop 0")
         expect(modal_content).to_contain_text("Shop 1")
 
-        # Kind filter reload clears ticks
-        kind_filter = page.locator('select[name="kind"]')
-        kind_filter.select_option("shop_create")
-        page.wait_for_load_state("networkidle")
+        # Click Approve in the modal - should POST to bulk-approve
+        def is_bulk_approve(req):
+            return "/bulk-approve/" in req.url and req.method == "POST"
 
-        # Checkboxes should be unchecked after reload
-        expect(checkboxes.first).not_to_be_checked()
+        with page.expect_request(is_bulk_approve) as req_info:
+            modal_content.locator('button[type="submit"]').click()
+        req = req_info.value
+        assert req.method == "POST"
+        assert "/bulk-approve/" in req.url
+        # Check that the two change_ids are in the POST data
+        post_data = req.post_data
+        assert "change_ids" in post_data
+        # Should have exactly 2 change_ids
+        change_ids = post_data.split("change_ids=")[1:]
+        assert len(change_ids) == 2
 
         # No CSP violations
         assert not csp_violations, f"CSP violations: {csp_violations}"

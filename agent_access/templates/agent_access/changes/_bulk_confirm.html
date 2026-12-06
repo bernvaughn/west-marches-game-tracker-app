@@ -1,7 +1,23 @@
 {% extends "components/modal_frame.html" %}
 {% load static %}
 
-{% block title %}Approve {{ count }} proposed change{{ count|pluralize }}?{% endblock %}
+{% block title %}
+{% if too_many %}Too many changes ticked{% elif count == 0 %}Nothing to approve{% else %}Approve {{ count }} proposed change{{ count|pluralize }}?{% endif %}
+{% endblock %}
+
+{% block content %}
+{% if too_many or count == 0 %}
+{{ block.super }}
+{% else %}
+<form method="post" action="{% url 'agent_access:change_bulk_approve' club.slug %}">
+  {% csrf_token %}
+  {% for row in rows %}
+  <input type="hidden" name="change_ids" value="{{ row.pk }}">
+  {% endfor %}
+  {{ block.super }}
+</form>
+{% endif %}
+{% endblock %}
 
 {% block body %}
 {% if too_many %}
@@ -14,21 +30,16 @@
   Nothing to approve. No eligible pending changes were selected.
 </div>
 {% else %}
-<form method="post" action="{% url 'agent_access:change_bulk_approve' club.slug %}">
-  {% csrf_token %}
+<div style="max-height: 40vh; overflow-y: auto;">
+  <ul class="list-unstyled mb-0">
   {% for row in rows %}
-  <input type="hidden" name="change_ids" value="{{ row.pk }}">
+    <li class="mb-1"><strong>{{ row.kind_label }}:</strong> {{ row.name }}</li>
   {% endfor %}
-  <div style="max-height: 40vh; overflow-y: auto;">
-    <ul class="list-unstyled mb-0">
-    {% for row in rows %}
-      <li class="mb-1"><strong>{{ row.kind_label }}:</strong> {{ row.name }}</li>
-    {% endfor %}
-    </ul>
-    {% if skipped %}
-    <p class="text-muted small mt-2 mb-0">{{ skipped }} ticked change{{ skipped|pluralize }} not eligible (not pending, not top-level, or not in this club) and will be skipped.</p>
-    {% endif %}
-  </div>
+  </ul>
+  {% if skipped %}
+  <p class="text-muted small mt-2 mb-0">{{ skipped }} ticked change{{ skipped|pluralize }} not eligible (not pending, not top-level, or not in this club) and will be skipped.</p>
+  {% endif %}
+</div>
 {% endif %}
 {% endblock %}
 
