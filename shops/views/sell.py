@@ -25,7 +25,7 @@ from player_characters.life import LifeError, sell_block_reason
 from player_characters.selection import selected_character
 from shops.forms.sell import SellForm
 from shops.models import Shop
-from shops.selling import sale_total
+from shops.selling import buy_percent_for, sale_total
 from shops.selling import sell as do_sell
 from shops.services import ShopError, buy_price, is_open
 from shops.views.browse import (
@@ -101,6 +101,7 @@ def sell_item(request, club_slug, shop_id, item_id):
                             "quantity": quantity,
                             "price": buy_price(shop, item),
                             "total": total,
+                            "buy_percent": buy_percent_for(shop, item),
                             "unit_text": StackedPricingService.unit_label(item, quantity),
                             "junk_quantity": junk.get(item.pk, 0),
                             "held": held_items(character).get(item.pk, 0),
@@ -185,6 +186,7 @@ def _sell_modal_context(request, shop, character, item):
         item=item,
         units=units,
         unit_text=unit_text,
+        buy_percent=buy_percent_for(shop, item),
         junk_quantity=junk.get(item.pk, 0),
         available=available,
         held=held_items(character).get(item.pk, 0) if character else 0,
