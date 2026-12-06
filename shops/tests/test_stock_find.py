@@ -226,7 +226,7 @@ def test_sold_out_row_not_affordable_no_cue(login, club, shop, always_open, char
 # --- No items match message ---------------------------------------------
 
 
-def test_no_items_match_when_search_matches_nothing(login, club, shop, always_open, character, rope):
+def test_no_items_match_when_search_nothing(login, club, shop, always_open, character, rope):
     stock_rows(shop, [(rope, 2)])
     c = login(character.owner.user)
     body = c.get(url("detail", club, shop.id)).content.decode()
