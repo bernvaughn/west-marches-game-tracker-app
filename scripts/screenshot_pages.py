@@ -63,12 +63,13 @@ class Page:
     modal_url: Callable[[SimpleNamespace], str] | None = None
 
 
-def _role_users(club):
+def _role_users(club, password=None):
     """A game master who is not a club admin, and a club admin who is not a game master."""
     from accounts.demo import _user
     from accounts.models import Membership
 
-    password = secrets.token_urlsafe(16)
+    if password is None:
+        password = secrets.token_urlsafe(16)
     for email, name, gm, admin in (
         ("gm-only@example.com", "Gale the Game Master", True, False),
         ("clubadmin@example.com", "Cleo the Club Admin", False, True),
@@ -162,7 +163,7 @@ def _play_session(club):
         )
 
 
-def extra_fixtures():
+def extra_fixtures(password=None):
     """Add objects that `seed_demo` lacks. Safe to run twice.
 
     Each helper is a `get_or_create`, so a second run changes nothing.
@@ -187,7 +188,7 @@ def extra_fixtures():
     old_brannoc.archived_at = timezone.now()
     old_brannoc.shop_open = False
     old_brannoc.save()
-    _role_users(club)
+    _role_users(club, password)
     _junk(aria)
     _point_request(club, aria)
     _player_written_items(club, aria)

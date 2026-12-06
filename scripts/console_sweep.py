@@ -161,14 +161,15 @@ def sweep(pages_glob="*", width=1280, widths=None) -> list[str]:
             demo_password = parse_demo_password(result.stdout)
     if not demo_password:
         raise RuntimeError("Failed to extract demo password from seed_demo output")
+    env["DEMO_PASSWORD"] = demo_password
     # Resolve every URL before Playwright starts: its event loop blocks ORM calls.
     resolve = subprocess.run(
         [
             sys.executable,
             "-c",
-            "import django, json;django.setup();"
+            "import django, json, os;django.setup();"
             "from scripts.screenshot_pages import PAGES, ROLES, demo_objects, extra_fixtures;"
-            "extra_fixtures();d=demo_objects();"
+            "pw=os.environ.get('DEMO_PASSWORD');extra_fixtures(pw);d=demo_objects();"
             "print(json.dumps([{p.name:p.url(d) for p in PAGES}, ROLES]))",
         ],
         cwd=ROOT,

@@ -200,7 +200,7 @@ def main() -> int:
     django.setup()
     from scripts.screenshot_pages import demo_objects, extra_fixtures
 
-    extra_fixtures()
+    extra_fixtures(demo_password)
     demo = demo_objects()
     if timeout_sec and time.time() - start_time > timeout_sec:
         raise RuntimeError(f"Overall timeout of {timeout_sec}s exceeded")

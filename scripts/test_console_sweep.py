@@ -32,12 +32,14 @@ def test_no_console_errors_on_any_page():
 def test_sweep_starts_logs_in_and_resolves_pages():
     """Test that the sweep can start, log in, and resolve pages.
 
-    Uses a gm page (accounts-index) which requires login, so this exercises
-    the full login and page resolution path.
+    Uses a club_admin page (accounts-index-club-admin) which requires login
+    with the demo password. This exercises the full login and page resolution
+    path for roles created by extra_fixtures(), whose password must match
+    the demo password from seed_demo.
     """
     from scripts.console_sweep import sweep
 
-    problems = sweep("accounts-index", 1280)
+    problems = sweep("accounts-index-club-admin", 1280)
     assert not problems, "\n".join(problems)
 
 
