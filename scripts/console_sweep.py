@@ -38,6 +38,7 @@ from scripts.screenshots import (  # noqa: E402
     HEIGHTS,
     _free_port,
     _wait_for,
+    parse_demo_password,
     parse_widths,
 )
 
@@ -54,6 +55,8 @@ def _login(browser, base, email, password, width):
         pg.fill("input[name=password]", password)
         pg.locator("form button[type=submit], form input[type=submit]").first.click()
         pg.wait_for_load_state("networkidle")
+        if "/accounts/login/" in pg.url:
+            raise RuntimeError(f"login failed for {email}")
         pg.close()
     return ctx
 
@@ -144,24 +147,29 @@ def sweep(pages_glob="*", width=1280, widths=None) -> list[str]:
         # Playwright can reach it over plain http on the throwaway server.
         "DJANGO_SECURE_SSL_REDIRECT": "0",
     }
+    demo_password = None
     for cmd in ("migrate", "seed_demo"):
-        subprocess.run(
+        result = subprocess.run(
             [sys.executable, "manage.py", cmd],
             cwd=ROOT,
             env=env,
             check=True,
-            stdout=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
         )
+        if cmd == "seed_demo":
+            demo_password = parse_demo_password(result.stdout)
+    if not demo_password:
+        raise RuntimeError("Failed to extract demo password from seed_demo output")
     # Resolve every URL before Playwright starts: its event loop blocks ORM calls.
     resolve = subprocess.run(
         [
             sys.executable,
             "-c",
             "import django, json;django.setup();"
-            "from accounts.demo import DEMO_PASSWORD;"
             "from scripts.screenshot_pages import PAGES, ROLES, demo_objects, extra_fixtures;"
             "extra_fixtures();d=demo_objects();"
-            "print(json.dumps([{p.name:p.url(d) for p in PAGES}, ROLES, DEMO_PASSWORD]))",
+            "print(json.dumps([{p.name:p.url(d) for p in PAGES}, ROLES]))",
         ],
         cwd=ROOT,
         env=env,
@@ -171,7 +179,7 @@ def sweep(pages_glob="*", width=1280, widths=None) -> list[str]:
     )
     import json
 
-    urls, ROLES, DEMO_PASSWORD = json.loads(resolve.stdout.strip().splitlines()[-1])
+    urls, ROLES = json.loads(resolve.stdout.strip().splitlines()[-1])
     from scripts.screenshot_pages import PAGES
 
     pages = [p for p in PAGES if fnmatch.fnmatch(p.name, pages_glob)]
@@ -199,7 +207,7 @@ def sweep(pages_glob="*", width=1280, widths=None) -> list[str]:
                     for p in pages:
                         if p.role not in contexts:
                             contexts[p.role] = _login(
-                                browser, base, ROLES[p.role], DEMO_PASSWORD, w
+                                browser, base, ROLES[p.role], demo_password, w
                             )
                         if widths and p.audit_widths and w not in p.audit_widths:
                             continue

@@ -3,11 +3,41 @@
 import pytest
 
 
+def test_parse_demo_password_valid():
+    """Test that parse_demo_password extracts the password from seed_demo output."""
+    from scripts.screenshots import parse_demo_password
+
+    stdout = "Some output\nPassword for all: my-secret-password\nMore output"
+    assert parse_demo_password(stdout) == "my-secret-password"
+
+
+def test_parse_demo_password_missing():
+    """Test that parse_demo_password raises when the password line is missing."""
+    from scripts.screenshots import parse_demo_password
+
+    stdout = "Some output\nNo password line here\nMore output"
+    with pytest.raises(RuntimeError, match="Failed to extract demo password"):
+        parse_demo_password(stdout)
+
+
 @pytest.mark.browser
 def test_no_console_errors_on_any_page():
     from scripts.console_sweep import sweep
 
     problems = sweep()
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.browser
+def test_sweep_starts_logs_in_and_resolves_pages():
+    """Test that the sweep can start, log in, and resolve pages.
+
+    Uses a gm page (accounts-index) which requires login, so this exercises
+    the full login and page resolution path.
+    """
+    from scripts.console_sweep import sweep
+
+    problems = sweep("accounts-index", 1280)
     assert not problems, "\n".join(problems)
 
 
