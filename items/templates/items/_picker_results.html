@@ -7,7 +7,7 @@ Context:
 - include_retired: boolean
 - multi: boolean for multi-pick mode
 {% endcomment %}
-{% load accounts_tags %}
+{% load accounts_tags loot_tags %}
 
 {% if items %}
   {% for item in items %}
@@ -33,6 +33,9 @@ Context:
         {% if item.magic_type %}
           <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
         {% endif %}
+        {% with r=item|coin_range %}{% if r %}
+          <div class="small text-muted">Coins: {{ r }}</div>
+        {% endif %}{% endwith %}
       </div>
       <div class="wm-item-picker-value text-end">
         <span class="small text-muted">{{ item.display_value }}</span>

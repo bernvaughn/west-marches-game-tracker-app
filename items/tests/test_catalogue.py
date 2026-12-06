@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from items.models import Item
 from items.services import item_is_referenced
+from items.tests.factories import make_coin_bag
 from ledger.services import Line, record
 
 pytestmark = [pytest.mark.story("I1"), pytest.mark.django_db]
@@ -190,3 +191,20 @@ def test_admin_sees_retired_item_in_catalogue(login, club_admin, club, retired):
     c = login(club_admin)
     names = names_in_item_table(c.get(url("index", club) + "?retired=1").content)
     assert "Retired Old Rope" in names
+
+
+def test_catalogue_shows_coin_range_for_coin_bag(login, club_admin, club):
+    """Catalogue index shows 'Coins: 5 gp to 50 gp' for a coin bag."""
+    make_coin_bag(club, min_cp=500, max_cp=5000)
+    c = login(club_admin)
+    r = c.get(url("index", club))
+    assert r.status_code == 200
+    assert b"5 gp to 50 gp" in r.content
+
+
+def test_catalogue_no_coin_range_for_plain_item(login, club_admin, club, item):
+    """Catalogue index shows no coin range for a plain item."""
+    c = login(club_admin)
+    r = c.get(url("index", club))
+    assert r.status_code == 200
+    assert b"Coins:" not in r.content
