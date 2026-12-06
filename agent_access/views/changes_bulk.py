@@ -47,7 +47,13 @@ def change_bulk_confirm(request, club_slug):
         return render(
             request,
             "agent_access/changes/_bulk_confirm.html",
-            {"rows": [], "count": 0, "skipped": skipped, "too_many": False, "limit": BULK_APPROVE_LIMIT},
+            {
+                "rows": [],
+                "count": 0,
+                "skipped": skipped,
+                "too_many": False,
+                "limit": BULK_APPROVE_LIMIT,
+            },
             status=200,
         )
 
@@ -76,4 +82,5 @@ def change_bulk_confirm(request, club_slug):
 def change_bulk_approve(request, club_slug):
     """Approve the ticked changes in bulk. Stub: 501."""
     from django.http import HttpResponse
+
     return HttpResponse(status=501)

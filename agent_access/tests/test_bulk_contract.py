@@ -69,12 +69,16 @@ def test_bulk_routes_admin_post_501(club_admin, club, login):
     # change_bulk_approve is still a stub
     url = reverse("agent_access:change_bulk_approve", args=[club.slug])
     response = client.post(url)
-    assert response.status_code == 501, f"bulk_approve POST should be 501, got {response.status_code}"
+    assert response.status_code == 501, (
+        f"bulk_approve POST should be 501, got {response.status_code}"
+    )
 
     # change_bulk_confirm now returns 200 (implemented)
     url = reverse("agent_access:change_bulk_confirm", args=[club.slug])
     response = client.post(url)
-    assert response.status_code == 200, f"bulk_confirm POST should be 200, got {response.status_code}"
+    assert response.status_code == 200, (
+        f"bulk_confirm POST should be 200, got {response.status_code}"
+    )
 
 
 @pytest.mark.django_db

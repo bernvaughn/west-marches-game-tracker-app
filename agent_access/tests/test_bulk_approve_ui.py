@@ -92,9 +92,9 @@ def test_list_pending_tab_has_tick_boxes(club_admin_client, club, make_pending_c
     assert 'type="checkbox"' in content
 
     # Select all and Clear buttons (hidden until script runs)
-    assert 'data-wm-check-all' in content
-    assert 'data-wm-check-none' in content
-    assert 'hidden' in content
+    assert "data-wm-check-all" in content
+    assert "data-wm-check-none" in content
+    assert "hidden" in content
 
     # Approve selected button with hx-post
     confirm_url = reverse("agent_access:change_bulk_confirm", args=[club.slug])
@@ -122,9 +122,9 @@ def test_list_approved_tab_has_no_tick_ui(club_admin_client, club, make_pending_
     content = response.content.decode()
 
     assert 'name="change_ids"' not in content
-    assert 'data-wm-check-all' not in content
-    assert 'data-wm-check-none' not in content
-    assert 'Approve selected' not in content
+    assert "data-wm-check-all" not in content
+    assert "data-wm-check-none" not in content
+    assert "Approve selected" not in content
     assert "Tick at most" not in content
 
 
@@ -174,9 +174,9 @@ def test_list_empty_pending_has_no_controls(club_admin_client, club):
     assert "No proposed changes" in content
 
     # But no controls
-    assert 'data-wm-check-all' not in content
-    assert 'data-wm-check-none' not in content
-    assert 'Approve selected' not in content
+    assert "data-wm-check-all" not in content
+    assert "data-wm-check-none" not in content
+    assert "Approve selected" not in content
 
 
 # ---------------------------------------------------------------------------
@@ -236,10 +236,12 @@ def test_confirm_skips_ineligible_and_counts(
 
     # Create a change in another club
     from accounts.models import Club
+
     other_club = Club.objects.create(name="Other Club", slug="other-club")
     other_user = User.objects.create_user("other@test.com", password="pw")
     Membership.objects.create(user=other_user, club=other_club, is_club_admin=True)
     from agent_access.tokens import create_token
+
     other_conn = create_token(other_user, other_club, "Other Agent")
     other_conn = other_conn[0] if isinstance(other_conn, tuple) else other_conn
     other_change = ProposedChange.objects.create(
@@ -282,9 +284,7 @@ def test_confirm_duplicate_ids_count_once(club_admin_client, club, make_pending_
     c1 = make_pending_change(payload={"name": "Shop One"})
 
     confirm_url = reverse("agent_access:change_bulk_confirm", args=[club.slug])
-    response = club_admin_client.post(
-        confirm_url, {"change_ids": [c1.pk, c1.pk, c1.pk]}
-    )
+    response = club_admin_client.post(confirm_url, {"change_ids": [c1.pk, c1.pk, c1.pk]})
     assert response.status_code == 200
 
     content = response.content.decode()
@@ -433,7 +433,7 @@ def test_bulk_approve_browser_check(club_admin, club, make_pending_change, live_
 
     # Get session cookie
     client = Client()
-    client.force_login(club_admin_user)
+    client.force_login(club_admin)
     session_id = client.cookies["sessionid"].value
 
     with sync_playwright() as pw:
@@ -444,25 +444,28 @@ def test_bulk_approve_browser_check(club_admin, club, make_pending_change, live_
 
         # Capture CSP violations
         csp_violations = []
-        page.on("console", lambda msg: csp_violations.append(msg.text) if "csp" in msg.text.lower() else None)
+        page.on(
+            "console",
+            lambda msg: csp_violations.append(msg.text) if "csp" in msg.text.lower() else None,
+        )
 
         url = f"{live_server.url}/c/{club.slug}/agent/proposed-changes/"
         page.goto(url)
         page.wait_for_load_state("networkidle")
 
         # Click Select all
-        select_all = page.locator('[data-wm-check-all]')
+        select_all = page.locator("[data-wm-check-all]")
         expect(select_all).to_be_visible()
         select_all.click()
 
         # Limit line should be visible, button disabled
-        limit_line = page.locator('[data-wm-bulk-limit-line]')
+        limit_line = page.locator("[data-wm-bulk-limit-line]")
         expect(limit_line).to_be_visible()
         approve_btn = page.locator('button:has-text("Approve selected")')
         expect(approve_btn).to_be_disabled()
 
         # Click Clear
-        clear_btn = page.locator('[data-wm-check-none]')
+        clear_btn = page.locator("[data-wm-check-none]")
         expect(clear_btn).to_be_visible()
         clear_btn.click()
 
