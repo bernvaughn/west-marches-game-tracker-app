@@ -284,3 +284,57 @@ def test_recent_changes_includes_opened(club, character, club_admin):
 
     kinds = [e.kind for e in recent_changes(character)]
     assert "opened" in kinds
+
+
+# ---------------------------------------------------------------------------
+# Coin bag tests via view (S1)
+# ---------------------------------------------------------------------------
+
+
+def test_coin_bag_with_no_slots_opens_via_view(login, player, club, character, club_admin):
+    """A coin bag with no slots but a coin range opens via the view."""
+    bag = make_container(
+        club, name="Coin Bag", is_container=True, coins_min_cp=100, coins_max_cp=500
+    )
+    award(character, bag, actor=club_admin)
+
+    r = login(player).post(open_url(club, character, bag), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "data-wm-coins" in content
+    assert "data-wm-coins-cp" in content
+    assert LedgerEntry.objects.filter(kind="opened").count() == 1
+
+
+def test_container_without_slots_or_range_refused_via_view(
+    login, player, club, character, club_admin
+):
+    """A container with neither slots nor coin range is refused via the view."""
+    container = make_container(club, name="Empty Box")
+    award(character, container, actor=club_admin)
+    before = LedgerEntry.objects.filter(kind="opened").count()
+
+    r = login(player).post(open_url(club, character, container), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "has no slots or coin range" in content
+    assert LedgerEntry.objects.filter(kind="opened").count() == before
+
+
+def test_coin_bag_double_open_fails_via_view(login, player, club, character, club_admin):
+    """Opening the same coin bag copy twice fails via the view."""
+    bag = make_container(
+        club, name="Coin Bag", is_container=True, coins_min_cp=100, coins_max_cp=500
+    )
+    award(character, bag, actor=club_admin)
+
+    c = login(player)
+    r = c.post(open_url(club, character, bag), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    assert LedgerEntry.objects.filter(kind="opened").count() == 1
+
+    r = c.post(open_url(club, character, bag), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "has no" in content  # OpenError shown in modal
+    assert LedgerEntry.objects.filter(kind="opened").count() == 1  # no extra entry

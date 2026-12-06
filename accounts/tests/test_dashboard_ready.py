@@ -82,6 +82,12 @@ def character(club, player):
         level=1,
         max_hp=10,
         armor_class=12,
+        strength=10,
+        dexterity=14,
+        constitution=12,
+        intelligence=13,
+        wisdom=15,
+        charisma=11,
         description="Bold",
     )
 
@@ -533,6 +539,12 @@ def test_dashboard_partial_ready(club, player, character, login):
         level=1,
         max_hp=10,
         armor_class=12,
+        strength=10,
+        dexterity=14,
+        constitution=12,
+        intelligence=13,
+        wisdom=15,
+        charisma=11,
         description="Bold",
     )
     c.force_login(user2)
@@ -798,6 +810,104 @@ def test_info_rows_card_shows_without_session(club, player, character, login):
     content = _dashboard_get(login, player, club).content.decode()
     assert 'id="dashboard-card-ready"' in content
     assert "Choose your class, species and background" in content
+
+
+# ---------------------------------------------------------------------------
+# Ability score info row
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_names_blanks(club, player, character):
+    character.wisdom = None
+    character.charisma = None
+    character.save(update_fields=["wisdom", "charisma"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_abilities"), None)
+    assert row is not None
+    assert row["label"] == "Set your ability scores"
+    assert row["detail"] == "Missing: wisdom, charisma"
+    assert (
+        row["url"] == reverse("characters:edit", args=[club.slug, character.pk]) + "#form-abilities"
+    )
+    assert row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_hidden_when_all_set(club, player, character):
+    # Six 10s (deliberate or not) hides the row: nothing is missing.
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_order_and_cap(club, player, character):
+    # stats -> abilities -> description; the two-row cap drops description.
+    character.level = None
+    character.max_hp = None
+    character.armor_class = None
+    character.wisdom = None
+    character.description = ""
+    character.save()
+    result = _ready_result(club, player, character)
+    info_keys = [r["key"] for r in result["rows"] if r["key"].startswith("info_")]
+    assert info_keys == ["info_stats", "info_abilities"]
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_never_done(club, player, character):
+    character.wisdom = None
+    character.save(update_fields=["wisdom"])
+    result = _ready_result(club, player, character)
+    row = next((r for r in result["rows"] if r["key"] == "info_abilities"), None)
+    assert row is not None
+    assert row["done"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_dead_character(club, player, character):
+    character.died_on = timezone.localdate()
+    character.wisdom = None
+    character.save(update_fields=["died_on", "wisdom"])
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_archived_character(club, player, character):
+    character.archived_at = timezone.now()
+    character.wisdom = None
+    character.save(update_fields=["archived_at", "wisdom"])
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_no_character(club, player):
+    provider = get_provider("ready")
+    result = provider.get_context(
+        _provider_request(club, player), club, None, _membership(player, club)
+    )
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U173")
+def test_info_abilities_row_can_act_false(club, player, character, monkeypatch):
+    from player_characters import life
+
+    character.wisdom = None
+    character.save(update_fields=["wisdom"])
+    monkeypatch.setattr(life, "can_act", lambda c: False)
+    result = _ready_result(club, player, character)
+    assert all(r["key"] != "info_abilities" for r in result["rows"])
 
 
 # ---------------------------------------------------------------------------

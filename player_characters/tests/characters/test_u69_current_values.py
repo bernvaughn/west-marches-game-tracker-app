@@ -118,7 +118,7 @@ def test_create_page_has_no_current_column(club, login, club_admin):
 
 
 @pytest.mark.story("U69")
-def test_create_form_shows_default_ten(club, login, club_admin):
+def test_create_form_abilities_blank(club, login, club_admin):
     html = (
         login(club_admin)
         .get(reverse("characters:create", kwargs={"club_slug": club.slug}))
@@ -132,7 +132,7 @@ def test_create_form_shows_default_ten(club, login, club_admin):
         "wisdom",
         "charisma",
     ):
-        assert f'name="{field}" value="10"' in html
+        assert f'name="{field}" value="10"' not in html
 
 
 @pytest.mark.story("U69")
