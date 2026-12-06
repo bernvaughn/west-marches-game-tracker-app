@@ -119,6 +119,12 @@ def propose_bundle(
     A blank shop look color becomes parchment, a blank silhouette becomes
     hooded_trader, and a blank building becomes general_store.
 
+    Each shop also accepts optional start_date and end_date (ISO YYYY-MM-DD).
+    When approved, a shop with a start_date gets a one-shop rotation named after
+    it, open from start_date through end_date (inclusive). end_date requires
+    start_date and must not be before it. With no dates, no rotation is made,
+    so the shop will not show on the street or agenda until a rotation holds it.
+
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
     # Build flat dict and validate via shared helper

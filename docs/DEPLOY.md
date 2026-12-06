@@ -156,6 +156,10 @@ ssh dm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && 
 ```bash
 ssh dm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py seed_item_weights --club <slug> --apply'"
 ```
+To backfill every club at once, use `--all` instead of `--club <slug>`:
+```bash
+ssh dm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py seed_item_weights --all --apply'"
+```
 
 ## 5. Rollback
 

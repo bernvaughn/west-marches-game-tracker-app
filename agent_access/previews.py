@@ -82,6 +82,8 @@ def preview_downtime_action(change):
 def preview_shop_create(change):
     """Shop card for shop_create."""
     payload = change.effective_payload or {}
+    start_date = payload.get("start_date", "")
+    end_date = payload.get("end_date", "")
     return (
         "agent_access/changes/preview/shop_create.html",
         {
@@ -98,6 +100,9 @@ def preview_shop_create(change):
             "symbol": payload.get("symbol", ""),
             "sell_percent": payload.get("sell_percent", 100),
             "buy_percent": payload.get("buy_percent", 50),
+            "rotation_name": payload.get("name", ""),
+            "open_date": start_date,
+            "close_date": end_date,
         },
     )
 
