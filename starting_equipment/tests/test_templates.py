@@ -131,7 +131,15 @@ class TestTemplateDetailView:
     """Tests for the template detail view."""
 
     def test_detail_shows_template_info(
-        self, client, club_admin, club, template, class_entry, bg_entry, level_coins, magic_entitlement
+        self,
+        client,
+        club_admin,
+        club,
+        template,
+        class_entry,
+        bg_entry,
+        level_coins,
+        magic_entitlement,
     ):
         """Detail view shows template and related entries."""
         client.force_login(club_admin)
@@ -146,7 +154,8 @@ class TestTemplateDetailView:
         assert b"5" in response.content  # level coins (level number)
         # Check for level band (2-4 with regular dash or en dash)
         content_bytes = response.content
-        assert b"2-4" in content_bytes or b"2\xe2\x80\x934" in content_bytes  # magic entitlement band
+        has_band = b"2-4" in content_bytes or b"2\xe2\x80\x934" in content_bytes
+        assert has_band  # magic entitlement band
         assert b"Common" in response.content  # magic entitlement rarity
         assert b"1" in response.content  # magic entitlement count
 

@@ -6,7 +6,6 @@ from django.urls import reverse
 from character_options.models import CharacterClass
 from starting_equipment.models import (
     MagicEntitlement,
-    MagicItemStartingOption,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentClassEntry,
     StartingEquipmentLevelCoins,
@@ -326,7 +325,8 @@ class TestMagicEntitlement:
         data = {"band": "2-4", "rarity": "uncommon", "count": "1"}
         r = c.post(url("magic_entitlement_create", club, template.pk), data)
         assert r.status_code == 302
-        assert MagicEntitlement.objects.filter(template=template, min_level=2, max_level=4).count() == 2
+        qs = MagicEntitlement.objects.filter(template=template, min_level=2, max_level=4)
+        assert qs.count() == 2
 
     def test_edit_without_changes_not_duplicate(self, login, club_admin, club, template):
         entry = MagicEntitlement.objects.create(

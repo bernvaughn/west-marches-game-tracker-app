@@ -6,7 +6,6 @@ from django.core import checks
 from django.urls import reverse
 
 from starting_equipment.models import (
-    MagicItemStartingOption,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
@@ -56,7 +55,6 @@ def _get_model_admin(model_class):
             "level_coins",
             "admin:starting_equipment_startingequipmentlevelcoins_changelist",
         ),
-
         (
             StartingEquipmentRequest,
             "pending_request",

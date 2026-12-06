@@ -211,7 +211,9 @@ def test_saved_magic_entitlement_data_identical(admin_client, club, template):
     )
     assert response.status_code == 302
 
-    ent = MagicEntitlement.objects.get(template=template, min_level=5, max_level=10, rarity="uncommon")
+    ent = MagicEntitlement.objects.get(
+        template=template, min_level=5, max_level=10, rarity="uncommon"
+    )
     assert ent.count == 2
 
 
