@@ -1,1 +1,43 @@
-{# S2 fills this with the bulk approve result block. #}
+{% if bulk_result %}
+  {% with total_approved=bulk_result.approved|length total_refused=bulk_result.refused|length %}
+    {% if total_approved > 0 or total_refused > 0 %}
+      {% if total_approved > 0 and total_refused == 0 %}
+        {% include "components/alert.html" with level="success" title="Done" text=total_approved|add:" proposal(s) approved" %}
+      {% elif total_approved == 0 and total_refused > 0 %}
+        {% with total_refused|add:" refused, still pending where they were pending" as msg %}
+          {% include "components/alert.html" with level="danger" title="None approved" text=msg %}
+        {% endwith %}
+      {% else %}
+        {% with total_approved|add:" proposal(s) approved, " as part1 %}
+          {% with part1|add:total_refused|add:" refused, still pending where they were pending" as msg %}
+            {% include "components/alert.html" with level="warning" title="Partial" text=msg %}
+          {% endwith %}
+        {% endwith %}
+      {% endif %}
+
+      {% if bulk_result.approved %}
+        <ul class="wm-bulk-approved list-unstyled mt-2">
+          {% for row in bulk_result.approved %}
+            <li>
+              <a href="{% url 'agent_access:change_detail' club.slug row.pk %}">{{ row.kind_label|escape }}: {{ row.name|escape }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      {% if bulk_result.refused %}
+        <ul class="wm-bulk-refused list-unstyled mt-2">
+          {% for row in bulk_result.refused %}
+            <li>
+              <span class="wm-bulk-refused-kind">{{ row.kind_label|escape }}</span>
+              {% if row.name %}
+                <span class="wm-bulk-refused-name ms-2">{{ row.name|escape }}</span>
+              {% endif %}
+              <span class="wm-bulk-refused-reason text-muted ms-2">— {{ row.reason|escape }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endif %}
+  {% endwith %}
+{% endif %}
