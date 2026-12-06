@@ -68,12 +68,25 @@ def test_wrapper_polls_when_visible(login, player, club, shop, always_open):
     assert "[" not in trigger
 
 
-@pytest.mark.story("C4")
-def test_sold_out_disappears(login, player, club, shop, always_open, stock):
+@pytest.mark.story("U187")
+def test_sold_out_row_stays_with_badge_and_no_buy(
+    login, player, club, shop, always_open, stock, item
+):
     c = login(player)
-    assert "Rope" in c.get(url("stock_fragment", club, shop.id)).content.decode()
     type(stock).objects.filter(pk=stock.pk).update(quantity=0)
-    assert "Rope" not in visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Rope" in body
+    assert "Sold out" in body
+    assert url("buy", club, shop.id, stock.id) not in body
+
+
+@pytest.mark.story("U187")
+def test_sold_out_stocked_row_keeps_buy(login, player, club, shop, always_open, stock):
+    c = login(player)
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Rope" in body
+    assert url("buy", club, shop.id, stock.id) in body
+    assert "Sold out" not in body
 
 
 @pytest.mark.story("C4")
