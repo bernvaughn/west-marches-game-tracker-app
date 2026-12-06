@@ -17,10 +17,8 @@ from agent_access.change_kinds.bundle import flat_to_children
 from agent_access.change_kinds.bundle import propose_bundle as propose_bundle_svc
 from agent_access.models import ProposedChange
 from agent_access.services.changes import approve, reject, undo
-from agent_access.services.validate import validate_proposal
-from downtime.models import DowntimeAction
 from items.models import Item
-from shops.models import Rotation, Shop, ShopStock
+from shops.models import Rotation, Shop
 
 pytestmark = [pytest.mark.django_db]
 
@@ -85,7 +83,11 @@ def test_flat_to_children_rotation():
         }
     )
     assert [c["temp_id"] for c in children] == ["$shop1", "$rotation", "$action"]
-    assert [c["kind"] for c in children] == ["shop_create", "rotation_create", "downtime_action_create"]
+    assert [c["kind"] for c in children] == [
+        "shop_create",
+        "rotation_create",
+        "downtime_action_create",
+    ]
     assert children[1]["payload"]["name"] == "Summer"
     assert children[1]["payload"]["shops"] == [{"shop_ref": "$shop1"}]
 
@@ -93,9 +95,7 @@ def test_flat_to_children_rotation():
 def test_flat_to_children_rotation_default_temp_id():
     """A flat rotation without temp_id defaults to $rotation."""
     children = flat_to_children(
-        {
-            "rotation": {"name": "R", "start_date": "2026-06-01", "shops": [{"shop_id": 1}]}
-        }
+        {"rotation": {"name": "R", "start_date": "2026-06-01", "shops": [{"shop_id": 1}]}}
     )
     assert children[0]["temp_id"] == "$rotation"
     assert children[0]["kind"] == "rotation_create"
@@ -238,7 +238,9 @@ def test_rotation_waits_for_shops(call_view, gm_connection, club, club_admin):
     assert Rotation.objects.for_club(club).exists()
 
 
-def test_rotation_with_existing_shop_id_waits_for_nothing(call_view, gm_connection, club, club_admin):
+def test_rotation_with_existing_shop_id_waits_for_nothing(
+    call_view, gm_connection, club, club_admin
+):
     """A rotation holding existing shops by shop_id waits for nothing."""
     conn, _ = gm_connection
     today = date.today().isoformat()
@@ -684,7 +686,9 @@ def test_mcp_propose_bundle_rotation_idempotency(call, gm_connection, club):
     _, a = call(secret, "propose_bundle", **args)
     _, b = call(secret, "propose_bundle", **args)
     assert b["structuredContent"]["created"] is False
-    assert b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    assert (
+        b["structuredContent"]["proposed_change_id"] == a["structuredContent"]["proposed_change_id"]
+    )
 
 
 # =============================================================================

@@ -101,7 +101,7 @@ def _record_child_error(errors, failed, temp_id, exc):
     exc_errors = getattr(exc, "errors", {})
     if exc_errors:
         for field, fmsg in exc_errors.items():
-            errors[f"{temp_id}.{field}"] = fmsg
+            errors[f"{temp_id}.{field}"] = f"{temp_id}: {fmsg}"
     else:
         errors[temp_id] = f"{temp_id}: {exc}"
 
@@ -310,9 +310,7 @@ def validate(club, raw: dict) -> dict:
         raise ChangeInvalid("A bundle may hold at most one quest.")
 
     # One rotation rule: a bundle may hold at most one rotation.
-    rotation_count = sum(
-        1 for child in cleaned_children if child["kind"] == "rotation_create"
-    )
+    rotation_count = sum(1 for child in cleaned_children if child["kind"] == "rotation_create")
     if rotation_count > 1:
         raise ChangeInvalid("A bundle may hold at most one rotation.")
 
@@ -321,6 +319,9 @@ def validate(club, raw: dict) -> dict:
         temp_id = child["temp_id"]
         payload = child["payload"]
         if child["kind"] == "shop_stock_update":
+            # Check for shop_ref or shop_id
+            if "shop_id" not in payload and "shop_ref" not in payload:
+                errors[temp_id] = f"{temp_id}: stock entry requires shop_ref or shop_id."
             # Check for both shop_id and shop_ref
             if "shop_id" in payload and "shop_ref" in payload:
                 errors[temp_id] = f"{temp_id}: both shop_id and shop_ref provided."
@@ -348,16 +349,14 @@ def validate(club, raw: dict) -> dict:
             for req_idx, req in enumerate(requirements):
                 if isinstance(req, dict) and "item_id" in req and "item_ref" in req:
                     errors[f"{temp_id}.requirements[{req_idx}]"] = (
-                        f"{temp_id}: requirements[{req_idx}]: both item_id and item_ref "
-                        "provided."
+                        f"{temp_id}: requirements[{req_idx}]: both item_id and item_ref provided."
                     )
             # Check rewards for both item_id and item_ref
             rewards = payload.get("rewards") or []
             for rew_idx, rew in enumerate(rewards):
                 if isinstance(rew, dict) and "item_id" in rew and "item_ref" in rew:
                     errors[f"{temp_id}.rewards[{rew_idx}]"] = (
-                        f"{temp_id}: rewards[{rew_idx}]: both item_id and item_ref "
-                        "provided."
+                        f"{temp_id}: rewards[{rew_idx}]: both item_id and item_ref provided."
                     )
         if child["kind"] == "rotation_create":
             payload = child["payload"]

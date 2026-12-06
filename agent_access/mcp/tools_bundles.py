@@ -163,7 +163,7 @@ def propose_bundle(
     if not children_raw:
         raise ToolError(
             "A bundle needs 1 or more children: provide items, shops, "
-            "stock, an action and/or a quest."
+            "stock, a rotation, an action and/or a quest."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")
