@@ -7,15 +7,20 @@
   --wm-coin-cell: 1.2em;
 }
 
-/* Each digit wheel: a fixed-height viewport over a vertical strip of digits. */
+/* Each digit wheel: a fixed-height viewport over a vertical strip of digits.
+   The wheel uses the same monospace font as the cells, so 1ch matches the
+   digit glyph width. Width is 1ch plus padding/border space. */
 .wm-coin-wheel {
   display: inline-block;
   height: var(--wm-coin-cell);
-  width: 0.8ch;
+  width: calc(1ch + 0.3em);
+  box-sizing: border-box;
   overflow: hidden;
   border-radius: 0.2em;
   background: #1a1a1a;
   border: 1px solid #333;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The strip holds 30 digit cells (0-9 repeated three times). */
