@@ -7,6 +7,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 
+from .coin_range import validate_coin_range
 from .models import (
     ClubWeightSettings,
     ContainerOpening,
@@ -20,7 +21,6 @@ from .services import (
     can_toggle_stacked,
     convert_to_stacked,
 )
-from .coin_range import validate_coin_range
 
 
 class ItemAdminForm(forms.ModelForm):
@@ -71,9 +71,15 @@ class ItemAdminForm(forms.ModelForm):
         coins_max = cleaned.get("coins_max_cp")
         coins_round = cleaned.get("coins_round_cp")
         # Skip if any of the three fields already has a field error
-        if not (self.errors.get("coins_min_cp") or self.errors.get("coins_max_cp") or self.errors.get("coins_round_cp")):
+        if not (
+            self.errors.get("coins_min_cp")
+            or self.errors.get("coins_max_cp")
+            or self.errors.get("coins_round_cp")
+        ):
             # Refuse a range on a non-container
-            if not is_container and (coins_min is not None or coins_max is not None or coins_round is not None):
+            if not is_container and (
+                coins_min is not None or coins_max is not None or coins_round is not None
+            ):
                 if coins_round is not None and coins_min is None and coins_max is None:
                     self.add_error("coins_round_cp", "Only a container can have a coin range.")
                 else:

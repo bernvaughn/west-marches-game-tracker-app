@@ -1,12 +1,10 @@
 """Tests for the coin range in the item form and admin (Slice S3)."""
 
 import pytest
-from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from items.models import Item
-from items.tests.factories import make_container, make_coin_bag
-from items.containers import validate_container_config
+from items.tests.factories import make_coin_bag, make_container
 
 pytestmark = [pytest.mark.story("S3"), pytest.mark.django_db]
 
@@ -132,9 +130,10 @@ def test_all_blank_saves_as_none(login, club_admin, club):
     container = make_container(club, "Container")
     # Add a slot so container validation passes
     from items.tests.factories import add_slot
+
     item = Item.objects.create(club=club, name="Item", value_cp=1)
     add_slot(container, [(item, 1, 1, 1)], position=0)
-    
+
     post = container_form_data(
         coins_min_pp="",
         coins_min_gp="",
@@ -192,7 +191,7 @@ def test_container_with_no_range_and_no_slots_fails(login, club_admin, club):
     )
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200  # Re-renders with error
-    assert b"neither slots nor a coin range" in r.content
+    assert b"A container needs at least one slot or a coin range" in r.content
 
 
 # ---------------------------------------------------------------------------
@@ -340,10 +339,12 @@ def test_rule_step_zero_errors_on_round(login, club_admin, club):
 
 
 def test_untick_container_box_clears_range(login, club_admin, club):
-    """Untick the box on a container with a range and slots: range cleared to None, slot rows still in DB."""
+    """Untick the box on a container with a range and slots:
+    range cleared to None, slot rows still in DB."""
     c = login(club_admin)
     container = make_coin_bag(club, "Container", min_cp=500, max_cp=5000, round_cp=2500)
     from items.tests.factories import add_slot
+
     item = Item.objects.create(club=club, name="Item", value_cp=1)
     add_slot(container, [(item, 1, 1, 1)], position=0)
 
@@ -411,7 +412,14 @@ def test_post_range_with_box_off_on_plain_item(login, club_admin, club):
 def test_stacked_container_with_range_refused(login, club_admin, club):
     """Stacked + container with a range is still refused."""
     c = login(club_admin)
-    item = Item.objects.create(club=club, name="Stacked Container", is_stacked=True, unit_name="sheet", value_cp=100, value_units=10)
+    item = Item.objects.create(
+        club=club,
+        name="Stacked Container",
+        is_stacked=True,
+        unit_name="sheet",
+        value_cp=100,
+        value_units=10,
+    )
     post = form(
         is_container="on",
         is_stacked="on",
@@ -436,6 +444,7 @@ def test_stacked_container_with_range_refused(login, club_admin, club):
 def test_admin_change_page_shows_coin_fields(login, site_admin, club):
     """Admin change page shows the three coin fields."""
     from django.test import Client
+
     client = Client()
     client.force_login(site_admin)
     container = make_container(club, "Container")
@@ -450,6 +459,7 @@ def test_admin_change_page_shows_coin_fields(login, site_admin, club):
 def test_admin_save_valid_range_on_container(login, site_admin, club):
     """Admin: valid range on a container saves."""
     from django.test import Client
+
     client = Client()
     client.force_login(site_admin)
     container = make_container(club, "Container")
@@ -484,6 +494,7 @@ def test_admin_save_valid_range_on_container(login, site_admin, club):
 def test_admin_range_on_non_container_errors(login, site_admin, club):
     """Admin: range on a non-container errors on the right field."""
     from django.test import Client
+
     client = Client()
     client.force_login(site_admin)
     item = Item.objects.create(club=club, name="Plain Item", value_cp=100)
@@ -515,6 +526,7 @@ def test_admin_range_on_non_container_errors(login, site_admin, club):
 def test_admin_max_lt_min_errors_on_max(login, site_admin, club):
     """Admin: max < min errors on max field."""
     from django.test import Client
+
     client = Client()
     client.force_login(site_admin)
     container = make_container(club, "Container")
@@ -546,6 +558,7 @@ def test_admin_max_lt_min_errors_on_max(login, site_admin, club):
 def test_admin_step_no_multiple_errors_on_round(login, site_admin, club):
     """Admin: step with no multiple inside range errors on round field."""
     from django.test import Client
+
     client = Client()
     client.force_login(site_admin)
     container = make_container(club, "Container")

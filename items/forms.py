@@ -195,37 +195,17 @@ class ItemForm(forms.ModelForm):
                     convert_url,
                 ),
             )
-        return cleaned
-
-    def clean(self):
-        cleaned = super().clean()
-        is_stacked = cleaned.get("is_stacked")
-        is_container = cleaned.get("is_container", False)
-        if is_stacked and is_container:
-            raise forms.ValidationError("An item is a container or stacked, never both.")
-        if is_stacked and not cleaned.get("unit_name"):
-            self.add_error("unit_name", "A stacked item needs a unit name.")
-        if (
-            self.instance.pk
-            and not can_toggle_stacked(self.instance)
-            and "is_stacked" in self.changed_data
-        ):
-            convert_url = reverse("items:convert", args=[self.club.slug, self.instance.pk])
-            self.add_error(
-                "is_stacked",
-                format_html(
-                    'This item is owned or in use, so "stacked" cannot be toggled here. '
-                    '<a href="{}">Convert to stacked&hellip;</a>',
-                    convert_url,
-                ),
-            )
         # Validate coin range only for containers
         if is_container and not is_stacked:
             coins_min = cleaned.get("coins_min")
             coins_max = cleaned.get("coins_max")
             coins_round = cleaned.get("coins_round")
             # Skip if any coin field already has a field-level error
-            if not (self.errors.get("coins_min") or self.errors.get("coins_max") or self.errors.get("coins_round")):
+            if not (
+                self.errors.get("coins_min")
+                or self.errors.get("coins_max")
+                or self.errors.get("coins_round")
+            ):
                 try:
                     validate_coin_range(coins_min, coins_max, coins_round)
                 except ValidationError as e:
