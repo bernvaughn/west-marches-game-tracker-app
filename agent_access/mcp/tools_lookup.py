@@ -8,8 +8,8 @@ from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
 
 from accounts.permissions import can_see_gm_details
-from items.containers import loot_preview
 from items.coin_range import format_coin_range
+from items.containers import loot_preview
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from ledger.coins import format_coins
 from player_characters.models import Character

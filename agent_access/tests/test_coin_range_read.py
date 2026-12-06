@@ -11,7 +11,6 @@ from agent_access.field_help import FIELD_HELP, UNITS, field_help, field_label, 
 from agent_access.models import ProposedChange
 from agent_access.summary import change_summary
 from items.models import Item
-from ledger.coins import format_coins
 
 pytestmark = [pytest.mark.django_db]
 
@@ -121,17 +120,26 @@ def test_item_create_preview_shows_coin_range(club_admin, club, login, gm_connec
 
 
 def test_item_update_preview_changes_range(club_admin, club, login, gm_connection):
-    """Item update that changes the range shows the new range."""
-    change = _make_change(
-        club,
-        gm_connection,
-        "item_update",
-        {
+    """Item update that changes the range shows the new range (live item path)."""
+    bag = Item.objects.create(
+        club=club,
+        name="Bag",
+        is_container=False,
+        value_cp=100,
+    )
+    conn, _ = gm_connection
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="item_update",
+        payload={
             "name": "Bag",
             "coins_min_cp": 100,
             "coins_max_cp": 1000,
             "coins_round_cp": 10,
         },
+        before={"item_id": bag.pk},
+        status="pending",
     )
     client = login(club_admin)
     resp = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
@@ -141,16 +149,28 @@ def test_item_update_preview_changes_range(club_admin, club, login, gm_connectio
 
 def test_item_update_preview_clears_range(club_admin, club, login, gm_connection):
     """Item update that clears the range says it will be removed."""
-    change = _make_change(
-        club,
-        gm_connection,
-        "item_update",
-        {
+    bag = Item.objects.create(
+        club=club,
+        name="Bag",
+        is_container=True,
+        coins_min_cp=500,
+        coins_max_cp=5000,
+        coins_round_cp=25,
+        value_cp=100,
+    )
+    conn, _ = gm_connection
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="item_update",
+        payload={
             "name": "Bag",
             "coins_min_cp": "",
             "coins_max_cp": "",
             "coins_round_cp": "",
         },
+        before={"item_id": bag.pk},
+        status="pending",
     )
     client = login(club_admin)
     resp = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
@@ -182,18 +202,14 @@ def test_decided_update_before_snapshot_no_coin_keys(club_admin, club, login, gm
 def test_summary_coins_max_cp(gm_connection, club):
     """change_summary shows 'largest amount -> 5 gp' for coins_max_cp."""
     conn, _ = gm_connection
-    change = _make_change(
-        club, gm_connection, "item_update", {"name": "Bag", "coins_max_cp": 500}
-    )
+    change = _make_change(club, gm_connection, "item_update", {"name": "Bag", "coins_max_cp": 500})
     assert change_summary(change) == "Bag: largest amount → 5 gp"
 
 
 def test_summary_no_coin_keys_still_passes(gm_connection, club):
     """An item update without coin keys still summarises as before."""
     conn, _ = gm_connection
-    change = _make_change(
-        club, gm_connection, "item_update", {"name": "Bag", "symbol": "XX"}
-    )
+    change = _make_change(club, gm_connection, "item_update", {"name": "Bag", "symbol": "XX"})
     assert change_summary(change) == "Bag: symbol → XX"
 
 
@@ -218,7 +234,9 @@ def test_summary_no_coin_keys_still_passes(gm_connection, club):
         (
             "coins_round_cp",
             "Round to (copper)",
-            "Copper pieces. 5 gp is 500, 1 pp is 1,000. Leave blank to remove the coin range. Optional. The roll lands on a multiple of this step, for example 25.",
+            "Copper pieces. 5 gp is 500, 1 pp is 1,000. Leave blank to remove the "
+            "coin range. Optional. The roll lands on a multiple of this step, for "
+            "example 25.",
         ),
     ],
 )
@@ -244,14 +262,17 @@ def test_field_help_units_stated_as_copper():
 def test_demo_seed_coin_bag_idempotent(game_master, club):
     """Running the seed twice leaves one coin bag proposal whose payload has the keys."""
     from accounts.models import Membership
-    from player_characters.models import Character as PC
-
     from agent_access.demo import seed
+    from player_characters.models import Character as PC
+    from shops.models import Shop
 
     owner = Membership.objects.get(user__email="gm@example.com", club=club)
     PC.objects.create(club=club, owner=owner, name="Aria Windrunner")
     PC.objects.create(club=club, owner=owner, name="Borin Stonefist")
     Item.objects.create(club=club, name="Wolf pelt", value_cp=200)
+    Item.objects.create(club=club, name="Healing potion", value_cp=5000)
+    Item.objects.create(club=club, name="Torch", value_cp=1)
+    Shop.objects.create(club=club, name="The Rusty Lantern")
 
     seed(club)
     seed(club)

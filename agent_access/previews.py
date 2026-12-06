@@ -9,9 +9,10 @@ section for that kind.
 
 import copy
 
+from items.coin_range import format_coin_range
+
 from .change_kinds.downtime_action import _date_iso
 from .change_kinds.rotation import find_rotation, rotation_fields, shop_labels
-from items.coin_range import format_coin_range
 
 # Coin range keys read straight from the raw proposal payload (plain keys, no
 # model or change-kind change here).

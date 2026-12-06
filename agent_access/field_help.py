@@ -52,7 +52,9 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "coins_round_cp": (
         "Round to (copper)",
-        "Copper pieces. 5 gp is 500, 1 pp is 1,000. Leave blank to remove the coin range. Optional. The roll lands on a multiple of this step, for example 25.",
+        "Copper pieces. 5 gp is 500, 1 pp is 1,000. Leave blank to remove the "
+        "coin range. Optional. The roll lands on a multiple of this step, for "
+        "example 25.",
         "cp",
     ),
     "unit_name": (
