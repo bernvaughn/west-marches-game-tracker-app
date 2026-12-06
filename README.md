@@ -97,6 +97,7 @@ Additional demo data:
 - **Pending whitelist entry**: newplayer@example.com is on the demo club whitelist, so the People page whitelist is not empty (U133).
 - **Site feedback**: Alice filed a bug report about tooltip flicker on mobile.
 - **Item weights**: Rope, Torch, Longsword and demo-only items (Healing potion, Wolf pelt, Moonstone amulet, Parchment, Hempen cord) have weights. The demo club counts coin weight toward carrying weight.
+- **Coin bag**: Coin purse (5 gp to 50 gp, rounded to 5 gp) is a container with a coin range.
 - **Carrying capacity override**: Borin Stonefist has a manual capacity of 300 lb.
 - **Dead character**: Garrick Ashdown (Bob's level 3 Fighter) died 10 days ago; the Fallen page and memorial show him.
 - **Archived character**: Pip Quickfoot (Alice's level 1 Rogue) is archived; the archive list shows her.

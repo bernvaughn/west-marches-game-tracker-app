@@ -744,8 +744,9 @@ Stories for club admins and game masters to manage starting equipment templates 
 
 **U109 Open a pack like a loot box.** As a player, I want to open a container item (such as a Diplomat's Pack) from my inventory and see a random set of items added to my inventory, so packs feel like loot boxes. *(items, player_characters, ledger)*
 - Only the owner, a game master, or a club admin can open a container. The container is consumed (quantity −1).
-- The server rolls the container's slots: each slot has a chance (1–100%), then a weighted "pick one" from its options, then a quantity in the option's range.
-- One `opened` ledger entry is written: container −1, each rolled item +qty (merged by item). A `ContainerOpening` record stores the per-slot result for replay.
+- A container with neither slots nor a coin range cannot be opened.
+- The server rolls the container's slots (if any): each slot has a chance (1–100%), then a weighted "pick one" from its options, then a quantity in the option's range. If the container has a coin range, the server rolls one coin amount (see U198).
+- One `opened` ledger entry is written: container −1, each rolled item +qty (merged by item), and an optional coin line when the roll is above 0 cp. A `ContainerOpening` record stores the per-slot result and the rolled `coins_cp` for replay.
 - A second open on the same container instance fails (no quantity left). Concurrency is handled by row locking.
 - Nested containers are allowed (max depth 3, no cycles). A rolled container lands in inventory unopened.
 
@@ -757,7 +758,7 @@ Stories for club admins and game masters to manage starting equipment templates 
 
 **U111 Configure container contents (admin).** As a club admin, I want to add, edit, and remove slots and options on an item, so I can model packs, treasure chests, and mystery boxes. *(items)*
 - Only club admins can toggle `is_container` and manage slots.
-- Form validates: chance 1–100, qty_min ≤ qty_max, weight ≥ 1, at least one slot, at least one option per slot, no cycles, max nesting depth 3, no retired items in options.
+- Form validates: chance 1–100, qty_min ≤ qty_max, weight ≥ 1, at least one slot or a coin range, at least one option per slot, no cycles, max nesting depth 3, no retired items in options. Coin range validation: both ends or neither; max ≥ min; max ≥ 1; step ≥ 1; step only with a range; at least one multiple of step in range.
 - Slots are ordered by `position`; options within a slot are weighted.
 
 **U112 Seed 5e packs as containers.** As a club admin, I want a management command to turn existing 5e packs (Diplomat's Pack, Explorer's Pack, etc.) into containers with fixed slots, so characters who already own them can open them. *(items)*

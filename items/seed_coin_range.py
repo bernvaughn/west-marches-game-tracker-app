@@ -7,7 +7,6 @@ from typing import Any
 
 from items.coin_range import validate_coin_range
 
-
 COIN_RANGE_KEYS = ("coins_min_cp", "coins_max_cp", "coins_round_cp")
 
 

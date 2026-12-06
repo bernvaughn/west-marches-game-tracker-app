@@ -12,7 +12,6 @@ from django.db import transaction
 from accounts.models import Club
 from items.containers import validate_container_config
 from items.models import ContainerSlot, ContainerSlotOption, Item
-from items.seed_coin_range import coin_range_fields
 from items.seed_names import MAP_CASE, SCROLL_CASE
 from items.seed_weights import STARTING_EQUIPMENT_WEIGHTS
 

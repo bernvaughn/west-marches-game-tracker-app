@@ -144,11 +144,13 @@ def seed_default_general_store(club: Club) -> GeneralStoreSummary:
         items_created = 0
         gear_items_with_bundle = []  # list of (item, bundle_units)
         for gear in GENERAL_STORE_GEAR:
-            coin_fields = coin_range_fields({
-                "coins_min_cp": gear.coins_min_cp,
-                "coins_max_cp": gear.coins_max_cp,
-                "coins_round_cp": gear.coins_round_cp,
-            })
+            coin_fields = coin_range_fields(
+                {
+                    "coins_min_cp": gear.coins_min_cp,
+                    "coins_max_cp": gear.coins_max_cp,
+                    "coins_round_cp": gear.coins_round_cp,
+                }
+            )
             item, created = _get_or_create_gear_item(
                 club,
                 gear.name,
