@@ -6,7 +6,7 @@ Shows: kind badge, body line breaks, granted list.
 {% endcomment %}
 {% if message.kind == "stock_request" %}<span class="badge text-bg-info">Stock request</span><br>{% elif message.kind == "starting_request" %}<span class="badge text-bg-primary">Starting request</span><br>{% elif message.kind == "magic_item_request" %}<span class="badge text-bg-warning">Magic item request</span><br>{% endif %}{{ message.body|linebreaksbr }}
 {% if message.kind == "magic_item_request" and message.magic_request %}
-  {% with mr=message.magic_request %}
+  {% with mr=message.magic_request.first %}
   <div class="mt-2">
     <strong>{{ mr.name }}</strong><br>
     <small class="text-muted">{{ mr.description|truncatewords:30 }}</small><br>

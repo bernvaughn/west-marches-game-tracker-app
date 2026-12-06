@@ -387,13 +387,13 @@ class CreateView(ClubScopedMixin, View):
 
             magic_request = club_get_object_or_404(request, MagicItemRequest, pk=magic_request_pk)
             if magic_request.status != MagicItemRequest.Status.PENDING:
-                magic_request = None
-            else:
-                locked_rarity = magic_request.slot.rarity
-                initial = {
-                    "name": magic_request.name,
-                    "description": magic_request.description,
-                }
+                from django.http import Http404
+                raise Http404("This request has already been decided.")
+            locked_rarity = magic_request.slot.rarity
+            initial = {
+                "name": magic_request.name,
+                "description": magic_request.description,
+            }
         form = ItemForm(club=request.club, locked_rarity=locked_rarity, initial=initial)
         return render_modal_or_page(
             request,
@@ -408,17 +408,22 @@ class CreateView(ClubScopedMixin, View):
         magic_request = None
         locked_rarity = None
         if magic_request_pk:
+            from django.core.exceptions import PermissionDenied
             from django.db import transaction
 
             from accounts.scoping import club_get_object_or_404
-            from starting_equipment.magic import StaleDecision, decide_request
+            from starting_equipment.magic import (
+                ItemNotPickable,
+                StaleDecision,
+                decide_request,
+            )
             from starting_equipment.models import MagicItemRequest
 
             magic_request = club_get_object_or_404(request, MagicItemRequest, pk=magic_request_pk)
             if magic_request.status != MagicItemRequest.Status.PENDING:
-                magic_request = None
-            else:
-                locked_rarity = magic_request.slot.rarity
+                from django.http import Http404
+                raise Http404("This request has already been decided.")
+            locked_rarity = magic_request.slot.rarity
 
         form = ItemForm(request.POST, club=request.club, locked_rarity=locked_rarity)
         if form.is_valid():
@@ -427,17 +432,6 @@ class CreateView(ClubScopedMixin, View):
                 try:
                     with transaction.atomic():
                         item = form.save()
-                        # Verify item matches slot requirements
-                        if item.club_id != magic_request.club_id:
-                            raise ValueError("Item must belong to the same club")
-                        if item.rarity != magic_request.slot.rarity:
-                            raise ValueError("Item rarity must match slot rarity")
-                        if item.retired:
-                            raise ValueError("Item is retired")
-                        if item.no_starting_equipment:
-                            raise ValueError(
-                                "Item is flagged as not allowed for starting equipment"
-                            )
                         decide_request(magic_request, request.user, approve=True, item=item)
                 except StaleDecision:
                     form.add_error(None, "This request has already been decided.")
@@ -453,7 +447,7 @@ class CreateView(ClubScopedMixin, View):
                         "items/form.html",
                         ctx,
                     )
-                except ValueError as e:
+                except (ItemNotPickable, PermissionDenied) as e:
                     form.add_error(None, str(e))
                     ctx = {
                         "form": form,

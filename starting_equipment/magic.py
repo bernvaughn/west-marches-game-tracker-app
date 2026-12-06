@@ -138,9 +138,9 @@ def request_item_for_slot(
 def _grant_into_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlot:
     """Grant an item into a magic starting slot.
 
-    Locks the slot row, checks state == open, item rarity matches slot rarity,
-    item not retired, item.no_starting_equipment is False. Grants with one ledger
-    entry (kind=award, note="Magic starting item").
+    Locks the slot row. Accepts state OPEN or REQUESTED. Checks item rarity
+    matches slot rarity, item not retired, item.no_starting_equipment is False.
+    Grants with one ledger entry (kind=award, note="Magic starting item").
 
     Private helper used by decide_request. If S3 lands pick_item_for_slot first,
     swap to use that shared helper at merge.
@@ -151,8 +151,11 @@ def _grant_into_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlot:
 
     with transaction.atomic():
         slot = MagicStartingSlot.objects.select_for_update().get(pk=slot.pk)
-        if slot.state != MagicStartingSlot.State.OPEN:
-            raise SlotNotOpen("Slot is not open")
+        if slot.state not in (
+            MagicStartingSlot.State.OPEN,
+            MagicStartingSlot.State.REQUESTED,
+        ):
+            raise SlotNotOpen("Slot is not open or requested")
         if item.rarity != slot.rarity:
             raise ItemNotPickable("Item rarity does not match slot rarity")
         if item.retired:
@@ -222,12 +225,7 @@ def decide_request(
             # Validate item belongs to the same club
             if item.club_id != request.club_id:
                 raise ItemNotPickable("Item must belong to the same club")
-            if item.rarity != slot.rarity:
-                raise ItemNotPickable("Item rarity must match slot rarity")
-            if item.retired:
-                raise ItemNotPickable("Item is retired")
-            if item.no_starting_equipment:
-                raise ItemNotPickable("Item is flagged as not allowed for starting equipment")
+            # Let _grant_into_slot do the rest of the validation
 
             # Grant the item into the slot
             _grant_into_slot(slot, item, actor)
@@ -251,8 +249,7 @@ def decide_request(
 
             # Reopen the slot
             slot.state = MagicStartingSlot.State.OPEN
-            slot.request = None
-            slot.save(update_fields=["state", "request"])
+            slot.save(update_fields=["state"])
 
         # Mark the inbox message handled
         if request.message_id:

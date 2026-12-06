@@ -73,7 +73,7 @@
         {% endif %}
       {% elif m.kind == "magic_item_request" %}
         {% if request.membership.is_club_admin %}
-          {% with m.magic_request as mr %}
+          {% with m.magic_request.first as mr %}
           {% if mr and mr.status == "pending" %}
           <div class="btn-group btn-group-sm" role="group" aria-label="Decision">
           {% url 'starting_equipment:magic_request_decide_confirm' request.club.slug mr.pk "approve" as u %}<a class="btn btn-sm btn-outline-success" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Approve magic item request" aria-label="Approve">{% include "components/icon.html" with name="hand-thumbs-up" %}</a>
