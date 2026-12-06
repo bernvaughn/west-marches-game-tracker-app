@@ -6,6 +6,7 @@ Item fields are club-scoped so a club can only pick from its own catalogue.
 from django import forms
 from django.forms import inlineformset_factory
 
+from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
 from character_options.models import Background, CharacterClass
 from items.models import Item
 from items.widgets import ItemPickerWidget
@@ -309,3 +310,25 @@ class TemplateForm(forms.ModelForm):
     def save(self, commit=True):
         self.instance.club = self.club
         return super().save(commit=commit)
+
+
+class MagicItemRequestForm(forms.Form):
+    """Form for requesting a new magic item for a slot.
+
+    Name and description use the same limits as propose_item
+    (MAX_NAME=200, MAX_DESCRIPTION=5000). The service still enforces
+    the limits; the form provides user-facing validation messages.
+    """
+
+    name = forms.CharField(
+        max_length=MAX_NAME,
+        required=True,
+        widget=forms.TextInput(attrs={"class": "form-control"}),
+        label="Item name",
+    )
+    description = forms.CharField(
+        max_length=MAX_DESCRIPTION,
+        required=True,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4}),
+        label="Description",
+    )

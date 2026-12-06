@@ -28,8 +28,10 @@
                 </span>
                 <span class="badge bg-success">Picked</span>
               {% elif slot.state == "requested" %}
-                <span class="wm-magic-slot-item flex-grow-1 text-muted">Requested</span>
-                <span class="badge bg-info">Requested</span>
+                <span class="wm-magic-slot-item flex-grow-1 text-muted">
+                  Waiting on an admin{% if slot.request %}: {{ slot.request.name }}{% endif %}
+                </span>
+                <span class="badge bg-info">Waiting on admin</span>
               {% else %}
                 <span class="wm-magic-slot-item flex-grow-1 text-muted">Open</span>
                 <button

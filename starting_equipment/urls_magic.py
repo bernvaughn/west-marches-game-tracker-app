@@ -15,4 +15,9 @@ urlpatterns = [
         magic.magic_pick,
         name="magic_pick",
     ),
+    path(
+        "characters/<int:character_pk>/magic/<int:slot_pk>/request/",
+        magic.magic_request,
+        name="magic_request",
+    ),
 ]

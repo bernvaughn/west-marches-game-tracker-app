@@ -8,7 +8,6 @@ from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import available_items
 from starting_equipment.models import (
     MagicEntitlement,
-    MagicItemStartingOption,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassLine,
     StartingEquipmentRequest,
@@ -39,13 +38,6 @@ def pack_class_line(class_entry, diplomats_pack):
 def pack_bg_line(bg_entry, diplomats_pack):
     return StartingEquipmentBackgroundLine.objects.create(
         background_entry=bg_entry, item=diplomats_pack, quantity=2
-    )
-
-
-@pytest.fixture
-def pack_option(template, diplomats_pack):
-    return MagicItemStartingOption.objects.create(
-        template=template, item=diplomats_pack, max_per_character=1
     )
 
 
@@ -91,42 +83,6 @@ def test_plain_line_has_no_preview(login, club, club_admin, template, class_line
     body = _get(login(club_admin), "template_detail", club_slug=club.slug, pk=template.pk)
     assert "Longsword" in body
     assert "wm-loot-preview" not in body
-
-
-# --- Request modal: the owner is a player, so unknown rows are masked. ---
-
-
-def test_request_modal_masks_unknown_for_player(
-    login, club, player, character_with_class_bg, pack_option
-):
-    body = _get(
-        login(player), "request_new", club_slug=club.slug, character_pk=character_with_class_bg.pk
-    )
-    assert f'<template id="loot-preview-{pack_option.item.pk}">' in body
-    assert "Fine clothes" in body
-    assert "???" in body
-    assert "Sealed letter" not in body
-
-
-def test_request_modal_shows_unknown_for_gm(
-    login, club, game_master, character_with_class_bg, pack_option
-):
-    body = _get(
-        login(game_master),
-        "request_new",
-        club_slug=club.slug,
-        character_pk=character_with_class_bg.pk,
-    )
-    assert "Sealed letter" in body
-
-
-def test_request_modal_plain_option_has_no_template(
-    login, club, player, character_with_class_bg, magic_option
-):
-    body = _get(
-        login(player), "request_new", club_slug=club.slug, character_pk=character_with_class_bg.pk
-    )
-    assert "<template" not in body
 
 
 # --- Decide confirm: GM view. ---

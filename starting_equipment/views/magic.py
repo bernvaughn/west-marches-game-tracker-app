@@ -12,13 +12,16 @@ from accounts.scoping import club_get_object_or_404
 from items.models import Item
 from player_characters import life
 from player_characters.models import Character
+from starting_equipment.forms import MagicItemRequestForm
 from starting_equipment.magic import (
     ItemNotPickable,
+    RequestPending,
     SlotNotOpen,
     ensure_slots,
     magic_step_open,
     pick_item_for_slot,
     pickable_items,
+    request_item_for_slot,
 )
 from starting_equipment.models import MagicStartingSlot, StartingEquipmentTemplate
 from starting_equipment.views.claim import _can_claim
@@ -207,3 +210,136 @@ def magic_pick(request, club_slug, character_pk, slot_pk):
         return render(request, "starting_equipment/magic/_pick_modal.html", context)
 
     return render(request, "starting_equipment/magic/pick.html", context)
+
+
+@club_member_required
+@require_http_methods(["GET", "POST"])
+def magic_request(request, club_slug, character_pk, slot_pk):
+    """
+    GET: Render the request modal (htmx) or page with name + description fields.
+    POST: Request a new magic item for the slot.
+    """
+    character = club_get_object_or_404(request, Character, pk=character_pk)
+
+    # Permission check: owner, admin, or GM
+    if not _can_claim(request, character):
+        raise Http404
+
+    # Get slot - ensure it belongs to this character
+    slot = club_get_object_or_404(request, MagicStartingSlot, pk=slot_pk, character_id=character.pk)
+
+    # Check character can act
+    if not life.can_act(character):
+        flash.error(request, life.act_block_reason(character))
+        if is_htmx(request):
+            return hx_response(refresh=True)
+        return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
+
+    # Check slot is open
+    if slot.state != MagicStartingSlot.State.OPEN:
+        flash.error(request, "This slot is no longer available.")
+        if is_htmx(request):
+            return hx_response(refresh=True)
+        return redirect(
+            "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+        )
+
+    if request.method == "POST":
+        form = MagicItemRequestForm(request.POST)
+        if form.is_valid():
+            name = form.cleaned_data["name"]
+            description = form.cleaned_data["description"]
+            try:
+                request_item_for_slot(slot, name, description, request.user)
+            except RequestPending:
+                flash.error(request, "A pending request already exists for this slot.")
+                if is_htmx(request):
+                    return hx_response(refresh=True)
+                return redirect(
+                    "starting_equipment:magic_step",
+                    club_slug=club_slug,
+                    character_pk=character.pk,
+                )
+            except SlotNotOpen:
+                flash.error(request, "This slot is no longer available.")
+                if is_htmx(request):
+                    return hx_response(refresh=True)
+                return redirect(
+                    "starting_equipment:magic_step",
+                    club_slug=club_slug,
+                    character_pk=character.pk,
+                )
+            flash.success(request, f"Requested {name}. Waiting on an admin to decide.")
+            if is_htmx(request):
+                return hx_response(refresh=True)
+            return redirect(
+                "starting_equipment:magic_step",
+                club_slug=club_slug,
+                character_pk=character.pk,
+            )
+        # Invalid form: re-render modal (htmx) or page (non-htmx) with errors
+        if is_htmx(request):
+            context = {
+                "character": character,
+                "club": request.club,
+                "slot": slot,
+                "form": form,
+                "request_url": reverse(
+                    "starting_equipment:magic_request",
+                    kwargs={
+                        "club_slug": club_slug,
+                        "character_pk": character.pk,
+                        "slot_pk": slot.pk,
+                    },
+                ),
+                "sheet_url": reverse(
+                    "characters:detail",
+                    kwargs={"club_slug": club_slug, "pk": character.pk},
+                ),
+            }
+            return render(request, "starting_equipment/magic/_request_modal.html", context)
+
+        # Non-htmx: render full page with bound form and errors
+        context = {
+            "character": character,
+            "club": request.club,
+            "slot": slot,
+            "form": form,
+            "request_url": reverse(
+                "starting_equipment:magic_request",
+                kwargs={
+                    "club_slug": club_slug,
+                    "character_pk": character.pk,
+                    "slot_pk": slot.pk,
+                },
+            ),
+            "sheet_url": reverse(
+                "characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk}
+            ),
+        }
+        return render(request, "starting_equipment/magic/request.html", context)
+
+    # GET request
+    form = MagicItemRequestForm()
+    context = {
+        "character": character,
+        "club": request.club,
+        "slot": slot,
+        "form": form,
+        "request_url": reverse(
+            "starting_equipment:magic_request",
+            kwargs={
+                "club_slug": club_slug,
+                "character_pk": character.pk,
+                "slot_pk": slot.pk,
+            },
+        ),
+        "sheet_url": reverse(
+            "characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk}
+        ),
+    }
+
+    if is_htmx(request):
+        return render(request, "starting_equipment/magic/_request_modal.html", context)
+
+    return render(request, "starting_equipment/magic/request.html", context)
