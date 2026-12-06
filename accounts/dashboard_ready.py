@@ -22,6 +22,7 @@ from ledger.models import LedgerEntry
 from play_sessions.last_session import latest_ended_session
 from play_sessions.upcoming import upcoming_sessions
 from player_characters import life
+from player_characters.models import ABILITIES
 from player_characters.sheet import xp_progress
 from starting_equipment.models import StartingEquipmentTemplate
 
@@ -127,7 +128,23 @@ def _character_info_rows(character):
             }
         )
 
-    # 3. Write a short description
+    # 3. Set your ability scores
+    missing_abilities = [
+        name for name, _abbr, _label in ABILITIES if getattr(character, name) is None
+    ]
+    if missing_abilities:
+        rows.append(
+            {
+                "key": "info_abilities",
+                "label": "Set your ability scores",
+                "detail": "Missing: " + ", ".join(missing_abilities),
+                "url": reverse("characters:edit", args=[character.club.slug, character.pk])
+                + "#form-abilities",
+                "done": False,
+            }
+        )
+
+    # 4. Write a short description
     if not (character.description or "").strip():
         also_missing = []
         if not (character.pronouns or "").strip():

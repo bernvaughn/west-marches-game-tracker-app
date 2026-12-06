@@ -134,7 +134,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 
 ### player_characters
 
-- **Character**: belongs to a club and is owned by a membership. Name and an optional level from 1 (U52, not tied to XP). The sheet (U2, U69) adds optional class, species, alignment, pronouns, a description, the six ability scores (1 to 30, with the modifier worked out as (score - 10) // 2), armor class (0 to 40), a Perception bonus (may be negative; passive Perception is 10 plus the bonus, blank shows a dash), and XP. Handing a character to another player changes the owner (U18).
+- **Character**: belongs to a club and is owned by a membership. Name and an optional level from 1 (U52, not tied to XP). The sheet (U2, U69) adds optional class, species, alignment, pronouns, a description, the six ability scores (1 to 30, blank until the player chooses a score; the modifier is worked out as (score - 10) // 2 and a blank shows a dash with no modifier), armor class (0 to 40), a Perception bonus (may be negative; passive Perception is 10 plus the bonus, blank shows a dash), and XP. Handing a character to another player changes the owner (U18).
   - **`died_on`** (date, nullable): the date the character died. If set, the character is dead.
   - **`death_note`** (text, blank): optional note about the death.
   - **`archived_at`** (datetime, nullable): when the character was archived. If set, the character is archived.
