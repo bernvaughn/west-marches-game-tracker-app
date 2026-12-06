@@ -1,0 +1,80 @@
+/* Coin spinner (gas-pump digit wheels).
+   Scoped under [data-wm-coins] so it only affects the coin block.
+   The text node [data-wm-coins-text] is the no-JS / reduced-motion view.
+ */
+
+/* Each digit wheel: a fixed-height viewport over a vertical strip of digits. */
+.wm-coin-wheel {
+  display: inline-block;
+  height: 1.2em;
+  width: 0.8ch;
+  overflow: hidden;
+  border-radius: 0.2em;
+  background: #1a1a1a;
+  border: 1px solid #333;
+}
+
+/* The strip holds 30 digit cells (0-9 repeated three times). */
+.wm-coin-strip {
+  display: block;
+  will-change: transform;
+  transform: translateY(0);
+}
+
+/* Each cell shows one digit, centered in the wheel viewport. */
+.wm-coin-cell {
+  height: 1em;
+  line-height: 1em;
+  text-align: center;
+  color: #e0e0e0;
+  font-variant-numeric: tabular-nums;
+  font-family: monospace;
+}
+
+/* One group per denomination: wheels plus a unit label. */
+.wm-coin-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.25rem;
+}
+
+/* Unit label uses the existing coin colours. */
+.wm-coin-unit {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.wm-coin-unit.coin-gp { color: #d4a017; }
+.wm-coin-unit.coin-sp { color: #c0c0c0; }
+.wm-coin-unit.coin-cp { color: #b87333; }
+.wm-coin-unit.coin-pp { color: #e6e6fa; }
+
+/* The wheels container wraps on narrow screens. */
+[data-wm-coin-wheels] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* Reduced motion: no animation, show final digits at once. */
+@media (prefers-reduced-motion: reduce) {
+  .wm-coin-strip {
+    will-change: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+  .wm-coin-strip,
+  .wm-coin-wheel {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Print: hide wheels, the text prints. */
+@media print {
+  [data-wm-coin-wheels] {
+    display: none !important;
+  }
+}

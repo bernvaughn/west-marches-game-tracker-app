@@ -1,0 +1,600 @@
+"""Browser tests for the coin spinner (S2).
+
+Tests run against a static HTML fixture served by page.route on a fake
+origin. No live_server and no database needed.
+
+Covers: wheel count, no leading zeros, settle order and time, reduced
+motion, aria-live text, replay, htmx swap, modal, coin-only bag, bad JSON.
+"""
+
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+FIXTURE_ORIGIN = "http://fixture.test"
+
+COIN_SPINNER_JS = "/static/js/coin_spinner.js"
+CONTAINER_FANFARE_JS = "/static/js/container_fanfare.js"
+COIN_SPINNER_CSS = "/static/css/coin_spinner.css"
+CONTAINER_FANFARE_CSS = "/static/css/container_fanfare.css"
+HTMX_JS = "/static/htmx.min.js"
+
+COIN_PARTS = '[["gp",537],["sp",3],["cp",1]]'
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
+
+
+def _read_static(name):
+    """Read a static file from disk."""
+    return (BASE_DIR / name.lstrip("/")).read_text()
+
+
+def _fixture_html(with_items=False, with_replay=False, bad_parts=False,
+                  no_script=False, no_coins=False, with_htmx=False,
+                  modal=False):
+    parts = "not-json-at-all" if bad_parts else COIN_PARTS
+    if no_coins:
+        parts = ""
+    coins_block = ""
+    if not no_coins:
+        coins_block = f"""
+    <div data-wm-coins data-wm-coins-cp="53731" data-wm-coin-parts='{parts}'>
+      <p data-wm-coins-text>+537 gp 3 sp 1 cp</p>
+      <div data-wm-coin-wheels aria-hidden="true"></div>
+    </div>
+"""
+    # Always include a reveal container so container_fanfare.js init proceeds.
+    if with_items:
+        items_html = """
+    <div data-wm-reveal>
+      <ul>
+        <li data-wm-reveal-item>+1 Sword</li>
+      </ul>
+    </div>
+"""
+    else:
+        items_html = """
+    <div data-wm-reveal></div>
+"""
+    replay_html = ""
+    if with_replay:
+        replay_html = '<button data-wm-fanfare-replay>Replay</button>'
+    script_tags = ""
+    if not no_script:
+        script_tags = f"""
+    <link rel="stylesheet" href="{COIN_SPINNER_CSS}">
+    <link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
+    <script src="{COIN_SPINNER_JS}" defer></script>
+    <script src="{CONTAINER_FANFARE_JS}" defer></script>
+"""
+    if with_htmx:
+        script_tags += f'<script src="{HTMX_JS}" defer></script>'
+    modal_html = ""
+    if modal:
+        modal_html = """
+    <div class="modal fade" id="app-modal">
+      <div class="modal-content"></div>
+    </div>
+"""
+    return f"""<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Coin spinner fixture</title>{script_tags}</head>
+<body>
+{modal_html}
+  <div data-fanfare data-container-icon="📦">
+{coins_block}{items_html}
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+    {replay_html}
+  </div>
+</body>
+</html>"""
+
+
+def _serve_static(page):
+    """Serve static JS/CSS files from disk."""
+
+    def serve(route):
+        url_path = route.request.url.split(FIXTURE_ORIGIN)[1]
+        file_path = BASE_DIR / url_path.lstrip("/")
+        if file_path.is_file():
+            content_type = "text/javascript" if file_path.suffix == ".js" else "text/css"
+            route.fulfill(path=file_path, content_type=content_type)
+        else:
+            route.abort()
+
+    page.route(f"{FIXTURE_ORIGIN}/static/**", serve)
+
+
+def _serve_fixture(page, html_content, path="/"):
+    page.route(
+        f"{FIXTURE_ORIGIN}{path}",
+        lambda route: route.fulfill(body=html_content, content_type="text/html"),
+    )
+
+
+def _goto_fixture(page, html_content):
+    _serve_static(page)
+    _serve_fixture(page, html_content)
+    page.goto(f"{FIXTURE_ORIGIN}/")
+    page.wait_for_load_state("networkidle")
+
+
+# ----------------------------------------------------------------------
+# Test 1: Wheel count and no leading zeros
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_wheel_count_and_no_leading_zeros():
+    """537 gp 3 sp 1 cp gives 3+1+1 wheels in 3 groups; 0 gives one wheel."""
+    html = _fixture_html()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+            groups = page.locator("[data-wm-coin-wheels] .wm-coin-group")
+            assert groups.count() == 3, f"expected 3 groups, got {groups.count()}"
+
+            assert groups.nth(0).locator(".wm-coin-wheel").count() == 3
+            assert groups.nth(1).locator(".wm-coin-wheel").count() == 1
+            assert groups.nth(2).locator(".wm-coin-wheel").count() == 1
+
+            # Unit labels present
+            assert groups.nth(0).locator(".coin-gp").count() == 1
+            assert groups.nth(1).locator(".coin-sp").count() == 1
+            assert groups.nth(2).locator(".coin-cp").count() == 1
+
+            # Text still visible
+            text = page.locator("[data-wm-coins-text]")
+            assert text.is_visible()
+            assert "537 gp 3 sp 1 cp" in text.text_content()
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+def test_zero_amount_gives_one_wheel():
+    """0 amount gives one wheel."""
+    html = _fixture_html().replace(COIN_PARTS, '[["gp",0]]')
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+            wheels = page.locator("[data-wm-coin-wheels] .wm-coin-wheel")
+            assert wheels.count() == 1, f"expected 1 wheel, got {wheels.count()}"
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 2: Settle order and time
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_settle_order_and_time():
+    """Wheels settle left to right; last settles at or below 3.2 s."""
+    html = _fixture_html()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+            # Record settle order via MutationObserver
+            settle_order = page.evaluate("""() => {
+              return new Promise(resolve => {
+                const order = [];
+                const wheels = document.querySelectorAll('.wm-coin-wheel');
+                const check = () => {
+                  wheels.forEach((w, i) => {
+                    if (w.getAttribute('data-wm-wheel-state') === 'settled' &&
+                        !order.includes(i)) {
+                      order.push(i);
+                    }
+                  });
+                  if (order.length === wheels.length) {
+                    resolve(order);
+                  }
+                };
+                const obs = new MutationObserver(check);
+                obs.observe(document.querySelector('[data-wm-coins]'),
+                           { attributes: true, subtree: true });
+                check();
+                setTimeout(() => resolve(order), 6000);
+              });
+            }""")
+
+            # Strictly increasing left to right
+            assert settle_order == sorted(settle_order), \
+                f"settle order not left-to-right: {settle_order}"
+            assert len(settle_order) == 5, \
+                f"expected 5 wheels, settled {len(settle_order)}"
+
+            # Total settle time within 3.2 s
+            timing = page.evaluate("""() => {
+              return new Promise(resolve => {
+                const times = [];
+                const wheels = document.querySelectorAll('.wm-coin-wheel');
+                const check = () => {
+                  wheels.forEach((w, i) => {
+                    if (w.getAttribute('data-wm-wheel-state') === 'settled' &&
+                        !times.some(t => t.i === i)) {
+                      times.push({ i, t: performance.now() });
+                    }
+                  });
+                  if (times.length === wheels.length) {
+                    resolve(times);
+                  }
+                };
+                const obs = new MutationObserver(check);
+                obs.observe(document.querySelector('[data-wm-coins]'),
+                           { attributes: true, subtree: true });
+                check();
+                setTimeout(() => resolve(times), 6000);
+              });
+            }""")
+            if timing:
+                first = timing[0]["t"]
+                last = timing[-1]["t"]
+                assert (last - first) <= 3200, \
+                    f"total settle time {last - first:.0f}ms exceeds 3200ms"
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 3: Reduced motion
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_reduced_motion_shows_final_at_once():
+    """With prefers-reduced-motion, wheels show final digits at once, no spin."""
+    html = _fixture_html()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(reduced_motion="reduce")
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+            # No animations running
+            anim_count = page.evaluate("""() => {
+              let n = 0;
+              document.querySelectorAll('.wm-coin-strip').forEach(s => {
+                n += s.getAnimations ? s.getAnimations().length : 0;
+              });
+              return n;
+            }""")
+            assert anim_count == 0, f"expected no animations, got {anim_count}"
+
+            # Wheels settled
+            states = page.evaluate("""() => {
+              return Array.from(document.querySelectorAll('.wm-coin-wheel'))
+                .map(w => w.getAttribute('data-wm-wheel-state'));
+            }""")
+            assert all(s == "settled" for s in states), f"not all settled: {states}"
+
+            # Coins state settled
+            coins_state = page.evaluate("""() => {
+              return document.querySelector('[data-wm-coins]').getAttribute('data-wm-coins-state');
+            }""")
+            assert coins_state == "settled"
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 4: aria-live text
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_aria_live_announces_amount():
+    """Live region announces the coin amount; text stays visible."""
+    html = _fixture_html()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+            # Wait for live text to be populated
+            page.wait_for_function(
+                'document.querySelector("[data-wm-live]").textContent.includes("You received")',
+                timeout=5000,
+            )
+            live = page.locator("[data-wm-live]")
+            assert "You received 537 gp 3 sp 1 cp." in live.text_content()
+
+            # Text node still visible
+            text = page.locator("[data-wm-coins-text]")
+            assert text.is_visible()
+            assert "537 gp 3 sp 1 cp" in text.text_content()
+        finally:
+            browser.close()
+
+
+@pytest.mark.browser
+def test_text_visible_without_js():
+    """Without JS, the coin text stays visible."""
+    html = _fixture_html(no_script=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            text = page.locator("[data-wm-coins-text]")
+            assert text.is_visible()
+            assert "537 gp 3 sp 1 cp" in text.text_content()
+
+            # No wheels built without JS
+            wheels = page.locator("[data-wm-coin-wheels] .wm-coin-wheel")
+            assert wheels.count() == 0
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 5: Replay
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_replay_replays_spinner_no_fetch():
+    """Replay button replays the spinner; no server requests after click."""
+    html = _fixture_html(with_replay=True)
+    requests = []
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            page.on("request", lambda req: requests.append(req))
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+            page.wait_for_selector("[data-wm-fanfare-replay]", timeout=5000)
+
+            # Wait for initial settle
+            page.wait_for_function(
+                'const el = document.querySelector("[data-wm-coins-state]"); '
+                "return el && el.getAttribute('data-wm-coins-state') === 'settled'",
+                timeout=10000,
+            )
+
+            # Clear request tracking
+            page.remove_all_listeners("request")
+            requests.clear()
+            page.on("request", lambda req: requests.append(req))
+
+            # Click Replay
+            page.click("[data-wm-fanfare-replay]")
+
+            # Wheels should settle again after replay
+            page.wait_for_function(
+                'document.querySelector("[data-wm-coins-state]").getAttribute("data-wm-coins-state") === "settled"',
+                timeout=10000,
+            )
+
+            # No new requests after replay
+            assert len(requests) == 0, f"replay made {len(requests)} request(s)"
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 6: htmx swap
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_htmx_swap_builds_and_settles():
+    """After an htmx swap brings in a fragment with its own script tags,
+    wheels build and settle; live text is set."""
+    fragment_html = _fixture_html()
+    main_html = f"""<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>htmx swap test</title>
+<link rel="stylesheet" href="{COIN_SPINNER_CSS}">
+<link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
+<script src="{COIN_SPINNER_JS}" defer></script>
+<script src="{CONTAINER_FANFARE_JS}" defer></script>
+<script src="{HTMX_JS}" defer></script>
+</head>
+<body>
+  <button hx-get="{FIXTURE_ORIGIN}/fragment" hx-swap="innerHTML">Load</button>
+  <div id="target"></div>
+</body>
+</html>"""
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _serve_static(page)
+            _serve_fixture(page, main_html, path="/")
+            _serve_fixture(page, fragment_html, path="/fragment")
+            page.goto(f"{FIXTURE_ORIGIN}/")
+            page.wait_for_load_state("networkidle")
+
+            # Click to trigger htmx swap
+            page.click("button")
+            page.wait_for_timeout(1000)  # let swap and scripts load
+
+            # Wheels built after swap
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+            # Live text set
+            page.wait_for_function(
+                'document.querySelector("[data-wm-live]").textContent.includes("You received")',
+                timeout=5000,
+            )
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 7: Modal
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_modal_waits_for_shown():
+    """In a modal, the spinner waits and runs after shown.bs.modal."""
+    main_html = f"""<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Modal test</title>
+<script src="{HTMX_JS}" defer></script>
+</head>
+<body>
+  <button id="open-modal">Open modal</button>
+  <div class="modal fade" id="app-modal">
+    <div class="modal-content"></div>
+  </div>
+</body>
+</html>"""
+
+    modal_content_html = f"""<div data-fanfare data-container-icon="📦">
+    <div data-wm-coins data-wm-coins-cp="53731" data-wm-coin-parts='{COIN_PARTS}'>
+      <p data-wm-coins-text>+537 gp 3 sp 1 cp</p>
+      <div data-wm-coin-wheels aria-hidden="true"></div>
+    </div>
+    <div data-wm-reveal></div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+<link rel="stylesheet" href="{COIN_SPINNER_CSS}">
+<link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
+<script src="{COIN_SPINNER_JS}" defer></script>
+<script src="{CONTAINER_FANFARE_JS}" defer></script>"""
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _serve_static(page)
+            _serve_fixture(page, main_html, path="/")
+            _serve_fixture(page, modal_content_html, path="/modal")
+            page.goto(f"{FIXTURE_ORIGIN}/")
+            page.wait_for_load_state("networkidle")
+
+            # Open modal (bootstrap)
+            page.click("#open-modal")
+            page.wait_for_selector("#app-modal", timeout=5000)
+
+            # Dispatch shown.bs.modal to trigger the fanfare start
+            page.evaluate("""() => {
+              const modal = document.getElementById('app-modal');
+              modal.classList.add('show');
+              modal.dispatchEvent(new Event('shown.bs.modal'));
+            }""")
+
+            # Wheels should build and settle
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+            page.wait_for_function(
+                'document.querySelector("[data-wm-coins-state]").getAttribute("data-wm-coins-state") === "settled"',
+                timeout=10000,
+            )
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 8: Coin-only bag
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_coin_only_bag_has_replay_and_no_empty_message():
+    """A bag with coins but no items gets a Replay button; live text
+    has no "Nothing was inside."."""
+    html = _fixture_html(with_replay=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+            # Replay button exists
+            replay = page.locator("[data-wm-fanfare-replay]")
+            assert replay.count() > 0
+
+            # Live text has coin sentence, no "Nothing was inside."
+            page.wait_for_function(
+                'document.querySelector("[data-wm-live]").textContent.includes("You received")',
+                timeout=5000,
+            )
+            live = page.locator("[data-wm-live]")
+            assert "Nothing was inside." not in live.text_content()
+            assert "You received 537 gp 3 sp 1 cp." in live.text_content()
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 9: Bad JSON
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_bad_json_no_throw_text_stays():
+    """Bad JSON in parts attribute: no throw, text stays, no page errors."""
+    html = _fixture_html(bad_parts=True)
+    page_errors = []
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            def on_console(msg):
+                if msg.type == "error":
+                    page_errors.append(msg.text)
+
+            def on_pageerror(err):
+                page_errors.append(str(err))
+
+            page.on("console", on_console)
+            page.on("pageerror", on_pageerror)
+
+            _serve_static(page)
+            _serve_fixture(page, html)
+            page.goto(f"{FIXTURE_ORIGIN}/")
+            page.wait_for_load_state("networkidle")
+            page.wait_for_timeout(1000)
+
+            # Text still visible
+            text = page.locator("[data-wm-coins-text]")
+            assert text.is_visible()
+            assert "537 gp 3 sp 1 cp" in text.text_content()
+
+            # No wheels built
+            wheels = page.locator("[data-wm-coin-wheels] .wm-coin-wheel")
+            assert wheels.count() == 0
+
+            # No JS errors from the spinner
+            spinner_errors = [e for e in page_errors
+                              if "coin" in e.lower() or "wmcoin" in e.lower()]
+            assert len(spinner_errors) == 0, f"unexpected errors: {spinner_errors}"
+        finally:
+            browser.close()

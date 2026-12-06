@@ -33,7 +33,10 @@
     if (heading && heading.textContent) parts.push(heading.textContent.trim());
     if (items.length) {
       parts.push("You received: " + items.map(function (item) { return item.textContent.trim(); }).join(", ") + ".");
-    } else {
+    }
+    var coinSentence = window.wmCoinSpinner ? window.wmCoinSpinner.announcement(root) : "";
+    if (coinSentence) parts.push(coinSentence);
+    if (!items.length && !coinSentence) {
       parts.push("Nothing was inside.");
     }
     return parts.join(" ");
