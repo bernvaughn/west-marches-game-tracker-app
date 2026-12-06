@@ -108,6 +108,11 @@ def test_character_admin_post_valid_change(site_admin, login, club, player, char
         "archived_at": character.archived_at or "",
         "last_printed_at": character.last_printed_at or "",
         "created": character.created.isoformat() if character.created else "",
+        # Inline management form for MagicStartingSlotInline (prefix 'magic_slots')
+        "magic_slots-TOTAL_FORMS": 0,
+        "magic_slots-INITIAL_FORMS": 0,
+        "magic_slots-MIN_NUM_FORMS": 0,
+        "magic_slots-MAX_NUM_FORMS": 1000,
     }
     response = client.post(url, data, follow=True)
     assert response.status_code == 200

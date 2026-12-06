@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from starting_equipment.models import MagicStartingSlot
+
 from .models import (
     ABILITY_GROUPS,
     Character,
@@ -8,6 +10,20 @@ from .models import (
     JunkMark,
     SelectedCharacter,
 )
+
+
+class MagicStartingSlotInline(admin.TabularInline):
+    """Read-only view of a character's magic starting item slots."""
+
+    model = MagicStartingSlot
+    extra = 0
+    can_delete = False
+    fields = ["rarity", "position", "state", "item", "request"]
+    readonly_fields = ["rarity", "position", "state", "item", "request"]
+    show_change_link = True
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Character)
@@ -23,7 +39,8 @@ class CharacterAdmin(admin.ModelAdmin):
         "class_option",
         "background_option",
     ]
-    readonly_fields = ["last_printed_at", "created"]
+    readonly_fields = ["last_printed_at", "created", "magic_slots_summary", "magic_claim_done"]
+    inlines = [MagicStartingSlotInline]
     date_hierarchy = "created"
     ordering = ["-created"]
 
@@ -59,6 +76,8 @@ class CharacterAdmin(admin.ModelAdmin):
                 "fields": [
                     "shop_open",
                     "starting_equipment_claimed",
+                    "magic_slots_summary",
+                    "magic_claim_done",
                     "died_on",
                     "death_note",
                     "archived_at",
@@ -68,6 +87,28 @@ class CharacterAdmin(admin.ModelAdmin):
             },
         ),
     ]
+
+    def magic_slots_summary(self, obj):
+        """Return a short summary of the character's magic starting slots."""
+        slots = obj.magic_slots.all()
+        if not slots:
+            return "No slots"
+        total = slots.count()
+        picked = slots.filter(state=MagicStartingSlot.State.PICKED).count()
+        open_count = slots.filter(state=MagicStartingSlot.State.OPEN).count()
+        requested = slots.filter(state=MagicStartingSlot.State.REQUESTED).count()
+        return f"{picked}/{total} picked, {open_count} open, {requested} requested"
+
+    magic_slots_summary.short_description = "Magic slots"
+
+    def magic_claim_done(self, obj):
+        """Whether the magic starting step is done for this character."""
+        from starting_equipment.magic import magic_claim_done
+
+        return magic_claim_done(obj)
+
+    magic_claim_done.boolean = True
+    magic_claim_done.short_description = "Magic claim done"
 
 
 @admin.register(CharacterStatusChange)
