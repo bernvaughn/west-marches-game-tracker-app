@@ -151,6 +151,25 @@
   pointer-events: none;
 }
 
+/* ---- Sold out ribbon (U187, street) ---- */
+.wm-sold-out-ribbon {
+  position: absolute;
+  top: var(--wm-space-1);
+  right: var(--wm-space-1);
+  z-index: 2;
+  font-size: var(--wm-text-xs);
+  padding: 2px var(--wm-space-2);
+  background: var(--wm-danger-bg);
+  color: var(--wm-danger);
+  border: 1px solid var(--wm-danger);
+  border-radius: var(--wm-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wm-sold-out-ribbon--stacked {
+  top: calc(var(--wm-space-1) + 1.75rem);
+}
+
 .wm-shop-closing-soon {
   margin: 0 0 var(--wm-space-3);
   font-size: var(--wm-text-sm);
