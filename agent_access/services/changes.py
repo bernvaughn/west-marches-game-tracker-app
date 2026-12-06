@@ -272,6 +272,10 @@ def write_audit(change: ProposedChange, actor, action: TokenAuditLog.Action, ext
     metadata = extra or {}
     metadata["proposed_change_id"] = change.pk
     metadata["kind"] = change.kind
+    if change.target_id is not None and change.target_content_type is not None:
+        metadata["target"] = f"{change.target_content_type.app_label}.{change.target_content_type.model}:{change.target_id}"
+    else:
+        metadata["target"] = None
     TokenAuditLog.objects.create(
         connection=change.connection,
         user=actor,

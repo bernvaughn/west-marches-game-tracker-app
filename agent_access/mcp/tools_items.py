@@ -4,6 +4,8 @@ A proposal never creates an items.Item. A game master or club admin must approve
 """
 
 from typing import Any, Union
+from typing_extensions import Annotated
+from pydantic import BeforeValidator
 
 from django.db import transaction
 from django.urls import reverse
@@ -28,7 +30,16 @@ from ledger.coins import format_coins
 
 from .server import ToolError, agent_tool
 
-CoinValue = Union[int, str, None]
+
+def _reject_bool(v):
+    if isinstance(v, bool):
+        raise ValueError("Boolean values not allowed for coin fields")
+    return v
+
+
+NonBoolInt = Annotated[int, BeforeValidator(_reject_bool)]
+
+CoinValue = Union[NonBoolInt, str, None]
 
 
 def _review_url(mcp_ctx, club, proposal):
@@ -157,6 +168,10 @@ def propose_item(
             raise ToolError(f"{label} must be at most {MAX_DESCRIPTION} characters.")
     if isinstance(value_cp, bool) or not isinstance(value_cp, int) or value_cp < 0:
         raise ToolError("value_cp must be a whole number of copper pieces, 0 or more.")
+    # Reject boolean values for coin range fields (pydantic coerces bool to int)
+    for coin_field in (coins_min_cp, coins_max_cp, coins_round_cp):
+        if isinstance(coin_field, bool):
+            raise ToolError("Coin range fields must be integers, not booleans.")
     if len(note or "") > MAX_NOTE:
         raise ToolError(f"note must be at most {MAX_NOTE} characters.")
     if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
@@ -305,6 +320,11 @@ def propose_item_update(
         raise ToolError(f"note must be at most {MAX_NOTE} characters.")
     if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
         raise ToolError("idempotency_key must be at most 200 characters.")
+
+    # Reject boolean values for coin range fields (pydantic coerces bool to int)
+    for coin_field in (coins_min_cp, coins_max_cp, coins_round_cp):
+        if isinstance(coin_field, bool):
+            raise ToolError("Coin range fields must be integers, not booleans.")
 
     raw = {"name": name}
     if description is not None:
