@@ -238,14 +238,11 @@ def snapshot(club, cleaned: dict) -> dict:
         return {}
     fields = item_fields(item)
     fields["weight_hundredth_lb"] = item.weight_hundredth_lb
-    print(f"DEBUG snapshot fields: {fields}")
-    fields["weight_hundredth_lb"] = item.weight_hundredth_lb
     result = {
         "fields": fields,
         "slots": item_slots(item),
         "item_id": item.pk,
     }
-    print(f"DEBUG snapshot result: {result}")
     return result
 
 
@@ -324,10 +321,6 @@ def apply(change, actor):
 def undo(change, actor) -> None:
     """Restore the snapshot when the item still equals applied; refuses if an item
     in the old table is gone."""
-    print(f"DEBUG undo function START - PRINT")
-    with open('/tmp/undo_debug.txt', 'a') as f:
-        f.write('DEBUG undo function START - FILE\n')
-        f.write(f'DEBUG undo change.before: {change.before}\n')
     from items.models import Item
 
     from ..models import ProposedChange
@@ -343,14 +336,10 @@ def undo(change, actor) -> None:
     if item is None:
         raise ChangeNotUndoable("The item no longer exists")
 
-    print(f"DEBUG undo before item_fields check")
     # Compare applied fields with current fields, skipping keys missing from before snapshot
     before_fields = change.before.get("fields", {})
     applied_fields = change.applied.get("fields", {})
     current_fields = item_fields(item)
-    print(f"DEBUG undo before_fields: {before_fields}")
-    print(f"DEBUG undo applied_fields: {applied_fields}")
-    print(f"DEBUG undo current_fields: {current_fields}")
     # Create a filter function that only checks keys present in before_fields
     def check_match(applied, current, before):
         for key, applied_value in applied.items():
@@ -365,13 +354,9 @@ def undo(change, actor) -> None:
                 return False
         return True
     if not check_match(applied_fields, current_fields, before_fields):
-        print(f"DEBUG undo item_fields check FAILED")
         raise ChangeNotUndoable("The item was edited after it was updated")
-    print(f"DEBUG undo before item_slots check")
     if item_slots(item) != change.before.get("slots", []):
-        print(f"DEBUG undo item_slots check FAILED")
         raise ChangeNotUndoable("The item's slots were edited after it was updated")
-    print(f"DEBUG undo before old_slots check")
     # Check if any option item in the old slots table is gone
     old_slots = change.before.get("slots", [])
     for slot in old_slots:
@@ -383,21 +368,33 @@ def undo(change, actor) -> None:
 
     # Restore fields
     before_fields = change.before.get("fields", {})
-    print(f"DEBUG undo before_fields: {before_fields}")
-    print(f"DEBUG undo before_fields has description: {'description' in before_fields}")
-    print(f"DEBUG undo before_fields description value: {repr(before_fields.get('description'))}")
-    print(f"DEBUG undo item.description before assignment: {repr(item.description)}")
     item.name = before_fields.get("name", item.name)
     item.symbol = before_fields.get("symbol", "")
     item.description = before_fields.get("description", "")
-    print(f"DEBUG undo item.description after assignment: {repr(item.description)}")
-    print(f"DEBUG undo calling item.save()")
-    item.save()
-    print(f"DEBUG undo item.save() completed")
-    print(f"DEBUG undo item.description after save: {repr(item.description)}")
-    item.refresh_from_db()
-    print(f"DEBUG undo item.description after refresh: {repr(item.description)}")
     item.traits = before_fields.get("traits", "")
+    item.details = before_fields.get("details", "")
+    item.gm_details = before_fields.get("gm_details", "")
+    item.rarity = before_fields.get("rarity", "")
+    item.magic_type = before_fields.get("magic_type", "")
+    item.value_cp = before_fields.get("value_cp", 0)
+    # Convert weight_lb string back to hundredths
+    weight_lb_str = before_fields.get("weight_lb")
+    if weight_lb_str is not None:
+        item.weight_hundredth_lb = validate_weight_lb(weight_lb_str)
+    else:
+        item.weight_hundredth_lb = None
+    item.is_container = before_fields.get("is_container", False)
+    item.is_stacked = before_fields.get("is_stacked", False)
+    # Restore no_starting_equipment only if it was in the snapshot
+    if "no_starting_equipment" in before_fields:
+        item.no_starting_equipment = before_fields.get("no_starting_equipment", False)
+    item.unit_name = before_fields.get("unit_name", "")
+    item.value_units = before_fields.get("value_units", 1)
+
+    # Restore slots
+    replace_slots(item, change.before.get("slots", []))
+
+    item.save()
     item.details = before_fields.get("details", "")
     item.gm_details = before_fields.get("gm_details", "")
     item.rarity = before_fields.get("rarity", "")
