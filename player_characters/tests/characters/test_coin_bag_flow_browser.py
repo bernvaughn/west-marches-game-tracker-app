@@ -141,6 +141,23 @@ def _assert_wheels(page, parts=COIN_PARTS_EXPECTED):
     assert info["allSettled"], "not all wheels settled"
 
 
+def _assert_live_reachable(page):
+    """The live region must not sit inside an aria-hidden wrapper."""
+    hidden = page.evaluate(
+        """() => {
+          const live = document.querySelector('[data-wm-live]');
+          if (!live) return true;
+          let node = live.parentElement;
+          while (node) {
+            if (node.getAttribute('aria-hidden') === 'true') return true;
+            node = node.parentElement;
+          }
+          return false;
+        }"""
+    )
+    assert not hidden, 'live region has an aria-hidden="true" ancestor'
+
+
 def _assert_live_and_text(page):
     page.wait_for_function(
         f'document.querySelector("{LIVE}").textContent.includes({LIVE_TEXT_EXPECTED!r})',
@@ -151,6 +168,7 @@ def _assert_live_and_text(page):
     text = page.locator(COIN_TEXT)
     assert text.is_visible()
     assert COIN_TEXT_EXPECTED in text.text_content()
+    _assert_live_reachable(page)
 
 
 # ---------------------------------------------------------------------------
