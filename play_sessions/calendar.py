@@ -80,13 +80,16 @@ def month_grid(club, year, month, today):
     }
 
 
-def upcoming_list(club, year, month, today):
+def upcoming_list(club, year, month, today, exclude_ids=None):
     """Sessions of the shown month, grouped by day.
 
     The current month hides days before today. Other months show everything.
+    Sessions with IDs in ``exclude_ids`` are omitted (used to avoid
+    duplicating the "Upcoming sessions" block on phones).
     Returns a list of ``{"date", "sessions"}``.
     """
     today = today or timezone.localdate()
+    exclude_ids = exclude_ids or set()
     first = date(year, month, 1)
     last_day = cal_module.monthrange(year, month)[1]
     last = date(year, month, last_day)
@@ -98,6 +101,8 @@ def upcoming_list(club, year, month, today):
         .annotate(yes_count=Count("player_rsvps", filter=Q(player_rsvps__answer="yes")))
         .order_by("starts_at")
     )
+    if exclude_ids:
+        qs = qs.exclude(pk__in=exclude_ids)
     if (year, month) == (today.year, today.month):
         today_start_utc = core.from_club_local(club, datetime.combine(today, time.min))
         qs = qs.filter(starts_at__gte=today_start_utc)

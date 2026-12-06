@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
+from play_sessions import calendar as calendar_helpers
 from play_sessions import core
 from play_sessions.calendar import month_grid, next_session, parse_month
 from play_sessions.feed import build_ics, get_or_create_token
@@ -1062,3 +1063,148 @@ def test_club_home_loads_sessions_css(client, club, game_master):
     html = response.content.decode()
     assert "css/sessions.css" in html
     assert "coming-up-row" in html
+
+
+def test_calendar_month_list_excludes_coming_up(client, club, game_master):
+    """Sessions in the "Upcoming" block do not repeat in the phone month list."""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    now = timezone.now()
+
+    _session_s1(club, starts_at=now + timedelta(days=1), title="The Sunless Cellar")
+    _session_s1(club, starts_at=now + timedelta(days=2), title="The Whispering Caves")
+
+    client.force_login(game_master)
+    url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+
+    coming_up_start = content.index("coming-up")
+    coming_up_end = content.index("</section>", coming_up_start)
+    coming_up_section = content[coming_up_start:coming_up_end]
+    assert coming_up_section.count("The Sunless Cellar") == 1
+    assert coming_up_section.count("The Whispering Caves") == 1
+
+    list_start = content.index("sessions-list")
+    list_end = content.index("</div>", list_start)
+    list_section = content[list_start:list_end]
+    assert "The Sunless Cellar" not in list_section
+    assert "The Whispering Caves" not in list_section
+
+    grid_start = content.index("sessions-grid")
+    grid_section = content[grid_start:]
+    assert "The Sunless Cellar" in grid_section
+    assert "The Whispering Caves" in grid_section
+
+
+def test_calendar_month_list_shows_6th_session(client, club, game_master):
+    """A session beyond the coming-up limit of 5 still appears in the month list."""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    now = timezone.now()
+
+    for i in range(1, 7):
+        _session_s1(club, starts_at=now + timedelta(days=i), title=f"S{i}")
+
+    client.force_login(game_master)
+    url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+
+    list_start = content.index("sessions-list")
+    list_end = content.index("</div>", list_start)
+    list_section = content[list_start:list_end]
+    assert "S6" in list_section
+    for i in range(1, 6):
+        assert f"S{i}" not in list_section
+
+
+def test_calendar_month_list_shows_past_session_in_other_month(client, club, game_master):
+    """A past session in a non-current month still appears in the month list."""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+
+    past = timezone.datetime(2026, 1, 15, 14, 0, tzinfo=UTC)
+    _session_s1(club, starts_at=past, title="Old session")
+
+    client.force_login(game_master)
+    url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
+    response = client.get(url + "?month=2026-01")
+    assert response.status_code == 200
+    content = response.content.decode()
+
+    list_start = content.index("sessions-list")
+    list_end = content.index("</div>", list_start)
+    list_section = content[list_start:list_end]
+    assert "Old session" in list_section
+
+
+def test_calendar_month_list_empty_when_all_in_coming_up(client, club, game_master):
+    """When all sessions of the month are in coming_up, list says 'No other sessions this month.'"""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    now = timezone.now()
+
+    _session_s1(club, starts_at=now + timedelta(days=1), title="Solo session")
+
+    client.force_login(game_master)
+    url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+
+    list_start = content.index("sessions-list")
+    list_end = content.index("</div>", list_start)
+    list_section = content[list_start:list_end]
+    assert "No other sessions this month." in list_section
+
+
+def test_upcoming_list_exclude_ids_unit(club, game_master):
+    """Unit test: upcoming_list drops sessions whose pks are in exclude_ids."""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    today = core.to_club_local(club, timezone.now()).date()
+    year, month = today.year, today.month
+
+    s1 = _session_s1(club, starts_at=timezone.now() + timedelta(days=1), title="Excluded")
+    _session_s1(club, starts_at=timezone.now() + timedelta(days=2), title="Shown")
+
+    result = calendar_helpers.upcoming_list(club, year, month, today, exclude_ids={s1.pk})
+    dates_titles = []
+    for day in result:
+        for s in day["sessions"]:
+            dates_titles.append(s.title)
+    assert "Excluded" not in dates_titles
+    assert "Shown" in dates_titles
+
+    result_all = calendar_helpers.upcoming_list(club, year, month, today)
+    dates_titles_all = []
+    for day in result_all:
+        for s in day["sessions"]:
+            dates_titles_all.append(s.title)
+    assert "Excluded" in dates_titles_all
+    assert "Shown" in dates_titles_all
+
+
+def test_calendar_feed_card_uses_shared_components(client, club, game_master):
+    """The Calendar feed card uses card_open/card_close and an h2 heading."""
+    club.timezone = "UTC"
+    club.save()
+    Membership.objects.get(user=game_master, club=club)
+    client.force_login(game_master)
+    response = client.get(reverse("play_sessions:calendar", kwargs={"club_slug": club.slug}))
+    assert response.status_code == 200
+    content = response.content.decode()
+    # card_open with title="Calendar feed" renders h2.wm-card-title
+    assert '<h2 class="wm-card-title">Calendar feed</h2>' in content
+    # No raw Bootstrap card markup
+    assert 'class="card mb-3"' not in content
+    assert '<h5 class="card-title">Calendar feed</h5>' not in content
+    assert "wm-card" in content
