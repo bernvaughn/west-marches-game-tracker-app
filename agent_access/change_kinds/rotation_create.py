@@ -183,9 +183,17 @@ def _fmt_end(value):
 def _fmt_shops(club, shops):
     if not shops:
         return "—"
-    shop_ids = [s["shop_id"] for s in shops]
-    names = shop_names(club, shop_ids)
-    return ", ".join(f"{names.get(sid) or f'shop #{sid}'}" for sid in shop_ids)
+    parts = []
+    shop_ids = [s.get("shop_id") for s in shops if s.get("shop_id") is not None]
+    names = shop_names(club, shop_ids) if shop_ids else {}
+    for s in shops:
+        shop_ref = s.get("shop_ref")
+        if shop_ref is not None:
+            parts.append(shop_ref)
+        else:
+            shop_id = s.get("shop_id")
+            parts.append(names.get(shop_id) or f"shop #{shop_id}")
+    return ", ".join(parts)
 
 
 rotation_create = ChangeKind(

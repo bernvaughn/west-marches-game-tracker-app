@@ -10,7 +10,7 @@ section for that kind.
 import copy
 
 from .change_kinds.downtime_action import _date_iso
-from .change_kinds.rotation import find_rotation, rotation_fields, shop_names
+from .change_kinds.rotation import find_rotation, rotation_fields, shop_labels
 
 # Quest preview constants
 COIN_UNIT_SENTENCE = (
@@ -596,12 +596,9 @@ def preview_rotation(change):
         end_date = payload["end_date"] if "end_date" in payload else before.get("end_date", "")
         shops = payload.get("shops") or before.get("shops", [])
 
-    shop_ids = [s["shop_id"] for s in shops]
-    names = shop_names(club, shop_ids)
-    shop_rows = [
-        {"shop_id": shop_id, "name": names.get(shop_id) or f"shop #{shop_id}"}
-        for shop_id in shop_ids
-    ]
+    shop_rows = []
+    for shop_id, name in shop_labels(change, shops):
+        shop_rows.append({"shop_id": shop_id, "name": name})
 
     ctx = {
         "change": change,

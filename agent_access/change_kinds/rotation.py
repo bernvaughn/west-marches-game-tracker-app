@@ -123,3 +123,39 @@ def shop_names(club, ids):
 
     rows = Shop.objects.for_club(club).in_bulk(ids)
     return {shop_id: (rows[shop_id].name if shop_id in rows else None) for shop_id in ids}
+
+
+def shop_labels(change, shops):
+    """Return [(key, name)] for a rotation's shops.
+
+    ``shop_id`` entries resolve to real shop names. ``shop_ref`` entries
+    (bundle refs) resolve to the sibling bundle child's name, looked up through
+    ``change.parent.children`` by temp id, or fall back to the temp id when the
+    change is unsaved or has no sibling.
+    """
+    from shops.models import Shop
+
+    club = change.club
+    rows = []
+    shop_ids = [s.get("shop_id") for s in shops if s.get("shop_id") is not None]
+    names = shop_names(club, shop_ids) if shop_ids else {}
+    for s in shops:
+        shop_id = s.get("shop_id")
+        shop_ref = s.get("shop_ref")
+        if shop_ref is not None:
+            rows.append((shop_ref, _shop_ref_name(change, shop_ref)))
+        elif shop_id is not None:
+            rows.append((shop_id, names.get(shop_id) or f"shop #{shop_id}"))
+        else:
+            rows.append((None, "—"))
+    return rows
+
+
+def _shop_ref_name(change, shop_ref):
+    """Resolve a shop_ref to the sibling bundle child's name, or the temp id."""
+    parent = getattr(change, "parent", None)
+    if parent is not None:
+        sibling = parent.children.filter(temp_id=shop_ref).first()
+        if sibling is not None:
+            return (sibling.payload or {}).get("name", shop_ref)
+    return shop_ref
