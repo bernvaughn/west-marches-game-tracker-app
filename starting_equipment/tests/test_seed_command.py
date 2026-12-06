@@ -8,7 +8,9 @@ from django.core.management.base import CommandError
 
 from accounts.models import Club
 from items.models import Item
+from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
+    MagicEntitlement,
     StartingEquipmentClassEntry,
     StartingEquipmentClassLine,
     StartingEquipmentLevelCoins,
@@ -34,11 +36,16 @@ class TestSeedStartingEquipmentCommand:
         assert "Class entries: 12 created, 0 updated" in output
         assert "Background entries: 16 created, 0 updated" in output
         assert f"Level coins: {len(LEVEL_COINS_CP)} created, 0 updated" in output
+        assert f"Magic entitlements: {len(DMG_MAGIC_TABLE)} created, 0 updated" in output
         assert "Successfully seeded '2024 D&D Default' template" in output
 
         # Verify template was created
         template = StartingEquipmentTemplate.objects.get(club=club, name="2024 D&D Default")
         assert template.is_active is True
+
+        # Verify magic entitlements created
+        entitlements = MagicEntitlement.objects.filter(template=template).all()
+        assert entitlements.count() == len(DMG_MAGIC_TABLE)
 
     def test_rerun_prints_warning(self, club):
         """Rerun without --force prints warning and returns early."""
@@ -86,6 +93,12 @@ class TestSeedStartingEquipmentCommand:
         lc.coins_cp = 12345
         lc.save()
 
+        # Modify magic entitlement
+        template = StartingEquipmentTemplate.objects.get(club=club, name="2024 D&D Default")
+        ent = MagicEntitlement.objects.filter(template=template, min_level=5, max_level=10).first()
+        ent.count = 99
+        ent.save()
+
         # Run with --force
         out = StringIO()
         call_command("seed_starting_equipment", "--club", club.slug, "--force", stdout=out)
@@ -96,6 +109,7 @@ class TestSeedStartingEquipmentCommand:
         assert "Class entries: 0 created, 12 updated" in output
         assert "Background entries: 0 created, 16 updated" in output
         assert "Level coins: 0 created, 19 updated" in output
+        assert f"Magic entitlements: 0 created, {len(DMG_MAGIC_TABLE)} updated" in output
         assert "Successfully seeded '2024 D&D Default' template" in output
 
         # Verify values restored
@@ -105,6 +119,17 @@ class TestSeedStartingEquipmentCommand:
         assert longsword.quantity == 1
         lc.refresh_from_db()
         assert lc.coins_cp == 50000
+
+        # Verify magic entitlement restored
+        ent.refresh_from_db()
+        for min_level, max_level, rarity, count in DMG_MAGIC_TABLE:
+            if (
+                min_level == ent.min_level
+                and max_level == ent.max_level
+                and rarity.value == ent.rarity
+            ):
+                assert ent.count == count
+                break
 
     def test_unknown_slug_raises_command_error(self):
         """Unknown club slug raises CommandError."""

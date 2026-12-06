@@ -590,3 +590,59 @@ def test_drum_instrument_only_in_entertainer(club):
     # Only one Drum item, no merge with Bard items (Bard doesn't have Drum)
     drums = Item.objects.filter(club=club, name="Drum (Musical Instrument)")
     assert drums.count() == 1
+
+
+def test_magic_option_repoint_on_merge(club):
+    """MagicItemStartingOption FKs are repointed when items merge.
+
+    When two items merge, their MagicItemStartingOption rows for the same
+    template conflict on (template, item) unique constraint. The repoint
+    service merges them by keeping the max max_per_character.
+    """
+    from starting_equipment.models import MagicItemStartingOption, StartingEquipmentTemplate
+
+    template = StartingEquipmentTemplate.objects.create(
+        club=club, name="Test Template", is_active=True
+    )
+
+    # Two items that will merge: old name and new name
+    lute_old = Item.objects.create(club=club, name="Lute", value_cp=3500, symbol="🎵")
+    lute_new = Item.objects.create(
+        club=club, name="Musical Instrument (Lute)", value_cp=3500, symbol="🎵"
+    )
+
+    # Create magic options for both items with different max_per_character
+    opt_old = MagicItemStartingOption.objects.create(
+        template=template, item=lute_old, max_per_character=1, notes="Old"
+    )
+    opt_new = MagicItemStartingOption.objects.create(
+        template=template, item=lute_new, max_per_character=2, notes="New"
+    )
+
+    # Run merge (dry run first)
+    out = run(club)
+    assert "Lute" in out
+
+    # Apply merge
+    out = run(club, apply=True)
+    assert "Merges" in out
+
+    # The survivor is the lower ID (lute_old)
+    survivor = Item.objects.get(pk=lute_old.pk)
+    assert survivor.name == "Lute (Musical Instrument)"
+
+    # MagicItemStartingOption FKs should be repointed to survivor
+    # Due to unique constraint on (template, item), the two options merge
+    # keeping the max max_per_character (2 from opt_new)
+    opt_old.refresh_from_db()
+    assert opt_old.item_id == survivor.pk
+    assert opt_old.max_per_character == 2  # max of 1 and 2
+    # notes field is not merged (only max_per_character is)
+    assert opt_old.notes == "Old"
+
+    # opt_new is deleted (merged into opt_old)
+    assert not MagicItemStartingOption.objects.filter(pk=opt_new.pk).exists()
+
+    # No options should point to the retired item (lute_new)
+    assert not MagicItemStartingOption.objects.filter(item=lute_new).exists()
+    assert MagicItemStartingOption.objects.filter(item=survivor).count() == 1

@@ -178,6 +178,7 @@ def test_seed_demo_twice_does_not_duplicate_template():
     class_count = template.class_entries.count()
     background_count = template.background_entries.count()
     level_coins_count = template.level_coins.count()
+    entitlement_count = template.magic_entitlements.count()
 
     call_command("seed_demo")
 
@@ -186,6 +187,7 @@ def test_seed_demo_twice_does_not_duplicate_template():
     assert template.class_entries.count() == class_count
     assert template.background_entries.count() == background_count
     assert template.level_coins.count() == level_coins_count
+    assert template.magic_entitlements.count() == entitlement_count
 
 
 def test_demo_character_shows_claim_button_for_owner(client):

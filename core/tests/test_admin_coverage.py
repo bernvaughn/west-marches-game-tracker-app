@@ -24,7 +24,6 @@ LEFT_OUT_ON_PURPOSE = {
     # mail: holds message bodies with live tokens, deleted after sending
     "mail.EmailPayload",
     # starting_equipment: Contract C0 only. Admin screens come in slice S2.
-    "starting_equipment.MagicEntitlement",
     "starting_equipment.MagicStartingSlot",
     "starting_equipment.MagicItemRequest",
 }

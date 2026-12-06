@@ -18,7 +18,9 @@ from player_characters.models import Character, ItemNote
 from player_items.models import PlayerNotice
 from quests.models import Quest
 from shops.models import Shop
+from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
+    MagicEntitlement,
     MagicItemStartingOption,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
@@ -77,6 +79,13 @@ def test_view_seeds_club(site_admin, login):
     assert Quest.objects.filter(club=club).count() == 0
     assert HexMap.objects.filter(club=club).count() == 0
     assert DowntimeAction.objects.filter(club=club).count() == 0
+
+    # Magic entitlements from DMG table
+    entitlements = MagicEntitlement.objects.filter(template=template).all()
+    assert entitlements.count() == len(DMG_MAGIC_TABLE)
+    for min_level, max_level, rarity, count in DMG_MAGIC_TABLE:
+        ent = entitlements.get(min_level=min_level, max_level=max_level, rarity=rarity.value)
+        assert ent.count == count
 
 
 def test_seed_failure_rolls_back_club_creation(site_admin, login, monkeypatch):
