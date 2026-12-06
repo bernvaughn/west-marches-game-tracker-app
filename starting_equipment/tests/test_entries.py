@@ -5,7 +5,7 @@ from django.urls import reverse
 
 from character_options.models import CharacterClass
 from starting_equipment.models import (
-    MagicItemStartingOption,
+    MagicEntitlement,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentClassEntry,
     StartingEquipmentLevelCoins,
@@ -237,54 +237,108 @@ class TestLevelCoins:
 
 
 # ---------------------------------------------------------------------------
-# Magic item options
+# Magic entitlements
 # ---------------------------------------------------------------------------
 
 
-class TestMagicOption:
+class TestMagicEntitlement:
     def test_list(self, login, club_admin, club, template):
         c = login(club_admin)
-        r = c.get(url("magic_option_list", club, template.pk))
+        r = c.get(url("magic_entitlement_list", club, template.pk))
         assert r.status_code == 200
 
-    def test_create(self, login, club_admin, club, template, magic_item):
+    def test_create(self, login, club_admin, club, template):
         c = login(club_admin)
-        data = {"item": magic_item.pk, "max_per_character": "2", "notes": "Level 5+ only"}
-        r = c.post(url("magic_option_create", club, template.pk), data)
+        data = {"band": "5-10", "rarity": "uncommon", "count": "2"}
+        r = c.post(url("magic_entitlement_create", club, template.pk), data)
         assert r.status_code == 302
-        assert MagicItemStartingOption.objects.get(
-            template=template, item=magic_item, max_per_character=2, notes="Level 5+ only"
+        ent = MagicEntitlement.objects.get(
+            template=template, min_level=5, max_level=10, rarity="uncommon"
         )
+        assert ent.count == 2
 
-    def test_edit(self, login, club_admin, club, template, magic_item, class_item):
-        entry = MagicItemStartingOption.objects.create(
-            template=template, item=magic_item, max_per_character=1, notes="old"
+    def test_create_duplicate_band_rarity_refused(self, login, club_admin, club, template):
+        # Create first entry
+        MagicEntitlement.objects.create(
+            template=template, min_level=2, max_level=4, rarity="common", count=1
         )
         c = login(club_admin)
-        data = {"item": class_item.pk, "max_per_character": "3", "notes": "new"}
-        r = c.post(url("magic_option_edit", club, template.pk, entry.pk), data)
+        data = {"band": "2-4", "rarity": "common", "count": "2"}
+        r = c.post(url("magic_entitlement_create", club, template.pk), data)
+        assert r.status_code == 200
+        form = r.context["form"]
+        assert "rarity" in form.errors
+        assert "already has" in form.errors["rarity"][0]
+        assert MagicEntitlement.objects.filter(template=template).count() == 1
+
+    def test_edit(self, login, club_admin, club, template):
+        entry = MagicEntitlement.objects.create(
+            template=template, min_level=5, max_level=10, rarity="uncommon", count=1
+        )
+        c = login(club_admin)
+        data = {"band": "11-16", "rarity": "rare", "count": "3"}
+        r = c.post(url("magic_entitlement_edit", club, template.pk, entry.pk), data)
         assert r.status_code == 302
         entry.refresh_from_db()
-        assert entry.item_id == class_item.pk
-        assert entry.max_per_character == 3
-        assert entry.notes == "new"
+        assert entry.min_level == 11
+        assert entry.max_level == 16
+        assert entry.rarity == "rare"
+        assert entry.count == 3
 
-    def test_delete(self, login, club_admin, club, template, magic_item):
-        entry = MagicItemStartingOption.objects.create(
-            template=template, item=magic_item, max_per_character=1
+    def test_delete(self, login, club_admin, club, template):
+        entry = MagicEntitlement.objects.create(
+            template=template, min_level=5, max_level=10, rarity="uncommon", count=1
         )
         c = login(club_admin)
-        r = c.post(url("magic_option_delete", club, template.pk, entry.pk))
+        r = c.post(url("magic_entitlement_delete", club, template.pk, entry.pk))
         assert r.status_code == 302
-        assert not MagicItemStartingOption.objects.filter(pk=entry.pk).exists()
+        assert not MagicEntitlement.objects.filter(pk=entry.pk).exists()
 
-    def test_form_renders_item_picker(self, login, club_admin, club, template):
+    def test_form_renders_band_and_rarity(self, login, club_admin, club, template):
         c = login(club_admin)
-        r = c.get(url("magic_option_create", club, template.pk))
+        r = c.get(url("magic_entitlement_create", club, template.pk))
         assert r.status_code == 200
         html = r.content.decode()
-        assert "<select" in html
-        assert "Browse catalogue" in html
+        assert "Level band" in html
+        assert "2–4" in html or "2-4" in html
+        assert "Common" in html
+        assert "Uncommon" in html
+        assert "Rare" in html
+        assert "Very rare" in html
+        assert "Legendary" not in html
+
+    def test_legendary_not_in_choices(self, login, club_admin, club, template):
+        c = login(club_admin)
+        r = c.get(url("magic_entitlement_create", club, template.pk))
+        assert r.status_code == 200
+        form = r.context["form"]
+        rarity_choices = dict(form.fields["rarity"].choices)
+        assert "legendary" not in rarity_choices
+
+    def test_same_band_different_rarity_allowed(self, login, club_admin, club, template):
+        # Create common entry for 2-4
+        MagicEntitlement.objects.create(
+            template=template, min_level=2, max_level=4, rarity="common", count=1
+        )
+        c = login(club_admin)
+        # Try to create uncommon for same band - should be allowed
+        data = {"band": "2-4", "rarity": "uncommon", "count": "1"}
+        r = c.post(url("magic_entitlement_create", club, template.pk), data)
+        assert r.status_code == 302
+        qs = MagicEntitlement.objects.filter(template=template, min_level=2, max_level=4)
+        assert qs.count() == 2
+
+    def test_edit_without_changes_not_duplicate(self, login, club_admin, club, template):
+        entry = MagicEntitlement.objects.create(
+            template=template, min_level=5, max_level=10, rarity="uncommon", count=1
+        )
+        c = login(club_admin)
+        # Edit with same data - should not be a duplicate error
+        data = {"band": "5-10", "rarity": "uncommon", "count": "1"}
+        r = c.post(url("magic_entitlement_edit", club, template.pk, entry.pk), data)
+        assert r.status_code == 302
+        entry.refresh_from_db()
+        assert entry.count == 1
 
 
 # ---------------------------------------------------------------------------
@@ -301,8 +355,8 @@ class TestMagicOption:
         "background_entry_create",
         "level_coins_list",
         "level_coins_create",
-        "magic_option_list",
-        "magic_option_create",
+        "magic_entitlement_list",
+        "magic_entitlement_create",
     ],
 )
 def test_non_admin_get_403(request, login, club, template, name):
@@ -316,7 +370,7 @@ def test_non_admin_get_403(request, login, club, template, name):
         "class_entry_create",
         "background_entry_create",
         "level_coins_create",
-        "magic_option_create",
+        "magic_entitlement_create",
     ],
 )
 def test_non_admin_post_403(request, login, club, template, name):
@@ -341,7 +395,7 @@ def test_cross_club_404(login, club_admin, club, other_club):
         "class_entry_create",
         "background_entry_list",
         "level_coins_list",
-        "magic_option_list",
+        "magic_entitlement_list",
     ):
         assert c.get(url(name, club, foreign.pk)).status_code == 404
     # An entry belonging to another club's template is 404 too.
@@ -406,10 +460,10 @@ class TestEntryListSelectRelated:
         found = any(a == ("class_option",) for a in calls)
         assert found, f"select_related('class_option') not called, got {calls}"
 
-    def test_magic_option_list_uses_select_related_for_item(
+    def test_magic_entitlement_list_uses_no_select_related(
         self, login, club_admin, club, template, monkeypatch
     ):
-        """MagicOptionListView must call select_related('item') to avoid N+1."""
+        """MagicEntitlementListView must NOT call select_related (orders in Python)."""
         from django.db.models import QuerySet
 
         calls = []
@@ -422,6 +476,6 @@ class TestEntryListSelectRelated:
         monkeypatch.setattr(QuerySet, "select_related", wrapper)
 
         c = login(club_admin)
-        c.get(url("magic_option_list", club, template.pk))
-        found = any(a == ("item",) for a in calls)
-        assert found, f"select_related('item') not called, got {calls}"
+        c.get(url("magic_entitlement_list", club, template.pk))
+        # Should not call select_related at all
+        assert not calls, f"select_related called unexpectedly: {calls}"

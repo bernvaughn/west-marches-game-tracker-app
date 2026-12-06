@@ -271,10 +271,10 @@ EXCLUDED = {
     "starting_equipment:level_coins_create": "Stub view, Entry Mgmt child task.",
     "starting_equipment:level_coins_edit": "Stub view, Entry Mgmt child task.",
     "starting_equipment:level_coins_delete": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_option_list": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_option_create": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_option_edit": "Stub view, Entry Mgmt child task.",
-    "starting_equipment:magic_option_delete": "Stub view, Entry Mgmt child task.",
+    "starting_equipment:magic_entitlement_list": "Stub view, Entry Mgmt child task.",
+    "starting_equipment:magic_entitlement_create": "Stub view, Entry Mgmt child task.",
+    "starting_equipment:magic_entitlement_edit": "Stub view, Entry Mgmt child task.",
+    "starting_equipment:magic_entitlement_delete": "Stub view, Entry Mgmt child task.",
     "starting_equipment:claim": "POST only; claim starting equipment for a character.",
     "starting_equipment:choices": (
         "GET picker page; needs an unclaimed character with choice groups (demo state varies)."
