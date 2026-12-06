@@ -188,7 +188,8 @@ def test_zero_amount_gives_one_wheel():
 
 @pytest.mark.browser
 def test_settle_order_and_time():
-    """Wheels settle left to right; last settles at or below 3.2 s."""
+    """Wheels settle left to right; each animation ends at or below 3 s
+    from play start, measured via getAnimations() endTime."""
     html = _fixture_html()
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -198,65 +199,29 @@ def test_settle_order_and_time():
             _goto_fixture(page, html)
             page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
 
-            # Record settle order via MutationObserver
-            settle_order = page.evaluate("""() => {
-              return new Promise(resolve => {
-                const order = [];
-                const wheels = document.querySelectorAll('.wm-coin-wheel');
-                const check = () => {
-                  wheels.forEach((w, i) => {
-                    if (w.getAttribute('data-wm-wheel-state') === 'settled' &&
-                        !order.includes(i)) {
-                      order.push(i);
-                    }
-                  });
-                  if (order.length === wheels.length) {
-                    resolve(order);
-                  }
-                };
-                const obs = new MutationObserver(check);
-                obs.observe(document.querySelector('[data-wm-coins]'),
-                           { attributes: true, subtree: true });
-                check();
-                setTimeout(() => resolve(order), 6000);
-              });
+            # Measure from play start: read animation endTime right after load.
+            timing = page.evaluate("""() => {
+              const wheels = document.querySelectorAll('.wm-coin-wheel');
+              const strips = Array.from(wheels).map(w => w.querySelector('.wm-coin-strip'));
+              const anims = strips.map(s => s.getAnimations ? s.getAnimations()[0] : null);
+              return anims.map(a => a ? a.effect.getComputedTiming().endTime : null);
             }""")
 
             # Strictly increasing left to right
-            assert settle_order == sorted(settle_order), (
-                f"settle order not left-to-right: {settle_order}"
+            assert timing == sorted(timing), f"endTimes not left-to-right: {timing}"
+            assert len(timing) == 5, f"expected 5 animations, got {len(timing)}"
+            assert all(t is not None and t <= 3000 for t in timing), (
+                f"some endTime exceeds 3000 ms: {timing}"
             )
-            assert len(settle_order) == 5, f"expected 5 wheels, settled {len(settle_order)}"
 
-            # Total settle time within 3.2 s
-            timing = page.evaluate("""() => {
-              return new Promise(resolve => {
-                const times = [];
-                const wheels = document.querySelectorAll('.wm-coin-wheel');
-                const check = () => {
-                  wheels.forEach((w, i) => {
-                    if (w.getAttribute('data-wm-wheel-state') === 'settled' &&
-                        !times.some(t => t.i === i)) {
-                      times.push({ i, t: performance.now() });
-                    }
-                  });
-                  if (times.length === wheels.length) {
-                    resolve(times);
-                  }
-                };
-                const obs = new MutationObserver(check);
-                obs.observe(document.querySelector('[data-wm-coins]'),
-                           { attributes: true, subtree: true });
-                check();
-                setTimeout(() => resolve(times), 6000);
-              });
+            # Final digits match the parts: 5,3,7 / 3 / 1
+            expected = ["5", "3", "7", "3", "1"]
+            digits = page.evaluate("""() => {
+              return Array.from(document.querySelectorAll('.wm-coin-wheel'))
+                .map(w => w.getAttribute('data-wm-digit'));
             }""")
-            if timing:
-                first = timing[0]["t"]
-                last = timing[-1]["t"]
-                assert (last - first) <= 3200, (
-                    f"total settle time {last - first:.0f}ms exceeds 3200ms"
-                )
+            assert digits == expected, f"digit attributes don't match: {digits} vs {expected}"
+
         finally:
             browser.close()
 
@@ -268,7 +233,7 @@ def test_settle_order_and_time():
 
 @pytest.mark.browser
 def test_settle_cap_with_many_wheels():
-    """11 wheels still settle within 3.2 s, strictly left to right."""
+    """11 wheels still settle within 3 s from play start, strictly left to right."""
     parts = '[["pp",123456],["gp",789],["sp",5],["cp",3]]'
     html = _fixture_html().replace(COIN_PARTS, parts)
     with sync_playwright() as pw:
@@ -286,64 +251,80 @@ def test_settle_cap_with_many_wheels():
             )
             assert total_wheels == 11, f"expected 11 wheels, got {total_wheels}"
 
-            settle_order = page.evaluate("""() => {
-              return new Promise(resolve => {
-                const order = [];
-                const wheels = document.querySelectorAll('.wm-coin-wheel');
-                const check = () => {
-                  wheels.forEach((w, i) => {
-                    if (w.getAttribute('data-wm-wheel-state') === 'settled' &&
-                        !order.includes(i)) {
-                      order.push(i);
-                    }
-                  });
-                  if (order.length === wheels.length) {
-                    resolve(order);
-                  }
-                };
-                const obs = new MutationObserver(check);
-                obs.observe(document.querySelector('[data-wm-coins]'),
-                           { attributes: true, subtree: true });
-                check();
-                setTimeout(() => resolve(order), 8000);
-              });
-            }""")
-
-            assert settle_order == sorted(settle_order), (
-                f"settle order not left-to-right: {settle_order}"
-            )
-            assert len(settle_order) == 11, f"expected 11 wheels, settled {len(settle_order)}"
-
+            # Measure from play start using animation endTime
             timing = page.evaluate("""() => {
-              return new Promise(resolve => {
-                const times = [];
-                const wheels = document.querySelectorAll('.wm-coin-wheel');
-                const check = () => {
-                  wheels.forEach((w, i) => {
-                    if (w.getAttribute('data-wm-wheel-state') === 'settled' &&
-                        !times.some(t => t.i === i)) {
-                      times.push({ i, t: performance.now() });
-                    }
-                  });
-                  if (times.length === wheels.length) {
-                    resolve(times);
-                  }
-                };
-                const obs = new MutationObserver(check);
-                obs.observe(document.querySelector('[data-wm-coins]'),
-                           { attributes: true, subtree: true });
-                check();
-                setTimeout(() => resolve(times), 8000);
-              });
+              const wheels = document.querySelectorAll('.wm-coin-wheel');
+              const strips = Array.from(wheels).map(w => w.querySelector('.wm-coin-strip'));
+              const anims = strips.map(s => s.getAnimations ? s.getAnimations()[0] : null);
+              return anims.map(a => a ? a.effect.getComputedTiming().endTime : null);
             }""")
-            if timing:
-                first = timing[0]["t"]
-                last = timing[-1]["t"]
-                assert (last - first) <= 3200, (
-                    f"total settle time {last - first:.0f}ms exceeds 3200ms"
-                )
+
+            assert timing == sorted(timing), f"endTimes not left-to-right: {timing}"
+            assert len(timing) == 11, f"expected 11 animations, got {len(timing)}"
+            assert all(t is not None and t <= 3000 for t in timing), (
+                f"some endTime exceeds 3000 ms: {timing}"
+            )
         finally:
             browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 2c: Wheel shows the right digit
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_wheel_shows_right_digit():
+    """Each wheel shows the wanted digit, in reduced motion and after an
+    animated settle. Checks data-wm-digit and the computed strip transform."""
+    html = _fixture_html()
+    expected_digits = ["5", "3", "7", "3", "1"]
+
+    for reduced in (True, False):
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context(reduced_motion="reduce" if reduced else None)
+            page = context.new_page()
+            try:
+                _goto_fixture(page, html)
+                page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+                if reduced:
+                    page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+
+                # data-wm-digit must match the expected digit for each wheel
+                digits = page.evaluate("""() => {
+                  return Array.from(document.querySelectorAll('.wm-coin-wheel'))
+                    .map(w => w.getAttribute('data-wm-digit'));
+                }""")
+                assert digits == expected_digits, (
+                    f"reduced={reduced}: data-wm-digit {digits} != {expected_digits}"
+                )
+
+                # In reduced motion, the strip transform should put the
+                # wanted digit in the wheel window.
+                if reduced:
+                    transform_ok = page.evaluate("""() => {
+                      const CELL_PX = 1.2 * 16; // 1.2em at 16px base font
+                      const wheels = document.querySelectorAll('.wm-coin-wheel');
+                      return Array.from(wheels).every((w, i) => {
+                        const strip = w.querySelector('.wm-coin-strip');
+                        const computed = window.getComputedStyle(strip);
+                        const transform = computed.transform || '';
+                        const m = transform.match(/matrix\\(1, 0, 0, 1, 0, (-[\\d.]+)\\)/);
+                        if (!m) return false;
+                        const offset = parseFloat(m[1]);
+                        const digit = parseInt(w.getAttribute('data-wm-digit'), 10);
+                        const expectedOffset = -(20 + digit) * CELL_PX;
+                        return Math.abs(offset - expectedOffset) < 1;
+                      });
+                    }""")
+                    assert transform_ok, (
+                        f"reduced={reduced}: strip transforms don't match expected digits"
+                    )
+
+            finally:
+                browser.close()
 
 
 # ----------------------------------------------------------------------

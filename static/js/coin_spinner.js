@@ -20,6 +20,7 @@
   var BASE_MS = 1000;
   var DELTA_MAX = 250;
   var TOTAL_CAP_MS = 1800;
+  var CELL_EM = 1.2;
 
   var mq = window.matchMedia && window.matchMedia(REDUCED_MQ);
   var RUN_TOKEN = 0;
@@ -132,7 +133,7 @@
   function settleWheel(wheel, digit) {
     var strip = wheel.querySelector(".wm-coin-strip");
     if (!strip) return;
-    strip.style.transform = "translateY(-" + (20 + parseInt(digit, 10)) + "em)";
+    strip.style.transform = "translateY(-" + (20 + parseInt(digit, 10)) * CELL_EM + "em)";
     wheel.setAttribute(WHEEL_STATE_ATTR, "settled");
   }
 
@@ -208,7 +209,7 @@
         var anim = strip.animate(
           [
             { transform: "translateY(0)" },
-            { transform: "translateY(-" + (digitVal * 1.2) + "em)" }
+            { transform: "translateY(-" + (20 + digitVal) * CELL_EM + "em)" }
           ],
           {
             duration: duration,

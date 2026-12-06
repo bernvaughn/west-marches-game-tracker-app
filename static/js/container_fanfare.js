@@ -104,8 +104,8 @@
       return;
     }
     if (COIN_SPINNER_READY) return;
+    COIN_SPINNER_READY = true;
     document.addEventListener("wm:coin-spinner-ready", function () {
-      COIN_SPINNER_READY = true;
       window.wmCoinSpinner.play(root);
       liveText(root, messageFor(root));
     }, { once: true });
