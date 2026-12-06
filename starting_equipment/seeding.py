@@ -559,7 +559,10 @@ def _create_items(club: Club) -> int:
                 if weight_lb is not None:
                     specs["weight_hundredth_lb"] = round(weight_lb * 100)
                 # Add coin range fields (empty ITEM_COIN_RANGES for now)
-                specs.update(coin_range_fields(ITEM_COIN_RANGES.get(name, {})))
+                coin_fields = coin_range_fields(ITEM_COIN_RANGES.get(name, {}))
+                specs.update(coin_fields)
+                if coin_fields:
+                    specs["is_container"] = True
                 item_specs[name] = specs
 
     # Collect all unique items from background equipment
@@ -582,7 +585,10 @@ def _create_items(club: Club) -> int:
                 if weight_lb is not None:
                     specs["weight_hundredth_lb"] = round(weight_lb * 100)
                 # Add coin range fields (empty ITEM_COIN_RANGES for now)
-                specs.update(coin_range_fields(ITEM_COIN_RANGES.get(name, {})))
+                coin_fields = coin_range_fields(ITEM_COIN_RANGES.get(name, {}))
+                specs.update(coin_fields)
+                if coin_fields:
+                    specs["is_container"] = True
                 item_specs[name] = specs
 
     # Create items

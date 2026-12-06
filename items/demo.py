@@ -1,3 +1,5 @@
+from items.containers import validate_container_config
+
 from .models import ClubWeightSettings, Item
 from .seed_coin_range import coin_range_fields
 
@@ -162,8 +164,6 @@ def seed(club):
 
     # Validate the container config on a created bag.
     if created:
-        from items.containers import validate_container_config
-
         validate_container_config(coin_bag)
 
     # Demo club counts coin weight toward carrying weight.

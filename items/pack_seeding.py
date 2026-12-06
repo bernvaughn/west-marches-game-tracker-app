@@ -149,7 +149,7 @@ def _get_or_create_content_item(
     if existing:
         return existing, False
 
-    has_coin_range = coin_range is not None and coin_range
+    has_coin_range = bool(coin_range)
     item = Item.objects.create(
         club=club,
         name=content_name,

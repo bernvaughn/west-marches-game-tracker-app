@@ -95,7 +95,7 @@ def _get_or_create_gear_item(
 
     rarity = _get_rarity_for_value(value_cp)
     weight_hundredths = None if weight_lb is None else round(weight_lb * 100)
-    has_coin_range = coins_min_cp is not None and coins_max_cp is not None
+    has_coin_range = coins_min_cp is not None
     item = Item.objects.create(
         club=club,
         name=name,
