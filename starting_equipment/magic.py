@@ -37,7 +37,7 @@ def entitlement_for_level(template: StartingEquipmentTemplate | None, level: int
     Level 1 or no template gives {}. Rows with min_level <= level <= max_level
     add their counts per rarity. Keys are in MAGIC order (common first), no zero values.
     """
-    if template is None or level < 2:
+    if template is None or level is None or level < 2:
         return {}
 
     rows = MagicEntitlement.objects.filter(

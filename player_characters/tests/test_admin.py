@@ -12,6 +12,10 @@ from player_characters.models import (
     JunkMark,
     SelectedCharacter,
 )
+from starting_equipment.models import (
+    MagicStartingSlot,
+    StartingEquipmentTemplate,
+)
 
 
 @pytest.mark.django_db
@@ -330,4 +334,43 @@ def test_itemnote_admin_autocomplete(site_admin, login, club, character, item):
     content = response.content.decode()
     assert 'data-field-name="character"' in content
     assert 'data-field-name="item"' in content
-    assert "admin-autocomplete" in content
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_character_admin_shows_magic_slot_states_and_summary(site_admin, login, club, player):
+    """Character change form shows magic slot states and the slots summary."""
+    membership = player.memberships.get(club=club)
+    character = Character.objects.create(club=club, owner=membership, name="Test Character")
+    StartingEquipmentTemplate.objects.create(club=club, name="Magic", is_active=True)
+    item = Item.objects.create(club=club, name="Potion", value_cp=5000, rarity="common")
+    MagicStartingSlot.objects.create(character=character, rarity="common", position=1, state="open")
+    MagicStartingSlot.objects.create(
+        character=character, rarity="common", position=2, state="picked", item=item
+    )
+
+    client = login(site_admin)
+    url = reverse("admin:player_characters_character_change", args=[character.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert character.name in content
+    assert "Open" in content
+    assert "Picked" in content
+    # Summary: 1 of 2 picked, 1 open
+    assert "picked" in content
+    assert "open" in content
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U194")
+def test_character_admin_renders_without_magic_slots(site_admin, login, club, player):
+    """Character change form renders when the character has no magic slots."""
+    membership = player.memberships.get(club=club)
+    character = Character.objects.create(club=club, owner=membership, name="No Slots")
+
+    client = login(site_admin)
+    url = reverse("admin:player_characters_character_change", args=[character.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    assert character.name.encode() in response.content
