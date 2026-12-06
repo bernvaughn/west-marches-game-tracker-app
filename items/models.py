@@ -1,5 +1,5 @@
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 from accounts.scoping import ClubScopedManager
 from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
@@ -37,6 +37,21 @@ class Item(models.Model):
         blank=True,
         help_text="Weight of one unit in hundredths of a pound. Leave blank if unknown.",
     )
+    coins_min_cp = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Smallest coin amount in copper.",
+    )
+    coins_max_cp = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Largest coin amount in copper.",
+    )
+    coins_round_cp = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Round-to step in copper.",
+    )
 
     objects = ClubScopedManager()
 
@@ -55,10 +70,37 @@ class Item(models.Model):
                 condition=Q(is_stacked=False) | ~Q(unit_name=""),
                 name="item_stacked_needs_unit_name",
             ),
+            models.CheckConstraint(
+                condition=Q(coins_min_cp__isnull=True, coins_max_cp__isnull=True)
+                | Q(coins_min_cp__isnull=False, coins_max_cp__isnull=False),
+                name="item_coins_both_or_neither",
+            ),
+            models.CheckConstraint(
+                condition=Q(coins_min_cp__isnull=True) | Q(coins_max_cp__gte=F("coins_min_cp")),
+                name="item_coins_max_ge_min",
+            ),
+            models.CheckConstraint(
+                condition=Q(coins_max_cp__isnull=True) | Q(coins_max_cp__gte=1),
+                name="item_coins_max_ge_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(coins_round_cp__isnull=True) | Q(coins_round_cp__gte=1),
+                name="item_coins_round_ge_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(coins_round_cp__isnull=True) | Q(coins_max_cp__isnull=False),
+                name="item_coins_round_needs_range",
+            ),
         ]
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_coin_bag(self):
+        """True when this container has a coin range."""
+
+        return self.is_container and self.coins_max_cp is not None
 
 
 class ContainerSlot(models.Model):
@@ -174,6 +216,7 @@ class ContainerOpening(AppendOnlyModel):
     container = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="openings")
     character = models.ForeignKey("player_characters.Character", on_delete=models.PROTECT)
     result = models.JSONField(default=list)
+    coins_cp = models.PositiveIntegerField(default=0)
     created = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
