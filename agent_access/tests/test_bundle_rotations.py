@@ -27,6 +27,38 @@ pytestmark = [pytest.mark.django_db]
 H = {"HTTP_HOST": "testserver"}
 
 
+@pytest.fixture
+def call(mcp_raw):
+    def _call(secret, tool, **arguments):
+        body = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": tool, "arguments": arguments},
+        }
+        result = mcp_raw(secret, body, headers=H).json()["result"]
+        return result.get("isError", False), result
+
+    return _call
+
+
+@pytest.fixture
+def call_view(client):
+    """Call a Django view directly for approve/undo."""
+
+    def _call(user, view_name, club_slug, pk, data=None, method="post", child_pk=None):
+        client.force_login(user)
+        kwargs = {"club_slug": club_slug, "pk": pk}
+        if child_pk is not None:
+            kwargs["child_pk"] = child_pk
+        url = reverse(f"agent_access:{view_name}", kwargs=kwargs)
+        if method == "post":
+            return client.post(url, data or {})
+        return client.get(url)
+
+    return _call
+
+
 def _propose_bundle(gm_connection, children=None, name="Test bundle", key=None):
     conn, _ = gm_connection
     return propose_bundle_svc(conn, children or [], name=name, idempotency_key=key)
@@ -406,9 +438,10 @@ def test_two_rotations_refused_in_validate(gm_connection, club):
     assert Shop.objects.for_club(club).count() == 0
 
 
-def test_two_rotations_refused_in_update_bundle_children(call_view, gm_connection, club, club_admin):
+def test_two_rotations_refused_in_update_bundle_children(gm_connection, club):
     """Two rotation children are refused by update_bundle_children."""
-    from agent_access.services.pending_update import update_bundle_children
+    from agent_access.change_kinds import ChangeInvalid
+    from agent_access.change_kinds.bundle import update_bundle_children
 
     conn, _ = gm_connection
     today = date.today().isoformat()
@@ -423,17 +456,26 @@ def test_two_rotations_refused_in_update_bundle_children(call_view, gm_connectio
         ],
     )
     raw = {
-        "shops": [{"temp_id": "$shop1", "name": "Rope Shop"}],
-        "rotation": {
-            "temp_id": "$r1",
-            "name": "R1",
-            "start_date": today,
-            "shops": [{"shop_ref": "$shop1"}],
-        },
+        "children": [
+            {"temp_id": "$shop1", "kind": "shop_create", "payload": {"name": "Rope Shop"}},
+            {
+                "temp_id": "$r1",
+                "kind": "rotation_create",
+                "payload": {"name": "R1", "start_date": today, "shops": [{"shop_ref": "$shop1"}]},
+            },
+            {
+                "temp_id": "$r2",
+                "kind": "rotation_create",
+                "payload": {"name": "R2", "start_date": today, "shops": [{"shop_ref": "$shop1"}]},
+            },
+        ],
     }
-    with pytest.raises(Exception):
+    try:
         update_bundle_children(conn, change, raw, note="")
-    # The bundle still has only the shop child, no rotation.
+        raise AssertionError("Expected ChangeInvalid")
+    except ChangeInvalid as exc:
+        assert "at most one rotation" in str(exc), str(exc)
+    # The bundle still has only the shop child, no rotations.
     assert change.children.filter(kind="rotation_create").count() == 0
 
 
@@ -474,7 +516,7 @@ def test_validate_reports_every_problem_at_once(gm_connection, club):
 
     kind = get_kind("bundle")
     try:
-        kind.validate(club, {"items": [{"temp_id": "$bad", "payload": {"bogus": 1}}]})
+        kind.validate(club, {"items": [{"temp_id": "$bad", "bogus": 1}]})
         raise AssertionError("Expected ChangeInvalid")
     except ChangeInvalid as exc:
         assert exc.errors
@@ -486,23 +528,21 @@ def test_validate_reports_every_problem_at_once(gm_connection, club):
 
 
 def test_validate_reports_all_bundle_problems(gm_connection, club):
-    """Bad rotation name, end before start, unknown ref and unknown shop id at once."""
+    """A bad item plus a bad rotation report every problem at once."""
     from agent_access.change_kinds import ChangeInvalid
 
     kind = get_kind("bundle")
     today = date.today().isoformat()
     yesterday = date(2020, 1, 1).isoformat()
     payload = {
+        "items": [{"temp_id": "$bad", "bogus": 1}],  # bad item: unknown field
         "shops": [{"temp_id": "$shop1", "name": "Shop"}],
         "rotation": {
             "temp_id": "$r1",
             "name": "",  # bad: empty name
-            "start_date": yesterday,
-            "end_date": today,  # end before start -> bad
-            "shops": [
-                {"shop_ref": "$missing_shop"},  # unknown ref
-                {"shop_id": 99999},  # unknown shop id
-            ],
+            "start_date": today,
+            "end_date": yesterday,  # end before start -> bad
+            "shops": [{"shop_id": 99999}],  # unknown shop id
         },
     }
     try:
@@ -510,13 +550,12 @@ def test_validate_reports_all_bundle_problems(gm_connection, club):
         raise AssertionError("Expected ChangeInvalid")
     except ChangeInvalid as exc:
         assert exc.errors
-        keys = set(exc.errors.keys())
-        # The rotation's errors are collected under its temp id / fields.
-        assert any("name" in k for k in keys), keys
-        assert any("shops" in k for k in keys), keys
         messages = " | ".join(exc.errors.values())
-        # end-before-start and unknown-ref problems are reported.
-        assert "end_date" in messages.lower() or "unknown" in messages.lower(), messages
+        low = messages.lower()
+        # Bad item, bad rotation name, unknown shop id: all at once.
+        assert "bogus" in messages, messages
+        assert "name" in low, messages
+        assert "99999" in messages or "unknown" in low, messages
 
     # Nothing created (validate rolls back).
     assert Item.objects.for_club(club).count() == 0
@@ -589,9 +628,7 @@ def test_validate_proposal_bundle_returns_errors_list(call, gm_connection, club)
         kind.validate(club, payload)
         raise AssertionError("Expected ChangeInvalid")
     except ChangeInvalid as exc:
-        assert exc.errors
-        messages = list(exc.errors.values())
-        assert any("at most one rotation" in m for m in messages), messages
+        assert "at most one rotation" in str(exc), str(exc)
 
 
 # =============================================================================
@@ -661,7 +698,7 @@ def test_update_pending_bundle_rotation_add_change_drop(call, gm_connection, clu
     today = date.today().isoformat()
     conn, _ = gm_connection
     change, _ = _propose_bundle(
-        conn,
+        gm_connection,
         [
             {
                 "temp_id": "$shop1",

@@ -427,6 +427,9 @@ def validate(club, raw: dict) -> dict:
                 _restore_refs(child["cleaned"], child["kind"], id_to_temp)
         transaction.set_rollback(True)
 
+    if errors:
+        raise ChangeInvalid(next(iter(errors.values())), errors=errors)
+
     first_name = (cleaned_children[0]["cleaned"] or {}).get("name") or "unnamed"
     return {
         "name": name or f"Bundle: {first_name}",
