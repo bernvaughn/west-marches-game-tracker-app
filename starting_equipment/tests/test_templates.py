@@ -178,6 +178,35 @@ class TestTemplateDetailView:
         response = client.get(url)
         assert response.status_code == 404
 
+    def test_detail_shows_magic_entitlement_manage_link_when_empty(self, client, club_admin, club):
+        """Detail view shows Magic item entitlements card with Manage link even when empty."""
+        from starting_equipment.models import StartingEquipmentTemplate
+
+        # Create template with no entitlements
+        empty_template = StartingEquipmentTemplate.objects.create(
+            club=club, name="Empty Template", is_active=True
+        )
+        client.force_login(club_admin)
+        url = reverse(
+            "starting_equipment:template_detail",
+            kwargs={"club_slug": club.slug, "pk": empty_template.pk},
+        )
+        response = client.get(url)
+        assert response.status_code == 200
+        content = response.content.decode()
+        # Card should be present
+        assert "Magic item entitlements" in content
+        # Manage link should be present
+        assert "Manage" in content
+        # Empty state text should be present
+        assert "No entitlements configured" in content
+        # Manage link should point to magic_entitlement_list
+        manage_url = reverse(
+            "starting_equipment:magic_entitlement_list",
+            kwargs={"club_slug": club.slug, "template_pk": empty_template.pk},
+        )
+        assert manage_url in content
+
 
 @pytest.mark.django_db
 class TestTemplateEditView:

@@ -43,7 +43,7 @@ class _EntryListView(StartingEquipmentBaseView):
     related_name = None  # attribute on the template holding the entries
     select_related = ()  # FKs the list template reads per row
     page_title = None
-    entry_type = None  # "class" | "background" | "level-coins" | "magic-options"
+    entry_type = None  # "class" | "background" | "level-coins" | "magic-entitlements"
     create_url_name = None
     edit_url_name = None
     delete_url_name = None
