@@ -841,3 +841,131 @@ def test_bundle_detail_renders_waiting_rotation(call_view, gm_connection, club, 
     content = resp.content.decode()
     assert "Waiting for" in content
     assert "Rope Shop" in content
+
+
+# =============================================================================
+# preview_rotation unit tests
+# =============================================================================
+
+
+def test_preview_rotation_name_not_overwritten(club):
+    """preview_rotation keeps the rotation's own name, not the last shop's.
+
+    Bug: the loop variable shadowed the rotation ``name`` field, so the card
+    showed the last shop's name instead of the rotation name.
+    """
+    from types import SimpleNamespace
+
+    from agent_access.previews import preview_rotation
+
+    shop = Shop.objects.create(club=club, name="Frost Apothecary")
+    today = date.today().isoformat()
+    change = SimpleNamespace(
+        club=club,
+        kind="rotation_create",
+        effective_payload={
+            "name": "Winter market",
+            "start_date": today,
+            "end_date": today,
+            "shops": [{"shop_id": shop.pk}],
+        },
+        before={},
+        parent=None,
+    )
+    template, ctx = preview_rotation(change)
+    assert ctx["name"] == "Winter market", ctx
+    assert ctx["name"] != "Frost Apothecary", ctx
+
+
+def test_preview_rotation_shop_ref_no_id_suffix(club):
+    """A shop_ref prints the sibling shop name with no "(shop $...)" id."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from agent_access.previews import preview_rotation
+
+    today = date.today().isoformat()
+    sibling = SimpleNamespace(payload={"name": "Rope Shop"})
+    parent = MagicMock()
+    parent.children.filter(temp_id="$shop1").first.return_value = sibling
+    change = SimpleNamespace(
+        club=club,
+        kind="rotation_create",
+        effective_payload={
+            "name": "Winter market",
+            "start_date": today,
+            "end_date": today,
+            "shops": [{"shop_ref": "$shop1"}],
+        },
+        before={},
+        parent=parent,
+    )
+    template, ctx = preview_rotation(change)
+    assert ctx["name"] == "Winter market", ctx
+    assert ctx["shops"] == [{"shop_id": None, "name": "Rope Shop"}], ctx
+
+
+def test_preview_rotation_shop_id_shows_id_suffix(club):
+    """A shop_id prints the shop name with its id suffix."""
+    from types import SimpleNamespace
+
+    from agent_access.previews import preview_rotation
+
+    shop = Shop.objects.create(club=club, name="Existing Shop")
+    today = date.today().isoformat()
+    change = SimpleNamespace(
+        club=club,
+        kind="rotation_create",
+        effective_payload={
+            "name": "Winter market",
+            "start_date": today,
+            "end_date": today,
+            "shops": [{"shop_id": shop.pk}],
+        },
+        before={},
+        parent=None,
+    )
+    template, ctx = preview_rotation(change)
+    assert ctx["name"] == "Winter market", ctx
+    assert ctx["shops"] == [{"shop_id": shop.pk, "name": "Existing Shop"}], ctx
+
+
+def test_bundle_detail_card_name_is_rotation_name(
+    call_view, gm_connection, club, club_admin, client
+):
+    """Detail card Name shows the rotation name, not a shop name.
+
+    Covers the rendered card: "Name" line must equal the rotation name, shop
+    names must show, and "(shop $" must not appear for refs.
+    """
+    conn, _ = gm_connection
+    today = date.today().isoformat()
+    shop = Shop.objects.create(club=club, name="Frost Apothecary")
+    children = [
+        {
+            "temp_id": "$shop1",
+            "kind": "shop_create",
+            "payload": {"name": "Rope Shop"},
+        },
+        {
+            "temp_id": "$rotation",
+            "kind": "rotation_create",
+            "payload": {
+                "name": "Winter market",
+                "start_date": today,
+                "shops": [{"shop_id": shop.pk}, {"shop_ref": "$shop1"}],
+            },
+        },
+    ]
+    change, _ = _propose_bundle(gm_connection, children)
+
+    resp = call_view(club_admin, "bundle_detail", club.slug, change.pk, method="get")
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    # Name line must be the rotation name.
+    assert "Winter market" in content
+    # The shop name must show; no ref-id suffix.
+    assert "Frost Apothecary" in content
+    assert "(shop $" not in content
+    # shop_id entry gets its numeric id suffix.
+    assert f"(shop {shop.pk})" in content

@@ -141,7 +141,8 @@ def shop_labels(change, shops):
         shop_id = s.get("shop_id")
         shop_ref = s.get("shop_ref")
         if shop_ref is not None:
-            rows.append((shop_ref, _shop_ref_name(change, shop_ref)))
+            # A ref has no permanent id yet; print no id suffix for it.
+            rows.append((None, _shop_ref_name(change, shop_ref)))
         elif shop_id is not None:
             rows.append((shop_id, names.get(shop_id) or f"shop #{shop_id}"))
         else:

@@ -597,8 +597,8 @@ def preview_rotation(change):
         shops = payload.get("shops") or before.get("shops", [])
 
     shop_rows = []
-    for shop_id, name in shop_labels(change, shops):
-        shop_rows.append({"shop_id": shop_id, "name": name})
+    for shop_key, shop_name in shop_labels(change, shops):
+        shop_rows.append({"shop_id": shop_key, "name": shop_name})
 
     ctx = {
         "change": change,
