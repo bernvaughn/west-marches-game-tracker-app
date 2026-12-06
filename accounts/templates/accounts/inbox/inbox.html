@@ -16,17 +16,17 @@
       hx-swap="outerHTML"
       hx-trigger="submit">
   <div id="inbox-bulk-area">
-    <div id="inbox-bulk-bar" class="mb-2 d-flex align-items-center gap-2">
-      <select name="status" class="form-select form-select-sm" aria-label="Bulk status">
+    <div id="inbox-bulk-bar" class="mb-2 d-flex flex-wrap align-items-center gap-2">
+      <select name="status" class="form-select form-select-sm w-auto" aria-label="Bulk status">
         <option value="handled">Mark handled</option>
         <option value="closed">Close</option>
         <option value="open">Reopen</option>
       </select>
+      <button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button>
       <input type="checkbox" class="form-check-input wm-check-sm" id="inbox-select-all"
              data-wm-check-all data-wm-check-all-for="message_ids" hidden
              title="Select all" aria-label="Select all messages">
       <label class="form-check-label text-nowrap" for="inbox-select-all">Select all</label>
-      <button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button>
     </div>
 
     <div id="inbox-list" hx-get="{{ request.get_full_path }}" hx-trigger="inboxChanged from:body" hx-select="#inbox-list" hx-swap="outerHTML" hx-disinherit="*">
@@ -51,26 +51,32 @@
     <td class="wm-msg-col d-none d-sm-table-cell">{% include "accounts/inbox/_message_body.html" with message=m %}</td>
     <td class="wm-date d-none d-sm-table-cell">{{ m.created|date:"DATETIME_FORMAT" }}</td>
     <td class="wm-col-optional">{% include "components/status_badge.html" with value=m.status text=m.get_status_display %}</td>
-    <td class="actions"><div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for this message from {{ m.sender.user.display_name }}">
-      {% if m.status == "open" %}
-      {% url 'accounts:message_status_confirm' request.club.slug m.pk "handled" as u %}<a class="btn btn-sm btn-outline-secondary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Mark handled" aria-label="Mark handled">{% include "components/icon.html" with name="check-lg" %}</a>
-      {% url 'accounts:message_status_confirm' request.club.slug m.pk "closed" as u %}<a class="btn btn-sm btn-outline-secondary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Close" aria-label="Close">{% include "components/icon.html" with name="x-lg" %}</a>
-      {% else %}
-      {% url 'accounts:message_status_confirm' request.club.slug m.pk "open" as u %}<a class="btn btn-sm btn-outline-secondary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Reopen" aria-label="Reopen">{% include "components/icon.html" with name="arrow-counterclockwise" %}</a>
-      {% endif %}
+    <td class="actions"><div class="wm-row-actions d-flex flex-column flex-sm-row align-items-start gap-2" role="group" aria-label="Actions for this message from {{ m.sender.user.display_name }}">
+      <div class="btn-group btn-group-sm" role="group" aria-label="Status">
+        {% if m.status == "open" %}
+        {% url 'accounts:message_status_confirm' request.club.slug m.pk "handled" as u %}<a class="btn btn-sm btn-outline-secondary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Mark handled" aria-label="Mark handled">{% include "components/icon.html" with name="check-lg" %}</a>
+        {% url 'accounts:message_status_confirm' request.club.slug m.pk "closed" as u %}<a class="btn btn-sm btn-outline-secondary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Close" aria-label="Close">{% include "components/icon.html" with name="x-lg" %}</a>
+        {% else %}
+        {% url 'accounts:message_status_confirm' request.club.slug m.pk "open" as u %}<a class="btn btn-sm btn-outline-secondary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Reopen" aria-label="Reopen">{% include "components/icon.html" with name="arrow-counterclockwise" %}</a>
+        {% endif %}
+      </div>
       {% if m.kind == "starting_request" %}
         {% if request.membership.is_club_admin or request.membership.is_game_master %}
           {% with m.starting_request.first as sr %}
           {% if sr %}
-          {% url 'starting_equipment:request_decide_confirm' request.club.slug sr.pk "approve" as u %}<a class="btn btn-sm btn-outline-success" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Grant starting equipment" aria-label="Grant">{% include "components/icon.html" with name="check-lg" %}</a>
-          {% url 'starting_equipment:request_decide_confirm' request.club.slug sr.pk "decline" as u %}<a class="btn btn-sm btn-outline-danger" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Decline" aria-label="Decline">{% include "components/icon.html" with name="x-lg" %}</a>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Decision">
+          {% url 'starting_equipment:request_decide_confirm' request.club.slug sr.pk "approve" as u %}<a class="btn btn-sm btn-outline-success" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Grant starting equipment" aria-label="Grant">{% include "components/icon.html" with name="hand-thumbs-up" %}</a>
+          {% url 'starting_equipment:request_decide_confirm' request.club.slug sr.pk "decline" as u %}<a class="btn btn-sm btn-outline-danger" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Decline" aria-label="Decline">{% include "components/icon.html" with name="hand-thumbs-down" %}</a>
+          </div>
           {% endif %}
           {% endwith %}
         {% endif %}
       {% elif m.kind != "stock_request" %}
+      <div class="btn-group btn-group-sm" role="group" aria-label="Give">
       {% url 'accounts:message_give_coins' request.club.slug m.pk as u %}<a class="btn btn-sm btn-outline-primary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Give coins" aria-label="Give coins">{% include "components/icon.html" with name="coin" %}</a>
       {% url 'accounts:message_give_items' request.club.slug m.pk as u %}<a class="btn btn-sm btn-outline-primary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Give items" aria-label="Give items">{% include "components/icon.html" with name="box-seam" %}</a>
       {% url 'accounts:message_give_map' request.club.slug m.pk as u %}<a class="btn btn-sm btn-outline-primary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Give map credit" aria-label="Give map credit">{% include "components/icon.html" with name="map" %}</a>
+      </div>
       {% endif %}
     </div></td>
   </tr>
