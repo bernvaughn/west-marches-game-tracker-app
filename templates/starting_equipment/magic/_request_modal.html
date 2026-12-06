@@ -1,0 +1,57 @@
+{% extends "components/modal_frame.html" %}
+{% load accounts_tags static %}
+
+{% block title %}Request a new magic item{% endblock %}
+
+{% block body %}
+<div class="mb-3">
+    {{ form.name.errors }}
+    <label for="id_name" class="form-label">Item name</label>
+    <input
+        type="text"
+        class="form-control{% if form.name.errors %} is-invalid{% endif %}"
+        id="id_name"
+        name="name"
+        value="{{ form.name.value|default:'' }}"
+        maxlength="200"
+        placeholder="e.g. Moonblade of the Adventurer"
+        required
+    >
+    <div class="form-text">The name of the magic item you would like (max 200 characters).</div>
+</div>
+
+<div class="mb-3">
+    {{ form.description.errors }}
+    <label for="id_description" class="form-label">Description</label>
+    <textarea
+        class="form-control{% if form.description.errors %} is-invalid{% endif %}"
+        id="id_description"
+        name="description"
+        rows="4"
+        maxlength="5000"
+        placeholder="What does it look like? What does it do?"
+        required>{{ form.description.value|default:'' }}</textarea>
+    <div class="form-text">Describe the item (max 5000 characters).</div>
+</div>
+{% endblock %}
+
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+<button type="submit" class="btn btn-primary">Send request</button>
+{% endblock %}
+
+{% block content %}
+<form
+    method="post"
+    action="{{ request_url }}"
+    hx-post="{{ request_url }}"
+    hx-target="#app-modal .modal-content"
+    hx-swap="innerHTML"
+>
+    {% csrf_token %}
+    <input type="hidden" name="club_slug" value="{{ club.slug }}">
+    <input type="hidden" name="character_pk" value="{{ character.pk }}">
+    <input type="hidden" name="slot_pk" value="{{ slot.pk }}">
+    {{ block.super }}
+</form>
+{% endblock %}

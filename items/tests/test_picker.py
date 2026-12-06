@@ -260,3 +260,54 @@ def test_picker_results_show_coin_range_for_coin_bag(login, club_admin, club):
     content = r.content.decode()
     assert "Coin Bag" in content
     assert "5 gp to 50 gp" in content
+
+
+def test_search_function_rarity_filter(club, membership):
+    """Test that search_items respects rarity parameter."""
+    Item.objects.create(club=club, name="Common Item", value_cp=100, rarity="common")
+    Item.objects.create(club=club, name="Uncommon Item", value_cp=200, rarity="uncommon")
+    Item.objects.create(club=club, name="Rare Item", value_cp=300, rarity="rare")
+
+    results = search_items(club, membership, "", rarity="common")
+    assert len(results) == 1
+    assert results[0].name == "Common Item"
+
+    results = search_items(club, membership, "", rarity="uncommon")
+    assert len(results) == 1
+    assert results[0].name == "Uncommon Item"
+
+
+@pytest.fixture
+def flagged_item(club):
+    """Item flagged as not allowed as starting equipment."""
+    return Item.objects.create(
+        club=club, name="Flagged Item", value_cp=100, rarity="common", no_starting_equipment=True
+    )
+
+
+def test_search_function_allowed_as_starting_filters_flagged(club, membership, flagged_item):
+    """Test that allowed_as_starting=True excludes flagged items."""
+    Item.objects.create(club=club, name="Allowed Item", value_cp=100, rarity="common")
+
+    results = search_items(club, membership, "", rarity="common", allowed_as_starting=True)
+    names = {r.name for r in results}
+    assert "Allowed Item" in names
+    assert "Flagged Item" not in names
+
+    results = search_items(club, membership, "", rarity="common", allowed_as_starting=False)
+    names = {r.name for r in results}
+    assert "Allowed Item" in names
+    assert "Flagged Item" in names
+
+
+def test_search_function_default_unchanged(club, membership):
+    """Test that default search_items behavior is unchanged."""
+    Item.objects.create(club=club, name="Item A", value_cp=100)
+    Item.objects.create(club=club, name="Item B", value_cp=200)
+
+    results = search_items(club, membership, "")
+    assert len(results) == 2
+
+    results = search_items(club, membership, "Item A")
+    assert len(results) == 1
+    assert results[0].name == "Item A"

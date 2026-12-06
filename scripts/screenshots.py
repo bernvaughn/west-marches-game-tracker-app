@@ -96,6 +96,17 @@ def _wait_for(url: str, proc: subprocess.Popen, timeout=30):
     raise RuntimeError("Dev server did not start.")
 
 
+def parse_demo_password(stdout: str) -> str:
+    """Extract the demo password from seed_demo output.
+
+    The output contains a line like: "Password for all: <password>"
+    """
+    for line in stdout.splitlines():
+        if line.strip().startswith("Password for all:"):
+            return line.split("Password for all:")[1].strip()
+    raise RuntimeError("Failed to extract demo password from seed_demo output")
+
+
 def parse_widths(text: str) -> tuple[int, ...]:
     try:
         widths = tuple(int(w) for w in text.split(",") if w.strip())
@@ -180,11 +191,7 @@ def main() -> int:
             timeout=timeout_sec if timeout_sec else None,
         )
         if cmd == "seed_demo":
-            # Extract password from output: "Password for all: <password>"
-            for line in result.stdout.splitlines():
-                if line.strip().startswith("Password for all:"):
-                    demo_password = line.split("Password for all:")[1].strip()
-                    break
+            demo_password = parse_demo_password(result.stdout)
         print(f"{cmd} done")
     if not demo_password:
         raise RuntimeError("Failed to extract demo password from seed_demo output")
@@ -193,7 +200,7 @@ def main() -> int:
     django.setup()
     from scripts.screenshot_pages import demo_objects, extra_fixtures
 
-    extra_fixtures()
+    extra_fixtures(demo_password)
     demo = demo_objects()
     if timeout_sec and time.time() - start_time > timeout_sec:
         raise RuntimeError(f"Overall timeout of {timeout_sec}s exceeded")

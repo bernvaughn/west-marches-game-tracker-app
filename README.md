@@ -67,7 +67,12 @@ PLAYWRIGHT_BROWSERS_PATH=./pw-browsers uv run python scripts/console_sweep.py
 
 The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue, a default starting equipment template and a General Store. It seeds no characters, quests or maps. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
 
+The seven standard starting packs are containers with their PHB contents, so a character can open them. Coin bags are containers with a coin range (min, max, optional round-to step) instead of slots; opening one rolls an amount and adds a coin line to the ledger.
+
 `seed_demo` fills a demo club with characters, shops, quests and sessions so every page has something to show. Clubs that already exist do not get seed data added later. [docs/EXISTING_CLUBS.md](docs/EXISTING_CLUBS.md) lists the catch-up commands that bring them up to date.
+
+Additional demo data:
+- **Coin bag**: Coin purse (5 gp to 50 gp, rounded to 5 gp) is a container with a coin range.
 
 ### Trying the MCP endpoint
 

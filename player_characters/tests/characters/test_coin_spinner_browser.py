@@ -32,7 +32,6 @@ def _read_static(name):
 
 def _fixture_html(
     with_items=False,
-    with_replay=False,
     bad_parts=False,
     no_script=False,
     no_coins=False,
@@ -63,9 +62,6 @@ def _fixture_html(
         items_html = """
     <div data-wm-reveal></div>
 """
-    replay_html = ""
-    if with_replay:
-        replay_html = "<button data-wm-fanfare-replay>Replay</button>"
     script_tags = ""
     if not no_script:
         script_tags = f"""
@@ -91,7 +87,6 @@ def _fixture_html(
   <div data-fanfare data-container-icon="📦">
 {coins_block}{items_html}
     <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
-    {replay_html}
   </div>
 </body>
 </html>"""
@@ -501,8 +496,10 @@ def test_text_visible_without_js():
 
 @pytest.mark.browser
 def test_replay_replays_spinner_no_fetch():
-    """Replay button replays the spinner; no server requests after click."""
-    html = _fixture_html(with_replay=True)
+    """Replay button replays the spinner; no server requests after click.
+    Uses the real button created by container_fanfare.js. Asserts state goes
+    unset then settled, and that new animations run."""
+    html = _fixture_html()
     requests = []
 
     with sync_playwright() as pw:
@@ -518,17 +515,69 @@ def test_replay_replays_spinner_no_fetch():
             # Wait for initial settle
             page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
 
-            # Clear request tracking (keep listener, just clear the list)
+            # Clear request tracking
             requests.clear()
 
-            # Click Replay
+            # Click the REAL replay button (created by container_fanfare.js)
+            # and watch data-wm-coins-state go unset then settled
             page.click("[data-wm-fanfare-replay]")
 
-            # Wheels should settle again after replay
+            # State should go unset (cleared at start of play)
+            page.wait_for_function(
+                '!document.querySelector("[data-wm-coins]").hasAttribute("data-wm-coins-state")',
+                timeout=5000,
+            )
+
+            # Then state should become settled again
             page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+
+            # Verify animations ran on strips after replay
+            anim_count = page.evaluate("""() => {
+              let n = 0;
+              document.querySelectorAll('.wm-coin-strip').forEach(s => {
+                n += s.getAnimations ? s.getAnimations().length : 0;
+              });
+              return n;
+            }""")
+            assert anim_count > 0, "expected animations on strips after replay"
 
             # No new requests after replay
             assert len(requests) == 0, f"replay made {len(requests)} request(s)"
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
+# Test 5b: Reduced motion (no Replay button visible)
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_reduced_motion_no_replay_button():
+    """With prefers-reduced-motion, wheels settle at once and the
+    Replay button is hidden by CSS (there is nothing to replay)."""
+    html = _fixture_html()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(reduced_motion="reduce")
+        page = context.new_page()
+        try:
+            _goto_fixture(page, html)
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+
+            # Wait for initial settle
+            page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+
+            # State is settled
+            state = page.evaluate(
+                'document.querySelector("[data-wm-coins]").getAttribute("data-wm-coins-state")'
+            )
+            assert state == "settled", f"expected settled, got {state}"
+
+            # Replay button should NOT be visible (hidden by CSS in reduced motion)
+            replay = page.locator("[data-wm-fanfare-replay]")
+            assert replay.count() == 1, "Replay button should exist in DOM"
+            assert not replay.is_visible(), "Replay button should be hidden in reduced motion"
         finally:
             browser.close()
 
@@ -646,6 +695,71 @@ def test_modal_waits_for_shown():
 
 
 # ----------------------------------------------------------------------
+# Test 7b: Full page (no modal shown)
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.browser
+def test_full_page_no_modal_starts_at_once():
+    """On the full result page (not inside a modal), the spinner starts
+    immediately even though a hidden, closed #app-modal exists as a sibling.
+    No shown.bs.modal event is ever dispatched. Wheels build and settle."""
+    main_html = f"""<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Full page test</title>
+<link rel="stylesheet" href="{COIN_SPINNER_CSS}">
+<link rel="stylesheet" href="{CONTAINER_FANFARE_CSS}">
+<script src="{COIN_SPINNER_JS}" defer></script>
+<script src="{CONTAINER_FANFARE_JS}" defer></script>
+</head>
+<body>
+  <div class="modal fade" id="app-modal" style="display: none;">
+    <div class="modal-content"></div>
+  </div>
+  <div data-fanfare data-container-icon="📦">
+    <div data-wm-coins data-wm-coins-cp="53731" data-wm-coin-parts='{COIN_PARTS}'>
+      <p data-wm-coins-text>+537 gp 3 sp 1 cp</p>
+      <div data-wm-coin-wheels aria-hidden="true"></div>
+    </div>
+    <div data-wm-reveal></div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+</body>
+</html>"""
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context()
+        page = context.new_page()
+        try:
+            _serve_static(page)
+            _serve_fixture(page, main_html, path="/")
+            page.goto(f"{FIXTURE_ORIGIN}/")
+            page.wait_for_load_state("networkidle")
+
+            # No shown.bs.modal is dispatched. Spinner must start anyway
+            # because the fanfare container is NOT inside #app-modal.
+            page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
+            page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+
+            # Live text holds the coin sentence
+            page.wait_for_function(
+                'document.querySelector("[data-wm-live]").textContent.includes("You received")',
+                timeout=5000,
+            )
+            live = page.locator("[data-wm-live]")
+            assert "You received 537 gp 3 sp 1 cp." in live.text_content()
+
+            # State is settled
+            state = page.evaluate(
+                'document.querySelector("[data-wm-coins]").getAttribute("data-wm-coins-state")'
+            )
+            assert state == "settled", f"expected settled, got {state}"
+        finally:
+            browser.close()
+
+
+# ----------------------------------------------------------------------
 # Test 8: Coin-only bag
 # ----------------------------------------------------------------------
 
@@ -654,7 +768,7 @@ def test_modal_waits_for_shown():
 def test_coin_only_bag_has_replay_and_no_empty_message():
     """A bag with coins but no items gets a Replay button; live text
     has no "Nothing was inside."."""
-    html = _fixture_html(with_replay=True)
+    html = _fixture_html()
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         context = browser.new_context()
@@ -663,7 +777,7 @@ def test_coin_only_bag_has_replay_and_no_empty_message():
             _goto_fixture(page, html)
             page.wait_for_selector("[data-wm-coins-built]", timeout=5000)
 
-            # Replay button exists
+            # Replay button exists (created by container_fanfare.js)
             replay = page.locator("[data-wm-fanfare-replay]")
             assert replay.count() > 0
 

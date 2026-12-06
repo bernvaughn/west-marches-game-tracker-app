@@ -70,13 +70,14 @@ class TestStartingEquipmentRequestsOnSheet:
         assert "wm-badge--success" in content
 
     def test_empty_state_shows_when_no_requests(self, club, login, player, character):
-        """Empty state text shows when the character has no requests."""
+        """Legacy requests details block is absent when the character has no requests."""
         client = login(player)
         response = client.get(detail_url(club, character))
 
         assert response.status_code == 200
         content = response.content.decode()
-        assert "No magic starting item requests." in content
+        assert "Legacy magic item requests" not in content
+        assert "Magic starting items" in content
 
     def test_visible_to_player_game_master_club_admin_site_admin(
         self, club, login, player, game_master, club_admin, site_admin, character, item
@@ -89,7 +90,7 @@ class TestStartingEquipmentRequestsOnSheet:
             response = client.get(detail_url(club, character))
             assert response.status_code == 200, f"Failed for {user}"
             content = response.content.decode()
-            assert "Magic starting item requests" in content
+            assert "Magic starting items" in content
             assert item.name in content
 
     def test_not_visible_to_other_club_member(self, club, login, other_player, character, item):

@@ -48,7 +48,7 @@ def seed(club):
         status=StartingEquipmentRequest.Status.PENDING,
     )
 
-    # Linked inbox message. Like request_new, the sender is the requesting player.
+    # Linked inbox message. The sender is the requesting player's membership.
     msg = Message.objects.create(
         club=club,
         sender=tilda.owner,

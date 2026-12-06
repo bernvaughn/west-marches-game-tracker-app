@@ -347,12 +347,17 @@ def test_demo_new_club_parity():
     new_club = Club.objects.create(name="Parity Club", slug="parity-club")
     seed_new_club(new_club)
 
-    # Pack names
+    # Pack names (exclude demo-only Coin purse)
+    DEMO_ONLY_CONTAINERS = {"Coin purse"}
     demo_packs = set(
-        Item.objects.filter(club=demo_club, is_container=True).values_list("name", flat=True)
+        Item.objects.filter(club=demo_club, is_container=True)
+        .exclude(name__in=DEMO_ONLY_CONTAINERS)
+        .values_list("name", flat=True)
     )
     new_packs = set(
-        Item.objects.filter(club=new_club, is_container=True).values_list("name", flat=True)
+        Item.objects.filter(club=new_club, is_container=True)
+        .exclude(name__in=DEMO_ONLY_CONTAINERS)
+        .values_list("name", flat=True)
     )
     assert demo_packs == new_packs
 

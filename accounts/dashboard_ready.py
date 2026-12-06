@@ -315,6 +315,33 @@ def build_ready(request, club, character, membership, now):
             }
         )
 
+    # --- Claim magic starting items --------------------------------------
+    from starting_equipment.magic import (
+        active_template,
+        magic_claim_done,
+        magic_step_open,
+    )
+
+    template = active_template(club)
+    if (
+        template is not None
+        and life.can_act(character)
+        and magic_step_open(character, template)
+        and not magic_claim_done(character)
+    ):
+        rows.append(
+            {
+                "key": "magic_starting_items",
+                "label": "Claim magic starting items",
+                "detail": None,
+                "url": reverse(
+                    "starting_equipment:magic_step",
+                    kwargs={"club_slug": club.slug, "character_pk": character.pk},
+                ),
+                "done": False,
+            }
+        )
+
     done_count = sum(1 for row in rows if row["done"])
     total = len(rows)
     percent = int(round(done_count / total * 100)) if total else 0

@@ -24,7 +24,12 @@ from accounts.permissions import (
 from items.models import ClubWeightSettings
 from ledger.models import LedgerEntry, LedgerLine
 from quests.services import needed_by_open_quests
-from starting_equipment.models import StartingEquipmentTemplate
+from starting_equipment.magic import MAGIC, magic_claim_done, magic_step_open
+from starting_equipment.models import (
+    MagicItemRequest,
+    MagicStartingSlot,
+    StartingEquipmentTemplate,
+)
 from starting_equipment.services import (
     claim_starting_equipment,
     explain_starting_equipment,
@@ -366,6 +371,29 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             ctx["starting_requests"] = character.starting_requests.select_related(
                 "item", "decided_by"
             ).order_by("-created")
+            # Magic starting item slots (no side effects on GET)
+            rarity_rank = {r: i for i, r in enumerate(MAGIC)}
+            magic_slots = list(character.magic_slots.select_related("item", "request").all())
+            magic_slots.sort(key=lambda slot: (rarity_rank.get(slot.rarity, 99), slot.position))
+            for slot in magic_slots:
+                slot.state_label = {
+                    MagicStartingSlot.State.OPEN: "Open",
+                    MagicStartingSlot.State.REQUESTED: "Waiting on an admin",
+                    MagicStartingSlot.State.PICKED: "Picked",
+                }[slot.state]
+                slot.decline_note = (
+                    slot.request.decision_note
+                    if slot.state == MagicStartingSlot.State.OPEN
+                    and slot.request_id
+                    and slot.request.status == MagicItemRequest.Status.DECLINED
+                    else None
+                )
+            ctx["magic_slots"] = magic_slots
+            ctx["can_open_magic_step"] = (
+                (is_owner or admin or gm)
+                and magic_step_open(character, template)
+                and not magic_claim_done(character)
+            )
             # Player-written items for the inventory table
             ctx["player_entries"] = character.player_items.for_club(request.club).all()
             ctx["can_add_player_item"] = can_view_inventory(request.user, character)

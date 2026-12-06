@@ -13,6 +13,7 @@ from django.utils import timezone
 from accounts.models import Club
 from items.models import Item
 from items.rarity import BANDS, Rarity
+from items.seed_coin_range import coin_range_fields
 from shops.gear import GENERAL_STORE_GEAR
 from shops.models import Rotation, Shop, ShopStock
 
@@ -74,6 +75,9 @@ def _get_or_create_gear_item(
     value_units: int = 1,
     description: str = "",
     weight_lb: float | None = None,
+    coins_min_cp: int | None = None,
+    coins_max_cp: int | None = None,
+    coins_round_cp: int | None = None,
 ) -> tuple[Item | None, bool]:
     """Get or create a gear item by case-insensitive name.
 
@@ -81,6 +85,7 @@ def _get_or_create_gear_item(
     If the only match is retired, returns (None, False) so the caller can skip it.
     When ``weight_lb`` is given, the new item is born with that weight
     (hundredths of a pound); otherwise its weight is left blank.
+    If a coin range is given, the item is created as a container with that range.
     """
     existing = Item.objects.filter(club=club, name__iexact=name).order_by("retired", "pk").first()
     if existing:
@@ -90,6 +95,7 @@ def _get_or_create_gear_item(
 
     rarity = _get_rarity_for_value(value_cp)
     weight_hundredths = None if weight_lb is None else round(weight_lb * 100)
+    has_coin_range = coins_min_cp is not None
     item = Item.objects.create(
         club=club,
         name=name,
@@ -97,12 +103,15 @@ def _get_or_create_gear_item(
         symbol=icon,
         rarity=rarity,
         retired=False,
-        is_container=False,
+        is_container=has_coin_range,
         is_stacked=unit_name is not None,
         unit_name=unit_name or "",
         value_units=value_units if unit_name else 1,
         weight_hundredth_lb=weight_hundredths,
         description=description,
+        coins_min_cp=coins_min_cp,
+        coins_max_cp=coins_max_cp,
+        coins_round_cp=coins_round_cp,
     )
     return item, True
 
@@ -135,6 +144,13 @@ def seed_default_general_store(club: Club) -> GeneralStoreSummary:
         items_created = 0
         gear_items_with_bundle = []  # list of (item, bundle_units)
         for gear in GENERAL_STORE_GEAR:
+            coin_fields = coin_range_fields(
+                {
+                    "coins_min_cp": gear.coins_min_cp,
+                    "coins_max_cp": gear.coins_max_cp,
+                    "coins_round_cp": gear.coins_round_cp,
+                }
+            )
             item, created = _get_or_create_gear_item(
                 club,
                 gear.name,
@@ -144,6 +160,7 @@ def seed_default_general_store(club: Club) -> GeneralStoreSummary:
                 gear.value_units,
                 gear.description,
                 weight_lb=gear.weight_lb,
+                **coin_fields,
             )
             if item is not None:
                 bundle_units = gear.value_units if gear.unit_name else 1

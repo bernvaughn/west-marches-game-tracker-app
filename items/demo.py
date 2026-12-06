@@ -1,4 +1,7 @@
+from items.containers import validate_container_config
+
 from .models import ClubWeightSettings, Item
+from .seed_coin_range import coin_range_fields
 
 # Weights for demo-only items not covered by SRD or gear lists (hundredths of a lb).
 # Filled only while blank, so an admin-set weight survives a re-run.
@@ -130,6 +133,43 @@ def seed(club):
         if item is not None and item.weight_hundredth_lb is None:
             item.weight_hundredth_lb = weight_hundredths
             item.save(update_fields=["weight_hundredth_lb"])
+
+    # Demo coin bag: Coin purse (5 gp to 50 gp, rounded to 5 gp).
+    # Uses get_or_create so an admin-edited range survives a re-run.
+    # An existing bag with slots gets no range. An existing bag without slots
+    # gets the range only while its range fields are blank.
+    coin_bag_defaults = {
+        "value_cp": 1500,  # 15 gp typical value
+        "symbol": "🪙",
+        "rarity": "standard",
+        "is_container": True,
+        **coin_range_fields(
+            {
+                "coins_min_cp": 500,  # 5 gp
+                "coins_max_cp": 5000,  # 50 gp
+                "coins_round_cp": 500,  # 5 gp
+            }
+        ),
+    }
+    coin_bag, created = Item.objects.get_or_create(
+        club=club,
+        name="Coin purse",
+        defaults=coin_bag_defaults,
+    )
+    if not created:
+        # Fill blank range on an existing bag without slots.
+        if not coin_bag.slots.exists():
+            updated = []
+            for key in ("coins_min_cp", "coins_max_cp", "coins_round_cp"):
+                if getattr(coin_bag, key) is None:
+                    setattr(coin_bag, key, coin_bag_defaults[key])
+                    updated.append(key)
+            if updated:
+                coin_bag.save(update_fields=updated)
+
+    # Validate the container config on a created bag.
+    if created:
+        validate_container_config(coin_bag)
 
     # Demo club counts coin weight toward carrying weight.
     ClubWeightSettings.objects.get_or_create(

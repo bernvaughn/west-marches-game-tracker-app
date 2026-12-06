@@ -63,12 +63,13 @@ class Page:
     modal_url: Callable[[SimpleNamespace], str] | None = None
 
 
-def _role_users(club):
+def _role_users(club, password=None):
     """A game master who is not a club admin, and a club admin who is not a game master."""
     from accounts.demo import _user
     from accounts.models import Membership
 
-    password = secrets.token_urlsafe(16)
+    if password is None:
+        password = secrets.token_urlsafe(16)
     for email, name, gm, admin in (
         ("gm-only@example.com", "Gale the Game Master", True, False),
         ("clubadmin@example.com", "Cleo the Club Admin", False, True),
@@ -162,7 +163,7 @@ def _play_session(club):
         )
 
 
-def extra_fixtures():
+def extra_fixtures(password=None):
     """Add objects that `seed_demo` lacks. Safe to run twice.
 
     Each helper is a `get_or_create`, so a second run changes nothing.
@@ -187,7 +188,7 @@ def extra_fixtures():
     old_brannoc.archived_at = timezone.now()
     old_brannoc.shop_open = False
     old_brannoc.save()
-    _role_users(club)
+    _role_users(club, password)
     _junk(aria)
     _point_request(club, aria)
     _player_written_items(club, aria)
@@ -285,8 +286,12 @@ EXCLUDED = {
     "starting_equipment:request_decide": "POST only; admin/GM approve or decline.",
     "starting_equipment:request_decide_confirm": "HTMX confirm modal; needs a starting request PK.",
     "starting_equipment:request_status": "HTMX partial for a request status row.",
+    "starting_equipment:magic_request": "New magic item request modal; needs a slot pk.",
     "starting_equipment:magic_request_decide": "Club admin approve/decline magic item request.",
     "starting_equipment:magic_request_decide_confirm": "HTMX confirm modal; magic item request PK.",
+    "starting_equipment:magic_step": "New magic starting items step; "
+    "screenshot deferred to review.",
+    "starting_equipment:magic_pick": "New magic item pick modal; screenshot deferred to review.",
     "mcp": "A JSON-RPC endpoint, not a page.",
     "oauth2_provider:oauth-server-metadata": "A JSON metadata document.",
     "oauth2_provider:oauth-resource-metadata": "A JSON metadata document.",
@@ -592,12 +597,6 @@ def _build_pages() -> list[Page]:
         # ledger
         P("ledger-index", "gm", _c("ledger:index")),
         P("ledger-character-history", "alice", _c("ledger:character_history", "aria.pk")),
-        # starting equipment
-        P(
-            "starting-equipment-request-new",
-            "alice",
-            _c("starting_equipment:request_new", "aria.pk"),
-        ),
         # map
         P("map-index-alice", "alice", _c("map:index")),
         P("map-index-gm", "gm", _c("map:index")),
