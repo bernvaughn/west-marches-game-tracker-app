@@ -1,0 +1,50 @@
+{% extends "components/modal_frame.html" %}
+{% load accounts_tags loot_tags static life_tags %}
+
+{% block title %}Pick a {{ slot.get_rarity_display }} magic item{% endblock %}
+
+{% block body %}
+<div class="mb-3">
+    <label for="id_q" class="form-label">Search</label>
+    <div class="input-group">
+        <input
+            type="search"
+            class="form-control"
+            id="id_q"
+            name="q"
+            value="{{ query }}"
+            placeholder="Search by name, type, or trait..."
+            hx-get="{{ pick_url }}"
+            hx-trigger="keyup changed delay:300ms, search"
+            hx-target="#picker-results"
+            hx-include="[name='q']"
+            autocomplete="off"
+        >
+        <span class="input-group-text" aria-hidden="true">{% include "components/icon.html" with name="search" %}</span>
+    </div>
+</div>
+
+<div id="picker-results">
+    {% include "starting_equipment/magic/_picker_results.html" %}
+</div>
+{% endblock %}
+
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% endblock %}
+
+{% block content %}
+<form
+    method="get"
+    action="{{ pick_url }}"
+    hx-get="{{ pick_url }}"
+    hx-target="#app-modal .modal-content"
+    hx-swap="innerHTML"
+>
+    {% csrf_token %}
+    <input type="hidden" name="club_slug" value="{{ club.slug }}">
+    <input type="hidden" name="character_pk" value="{{ character.pk }}">
+    <input type="hidden" name="slot_pk" value="{{ slot.pk }}">
+    {{ block.super }}
+</form>
+{% endblock %}

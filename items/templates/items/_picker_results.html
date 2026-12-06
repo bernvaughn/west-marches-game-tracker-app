@@ -6,46 +6,82 @@ Context:
 - query: search query string
 - include_retired: boolean
 - multi: boolean for multi-pick mode
+- pick_url: optional URL to POST to when picking an item (magic step pick mode)
+- rarity_label: optional label for the empty state (e.g., "uncommon")
 {% endcomment %}
 {% load accounts_tags loot_tags %}
 
 {% if items %}
   {% for item in items %}
-    <button
-      type="button"
-      class="dropdown-item wm-item-picker-result d-flex align-items-center gap-2"
-      role="option"
-      data-item-id="{{ item.pk }}"
-      data-item-name="{{ item.name }}"
-      data-item-value="{{ item.display_value }}"
-      {% if item.symbol %}data-item-symbol="{{ item.symbol }}"{% endif %}
-    >
-      {% if item.symbol %}
-        <span class="wm-item-symbol" aria-hidden="true">{{ item.symbol }}</span>
-      {% else %}
-        <span class="wm-item-symbol wm-item-symbol-empty" aria-hidden="true">{% include "components/icon.html" with name="box" %}</span>
-      {% endif %}
-      <div class="flex-grow-1 text-start">
-        <div class="fw-medium">{{ item.name }}</div>
-        {% if item.traits %}
-          <div class="small text-muted">{{ item.traits|truncatewords:8 }}</div>
+    {% if pick_url %}
+      <form method="post" action="{{ pick_url }}" class="wm-item-picker-form" role="option">
+        {% csrf_token %}
+        <input type="hidden" name="item" value="{{ item.pk }}">
+        <button
+          type="submit"
+          class="dropdown-item wm-item-picker-result d-flex align-items-center gap-2"
+        >
+          {% if item.symbol %}
+            <span class="wm-item-symbol" aria-hidden="true">{{ item.symbol }}</span>
+          {% else %}
+            <span class="wm-item-symbol wm-item-symbol-empty" aria-hidden="true">{% include "components/icon.html" with name="box" %}</span>
+          {% endif %}
+          <div class="flex-grow-1 text-start">
+            <div class="fw-medium">{{ item.name }}</div>
+            {% if item.traits %}
+              <div class="small text-muted">{{ item.traits|truncatewords:8 }}</div>
+            {% endif %}
+            {% if item.magic_type %}
+              <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
+            {% endif %}
+            {% with r=item|coin_range %}{% if r %}
+              <div class="small text-muted">Coins: {{ r }}</div>
+            {% endif %}{% endwith %}
+          </div>
+          <div class="wm-item-picker-value text-end">
+            <span class="small text-muted">{{ item.display_value }}</span>
+          </div>
+        </button>
+      </form>
+    {% else %}
+      <button
+        type="button"
+        class="dropdown-item wm-item-picker-result d-flex align-items-center gap-2"
+        role="option"
+        data-item-id="{{ item.pk }}"
+        data-item-name="{{ item.name }}"
+        data-item-value="{{ item.display_value }}"
+        {% if item.symbol %}data-item-symbol="{{ item.symbol }}"{% endif %}
+      >
+        {% if item.symbol %}
+          <span class="wm-item-symbol" aria-hidden="true">{{ item.symbol }}</span>
+        {% else %}
+          <span class="wm-item-symbol wm-item-symbol-empty" aria-hidden="true">{% include "components/icon.html" with name="box" %}</span>
         {% endif %}
-        {% if item.magic_type %}
-          <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
-        {% endif %}
-        {% with r=item|coin_range %}{% if r %}
-          <div class="small text-muted">Coins: {{ r }}</div>
-        {% endif %}{% endwith %}
-      </div>
-      <div class="wm-item-picker-value text-end">
-        <span class="small text-muted">{{ item.display_value }}</span>
-      </div>
-    </button>
+        <div class="flex-grow-1 text-start">
+          <div class="fw-medium">{{ item.name }}</div>
+          {% if item.traits %}
+            <div class="small text-muted">{{ item.traits|truncatewords:8 }}</div>
+          {% endif %}
+          {% if item.magic_type %}
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
+          {% endif %}
+          {% with r=item|coin_range %}{% if r %}
+            <div class="small text-muted">Coins: {{ r }}</div>
+          {% endif %}{% endwith %}
+        </div>
+        <div class="wm-item-picker-value text-end">
+          <span class="small text-muted">{{ item.display_value }}</span>
+        </div>
+      </button>
+    {% endif %}
   {% endfor %}
 {% else %}
   <div class="dropdown-item-text text-muted text-center py-3">
     {% if query %}
       No items match "{{ query }}".
+    {% elif pick_url and rarity_label %}
+      No {{ rarity_label }} items match.
     {% else %}
       Start typing to search items.
     {% endif %}

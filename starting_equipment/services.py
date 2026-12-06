@@ -139,6 +139,7 @@ def would_grant(
 # Reason messages
 # ---------------------------------------------------------------------------
 
+
 def _no_template_message() -> str:
     return "No starting equipment template exists for this club. Ask a club admin to create one."
 

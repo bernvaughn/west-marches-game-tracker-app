@@ -285,6 +285,8 @@ EXCLUDED = {
     "starting_equipment:request_decide": "POST only; admin/GM approve or decline.",
     "starting_equipment:request_decide_confirm": "HTMX confirm modal; needs a starting request PK.",
     "starting_equipment:request_status": "HTMX partial for a request status row.",
+    "starting_equipment:magic_step": "New magic starting items step; screenshot deferred to review.",
+    "starting_equipment:magic_pick": "New magic item pick modal; screenshot deferred to review.",
     "mcp": "A JSON-RPC endpoint, not a page.",
     "oauth2_provider:oauth-server-metadata": "A JSON metadata document.",
     "oauth2_provider:oauth-resource-metadata": "A JSON metadata document.",

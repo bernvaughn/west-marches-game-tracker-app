@@ -108,6 +108,7 @@ def ensure_slots(character, template: StartingEquipmentTemplate) -> list[MagicSt
     Owned by slice S3. S3 may change keyword args only by editing this file in its PR.
     """
     from django.db import transaction
+
     from player_characters.models import Character
 
     with transaction.atomic():
@@ -146,6 +147,7 @@ def pick_item_for_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlo
     Owned by slice S3. S3 may change keyword args only by editing this file in its PR.
     """
     from django.db import transaction
+
     from ledger.models import LedgerEntry, LedgerLine
     from ledger.services import record as ledger_record
 
@@ -163,7 +165,8 @@ def pick_item_for_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlo
 
         # Check rarity matches
         if item.rarity != locked_slot.rarity:
-            raise ItemNotPickable(f"Item rarity ({item.rarity}) does not match slot rarity ({locked_slot.rarity}).")
+            msg = f"Item rarity ({item.rarity}) does not match slot rarity ({locked_slot.rarity})."
+            raise ItemNotPickable(msg)
 
         # Check item is not retired
         if item.retired:
@@ -174,7 +177,7 @@ def pick_item_for_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlo
             raise ItemNotPickable("Item is not allowed as starting equipment.")
 
         # Grant the item via ledger
-        entry = ledger_record(
+        ledger_record(
             character=locked_slot.character,
             kind=LedgerEntry.Kind.AWARD,
             lines=[LedgerLine(item=item, quantity=1, coins=0)],
@@ -200,8 +203,8 @@ def magic_step_open(character, template: StartingEquipmentTemplate | None) -> bo
 
     This is a pure check; the view handles redirects and flashes.
     """
-    from starting_equipment.services import would_grant
     from player_characters import life
+    from starting_equipment.services import would_grant
 
     if not life.can_act(character):
         return False
