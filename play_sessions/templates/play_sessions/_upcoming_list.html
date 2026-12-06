@@ -1,6 +1,7 @@
 {% comment %}_upcoming_list: sessions of the shown month, grouped by day.
    Context: upcoming (list of {date, sessions}), today, club, zone_name, class.
-{% endcomment %}
+   Sessions already shown in the "Upcoming sessions" block are excluded.
+   The empty state says "No other sessions this month." to reflect the exclusion.{% endcomment %}
 {% load play_sessions_tags %}
 <div class="sessions-list {{ class|default:'' }}">
   {% for day in upcoming %}
@@ -23,6 +24,6 @@
     {% endfor %}
   </div>
   {% empty %}
-  <p class="text-muted small">No sessions this month.</p>
+  <p class="text-muted small">No other sessions this month.</p>
   {% endfor %}
 </div>

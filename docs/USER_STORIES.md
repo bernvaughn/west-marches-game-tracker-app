@@ -2026,6 +2026,307 @@ Open questions:
 - **Hover.** Should a row also show the full change on hover, in addition to the review page? This story says no.
 - **Result links.** Should the result link to each approved change (this story's choice), or only list names?
 
+## Round 41: magic starting items, the exclude flag, and the inventory lock (2026-12-06)
+
+The 2024 DMG "Starting Equipment at Higher Levels" table gives magic items by level, but the app grants none of them - only coins and regular gear. This round adds stories for magic starting items: an entitlement table per template, a "Magic items" step with slots, picking or requesting items, an exclude flag on items, claim tracking, and an inventory lock that lasts until both claims are done. Coins stay out of scope. The coin bag stories own them.
+
+**U188 Magic item entitlement table.** As a club admin, I want each starting equipment template to list the magic items a character gets by level, so a level 12 character receives the items the 2024 DMG table promises. *(starting_equipment, items)*
+- A template has one entitlement row per level band and rarity, with a count.
+- Bands: 2 to 4, 5 to 10, 11 to 16, 17 to 20.
+- The seeded table: 2 to 4 gets 1 Common. 5 to 10 gets 1 Common and 1 Uncommon. 11 to 16 gets 2 Common, 3 Uncommon, and 1 Rare. 17 to 20 gets 2 Common, 4 Uncommon, 3 Rare, and 1 Very Rare.
+- Level 1 gets none.
+- Admins can edit the rows per template.
+- The table mirrors the level coins table (D4). It stores counts only. Coins are handled by the coin bag stories (a separate docs task). Do not write coin amounts here.
+
+Open questions:
+- **Existing templates.** Do existing templates get the seeded rows from a data migration, or from the `seed_starting_equipment` command? Options: a migration; the seed command; both (migration for existing templates, command for new ones).
+
+**U189 Magic items step and slots.** As a player, I want a "Magic items" step after I claim my regular starting equipment, so I can fill each slot I am entitled to. *(player_characters, starting_equipment)*
+- The step appears after the regular claim and any choice groups (D3).
+- It has one slot per entitled item, labelled by rarity and position, for example "Uncommon, 1 of 1".
+- A slot record stores: character, rarity, position, state (open, picked, or requested), item, and request link.
+- Slots are made when the player first opens the step, from the character's level at that time. They stay fixed after that. A later level-up or table edit does not change them.
+- Level 1, or no entitlement rows: no slots, and the step is done.
+- No active template: see the lock story (U195).
+
+**U190 Pick an existing item.** As a player, I want to pick a catalogue item for a slot, so it is granted at once without waiting for an admin. *(player_characters, starting_equipment, items)*
+- The picker lists catalogue items of the slot's rarity only.
+- An item is pickable when its rarity matches the slot, it is not retired, it is not hidden if the catalogue has that flag, and it is not flagged "Not allowed as starting equipment" (U193).
+- A pick is granted at once with one ledger entry (kind award, note "Magic starting item"). It needs no approval, because the entitlement table is the rule.
+- The server checks rarity, flag, that the slot is open, and the per-rarity counts.
+- A row lock on the slot means two clicks at once still give one item.
+- The granted item shows in the character sheet history.
+- "Magic item" means the rarity band, not `magic_type` (U185 uses `magic_type`). A magic-rarity item with no type is still pickable.
+
+Open questions:
+- **Pickable rule.** Is "magic item" the rarity band or `magic_type`? Options: the rarity band (this story's choice); `magic_type`.
+
+**U191 Request a new item.** As a player, I want to request a new magic item for a slot, so I can have an item that is not in the catalogue. *(player_characters, starting_equipment, accounts)*
+- The request carries a name and a description, with the same text limits as `propose_item`. It has no item foreign key.
+- It goes to the admins' and game masters' inbox.
+- The slot shows "waiting on an admin".
+- One pending request per slot.
+- A pending request counts as done for the lock (U195).
+
+**U192 Admin decision on a magic item request.** As a club admin or game master, I want to decide a magic item request, so the slot is filled or reopened. *(player_characters, starting_equipment, items, accounts, ledger)*
+- To approve, the admin adds the item to the catalogue at the slot's rarity. The item form opens pre-filled with the name and description, with rarity locked. The item is then granted into the slot in one transaction.
+- To decline, the admin writes a required note. The slot opens again and the player sees the note.
+- A stale check refuses if the slot is already filled.
+- Who decides: admin only or game master too. U107 says admin or GM. Item creation is admin-only per A25.
+
+Open questions:
+- **Decider.** May a game master decide, or only a club admin? Options: club admin only (this story's choice, because item creation is admin-only); admin or GM (as U107).
+
+**U193 "Not allowed as starting equipment" flag.** As a club admin, I want every magic item of a rarity to be pickable unless it is flagged, so I do not maintain an allow list. *(items, starting_equipment, agent_access)*
+- Each item has a yes/no field "Not allowed as starting equipment", off by default.
+- This retires U106 and the `MagicItemStartingOption` list and its admin screens. Existing rows are not lost.
+- The flag goes through every place an item is edited or described:
+  - `items/models.py` (the field) and its migration
+  - `items/forms.py` (the add and edit forms) and `items/admin.py`
+  - `items/templates/items/_details_body.html` (item detail) and `items/templates/items/index.html` (catalogue)
+  - `items/picker.py` and `items/templates/items/_picker_results.html` (the pick list hides flagged items)
+  - `agent_access/change_kinds/item.py` (field list, snapshot, validation, apply)
+  - `agent_access/change_kinds/item_create.py` and `agent_access/change_kinds/item_update.py` (labels, field list)
+  - `agent_access/previews.py` (preview)
+  - `agent_access/change_kinds/bundle.py` (item children go through item creation)
+  - `agent_access/mcp/tools_items.py` (`propose_item`, `propose_item_update` parameters and descriptions)
+  - `agent_access/mcp/tools_describe.py` and `agent_access/mcp/limits.py` (`describe_mcp`)
+  - `agent_access/mcp/tools_lookup.py` (`search_items` and `get_item` return the flag)
+  - review page templates `agent_access/templates/agent_access/changes/preview/item.html`, `agent_access/templates/agent_access/items/detail.html` and `agent_access/templates/agent_access/items/list.html` (labels and help text)
+  - `agent_access/demo.py`
+  - seeding: `starting_equipment/seeding.py`, `items/demo.py`, `accounts` club seeding
+  - `docs/DATA_MODEL.md` (starting_equipment section and Items section)
+  - `README.md` (demo lines and the starting_equipment table row)
+- Other places that name the old list: `starting_equipment/admin.py`, `starting_equipment/forms.py`, `starting_equipment/views/entries.py`, `starting_equipment/demo.py`, `items/services.py`, `items/services_rename/repoint.py`, tests, and USER_STORIES lines about roles. The build changes these too.
+
+Open questions:
+- **Retired allow list rows.** What happens to existing `MagicItemStartingOption` rows? Options: (a) keep the table read-only and ignore it; (b) migrate: set the flag on every magic item that is NOT in the old list; (c) migrate: set the flag on nothing; (d) drop the table after a release. A migration of (b) would flag nearly the whole catalogue for clubs that used the list rarely. Nothing is lost either way.
+
+**U194 Claim tracking and existing characters.** As a player, I want my character to track whether magic starting items are done, so I know when my inventory unlocks. *(player_characters, starting_equipment)*
+- Each character tracks its magic claim state. Regular starting equipment uses `Character.starting_equipment_claimed`. Magic items track the same per slot: open, picked (granted), or requested (waiting on an admin).
+- The step is complete when every slot is picked or requested. A pending request counts as done for the lock.
+- Every existing character starts as "not claimed". No backfill job is needed.
+- Both claims use the character's level at claim time, not at creation.
+- Existing characters that already claimed regular gear still need the magic step.
+- The dashboard "Claim starting equipment" row and the character sheet button get a magic step row and button.
+- An admin can see the state on the character admin.
+- Admin "mark starting items done" sets both the regular and magic claim records as done (U196).
+
+**U195 Inventory lock.** As a player, I want my inventory locked until I have claimed my starting equipment and my magic starting items, so a new character cannot trade before it is ready. *(player_characters, starting_equipment, shops, quests, items)*
+- The lock runs from creation until both claims are complete: regular starting equipment granted (or nothing to grant) and the magic step done (no slot open).
+- It blocks: shop buy, player-shop buy and sell, sell, sell junk, quest turn-in, and opening any container (including seeded packs such as Explorer's Pack).
+- Admin and GM adjustments and awards still work. The claim steps still work.
+- A character with nothing to claim is not locked: no active template, or the template gives no regular gear and no magic entitlement at the character's level.
+- Existing characters are locked too until they claim or request. Dead or archived reasons win first.
+- The player sees a clear message with a link to the claim step.
+- The lock uses a new `inventory_lock_reason(character)`, not `can_act` or `act_block_reason`. Those call `buy_block_reason`, and putting the lock there would block the claim itself. `buy_block_reason` and `sell_block_reason` call `inventory_lock_reason`. Server-side checks live in the services, not only in the views. Opening has no life check today, so it needs a new server check.
+- "Hand over" has no item meaning today (U16 hands a character to a player). There is no item hand-over. "Give items to another character" does not exist.
+
+Open questions:
+- **Nothing to claim.** A character with no class or background, or with a class the template has no entry for but with other gear or a level entitlement: locked until an admin marks done, or not locked? Options: locked until marked done; not locked.
+- **Mark-as-done scope.** Does the admin mark-as-done button cover regular and magic claims together, or each alone? Options: together; each alone.
+- **Other blocked flows.** Does the lock also block downtime spending and map requests? They share `buy_block_reason` / `act_block_reason`. Draft says no.
+- **Consumed entries.** Are `consumed` ledger entries allowed while locked? Draft says yes.
+- **GM or admin opening.** May a GM or admin open a container for a locked character? No decision yet.
+- **Lock message wording.** Draft: "{name} cannot trade yet. Claim your starting equipment first." with a link.
+
+**U196 Admin marks starting items done.** As a club admin, I want to mark a character's starting items as done, so a character who cannot finish claiming is never stuck locked. *(player_characters, starting_equipment)*
+- A club admin can mark a character's starting items as done, with who and when recorded.
+- This sets both claim records (regular and magic) as done, or each alone — see the Open questions in U195.
+- An admin can undo it.
+- Admin and GM adjustments, awards, and the claim steps still work.
+
+Open questions:
+- **Storage.** How is it stored? Options: `starting_items_marked_done_by` and `_at` on the character; or set both claim records directly.
+- **Undo.** Can an admin undo the mark-as-done? Options: yes; no.
+
+**What this changes**
+- **U97 Automatic Starting Equipment.** Its line "Approved magic item requests are granted as part of the starting equipment" is out of date. Rewrite it to point at the magic step (U189-U192) instead of the old request flow.
+- **U100 Request Magic Starting Item.** Replaced by U190 and U191. The old allow-list picker is retired.
+- **U101 Magic Request Status.** Rewritten. Status moves to the slot: open, waiting on an admin, or picked, plus the decline note.
+- **U106 Mark Magic Starting Options.** Retired. The "Not allowed as starting equipment" flag (U193) replaces the marked-options list.
+- **U107 Approve or Decline Magic Requests.** Rewritten. The admin decision becomes U192. It no longer approves a pick, because picks need no approval.
+- **U105 Configure Level-Based Coins** and **D4 Level-based coins table.** Kept. Coins are untouched; the coin bag stories own them.
+- **D3 Choice groups in data model.** Kept. The magic step comes after the choice groups.
+
+## Round 42: coin bags, the coin spinner, and coin bag starting equipment (2026-12-06)
+
+A container item can hold an optional coin range: a minimum and a maximum amount of coins. The amounts are stored in copper and entered in pp, gp, sp and cp (1 pp = 10 gp = 100 sp = 1000 cp). Opening the container rolls one amount in that range. A container with a coin range is a coin bag. It may have no item slots. It may hold slots too. Then one opening gives coins and items. Round 41 left coins to this round (U188). This round covers the range, the roll, and opening a coin bag. It also covers the gas-pump spinner that shows the result. It covers the field cascade through forms, views, previews and the MCP. It covers starting equipment coin bags that replace the flat level coins. And it covers a catch-up command for existing clubs.
+
+**U197 Coin range on a container.** As a club admin, I want to set an optional coin range on a container item, so a container can roll coins as well as items. *(items)*
+- A container gets an optional minimum and a maximum amount of coins.
+- The amounts are stored in copper and entered in pp, gp, sp and cp with the existing `CoinsField`.
+- Conversion: 1 pp = 10 gp = 100 sp = 1000 cp (ledger/coins.py).
+- Both ends are set, or neither.
+- Rules: max >= min, and max >= 1 cp.
+- A container can also have an optional "round to" step, stored in copper.
+- Step >= 1 cp, and only when a range is set.
+- Container validation becomes "at least one slot or a coin range".
+- A container with a coin range and no slots can be opened.
+- A container with neither is still refused.
+- Stacked items still cannot be containers.
+
+**U198 How the coin amount is rolled.** As a player, I want the opened bag to roll one coin amount in the range, so every result is fair. *(items, ledger)*
+- Without a step, every whole copper amount from min to max inclusive is equally likely.
+- For example 537 gp 3 sp 1 cp can come up.
+- With step S, the candidates are the multiples of S inside [min, max].
+- First = ceil(min / S) x S. Last = floor(max / S) x S.
+- Both ends are inclusive.
+- The roll picks uniformly among the candidates.
+- A min that is not a multiple of S is not a candidate.
+- The first candidate is the first multiple above min (min 110 gp, step 25 gp: 125, 150, ...).
+- Max rounds down the same way.
+- Min = max with no step: a fixed amount.
+- Min = max with a step: one candidate when the value is a multiple of S.
+- Otherwise none.
+- The roll is server-side and stored.
+- The animation never rolls (U200).
+- Edge cases are undecided except the min-not-a-multiple rule. See Open questions at the end of the round.
+
+**U199 Open a coin bag.** As a player, I want to open a coin bag from my inventory and receive the rolled coins, so I can spend them. *(items, player_characters, ledger)*
+- A bag is a container with a coin range.
+- It may have no item slots.
+- It may hold slots too: one opening gives coins and items.
+- `open_container` now refuses only a container with neither slots nor a coin range.
+- This replaces the U109 rule "a container with no slots cannot be opened".
+- Owner, game master, and club admin may open (as U109).
+- The container is consumed (quantity -1).
+- Blocked by the inventory lock (U195).
+- The check runs in the view and server-side in `open_container`.
+- Single open with a row lock.
+- A second open on the same instance fails, as U109.
+- One `opened` ledger entry: container -1, one line per rolled item.
+- And one coin line when coins > 0.
+- The coin line is `LedgerLine(item=None, quantity=0, coins=N)` with a positive copper amount.
+- The `ContainerOpening` record stores the rolled coins in copper.
+- History, `opening_view_model`, and Replay show the coins, for example "+537 gp 3 sp 1 cp".
+- Old openings wrote no coins.
+- They show no coins and replay as before.
+- The empty message shows only when no items and no coins.
+- Coin bag preview: "5 gp to 50 gp" next to the slot rows through `loot_preview`.
+- Plus "rounded to 25 gp" when a step is set (U110).
+- Unknown slots stay masked (U110).
+- The range has no unknown flag: it is always shown.
+
+**U200 Coin spinner (gas pump).** As a player, I want digit wheels that spin into the coin total when a bag opens, so the reveal feels like a gas pump. *(items, player_characters)*
+- One digit wheel group per denomination.
+- The wheels spin and tick into the final digits of each part.
+- The animation reads the stored amount from `ContainerOpening.result`.
+- It never rolls and never fetches: the result is already decided (same rule as U164 and D11).
+- With `prefers-reduced-motion`, the final amount shows at once with no spin.
+- An aria-live region announces the result, for example "You received 537 gp 3 sp 1 cp."
+- Replay re-plays the stored result.
+- The fanfare Replay button inside `[data-fanfare]` owns Replay (U164).
+- Without JavaScript, the amount shows as text.
+- Wheel count follows the digits of each part.
+- Leading zeros are not shown.
+- Wheels settle left to right.
+- Total time is capped at about 3 seconds.
+- Sound: none by default. See Open questions.
+- Works in the result modal and on the full result page.
+- Coin amounts show as text too, not only as wheels.
+- Bag with items and coins: items pop (U164) while the wheels spin.
+- Denominations: the wheels follow `display_parts` in ledger/coins.py — gp, sp and cp under 10,000 gp, pp added from 10,000 gp up — or always pp, gp, sp and cp. Undecided: see Open questions. Default: follow the rule.
+
+**A41 Agents propose the coin range.** As a game master's agent, I want to propose the coin range on a container item, so an approved item needs no manual editing. *(agent_access, items)*
+- `propose_item` and `propose_item_update` accept `coins_min_cp`, `coins_max_cp` and `coins_round_cp`, in copper like `value_cp` (A35).
+- Descriptions and `describe_mcp` state the unit (copper) and the conversion.
+- Example: 5 gp = 500 cp, 1 pp = 1,000 cp.
+- On update, unset leaves the value as is.
+- An explicit blank clears it, the same rule as other optional fields.
+- `search_items` and `get_item` return the fields, with formatted text beside the number.
+- For example 500 and "5 gp".
+- Validation errors name the field.
+- Bundles carry the range through item creation (A20).
+- Review page labels and help text show units, for example "Smallest amount (copper)", and formatted ranges.
+- A range on a non-container is refused.
+
+**U201 The range goes everywhere item fields go.** As a club admin, I want the coin range wherever item fields appear, so nothing is missed. *(items, agent_access, starting_equipment)*
+Checklist:
+- `items/models.py` and its migration: `coins_min_cp`, `coins_max_cp`, `coins_round_cp` on `Item`.
+- `items/forms.py`: add and edit forms, two `CoinsField`s plus the round-to step, shown only for containers.
+- `items/admin.py`.
+- `items/templates/items/_details_body.html` (item detail) and `items/templates/items/index.html` (catalogue).
+- Container preview: `items/containers.py` (`loot_preview`), `templates/components/loot_rows.html`, `items/templatetags/loot_tags.py`, showing "5 gp to 50 gp" plus "rounded to 25 gp".
+- The picker, if it shows containers, shows the range too.
+- `agent_access/change_kinds/item.py`, `item_create.py`, `item_update.py`, `bundle.py`.
+- `agent_access/previews.py`.
+- `agent_access/mcp/tools_items.py` (`propose_item`, `propose_item_update`), `tools_describe.py`, `limits.py`, `tools_lookup.py` (`search_items`, `get_item`).
+- The three review templates: `changes/preview/item.html`, `items/detail.html`, `items/list.html`.
+- `agent_access/demo.py`.
+- Seeding: `starting_equipment/seeding.py`, `items/demo.py`, club seeding.
+- Opening: `items/opening.py`, `player_characters/views/character_open.py`, `_open_result_body.html`, `static/js/container_open.js`.
+- `docs/DATA_MODEL.md` (Items section, Container opening, Decisions: containers).
+- `README.md`.
+- Update U109 and U111 wording (see What this changes).
+- MCP descriptions state the units: copper, with the conversion example.
+
+**U202 Starting equipment grants a coin bag.** As a player, I want my level band to grant a coin bag I open myself, so my starting coins arrive as a bag in my inventory. *(starting_equipment, items, player_characters)*
+- A level row can hold flat coins, a coin bag item, or both.
+- Default: both are supported for custom templates.
+- The level band grants the bag as an item line in the single "Starting equipment" award entry.
+- The player opens it from inventory.
+- Seeded bags (as decided):
+
+  | Levels | Bag | Rounding |
+  |---|---|---|
+  | 2 to 4 | 100 to 250 gp | none |
+  | 5 to 10 | 525 to 750 gp | 25 gp |
+  | 11 to 16 | 5,250 to 7,500 gp | 250 gp |
+  | 17 to 20 | 20,250 to 22,500 gp | 250 gp |
+
+- Level 1 gets none.
+- The level is the character's level at claim time (`character.level or 1`).
+- The seeded flat level coins (250, 500, 750, 1,000 gp) are replaced for new clubs.
+- Base class and background coins stay.
+- Bag names are catalogue items with value 0.
+- Names: "Coin Bag (Levels 2-4)", "Coin Bag (Levels 5-10)", "Coin Bag (Levels 11-16)", "Coin Bag (Levels 17-20)".
+- The inventory lock (U195) keeps the bag unopenable until both claims are done.
+- No top-up: a character with `starting_equipment_claimed` gets nothing new.
+- Unclaimed characters get the bags when they claim (after the club is caught up, else the old flat coins).
+- U99 coin animation still covers class and background coins only.
+- Sheet and claim reason codes unchanged.
+- Interaction with U188 magic step: none.
+
+**U203 Catch up existing clubs with the coin bags.** As a site admin, I want existing clubs to move to the coin bags, so clubs made before this round are not stuck with the old flat level coins. *(starting_equipment, items)*
+- Command: `seed_coin_bags`, shaped like `seed_item_weights.py` (U154, U152).
+- Dry run by default: the whole run is one rolled-back transaction.
+- `--apply` makes changes.
+- Exactly one of `--club <slug>` or `--all`.
+- Step 1: add the four bag items to the club catalogue, matched by exact name per club.
+- Missing -> created with value 0.
+- Present -> left as is and never changed.
+- Retired or ambiguous -> skipped and listed.
+- Step 2: for each template in the club, convert a level coin row to a bag grant.
+- Only where `coins_cp` still equals the old seeded value for that band.
+- The flat coins become 0 and the bag is set.
+- Bands: 25,000 cp (2-4), 50,000 cp (5-10), 75,000 cp (11-16), 100,000 cp (17-20).
+- Rows with other values are left alone and listed (template, level, value).
+- Rows already holding a bag are skipped.
+- Missing level rows are not recreated.
+- Output: per-change lines and counts.
+- Safe to run twice: the second apply changes nothing.
+- Ledger and inventories are never touched.
+
+**What this changes**
+- **U109 Open a pack like a loot box.** The "no slots cannot be opened" rule becomes "neither slots nor a coin range cannot be opened". The ledger entry gains an optional coin line.
+- **U110 Preview container contents with unknowns masked.** The preview now also shows the coin range ("5 gp to 50 gp", plus "rounded to 25 gp").
+- **U111 Configure container contents (admin).** Validation becomes "at least one slot or a coin range".
+- **U164 Items pop out of the container.** The coin spinner joins the fanfare: items pop while the wheels spin.
+- **U97 Automatic Starting Equipment, U105 Configure Level-Based Coins, D4 Level-based coins table.** Kept. Level coins are replaced by coin bags for the seeded table. Flat coins still work on level rows for custom templates. Coins are otherwise untouched.
+- **U188 Magic item entitlement table.** Its note "Coins are handled by the coin bag stories (a separate docs task)" now points at this round.
+- **U195 Inventory lock.** Opening a coin bag is blocked by the lock. The lock story is otherwise unchanged.
+- **A21 Full item configuration.** Item fields now include the coin range.
+- **A35 Agents know the coin unit.** Copper units apply to the new fields, with the conversion stated.
+- **U154 Give items a weight** and **U152 Catch up existing clubs.** The catch-up command follows the same dry-run / `--apply` / `--club` / `--all` pattern. Referenced only.
+
+**Open questions**
+- **Rounding edge cases.** Min not a multiple: this round's rule is the first multiple above min. No multiple in the range: refuse on save. Step larger than the range: refuse on save. Step with no range: refused. Min = 0 cp: allowed or refused?
+- **Which wheels show.** Follow `display_parts` (gp, sp, cp under 10,000 gp; pp added from 10,000 gp up), or always show pp, gp, sp and cp? Default: follow the rule.
+- **Flat level coins for custom templates.** Default: both flat coins and a bag are supported on a level row.
+- **Sound for the ticking.** Default: none.
+- **Optional extras.** GM or admin opening for a locked character: same open question as U195. Whether a coin bag may be marked "unknown" in preview.
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*

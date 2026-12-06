@@ -225,17 +225,17 @@
 
 /* ---- Shop stock toolbar, balance, afford cue (Story S) ---- */
 .wm-shop-toolbar {
-  display: flex; flex-wrap: wrap; gap: var(--wm-space-3);
-  align-items: center; margin: var(--wm-space-3) 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-3);
+  margin: var(--wm-space-3) 0;
 }
-.wm-shop-toolbar label { margin: 0; font-size: var(--wm-text-sm); cursor: pointer; }
+.wm-shop-search-field { display: flex; align-items: center; gap: var(--wm-space-2); }
+.wm-shop-search-field label { margin: 0; font-size: var(--wm-text-md); cursor: pointer; }
 .wm-shop-toolbar input[type="search"] {
   min-width: 12rem; padding: var(--wm-space-1) var(--wm-space-2);
   min-height: var(--wm-size-touch);
 }
-.wm-shop-toolbar input[type="checkbox"] {
-  min-height: var(--wm-size-touch); min-width: var(--wm-size-touch);
-}
+.wm-shop-afford-label { display: inline-flex; align-items: center; gap: var(--wm-space-2); min-height: var(--wm-size-touch); cursor: pointer; margin: 0; }
+.wm-shop-afford { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; }
 .wm-shop-balance {
   font-size: var(--wm-text-sm); margin: 0 0 var(--wm-space-2);
   color: var(--wm-text); background: var(--wm-neutral-bg);
@@ -253,9 +253,17 @@
   max-width: 7rem;
   overflow-wrap: break-word;
 }
-@media (max-width: 389px) {
+@media (max-width: 575.98px) {
   .wm-shop-toolbar { flex-direction: column; align-items: stretch; }
-  .wm-shop-toolbar input[type="search"] { min-width: 0; width: 100%; }
+  .wm-shop-search-field { flex: 1; min-width: 0; width: 100%; }
+  .wm-shop-search-field input[type="search"] { min-width: 0; width: 100%; }
+  /* Phone: fold "Amount in stock" under the item name; hide the column.
+     Child 4 is Amount because Weight's th stays in the DOM at this breakpoint. */
+  .wm-shop-stock .wm-stock-qty, .wm-shop-stock thead th:nth-child(4) { display: none; }
+  .wm-stock-qty-inline { display: block; }
+}
+@media (min-width: 576px) {
+  .wm-stock-qty-inline { display: none; }
 }
 @media print {
   .wm-shop-toolbar { display: none; }

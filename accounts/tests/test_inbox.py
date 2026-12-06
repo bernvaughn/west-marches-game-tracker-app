@@ -511,3 +511,135 @@ def test_wm_check_sm_is_phone_scoped_in_css():
         assert last_media != -1
         assert "max-width: 575.98px" in before[last_media:]
         assert before[last_media:].count("{") - before[last_media:].count("}") >= 1
+
+
+def _actions_cell(page, body_snippet):
+    """HTML of the actions cell for the row whose message body is body_snippet."""
+    idx = page.index(body_snippet)
+    cell_start = page.index('<td class="actions">', idx)
+    cell_end = page.index("</td>", cell_start)
+    return page[cell_start:cell_end]
+
+
+def _icon_names(cell):
+    return re.findall(r'bootstrap-icons\.svg#([^"]+)', cell)
+
+
+@pytest.mark.story("U30")
+def test_starting_request_row_has_status_and_decision_groups(
+    club, club_admin, player, character, item, login
+):
+    """Starting request row shows two groups: status first, decision second."""
+    sender = _mem(player, club)
+    req, msg = _starting_request(club, character, item, sender)
+    inbox = _inbox(club) + "?kind=starting_request"
+    page = login(club_admin).get(inbox).content.decode()
+    cell = _actions_cell(page, msg.body)
+
+    groups = re.findall(r'aria-label="(Status|Decision)"', cell)
+    assert groups == ["Status", "Decision"], groups
+
+    status_start = cell.index('aria-label="Status"')
+    decision_start = cell.index('aria-label="Decision"')
+    status = cell[status_start:decision_start]
+    decision = cell[decision_start:]
+
+    assert 'aria-label="Mark handled"' in status
+    assert 'aria-label="Close"' in status
+    assert 'aria-label="Reopen"' not in status
+    assert 'aria-label="Grant"' in decision
+    assert 'aria-label="Decline"' in decision
+
+    assert "#check-lg" in status
+    assert "#x-lg" in status
+    assert "#hand-thumbs-up" in decision
+    assert "#hand-thumbs-down" in decision
+    assert "#hand-thumbs-up" not in status
+    assert "#hand-thumbs-down" not in status
+
+
+@pytest.mark.story("U30")
+@pytest.mark.parametrize(
+    "kind,status",
+    [
+        (Message.Kind.STARTING_REQUEST, "open"),
+        (Message.Kind.MESSAGE, "open"),
+        (Message.Kind.MESSAGE, "handled"),
+        (Message.Kind.STOCK_REQUEST, "open"),
+    ],
+)
+def test_no_repeating_icon_name_in_row_actions(
+    club, club_admin, player, character, item, login, kind, status
+):
+    """No icon name is repeated within a single row's actions."""
+    sender = _mem(player, club)
+    if kind == Message.Kind.STARTING_REQUEST:
+        req, msg = _starting_request(club, character, item, sender)
+        snippet = msg.body
+    else:
+        Message.objects.create(
+            club=club, sender=sender, kind=kind, body=f"Row {kind} {status}", status=status
+        )
+        snippet = f"Row {kind} {status}"
+    page = login(club_admin).get(_inbox(club) + "?status=all").content.decode()
+    cell = _actions_cell(page, snippet)
+    names = _icon_names(cell)
+    assert len(names) == len(set(names)), f"repeating icon in row: {names}"
+
+
+@pytest.mark.story("U30")
+def test_every_action_link_keeps_label_and_tooltip(
+    club, club_admin, player, character, item, login
+):
+    """Every action link keeps title, aria-label and data-wm-tooltip."""
+    sender = _mem(player, club)
+    _starting_request(club, character, item, sender)
+    Message.objects.create(club=club, sender=sender, body="Plain message")
+    Message.objects.create(club=club, sender=sender, body="Handled message", status="handled")
+    Message.objects.create(
+        club=club, sender=sender, kind=Message.Kind.STOCK_REQUEST, body="Stock request"
+    )
+    page = login(club_admin).get(_inbox(club) + "?status=all").content.decode()
+
+    for cell in re.findall(r'<td class="actions">.*?</td>', page, re.S):
+        for match in re.finditer(r"<a([^>]*)>", cell):
+            attrs = match.group(1)
+            assert "title=" in attrs, attrs
+            assert "aria-label=" in attrs, attrs
+            assert "data-wm-tooltip" in attrs, attrs
+
+
+@pytest.mark.story("U30")
+def test_status_group_always_first_decision_second(
+    club, club_admin, player, character, item, login
+):
+    """The status group precedes the decision group in every row that has both."""
+    sender = _mem(player, club)
+    _starting_request(club, character, item, sender)
+    Message.objects.create(club=club, sender=sender, body="To be handled", status="handled")
+    page = login(club_admin).get(_inbox(club) + "?status=all").content.decode()
+
+    for cell in re.findall(r'<td class="actions">.*?</td>', page, re.S):
+        if 'aria-label="Decision"' not in cell and 'aria-label="Give"' not in cell:
+            continue
+        status_pos = cell.index('aria-label="Status"')
+        decision_label = "Decision" if 'aria-label="Decision"' in cell else "Give"
+        decision_pos = cell.index(f'aria-label="{decision_label}"')
+        assert status_pos < decision_pos, cell
+
+
+@pytest.mark.story("U30")
+def test_bulk_bar_is_compact_row(club, club_admin, login):
+    """Bulk bar is one wrapped row: select, Apply, then Select all."""
+    _, inbox = _urls(club)
+    page = login(club_admin).get(inbox).content.decode()
+    bar_start = page.index('<div id="inbox-bulk-bar"')
+    bar = page[bar_start : page.index("</div>", bar_start)]
+
+    assert 'class="mb-2 d-flex flex-wrap align-items-center gap-2"' in bar
+    assert 'class="form-select form-select-sm w-auto"' in bar
+
+    select_idx = bar.index("<select")
+    apply_idx = bar.index('<button class="btn btn-sm btn-outline-secondary"')
+    checkbox_idx = bar.index('<input type="checkbox"')
+    assert select_idx < apply_idx < checkbox_idx, bar

@@ -163,3 +163,92 @@ def test_index_page_shows_item_names_in_notices(
         assert 'class="wm-item-symbol"' in body
     if reward_item.symbol:
         assert 'class="wm-item-symbol"' in body
+
+
+def test_over_count_shows_capped_value_with_note(login, player, club, character, parchment, give):
+    """Have 25 of 10 -> shows "10 of 10" and "(you have 25)", never "25 of 10"."""
+    _make_quest(club, "Cartographer's Task", parchment, 10)
+    give(character, parchment, 25)
+    body = _index(login(player))
+    assert "10 of 10" in body
+    assert "you have 25" in body
+    assert "25 of 10" not in body
+    # Should show Ready stamp since requirements are met
+    assert "Ready to turn in" in body
+
+
+def test_met_row_has_success_class_and_check_icon(login, player, club, character, item, give):
+    """Met requirement row gets wm-notice-row--met, check icon, and 'Enough' text."""
+    _make_quest(club, "Wolf Hunt", item, 3)
+    give(character, item, 3)
+    body = _index(login(player))
+    # Row has met class
+    assert "wm-notice-row--met" in body
+    # Check icon present (check-circle-fill from Bootstrap Icons)
+    assert "check-circle-fill" in body
+    # Visually-hidden "Enough" text
+    assert "Enough" in body
+    # Short row should NOT have met class or check icon
+    assert body.count("wm-notice-row--met") == 1
+    assert body.count("check-circle-fill") == 1
+
+
+def test_short_row_has_no_met_class_or_check_icon(login, player, club, character, item, give):
+    """Short requirement row keeps accent colour, no check icon, no 'Enough'."""
+    _make_quest(club, "Wolf Hunt", item, 5)
+    give(character, item, 2)
+    body = _index(login(player))
+    # No met class
+    assert "wm-notice-row--met" not in body
+    # No check icon
+    assert "check-circle-fill" not in body
+    # No 'Enough' text
+    assert "Enough" not in body
+    # Shows short count
+    assert "2 of 5" in body
+    # Shows "N more" paragraph
+    assert "wm-notice-short" in body
+    assert "3 more" in body
+
+
+def test_requirement_name_appears_once_with_progress(login, player, club, character, item, give):
+    """With progress, each requirement item name appears once (no duplicate Bring line)."""
+    _make_quest(club, "Wolf Hunt", item, 3)
+    give(character, item, 3)
+    body = _index(login(player))
+    # Item name should appear exactly once as visible text in the notice (in the progress row)
+    # Count occurrences in the notice article only
+    notice_start = body.find('class="wm-notice')
+    notice_end = body.find("</article>", notice_start)
+    notice_html = body[notice_start:notice_end]
+    # Item name appears once as visible text (in wm-notice-req span)
+    # It also appears in aria-labels (accessibility), which is correct
+    # Check that there's only one wm-notice-req containing the item name
+    assert notice_html.count('class="wm-notice-req"') == 1
+    assert item.name in notice_html
+    # No separate "Bring" dd with the item name (only the progress dd)
+    assert notice_html.count("<dt>Bring</dt>") == 1
+    # Two dd elements: one for Reward (empty), one for Bring (progress)
+    assert notice_html.count("<dd>") == 2
+
+
+def test_no_progress_notice_shows_bring_line(login, player, quest, item):
+    """Notice without progress (no character) shows plain Bring line with "x"."""
+    body = _index(login(player))
+    # Find the notice for this quest
+    notice_start = body.find(f">{quest.name}</a>")
+    if notice_start == -1:
+        notice_start = body.find(f">{quest.name}</h2>")
+    if notice_start == -1:
+        notice_start = body.find(quest.name)
+    # Look for the article containing this quest
+    article_start = body.rfind('class="wm-notice', 0, notice_start)
+    article_end = body.find("</article>", article_start)
+    notice_html = body[article_start:article_end]
+    # Should have plain Bring line
+    assert "<dt>Bring</dt>" in notice_html
+    # Should show "x" for non-stacked item (quest fixture has qty=2)
+    # The item name is wrapped in a span, so check for the pattern
+    assert "2 x" in notice_html and item.name in notice_html
+    # No progress list
+    assert "wm-notice-progress" not in notice_html

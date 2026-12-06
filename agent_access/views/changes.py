@@ -16,7 +16,7 @@ from ..change_kinds.item import _weight_lb, validate_weight_lb
 from ..field_help import field_help, field_label
 from ..models import ProposedChange
 from ..previews import preview_for
-from ..services.bulk import SESSION_KEY, BulkResult
+from ..services.bulk import BULK_APPROVE_LIMIT, SESSION_KEY, BulkResult
 from ..services.changes import approve, edit, reject, undo
 from ..summary import change_summary  # noqa: F401
 
@@ -300,6 +300,7 @@ def change_list(request, club_slug):
             "kind_filter": kind_filter,
             "kinds": sorted(kinds.items()),
             "bulk_result": bulk_result,
+            "bulk_limit": BULK_APPROVE_LIMIT,
         },
     )
 

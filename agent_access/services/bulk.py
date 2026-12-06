@@ -1,12 +1,18 @@
 """Shared contract for bulk approve of proposed changes.
 
-This module holds the contract only: no behaviour yet. S2 builds the real
-service on top of these types.
+This module holds the contract and the service implementation.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from django.db import transaction
+
+from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
+from ..change_kinds import get as get_kind
+from ..models import ProposedChange
+from ..services.changes import approve
 
 BULK_APPROVE_LIMIT = 50
 SESSION_KEY = "wm_bulk_approve_result"
@@ -88,9 +94,121 @@ class BulkResult:
         return cls(approved=approved, refused=refused)
 
 
-def bulk_approve(club, ids, actor) -> BulkResult:
-    """Stub: not implemented yet.
+def _kind_label_and_name(change: ProposedChange) -> tuple[str, str]:
+    """Return (kind_label, name) for a change, with fallbacks for unknown kinds."""
+    try:
+        kind_label = get_kind(change.kind).label
+    except ChangeInvalid:
+        kind_label = change.kind
+    name = change.effective_payload.get("name") if change.effective_payload else None
+    if not name:
+        name = kind_label
+    return kind_label, str(name)
 
-    Nothing calls this yet. S2 fills in the body.
+
+def bulk_approve(club, ids, actor) -> BulkResult:
+    """Approve multiple proposals in bulk.
+
+    Each id is processed in its own transaction via services.changes.approve.
+    Refusals (non-pending, child, other-club, non-integer, duplicate) are
+    recorded but do not stop other approvals.
+
+    More than BULK_APPROVE_LIMIT distinct ids raises BulkLimitExceeded and
+    approves none.
     """
-    raise NotImplementedError("bulk_approve is not implemented yet.")
+    # Normalise and dedupe ids in first-seen order.
+    seen = set()
+    norm_ids = []
+    refused: list[RefusedRow] = []
+
+    for raw_id in ids:
+        try:
+            pk = int(raw_id)
+        except (TypeError, ValueError):
+            refused.append(
+                RefusedRow(
+                    pk=None,
+                    kind_label="Proposal",
+                    name=f"#{raw_id}",
+                    reason="Not a valid proposal id",
+                )
+            )
+            continue
+        if pk in seen:
+            continue
+        seen.add(pk)
+        norm_ids.append(pk)
+
+    # Check limit before any approvals.
+    if len(norm_ids) > BULK_APPROVE_LIMIT:
+        raise BulkLimitExceeded(BULK_APPROVE_LIMIT, len(norm_ids))
+
+    if not norm_ids:
+        return BulkResult(approved=[], refused=refused)
+
+    # Fetch all changes in this club in list order (-created, -pk).
+    # Other-club ids will not be found and become refusal rows.
+    changes_qs = (
+        ProposedChange.objects.for_club(club).filter(pk__in=norm_ids).order_by("-created", "-pk")
+    )
+    found_map = {c.pk: c for c in changes_qs}
+
+    approved: list[ApprovedRow] = []
+
+    for pk in norm_ids:
+        change = found_map.get(pk)
+        if change is None:
+            # Not in this club (or not found at all).
+            refused.append(
+                RefusedRow(
+                    pk=pk,
+                    kind_label="Proposal",
+                    name=f"#{pk}",
+                    reason="Not in this club",
+                )
+            )
+            continue
+
+        # Pre-checks: top-level and pending.
+        if change.parent_id:
+            kind_label, name = _kind_label_and_name(change)
+            refused.append(
+                RefusedRow(
+                    pk=pk,
+                    kind_label=kind_label,
+                    name=name,
+                    reason="Not a top-level proposal",
+                )
+            )
+            continue
+
+        if change.status != ProposedChange.Status.PENDING:
+            kind_label, name = _kind_label_and_name(change)
+            refused.append(
+                RefusedRow(
+                    pk=pk,
+                    kind_label=kind_label,
+                    name=name,
+                    reason=f"Not pending (current: {change.status})",
+                )
+            )
+            continue
+
+        # Approve this change in its own transaction.
+        kind_label, name = _kind_label_and_name(change)
+        try:
+            with transaction.atomic():
+                approve(change, actor, edited_raw=None)
+            approved.append(ApprovedRow(pk=pk, kind_label=kind_label, name=name))
+        except (ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable, NotImplementedError) as exc:
+            reason = str(exc).strip() or "Could not apply this proposal."
+            refused.append(
+                RefusedRow(
+                    pk=pk,
+                    kind_label=kind_label,
+                    name=name,
+                    reason=reason,
+                )
+            )
+
+    return BulkResult(approved=approved, refused=refused)
