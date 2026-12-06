@@ -1,9 +1,14 @@
 {% load coins accounts_tags weights %}
-{% include "components/card_open.html" with title="Item" %}
-{% with weight_precision=2 %}{% include "items/_details_body.html" with item=preview.item loot_rows=None %}{% endwith %}
-{% if preview.payload.gm_details %}
-{% include "components/card_open.html" with title="GM-only details" %}
-<dl class="wm-dl wm-item-detail"><dt>GM-only details</dt><dd>{{ preview.payload.gm_details|linebreaks }}</dd></dl>
-{% include "components/card_close.html" %}
+{% include "components/card_open.html" with title=preview.title %}
+{% if preview.missing %}
+<p>The item no longer exists.</p>
+{% else %}
+{% if preview.retiring %}
+<p>{% include "components/badge.html" with status="neutral" text=preview.retire_text %}</p>
+{% endif %}
+{% if preview.changed %}
+<p><strong>Changed in this proposal:</strong> {{ preview.changed|join:", " }}</p>
+{% endif %}
+{% with weight_precision=2 %}{% include "items/_details_body.html" with item=preview.item loot_rows=preview.loot_rows %}{% endwith %}
 {% endif %}
 {% include "components/card_close.html" %}
