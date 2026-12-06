@@ -296,14 +296,23 @@ def test_stock_filter_at_390px(live_server):
             # Cue shows on a dearer row
             assert page.locator(".wm-shop-need").count() > 0
 
-            # No horizontal scroll on the table at 390 px
-            scroll_ok = page.evaluate(
+            # Cue is on its own line under the price (display: block)
+            cue_display = page.evaluate(
                 "() => {"
-                "const t = document.querySelector('.wm-shop-stock');"
-                "return t ? t.scrollWidth <= t.clientWidth : true;"
+                "const c = document.querySelector('.wm-shop-need');"
+                "return c ? getComputedStyle(c).display : '';"
                 "}"
             )
-            assert scroll_ok, "Table has inner horizontal scroll at 390 px"
+            assert cue_display == "block", f"Cue display is {cue_display!r}, expected block"
+
+            # No horizontal scroll on the table wrapper at 390 px
+            scroll_ok = page.evaluate(
+                "() => {"
+                "const w = document.querySelector('.wm-table-scroll');"
+                "return w ? w.scrollWidth <= w.clientWidth : true;"
+                "}"
+            )
+            assert scroll_ok, "Table wrapper has inner horizontal scroll at 390 px"
 
             # Search for nonsense -> no-match message shows
             page.fill("#shop-stock-q", "zzznothing")

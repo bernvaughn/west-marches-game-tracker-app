@@ -248,6 +248,7 @@
 .wm-shop-need {
   color: var(--wm-warning);
   font-size: var(--wm-text-xs);
+  display: block;
   white-space: normal;
   max-width: 7rem;
   overflow-wrap: break-word;
