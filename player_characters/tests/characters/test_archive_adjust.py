@@ -133,21 +133,32 @@ def test_bulk_award_archived_still_awards(request, login, club, character, secon
     user = request.getfixturevalue(who)
     archive(character, by=membership_for(user, club))
     c = login(user)
+    from ledger.coins import split_copper
+
+    def coin_fields(pk, cp):
+        pp, gp, sp, copper = split_copper(cp)
+        return {
+            f"award_{pk}-coins_pp": str(pp),
+            f"award_{pk}-coins_gp": str(gp),
+            f"award_{pk}-coins_sp": str(sp),
+            f"award_{pk}-coins_cp": str(copper),
+        }
+
     payload = {
         "note": "Party loot",
         "date": "2025-01-15",
         "characters": [str(character.pk), str(second_character.pk)],
-        f"coins_{character.pk}": "500",
-        f"coins_{second_character.pk}": "300",
-        f"items_{character.pk}-TOTAL_FORMS": "3",
-        f"items_{character.pk}-INITIAL_FORMS": "0",
-        f"items_{character.pk}-MIN_NUM_FORMS": "0",
-        f"items_{character.pk}-MAX_NUM_FORMS": "3",
-        f"items_{second_character.pk}-TOTAL_FORMS": "3",
-        f"items_{second_character.pk}-INITIAL_FORMS": "0",
-        f"items_{second_character.pk}-MIN_NUM_FORMS": "0",
-        f"items_{second_character.pk}-MAX_NUM_FORMS": "3",
     }
+    payload.update(coin_fields(character.pk, 500))
+    payload.update(coin_fields(second_character.pk, 300))
+    payload[f"items_{character.pk}-TOTAL_FORMS"] = "3"
+    payload[f"items_{character.pk}-INITIAL_FORMS"] = "0"
+    payload[f"items_{character.pk}-MIN_NUM_FORMS"] = "0"
+    payload[f"items_{character.pk}-MAX_NUM_FORMS"] = "3"
+    payload[f"items_{second_character.pk}-TOTAL_FORMS"] = "3"
+    payload[f"items_{second_character.pk}-INITIAL_FORMS"] = "0"
+    payload[f"items_{second_character.pk}-MIN_NUM_FORMS"] = "0"
+    payload[f"items_{second_character.pk}-MAX_NUM_FORMS"] = "3"
     r = c.post(bulk_award_url(club), payload)
     assert r.status_code == 302
     assert coin_balance(character) == 500
