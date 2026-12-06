@@ -1,4 +1,5 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet, inlineformset_factory
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
@@ -6,14 +7,45 @@ from django.utils.html import format_html, format_html_join
 from ledger.coins import CoinsField
 
 from . import rarity
+from .coin_range import validate_coin_range
 from .magic_types import NONE_LABEL, MagicType
 from .models import ContainerSlot, ContainerSlotOption, Item
 from .services import can_toggle_stacked
 from .widgets import ItemPickerWidget
 
 
+class OptionalCoinsField(CoinsField):
+    """CoinsField that returns None when all parts are blank.
+
+    The base CoinsField.compress returns 0 for empty input, but for the coin
+    range fields we need to distinguish "blank" (no range) from "0 cp" (min=0).
+    """
+
+    def compress(self, data_list):
+        if not data_list or all(v in (None, "") for v in data_list):
+            return None
+        return super().compress(data_list)
+
+
 class ItemForm(forms.ModelForm):
     value = CoinsField(required=False, label="Value")
+
+    coins_min = OptionalCoinsField(
+        required=False,
+        label="Smallest coin amount",
+        help_text="Blank means no range. Min may be 0.",
+    )
+    coins_max = OptionalCoinsField(
+        required=False,
+        label="Largest coin amount",
+        help_text="Blank means no range. Max must be at least 1.",
+    )
+    coins_round = OptionalCoinsField(
+        required=False,
+        label="Round to",
+        help_text="Blank means no rounding. Rolls only multiples of this step.",
+    )
+
     is_stacked = forms.BooleanField(
         required=False,
         label="Stacked item",
@@ -60,6 +92,9 @@ class ItemForm(forms.ModelForm):
             "unit_name",
             "value_units",
             "weight",
+            "coins_min",
+            "coins_max",
+            "coins_round",
         ]
         field_order = [
             "name",
@@ -75,13 +110,20 @@ class ItemForm(forms.ModelForm):
             "unit_name",
             "value_units",
             "weight",
+            "coins_min",
+            "coins_max",
+            "coins_round",
         ]
         widgets = {"rarity": forms.Select(attrs={"data-rarity-select": ""})}
 
-    def __init__(self, *args, club, **kwargs):
+    def __init__(self, *args, club, locked_rarity=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
         self.fields["rarity"].choices = [("", "—"), *rarity.GROUPS]
+        if locked_rarity:
+            self.fields["rarity"].initial = locked_rarity
+            self.fields["rarity"].disabled = True
+            self.fields["rarity"].help_text = "Locked to the slot's rarity"
         self.fields["magic_type"].choices = [("", NONE_LABEL), *MagicType.choices]
         self.fields["magic_type"].label = "Magic item type"
         self.fields["value"].help_text = format_html(
@@ -107,6 +149,9 @@ class ItemForm(forms.ModelForm):
             self.initial["unit_name"] = self.instance.unit_name
             self.initial["value_units"] = self.instance.value_units
             self.initial["weight"] = self.instance.weight_hundredth_lb
+            self.initial["coins_min"] = self.instance.coins_min_cp
+            self.initial["coins_max"] = self.instance.coins_max_cp
+            self.initial["coins_round"] = self.instance.coins_round_cp
             # Add is_container field only on edit page (instance exists)
             self.fields["is_container"] = forms.BooleanField(
                 required=False,
@@ -114,6 +159,11 @@ class ItemForm(forms.ModelForm):
                 initial=self.instance.is_container,
                 widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
             )
+        else:
+            # On create form, remove the coin fields (they only exist on edit)
+            self.fields.pop("coins_min", None)
+            self.fields.pop("coins_max", None)
+            self.fields.pop("coins_round", None)
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -149,6 +199,30 @@ class ItemForm(forms.ModelForm):
                     convert_url,
                 ),
             )
+        # Validate coin range only for containers
+        if is_container and not is_stacked:
+            coins_min = cleaned.get("coins_min")
+            coins_max = cleaned.get("coins_max")
+            coins_round = cleaned.get("coins_round")
+            # Skip if any coin field already has a field-level error
+            if not (
+                self.errors.get("coins_min")
+                or self.errors.get("coins_max")
+                or self.errors.get("coins_round")
+            ):
+                try:
+                    validate_coin_range(coins_min, coins_max, coins_round)
+                except ValidationError as e:
+                    field_map = {
+                        "coins_min_cp": "coins_min",
+                        "coins_max_cp": "coins_max",
+                        "coins_round_cp": "coins_round",
+                    }
+                    for key, messages in e.error_dict.items():
+                        field_name = field_map.get(key)
+                        if field_name:
+                            for msg in messages:
+                                self.add_error(field_name, msg)
         return cleaned
 
     def save(self, commit=True):
@@ -164,6 +238,16 @@ class ItemForm(forms.ModelForm):
             self.instance.value_units = 1
         if "is_container" in self.cleaned_data:
             self.instance.is_container = self.cleaned_data["is_container"]
+            is_container = self.cleaned_data["is_container"]
+            if is_container:
+                self.instance.coins_min_cp = self.cleaned_data.get("coins_min")
+                self.instance.coins_max_cp = self.cleaned_data.get("coins_max")
+                self.instance.coins_round_cp = self.cleaned_data.get("coins_round")
+            else:
+                # Container box unticked: clear the range
+                self.instance.coins_min_cp = None
+                self.instance.coins_max_cp = None
+                self.instance.coins_round_cp = None
         weight = self.cleaned_data.get("weight")
         self.instance.weight_hundredth_lb = weight if weight is not None else None
         return super().save(commit=commit)

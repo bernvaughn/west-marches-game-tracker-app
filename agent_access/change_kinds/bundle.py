@@ -921,7 +921,7 @@ def flat_to_children(flat: dict) -> list[dict]:
         payload = dict(quest)
         temp_id = payload.pop("temp_id", "$quest")
         if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
-            raise ChangeInvalid("quest: temp_id must match ^\$[a-z][a-z0-9_]{0,38}$")
+            raise ChangeInvalid("quest: temp_id must match ^\\$[a-z][a-z0-9_]{0,38}$")
         children.append({"temp_id": temp_id, "kind": "quest_create", "payload": payload})
 
     return children

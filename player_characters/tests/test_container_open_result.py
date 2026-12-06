@@ -28,7 +28,7 @@ def award(character, item, quantity=1, actor=None):
 
 def assert_no_raw_template_syntax(content):
     """Catch template tags or comments that Django printed as text."""
-    for token in ("{\{", "%}", "{#", "#}", "{{", "}}"):
+    for token in ("{\\{", "%}", "{#", "#}", "{{", "}}"):
         assert token not in content, f"raw template syntax {token!r} in response"
 
 
