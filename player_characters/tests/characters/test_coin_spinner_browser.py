@@ -87,7 +87,6 @@ def _fixture_html(
   <div data-fanfare data-container-icon="📦">
 {coins_block}{items_html}
     <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
-    
   </div>
 </body>
 </html>"""
