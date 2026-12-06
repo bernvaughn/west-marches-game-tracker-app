@@ -139,12 +139,23 @@ def propose_shop(
     building: str = "",
     street_position: int | None = None,
     symbol: str = "",
+    start_date: str | None = None,
+    end_date: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
     """Propose a new shop. It is not usable until a club admin approves it.
 
     Never creates a shop; a club admin must approve it first.
+
+    Optionally pass start_date and end_date (ISO YYYY-MM-DD) to open and close
+    the shop as a one-shop rotation named after the shop. When approved, the
+    shop and its rotation are created in one transaction. end_date must not be
+    before start_date, and end_date requires start_date. Both dates are
+    inclusive: the shop is open on the start date and on the end date.
+
+    With no dates, no rotation is made, so the shop will not show on the street
+    or agenda until a rotation holds it.
 
     Refused if an active shop in this club already has this name (case-insensitive).
     If you already proposed this name and it is still pending, that proposal is
@@ -162,6 +173,8 @@ def propose_shop(
     building values (with labels) are listed in `describe_mcp` `allowed_values`
     under shop_colors, shop_silhouettes and shop_buildings. None of these fields
     is required.
+
+    Units: sell_percent and buy_percent are percent (0-1000, 100 = 100%).
     """
     name = (name or "").strip()
     if not name:
@@ -201,6 +214,10 @@ def propose_shop(
         raw["street_position"] = street_position
     if symbol:
         raw["symbol"] = symbol
+    if start_date:
+        raw["start_date"] = start_date
+    if end_date:
+        raw["end_date"] = end_date
 
     club = ctx.club
     connection = ctx.connection
@@ -271,7 +288,7 @@ def propose_shop_stock(
     - Duplicate item+bundle_units in shop on "add" -> refused
     - Stock line doesn't exist on "change"/"remove" -> refused
     - Non-stacked items must have bundle_units=1
-    - Percents must be 0-1000
+    - Percents must be 0-1000 (percent, 100 = 100%)
     - bundle_units must be >= 1
     - quantity 0 or null means unlimited
 
@@ -279,6 +296,8 @@ def propose_shop_stock(
 
     For stock that uses items proposed in the same bundle, use `propose_bundle`
     with `shops` and `stock` instead.
+
+    Units: sell_percent and buy_percent are percent (0-1000, 100 = 100%).
     """
     if len(note or "") > MAX_NOTE:
         raise ToolError(f"note must be at most {MAX_NOTE} characters.")

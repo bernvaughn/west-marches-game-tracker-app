@@ -8,6 +8,7 @@ from typing import Any
 from asgiref.sync import async_to_sync
 
 from agent_access.change_kinds import all_kinds
+from agent_access.field_help import field_unit
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.mcp.server import agent_tool, server
 
@@ -64,6 +65,11 @@ def describe_mcp(ctx) -> dict[str, Any]:
                 if limit_value is not None:
                     field_info["limit"] = {"key": limit_key, "value": limit_value}
 
+            # Attach unit info from field_help UNITS map
+            unit = field_unit(field_name)
+            if unit:
+                field_info["unit"] = unit
+
             fields_out.append(field_info)
 
         # Check if tool accepts idempotency_key (has the parameter)
@@ -117,6 +123,34 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50 cp."
     )
 
+    # 6. Weight rule in words
+    weight_rule = (
+        "Reward entry weight is a relative chance, not a percent. "
+        "Higher weight means proportionally higher chance."
+    )
+
+    # 7. Units dict for common fields
+    units = {
+        "weight_lb": "pounds",
+        "value_cp": "copper",
+        "coins": "copper",
+        "coins_cp": "copper",
+        "cost": "downtime points",
+        "entries[].weight": "relative chance",
+        "sell_percent": "percent",
+        "buy_percent": "percent",
+    }
+
+    # 8. Shop dates rule
+    shop_dates_rule = (
+        "propose_shop and bundle shops accept optional start_date and end_date "
+        "(ISO YYYY-MM-DD). When start_date is given, approval creates the shop "
+        "plus a one-shop rotation named after the shop, open from start_date "
+        "through end_date (inclusive). end_date requires start_date and must "
+        "not be before it. With no dates, no rotation is made, so the shop will "
+        "not show on the street or agenda until a rotation holds it."
+    )
+
     return {
         "tools": tools_out,
         "kinds": kinds_out,
@@ -124,4 +158,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "allowed_values": allowed_values_out,
         "cost_rule": cost_rule,
         "coin_rule": coin_rule,
+        "weight_rule": weight_rule,
+        "units": units,
+        "shop_dates_rule": shop_dates_rule,
     }

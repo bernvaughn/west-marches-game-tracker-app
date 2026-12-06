@@ -27,8 +27,10 @@
         return rowsContainer(section).querySelectorAll('.wm-item-row');
     }
 
-    function coinsInput(section) {
-        return document.getElementById('coins_' + charPk(section));
+    function coinsInputs(section) {
+        var pk = charPk(section);
+        var base = 'award_' + pk + '-coins_';
+        return section.querySelectorAll('input[name^="' + base + '"]');
     }
 
     function field(row, suffix) {
@@ -100,13 +102,22 @@
     }
 
     function copyLoot(source) {
-        var coins = coinsInput(source);
-        var coinsValue = coins ? coins.value : '';
+        var sourceCoins = coinsInputs(source);
         var rows = readRows(source);
         document.querySelectorAll('.wm-char-section').forEach(function (target) {
             if (target === source || !isTicked(target)) return;
-            var targetCoins = coinsInput(target);
-            if (targetCoins) targetCoins.value = coinsValue;
+            var targetCoins = coinsInputs(target);
+            // Copy each coin field by matching the suffix (_pp, _gp, _sp, _cp)
+            sourceCoins.forEach(function (srcInput) {
+                var match = srcInput.name.match(/-coins_(pp|gp|sp|cp)$/);
+                if (!match) return;
+                var suffix = match[1];
+                targetCoins.forEach(function (tgtInput) {
+                    if (tgtInput.name.endsWith('-coins_' + suffix)) {
+                        tgtInput.value = srcInput.value;
+                    }
+                });
+            });
             while (itemRows(target).length < rows.length) {
                 if (!addRow(target)) break;
             }

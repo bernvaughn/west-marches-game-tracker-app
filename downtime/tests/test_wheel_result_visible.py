@@ -9,6 +9,13 @@ from downtime import services
 pytestmark = [pytest.mark.django_db, pytest.mark.story("D3")]
 
 
+class FirstEntryRng:
+    """Always picks the first entry, so the spin is not random."""
+
+    def choices(self, population, weights=None, k=1):
+        return [population[0]]
+
+
 def test_result_body_has_data_wheel_result_and_aria_live(character, action, entries):
     """The result body template includes data-wheel-result and aria-live."""
     services.award(character, 3)
@@ -31,7 +38,8 @@ def test_result_body_has_data_wheel_result_and_aria_live(character, action, entr
 def test_result_body_shows_prize_text(character, action, entries):
     """The result body shows the prize text (coins and label)."""
     services.award(character, 3)
-    result = services.spend(character, action, None)
+    # The spin is random, so pin it to the first entry ("Bread", 10 cp).
+    result = services.spend(character, action, None, FirstEntryRng())
 
     html = render_to_string(
         "downtime/play/_result_body.html",

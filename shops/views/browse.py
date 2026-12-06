@@ -15,6 +15,7 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required
 from ledger.services import available_coins
+from player_characters.life import can_buy
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
@@ -22,6 +23,7 @@ from shops.models import FavoriteShop, Shop, ShopStock
 from shops.services import (
     closing_soon_on,
     is_open,
+    is_sold_out,
     leave_dates,
     leaves_street_on,
     open_shops,
@@ -29,6 +31,7 @@ from shops.services import (
     percent_price,
     sell_price,
     shop_sort_key,
+    sold_out_shop_ids,
 )
 
 MAX_RECENT_SHOPS = 10
@@ -99,13 +102,13 @@ def _load_shop(view, shop_id, is_club_admin):
 def _visible_rows(shop):
     stocks = (
         ShopStock.objects.filter(shop=shop, item__retired=False)
-        .exclude(quantity=0)
         .select_related("item", "shop")
         .order_by("item__name", "bundle_units")
     )
     rows = list(stocks)
     for stock in rows:
         stock.price = sell_price(stock)
+        stock.sold_out = stock.quantity == 0
     return rows
 
 
@@ -220,6 +223,11 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             leaves = leave_map.get(shop.pk)
             shop.closing_soon_on = closing_soon_on(leaves, today)
 
+        # Compute sold_out for each shop (one batch query)
+        sold_out_ids = sold_out_shop_ids(shops)
+        for shop in shops:
+            shop.sold_out = shop.pk in sold_out_ids
+
         stalls = street_stalls(self.club)
         # Filter stalls for favorites tab
         if active_tab == "favorites":
@@ -251,6 +259,36 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 "character": character,
             },
         )
+
+
+def _stock_context(character, shop, rows=None):
+    """Build the stock fragment context: rows annotated with afford/need, plus coin balance.
+
+    `need_more` = max(0, price - available). `affordable` = price <= available.
+    Uses available coins (owned minus held) so the cue matches what buy() accepts.
+    Dead/archived characters get no balance, no cue, no afford annotation.
+    """
+    if rows is None:
+        rows = _visible_rows(shop)
+    if character is None or not can_buy(character):
+        return {"rows": rows, "stock_character": None, "stock_coins": None}
+    from player_characters.inventory import coin_summary
+
+    coins = coin_summary(character)
+    available = coins.available
+    for stock in rows:
+        price = stock.price
+        if stock.sold_out:
+            stock.need_more = 0
+            stock.affordable = False
+        else:
+            stock.need_more = max(0, price - available)
+            stock.affordable = price <= available
+    return {
+        "rows": rows,
+        "stock_character": character,
+        "stock_coins": coins,
+    }
 
 
 def _inventory_context(character, shop):
@@ -298,12 +336,19 @@ class ShopDetailView(
     def get(self, request, club_slug, shop_id):
         is_admin = self.is_club_admin(request.user, self.club)
         shop, open_now = _load_shop(self, shop_id, is_admin)
-        context = {"shop": shop, "is_open": open_now, "rows": _visible_rows(shop)}
+        rows = _visible_rows(shop)
+        context = {
+            "shop": shop,
+            "is_open": open_now,
+            "rows": rows,
+            "all_sold_out": is_sold_out([r.quantity for r in rows]),
+        }
         if open_now:
             today = timezone.localdate()
             leaves = leaves_street_on(shop, today)
             context["closing_soon_on"] = closing_soon_on(leaves, today)
         character = self.get_selected_character()
+        context.update(_stock_context(character, shop))
         context.update(_inventory_context(character, shop))
         return render_modal_or_page(
             request, "shops/browse/_detail_fragment.html", "shops/browse/detail.html", context
@@ -315,9 +360,15 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
     def get(self, request, club_slug, shop_id):
         is_admin = self.is_club_admin(request.user, self.club)
         shop, _ = _load_shop(self, shop_id, is_admin)
-        return render(
-            request, "shops/browse/_stock.html", {"shop": shop, "rows": _visible_rows(shop)}
-        )
+        rows = _visible_rows(shop)
+        context = {
+            "shop": shop,
+            "rows": rows,
+            "all_sold_out": is_sold_out([r.quantity for r in rows]),
+        }
+        character = selected_character(request)
+        context.update(_stock_context(character, shop, rows))
+        return render(request, "shops/browse/_stock.html", context)
 
 
 @method_decorator(club_member_required, name="dispatch")

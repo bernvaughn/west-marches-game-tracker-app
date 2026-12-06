@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from items.models import Item
+from ledger.coins import split_copper
 from ledger.models import LedgerEntry
 from player_characters.forms_adjust import BULK_MAX_ROWS
 from player_characters.models import Character
@@ -15,6 +16,17 @@ def bulk_award_url(club):
     return reverse("characters:bulk_award", kwargs={"club_slug": club.slug})
 
 
+def coin_fields(pk, cp):
+    """Return dict of four coin fields for a character from a copper amount."""
+    pp, gp, sp, copper = split_copper(cp)
+    return {
+        f"award_{pk}-coins_pp": str(pp),
+        f"award_{pk}-coins_gp": str(gp),
+        f"award_{pk}-coins_sp": str(sp),
+        f"award_{pk}-coins_cp": str(copper),
+    }
+
+
 def bulk_payload_many_items(
     character, items, num_rows, coins=None, note="Party loot", date="2025-01-15"
 ):
@@ -24,8 +36,8 @@ def bulk_payload_many_items(
         "date": date,
         "characters": [str(character.pk)],
     }
-    if coins:
-        data[f"coins_{character.pk}"] = str(coins)
+    if coins is not None:
+        data.update(coin_fields(character.pk, coins))
     prefix = f"items_{character.pk}"
     data[f"{prefix}-TOTAL_FORMS"] = str(num_rows)
     data[f"{prefix}-INITIAL_FORMS"] = "0"
@@ -127,15 +139,15 @@ def test_bulk_award_error_rerender_keeps_posted_rows(login, game_master, club, c
     """Error re-render keeps posted rows (5 rows survive)."""
     items = create_items(club, 5)
     c = login(game_master)
-    r = c.post(
-        bulk_award_url(club),
-        bulk_payload_many_items(
-            character,
-            [(items[i], 1) for i in range(5)],
-            num_rows=5,
-            coins="not-a-number",
-        ),
+    data = bulk_payload_many_items(
+        character,
+        [(items[i], 1) for i in range(5)],
+        num_rows=5,
+        coins=500,
     )
+    # Corrupt one coin field to trigger 400
+    data[f"award_{character.pk}-coins_gp"] = "not-a-number"
+    r = c.post(bulk_award_url(club), data)
     assert r.status_code == 400
     html = r.content.decode()
     for i in range(5):
@@ -151,22 +163,20 @@ def test_bulk_award_success_flash_contains_points_link(
 ):
     """Success flash contains ?characters=<pk>,<pk> for only the awarded characters."""
     c = login(game_master)
-    r = c.post(
-        bulk_award_url(club),
-        {
-            "note": "Party loot",
-            "date": "2025-01-15",
-            "characters": [str(character.pk), str(second_character.pk)],
-            f"coins_{character.pk}": "500",
-            f"coins_{second_character.pk}": "300",
-            f"items_{character.pk}-TOTAL_FORMS": "3",
-            f"items_{character.pk}-INITIAL_FORMS": "0",
-            f"items_{character.pk}-MIN_NUM_FORMS": "0",
-            f"items_{character.pk}-MAX_NUM_FORMS": "3",
-            f"items_{character.pk}-0-item_id": str(item.pk),
-            f"items_{character.pk}-0-quantity": "1",
-        },
-    )
+    data = {
+        "note": "Party loot",
+        "date": "2025-01-15",
+        "characters": [str(character.pk), str(second_character.pk)],
+    }
+    data.update(coin_fields(character.pk, 500))
+    data.update(coin_fields(second_character.pk, 300))
+    data[f"items_{character.pk}-TOTAL_FORMS"] = "3"
+    data[f"items_{character.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{character.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{character.pk}-MAX_NUM_FORMS"] = "3"
+    data[f"items_{character.pk}-0-item_id"] = str(item.pk)
+    data[f"items_{character.pk}-0-quantity"] = "1"
+    r = c.post(bulk_award_url(club), data)
     assert r.status_code == 302
     r2 = c.get(r.url)
     html = r2.content.decode()
@@ -213,19 +223,17 @@ def test_bulk_award_foreign_character_rejected(
     )
 
     c = login(game_master)
-    r = c.post(
-        bulk_award_url(club),
-        {
-            "note": "x",
-            "date": "2025-01-15",
-            "characters": [str(foreign_character.pk)],
-            f"coins_{foreign_character.pk}": "500",
-            f"items_{foreign_character.pk}-TOTAL_FORMS": "3",
-            f"items_{foreign_character.pk}-INITIAL_FORMS": "0",
-            f"items_{foreign_character.pk}-MIN_NUM_FORMS": "0",
-            f"items_{foreign_character.pk}-MAX_NUM_FORMS": "3",
-        },
-    )
+    data = {
+        "note": "x",
+        "date": "2025-01-15",
+        "characters": [str(foreign_character.pk)],
+    }
+    data.update(coin_fields(foreign_character.pk, 500))
+    data[f"items_{foreign_character.pk}-TOTAL_FORMS"] = "3"
+    data[f"items_{foreign_character.pk}-INITIAL_FORMS"] = "0"
+    data[f"items_{foreign_character.pk}-MIN_NUM_FORMS"] = "0"
+    data[f"items_{foreign_character.pk}-MAX_NUM_FORMS"] = "3"
+    r = c.post(bulk_award_url(club), data)
     assert r.status_code == 200
     assert "Select at least one character" in r.content.decode() or "Invalid" in r.content.decode()
     assert not entries(foreign_character).exists()
@@ -238,9 +246,15 @@ def test_bulk_award_get_is_usable_without_js(login, game_master, club, character
     html = c.get(bulk_award_url(club)).content.decode()
     section = html.split(f'id="char-section-{character.pk}"')[1].split(">")[0]
     assert "d-none" not in section
-    coins = html.split(f'id="coins_{character.pk}"')[1].split(">")[0]
-    assert 'value=""' in coins
-    assert "None" not in coins
+    # Check that the four coin inputs are present and blank
+    # Widget uses numeric indices 0,1,2,3 for pp,gp,sp,cp
+    for idx in (0, 1, 2, 3):
+        input_id = f'id="id_award_{character.pk}-coins_{idx}"'
+        # Find the full input tag (ends with >)
+        input_tag = html.split(input_id)[1].split(">")[0] + ">"
+        # Empty number inputs have no value attribute (not value="")
+        assert "value=" not in input_tag, f"coin {idx} should have no value attribute: {input_tag}"
+        assert "None" not in input_tag, f"coin {idx} should not contain None"
 
 
 @pytest.mark.story("S8")
@@ -248,8 +262,10 @@ def test_bulk_award_blank_coins_from_form_are_accepted(login, game_master, club,
     """Posting the GET form's blank coins value with items creates one entry."""
     items = create_items(club, 1)
     c = login(game_master)
-    data = bulk_payload_many_items(character, [(items[0], 2)], num_rows=3)
-    data[f"coins_{character.pk}"] = ""
+    data = bulk_payload_many_items(character, [(items[0], 2)], num_rows=3, coins=0)
+    # Clear all four coin fields to simulate blank form submission
+    for suffix in ("pp", "gp", "sp", "cp"):
+        data[f"award_{character.pk}-coins_{suffix}"] = ""
     r = c.post(bulk_award_url(club), data)
     assert r.status_code == 302
     assert entries(character).count() == 1
