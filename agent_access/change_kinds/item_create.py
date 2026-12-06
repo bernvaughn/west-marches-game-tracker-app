@@ -71,9 +71,10 @@ def validate(club, raw: dict) -> dict:
     unit_name = validate_unit_name(raw.get("unit_name"))
     value_units = validate_value_units(raw.get("value_units", 1))
     slots = raw.get("slots")
-    coins_min_cp = raw.get("coins_min_cp")
-    coins_max_cp = raw.get("coins_max_cp")
-    coins_round_cp = raw.get("coins_round_cp")
+    # coins_min_cp, coins_max_cp, coins_round_cp are extracted in validate_coin_fields
+    _ = raw.get("coins_min_cp")
+    _ = raw.get("coins_max_cp")
+    _ = raw.get("coins_round_cp")
 
     validate_stack_rules(is_stacked, unit_name, value_units, is_container)
 
@@ -85,10 +86,14 @@ def validate(club, raw: dict) -> dict:
             errors={"name": msg},
         )
 
-    has_range = coins_min_cp is not None or coins_max_cp is not None or coins_round_cp is not None
-    cleaned_slots = validate_slots(club, is_container, slots, allow_empty=has_range)
-
+    # Validate coin fields first, then compute has_range from cleaned values
     coin_fields = validate_coin_fields(raw, is_container)
+    has_range = (
+        coin_fields["coins_min_cp"] is not None
+        or coin_fields["coins_max_cp"] is not None
+        or coin_fields["coins_round_cp"] is not None
+    )
+    cleaned_slots = validate_slots(club, is_container, slots, allow_empty=has_range)
 
     return {
         "name": name,

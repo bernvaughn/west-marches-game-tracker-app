@@ -744,17 +744,15 @@ def validate_coin_fields(raw, is_container, current=None):
     from django.core.exceptions import ValidationError
 
     # Resolve effective values:
-    # - key not in raw or value is None: unset -> keep current
-    # - value is "": explicit blank -> clear (None)
+    # - key not in raw: unset -> keep current
+    # - key in raw with value None or "": explicit blank -> clear (None)
     # - value is a value: use it
     def eff(key):
         if key not in raw:
             return current.get(key) if current is not None else None
         v = raw[key]
-        if v == "":
-            return None  # explicit blank clears
-        if v is None:
-            return current.get(key) if current is not None else None  # unset keeps current
+        if v == "" or v is None:
+            return None  # explicit blank or None clears
         return v
 
     min_cp = eff("coins_min_cp")
