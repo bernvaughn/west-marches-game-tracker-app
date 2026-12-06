@@ -32,7 +32,11 @@ def change_bulk_approve(request, club_slug):
     except BulkLimitExceeded as exc:
         messages.error(
             request,
-            f"You ticked {exc.count} proposals. Approve at most {exc.limit} at a time. None were approved.",
+            (
+                f"You ticked {exc.count} proposals. "
+                f"Approve at most {exc.limit} at a time. "
+                "None were approved."
+            ),
         )
         return redirect("agent_access:changes", club_slug=club_slug)
 

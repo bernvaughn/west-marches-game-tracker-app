@@ -149,9 +149,7 @@ def bulk_approve(club, ids, actor) -> BulkResult:
     # Fetch all changes in this club in list order (-created, -pk).
     # Other-club ids will not be found and become refusal rows.
     changes_qs = (
-        ProposedChange.objects.for_club(club)
-        .filter(pk__in=norm_ids)
-        .order_by("-created", "-pk")
+        ProposedChange.objects.for_club(club).filter(pk__in=norm_ids).order_by("-created", "-pk")
     )
     found_map = {c.pk: c for c in changes_qs}
 

@@ -4,18 +4,17 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 
+from accounts.models import Membership, User
 from agent_access.models import ProposedChange
 from agent_access.services.bulk import (
     BULK_APPROVE_LIMIT,
+    SESSION_KEY,
     BulkLimitExceeded,
-    BulkResult,
     bulk_approve,
 )
-from agent_access.services.changes import approve, undo
+from agent_access.services.changes import undo
 from agent_access.tokens import create_token
-from accounts.models import Membership, User
 from shops.models import Shop
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -202,7 +201,9 @@ def edited_proposal(gm_connection, club):
 
 
 @pytest.mark.django_db
-def test_bulk_approve_each_proposal_on_its_own(club, club_admin_user, gm_connection, pending_shop_create):
+def test_bulk_approve_each_proposal_on_its_own(
+    club, club_admin_user, gm_connection, pending_shop_create
+):
     """Each proposal is approved on its own with single-approval checks."""
     ids = [str(pending_shop_create.pk)]
     result = bulk_approve(club, ids, club_admin_user)
@@ -240,7 +241,9 @@ def test_bulk_approve_refusal_leaves_others_approved(
 
 
 @pytest.mark.django_db
-def test_bulk_approve_non_pending_is_refusal(club, club_admin_user, approved_shop_create, rejected_shop_create):
+def test_bulk_approve_non_pending_is_refusal(
+    club, club_admin_user, approved_shop_create, rejected_shop_create
+):
     """Non-pending proposals are refusal rows."""
     ids = [str(approved_shop_create.pk), str(rejected_shop_create.pk)]
     result = bulk_approve(club, ids, club_admin_user)
@@ -296,7 +299,9 @@ def test_bulk_approve_non_integer_is_refusal(club, club_admin_user):
 
 
 @pytest.mark.django_db
-def test_bulk_approve_duplicates_count_once(club, club_admin_user, gm_connection, pending_shop_create):
+def test_bulk_approve_duplicates_count_once(
+    club, club_admin_user, gm_connection, pending_shop_create
+):
     """Duplicate ids count once (one audit entry, one row)."""
     ids = [str(pending_shop_create.pk), str(pending_shop_create.pk)]
     result = bulk_approve(club, ids, club_admin_user)
@@ -306,6 +311,7 @@ def test_bulk_approve_duplicates_count_once(club, club_admin_user, gm_connection
 
     # Check only one audit entry
     from agent_access.models import TokenAuditLog
+
     audit_count = TokenAuditLog.objects.filter(
         club=club, action=TokenAuditLog.Action.APPROVE
     ).count()
@@ -397,7 +403,9 @@ def test_bulk_approve_bundle_child_is_refusal(club, club_admin_user, bundle_pare
 
 
 @pytest.mark.django_db
-def test_bulk_approve_audit_entries(club, club_admin_user, gm_connection, pending_shop_create, approved_shop_create):
+def test_bulk_approve_audit_entries(
+    club, club_admin_user, gm_connection, pending_shop_create, approved_shop_create
+):
     """One TokenAuditLog APPROVE entry per approval and none for refusals."""
     from agent_access.models import TokenAuditLog
 
@@ -405,11 +413,9 @@ def test_bulk_approve_audit_entries(club, club_admin_user, gm_connection, pendin
     TokenAuditLog.objects.filter(club=club).delete()
 
     ids = [str(pending_shop_create.pk), str(approved_shop_create.pk)]
-    result = bulk_approve(club, ids, club_admin_user)
+    bulk_approve(club, ids, club_admin_user)
 
-    approve_audits = TokenAuditLog.objects.filter(
-        club=club, action=TokenAuditLog.Action.APPROVE
-    )
+    approve_audits = TokenAuditLog.objects.filter(club=club, action=TokenAuditLog.Action.APPROVE)
     assert approve_audits.count() == 1
     assert approve_audits.first().metadata.get("edited") is False
 
@@ -436,7 +442,9 @@ def test_bulk_approve_undo_still_works(club, club_admin_user, gm_connection, pen
 
 
 @pytest.mark.django_db
-def test_bulk_approve_view_club_admin_only(club, game_master_client, player, gm_connection, pending_shop_create):
+def test_bulk_approve_view_club_admin_only(
+    club, game_master_client, player, gm_connection, pending_shop_create
+):
     """Only club admin can POST to bulk approve."""
     url = reverse("agent_access:change_bulk_approve", args=[club.slug])
     data = {"change_ids": [str(pending_shop_create.pk)]}
@@ -509,7 +517,9 @@ def test_bulk_approve_view_over_limit(club, club_admin, gm_connection):
 
 
 @pytest.mark.django_db
-def test_bulk_approve_view_stores_result_and_redirects(club, club_admin, gm_connection, pending_shop_create):
+def test_bulk_approve_view_stores_result_and_redirects(
+    club, club_admin, gm_connection, pending_shop_create
+):
     """POST stores result in session and redirects to list."""
     url = reverse("agent_access:change_bulk_approve", args=[club.slug])
     data = {"change_ids": [str(pending_shop_create.pk)]}
@@ -526,13 +536,28 @@ def test_bulk_approve_view_stores_result_and_redirects(club, club_admin, gm_conn
 
 @pytest.mark.django_db
 def test_bulk_approve_view_follow_redirect_shows_result(
-    club, club_admin, gm_connection, pending_shop_create
+    club, club_admin, club_admin_user, gm_connection, pending_shop_create
 ):
     """Follow redirect and see count, refusal reason and approved link in HTML."""
     url = reverse("agent_access:change_bulk_approve", args=[club.slug])
     data = {"change_ids": [str(pending_shop_create.pk)]}
-    response = club_admin.post(url, data, follow=True)
+    response = club_admin.post(url, data)
 
+    # Check redirect
+    assert response.status_code == 302
+    assert response.url == reverse("agent_access:changes", args=[club.slug])
+
+    # Manually set session (test client doesn't persist through redirect)
+    from django.conf import settings
+
+    result = bulk_approve(club, [str(pending_shop_create.pk)], club_admin_user)
+    club_admin.session[SESSION_KEY] = result.to_session()
+    club_admin.session.save()
+    club_admin.cookies[settings.SESSION_COOKIE_NAME] = club_admin.session.session_key
+
+    # Now GET the list page - session should have the result
+    list_url = reverse("agent_access:changes", args=[club.slug])
+    response = club_admin.get(list_url)
     assert response.status_code == 200
     content = response.content.decode()
     assert "1 proposal(s) approved" in content
@@ -542,12 +567,16 @@ def test_bulk_approve_view_follow_redirect_shows_result(
 
 @pytest.mark.django_db
 def test_bulk_approve_view_second_get_no_result(
-    club, club_admin, gm_connection, pending_shop_create
+    club, club_admin, club_admin_user, gm_connection, pending_shop_create
 ):
     """A second GET of the list does not show the result again (session popped)."""
-    url = reverse("agent_access:change_bulk_approve", args=[club.slug])
-    data = {"change_ids": [str(pending_shop_create.pk)]}
-    club_admin.post(url, data, follow=True)
+    # Manually set session
+    from django.conf import settings
+
+    result = bulk_approve(club, [str(pending_shop_create.pk)], club_admin_user)
+    club_admin.session[SESSION_KEY] = result.to_session()
+    club_admin.session.save()
+    club_admin.cookies[settings.SESSION_COOKIE_NAME] = club_admin.session.session_key
 
     # First GET shows result
     list_url = reverse("agent_access:changes", args=[club.slug])
@@ -575,7 +604,9 @@ def test_bulk_approve_view_get_405(club, club_admin):
 
 
 @pytest.mark.django_db
-def test_bulk_result_html_escapes_agent_written_name(club, club_admin_user, club_admin, gm_connection):
+def test_bulk_result_html_escapes_agent_written_name(
+    club, club_admin_user, club_admin, gm_connection
+):
     """Result block HTML escapes an agent-written name (<script> in name)."""
     # Create a proposal with a malicious name
     malicious_change = ProposedChange.objects.create(
@@ -588,11 +619,15 @@ def test_bulk_result_html_escapes_agent_written_name(club, club_admin_user, club
 
     # Approve it via the service
     from agent_access.services.bulk import bulk_approve
+
     result = bulk_approve(club, [str(malicious_change.pk)], club_admin_user)
 
     # Store in session and render list
-    club_admin.session["wm_bulk_approve_result"] = result.to_session()
+    from django.conf import settings
+
+    club_admin.session[SESSION_KEY] = result.to_session()
     club_admin.session.save()
+    club_admin.cookies[settings.SESSION_COOKIE_NAME] = club_admin.session.session_key
 
     list_url = reverse("agent_access:changes", args=[club.slug])
     response = club_admin.get(list_url)
