@@ -1,7 +1,11 @@
 """SRD weights for seeded items, and seeded items with no SRD weight.
 
-Source: 5e SRD 5.2 (https://5e24srd.com/) — Adventuring Gear, Armor and Weapons
-tables, which is the same source ``shops/gear.py`` cites.
+Sources:
+- 5e SRD 5.2 (https://5e24srd.com/) — Adventuring Gear, Armor, Weapons and Tools
+  tables. This is the same source ``shops/gear.py`` cites.
+- 5e SRD 5.1 (http://www.dnd5e.wikidot.com/) — used as a fallback for items
+  that 5.2 does not list but that the task text names as having an SRD weight
+  (Mess kit, Hammer, Piton, Spellbook).
 
 Weights are in pounds, per unit for stacked items (Arrows, Crossbow Bolts), so a
 bundle of ``value_units`` units weighs ``weight_lb * value_units`` pounds.
@@ -23,7 +27,7 @@ this table covers the starting-equipment seed only.
 
 # name -> weight in lb (per unit for stacked items)
 STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
-    # --- Weapons (SRD Weapons table) ---
+    # --- Weapons (SRD 5.2 Weapons table) ---
     "Battleaxe": 4,
     "Club": 2,
     "Dagger": 1,
@@ -44,13 +48,13 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     "Sickle": 2,
     "Spear": 3,
     "Warhammer": 5,
-    # --- Armor (SRD Armor table) ---
+    # --- Armor (SRD 5.2 Armor table) ---
     "Chain Mail": 55,
     "Leather Armor": 10,
     "Scale Mail": 45,
     "Shield": 6,
     "Wooden Shield": 6,
-    # --- Adventuring gear (SRD Adventuring Gear table) ---
+    # --- Adventuring gear (SRD 5.2 Adventuring Gear table) ---
     "Amulet (Holy Symbol)": 1,
     "Backpack": 5,
     "Ball bearings (1,000)": 2,
@@ -67,6 +71,7 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     "Lamp": 1,
     "Manacles": 2,
     "Map Case": 1,
+    "Mess kit": 1,
     "Mirror": 0.5,
     "Oil (flask)": 1,
     "Ration": 2,
@@ -76,6 +81,31 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     "Torch": 1,
     "Traveler's Clothes": 4,
     "Waterskin": 1,
+    # --- Tools (SRD 5.2 Tools table) ---
+    "Brewer's Supplies (Artisan's Tools)": 9,
+    "Calligrapher's Supplies (Artisan's Tools)": 5,
+    "Carpenter's Tools (Artisan's Tools)": 6,
+    "Disguise Kit": 3,
+    "Forgery Kit": 5,
+    "Hammer": 3,
+    "Herbalism Kit": 3,
+    "Leatherworker's Tools (Artisan's Tools)": 5,
+    "Mason's Tools (Artisan's Tools)": 8,
+    "Navigator's Tools": 2,
+    "Potter's Tools (Artisan's Tools)": 3,
+    "Piton": 0.25,
+    "Smith's Tools (Artisan's Tools)": 8,
+    "Spellbook": 3,
+    "Tinker's Tools (Artisan's Tools)": 10,
+    "Thieves' Tools": 1,
+    "Weaver's Tools (Artisan's Tools)": 5,
+    "Woodcarver's Tools (Artisan's Tools)": 5,
+    # --- Musical instruments (SRD 5.2 Tools table variants) ---
+    "Drum (Musical Instrument)": 3,
+    "Flute (Musical Instrument)": 1,
+    "Horn (Musical Instrument)": 2,
+    "Lute (Musical Instrument)": 2,
+    "Lyre (Musical Instrument)": 2,
     # --- Ammunition (stacked, per unit) ---
     "Arrows": 0.05,
     "Crossbow Bolts": 0.1,
@@ -91,12 +121,6 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
 
 # name -> short reason the item has no SRD weight (kept blank)
 NO_SRD_WEIGHT: dict[str, str] = {
-    # Musical instruments are not listed in the SRD gear table.
-    "Drum (Musical Instrument)": "not listed in the 2024 SRD gear table",
-    "Flute (Musical Instrument)": "not listed in the 2024 SRD gear table",
-    "Horn (Musical Instrument)": "not listed in the 2024 SRD gear table",
-    "Lute (Musical Instrument)": "not listed in the 2024 SRD gear table",
-    "Lyre (Musical Instrument)": "not listed in the 2024 SRD gear table",
     # Focuses: the SRD lists their weight as "varies".
     "Crystal (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
     "Orb (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
@@ -110,50 +134,30 @@ NO_SRD_WEIGHT: dict[str, str] = {
     "Censer": "not listed in the 2024 SRD gear table",
     "Common Clothes": "SRD lists Fine and Traveler's clothes only",
     "Dark Common Clothes": "not listed in the 2024 SRD gear table",
-    "Disguise Kit": "not listed in the 2024 SRD gear table",
-    "Forgery Kit": "not listed in the 2024 SRD gear table",
-    "Herbalism Kit": "not listed in the 2024 SRD gear table",
     "Incense (5 sticks)": "not listed in the 2024 SRD gear table",
     "Insignia of Rank": "not listed in the 2024 SRD gear table",
     "Merchant's Scale": "not listed in the 2024 SRD gear table",
-    "Navigator's Tools": "not listed in the 2024 SRD gear table",
     "Prayer Book": "not listed in the 2024 SRD gear table",
     "Scroll of Pedigree": "not listed in the 2024 SRD gear table",
     "Signet Ring": "not listed in the 2024 SRD gear table",
     "Uniform": "not listed in the 2024 SRD gear table",
     "Vestments": "not listed in the 2024 SRD gear table",
     "Walking Stick": "not listed in the 2024 SRD gear table",
-    # Artisan's tools and gaming sets are not listed in the SRD gear table.
-    "Brewer's Supplies (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Calligrapher's Supplies (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Carpenter's Tools (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Leatherworker's Tools (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Mason's Tools (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Potter's Tools (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Smith's Tools (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Tinker's Tools (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Weaver's Tools (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Woodcarver's Tools (Artisan's Tools)": "not listed in the 2024 SRD gear table",
-    "Dice (Gaming Set)": "not listed in the 2024 SRD gear table",
-    "Dragonchess (Gaming Set)": "not listed in the 2024 SRD gear table",
-    "Playing Cards (Gaming Set)": "not listed in the 2024 SRD gear table",
+    # Gaming sets: the SRD lists gaming set weight as "—".
+    "Dice (Gaming Set)": "SRD lists gaming set weight as '—'",
+    "Dragonchess (Gaming Set)": "SRD lists gaming set weight as '—'",
+    "Playing Cards (Gaming Set)": "SRD lists gaming set weight as '—'",
     # Pack-content items with no SRD weight.
     "Bell": "SRD lists bell weight as '—'",
     "Candle": "SRD lists candle weight as '—'",
-    "Hammer": "not listed in the 2024 SRD gear table",
     "Ink (1 oz)": "SRD lists ink weight as '—'",
-    "Ink Pen": "SRD lists ink pen weight as '—'",
-    "Ink pen": "SRD lists ink pen weight as '—'",
+    "Ink Pen": "not listed in the 2024 SRD gear table",
     "Little bag of sand": "not listed in the 2024 SRD gear table",
-    "Mess kit": "not listed in the 2024 SRD gear table",
     "Paper (one sheet)": "SRD lists paper weight as '—'",
     "Parchment (10 sheets)": "SRD lists parchment weight as '—'",
     "Perfume (vial)": "SRD lists perfume weight as '—'",
-    "Piton": "not listed in the 2024 SRD gear table",
     "Sealing Wax": "not listed in the 2024 SRD gear table",
     "Small knife": "not listed in the 2024 SRD gear table",
     "Soap": "not listed in the 2024 SRD gear table",
-    "Spellbook": "not listed in the 2024 SRD gear table",
     "String (10 ft)": "SRD lists string weight as '—'",
-    "Thieves' Tools": "not listed in the 2024 SRD gear table",
 }

@@ -60,7 +60,8 @@ def test_no_name_in_both_tables():
 
 def test_every_seeded_name_is_covered():
     """Every seeded name has a weight or a no-SRD-weight entry."""
-    uncovered = _seeded_names() - set(STARTING_EQUIPMENT_WEIGHTS) - set(NO_SRD_WEIGHT)
+    tables = {n.lower() for n in STARTING_EQUIPMENT_WEIGHTS} | {n.lower() for n in NO_SRD_WEIGHT}
+    uncovered = {n for n in _seeded_names() if n.lower() not in tables}
     assert not uncovered, f"no weight and no no-weight entry: {sorted(uncovered)}"
 
 
@@ -83,13 +84,17 @@ def test_fresh_club_seeds_weights(club):
     missing = _seeded_names_lower() - set(items)
     assert not missing, f"seeded names missing from club: {sorted(missing)}"
 
+    # Case-insensitive tables: "Ink Pen" (Sage) and "Ink pen" (Scholar's pack)
+    # resolve to one club item, matched case-insensitively by pack seeding.
+    weights_lower = {k.lower(): v for k, v in STARTING_EQUIPMENT_WEIGHTS.items()}
+    no_weight_lower = {k.lower(): v for k, v in NO_SRD_WEIGHT.items()}
+
     for lower_name, (_exact_name, weight_hundredths) in items.items():
-        exact = next(n for n in _seeded_names() if n.lower() == lower_name)
-        if exact in STARTING_EQUIPMENT_WEIGHTS:
-            expected = round(STARTING_EQUIPMENT_WEIGHTS[exact] * 100)
+        if lower_name in weights_lower:
+            expected = round(weights_lower[lower_name] * 100)
             assert weight_hundredths == expected, (
-                f"{exact}: seeded {weight_hundredths}, expected {expected}"
+                f"{lower_name}: seeded {weight_hundredths}, expected {expected}"
             )
         else:
-            assert exact in NO_SRD_WEIGHT, f"{exact}: blank but not in NO_SRD_WEIGHT"
-            assert weight_hundredths is None, f"{exact}: no-SRD-weight item has weight"
+            assert lower_name in no_weight_lower, f"{lower_name}: blank but not in NO_SRD_WEIGHT"
+            assert weight_hundredths is None, f"{lower_name}: no-SRD-weight item has weight"

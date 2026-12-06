@@ -162,9 +162,20 @@ def test_new_clubs_seed_with_weights(club):
     assert w["Backpack"] == 500  # pack content / starting equipment, 5 lb
     assert w["Torch"] == 100  # pack content, 1 lb
     assert w["Mirror"] == 50  # pack content, 1/2 lb
+    assert w["Thieves' Tools"] == 100  # starting equipment, 1 lb
+    assert w["Brewer's Supplies (Artisan's Tools)"] == 900  # artisan's tools, 9 lb
+    assert w["Carpenter's Tools (Artisan's Tools)"] == 600  # artisan's tools, 6 lb
+    assert w["Disguise Kit"] == 300  # other tools, 3 lb
+    assert w["Herbalism Kit"] == 300  # other tools, 3 lb
+    assert w["Navigator's Tools"] == 200  # other tools, 2 lb
+    assert w["Drum (Musical Instrument)"] == 300  # instrument, 3 lb
+    assert w["Flute (Musical Instrument)"] == 100  # instrument, 1 lb
+    assert w["Mess kit"] == 100  # SRD 5.1 fallback, 1 lb
+    assert w["Hammer"] == 300  # SRD 5.1 fallback, 3 lb
+    assert w["Piton"] == 25  # SRD 5.1 fallback, 1/4 lb
+    assert w["Spellbook"] == 300  # SRD 5.1 fallback, 3 lb
     # Items with no listed SRD weight stay blank
     assert w["Antitoxin"] is None
-    assert w["Thieves' Tools"] is None
 
 
 def test_all_seeded_weight_names_are_known(club):
