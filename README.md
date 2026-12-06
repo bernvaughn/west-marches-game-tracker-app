@@ -89,8 +89,8 @@ Additional demo data:
 - **Item note**: Aria has a note on her Rope.
 - **Quest with unit requirement**: "Maps for the Cartographer" needs 10 sheets of Parchment.
 - **Pending downtime point request**: Bob requested 1 point for Borin (navbar indicator demo).
-- **Magic starting option**: Moonstone amulet is available for starting equipment requests.
-- **Pending starting equipment request**: Tilda has a pending request for the Moonstone amulet.
+- **Magic entitlement table**: seeded on the demo template from the DMG table (common/uncommon/rare/very rare by level).
+- **Pending magic item request**: Tilda has a pending request for a new magic item (name + description).
 - **Level-up-ready character**: Wren Thistledown is level 2 with 1,000 XP, so her sheet and dashboard show the "Level up ready" badge (U135).
 - **Partial quest progress**: Borin Stonefist holds one Wolf pelt, so "Pelts for the Tanner" shows 1 of 3 on the quest board (U136).
 - **Pending whitelist entry**: newplayer@example.com is on the demo club whitelist, so the People page whitelist is not empty (U133).
@@ -285,7 +285,7 @@ These are the 12 project apps installed in `INSTALLED_APPS` today. Most of their
 | `quests` | Small side quests, such as gathering items during a session and trading them in for a reward or more money |
 | `downtime` | Downtime points and actions characters spend between sessions, with requests, results, and entries |
 | `agent_access` | OAuth sign-in (`django-oauth-toolkit`) and the MCP endpoint at `/mcp`: a game master's AI agent can propose awards from session notes, read the club's shops, and propose new ones. The game master reviews and confirms awards on the site. Club admins approve, reject, and undo proposed shops (the app is not named `mcp`, which would clash with the `mcp` Python package) |
-| `starting_equipment` | Starting equipment templates by class and background, with choice groups, packs, and coins for new characters |
+| `starting_equipment` | Starting equipment templates by class and background, with choice groups, packs, coins, a magic item entitlement table by level, and magic starting slots for new characters. Items have a "Not allowed as starting equipment" flag that hides them from the pick list. |
 
 All data belongs to a club (a group of people and their game data), and one club never sees another's. Stories exist for all the apps. A site admin runs the whole site; inside a club, admin and game master are separate permissions that one account can hold together. Each club has its own item catalogue, so clubs can add their own homebrew items. The `items` app defines items; the `shops` app only holds inventories that point at a club's catalogue (a shop sees only its own club's items) and handles buying and selling. Loot and quests use the same catalogue. Coins are stored as copper and shown as copper, silver, gold, and platinum. The `ledger` app records every gain or loss of items or coins for a character with a note and a date, such as `traded to <character name>` or `awarded by <game master name>`.
 
