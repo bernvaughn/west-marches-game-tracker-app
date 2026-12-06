@@ -18,6 +18,7 @@ from agent_access.mcp.limits import (
     MAX_UNIT_NAME,
     RARITIES,
 )
+from items.coin_range import validate_coin_range
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from items.weights import format_weight  # noqa: F401 (re-exported)
 
@@ -40,6 +41,9 @@ ITEM_FIELDS = [
     "unit_name",
     "value_units",
     "slots",
+    "coins_min_cp",
+    "coins_max_cp",
+    "coins_round_cp",
 ]
 
 
@@ -79,6 +83,9 @@ def item_fields(item) -> dict:
         "is_stacked": item.is_stacked,
         "unit_name": item.unit_name,
         "value_units": item.value_units,
+        "coins_min_cp": item.coins_min_cp,
+        "coins_max_cp": item.coins_max_cp,
+        "coins_round_cp": item.coins_round_cp,
     }
 
 
@@ -297,13 +304,16 @@ def validate_stack_rules(is_stacked, unit_name, value_units, is_container):
         )
 
 
-def validate_slots(club, is_container, slots, container_pk=None):
+def validate_slots(club, is_container, slots, container_pk=None, allow_empty=False):
     """Validate a container's loot table.
 
     Returns a cleaned list of slots with options containing item_id, qty_min,
     qty_max, weight. Each slot has chance_pct (1-100, default 100), unknown
     (default false), and options (1 to MAX_SLOT_OPTIONS). Each option item is
     a non-retired catalogue item of this club, not the container itself.
+
+    When ``allow_empty`` is true, a new container with no slots is allowed
+    (for example a coin bag with a coin range but no loot slots).
     """
     if not is_container:
         if slots is not None:
@@ -328,8 +338,8 @@ def validate_slots(club, is_container, slots, container_pk=None):
             errors={"slots": f"slots exceeds the maximum of {MAX_SLOTS}."},
         )
 
-    # New container must have at least one slot
-    if container_pk is None and len(slots) == 0:
+    # New container must have at least one slot (unless allow_empty)
+    if container_pk is None and len(slots) == 0 and not allow_empty:
         raise ChangeInvalid(
             "A new container needs at least one slot.",
             errors={"slots": ["A new container needs at least one slot."]},
@@ -689,6 +699,9 @@ def apply_fields(item, cleaned):
     item.is_stacked = cleaned.get("is_stacked", False)
     item.unit_name = cleaned.get("unit_name", "")
     item.value_units = cleaned.get("value_units", 1)
+    item.coins_min_cp = cleaned.get("coins_min_cp")
+    item.coins_max_cp = cleaned.get("coins_max_cp")
+    item.coins_round_cp = cleaned.get("coins_round_cp")
 
 
 def replace_slots(item, cleaned_slots):
@@ -716,6 +729,108 @@ def replace_slots(item, cleaned_slots):
                 qty_max=opt_data["qty_max"],
                 weight=opt_data["weight"],
             )
+
+
+def validate_coin_fields(raw, is_container, current=None):
+    """Validate coin range fields from raw input.
+
+    ``raw`` holds the agent-supplied values for ``coins_min_cp``,
+    ``coins_max_cp``, ``coins_round_cp``. ``current`` holds the item's
+    current values (used on update to resolve unset keys).
+
+    Returns a cleaned dict with the 3 coin keys (None when unset/blank).
+    Raises ChangeInvalid naming the first offending coin field.
+    """
+    from django.core.exceptions import ValidationError
+
+    # Resolve effective values:
+    # - key not in raw: unset -> keep current
+    # - key in raw with value None or "": explicit blank -> clear (None)
+    # - value is a value: use it
+    def eff(key):
+        if key not in raw:
+            return current.get(key) if current is not None else None
+        v = raw[key]
+        if v == "" or v is None:
+            return None  # explicit blank or None clears
+        return v
+
+    min_cp = eff("coins_min_cp")
+    max_cp = eff("coins_max_cp")
+    round_cp = eff("coins_round_cp")
+
+    # Digit strings are accepted; convert to int
+    def to_int_or_none(val, key):
+        if val is None:
+            return None
+        if isinstance(val, bool):
+            raise ChangeInvalid(
+                f"{key} must be a whole number of copper pieces.",
+                errors={key: f"{key} must be a whole number of copper pieces."},
+            )
+        if isinstance(val, str):
+            if val == "":
+                return None
+            if not val.lstrip("-+").isdigit():
+                raise ChangeInvalid(
+                    f"{key} must be a whole number of copper pieces.",
+                    errors={key: f"{key} must be a whole number of copper pieces."},
+                )
+            val = int(val)
+        if isinstance(val, float):
+            raise ChangeInvalid(
+                f"{key} must be a whole number of copper pieces.",
+                errors={key: f"{key} must be a whole number of copper pieces."},
+            )
+        if val < 0:
+            raise ChangeInvalid(
+                f"{key} must be 0 or more.",
+                errors={key: f"{key} must be 0 or more."},
+            )
+        if val > MAX_INT:
+            raise ChangeInvalid(
+                f"{key} exceeds the maximum of {MAX_INT}.",
+                errors={key: f"{key} exceeds the maximum of {MAX_INT}."},
+            )
+        return val
+
+    min_cp = to_int_or_none(min_cp, "coins_min_cp")
+    max_cp = to_int_or_none(max_cp, "coins_max_cp")
+    round_cp = to_int_or_none(round_cp, "coins_round_cp")
+
+    # Container check: if range is set but not a container, refuse
+    if (min_cp is not None or max_cp is not None or round_cp is not None) and not is_container:
+        # Name the first set coin field
+        first_field = None
+        if min_cp is not None:
+            first_field = "coins_min_cp"
+        elif max_cp is not None:
+            first_field = "coins_max_cp"
+        else:
+            first_field = "coins_round_cp"
+        msg = "A coin range is only allowed on a container. Send blank to clear it."
+        raise ChangeInvalid(
+            msg,
+            errors={first_field: msg},
+        )
+
+    # Run validate_coin_range
+    try:
+        validate_coin_range(min_cp, max_cp, round_cp)
+    except ValidationError as exc:
+        errors = {}
+        for field, msgs in exc.message_dict.items():
+            errors[field] = list(msgs)
+        raise ChangeInvalid(
+            "Invalid coin range.",
+            errors=errors,
+        ) from exc
+
+    return {
+        "coins_min_cp": min_cp,
+        "coins_max_cp": max_cp,
+        "coins_round_cp": round_cp,
+    }
 
 
 def format_slot_text(slot_data):

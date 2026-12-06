@@ -299,3 +299,50 @@ def test_find_by_idempotency_key_per_connection(gm_connection, other_club_gm_con
     assert find_by_idempotency_key(other_connection, "key-1") is None
     assert find_by_idempotency_key(connection, "") is None
     assert find_by_idempotency_key(connection, "nonexistent") is None
+
+
+def test_coin_range_sentence_exists():
+    """COIN_RANGE_SENTENCE constant exists and states the conversion."""
+    from agent_access.mcp.limits import COIN_RANGE_SENTENCE
+
+    assert isinstance(COIN_RANGE_SENTENCE, str)
+    assert "5 gp = 500 cp" in COIN_RANGE_SENTENCE
+    assert "1 pp = 1,000 cp" in COIN_RANGE_SENTENCE
+
+
+def test_limits_keys_unchanged_no_coin_range_key_added():
+    """LIMITS keys are unchanged; no coin_range key was added."""
+    expected = {
+        "max_name",
+        "max_description",
+        "max_text",
+        "max_note",
+        "max_idempotency_key",
+        "max_pending_per_connection",
+        "max_stock_lines",
+        "max_limit",
+        "default_list_limit",
+        "min_cost",
+        "max_entries",
+        "max_entry_items",
+        "statuses",
+        "change_statuses",
+        "list_status_all",
+        "magic_types",
+        "rarities",
+        "max_symbol",
+        "max_unit_name",
+        "max_int",
+        "max_slots",
+        "max_slot_options",
+        "max_bundle_children",
+        "shop_colors",
+        "shop_silhouettes",
+        "shop_buildings",
+        "coin_units",
+    }
+    assert set(LIMITS.keys()) == expected
+    assert "coin_range" not in LIMITS
+    assert "coins_min_cp" not in LIMITS
+    assert "coins_max_cp" not in LIMITS
+    assert "coins_round_cp" not in LIMITS
