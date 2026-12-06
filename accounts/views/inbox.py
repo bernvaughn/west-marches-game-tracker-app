@@ -38,6 +38,7 @@ KIND_FILTERS = (
     ("message", "Messages"),
     ("stock_request", "Stock requests"),
     ("starting_request", "Starting requests"),
+    ("magic_item_request", "Magic item requests"),
 )
 
 # Session-based batch storage for grant accumulation
@@ -144,6 +145,8 @@ def _render_inbox(request):
         .select_related("sender__user", "character")
         .prefetch_related(
             "starting_request__item",
+            "magic_request__character",
+            "magic_request__slot",
             "granted_entries__lines__item",
             "granted_entries__character",
             "granted_visits__character",

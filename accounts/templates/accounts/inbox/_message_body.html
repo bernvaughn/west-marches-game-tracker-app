@@ -4,7 +4,22 @@ _message_body: shared markup for the message body in both phone summary and desk
 Context: message (the Message object).
 Shows: kind badge, body line breaks, granted list.
 {% endcomment %}
-{% if message.kind == "stock_request" %}<span class="badge text-bg-info">Stock request</span><br>{% elif message.kind == "starting_request" %}<span class="badge text-bg-primary">Starting request</span><br>{% endif %}{{ message.body|linebreaksbr }}
+{% if message.kind == "stock_request" %}<span class="badge text-bg-info">Stock request</span><br>{% elif message.kind == "starting_request" %}<span class="badge text-bg-primary">Starting request</span><br>{% elif message.kind == "magic_item_request" %}<span class="badge text-bg-warning">Magic item request</span><br>{% endif %}{{ message.body|linebreaksbr }}
+{% if message.kind == "magic_item_request" and message.magic_request %}
+  {% with mr=message.magic_request.first %}
+  <div class="mt-2">
+    <strong>{{ mr.name }}</strong><br>
+    <small class="text-muted">{{ mr.description|truncatewords:30 }}</small><br>
+    <span class="badge text-bg-secondary">{{ mr.slot.get_rarity_display }}</span>
+    {% if mr.status != "pending" %}
+      <span class="badge ms-2 {% if mr.status == "approved" %}text-bg-success{% else %}text-bg-danger{% endif %}">{{ mr.get_status_display }}</span>
+      {% if mr.decision_note %}
+        <div class="mt-1 small text-muted">{{ mr.decision_note }}</div>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% endwith %}
+{% endif %}
 {% if message.granted_entries.all or message.granted_visits.all or message.granted_credits.all or message.granted_found_marks.all %}
 <div class="wm-granted"><strong>Granted</strong>
   <ul>

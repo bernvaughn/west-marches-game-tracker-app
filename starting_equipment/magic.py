@@ -135,15 +135,126 @@ def request_item_for_slot(
     raise NotImplementedError("request_item_for_slot is implemented in slice S4")
 
 
+def _grant_into_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlot:
+    """Grant an item into a magic starting slot.
+
+    Locks the slot row. Accepts state OPEN or REQUESTED. Checks item rarity
+    matches slot rarity, item not retired, item.no_starting_equipment is False.
+    Grants with one ledger entry (kind=award, note="Magic starting item").
+
+    Private helper used by decide_request. If S3 lands pick_item_for_slot first,
+    swap to use that shared helper at merge.
+    """
+    from django.db import transaction
+
+    from ledger.services import Line, record
+
+    with transaction.atomic():
+        slot = MagicStartingSlot.objects.select_for_update().get(pk=slot.pk)
+        if slot.state not in (
+            MagicStartingSlot.State.OPEN,
+            MagicStartingSlot.State.REQUESTED,
+        ):
+            raise SlotNotOpen("Slot is not open or requested")
+        if item.rarity != slot.rarity:
+            raise ItemNotPickable("Item rarity does not match slot rarity")
+        if item.retired:
+            raise ItemNotPickable("Item is retired")
+        if item.no_starting_equipment:
+            raise ItemNotPickable("Item is flagged as not allowed for starting equipment")
+
+        # Grant via ledger
+        record(
+            character=slot.character,
+            kind="award",
+            lines=[Line(item=item, quantity=1, coins=0)],
+            note="Magic starting item",
+            actor=actor,
+            source_message=slot.request.message if slot.request_id else None,
+        )
+
+        # Update slot
+        slot.state = MagicStartingSlot.State.PICKED
+        slot.item = item
+        slot.save(update_fields=["state", "item"])
+    return slot
+
+
 def decide_request(
-    request: MagicItemRequest, actor, approve: bool, note: str = ""
+    request: MagicItemRequest, actor, approve: bool, note: str = "", item=None
 ) -> MagicItemRequest:
     """Decide a pending magic item request.
 
-    Approve: creates the new item, grants it into the slot, updates request status,
-    sends decision message. Decline: sets status=declined, decision_note=note,
-    reopens the slot (state=open). Stale check: refuses if slot is already filled.
-
-    Owned by slice S5. S5 may change keyword args only by editing this file in its PR.
+    Approve: grants the provided item into the slot in one transaction (ledger kind
+    award, note "Magic starting item"). Updates request status to approved.
+    Decline: requires a note, sets status=declined, decision_note=note,
+    reopens the slot (state=open).
+    Stale check: refuses if request status != pending, slot.state != requested,
+    or slot.request_id != request.pk. Raises StaleDecision.
+    Club admin only: raises PermissionDenied if actor is not a club admin.
+    Marks the linked inbox message handled.
     """
-    raise NotImplementedError("decide_request is implemented in slice S5")
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from django.utils import timezone
+
+    from accounts.models import Message
+    from accounts.permissions import is_club_admin
+
+    if not is_club_admin(actor, request.club):
+        raise PermissionDenied("Only club admins can decide magic item requests")
+
+    with transaction.atomic():
+        # Lock the slot row
+        slot = MagicStartingSlot.objects.select_for_update().get(pk=request.slot_id)
+
+        # Re-read the request inside the transaction
+        request = MagicItemRequest.objects.select_for_update().get(pk=request.pk)
+
+        # Stale checks
+        if request.status != MagicItemRequest.Status.PENDING:
+            raise StaleDecision("Request is no longer pending")
+        if slot.state != MagicStartingSlot.State.REQUESTED:
+            raise StaleDecision("Slot is no longer in requested state")
+        if slot.request_id != request.pk:
+            raise StaleDecision("Slot is linked to a different request")
+
+        if approve:
+            if item is None:
+                raise ValueError("Approving a magic item request requires an item")
+            # Validate item belongs to the same club
+            if item.club_id != request.club_id:
+                raise ItemNotPickable("Item must belong to the same club")
+            # Let _grant_into_slot do the rest of the validation
+
+            # Grant the item into the slot
+            _grant_into_slot(slot, item, actor)
+
+            # Update request
+            request.status = MagicItemRequest.Status.APPROVED
+            request.decided_by = actor
+            request.decided_at = timezone.now()
+            request.save(update_fields=["status", "decided_by", "decided_at"])
+        else:
+            # Decline
+            note = note.strip()
+            if not note:
+                raise ValueError("Decline requires a decision note")
+
+            request.status = MagicItemRequest.Status.DECLINED
+            request.decided_by = actor
+            request.decided_at = timezone.now()
+            request.decision_note = note
+            request.save(update_fields=["status", "decided_by", "decided_at", "decision_note"])
+
+            # Reopen the slot
+            slot.state = MagicStartingSlot.State.OPEN
+            slot.save(update_fields=["state"])
+
+        # Mark the inbox message handled
+        if request.message_id:
+            msg = Message.objects.get(pk=request.message_id)
+            msg.status = Message.Status.HANDLED
+            msg.save(update_fields=["status"])
+
+    return request
