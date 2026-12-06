@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from accounts.permissions import can_see_gm_details
 from items.containers import loot_preview
+from items.coin_range import format_coin_range
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from ledger.coins import format_coins
 from player_characters.models import Character
@@ -158,8 +159,12 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
     `query` is a case-insensitive match on item name, description or
     traits; an empty query returns all items. `limit` is clamped to 1..100
     (default 25). Each row has `id`, `name`, `description`, `traits`,
-    `value_cp`, `value` (formatted coins), `is_container` (bool), and for
-    containers `loot` (preview rows from loot_preview with unknowns masked).
+    `value_cp`, `value` (formatted coins), `is_container` (bool), for
+    containers `loot` (preview rows from loot_preview with unknowns masked),
+    and `coins_min_cp`, `coins_max_cp`, `coins_round_cp` (int or None; coin
+    amounts in copper pieces, so 5 gp is 500 cp), plus `coin_range` (formatted
+    range text, "" when none) and formatted `coins_min`, `coins_max`,
+    `coins_round` (None when unset).
     Use the returned `id` in `propose_awards`. If no catalogue item fits the
     loot, call `propose_item` instead of guessing.
     """
@@ -198,6 +203,13 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
             "value_units": item.value_units if item.is_stacked else 1,
             "weight_hundredth_lb": item.weight_hundredth_lb,
             "weight": _format_weight(item.weight_hundredth_lb),
+            "coins_min_cp": item.coins_min_cp,
+            "coins_max_cp": item.coins_max_cp,
+            "coins_round_cp": item.coins_round_cp,
+            "coin_range": format_coin_range(item),
+            "coins_min": format_coins(item.coins_min_cp) or None,
+            "coins_max": format_coins(item.coins_max_cp) or None,
+            "coins_round": format_coins(item.coins_round_cp) or None,
         }
         if item.is_stacked:
             item_data["weight_per_unit"] = _format_weight(item.weight_hundredth_lb)
@@ -373,6 +385,11 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
     table: `[{chance_pct, unknown, options:[{item_id, item_name, qty_min, qty_max, weight}]}]`.
     Callers who cannot see GM details get `gm_details` omitted and unknown slots
     masked (`{chance_pct, unknown: true, options: []}`).
+    Every item also returns `coins_min_cp`, `coins_max_cp`, `coins_round_cp`
+    (int or None; coin amounts in copper pieces, so 5 gp is 500 cp),
+    `coin_range` (formatted range text, "" when none) and formatted
+    `coins_min`, `coins_max`, `coins_round` (None when unset). The range is
+    never GM-masked.
     """
     item = Item.objects.for_club(ctx.club).filter(pk=item_id).first()
     if not item:
@@ -397,6 +414,13 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "is_stacked": item.is_stacked,
         "unit_name": item.unit_name if item.is_stacked else "",
         "value_units": item.value_units if item.is_stacked else 1,
+        "coins_min_cp": item.coins_min_cp,
+        "coins_max_cp": item.coins_max_cp,
+        "coins_round_cp": item.coins_round_cp,
+        "coin_range": format_coin_range(item),
+        "coins_min": format_coins(item.coins_min_cp) or None,
+        "coins_max": format_coins(item.coins_max_cp) or None,
+        "coins_round": format_coins(item.coins_round_cp) or None,
         "retired": item.retired,
     }
     if can_see_gm:

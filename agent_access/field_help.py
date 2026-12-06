@@ -40,6 +40,21 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "is_container": ("Is container", "Whether this item is a container with a loot table.", None),
     "is_stacked": ("Is stacked", "Whether this item is a stacked unit.", None),
+    "coins_min_cp": (
+        "Smallest amount (copper)",
+        "Copper pieces. 5 gp is 500, 1 pp is 1,000. Leave blank to remove the coin range.",
+        "cp",
+    ),
+    "coins_max_cp": (
+        "Largest amount (copper)",
+        "Copper pieces. 5 gp is 500, 1 pp is 1,000. Leave blank to remove the coin range.",
+        "cp",
+    ),
+    "coins_round_cp": (
+        "Round to (copper)",
+        "Copper pieces. 5 gp is 500, 1 pp is 1,000. Leave blank to remove the coin range. Optional. The roll lands on a multiple of this step, for example 25.",
+        "cp",
+    ),
     "unit_name": (
         "Unit name",
         "Name of one unit (e.g., 'foot', 'arrow'), up to 40 chars.",
@@ -194,6 +209,9 @@ UNITS: dict[str, str] = {
     "cost": "points",
     "coins": "cp",
     "coins_cp": "cp",
+    "coins_min_cp": "cp",
+    "coins_max_cp": "cp",
+    "coins_round_cp": "cp",
 }
 
 

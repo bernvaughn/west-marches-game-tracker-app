@@ -11,6 +11,11 @@ import copy
 
 from .change_kinds.downtime_action import _date_iso
 from .change_kinds.rotation import find_rotation, rotation_fields, shop_labels
+from items.coin_range import format_coin_range
+
+# Coin range keys read straight from the raw proposal payload (plain keys, no
+# model or change-kind change here).
+COIN_KEYS = ("coins_min_cp", "coins_max_cp", "coins_round_cp")
 
 # Quest preview constants
 COIN_UNIT_SENTENCE = (
@@ -161,7 +166,23 @@ def _item_from_fields(fields):
         unit_name=fields.get("unit_name", ""),
         value_units=fields.get("value_units", 1) or 1,
         weight_hundredth_lb=weight_hundredths,
+        coins_min_cp=fields.get("coins_min_cp"),
+        coins_max_cp=fields.get("coins_max_cp"),
+        coins_round_cp=fields.get("coins_round_cp"),
     )
+
+
+def _apply_coin_keys(item, payload):
+    """Set coin range attrs on *item* from coin keys present in *payload*.
+
+    Blank or None values clear the range (None). Items from a ``before["fields"]``
+    snapshot may lack the coin keys, so only keys present in the payload are
+    applied.
+    """
+    for key in COIN_KEYS:
+        if key in payload:
+            value = payload[key]
+            setattr(item, key, None if value in (None, "") else value)
 
 
 def _item_changed_fields(base_item, effective_item, payload):
@@ -188,6 +209,9 @@ def _item_changed_fields(base_item, effective_item, payload):
         "is_stacked": "is_stacked",
         "unit_name": "unit_name",
         "value_units": "value_units",
+        "coins_min_cp": "coins_min_cp",
+        "coins_max_cp": "coins_max_cp",
+        "coins_round_cp": "coins_round_cp",
     }
     for key, attr in field_attrs.items():
         if key in payload:
@@ -320,6 +344,7 @@ def preview_item(change):
     if kind == "item_create":
         item = Item()
         item = apply_payload_to_item(item, payload)
+        _apply_coin_keys(item, payload)
         title = payload.get("name", "")
     elif kind == "item_update":
         item_id = before.get("item_id")
@@ -330,6 +355,7 @@ def preview_item(change):
                 item = _item_from_fields(fields)
                 base_item = _item_from_fields(fields)
                 item = apply_payload_to_item(item, payload)
+                _apply_coin_keys(item, payload)
                 title = payload.get("new_name") or fields.get("name", "")
                 changed = _item_changed_fields(base_item, item, payload)
                 loot_rows = _build_loot_rows(
@@ -343,11 +369,13 @@ def preview_item(change):
                     missing = True
                     item = Item()
                     item = apply_payload_to_item(item, payload)
+                    _apply_coin_keys(item, payload)
                     title = payload.get("name", "")
                 else:
                     base_item = copy.copy(item)
                     item = copy.copy(item)
                     item = apply_payload_to_item(item, payload)
+                    _apply_coin_keys(item, payload)
                     title = payload.get("new_name") or item.name
                     changed = _item_changed_fields(base_item, item, payload)
                     loot_rows = _build_loot_rows(club, base_item, payload)
@@ -362,11 +390,13 @@ def preview_item(change):
                 missing = True
                 item = Item()
                 item = apply_payload_to_item(item, payload)
+                _apply_coin_keys(item, payload)
                 title = payload.get("name", "")
             else:
                 base_item = copy.copy(item)
                 item = copy.copy(item)
                 item = apply_payload_to_item(item, payload)
+                _apply_coin_keys(item, payload)
                 title = payload.get("new_name") or item.name
                 changed = _item_changed_fields(base_item, item, payload)
                 loot_rows = _build_loot_rows(club, base_item, payload)
@@ -401,6 +431,7 @@ def preview_item(change):
         # Fallback for unknown item kinds
         item = Item()
         item = apply_payload_to_item(item, payload)
+        _apply_coin_keys(item, payload)
         title = payload.get("name", "")
 
     return (
@@ -415,6 +446,8 @@ def preview_item(change):
             "retiring": retiring,
             "retire_text": retire_text if kind == "item_retire" else "Will be retired",
             "title": title,
+            "coin_range_text": format_coin_range(item),
+            "coin_range_touched": any(key in payload for key in COIN_KEYS),
         },
     )
 

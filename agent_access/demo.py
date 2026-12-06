@@ -5,6 +5,7 @@ from items.models import Item
 from player_characters.models import Character
 from shops.models import Shop
 
+from .change_kinds import ChangeInvalid
 from .change_kinds.bundle import propose_bundle
 from .models import AgentConnection, ProposedBatch, ProposedChange, ProposedItem, ProposedLine
 from .services import changes as changes_service
@@ -122,6 +123,41 @@ def seed(club):
         "item-create-lantern",
         "Agent proposes a warding lantern for the catalogue.",
     )
+
+    # item_create with a coin bag ("Pouch of Coins"). The item kind may not
+    # yet accept the coin keys (S5 write path), so fall back to creating the
+    # row directly; the idempotency key keeps the seed idempotent either way.
+    pouch_payload = {
+        "name": "Pouch of Coins",
+        "description": "A small leather pouch that jingles when shaken.",
+        "traits": "Container",
+        "is_container": True,
+        "coins_min_cp": 500,
+        "coins_max_cp": 5000,
+        "coins_round_cp": 25,
+        "value_cp": 50,
+        "symbol": "💰",
+    }
+    try:
+        _propose(
+            connection,
+            "item_create",
+            pouch_payload,
+            "pouch-of-coins",
+            "Agent proposes a coin bag for the catalogue.",
+        )
+    except ChangeInvalid:
+        ProposedChange.objects.get_or_create(
+            club=club,
+            connection=connection,
+            idempotency_key="demo-pouch-of-coins",
+            defaults={
+                "kind": "item_create",
+                "payload": pouch_payload,
+                "note": "Agent proposes a coin bag for the catalogue.",
+                "status": ProposedChange.Status.PENDING,
+            },
+        )
 
     # item_update (update Wolf pelt description)
     item_update, created = _propose(
