@@ -2028,7 +2028,7 @@ Open questions:
 
 ## Round 41: magic starting items, the exclude flag, and the inventory lock (2026-12-06)
 
-A player at Vassalboro Public Library asked what a level 12 character starts with. The 2024 DMG "Starting Equipment at Higher Levels" table gives magic items by level, but the app grants only coins and regular gear. This round adds stories for magic starting items: an entitlement table per template, a "Magic items" step with slots, picking or requesting items, an exclude flag on items, claim tracking, and an inventory lock that lasts until both claims are done. Coins stay out of scope. The coin bag stories own them.
+The 2024 DMG "Starting Equipment at Higher Levels" table gives magic items by level, but the app grants none of them - only coins and regular gear. This round adds stories for magic starting items: an entitlement table per template, a "Magic items" step with slots, picking or requesting items, an exclude flag on items, claim tracking, and an inventory lock that lasts until both claims are done. Coins stay out of scope. The coin bag stories own them.
 
 **U188 Magic item entitlement table.** As a club admin, I want each starting equipment template to list the magic items a character gets by level, so a level 12 character receives the items the 2024 DMG table promises. *(starting_equipment, items)*
 - A template has one entitlement row per level band and rarity, with a count.
@@ -2072,7 +2072,7 @@ Open questions:
 - To approve, the admin adds the item to the catalogue at the slot's rarity. The item form opens pre-filled with the name and description, with rarity locked. The item is then granted into the slot in one transaction.
 - To decline, the admin writes a required note. The slot opens again and the player sees the note.
 - A stale check refuses if the slot is already filled.
-- Who decides: admin only or game master too. U107 says admin or GM. Item creation is admin-only per A25 and U111.
+- Who decides: admin only or game master too. U107 says admin or GM. Item creation is admin-only per A25.
 
 Open questions:
 - **Decider.** May a game master decide, or only a club admin? Options: club admin only (this story's choice, because item creation is admin-only); admin or GM (as U107).
@@ -2086,13 +2086,13 @@ Open questions:
   - `items/templates/items/_details_body.html` (item detail) and `items/templates/items/index.html` (catalogue)
   - `items/picker.py` and `items/templates/items/_picker_results.html` (the pick list hides flagged items)
   - `agent_access/change_kinds/item.py` (field list, snapshot, validation, apply)
-  - `agent_access/item_create.py` and `agent_access/item_update.py` (labels, field list)
+  - `agent_access/change_kinds/item_create.py` and `agent_access/change_kinds/item_update.py` (labels, field list)
   - `agent_access/previews.py` (preview)
-  - `agent_access/bundle.py` (item children go through item creation)
+  - `agent_access/change_kinds/bundle.py` (item children go through item creation)
   - `agent_access/mcp/tools_items.py` (`propose_item`, `propose_item_update` parameters and descriptions)
   - `agent_access/mcp/tools_describe.py` and `agent_access/mcp/limits.py` (`describe_mcp`)
   - `agent_access/mcp/tools_lookup.py` (`search_items` and `get_item` return the flag)
-  - review page templates in `agent_access/templates` (labels and help text)
+  - review page templates `agent_access/templates/agent_access/changes/preview/item.html`, `agent_access/templates/agent_access/items/detail.html` and `agent_access/templates/agent_access/items/list.html` (labels and help text)
   - `agent_access/demo.py`
   - seeding: `starting_equipment/seeding.py`, `items/demo.py`, `accounts` club seeding
   - `docs/DATA_MODEL.md` (starting_equipment section and Items section)
