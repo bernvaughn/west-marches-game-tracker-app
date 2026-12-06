@@ -90,7 +90,7 @@ Additional demo data:
 - **Quest with unit requirement**: "Maps for the Cartographer" needs 10 sheets of Parchment.
 - **Pending downtime point request**: Bob requested 1 point for Borin (navbar indicator demo).
 - **Magic entitlement table**: seeded on the demo template from the DMG table (common/uncommon/rare/very rare by level).
-- **Pending magic item request**: Tilda has a pending request for a new magic item (name + description).
+- **Pending starting equipment request**: Tilda has a pending request for the Moonstone amulet.
 - **Level-up-ready character**: Wren Thistledown is level 2 with 1,000 XP, so her sheet and dashboard show the "Level up ready" badge (U135).
 - **Partial quest progress**: Borin Stonefist holds one Wolf pelt, so "Pelts for the Tanner" shows 1 of 3 on the quest board (U136).
 - **Pending whitelist entry**: newplayer@example.com is on the demo club whitelist, so the People page whitelist is not empty (U133).
