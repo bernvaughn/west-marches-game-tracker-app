@@ -3,10 +3,14 @@
    The text node [data-wm-coins-text] is the no-JS / reduced-motion view.
  */
 
+:root {
+  --wm-coin-cell: 1.2em;
+}
+
 /* Each digit wheel: a fixed-height viewport over a vertical strip of digits. */
 .wm-coin-wheel {
   display: inline-block;
-  height: 1.2em;
+  height: var(--wm-coin-cell);
   width: 0.8ch;
   overflow: hidden;
   border-radius: 0.2em;
@@ -23,12 +27,13 @@
 
 /* Each cell shows one digit, centered in the wheel viewport. */
 .wm-coin-cell {
-  height: 1.2em;
-  line-height: 1.2em;
+  height: var(--wm-coin-cell);
+  line-height: var(--wm-coin-cell);
+  font-size: 1em;
   text-align: center;
   color: #e0e0e0;
   font-variant-numeric: tabular-nums;
-  font-family: monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* One group per denomination: wheels plus a unit label. */

@@ -23,7 +23,7 @@
   var CELL_EM = 1.2;
 
   var mq = window.matchMedia && window.matchMedia(REDUCED_MQ);
-  var RUN_TOKEN = 0;
+  var RUN_TOKENS = new WeakMap();
 
   function formatCoins(amount) {
     return amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -162,7 +162,8 @@
       }
 
       /* Cancel any in-flight run on this block. */
-      var runId = ++RUN_TOKEN;
+      var runId = (RUN_TOKENS.get(block) || 0) + 1;
+      RUN_TOKENS.set(block, runId);
       var strips = allWheels.map(function (w) {
         return w.querySelector(".wm-coin-strip");
       });
@@ -221,7 +222,7 @@
         wheel.setAttribute(WHEEL_STATE_ATTR, "spinning");
 
         anim.onfinish = function () {
-          if (runId !== RUN_TOKEN) return;
+          if (RUN_TOKENS.get(block) !== runId) return;
           settleWheel(wheel, digit);
           wheelSettled();
         };

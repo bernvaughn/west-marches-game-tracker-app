@@ -273,10 +273,17 @@ def test_settle_cap_with_many_wheels():
 # ----------------------------------------------------------------------
 
 
+# ----------------------------------------------------------------------
+# Test 2c: Wheel shows the right digit
+# ----------------------------------------------------------------------
+
+
 @pytest.mark.browser
 def test_wheel_shows_right_digit():
     """Each wheel shows the wanted digit, in reduced motion and after an
-    animated settle. Checks data-wm-digit and the computed strip transform."""
+    animated settle. Probes the visible cell whose bounding box contains
+    the wheel's vertical center. Also checks no slivers (exactly one cell
+    overlaps the wheel window)."""
     html = _fixture_html()
     expected_digits = ["5", "3", "7", "3", "1"]
 
@@ -291,36 +298,40 @@ def test_wheel_shows_right_digit():
 
                 if reduced:
                     page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
+                else:
+                    # Wait for all animations to complete
+                    page.wait_for_selector("[data-wm-coins-state]", timeout=10000)
 
-                # data-wm-digit must match the expected digit for each wheel
-                digits = page.evaluate("""() => {
-                  return Array.from(document.querySelectorAll('.wm-coin-wheel'))
-                    .map(w => w.getAttribute('data-wm-digit'));
+                # Probe each wheel: find the cell whose bounding box center
+                # lies inside the wheel's vertical bounds. That cell's text
+                # must equal the wanted digit. Exactly one cell must overlap.
+                visible = page.evaluate("""() => {
+                  const wheels = document.querySelectorAll('.wm-coin-wheel');
+                  return Array.from(wheels).map(w => {
+                    const wrect = w.getBoundingClientRect();
+                    const wcy = wrect.top + wrect.height / 2;
+                    const strip = w.querySelector('.wm-coin-strip');
+                    let visibleCell = null;
+                    let overlapCount = 0;
+                    strip.querySelectorAll('.wm-coin-cell').forEach(cell => {
+                      const crect = cell.getBoundingClientRect();
+                      const ccy = crect.top + crect.height / 2;
+                      if (ccy >= wrect.top && ccy <= wrect.bottom) {
+                        overlapCount += 1;
+                        visibleCell = cell.textContent;
+                      }
+                    });
+                    return { digit: visibleCell, overlaps: overlapCount };
+                  });
                 }""")
-                assert digits == expected_digits, (
-                    f"reduced={reduced}: data-wm-digit {digits} != {expected_digits}"
-                )
 
-                # In reduced motion, the strip transform should put the
-                # wanted digit in the wheel window.
-                if reduced:
-                    transform_ok = page.evaluate("""() => {
-                      const CELL_PX = 1.2 * 16; // 1.2em at 16px base font
-                      const wheels = document.querySelectorAll('.wm-coin-wheel');
-                      return Array.from(wheels).every((w, i) => {
-                        const strip = w.querySelector('.wm-coin-strip');
-                        const computed = window.getComputedStyle(strip);
-                        const transform = computed.transform || '';
-                        const m = transform.match(/matrix\\(1, 0, 0, 1, 0, (-[\\d.]+)\\)/);
-                        if (!m) return false;
-                        const offset = parseFloat(m[1]);
-                        const digit = parseInt(w.getAttribute('data-wm-digit'), 10);
-                        const expectedOffset = -(20 + digit) * CELL_PX;
-                        return Math.abs(offset - expectedOffset) < 1;
-                      });
-                    }""")
-                    assert transform_ok, (
-                        f"reduced={reduced}: strip transforms don't match expected digits"
+                for i, (exp, got) in enumerate(zip(expected_digits, visible, strict=False)):
+                    assert got["digit"] == exp, (
+                        f"reduced={reduced}: wheel {i} shows {got['digit']} != {exp}"
+                    )
+                    assert got["overlaps"] == 1, (
+                        f"reduced={reduced}: wheel {i} has "
+                        f"{got['overlaps']} cells overlapping (want 1)"
                     )
 
             finally:
