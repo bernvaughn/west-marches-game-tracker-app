@@ -50,6 +50,9 @@ from . import (  # noqa: E402
     quest_create,  # noqa: F401
     quest_retire,  # noqa: F401
     quest_update,  # noqa: F401
+    rotation_create,  # noqa: F401
+    rotation_retire,  # noqa: F401
+    rotation_update,  # noqa: F401
     shop_create,  # noqa: F401
     shop_stock_update,  # noqa: F401
 )

@@ -334,6 +334,8 @@ EXCLUDED = {
     "agent_access:change_reject": "POST only.",
     "agent_access:change_undo": "POST only.",
     "agent_access:change_edit": "POST only.",
+    "agent_access:change_bulk_approve": "POST only.",
+    "agent_access:change_bulk_confirm": "POST only.",
     "agent_access:bundle_approve": "POST only.",
     "agent_access:bundle_reject": "POST only.",
     "agent_access:bundle_undo": "POST only.",

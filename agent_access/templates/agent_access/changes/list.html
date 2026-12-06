@@ -3,6 +3,7 @@
 {% block content %}
 {% url 'agent_access:index' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to agent access" %}
 {% include "components/page_header.html" with title="Proposed changes" subtitle="Review changes agents propose for club data." %}
+{% include "agent_access/changes/_bulk_result.html" %}
 <nav class="nav nav-pills wm-filter-pills" aria-label="Filter by status">
 {% for f in filters %}
   <a class="nav-link{% if f == status %} active{% endif %}" href="?status={{ f }}"{% if f == status %} aria-current="page"{% endif %}>{{ f|capfirst }}</a>

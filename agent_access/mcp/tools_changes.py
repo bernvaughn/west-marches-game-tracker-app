@@ -133,7 +133,8 @@ def list_proposed_changes(
     `kind`: optional filter by kind — any registered change kind (e.g.,
     shop_create, shop_stock_update, downtime_action_create,
     downtime_action_update, downtime_action_retire, item_create, item_update,
-    item_retire, bundle, feature_request).
+    item_retire, rotation_create, rotation_update, rotation_retire,
+    bundle, feature_request).
     `limit`: maximum rows to return, clamped to 1..100 (default: 25).
 
     Each row includes: proposed_change_id, kind, status, payload, before,
