@@ -506,6 +506,82 @@ def test_item_create_view_magic_request_non_pending_404(client, club, club_admin
 
 
 @pytest.mark.django_db
+def test_item_create_view_magic_request_gm_403_get(client, club, gm_user, magic_slot):
+    """GM gets 403 on GET items:create?magic_request=<pk>."""
+    request = _create_request(club, magic_slot.character, magic_slot, "Test Item", "Description")
+
+    client.force_login(gm_user)
+    url = reverse("items:create", args=[club.slug]) + f"?magic_request={request.pk}"
+    response = client.get(url)
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_item_create_view_magic_request_gm_403_post(client, club, gm_user, magic_slot):
+    """GM gets 403 on POST items:create?magic_request=<pk>."""
+    request = _create_request(club, magic_slot.character, magic_slot, "Test Item", "Description")
+
+    client.force_login(gm_user)
+    url = reverse("items:create", args=[club.slug]) + f"?magic_request={request.pk}"
+    response = client.post(
+        url,
+        {
+            "name": "Test Item",
+            "description": "Description",
+            "rarity": "uncommon",
+            "symbol": "!",
+            "value": "50 gp",
+            "magic_type": "potion",
+            "magic_request": str(request.pk),
+        },
+    )
+
+    assert response.status_code == 403
+    # Request should still be pending
+    request.refresh_from_db()
+    assert request.status == MagicItemRequest.Status.PENDING
+
+
+@pytest.mark.django_db
+def test_item_create_view_magic_request_player_403_get(client, club, regular_user, magic_slot):
+    """Player gets 403 on GET items:create?magic_request=<pk>."""
+    request = _create_request(club, magic_slot.character, magic_slot, "Test Item", "Description")
+
+    client.force_login(regular_user)
+    url = reverse("items:create", args=[club.slug]) + f"?magic_request={request.pk}"
+    response = client.get(url)
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_item_create_view_magic_request_player_403_post(client, club, regular_user, magic_slot):
+    """Player gets 403 on POST items:create?magic_request=<pk>."""
+    request = _create_request(club, magic_slot.character, magic_slot, "Test Item", "Description")
+
+    client.force_login(regular_user)
+    url = reverse("items:create", args=[club.slug]) + f"?magic_request={request.pk}"
+    response = client.post(
+        url,
+        {
+            "name": "Test Item",
+            "description": "Description",
+            "rarity": "uncommon",
+            "symbol": "!",
+            "value": "50 gp",
+            "magic_type": "potion",
+            "magic_request": str(request.pk),
+        },
+    )
+
+    assert response.status_code == 403
+    # Request should still be pending
+    request.refresh_from_db()
+    assert request.status == MagicItemRequest.Status.PENDING
+
+
+@pytest.mark.django_db
 def test_magic_request_decide_gm_403(client, club, gm_user, magic_slot):
     """GM gets 403 on magic_request_decide (club_admin_required)."""
     request = _create_request(club, magic_slot.character, magic_slot, "Test Item", "Description")
