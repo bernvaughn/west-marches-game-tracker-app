@@ -5,12 +5,23 @@ from datetime import timedelta
 
 import pytest
 from bs4 import BeautifulSoup
+from django.core.cache import cache
+from django.test import override_settings
 from django.urls import reverse
 
 from accounts.models import Club, Membership, User, WhitelistEntry
 from mail.models import EmailMessage, OneTimeToken
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("E9")]
+
+PW = "pw"
+
+EMAIL_CHANGE_CACHE_SETTINGS = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "email-change-tests",
+    }
+}
 
 
 # ===== Fixtures =====
@@ -70,7 +81,7 @@ def test_change_email_post_same_email_rejected(player, login, club):
     """Submitting the same email is rejected."""
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "player@test.com"})
+    r = c.post(url, {"new_email": "player@test.com", "current_password": PW})
     assert r.status_code == 400
     body = r.content.decode()
     assert "already your email" in body.lower()
@@ -80,7 +91,7 @@ def test_change_email_post_invalid_email_rejected(player, login, club):
     """Invalid email format is rejected."""
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "not-an-email"})
+    r = c.post(url, {"new_email": "not-an-email", "current_password": PW})
     assert r.status_code == 400
     body = r.content.decode()
     assert "valid email" in body.lower()
@@ -90,7 +101,7 @@ def test_change_email_post_blank_rejected(player, login, club):
     """Blank email is rejected."""
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": ""})
+    r = c.post(url, {"new_email": "", "current_password": PW})
     assert r.status_code == 400
     body = r.content.decode()
     assert "enter an email" in body.lower()
@@ -101,7 +112,7 @@ def test_change_email_post_issues_token_and_queues_email(player, login, club, se
     settings.MAIL_ENABLED = True
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "new@test.com"})
+    r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
     body = r.content.decode()
     assert "confirmation link has been sent" in body.lower()
@@ -127,7 +138,7 @@ def test_change_email_post_user_not_logged_in_uses_neutral_answer(player, login,
     settings.MAIL_ENABLED = True
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "new@test.com"})
+    r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
     body = r.content.decode()
     assert "not already in use" in body.lower()
@@ -149,7 +160,7 @@ def test_change_email_post_case_insensitive_duplicate_caught(player, login, club
     settings.MAIL_ENABLED = True
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "new@test.com"})  # lowercase
+    r = c.post(url, {"new_email": "new@test.com", "current_password": PW})  # lowercase
     assert r.status_code == 200
     body = r.content.decode()
     assert "not already in use" in body.lower()
@@ -164,7 +175,7 @@ def test_change_email_email_off_neutral_answer(player, login, club, settings):
     settings.MAIL_ENABLED = False
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "new@test.com"})
+    r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
     body = r.content.decode()
     assert "not already in use" in body.lower()
@@ -183,7 +194,7 @@ def test_change_email_suppressed_address_neutral_answer(player, login, club, set
     settings.MAIL_ENABLED = True
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "new@test.com"})
+    r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
     body = r.content.decode()
     assert "not already in use" in body.lower()
@@ -201,7 +212,7 @@ def test_change_email_whitelist_unchanged(player, login, club, settings):
     settings.MAIL_ENABLED = True
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "new@test.com"})
+    r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
 
     # Complete the confirmation flow
@@ -557,7 +568,7 @@ def test_change_email_post_invalid_email_shows_inline_error(player, login, club)
     """POST with invalid email shows inline error in wm-field-error."""
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "not-an-email"})
+    r = c.post(url, {"new_email": "not-an-email", "current_password": PW})
     assert r.status_code == 400
     body = r.content.decode()
     soup = BeautifulSoup(body, "html.parser")
@@ -578,7 +589,7 @@ def test_change_email_post_same_email_shows_inline_error(player, login, club):
     """POST with same email shows inline error."""
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "player@test.com"})
+    r = c.post(url, {"new_email": "player@test.com", "current_password": PW})
     assert r.status_code == 400
     body = r.content.decode()
     soup = BeautifulSoup(body, "html.parser")
@@ -594,7 +605,7 @@ def test_change_email_post_success_message_shows_once(player, login, club, setti
     settings.MAIL_ENABLED = True
     c = login(player.user)
     url = reverse("mail:change_email", args=[club.slug])
-    r = c.post(url, {"new_email": "new@test.com"})
+    r = c.post(url, {"new_email": "new@test.com", "current_password": PW})
     assert r.status_code == 200
     body = r.content.decode()
 
@@ -650,6 +661,160 @@ def test_change_email_no_tailwind_classes_in_body(player, login, club):
             assert not standalone_flex, "Standalone 'flex' utility class found"
         else:
             assert not matches, f"Forbidden Tailwind pattern {pattern} found: {matches}"
+
+
+# ===== Current password field tests =====
+
+
+def test_change_email_get_has_current_password_field(club, player, login):
+    """GET form renders a current-password field."""
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    r = c.get(url)
+    assert r.status_code == 200
+    body = r.content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+
+    pw_input = soup.find("input", {"name": "current_password"})
+    assert pw_input is not None
+    assert pw_input.get("type") == "password"
+    assert pw_input.get("autocomplete") == "current-password"
+
+
+def test_change_email_post_wrong_password(club, player, login, settings):
+    """Wrong password: 400, field error, no token, no mail, password not echoed."""
+    settings.MAIL_ENABLED = True
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    r = c.post(url, {"new_email": "new@test.com", "current_password": "wrong"})
+    assert r.status_code == 400
+    body = r.content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+
+    field_errors = soup.find_all(class_="wm-field-error")
+    error_text = " ".join(e.get_text(strip=True) for e in field_errors)
+    assert "That password is not correct." in error_text
+
+    # Password value is not echoed in the body
+    assert "wrong" not in body
+
+    # No token issued
+    token = OneTimeToken.objects.filter(user=player.user, purpose="email_change").first()
+    assert token is None
+
+    # No email queued
+    msgs = EmailMessage.objects.filter(kind="email_change", to_address="new@test.com")
+    assert msgs.count() == 0
+
+
+def test_change_email_post_missing_password(club, player, login, settings):
+    """Missing current password: 400, no token or mail."""
+    settings.MAIL_ENABLED = True
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    r = c.post(url, {"new_email": "new@test.com"})
+    assert r.status_code == 400
+    body = r.content.decode()
+    assert "Enter your current password" in body
+
+    token = OneTimeToken.objects.filter(user=player.user, purpose="email_change").first()
+    assert token is None
+    msgs = EmailMessage.objects.filter(kind="email_change", to_address="new@test.com")
+    assert msgs.count() == 0
+
+
+def test_change_email_post_wrong_password_duplicate_email_no_oracle(club, player, login, settings):
+    """Wrong password for an address used by another account: password error, no neutral message."""
+    settings.MAIL_ENABLED = True
+    User.objects.create_user("new@test.com", password="pw")
+    c = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    r = c.post(url, {"new_email": "new@test.com", "current_password": "wrong"})
+    assert r.status_code == 400
+    body = r.content.decode()
+    soup = BeautifulSoup(body, "html.parser")
+
+    field_errors = soup.find_all(class_="wm-field-error")
+    error_text = " ".join(e.get_text(strip=True) for e in field_errors)
+    assert "That password is not correct." in error_text
+    assert "not already in use" not in body.lower()
+
+    token = OneTimeToken.objects.filter(user=player.user, purpose="email_change").first()
+    assert token is None
+    msgs = EmailMessage.objects.filter(kind="email_change", to_address="new@test.com")
+    assert msgs.count() == 0
+
+
+# ===== Rate limit tests =====
+
+
+@pytest.mark.story("E9")
+@override_settings(CACHES=EMAIL_CHANGE_CACHE_SETTINGS)
+def test_change_email_rate_limit_fourth_post_is_429(club, player, login):
+    """3 POSTs pass, the 4th returns the styled 429 page."""
+    cache.clear()
+    client = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    for i in range(3):
+        r = client.post(url, {"new_email": f"limit{i}@test.com", "current_password": PW})
+        assert r.status_code == 200, f"POST {i} failed: {r.content.decode()[:200]}"
+    r = client.post(url, {"new_email": "limit4@test.com", "current_password": PW})
+    assert r.status_code == 429
+    assert r["Retry-After"]
+    body = r.content.decode()
+    assert "Too many attempts" in body
+    assert "<html" in body.lower()
+
+
+@pytest.mark.story("E9")
+@override_settings(CACHES=EMAIL_CHANGE_CACHE_SETTINGS)
+def test_change_email_rate_limit_different_user_not_limited(club, player, another_user, login):
+    """A different user's POST still succeeds after the first user is limited."""
+    cache.clear()
+    # Another user must be a member of the same club to access the view
+    Membership.objects.create(user=another_user, club=club)
+    url = reverse("mail:change_email", args=[club.slug])
+    client = login(player.user)
+    for i in range(3):
+        r = client.post(url, {"new_email": f"other{i}@test.com", "current_password": PW})
+        assert r.status_code == 200
+    r = client.post(url, {"new_email": "other4@test.com", "current_password": PW})
+    assert r.status_code == 429
+
+    # Different user is not limited
+    other_client = login(another_user)
+    r = other_client.post(url, {"new_email": "other-new@test.com", "current_password": PW})
+    assert r.status_code == 200
+
+
+@pytest.mark.story("E9")
+@override_settings(CACHES=EMAIL_CHANGE_CACHE_SETTINGS)
+def test_change_email_get_does_not_count_toward_limit(club, player, login):
+    """GET requests are not counted; POSTs after 5 GETs still pass."""
+    cache.clear()
+    client = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    for _ in range(5):
+        r = client.get(url)
+        assert r.status_code == 200
+    for i in range(3):
+        r = client.post(url, {"new_email": f"getcount{i}@test.com", "current_password": PW})
+        assert r.status_code == 200, f"POST {i} failed: {r.content.decode()[:200]}"
+
+
+@pytest.mark.story("E9")
+@override_settings(CACHES=EMAIL_CHANGE_CACHE_SETTINGS)
+def test_change_email_wrong_password_consumes_budget(club, player, login):
+    """Wrong-password POSTs consume the rate-limit budget."""
+    cache.clear()
+    client = login(player.user)
+    url = reverse("mail:change_email", args=[club.slug])
+    for i in range(3):
+        r = client.post(url, {"new_email": f"budget{i}@test.com", "current_password": "wrong"})
+        assert r.status_code == 400, f"POST {i} failed: {r.content.decode()[:200]}"
+    # 4th POST (right password) is blocked because the budget is exhausted
+    r = client.post(url, {"new_email": "budget4@test.com", "current_password": PW})
+    assert r.status_code == 429
 
 
 # ===== Token TTL test =====
