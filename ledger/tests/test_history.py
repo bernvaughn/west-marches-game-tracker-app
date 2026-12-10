@@ -25,8 +25,12 @@ def test_newest_first(login, player, club, character):
     record(character, "award", [Line(coins=1)], note="same-a", date=d(5))
     record(character, "award", [Line(coins=1)], note="same-b", date=d(5))
     record(character, "award", [Line(coins=1)], note="newest", date=d(9))
+    # Use visible_text so attribute values (e.g. a search input's
+    # placeholder, which contains "older" as a substring) cannot shadow the
+    # real ledger entry notes.
     html = login(player).get(hist(club, character)).content.decode()
-    pos = [html.index(n) for n in ("newest", "same-b", "same-a", "older")]
+    text = visible_text(html)
+    pos = [text.index(n) for n in ("newest", "same-b", "same-a", "older")]
     assert pos == sorted(pos)
 
 
