@@ -5,6 +5,7 @@ from django.urls import reverse
 from items.forms import ItemForm
 from items.magic_types import NONE_LABEL, MagicType
 from items.models import Item
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.story("U93"), pytest.mark.django_db]
 
@@ -75,11 +76,11 @@ def test_catalogue_filter(login, player, club):
     Item.objects.create(club=club, name="Blade", magic_type="weapon")
     Item.objects.create(club=club, name="Spoon")
     c = login(player)
-    body = c.get(url("index", club) + "?magic_type=potion").content.decode()
+    body = strip_tokens(c.get(url("index", club) + "?magic_type=potion").content.decode())
     assert "Elixir" in body and "Blade" not in body and "Spoon" not in body
-    body = c.get(url("index", club) + "?magic_type=none").content.decode()
+    body = strip_tokens(c.get(url("index", club) + "?magic_type=none").content.decode())
     assert "Spoon" in body and "Elixir" not in body
-    body = c.get(url("index", club) + "?magic_type=bogus").content.decode()
+    body = strip_tokens(c.get(url("index", club) + "?magic_type=bogus").content.decode())
     assert "Elixir" in body and "Blade" in body and "Spoon" in body
     assert "Weapon" in body  # column text
 

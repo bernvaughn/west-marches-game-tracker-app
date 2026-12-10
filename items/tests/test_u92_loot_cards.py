@@ -5,7 +5,7 @@ from django.utils import timezone
 from items.models import Item
 from ledger.models import LedgerEntry, LedgerLine
 from player_characters.item_cards import CARD_CAP
-from tests.html_utils import visible_text
+from tests.html_utils import strip_tokens, visible_text
 
 pytestmark = [pytest.mark.story("U92"), pytest.mark.django_db]
 
@@ -64,6 +64,7 @@ def test_picker_lists_items_with_qty_zero(login, club, game_master, item):
 def test_picker_search_filters(login, club, game_master, item):
     Item.objects.create(club=club, name="Torch", value_cp=1)
     r, body = get(login, game_master, url("loot_cards_picker", club, q="Rope"))
+    body = strip_tokens(body)
     assert "Rope" in body
     assert "Torch" not in body
 
@@ -83,6 +84,7 @@ def test_print_skips_qty_zero(login, club, game_master, item):
         game_master,
         url("loot_cards_print", club, **{f"qty_{item.pk}": 1, f"qty_{other.pk}": 0}),
     )
+    body = strip_tokens(body)
     assert "Rope" in body
     assert "Torch" not in body
 

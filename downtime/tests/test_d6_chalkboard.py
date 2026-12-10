@@ -10,6 +10,7 @@ from django.utils import timezone
 from accounts.design_tokens import contrast_ratio, read_tokens
 from downtime import services
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimeEntryItem
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("D6")]
 
@@ -47,7 +48,7 @@ def test_disabled_reason_without_points(login, club, player, character, action, 
 def test_other_club_action_not_listed(
     login, club, player, character, action, entries, other_club_action
 ):
-    assert other_club_action.name not in play(login, player, club)
+    assert other_club_action.name not in strip_tokens(play(login, player, club))
 
 
 def test_cost_filter_shows_only_selected_cost(login, club, player, character, action, entries):

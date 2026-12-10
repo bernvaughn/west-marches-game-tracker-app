@@ -10,6 +10,7 @@ from django.urls import reverse
 from accounts.models import Membership
 from player_characters.carrying import carrying_capacity, default_capacity, format_carrying_line
 from player_characters.models import ABILITIES, Character
+from tests.html_utils import strip_tokens
 
 ABILITY_NAMES = [name for name, _abbr, _label in ABILITIES]
 
@@ -56,7 +57,7 @@ def test_migration_0019_only_alters_ability_defaults():
 @pytest.mark.django_db
 def test_blank_character_sheet_shows_dash_not_none(club, login, player, character):
     """The character sheet shows a dash for blank abilities and never "None"."""
-    html = (
+    html = strip_tokens(
         login(player)
         .get(reverse("characters:detail", args=[club.slug, character.pk]))
         .content.decode()
@@ -71,7 +72,7 @@ def test_blank_character_sheet_shows_dash_not_none(club, login, player, characte
 @pytest.mark.django_db
 def test_blank_character_edit_form_no_none(club, login, player, character):
     """The edit form loads for a blank character and pre-fills no ability value."""
-    html = (
+    html = strip_tokens(
         login(player)
         .get(reverse("characters:edit", args=[club.slug, character.pk]))
         .content.decode()
@@ -86,7 +87,7 @@ def test_print_session_pack_blank_wisdom_shows_dash(club, login, player, charact
     """The session pack shows a dash for Passive Perception when wisdom is blank."""
     character.wisdom = None
     character.save(update_fields=["wisdom"])
-    html = (
+    html = strip_tokens(
         login(player)
         .get(reverse("characters:print_session_pack", args=[club.slug, character.pk]))
         .content.decode()
