@@ -378,6 +378,17 @@ main:focus { outline: none; }
 .wm-side-menu-footer { flex: 0 0 auto; padding: var(--wm-space-3); border-top: 1px solid var(--wm-border); background: var(--wm-surface-raised); }
 .wm-menu-logout { margin: 0; }
 
+/* ---- Side menu search (menu search) ---- */
+.wm-menu-search { position: sticky; top: 0; z-index: 1; padding: var(--wm-space-2) var(--wm-space-3); border-bottom: 1px solid var(--wm-border); background: var(--wm-surface-raised); }
+.wm-menu-search .form-control { font-size: var(--wm-text-sm); }
+
+.wm-menu-link-highlight { background: var(--wm-surface-sunken); outline: var(--wm-focus-outline); outline-offset: 2px; font-weight: 600; }
+
+.wm-menu-empty { color: var(--wm-text-muted); text-align: center; padding: var(--wm-space-3) var(--wm-space-2); }
+
+/* .wm-menu-link is display: flex, which beats the UA [hidden] rule. */
+.wm-menu-group[hidden], .wm-menu-link[hidden] { display: none !important; }
+
 /* ---- Pass frame (.wm-pass), U89; reused by item cards (U90) ---- */
 .wm-pass {
   --wm-pass-notch: 0.14in;
