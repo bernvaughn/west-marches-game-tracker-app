@@ -83,6 +83,7 @@ class TestAgentSearchItemsStacked:
             "value",
             "is_container",
             "is_stacked",
+            "no_starting_equipment",
             "unit_name",
             "value_units",
             "weight_hundredth_lb",
