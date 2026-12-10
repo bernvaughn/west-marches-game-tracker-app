@@ -10,9 +10,10 @@ from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import all_kinds
-from agent_access.mcp.limits import CHANGE_STATUSES, LIST_STATUS_ALL, MAX_LIMIT
+from agent_access.mcp.limits import CHANGE_STATUSES, LIST_STATUS_ALL
 from agent_access.models import ProposedChange
 
+from .paging import paginate
 from .server import ToolError, agent_tool
 from .tools_downtime import _with_coins_formatted
 
@@ -122,6 +123,7 @@ def list_proposed_changes(
     status: str = "pending",
     kind: str = "",
     limit: int = 25,
+    offset: int = 0,
 ) -> dict[str, Any]:
     """List proposed changes made by this connection.
 
@@ -136,6 +138,11 @@ def list_proposed_changes(
     item_retire, rotation_create, rotation_update, rotation_retire,
     bundle, feature_request).
     `limit`: maximum rows to return, clamped to 1..100 (default: 25).
+    `offset` defaults to 0; a negative offset is treated as 0. Results are
+    ordered by created then id, so paging is stable: repeat with
+    `offset += limit` until `has_more` is false to page to the end. The
+    result includes `proposed_changes`, `total` (all rows matching the
+    filters), `has_more`, `offset` and `limit`.
 
     Each row includes: proposed_change_id, kind, status, payload, before,
     applied, note, review_url, created, decided, decision_note,
@@ -155,8 +162,6 @@ def list_proposed_changes(
     if kind and kind not in _valid_kinds():
         raise ToolError(f"kind must be one of: {', '.join(sorted(_valid_kinds()))}.")
 
-    limit = max(1, min(int(limit), MAX_LIMIT))
-
     qs = (
         ProposedChange.objects.for_club(ctx.club)
         .filter(connection=ctx.connection, parent__isnull=True)
@@ -168,11 +173,14 @@ def list_proposed_changes(
     if kind:
         qs = qs.filter(kind=kind)
 
-    changes = qs.order_by("-created", "-pk")[:limit]
+    rows, meta = paginate(qs.order_by("-created", "-pk"), limit, offset)
 
     return {
         "status": status,
         "kind": kind or None,
-        "limit": limit,
-        "proposed_changes": [_serialize_change(c, mcp_ctx) for c in changes],
+        "limit": meta["limit"],
+        "offset": meta["offset"],
+        "total": meta["total"],
+        "has_more": meta["has_more"],
+        "proposed_changes": [_serialize_change(c, mcp_ctx) for c in rows],
     }

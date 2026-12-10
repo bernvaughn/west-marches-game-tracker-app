@@ -157,6 +157,31 @@ def test_list_status_and_count(admin_client, club, shop, always_open, closed_sho
     assert "Open" in html and "Closed" in html
 
 
+@pytest.mark.story("S1")
+def test_street_position_links_to_editor(admin_client, club, shop):
+    """Street position values are links to the street editor with accessible labels."""
+    shop.street_position = 3
+    shop.save()
+    zero_shop = Shop.objects.create(
+        club=club, name="ZeroPos", sell_percent=100, buy_percent=50, street_position=0
+    )
+    url = u("manage_list", club)
+    editor_url = reverse("shops:street_editor", kwargs={"club_slug": club.slug})
+    page = admin_client.get(url)
+    html = page.content.decode()
+    # Both shops have wm-cell-link anchors pointing to the editor
+    assert f'href="{editor_url}"' in html
+    assert html.count('class="wm-cell-link"') == 2
+    # Accessible label includes shop name and position
+    assert f'aria-label="Street position 3 for {shop.name}. Open the street editor"' in html
+    assert f'aria-label="Street position 0 for {zero_shop.name}. Open the street editor"' in html
+    # Visible text is just the number (use regex to allow attributes between class and >)
+    import re
+
+    assert re.search(r'class="wm-cell-link"[^>]*>3</a>', html)
+    assert re.search(r'class="wm-cell-link"[^>]*>0</a>', html)
+
+
 @pytest.mark.story("U4")
 def test_item_choices(club, other_club, shop, item):
     Item.objects.create(club=club, name="Old", value_cp=1, retired=True)

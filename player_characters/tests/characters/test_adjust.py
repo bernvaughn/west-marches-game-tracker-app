@@ -7,6 +7,7 @@ from django.urls import reverse
 from items.models import Item
 from ledger.models import LedgerEntry
 from ledger.services import coin_balance, item_quantities
+from tests.html_utils import strip_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -105,7 +106,7 @@ def test_retired_item_refused(login, game_master, club, character, item):
     item.retired = True
     item.save()
     c = login(game_master)
-    assert item.name not in c.get(url(club, character, "adjust")).content.decode()
+    assert item.name not in strip_tokens(c.get(url(club, character, "adjust")).content.decode())
     r = c.post(url(club, character, "adjust"), payload(item, 1, direction="give"))
     assert r.status_code == 200
     assert not entries(character).exists()

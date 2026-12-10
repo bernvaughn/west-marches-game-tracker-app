@@ -5,6 +5,7 @@ from django.conf import settings
 from django.urls import reverse
 
 from ledger.services import Line, record
+from tests.html_utils import strip_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -50,7 +51,7 @@ def test_zero_quantity_hidden(login, club, player, funded, second_item):
     record(funded, "award", [Line(item=second_item, quantity=2)])
     record(funded, "consumed", [Line(item=second_item, quantity=-2)])
     r = login(player).get(url(club, funded))
-    assert second_item.name not in r.content.decode()
+    assert second_item.name not in strip_tokens(r.content.decode())
 
 
 @pytest.mark.story("U6")
