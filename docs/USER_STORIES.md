@@ -829,9 +829,10 @@ These features shipped in the week of 2026-11-13 to 2026-11-20 without a written
 **S13 Closing soon ribbons.** As a player, I want shops that are about to leave the street to say so, so I can buy before they close. *(shops)*
 - A shop leaves the street on the latest close date of its open rotations. If any open rotation has no close date, the shop never leaves.
 - "Closing soon" means the leave date is within 3 days, counting the leave date itself.
-- A club shop on the street shows a "Closing soon" ribbon. Player shops never show it.
-- The shop page shows "Leaves the street on <date>" under the Closed badge area while the shop is open and closing soon.
-- Dates use the house format, for example 24 Nov 2026.
+- A club shop on the street shows its leave date as visible text, for example "Open until 18 Dec". It does not depend on hover.
+- In the last 3 days the shop also shows a "Closing soon" ribbon saying how long: "Last day" on the leave date, otherwise "<n> days left". Player shops never show either.
+- The shop page shows the same line whenever the shop has a leave date, not only in the last 3 days.
+- Dates use the house format, for example 24 Nov 2026. The year is shown only when it is not the current year.
 
 **S14 Switch shops from the shop banner.** As a player, I want a shop picker in the shop banner, so I can move to another open shop without going back to the street. *(shops)*
 - The picker sits next to "Leave" and lists the club's open shops in street order. The current shop is marked.
@@ -2623,6 +2624,8 @@ Design principles:
 **A17 Agent proposes editing or retiring a downtime action.** As a game master's agent, I want to propose changing named fields of an existing downtime action (`propose_downtime_action_update`) or retiring one by setting its end date (`propose_downtime_action_retire`). The action is identified by name, case-insensitive. Nothing changes until a club admin approves. Actions are never deleted; retiring sets an end date. *(agent_access, downtime)*
 
 **A18 Admin reviews and decides downtime action proposals.** As a club admin, I want to open a downtime action proposal's detail page with a before and after table, for create, update, and retire. I want to approve or reject it, and undo an approved one. Approval applies in one transaction and refuses with a clear reason if the action changed since the proposal. Undo restores the snapshot and refuses with a clear reason if the action was edited or used since, or has entries. Every step is written to the token audit log: propose, approve, reject, undo. Club admins only; a game master or player gets 403. *(agent_access, downtime)*
+
+**A59 Agent pages long MCP lists.** As a game master's agent, I want to page through long read lists with `offset` and `limit`, so I can reach rows past the first 100. Each read list returns `total`, `has_more`, `offset` and `limit`, and I page to the end by repeating with `offset += limit` until `has_more` is false. I can filter the item catalogue by rarity, magic type, value range and missing weight, and ask for a compact item row. *(agent_access)*
 
 Not included: players' agents, spending a player's coins, and anything outside the connecting GM's club.
 

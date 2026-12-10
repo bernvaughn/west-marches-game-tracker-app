@@ -9,6 +9,7 @@ from django.urls import reverse
 from agent_access.models import ProposedChange
 from agent_access.services.changes import approve, propose
 from items.models import Item
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
 
@@ -273,7 +274,7 @@ def test_item_update_approved_shows_snapshot_not_live(club_admin, club, login, g
 
     client = login(club_admin)
     response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
-    content = response.content.decode()
+    content = strip_tokens(response.content)
 
     # Should show the approved values (CLK, 300 gp), not the live ones (XX, 1 cp)
     assert "CLK" in content

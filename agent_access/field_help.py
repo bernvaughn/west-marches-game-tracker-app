@@ -40,6 +40,11 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "is_container": ("Is container", "Whether this item is a container with a loot table.", None),
     "is_stacked": ("Is stacked", "Whether this item is a stacked unit.", None),
+    "no_starting_equipment": (
+        "Not allowed as starting equipment",
+        "Players cannot pick this item as a magic starting item.",
+        None,
+    ),
     "coins_min_cp": (
         "Smallest amount (copper)",
         "Copper pieces. 5 gp is 500, 1 pp is 1,000. Leave blank to remove the coin range.",
@@ -63,6 +68,7 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         None,
     ),
     "value_units": ("Value units", "How many units per value_cp.", None),
+    "weight_units": ("Weight units", "How many units per weight value.", None),
     "slots": (
         "Loot table",
         "Container slots and options. Each slot has a chance % and item opts.",

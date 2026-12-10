@@ -4,6 +4,7 @@ from scripts.flow_checks.flow_4_downtime import (
     SEED_EXTRAS,
     dt_points,
     first_int,
+    parse_result_pk,
     wait_until,
 )
 
@@ -23,6 +24,15 @@ def test_first_int_reads_quantity_not_substrings():
     assert first_int("× 10") == 10
     assert first_int(None) is None
     assert first_int("none") is None
+
+
+def test_parse_result_pk_reads_replay_href():
+    assert parse_result_pk("/c/demo/downtime/result/7/replay/") == "7"
+    assert parse_result_pk("/c/demo/downtime/result/7/replay") == "7"
+    assert parse_result_pk("/c/demo/downtime/result/42/replay/") == "42"
+    assert parse_result_pk("/c/demo/downtime/play/") is None
+    assert parse_result_pk(None) is None
+    assert parse_result_pk("") is None
 
 
 def test_wait_until_returns_value_or_none():

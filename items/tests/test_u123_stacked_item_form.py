@@ -176,6 +176,20 @@ def test_non_stacked_save_resets_unit_and_units(login, club_admin, club):
     assert item.value_units == 1
 
 
+def test_non_stacked_save_resets_weight_units_to_one(login, club_admin, club):
+    """A non-stacked item always gets weight_units = 1 on save."""
+    c = login(club_admin)
+    item = Item.objects.create(club=club, name="Rope", value_cp=100, weight_units=20)
+    r = c.post(
+        url("edit", club, item.pk),
+        form(name="Rope"),
+    )
+    assert r.status_code == 302
+    item.refresh_from_db()
+    assert not item.is_stacked
+    assert item.weight_units == 1
+
+
 def test_edit_shows_stacked_fields(login, club_admin, club):
     item = Item.objects.create(
         club=club, name="Rope", is_stacked=True, unit_name="ft", value_units=50

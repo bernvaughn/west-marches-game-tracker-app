@@ -8,6 +8,7 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     ITEM_FIELDS,
     active_name_clash,
+    comparable_fields,
     format_slots_text,
     item_fields,
     item_slots,
@@ -41,6 +42,7 @@ EDITABLE_FIELDS = [
     "weight_units",
     "is_container",
     "is_stacked",
+    "no_starting_equipment",
     "unit_name",
     "value_units",
     "slots",
@@ -55,6 +57,7 @@ SUMMARY_LABELS = {
     "weight_hundredth_lb": "weight",
     "value_cp": "value",
     "gm_details": "gm details",
+    "no_starting_equipment": "not allowed as starting equipment",
     "coins_min_cp": "coins min",
     "coins_max_cp": "coins max",
     "coins_round_cp": "coins round",
@@ -120,6 +123,8 @@ def validate(club, raw: dict) -> dict:
         cleaned["is_container"] = bool(raw["is_container"])
     if "is_stacked" in raw:
         cleaned["is_stacked"] = bool(raw["is_stacked"])
+    if "no_starting_equipment" in raw:
+        cleaned["no_starting_equipment"] = bool(raw["no_starting_equipment"])
     if "unit_name" in raw:
         cleaned["unit_name"] = validate_unit_name(raw["unit_name"])
     if "value_units" in raw:
@@ -253,6 +258,8 @@ def apply_payload_to_item(item, payload):
             if not value:
                 item.unit_name = ""
                 item.value_units = 1
+        elif field == "no_starting_equipment":
+            item.no_starting_equipment = value
         elif field == "unit_name":
             item.unit_name = value
         elif field == "value_units":
@@ -317,7 +324,7 @@ def apply(change, actor):
 
     # Stale check: compare only the fields that are in ITEM_FIELDS
     before_fields = change.before.get("fields", {})
-    current_fields = item_fields(item)
+    current_fields = comparable_fields(before_fields, item_fields(item))
     for field in ITEM_FIELDS:
         if field == "slots":
             continue
@@ -388,8 +395,21 @@ def undo(change, actor) -> None:
     if item is None:
         raise ChangeNotUndoable("The item no longer exists")
 
-    if item_fields(item) != change.applied.get("fields", {}):
-        raise ChangeNotUndoable("The item was edited after it was updated")
+    # Old snapshots (before no_starting_equipment) lack that key, so an undo must
+    # not refuse on a field the snapshot never recorded. Compare the applied
+    # state to the item now, only for fields present in the before snapshot.
+    before_fields = change.before.get("fields", {})
+    applied_fields = change.applied.get("fields", {})
+    current_fields = comparable_fields(before_fields, item_fields(item))
+    for key, applied_value in applied_fields.items():
+        if key == "slots":
+            continue
+        if key not in before_fields:
+            continue
+        if key not in current_fields:
+            continue
+        if applied_value != current_fields[key]:
+            raise ChangeNotUndoable("The item was edited after it was updated")
     if item_slots(item) != change.applied.get("slots", []):
         raise ChangeNotUndoable("The item's slots were edited after it was updated")
 
@@ -422,6 +442,9 @@ def undo(change, actor) -> None:
     item.weight_units = before_fields.get("weight_units", 1)
     item.is_container = before_fields.get("is_container", False)
     item.is_stacked = before_fields.get("is_stacked", False)
+    # Restore no_starting_equipment only if it was in the snapshot
+    if "no_starting_equipment" in before_fields:
+        item.no_starting_equipment = before_fields.get("no_starting_equipment", False)
     item.unit_name = before_fields.get("unit_name", "")
     item.value_units = before_fields.get("value_units", 1)
     item.coins_min_cp = before_fields.get("coins_min_cp")
@@ -468,7 +491,7 @@ def diff(change) -> list[DiffRow]:
                 after_str = format_weight(after_hundredths, precision=2)
             else:
                 after_str = "not listed"
-        elif field in ("is_container", "is_stacked"):
+        elif field in ("is_container", "is_stacked", "no_starting_equipment"):
             before_str = "Yes" if before_val else "No"
             after_str = "Yes" if after_val else "No"
         elif field in ("coins_min_cp", "coins_max_cp", "coins_round_cp"):

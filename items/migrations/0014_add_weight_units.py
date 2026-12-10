@@ -6,7 +6,6 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('accounts', '0011_add_magic_item_request_kind'),
         ('items', '0013_add_no_starting_equipment'),
     ]
 

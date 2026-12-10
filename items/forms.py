@@ -85,6 +85,12 @@ class ItemForm(forms.ModelForm):
         widget=forms.NumberInput(attrs={"min": 1, "class": "form-control"}),
         help_text="How many units the weight covers. 1 for a normal item.",
     )
+    no_starting_equipment = forms.BooleanField(
+        required=False,
+        label="Not allowed as starting equipment",
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        help_text="Players cannot pick this item as a magic starting item.",
+    )
 
     class Meta:
         model = Item
@@ -165,6 +171,7 @@ class ItemForm(forms.ModelForm):
             self.initial["coins_min"] = self.instance.coins_min_cp
             self.initial["coins_max"] = self.instance.coins_max_cp
             self.initial["coins_round"] = self.instance.coins_round_cp
+            self.initial["no_starting_equipment"] = self.instance.no_starting_equipment
             # Add is_container field only on edit page (instance exists)
             self.fields["is_container"] = forms.BooleanField(
                 required=False,
@@ -265,6 +272,7 @@ class ItemForm(forms.ModelForm):
                 self.instance.coins_round_cp = None
         weight = self.cleaned_data.get("weight")
         self.instance.weight_hundredth_lb = weight if weight is not None else None
+        self.instance.no_starting_equipment = self.cleaned_data.get("no_starting_equipment", False)
         return super().save(commit=commit)
 
 

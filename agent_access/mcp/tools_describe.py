@@ -9,7 +9,7 @@ from asgiref.sync import async_to_sync
 
 from agent_access.change_kinds import all_kinds
 from agent_access.field_help import field_unit
-from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
+from agent_access.mcp.limits import FIELD_LIMITS, LIMITS, STARTING_EQUIPMENT_RULE
 from agent_access.mcp.server import agent_tool, server
 
 
@@ -35,6 +35,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
       to open_date/close_date; no end date means never closes; at least one shop;
       update replaces the shop list; retire sets the end date and never deletes;
       stale refusal at approval; past dates allowed)
+    - paging_rule: how to page through the read lists that support it
     """
     # 1. Tools from the MCP server registry
     tools = async_to_sync(server.list_tools)()
@@ -156,6 +157,16 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "Higher weight means proportionally higher chance."
     )
 
+    # 8. Paging rule for the read lists
+    paging_rule = (
+        "Read lists page with `offset` and `limit`: `offset` defaults to 0, "
+        "`limit` defaults to 25 and is capped at 100. A negative offset is "
+        "treated as 0. Every read list returns `total` (all rows matching the "
+        "filters), `has_more`, and the `offset` and `limit` used. To page to "
+        "the end, repeat the call with `offset += limit` until `has_more` is "
+        "false."
+    )
+
     # 8. Units dict for common fields
     units = {
         "weight_lb": "pounds",
@@ -184,6 +195,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "names both."
     )
 
+    # 10. Starting equipment rule
+    starting_equipment_rule = STARTING_EQUIPMENT_RULE
+
     return {
         "tools": tools_out,
         "kinds": kinds_out,
@@ -194,6 +208,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "coin_range_rule": coin_range_rule,
         "rotation_rule": rotation_rule,
         "weight_rule": weight_rule,
+        "paging_rule": paging_rule,
         "units": units,
         "shop_dates_rule": shop_dates_rule,
+        "starting_equipment_rule": starting_equipment_rule,
     }

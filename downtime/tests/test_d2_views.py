@@ -4,6 +4,7 @@ from django.urls import reverse
 from downtime import services
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimeEntryItem, DowntimeResult
 from ledger import services as ledger
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("D2")]
 
@@ -113,7 +114,7 @@ def test_non_admin_cannot_edit(login, club, player, action):
 
 def test_admin_isolation(login, club, club_admin, action, other_club_action):
     c = login(club_admin)
-    body = c.get(url("actions", club)).content.decode()
+    body = strip_tokens(c.get(url("actions", club)).content.decode())
     assert action.name in body and "Other" not in body
     assert c.get(url("action_edit", club, other_club_action.pk)).status_code == 404
 
@@ -136,7 +137,7 @@ def test_player_page_lists_live_actions_only(
     DowntimeEntry.objects.create(action=ended_action, label="x")
     DowntimeEntry.objects.create(action=other_club_action, label="x")
     empty = DowntimeAction.objects.create(club=club, name="Empty one")
-    body = login(player).get(url("play", club)).content.decode()
+    body = strip_tokens(login(player).get(url("play", club)).content.decode())
     assert "Work at a bakery" in body and "75.0%" in body
     # Job list section only: chip labels ("Upcoming", "Ended", "Other") live in
     # the filter form, so check inside #downtime-jobs rather than the whole page.

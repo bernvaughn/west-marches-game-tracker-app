@@ -16,6 +16,8 @@ from ledger.coins import format_coins
 from player_characters.models import Character
 from quests.models import Quest
 
+from .limits import MAGIC_TYPES, RARITIES
+from .paging import paginate
 from .server import ToolError, agent_tool
 
 
@@ -144,42 +146,95 @@ def _loot_rows(preview):
 
 
 @agent_tool(read_only=True)
-def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
+def search_items(
+    ctx,
+    query: str = "",
+    limit: int = 25,
+    offset: int = 0,
+    rarity: str = "",
+    magic_type: str = "",
+    min_value_cp: int | None = None,
+    max_value_cp: int | None = None,
+    no_weight: bool = False,
+    compact: bool = False,
+) -> dict[str, Any]:
     """Search this club's item catalogue. Retired items are never listed.
 
     `query` is a case-insensitive match on item name, description or
     traits; an empty query returns all items. `limit` is clamped to 1..100
-    (default 25). Each row has `id`, `name`, `description`, `traits`,
-    `value_cp`, `value` (formatted coins), `is_container` (bool), for
-    containers `loot` (preview rows from loot_preview with unknowns masked),
-    and `coins_min_cp`, `coins_max_cp`, `coins_round_cp` (int or None; coin
-    amounts in copper pieces, so 5 gp is 500 cp), plus `coin_range` (formatted
-    range text, "" when none) and formatted `coins_min`, `coins_max`,
-    `coins_round` (None when unset).
+    (default 25). `offset` defaults to 0; a negative offset is treated as 0.
+    Results are ordered by name then id, so paging is stable: repeat with
+    `offset += limit` until `has_more` is false to page to the end. The
+    result includes `items`, `total` (all rows matching the filters),
+    `has_more`, `offset` and `limit`.
+
+    Optional filters combine with `query`: `rarity` and `magic_type` must be
+    allowed values (the error names them), `min_value_cp` and
+    `max_value_cp` are coin amounts in copper (5 gp is 500 cp), and
+    `no_weight=true` matches items with no weight set.
+
+    Each row has `id`, `name`, `description`, `traits`, `value_cp`, `value`
+    (formatted coins), `is_container` (bool), `no_starting_equipment` (bool),
+    for containers `loot` (preview rows from loot_preview with unknowns
+    masked), and `coins_min_cp`, `coins_max_cp`, `coins_round_cp` (int or
+    None; coin amounts in copper pieces, so 5 gp is 500 cp), plus
+    `coin_range` (formatted range text, "" when none) and formatted
+    `coins_min`, `coins_max`, `coins_round` (None when unset), plus
+    `rarity` and `magic_type`.
+    Pass `compact=true` to return only `id`, `name`, `value_cp`, `value`,
+    `rarity` and `weight` (no `gm_details`, `loot` or `description`).
     Use the returned `id` in `propose_awards`. If no catalogue item fits the
     loot, call `propose_item` instead of guessing.
     """
-    limit = max(1, min(int(limit), 100))
+    rarity = (rarity or "").strip()
+    if rarity and rarity not in RARITIES:
+        raise ToolError(f"rarity must be one of: {', '.join(RARITIES)}.")
+    magic_type = (magic_type or "").strip()
+    if magic_type and magic_type not in MAGIC_TYPES:
+        raise ToolError(f"magic_type must be one of: {', '.join(MAGIC_TYPES)}.")
+    for name, value in (("min_value_cp", min_value_cp), ("max_value_cp", max_value_cp)):
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+            raise ToolError(f"{name} must be an integer or unset.")
+        if value is not None and value < 0:
+            raise ToolError(f"{name} must be 0 or more.")
+    if min_value_cp is not None and max_value_cp is not None and min_value_cp > max_value_cp:
+        raise ToolError("min_value_cp cannot be greater than max_value_cp.")
+
     qs = Item.objects.for_club(ctx.club).filter(retired=False)
     query = (query or "").strip()
     if query:
         qs = qs.filter(
             Q(name__icontains=query) | Q(description__icontains=query) | Q(traits__icontains=query)
         )
+    if rarity:
+        qs = qs.filter(rarity=rarity)
+    if magic_type:
+        qs = qs.filter(magic_type=magic_type)
+    if min_value_cp is not None:
+        qs = qs.filter(value_cp__gte=min_value_cp)
+    if max_value_cp is not None:
+        qs = qs.filter(value_cp__lte=max_value_cp)
+    if no_weight:
+        qs = qs.filter(weight_hundredth_lb__isnull=True)
 
-    # Prefetch container slots and options for container items to avoid N+1
-    qs = qs.prefetch_related(
-        Prefetch(
-            "slots",
-            queryset=ContainerSlot.objects.prefetch_related(
-                Prefetch("options", queryset=ContainerSlotOption.objects.select_related("item"))
-            ).order_by("position", "id"),
-            to_attr="prefetched_slots",
-        )
-    )
+    if compact:
+        qs = qs.order_by("name", "pk")
+    else:
+        # Prefetch container slots and options for container items to avoid N+1
+        qs = qs.prefetch_related(
+            Prefetch(
+                "slots",
+                queryset=ContainerSlot.objects.prefetch_related(
+                    Prefetch("options", queryset=ContainerSlotOption.objects.select_related("item"))
+                ).order_by("position", "id"),
+                to_attr="prefetched_slots",
+            )
+        ).order_by("name", "pk")
+
+    rows, meta = paginate(qs, limit, offset)
 
     items_data = []
-    for item in qs.order_by("name", "pk")[:limit]:
+    for item in rows:
         item_data = {
             "id": item.pk,
             "name": item.name,
@@ -190,6 +245,7 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
             "value": format_coins(item.value_cp),
             "is_container": item.is_container,
             "is_stacked": item.is_stacked,
+            "no_starting_equipment": item.no_starting_equipment,
             "unit_name": item.unit_name if item.is_stacked else "",
             "value_units": item.value_units if item.is_stacked else 1,
             "weight_hundredth_lb": item.weight_hundredth_lb,
@@ -203,6 +259,21 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
             "coins_max": format_coins(item.coins_max_cp) or None,
             "coins_round": format_coins(item.coins_round_cp) or None,
         }
+        # Additive fields: kept separate so in-progress output tasks merge cleanly.
+        item_data["rarity"] = item.rarity
+        item_data["magic_type"] = item.magic_type
+        if compact:
+            items_data.append(
+                {
+                    "id": item_data["id"],
+                    "name": item_data["name"],
+                    "value_cp": item_data["value_cp"],
+                    "value": item_data["value"],
+                    "rarity": item_data["rarity"],
+                    "weight": item_data["weight"],
+                }
+            )
+            continue
         if item.is_stacked:
             item_data["weight_per_unit"] = format_item_weight(item)
             # bundle_units would need to be provided by the caller
@@ -214,23 +285,37 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
 
     return {
         "items": items_data,
-        "limit": limit,
+        "total": meta["total"],
+        "has_more": meta["has_more"],
+        "offset": meta["offset"],
+        "limit": meta["limit"],
+        "query": query,
+        "rarity": rarity or None,
+        "magic_type": magic_type or None,
+        "min_value_cp": min_value_cp,
+        "max_value_cp": max_value_cp,
+        "no_weight": no_weight,
     }
 
 
 @agent_tool(read_only=True)
-def list_quests(ctx, search: str = "", status: str = "live", limit: int = 25) -> dict[str, Any]:
+def list_quests(
+    ctx, search: str = "", status: str = "live", limit: int = 25, offset: int = 0
+) -> dict[str, Any]:
     """List quests in this club.
 
     `search` is a case-insensitive match on name or description; an empty
     search returns every quest. `status` filters by "live", "upcoming",
     "ended", or "all" (default: "live"). `limit` is clamped to 1..100
-    (default 25). Only this club's quests are returned.
+    (default 25). `offset` defaults to 0; a negative offset is treated as 0.
+    Results are ordered by name then id, so paging is stable: repeat with
+    `offset += limit` until `has_more` is false to page to the end. The
+    result includes `quests`, `total` (all rows matching the filters),
+    `has_more`, `offset` and `limit`. Only this club's quests are returned.
     Each row has `id`, `name`, `description`, `start_date`, `end_date`,
     `status` ("live", "upcoming", or "ended"), `max_completions`,
     `max_per_character`, and `completions_count`.
     """
-    limit = max(1, min(int(limit), 100))
     today = timezone.localdate()
     qs = Quest.objects.for_club(ctx.club).annotate(completions_count=Count("completions"))
     search = (search or "").strip()
@@ -248,6 +333,7 @@ def list_quests(ctx, search: str = "", status: str = "live", limit: int = 25) ->
         qs = qs.filter(end_date__isnull=False, end_date__lt=today)
     elif status != "all":
         raise ToolError(f"Unknown status '{status}'. Use 'live', 'upcoming', 'ended', or 'all'.")
+    rows, meta = paginate(qs.order_by("name", "pk"), limit, offset)
     return {
         "quests": [
             {
@@ -261,9 +347,12 @@ def list_quests(ctx, search: str = "", status: str = "live", limit: int = 25) ->
                 "max_per_character": q.max_per_character,
                 "completions_count": q.completions_count,
             }
-            for q in qs.order_by("name", "pk")[:limit]
+            for q in rows
         ],
-        "limit": limit,
+        "total": meta["total"],
+        "has_more": meta["has_more"],
+        "offset": meta["offset"],
+        "limit": meta["limit"],
     }
 
 
@@ -406,6 +495,7 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "weight": format_item_weight(item),
         "is_container": item.is_container,
         "is_stacked": item.is_stacked,
+        "no_starting_equipment": item.no_starting_equipment,
         "unit_name": item.unit_name if item.is_stacked else "",
         "value_units": item.value_units if item.is_stacked else 1,
         "coins_min_cp": item.coins_min_cp,

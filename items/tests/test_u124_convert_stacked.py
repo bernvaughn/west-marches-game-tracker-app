@@ -220,6 +220,87 @@ def test_convert_delta_and_non_holders(club, owned_item, club_admin):
     assert deltas == [2, 8]  # 1 * (3 - 1) and 4 * (3 - 1)
 
 
+def test_convert_preserves_holder_total_weight(club, club_admin):
+    """Converting to stacked keeps each holder's total weight the same.
+
+    weight_units = factor preserves total weight: weight_hundredth_lb * owned / weight_units
+    is unchanged when weight_units = factor.
+    """
+    item = Item.objects.create(
+        club=club,
+        name="Ball Bearings",
+        weight_hundredth_lb=200,  # 2 lb per 1 ball bearing (old per-unit)
+        is_stacked=False,
+    )
+    c1 = make_character(club, "Aria")
+    c2 = make_character(club, "Borin")
+    record(c1, "award", [Line(item=item, quantity=1000)])  # 1000 * 2 lb = 2000 lb
+    record(c2, "award", [Line(item=item, quantity=500)])  # 500 * 2 lb = 1000 lb
+
+    from items.weights import item_weight_total
+
+    # Before conversion: total weight = 200 hundredths * 1000 = 200000 hundredths = 2000 lb
+    assert item_weight_total(item, 1000) == 200000
+    assert item_weight_total(item, 500) == 100000
+
+    # Convert to stacked: 2 lb per 1000 ball bearings
+    convert_to_stacked(item, 1000, "ball bearing")
+    item.refresh_from_db()
+    assert item.is_stacked
+    assert item.unit_name == "ball bearing"
+    assert item.weight_units == 1000
+    assert item.weight_hundredth_lb == 200  # unchanged
+
+    # After conversion: per-unit weight = 200 / 1000 = 0.02 lb
+    # Aria: 1000 units * 0.02 lb = 20 lb (was 1000 * 2 lb = 2000 lb, but now 1000 units)
+    # Wait - the quantity is multiplied by factor, so Aria now has 1000 * 1000 = 1,000,000 units
+    # Total weight = 1,000,000 * 0.02 lb = 20,000 lb... that doesn't seem right.
+    #
+    # Actually, the quantity IS multiplied by factor. So:
+    # Before: Aria has 1000 ball bearings at 2 lb each = 2000 lb
+    # After: Aria has 1,000,000 units at 0.002 lb each = 2000 lb (same total!)
+    assert item_quantities(c1)[item.pk] == 1000 * 1000  # 1000 * 1000 = 1,000,000 units
+    assert item_quantities(c2)[item.pk] == 500 * 1000  # 500 * 1000 = 500,000 units
+
+    # Total weight preserved: 200 hundredths * 1,000,000 / 1000 = 200,000 hundredths
+    # = 2000 lb, same as before conversion.
+    assert item_weight_total(item, 1000 * 1000) == 200000  # same as before conversion
+
+
+def test_convert_blank_weight_no_weight_units(club, club_admin):
+    """Converting an item with no weight doesn't set weight_units."""
+    item = Item.objects.create(
+        club=club,
+        name="Rope",
+        weight_hundredth_lb=None,
+    )
+    c1 = make_character(club, "Aria")
+    record(c1, "award", [Line(item=item, quantity=2)])
+
+    convert_to_stacked(item, 50, "ft")
+    item.refresh_from_db()
+    assert item.is_stacked
+    assert item.unit_name == "ft"
+    assert item.weight_units == 1  # default, not changed since weight was blank
+
+
+def test_convert_factor_one_weight_units_one(club, club_admin):
+    """Converting with factor=1 sets weight_units=1 (no change)."""
+    item = Item.objects.create(
+        club=club,
+        name="Rope",
+        weight_hundredth_lb=250,
+    )
+    c1 = make_character(club, "Aria")
+    record(c1, "award", [Line(item=item, quantity=3)])
+
+    convert_to_stacked(item, 1, "ft")
+    item.refresh_from_db()
+    assert item.is_stacked
+    assert item.unit_name == "ft"
+    assert item.weight_units == 1  # factor=1, so weight_units stays at default 1
+
+
 def test_convert_factor_one_writes_no_entries(club, owned_item, two_holders):
     c1, c2 = two_holders
     entries_before = LedgerEntry.objects.count()

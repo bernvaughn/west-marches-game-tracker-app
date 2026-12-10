@@ -3,6 +3,7 @@
 {% include "components/card_open.html" %}
 <dl class="wm-dl wm-item-detail">{% if item.symbol %}<dt>Symbol</dt><dd>{{ item.symbol }}</dd>{% endif %}{% if item.rarity %}<dt>Rarity</dt><dd>{{ item.get_rarity_display }}</dd>{% endif %}{% if item.magic_type %}<dt>Magic item type</dt><dd>{% include "components/badge.html" with status="neutral" text=item.get_magic_type_display %}</dd>{% endif %}{% if item.is_stacked %}<dt>Value per {{ item.value_units }} {{ item.unit_name }}</dt><dd>{{ item.value_cp|coins }}</dd>{% else %}<dt>Value</dt><dd>{{ item.value_cp|coins }}</dd>{% endif %}
 {% if item.is_stacked %}<dt>Stacked</dt><dd>Yes (unit: {{ item.unit_name }})</dd>{% endif %}
+{% if item.no_starting_equipment %}<dt>Starting equipment</dt><dd>Not allowed</dd>{% endif %}
 <dt>Weight</dt><dd>{{ item|item_weight_display }}</dd>
 {% with r=item|coin_range %}{% if r %}<dt>Coins</dt><dd>{{ r }}</dd>{% endif %}{% endwith %}
 {% if item.description %}<dt>Description</dt><dd>{{ item.description|linebreaks }}</dd>{% endif %}

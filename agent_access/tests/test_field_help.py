@@ -64,6 +64,7 @@ def call(mcp_raw):
         ),
         ("text", "Text", "Free-text description of the request."),
         ("request", "Request", "Free-text description of the feature request."),
+        ("weight_units", "Weight units", "How many units per weight value."),
     ],
 )
 def test_field_label_and_help(key, expected_label, expected_help):
@@ -327,6 +328,17 @@ def test_describe_mcp_weight_rule(gm_connection):
     assert "not a percent" in rule
 
 
+def test_describe_mcp_starting_equipment_rule(gm_connection):
+    """describe_mcp returns the starting_equipment_rule."""
+    from agent_access.mcp.tools_describe import describe_mcp
+
+    ctx = _make_context(gm_connection)
+    result = describe_mcp(ctx)
+    rule = result["starting_equipment_rule"]
+    assert "no_starting_equipment" in rule
+    assert "starting item" in rule
+
+
 def test_describe_mcp_tool_fields_have_units(gm_connection):
     """Each propose tool's fields carry a unit attribute from field_unit()."""
     from agent_access.mcp.tools_describe import describe_mcp
@@ -373,6 +385,7 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "weight_units",
         "is_container",
         "is_stacked",
+        "no_starting_equipment",
         "unit_name",
         "value_units",
         "slots",

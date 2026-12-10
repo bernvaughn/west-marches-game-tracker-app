@@ -7,6 +7,7 @@ from django.utils.html import escape
 from accounts.models import Membership
 from items.models import Item
 from items.picker import search_items
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.story("I1"), pytest.mark.django_db]
 
@@ -61,7 +62,7 @@ def test_search_by_name(login, club_admin, club):
     c = login(club_admin)
     r = c.get(url("index", club) + "?q=Rope")
     assert r.status_code == 200
-    content = r.content.decode()
+    content = strip_tokens(r.content.decode())
     assert "Rope" in content
     assert "Healing Potion" not in content
     assert "Torch" not in content
@@ -75,7 +76,7 @@ def test_search_by_symbol(login, club_admin, club):
     # Search by the rope emoji
     r = c.get(url("index", club) + "?q=🪢")
     assert r.status_code == 200
-    content = r.content.decode()
+    content = strip_tokens(r.content.decode())
     assert "Rope" in content
     assert "Healing Potion" not in content
     assert "Torch" not in content
@@ -116,7 +117,7 @@ def test_search_by_trait_word(login, club_admin, club):
     c = login(club_admin)
     r = c.get(url("index", club) + "?q=climbing")
     assert r.status_code == 200
-    content = r.content.decode()
+    content = strip_tokens(r.content.decode())
     assert "Rope" in content
     assert "Healing Potion" not in content
     assert "Torch" not in content

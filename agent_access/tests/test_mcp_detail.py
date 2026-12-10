@@ -214,6 +214,7 @@ def test_get_item_all_fields_present(mcp_call, gm_connection, club):
         "weight": "12.5 lb",
         "is_container": False,
         "is_stacked": False,
+        "no_starting_equipment": False,
         "unit_name": "",
         "value_units": 1,
         "coins_min_cp": None,

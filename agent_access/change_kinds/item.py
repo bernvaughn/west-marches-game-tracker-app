@@ -39,6 +39,7 @@ ITEM_FIELDS = [
     "weight_units",
     "is_container",
     "is_stacked",
+    "no_starting_equipment",
     "unit_name",
     "value_units",
     "slots",
@@ -83,6 +84,7 @@ def item_fields(item) -> dict:
         "weight_units": item.weight_units,
         "is_container": item.is_container,
         "is_stacked": item.is_stacked,
+        "no_starting_equipment": item.no_starting_equipment,
         "unit_name": item.unit_name,
         "value_units": item.value_units,
         "coins_min_cp": item.coins_min_cp,
@@ -724,11 +726,23 @@ def apply_fields(item, cleaned):
     item.weight_units = cleaned.get("weight_units", 1)
     item.is_container = cleaned.get("is_container", False)
     item.is_stacked = cleaned.get("is_stacked", False)
+    item.no_starting_equipment = cleaned.get("no_starting_equipment", False)
     item.unit_name = cleaned.get("unit_name", "")
     item.value_units = cleaned.get("value_units", 1)
     item.coins_min_cp = cleaned.get("coins_min_cp")
     item.coins_max_cp = cleaned.get("coins_max_cp")
     item.coins_round_cp = cleaned.get("coins_round_cp")
+
+
+def comparable_fields(recorded: dict, current: dict) -> dict:
+    """Return `current`, dropping keys `recorded` lacks.
+
+    Old proposals (saved before no_starting_equipment or weight_units existed)
+    have no such keys in their snapshots. Comparing the full current dict
+    against them would flag new fields as changes. Dropping them from the
+    comparison side avoids that without skipping any other field.
+    """
+    return {k: v for k, v in current.items() if k in recorded}
 
 
 def replace_slots(item, cleaned_slots):

@@ -25,6 +25,7 @@ from shops.services import (
     is_open,
     is_sold_out,
     leave_dates,
+    leave_notice,
     leaves_street_on,
     open_shops,
     ordered_shops,
@@ -222,6 +223,7 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         for shop in shops:
             leaves = leave_map.get(shop.pk)
             shop.closing_soon_on = closing_soon_on(leaves, today)
+            shop.leave_notice = leave_notice(leaves, today)
 
         # Compute sold_out for each shop (one batch query)
         sold_out_ids = sold_out_shop_ids(shops)
@@ -346,7 +348,7 @@ class ShopDetailView(
         if open_now:
             today = timezone.localdate()
             leaves = leaves_street_on(shop, today)
-            context["closing_soon_on"] = closing_soon_on(leaves, today)
+            context["leave_notice"] = leave_notice(leaves, today)
         character = self.get_selected_character()
         context.update(_stock_context(character, shop))
         context.update(_inventory_context(character, shop))
