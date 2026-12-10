@@ -43,7 +43,7 @@
                   {% if controls_disabled or row.gap <= row.slot_min_gap %}disabled{% endif %}>
             {% include "components/icon.html" with name="dash-lg" %}
           </button>
-          <output class="wm-gap-count text-center fw-bold" style="min-width: 3rem;"
+          <output class="wm-gap-count text-center fw-bold"
                   aria-live="polite">{{ row.gap }}</output>
           <button type="button" class="btn btn-outline-secondary wm-gap-btn wm-gap-plus"
                   data-action="increase"

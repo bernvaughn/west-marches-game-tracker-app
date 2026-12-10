@@ -318,6 +318,7 @@
 }
 .wm-gap-count {
   font-size: var(--wm-text-lg);
+  min-width: 3rem;
 }
 @media (max-width: 575.98px) {
   .wm-gap-row {
