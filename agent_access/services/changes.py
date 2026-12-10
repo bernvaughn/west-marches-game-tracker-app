@@ -245,6 +245,7 @@ def undo(change: ProposedChange, actor) -> ProposedChange:
             )
 
         kind = get_kind(change.kind)
+
         try:
             kind.undo(change, actor)
         except NotImplementedError:

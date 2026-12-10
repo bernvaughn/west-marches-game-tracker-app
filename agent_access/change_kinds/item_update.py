@@ -8,7 +8,7 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     ITEM_FIELDS,
     active_name_clash,
-    fields_match,
+    comparable_fields,
     format_slots_text,
     item_fields,
     item_slots,
@@ -314,14 +314,15 @@ def apply(change, actor):
     payload = change.effective_payload or {}
 
     # Stale check: compare only the fields that are in ITEM_FIELDS
-    # Use fields_match to skip keys missing from the recorded snapshot
-    # (old proposals don't have no_starting_equipment in before.fields)
     before_fields = change.before.get("fields", {})
-    current_fields = item_fields(item)
-    if not fields_match(before_fields, current_fields):
-        raise ChangeInvalid(
-            "This item changed since it was proposed. Open it again and re-propose.",
-        )
+    current_fields = comparable_fields(before_fields, item_fields(item))
+    for field in ITEM_FIELDS:
+        if field == "slots":
+            continue
+        if before_fields.get(field) != current_fields.get(field):
+            raise ChangeInvalid(
+                "This item changed since it was proposed. Open it again and re-propose.",
+            )
     if item_slots(item) != change.before.get("slots", []):
         raise ChangeInvalid(
             "This item's slots changed since it was proposed. Open it again and re-propose.",
@@ -385,11 +386,12 @@ def undo(change, actor) -> None:
     if item is None:
         raise ChangeNotUndoable("The item no longer exists")
 
-    # Compare applied fields with current fields, but only check keys present in before snapshot
-    # (old snapshots may be missing keys like no_starting_equipment)
+    # Old snapshots (before no_starting_equipment) lack that key, so an undo must
+    # not refuse on a field the snapshot never recorded. Compare the applied
+    # state to the item now, only for fields present in the before snapshot.
     before_fields = change.before.get("fields", {})
     applied_fields = change.applied.get("fields", {})
-    current_fields = item_fields(item)
+    current_fields = comparable_fields(before_fields, item_fields(item))
     for key, applied_value in applied_fields.items():
         if key == "slots":
             continue
@@ -397,11 +399,11 @@ def undo(change, actor) -> None:
             continue
         if key not in current_fields:
             continue
-        current_value = current_fields[key]
-        if applied_value != current_value:
+        if applied_value != current_fields[key]:
             raise ChangeNotUndoable("The item was edited after it was updated")
     if item_slots(item) != change.applied.get("slots", []):
         raise ChangeNotUndoable("The item's slots were edited after it was updated")
+
     # Check if any option item in the old slots table is gone
     old_slots = change.before.get("slots", [])
     for slot in old_slots:
@@ -435,13 +437,9 @@ def undo(change, actor) -> None:
         item.no_starting_equipment = before_fields.get("no_starting_equipment", False)
     item.unit_name = before_fields.get("unit_name", "")
     item.value_units = before_fields.get("value_units", 1)
-    # Restore coin fields if present
-    if "coins_min_cp" in before_fields:
-        item.coins_min_cp = before_fields.get("coins_min_cp")
-    if "coins_max_cp" in before_fields:
-        item.coins_max_cp = before_fields.get("coins_max_cp")
-    if "coins_round_cp" in before_fields:
-        item.coins_round_cp = before_fields.get("coins_round_cp")
+    item.coins_min_cp = before_fields.get("coins_min_cp")
+    item.coins_max_cp = before_fields.get("coins_max_cp")
+    item.coins_round_cp = before_fields.get("coins_round_cp")
 
     # Restore slots
     replace_slots(item, change.before.get("slots", []))

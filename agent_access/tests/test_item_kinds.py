@@ -2031,26 +2031,24 @@ def test_undo_old_snapshot_without_key_keeps_current(
     resp = call_view(club_admin, "change_undo", club.slug, change_id)
     assert resp.status_code == 302
     item.refresh_from_db()
-    print(f"DEBUG: item.description after undo: '{item.description}'")
-    print(f"DEBUG: item.no_starting_equipment after undo: {item.no_starting_equipment}")
     # Flag should remain True (not restored from old snapshot)
     assert item.no_starting_equipment is True
     # But description should be restored to original (empty string)
     assert item.description == ""
 
 
-def test_fields_match_helper():
-    """fields_match helper skips missing keys and compares correctly."""
-    from agent_access.change_kinds.item import fields_match
+def test_comparable_fields_skips_flag_for_old_snapshot():
+    """comparable_fields drops no_starting_equipment only when recorded lacks it."""
+    from agent_access.change_kinds.item import comparable_fields
 
     recorded = {"name": "Test", "is_container": False}
     current = {"name": "Test", "is_container": False, "no_starting_equipment": True}
-    assert fields_match(recorded, current) is True
+    assert comparable_fields(recorded, current) == {"name": "Test", "is_container": False}
 
     current_different = {"name": "Test", "is_container": True, "no_starting_equipment": True}
-    assert fields_match(recorded, current_different) is False
+    assert comparable_fields(recorded, current_different) != recorded
 
-    # Missing key in current should not cause issues
+    # Recorded has the key: nothing is dropped
     recorded_with_key = {"name": "Test", "no_starting_equipment": True}
     current_without = {"name": "Test"}
-    assert fields_match(recorded_with_key, current_without) is True
+    assert comparable_fields(recorded_with_key, current_without) == {"name": "Test"}

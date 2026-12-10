@@ -707,22 +707,17 @@ def apply_fields(item, cleaned):
     item.coins_round_cp = cleaned.get("coins_round_cp")
 
 
-def fields_match(recorded: dict, current: dict) -> bool:
-    """Compare recorded fields to current fields, skipping keys missing from recorded.
+def comparable_fields(recorded: dict, current: dict) -> dict:
+    """Return `current`, dropping `no_starting_equipment` when `recorded` lacks it.
 
-    Old proposals (before no_starting_equipment was added) don't have that key
-    in their snapshots. This helper avoids false 'changed since proposal' refusals.
-    Skips keys missing from recorded or current (e.g., weight_hundredth_lb).
+    Old proposals (saved before no_starting_equipment existed) have no such key
+    in their snapshots. Comparing the full current dict against them would flag
+    the new field as a change. Dropping it from the comparison side avoids that
+    without skipping any other field.
     """
-    for key, recorded_value in recorded.items():
-        if key == "slots":
-            continue
-        if key not in current:
-            continue
-        current_value = current[key]
-        if recorded_value != current_value:
-            return False
-    return True
+    if "no_starting_equipment" not in recorded:
+        return {k: v for k, v in current.items() if k != "no_starting_equipment"}
+    return current
 
 
 def replace_slots(item, cleaned_slots):
