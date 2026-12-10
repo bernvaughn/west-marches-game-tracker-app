@@ -101,7 +101,7 @@ def test_shop_weight_cells_match_sheet(
 
     rows = inventory_rows(character)
     values = {r.item.name: v for r, v in zip(rows, inventory_values(rows), strict=True)}
-    assert values["Iron Pot"]["weight_text"] == "5.0 lb"
+    assert values["Iron Pot"]["weight_text"] == "15.0 lb"  # 3 items x 5.0 lb
     assert values["Arrows"]["weight_text"] == "10.0 lb"  # 5 units x 2 lb
     assert values["Magic Scroll"]["weight_text"] == "—"
 
@@ -141,14 +141,14 @@ def test_stacked_item_shows_per_unit_tooltip(
     record(character, "award", [Line(item=stacked_weighted_item, quantity=20)])
 
     (vals,) = inventory_values(inventory_rows(character))
-    per_unit = vals["weight_per_unit_text"]
-    assert per_unit == "2.0 lb"
+    per_unit = vals["weight_rate_text"]
+    assert per_unit == "2.0 lb per arrow"
     assert vals["weight_text"] == "40.0 lb"  # row total, not per unit
 
     attrs, text = weight_cell(card(login(player), club, open_shop), "Arrows")
     assert text == vals["weight_text"]
     assert "data-wm-tooltip" in attrs
-    assert f'title="{per_unit} per arrow"' in attrs
+    assert f'title="{per_unit}"' in attrs
 
 
 def test_weight_header_has_hide_class(login, player, club, open_shop, character, item):

@@ -50,8 +50,8 @@ def item_weight_exact(item, units: int) -> Fraction | None:
         return None
     if item.is_stacked:
         return _weight_fraction(item, units)
-    # Non-stacked items: weight is for the single item, units ignored (always 1)
-    return Fraction(item.weight_hundredth_lb, 1)
+    # Non-stacked items: weight is per item, multiply by units owned
+    return Fraction(item.weight_hundredth_lb * units, 1)
 
 
 def round_hundredths(frac: Fraction | None) -> int | None:
@@ -145,17 +145,19 @@ def format_weight(hundredths: int | Fraction | None, precision: int = 1) -> str:
 def format_item_weight(item, precision: int = 1) -> str:
     """Format an item's weight for display.
 
-    For stacked items with weight_units > 1, shows "X lb per N unit_name".
-    For non-stacked items or stacked items with weight_units == 1, shows the
-    per-unit weight (which is the same as total weight for 1 unit).
+    For stacked items, shows "X lb per N unit_name" (the bundle rate).
+    For non-stacked items, shows the per-item weight.
     """
     if item.weight_hundredth_lb is None:
         return "not listed"
 
-    if item.is_stacked and item.weight_units > 1:
-        # Show "weight lb per weight_units unit_name"
+    if item.is_stacked:
+        # Show "weight lb per weight_units unit_name" for the bundle rate
         weight_lb = format_weight(item.weight_hundredth_lb, precision=2)
         unit_name = item.unit_name or "unit"
+        if item.weight_units == 1:
+            # Per-unit display when weight_units is 1
+            return f"{weight_lb} per {unit_name}"
         # Simple plural: add 's' when weight_units != 1 and name is longer than 3 chars
         if item.weight_units != 1 and len(unit_name) > 3:
             unit_name_plural = unit_name + "s"
@@ -163,5 +165,5 @@ def format_item_weight(item, precision: int = 1) -> str:
             unit_name_plural = unit_name
         return f"{weight_lb} per {item.weight_units:,} {unit_name_plural}"
 
-    # Non-stacked or stacked with weight_units == 1
+    # Non-stacked items
     return format_weight(item.weight_hundredth_lb, precision)

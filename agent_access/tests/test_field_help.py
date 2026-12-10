@@ -370,6 +370,7 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "magic_type",
         "value_cp",
         "weight_lb",
+        "weight_units",
         "is_container",
         "is_stacked",
         "unit_name",

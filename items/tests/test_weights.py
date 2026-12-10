@@ -71,7 +71,7 @@ def test_stacked_scales_with_units(club):
 
 
 @pytest.mark.django_db
-def test_non_stacked_ignores_units(club):
+def test_non_stacked_multiplies_by_units(club):
     normal_item = make_item(
         club,
         "Normal Item",
@@ -79,8 +79,8 @@ def test_non_stacked_ignores_units(club):
         weight_hundredth_lb=250,  # 2.5 lb
     )
     assert item_weight_total(normal_item, 1) == 250
-    assert item_weight_total(normal_item, 5) == 250
-    assert item_weight_total(normal_item, 100) == 250
+    assert item_weight_total(normal_item, 5) == 1250
+    assert item_weight_total(normal_item, 100) == 25000
 
 
 @pytest.mark.django_db
@@ -228,7 +228,7 @@ def test_card_shows_per_unit_and_total_for_stacked(club):
         {"card": type("Card", (), {"item": item, "qty": 20, "use_circles": []})},
     )
     assert "Weight</span>" in html
-    assert "0.2 lb" in html
+    assert "0.15 lb per arrow" in html
     assert "3.0 lb total" in html
 
 
@@ -306,7 +306,7 @@ def test_search_items_includes_weight_fields(mcp, gm_connection, club):
     assert "weight_hundredth_lb" in item_data
     assert "weight" in item_data
     assert item_data["weight_hundredth_lb"] == 125
-    assert item_data["weight"] == "1.3 lb"
+    assert item_data["weight"] == "1.25 lb per arrow"
     assert "weight_per_unit" in item_data
 
 
