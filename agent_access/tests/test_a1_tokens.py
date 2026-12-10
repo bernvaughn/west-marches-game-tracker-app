@@ -8,6 +8,7 @@ from django.urls import reverse
 from accounts.models import Membership, User
 from agent_access.models import AgentConnection, TokenAuditLog
 from agent_access.tokens import create_token
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.story("A1"), pytest.mark.django_db]
 
@@ -92,7 +93,7 @@ def test_list_columns_and_last_used(gm_client, club, gm_connection, mcp):
     assert "never" in html
     assert "Active" in html
     mcp(secret, "whoami")
-    assert "never" not in gm_client.get(url(club)).content.decode()
+    assert "never" not in strip_tokens(gm_client.get(url(club)).content.decode())
 
 
 def test_oauth_connection_listed(gm_client, club, game_master):

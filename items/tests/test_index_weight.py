@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from items.models import Item
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.story("I166"), pytest.mark.django_db]
 
@@ -80,7 +81,7 @@ def test_sort_weight_ascending_puts_lightest_first(login, club_admin, club, weig
     light, medium, heavy, no_weight = weighted_items
     c = login(club_admin)
     r = c.get(url("index", club) + "?weight=asc")
-    content = r.content.decode()
+    content = strip_tokens(r.content.decode())
     # Order should be: Feather (0.05), Sword (3.0), Anvil (20.0), Ghost (—)
     feather_pos = content.index("Feather")
     sword_pos = content.index("Sword")
@@ -106,7 +107,7 @@ def test_no_weight_listed_filter_alone(login, club_admin, club, weighted_items):
     light, medium, heavy, no_weight = weighted_items
     c = login(club_admin)
     r = c.get(url("index", club) + "?no_weight=1")
-    content = r.content.decode()
+    content = strip_tokens(r.content.decode())
     # Should only show Ghost (no weight listed)
     assert "Ghost" in content
     assert "Feather" not in content
