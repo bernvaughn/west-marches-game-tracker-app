@@ -8,6 +8,7 @@ from agent_access.change_kinds.base import ChangeInvalid, ChangeNotApplicable, D
 from agent_access.models import ProposedChange, TokenAuditLog
 from agent_access.services.changes import approve, edit, propose, reject
 from downtime.models import DowntimeAction
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
 
@@ -501,7 +502,7 @@ def test_list_hides_children(club_admin, club, login, gm_connection):
     url = reverse("agent_access:changes", args=[club.slug])
     response = client.get(url)
     assert response.status_code == 200
-    content = response.content.decode()
+    content = strip_tokens(response.content.decode())
     assert "Parent" in content
     assert "Child" not in content
 
