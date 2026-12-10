@@ -73,7 +73,9 @@ class ItemForm(forms.ModelForm):
         min_value=0,
         label="Weight (hundredths of lb)",
         widget=forms.NumberInput(attrs={"min": 0, "class": "form-control"}),
-        help_text="Weight of the number of units in 'Weight units' (default 1). Leave blank if unknown.",
+        help_text=(
+            "Weight of the number of units in 'Weight units' (default 1). Leave blank if unknown."
+        ),
     )
     weight_units = forms.IntegerField(
         required=False,

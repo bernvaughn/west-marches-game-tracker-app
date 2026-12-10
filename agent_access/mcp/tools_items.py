@@ -145,7 +145,8 @@ def propose_item(
     value_units >= 1.
     At most 20 pending item_create proposals per connection.
 
-    Units: weight_lb is the weight of weight_units units in pounds (e.g., 2.0 for 1,000 ball bearings),
+    Units: weight_lb is the weight of weight_units units in pounds
+    (e.g., 2.0 for 1,000 ball bearings).
     value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
@@ -299,7 +300,8 @@ def propose_item_update(
     value_units >= 1.
     At most 20 pending item_update proposals per connection.
 
-    Units: weight_lb is the weight of weight_units units in pounds (e.g., 2.0 for 1,000 ball bearings),
+    Units: weight_lb is the weight of weight_units units in pounds
+    (e.g., 2.0 for 1,000 ball bearings).
     value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.

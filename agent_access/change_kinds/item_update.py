@@ -154,7 +154,9 @@ def validate(club, raw: dict) -> dict:
     eff_value_units = cleaned.get("value_units", item.value_units)
     eff_weight_units = cleaned.get("weight_units", item.weight_units)
 
-    validate_stack_rules(eff_is_stacked, eff_unit_name, eff_value_units, eff_weight_units, eff_is_container)
+    validate_stack_rules(
+        eff_is_stacked, eff_unit_name, eff_value_units, eff_weight_units, eff_is_container
+    )
 
     # Refuse to flip is_stacked when can_toggle_stacked is false
     if "is_stacked" in cleaned:

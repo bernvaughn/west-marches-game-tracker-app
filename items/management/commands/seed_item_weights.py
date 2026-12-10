@@ -9,7 +9,8 @@ club. Exactly one of them is required.
 
 Per club it:
 1. Builds ``{name: (weight_hundredths, weight_units)}`` from the SRD seed
-   tables (``shops/gear.GENERAL_STORE_GEAR``, ``starting_equipment.seeding.STARTING_EQUIPMENT_WEIGHTS``,
+   tables (``shops/gear.GENERAL_STORE_GEAR``,
+   ``starting_equipment.seeding.STARTING_EQUIPMENT_WEIGHTS``,
    and ``items.seed_weights.STACKED_SEED_WEIGHTS``).
 2. For each seeded name with a weight, finds the club item by exact name:
    - missing: skipped, counted as "not in club"
@@ -61,11 +62,11 @@ def _seed_weight_map() -> dict[str, tuple[int, int]]:
 # seeded with weight_units=1 and per-unit weight. These are the exact old
 # seeded values that should be corrected.
 STALE_WEIGHTS: dict[str, set[int]] = {
-    "Ball Bearings": {100, 1},          # 1.00 lb or 0.01 lb per ball
-    "Caltrops": {100, 10},              # 1.00 lb or 0.10 lb per caltrop
-    "Spikes, Iron": {500},              # 5.00 lb per spike
-    "Crossbow Bolts": {10},             # 0.10 lb per bolt
-    "Arrows": {5},                      # 0.05 lb per arrow
+    "Ball Bearings": {100, 1},  # 1.00 lb or 0.01 lb per ball
+    "Caltrops": {100, 10},  # 1.00 lb or 0.10 lb per caltrop
+    "Spikes, Iron": {500},  # 5.00 lb per spike
+    "Crossbow Bolts": {10},  # 0.10 lb per bolt
+    "Arrows": {5},  # 0.05 lb per arrow
 }
 
 
@@ -109,7 +110,9 @@ class Command(BaseCommand):
 
         seed_weights = _seed_weight_map()
 
-        total_filled = total_corrected = total_already = total_not_in = total_retired = total_ambiguous = 0
+        total_filled = total_corrected = total_already = total_not_in = total_retired = (
+            total_ambiguous
+        ) = 0
         for club in clubs:
             self.stdout.write(f"Seeding item weights for club '{club.name}' ({club.slug})")
             if not apply:
@@ -147,7 +150,8 @@ class Command(BaseCommand):
                         already_set += 1
                         self.stdout.write(
                             f'  "{name}": weight already set '
-                            f"({item.weight_hundredth_lb / 100:.2f} lb per {item.weight_units}), not overwritten"
+                            f"({item.weight_hundredth_lb / 100:.2f} lb per "
+                            f'{item.weight_units}), not overwritten"'
                         )
                         continue
 
@@ -160,7 +164,7 @@ class Command(BaseCommand):
                         corrected += 1
                         self.stdout.write(
                             f'  "{name}": corrected {old_w / 100:.2f} lb per {old_u} -> '
-                            f'{weight_hundredths / 100:.2f} lb per {weight_units:,}'
+                            f"{weight_hundredths / 100:.2f} lb per {weight_units:,}"
                         )
                     else:
                         item.weight_hundredth_lb = weight_hundredths
@@ -168,7 +172,8 @@ class Command(BaseCommand):
                         item.save(update_fields=["weight_hundredth_lb", "weight_units"])
                         filled += 1
                         self.stdout.write(
-                            f'  "{name}": weight set to {weight_hundredths / 100:.2f} lb per {weight_units:,}'
+                            f'  "{name}": weight set to '
+                            f"{weight_hundredths / 100:.2f} lb per {weight_units:,}"
                         )
 
                 if not apply:

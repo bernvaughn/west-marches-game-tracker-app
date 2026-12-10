@@ -15,7 +15,7 @@ import pytest
 from accounts.club_seeding import seed_new_club
 from items.models import Item
 from items.pack_seeding import PACKS
-from items.seed_weights import NO_SRD_WEIGHT, STARTING_EQUIPMENT_WEIGHTS
+from items.seed_weights import NO_SRD_WEIGHT, STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
 from starting_equipment.seeding import BACKGROUND_EQUIPMENT, CLASS_EQUIPMENT
 
 pytestmark = [pytest.mark.django_db]
@@ -60,7 +60,11 @@ def test_no_name_in_both_tables():
 
 def test_every_seeded_name_is_covered():
     """Every seeded name has a weight or a no-SRD-weight entry."""
-    tables = {n.lower() for n in STARTING_EQUIPMENT_WEIGHTS} | {n.lower() for n in NO_SRD_WEIGHT}
+    tables = (
+        {n.lower() for n in STARTING_EQUIPMENT_WEIGHTS}
+        | {n.lower() for n in NO_SRD_WEIGHT}
+        | {n.lower() for n in STACKED_SEED_WEIGHTS}
+    )
     uncovered = {n for n in _seeded_names() if n.lower() not in tables}
     assert not uncovered, f"no weight and no no-weight entry: {sorted(uncovered)}"
 
@@ -87,11 +91,18 @@ def test_fresh_club_seeds_weights(club):
     # Case-insensitive tables: "Ink Pen" (Sage) and "Ink pen" (Scholar's pack)
     # resolve to one club item, matched case-insensitively by pack seeding.
     weights_lower = {k.lower(): v for k, v in STARTING_EQUIPMENT_WEIGHTS.items()}
+    stacked_lower = {k.lower(): v for k, v in STACKED_SEED_WEIGHTS.items()}
     no_weight_lower = {k.lower(): v for k, v in NO_SRD_WEIGHT.items()}
 
     for lower_name, (_exact_name, weight_hundredths) in items.items():
         if lower_name in weights_lower:
             expected = round(weights_lower[lower_name] * 100)
+            assert weight_hundredths == expected, (
+                f"{lower_name}: seeded {weight_hundredths}, expected {expected}"
+            )
+        elif lower_name in stacked_lower:
+            weight_lb, weight_units = stacked_lower[lower_name]
+            expected = round(weight_lb * 100)
             assert weight_hundredths == expected, (
                 f"{lower_name}: seeded {weight_hundredths}, expected {expected}"
             )

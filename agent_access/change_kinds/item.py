@@ -321,7 +321,9 @@ def validate_stack_rules(is_stacked, unit_name, value_units, weight_units, is_co
             errors={"unit_name": "A stacked item needs a unit name."},
         )
     if not is_stacked and (unit_name or value_units != 1 or weight_units != 1):
-        msg = "A non-stacked item cannot have a unit name, value_units, or weight_units other than 1."
+        msg = (
+            "A non-stacked item cannot have a unit name, value_units, or weight_units other than 1."
+        )
         raise ChangeInvalid(
             msg,
             errors={"is_stacked": msg},

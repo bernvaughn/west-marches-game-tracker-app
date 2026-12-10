@@ -11,7 +11,7 @@ Usage::
 
 from django import template
 
-from items.weights import format_weight, item_weight_total, format_item_weight
+from items.weights import format_item_weight, format_weight, item_weight_total
 
 register = template.Library()
 

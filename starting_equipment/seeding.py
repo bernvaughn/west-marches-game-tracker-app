@@ -16,7 +16,7 @@ from character_options.services import seed_default_options
 from items.models import Item
 from items.pack_seeding import PackSeedingError, seed_pack_containers
 from items.seed_coin_range import coin_range_fields
-from items.seed_weights import STARTING_EQUIPMENT_WEIGHTS, STACKED_SEED_WEIGHTS
+from items.seed_weights import STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
     MagicEntitlement,

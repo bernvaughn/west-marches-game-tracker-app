@@ -86,9 +86,19 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         # Sort by weight (per-unit for stacked items)
         weight_sort = request.GET.get("weight", "")
         if weight_sort == "asc":
-            items.sort(key=lambda i: (weight_per_unit_key(i) is None, weight_per_unit_key(i) or Fraction(0)))
+            items.sort(
+                key=lambda i: (
+                    weight_per_unit_key(i) is None,
+                    weight_per_unit_key(i) or Fraction(0),
+                )
+            )
         elif weight_sort == "desc":
-            items.sort(key=lambda i: (weight_per_unit_key(i) is None, -(weight_per_unit_key(i) or Fraction(0))))
+            items.sort(
+                key=lambda i: (
+                    weight_per_unit_key(i) is None,
+                    -(weight_per_unit_key(i) or Fraction(0)),
+                )
+            )
         # Build sort URLs preserving other params
         base_params = dict(parse_qsl(request.META.get("QUERY_STRING", "")))
         base_params.pop("weight", None)

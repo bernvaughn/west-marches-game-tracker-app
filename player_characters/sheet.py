@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from items.models import Item
-from items.weights import format_weight, item_weight_total, format_item_weight
+from items.weights import format_item_weight, format_weight, item_weight_total
 from ledger.coins import display_parts, format_coins
 from ledger.services import coin_balance, held_coins, held_items, item_quantities
 

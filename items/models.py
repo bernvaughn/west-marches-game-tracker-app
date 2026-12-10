@@ -39,7 +39,9 @@ class Item(models.Model):
     weight_hundredth_lb = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text="Weight of `weight_units` units in hundredths of a pound. Leave blank if unknown.",
+        help_text=(
+            "Weight of `weight_units` units in hundredths of a pound. Leave blank if unknown."
+        ),
     )
     weight_units = models.PositiveIntegerField(
         default=1,
