@@ -46,7 +46,7 @@ def test_manage_list_columns(club_admin, login, club, shop):
     ]
     pos = [body.index(f"{h}</th>") for h in heads]
     assert pos == sorted(pos)
-    assert "Marta" in body and "100%" in body and "50%" in body and ">3</td>" in body
+    assert "Marta" in body and "100%" in body and "50%" in body and ">3</a></td>" in body
 
 
 @pytest.mark.story("U77")
