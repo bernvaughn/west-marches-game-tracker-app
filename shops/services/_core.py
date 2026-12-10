@@ -108,17 +108,73 @@ def set_street_order(club, ordered_shop_ids):
     can never be reordered through this call. Shops missing from the list
     keep their current position.
     """
-    shops = {str(shop.pk): shop for shop in club.shops.all()}
+    set_street_layout(club, ordered_shop_ids, gaps=None, min_gap=0, max_gap=0)
+
+
+def set_street_layout(club, ordered_shop_ids, gaps=None, *, min_gap, max_gap):
+    """Write street_position values that produce the given gaps.
+
+    Rules:
+    - Only the club's own shops are written; unknown/foreign/duplicate ids are skipped.
+    - gaps is a list of ints, one per ordered shop (gap before that shop).
+    - If gaps is missing or short, fall back to the current effective gap at that SLOT.
+    - First shop gap is clamped to 0..max_gap; others to min_gap..max_gap.
+    - pos0 = g0; pos_i = pos_{i-1} + 1 + g_i.
+    - Only changed rows are saved.
+    """
+    # Map of shop_id -> Shop for this club
+    club_shops = {str(shop.pk): shop for shop in club.shops.all()}
+
+    # Build the effective gaps from current positions for fallback (by slot index)
+    current_ordered = ordered_shops(club.shops.all())
+    current_gaps = []
+    prev = -1
+    for s in current_ordered:
+        if prev < 0:
+            current_gaps.append(max(0, min(s.street_position, max_gap)))
+        else:
+            current_gaps.append(max(min_gap, min(s.street_position - prev - 1, max_gap)))
+        prev = s.street_position
+
     with transaction.atomic():
         position = 0
-        for shop_id in ordered_shop_ids:
-            shop = shops.get(str(shop_id))
+        seen_shop_ids = set()
+        valid_idx = 0  # Index among valid (non-skipped) shops
+        for _idx, shop_id in enumerate(ordered_shop_ids):
+            shop_id_str = str(shop_id)
+            shop = club_shops.get(shop_id_str)
             if shop is None:
                 continue
+            if shop_id_str in seen_shop_ids:
+                continue
+            seen_shop_ids.add(shop_id_str)
+
+            # Determine gap for this slot (using valid_idx for gap list and clamping)
+            if gaps is not None and valid_idx < len(gaps):
+                try:
+                    gap = int(gaps[valid_idx])
+                except (TypeError, ValueError):
+                    gap = current_gaps[valid_idx] if valid_idx < len(current_gaps) else 0
+            else:
+                gap = current_gaps[valid_idx] if valid_idx < len(current_gaps) else 0
+
+            # Clamp
+            if valid_idx == 0:
+                gap = max(0, min(gap, max_gap))
+            else:
+                gap = max(min_gap, min(gap, max_gap))
+
+            # First shop: position = gap (blanks before it)
+            # Others: position = previous_position + 1 + gap (THIS shop's gap)
+            if valid_idx == 0:
+                position = gap
+            else:
+                position = position + 1 + gap
+
             if shop.street_position != position:
                 shop.street_position = position
                 shop.save(update_fields=["street_position"])
-            position += 1
+            valid_idx += 1
 
 
 CLOSING_SOON_DAYS = 3

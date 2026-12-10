@@ -293,3 +293,62 @@
   font-weight: 600;
   margin-bottom: var(--wm-space-3);
 }
+
+/* ---- Street editor gap panel (S12) ----
+   Panel lives above the grid, wraps at narrow widths.
+   Buttons meet 44px touch target.
+*/
+.wm-gap-panel {
+  border-color: var(--wm-border);
+}
+.wm-gap-row {
+  min-height: var(--wm-size-touch);
+}
+.wm-gap-btn {
+  min-height: var(--wm-size-touch);
+  min-width: var(--wm-size-touch);
+  padding: 0 var(--wm-space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wm-gap-btn svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.wm-gap-count {
+  font-size: var(--wm-text-lg);
+}
+@media (max-width: 575.98px) {
+  .wm-gap-row {
+    justify-content: center;
+  }
+  .wm-gap-name {
+    width: 100%;
+    text-align: center;
+    margin-bottom: var(--wm-space-1);
+  }
+}
+
+/* Closed shop dim style in editor */
+.wm-street-lot--closed .wm-street-link {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.wm-street-lot--closed .wm-building {
+  opacity: 0.4;
+}
+
+/* Limits alert */
+.wm-street-limits {
+  font-size: var(--wm-text-sm);
+}
+.wm-street-limits a {
+  text-decoration: underline;
+}
+
+/* Disabled submit button */
+.wm-form-actions .btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
