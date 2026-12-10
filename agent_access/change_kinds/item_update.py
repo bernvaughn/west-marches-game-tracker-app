@@ -370,10 +370,6 @@ def apply(change, actor):
 def undo(change, actor) -> None:
     """Restore the snapshot when the item still equals applied; refuses if an item
     in the old table is gone."""
-    with open("/tmp/undo_debug.txt", "a") as f:
-        f.write("=== UNDO FUNCTION CALLED ===\n")
-        f.write(f"change.before: {change.before}\n")
-        f.write(f"change.applied: {change.applied}\n")
     from items.models import Item
 
     from ..models import ProposedChange
@@ -417,11 +413,9 @@ def undo(change, actor) -> None:
 
     # Restore fields
     before_fields = change.before.get("fields", {})
-    print(f"DEBUG undo before_fields description: {repr(before_fields.get('description'))}")
     item.name = before_fields.get("name", item.name)
     item.symbol = before_fields.get("symbol", "")
     item.description = before_fields.get("description", "")
-    print(f"DEBUG undo item.description after assignment: {repr(item.description)}")
     item.traits = before_fields.get("traits", "")
     item.details = before_fields.get("details", "")
     item.gm_details = before_fields.get("gm_details", "")
