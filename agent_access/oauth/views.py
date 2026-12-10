@@ -1,3 +1,4 @@
+import hashlib
 import json
 from functools import wraps
 from urllib.parse import urlsplit
@@ -18,13 +19,69 @@ from .forms import ConsentForm, validate_redirect_uris
 from .tokens import create_connection, prepare_approval
 
 
-def _get_connection_key(request, *args, **kwargs):
-    """Extract connection identifier from Authorization header for MCP rate limiting."""
+def _get_bearer_token(request):
+    """Extract bearer token from Authorization header.
+
+    Returns the token text after 'Bearer ' (case-insensitive), or None if
+    the header is absent, not a Bearer header, or the token is empty.
+    Mirrors authenticate_bearer in agent_access/auth.py.
+    """
     auth_header = request.headers.get("Authorization", "")
-    if auth_header.startswith("Bearer "):
-        # Use a prefix of the token as the identifier
-        return auth_header[7:57]  # First 50 chars of token
-    return get_client_ip(request)
+    if not auth_header:
+        return None
+    scheme, _, raw = auth_header.partition(" ")
+    raw = raw.strip()
+    if scheme.lower() != "bearer" or not raw:
+        return None
+    return raw
+
+
+def _get_token_hash_key(request, *args, **kwargs):
+    """Return SHA-256 hex digest of the bearer token for rate-limit key."""
+    token = _get_bearer_token(request)
+    if token is None:
+        # This should not be called when no token, but return a placeholder
+        return "no-token"
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _mcp_limits(view):
+    """Apply two rate limits to the MCP endpoint.
+
+    Outer limit: IP-based (prefix 'mcp'), applies to all requests.
+    Inner limit: token-hash-based (prefix 'mcp_token'), applies only when
+    a Bearer token is present.
+    """
+    # Token limit (inner) - only applies when a Bearer token is present
+    token_limited = rate_limit(
+        prefix="mcp_token",
+        limit=lambda: settings.RATELIMIT_MCP_ATTEMPTS,
+        window=lambda: settings.RATELIMIT_MCP_WINDOW,
+        key_func=_get_token_hash_key,
+    )(view)
+
+    # IP limit (outer) - applies to all requests
+    ip_limited = rate_limit(
+        prefix="mcp",
+        limit=lambda: settings.RATELIMIT_MCP_ATTEMPTS,
+        window=lambda: settings.RATELIMIT_MCP_WINDOW,
+        key_func=get_client_ip,
+    )(token_limited)
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if _get_bearer_token(request) is not None:
+            return ip_limited(request, *args, **kwargs)
+        # No token: only IP limit applies
+        ip_only_limited = rate_limit(
+            prefix="mcp",
+            limit=lambda: settings.RATELIMIT_MCP_ATTEMPTS,
+            window=lambda: settings.RATELIMIT_MCP_WINDOW,
+            key_func=get_client_ip,
+        )(view)
+        return ip_only_limited(request, *args, **kwargs)
+
+    return wrapper
 
 
 class RateLimitedTokenView(RateLimitMixin, TokenView):
@@ -80,12 +137,7 @@ def cors(view):
 
 @csrf_exempt
 @cors
-@rate_limit(
-    prefix="mcp",
-    limit=settings.RATELIMIT_MCP_ATTEMPTS,
-    window=settings.RATELIMIT_MCP_WINDOW,
-    key_func=_get_connection_key,
-)
+@_mcp_limits
 def mcp_entry(request, *args, **kwargs):
     response = mcp_view(request, *args, **kwargs)
     if response.status_code == 401:
