@@ -115,6 +115,19 @@ def test_ribbon_hidden_retired_zero_plus_live_positive(login, player, club):
 # --- Closing soon combination ---
 
 
+def test_sold_out_and_closing_show_both(login, player, club):
+    today = timezone.localdate()
+    make_shop(club, "GoingGone", [("Torch", 0, False)], close_date=today + timedelta(days=2))
+    body = body_of(login, player, club)
+    assert "wm-closing-ribbon" in body
+    assert "wm-sold-out-ribbon" in body
+    assert "Closing soon" in body and "Sold out" in body
+    assert "wm-sold-out-ribbon--stacked" in body
+    # Leave note shows days left (leave date counts as an open day: 3 days).
+    assert "3 days left" in body
+    assert "GoingGone" in body
+
+
 def test_ribbon_shows_with_closing_soon(login, player, club):
     today = timezone.localdate()
     make_shop(club, "GoingGone", [("Torch", 0, False)], close_date=today + timedelta(days=2))
