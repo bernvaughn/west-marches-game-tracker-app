@@ -11,6 +11,7 @@ from agent_access.change_kinds import all_kinds
 from agent_access.field_help import field_unit
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS, STARTING_EQUIPMENT_RULE
 from agent_access.mcp.server import agent_tool, server
+from agent_access.mcp.tools_features import ROUTING_RULE
 
 
 def _is_int_value(value: Any) -> bool:
@@ -36,6 +37,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
       update replaces the shop list; retire sets the end date and never deletes;
       stale refusal at approval; past dates allowed)
     - paging_rule: how to page through the read lists that support it
+    - routing_rule: when to use report_to_site_admins vs propose_feature_request
     """
     # 1. Tools from the MCP server registry
     tools = async_to_sync(server.list_tools)()
@@ -198,6 +200,15 @@ def describe_mcp(ctx) -> dict[str, Any]:
     # 10. Starting equipment rule
     starting_equipment_rule = STARTING_EQUIPMENT_RULE
 
+    # 11. Routing rule for site feedback vs club proposals
+    routing_rule = (
+        f"{ROUTING_RULE} "
+        "Example report_to_site_admins: "
+        "\"Add a per-option hidden flag to container slots.\" "
+        "Example propose_feature_request: "
+        "\"Ask the club admins to add a Cloak of Elvenkind to the loot table.\""
+    )
+
     return {
         "tools": tools_out,
         "kinds": kinds_out,
@@ -212,4 +223,5 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "units": units,
         "shop_dates_rule": shop_dates_rule,
         "starting_equipment_rule": starting_equipment_rule,
+        "routing_rule": routing_rule,
     }

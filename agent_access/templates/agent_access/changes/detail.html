@@ -82,6 +82,20 @@
 </details>
 {% endif %}
 
+{% if change.kind == "feature_request" %}
+{% include "components/card_open.html" with title="Site admins" %}
+  {% if change.site_feedback_sent_at %}
+    <p>Sent to the site admins on {{ change.site_feedback_sent_at|date:"Y-m-d H:i" }}.</p>
+  {% else %}
+    <p>Use this if the request needs the app's code to change.</p>
+    <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_send_to_site_admins' club.slug change.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-primary" type="submit">Send to site admins</button>
+    </form>
+  {% endif %}
+{% include "components/card_close.html" %}
+{% endif %}
+
 {% if change.status == "pending" %}
 {% include "components/card_open.html" with title="Edit" %}
   {% if editable and fields is not None %}

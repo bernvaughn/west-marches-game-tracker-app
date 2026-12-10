@@ -3,6 +3,16 @@
 Searching is read only and needs no club data. A feature request is a normal
 proposed change: nothing on the site changes until a club admin marks it
 handled or closed in the review queue.
+
+Routing rule (shared with all tools):
+Needs the app's code to change (a bug, a new field, a new option, a change to
+a screen or an MCP tool) -> report_to_site_admins.
+propose_feature_request is only for what this club's admins can decide or do
+with the app as it is (loot, rulings, content).
+Example report_to_site_admins:
+"Add a per-option hidden flag to container slots."
+Example propose_feature_request:
+"Ask the club admins to add a Cloak of Elvenkind to the loot table."
 """
 
 from typing import Any
@@ -31,6 +41,14 @@ from agent_access.site_features import search_all as search_site_features_impl
 
 from .paging import paginate_list
 from .server import ToolError, agent_tool
+
+# Shared routing rule text used in docstrings and search_site_features result
+ROUTING_RULE = (
+    "Needs the app's code to change (a bug, a new field, a new option, a change to "
+    "a screen or an MCP tool) -> report_to_site_admins. "
+    "propose_feature_request is only for what this club's admins can decide or do "
+    "with the app as it is (loot, rulings, content)."
+)
 
 
 def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
@@ -74,9 +92,11 @@ def search_site_features(
     """Search the site's own features: shipped stories and registered MCP tools.
 
     Read only. Needs no club data.
-    Club feature requests go to this club's admins with propose_feature_request.
-    App bugs and ideas for the site itself go to the site admins with
-    report_to_site_admins.
+    Anything that needs the app's code to change (a bug, a new field, a new
+    option, a change to a screen or an MCP tool) goes to report_to_site_admins.
+    propose_feature_request is only for what this club's admins can decide or
+    do with the app as it is (loot, rulings, content).
+    Example: "Ask the club admins to add a Cloak of Elvenkind to the loot table."
 
     `query`: space-separated words; every word must appear in a story or tool's
     title or text (case-insensitive AND). Empty query lists everything.
@@ -92,9 +112,11 @@ def search_site_features(
     rows = search_site_features_impl(query, kind=kind)
     rows, meta = paginate_list(rows, limit, offset)
     routing = (
-        "Club feature requests go to this club's admins with propose_feature_request. "
-        "App bugs and ideas for the site itself go to the site admins with "
-        "report_to_site_admins."
+        f"{ROUTING_RULE} "
+        "Example report_to_site_admins: "
+        "\"Add a per-option hidden flag to container slots.\" "
+        "Example propose_feature_request: "
+        "\"Ask the club admins to add a Cloak of Elvenkind to the loot table.\""
     )
     return {
         "query": query,
@@ -122,8 +144,11 @@ def propose_feature_request(
 
     Read-only request: nothing on the site changes. A club admin marks it
     handled or closed in the review queue.
-    App bugs and ideas for the site itself go to the site admins with
-    report_to_site_admins.
+    Anything that needs the app's code to change (a bug, a new field, a new
+    option, a change to a screen or an MCP tool) goes to report_to_site_admins.
+    propose_feature_request is only for what this club's admins can decide or
+    do with the app as it is (loot, rulings, content).
+    Example: "Ask the club admins to add a Cloak of Elvenkind to the loot table."
 
     `text`: the request (required, max 5000 characters).
     `related_change_id`: optional id of a proposal in this club it relates to.
