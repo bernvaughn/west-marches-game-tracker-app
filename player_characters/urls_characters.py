@@ -6,6 +6,7 @@ from .views import (
     character_archive,
     character_consume,
     character_death,
+    character_favorite,
     character_junk,
     character_notes,
     character_open,
@@ -45,6 +46,11 @@ urlpatterns = [
     ),
     path("<int:pk>/items/<int:item_pk>/junk/", character_junk.junk, name="junk"),
     path("<int:pk>/items/<int:item_pk>/note/", character_notes.note, name="note"),
+    path(
+        "<int:pk>/items/<int:item_pk>/favorite/",
+        character_favorite.favorite,
+        name="favorite",
+    ),
     path(
         "<int:pk>/items/<int:item_pk>/open/",
         character_open.open_container_view,

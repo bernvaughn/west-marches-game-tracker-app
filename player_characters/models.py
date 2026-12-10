@@ -248,6 +248,36 @@ class ItemNote(models.Model):
         return f"{self.character}: note on {self.item}"
 
 
+class FavoriteItem(models.Model):
+    """A player's favorite item in their character's inventory.
+
+    One row per character and item. The row is kept when the item leaves the
+    inventory, so the favorite hides and returns with the item. Never touches
+    the ledger or the item catalogue.
+    """
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        Character, on_delete=models.CASCADE, related_name="favorite_items"
+    )
+    item = models.ForeignKey("items.Item", on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["character", "item"], name="unique_favorite_item_per_character"
+            )
+        ]
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.character}: favorite {self.item}"
+
+
 class CharacterStatusChange(AppendOnlyModel):
     """Append-only history of a character's death/archive state changes."""
 

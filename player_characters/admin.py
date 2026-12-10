@@ -6,6 +6,7 @@ from .models import (
     ABILITY_GROUPS,
     Character,
     CharacterStatusChange,
+    FavoriteItem,
     ItemNote,
     JunkMark,
     SelectedCharacter,
@@ -165,3 +166,13 @@ class ItemNoteAdmin(admin.ModelAdmin):
         return obj.text
 
     truncated_text.short_description = "Text"
+
+
+@admin.register(FavoriteItem)
+class FavoriteItemAdmin(admin.ModelAdmin):
+    list_display = ["character", "item", "created_at"]
+    list_filter = ["character__club"]
+    search_fields = ["character__name", "item__name"]
+    ordering = ["character__name", "item__name"]
+    autocomplete_fields = ["character", "item"]
+    readonly_fields = ["created_at"]

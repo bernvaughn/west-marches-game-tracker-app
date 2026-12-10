@@ -49,6 +49,16 @@ def second_item(club):
 
 
 @pytest.fixture
+def third_item(club):
+    return Item.objects.create(club=club, name="Bow", value_cp=1)
+
+
+@pytest.fixture
+def fourth_item(club):
+    return Item.objects.create(club=club, name="Cloak", value_cp=1)
+
+
+@pytest.fixture
 def funded(character, item):
     record(character, "award", [Line(coins=1000), Line(item=item, quantity=5)])
     return character
