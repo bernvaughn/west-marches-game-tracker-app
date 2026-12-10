@@ -7,6 +7,7 @@ from map.models import FoundMark, Location, MapRequest, Tile, TileVisit
 from map.services import add_found_marks, add_to_credit, record_visits
 from map.visibility import found_location_ids, placeholder_location_ids
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 
 def url(name, club, *args):
@@ -84,7 +85,7 @@ def test_map_shows_found_in_full(login, club, hex_map, player, placeholder_world
 def test_tile_page_lists_unknown_location(
     login, club, hex_map, player, placeholder_world, other_character
 ):
-    body = login(player).get(url("tile", club, hex_map.pk, 1, 0)).content.decode()
+    body = strip_tokens(login(player).get(url("tile", club, hex_map.pk, 1, 0)).content.decode())
     assert "Unknown location" in body
     for kind in ["found", "explored", "discovered"]:
         assert url("request_credit", club, kind, placeholder_world.pk) in body
@@ -144,7 +145,7 @@ def test_gm_players_view_follows_rules(
 
 @pytest.mark.story("M5")
 def test_print_placeholder(login, club, hex_map, player, placeholder_world, undiscovered):
-    body = login(player).get(url("print", club, hex_map.pk)).content.decode()
+    body = strip_tokens(login(player).get(url("print", club, hex_map.pk)).content.decode())
     assert "? Unknown location (1, 0)" in body
     for text in ["Old Watchtower", "Buried Vault", "Wyvern", "Player note", "Cael", "CR 1-2"]:
         assert text not in body

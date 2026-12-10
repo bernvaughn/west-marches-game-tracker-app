@@ -400,6 +400,54 @@ def test_magic_request_decide_view_approve_400(client, club, club_admin_user, ma
 
 
 @pytest.mark.django_db
+def test_magic_request_decide_confirm_approve_links_to_item_create(
+    client, club, club_admin_user, magic_slot
+):
+    """Approve confirm modal links to items:create?magic_request=<pk>, no submit button."""
+    request = _create_request(
+        club, magic_slot.character, magic_slot, "Potion of Healing", "Heals 2d4+2 HP"
+    )
+
+    client.force_login(club_admin_user)
+    url = reverse(
+        "starting_equipment:magic_request_decide_confirm",
+        args=[club.slug, request.pk, "approve"],
+    )
+    response = client.get(url, HTTP_HX_REQUEST="true")
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    expected_url = reverse("items:create", args=[club.slug]) + f"?magic_request={request.pk}"
+    assert f'href="{expected_url}"' in content
+    assert "hx-get" in content
+    assert 'type="submit"' not in content
+    assert "Continue to item creation" in content
+
+
+@pytest.mark.django_db
+def test_magic_request_decide_confirm_decline_keeps_note_and_submit(
+    client, club, club_admin_user, magic_slot
+):
+    """Decline confirm modal keeps the note textarea and submit button."""
+    request = _create_request(
+        club, magic_slot.character, magic_slot, "Potion of Healing", "Heals 2d4+2 HP"
+    )
+
+    client.force_login(club_admin_user)
+    url = reverse(
+        "starting_equipment:magic_request_decide_confirm",
+        args=[club.slug, request.pk, "decline"],
+    )
+    response = client.get(url, HTTP_HX_REQUEST="true")
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert 'id="id_decision_note"' in content
+    assert 'type="submit"' in content
+    assert "Continue to item creation" not in content
+
+
+@pytest.mark.django_db
 def test_item_create_view_magic_request_get_prefills(client, club, club_admin_user, magic_slot):
     """GET items:create?magic_request pre-fills name/description, locks rarity."""
     request = _create_request(

@@ -8,7 +8,7 @@ from items.models import Item
 from ledger.services import Line, record
 from player_characters.life import mark_dead
 from shops.models import Rotation, Shop, ShopStock
-from tests.html_utils import visible_text
+from tests.html_utils import strip_tokens, visible_text
 
 pytestmark = pytest.mark.django_db
 
@@ -131,7 +131,7 @@ def test_dead_character_no_cue_no_afford(login, club, shop, always_open, charact
     record(character, "award", [Line(coins=50)])
     stock_rows(shop, [(rope, 2)])  # 100 cp
     c = login(character.owner.user)
-    body = c.get(url("detail", club, shop.id)).content.decode()
+    body = strip_tokens(c.get(url("detail", club, shop.id)).content.decode())
     assert "Need" not in body
     assert "I can afford" not in body
 
@@ -142,7 +142,7 @@ def test_archived_character_no_cue_no_afford(login, club, shop, always_open, cha
     record(character, "award", [Line(coins=50)])
     stock_rows(shop, [(rope, 2)])  # 100 cp
     c = login(character.owner.user)
-    body = c.get(url("detail", club, shop.id)).content.decode()
+    body = strip_tokens(c.get(url("detail", club, shop.id)).content.decode())
     assert "Need" not in body
     assert "I can afford" not in body
 

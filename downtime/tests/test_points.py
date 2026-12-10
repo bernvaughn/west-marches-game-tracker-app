@@ -9,6 +9,7 @@ from accounts.models import Club, Membership, User
 from downtime import services
 from downtime.models import DowntimePointEntry
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.story("D1"), pytest.mark.django_db]
 
@@ -101,7 +102,7 @@ def test_prefill_and_redirect_to_sheet(club, login, game_master, character):
 def test_sheet_shows_balance(club, login, game_master, character):
     services.award(character, 4, "x", by=game_master, club=club)
     sheet = reverse("characters:detail", args=[club.slug, character.pk])
-    html = login(game_master).get(sheet).content.decode()
+    html = strip_tokens(login(game_master).get(sheet).content.decode())
     assert "Downtime points" in html and "Award points" in html
     assert "Spend" not in html.split("Downtime points")[1].split("</dl>")[0]
     with mock.patch("downtime.templatetags.downtime_points.reverse", return_value="/play/"):

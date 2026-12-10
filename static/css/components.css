@@ -238,6 +238,7 @@ a.wm-chip:hover { color: var(--wm-accent); }
 /* ---- Touch targets (phones) ---- */
 @media (max-width: 575.98px) {
   .btn, .btn-sm, .form-control, .form-control-sm, .form-select, .form-select-sm, .nav-link, .dropdown-item { min-height: var(--wm-size-touch); }
+  .wm-data-table td > a.wm-cell-link { display: inline-flex; align-items: center; justify-content: flex-end; min-width: var(--wm-size-touch); min-height: var(--wm-size-touch); }
   .btn, .btn-sm { display: inline-flex; align-items: center; justify-content: center; gap: var(--wm-space-1); }
   .site-header .btn { justify-content: flex-start; }
   .site-header .btn.approvals-menu, .site-header .logout .btn { justify-content: center; }
