@@ -829,9 +829,10 @@ These features shipped in the week of 2026-11-13 to 2026-11-20 without a written
 **S13 Closing soon ribbons.** As a player, I want shops that are about to leave the street to say so, so I can buy before they close. *(shops)*
 - A shop leaves the street on the latest close date of its open rotations. If any open rotation has no close date, the shop never leaves.
 - "Closing soon" means the leave date is within 3 days, counting the leave date itself.
-- A club shop on the street shows a "Closing soon" ribbon. Player shops never show it.
-- The shop page shows "Leaves the street on <date>" under the Closed badge area while the shop is open and closing soon.
-- Dates use the house format, for example 24 Nov 2026.
+- A club shop on the street shows its leave date as visible text, for example "Open until 18 Dec". It does not depend on hover.
+- In the last 3 days the shop also shows a "Closing soon" ribbon saying how long: "Last day" on the leave date, otherwise "<n> days left". Player shops never show either.
+- The shop page shows the same line whenever the shop has a leave date, not only in the last 3 days.
+- Dates use the house format, for example 24 Nov 2026. The year is shown only when it is not the current year.
 
 **S14 Switch shops from the shop banner.** As a player, I want a shop picker in the shop banner, so I can move to another open shop without going back to the street. *(shops)*
 - The picker sits next to "Leave" and lists the club's open shops in street order. The current shop is marked.
