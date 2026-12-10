@@ -2530,11 +2530,36 @@ Open questions:
 - Slot rarity matches the enchantment's rarity, not the base's; the base is non-magic.
 - One ledger entry, as in U190. Extends U190 and U193.
 
-**U216 How the owner's examples are written.** As a club admin, I want the owner's example enchantments written down, so the build has a reference for patterns, tags, conditions, and flags. *(items)*
-- A table, one row per example: +1/+2/+3 weapon, armor, shield, ammunition; Mithral; Adamantine; Weapon of Warning; Flame Tongue; Sword of Wounding; Vicious Weapon; Giant Slayer; Dragon Slayer; Armor of Resistance (choice); Berserker Axe ("Cannot be removed").
-- Columns: pattern, tags added or removed, conditions, flags, choice.
+**U216 How the owner's examples are written.** As a club admin, I want the owner's example enchantments written down in a table, so the build has a reference for patterns, tags, conditions, and flags. *(items)*
+- The table lists each example with its name pattern, tags added or removed, tag conditions, flags, and choice.
 - Rarities and flat amounts are the club's to set; the table gives no book prices.
 - Spell scrolls are later; a spell has to be picked. Tiered rods and wands are ordinary items.
+
+Owner's examples:
+| Example | Name pattern | Tags added | Tags removed | Conditions (all of / one of / none of) | Flags | Choice |
+| --- | --- | --- | --- | --- | --- | --- |
+| +1 weapon | "{base} +1" | +1 |  | all of weapon |  |  |
+| +2 weapon | "{base} +2" | +2 |  | all of weapon |  |  |
+| +3 weapon | "{base} +3" | +3 |  | all of weapon |  |  |
+| +1 armor | "{base} +1" | +1 |  | all of armor |  |  |
+| +2 armor | "{base} +2" | +2 |  | all of armor |  |  |
+| +3 armor | "{base} +3" | +3 |  | all of armor |  |  |
+| +1 shield | "{base} +1" | +1 |  | all of shield |  |  |
+| +2 shield | "{base} +2" | +2 |  | all of shield |  |  |
+| +3 shield | "{base} +3" | +3 |  | all of shield |  |  |
+| +1 ammunition | "{base} +1" | +1 |  | all of ammunition |  |  |
+| +2 ammunition | "{base} +2" | +2 |  | all of ammunition |  |  |
+| +3 ammunition | "{base} +3" | +3 |  | all of ammunition |  |  |
+| Mithral | "Mithral {base}" | mithral | metal | all of armor, metal; one of medium, heavy; none of shield |  |  |
+| Adamantine | "Adamantine {base}" | adamantine | metal | all of armor, metal |  |  |
+| Weapon of Warning | "{base} of Warning" | warning |  | all of weapon |  |  |
+| Flame Tongue | "Flame Tongue {base}" | flame_tongue |  | all of weapon, metal |  |  |
+| Sword of Wounding | "{base} of Wounding" | wounding |  | all of weapon |  |  |
+| Vicious Weapon | "{base} of Vicious" | vicious |  | all of weapon |  |  |
+| Giant Slayer | "{base} of Giant Slaying" | giant_slayer |  | all of weapon |  |  |
+| Dragon Slayer | "{base} of Dragon Slaying" | dragon_slayer |  | all of weapon |  |  |
+| Armor of Resistance | "{base} of Resistance" | resistance |  | all of armor |  | resistance type |
+| Berserker Axe | "{base} of the Berserker" | cursed |  | all of weapon | Cannot be removed |  |
 
 Open questions:
 - **Seed the examples.** Ship these as seeded enchantments for new clubs and in a catch-up command, in a later build story? Options: yes; no.
@@ -2581,8 +2606,7 @@ Open questions:
 
 **U222 Which owned items are offered.** As a player, I want to see only the items I can enchant, so the picker is not confusing. *(shops, player_characters)*
 - Items are offered when eligible by the line's conditions, non-magic, not already enchanted, and not retired.
-- Enchanting takes units from a stack; junk marks and set-aside units are handled.
-- Junk-marked units: the junk mark is cut to the units left, like U45.
+- Enchanting takes units from a stack; the junk mark is cut to the units left, like U45. Set-aside units are offered last.
 - Item notes move to the new item.
 - A player stall listing is cut to units left.
 - A quest-needed item shows "Needed for" on the picker row and warns in the confirm modal; it never blocks.
@@ -2599,7 +2623,7 @@ Open questions:
 **U224 Dead, archived and locked characters.** As a player, I want dead and archived characters to be excluded and locked inventories to block enchanting, so nothing happens to a character that cannot act. *(shops, player_characters)*
 - Dead characters cannot enchant or remove, as with buying (U140).
 - Archived characters are not selectable.
-- The inventory lock (U195) blocks both enchanting and removal.
+- The inventory lock (U195) blocks both enchanting and removal. The player sees the message "{name} cannot trade yet. Claim your starting equipment first." with a link to the claim step.
 - The server checks in the services, not only in the views.
 - GM and admin adjustments still work.
 - One ledger entry per action with the lines: base out, new item in, coins. New `Kind` values: `enchanted`, `disenchanted`, shown on the sheet history in plain words.
@@ -2640,7 +2664,7 @@ Open questions:
 **A58 Review, rules and the cascade.** As a club admin, I want to review an enchantment proposal before and after, so I can check it before I approve. *(agent_access, docs)*
 - Review page before and after; a club admin approves (A25).
 - Idempotency key and pending cap.
-- `validate` (A24), `describe_mcp` (A30), `demo.py`, `field_help.py`, the README tool list, and `docs/DATA_MODEL.md` list the files like A51.
+- `validate` (A24), `describe_mcp` (A30), `demo.py`, `field_help.py`, `previews.py`, `tools_describe.py`, `limits.py`, the README tool list, and `docs/DATA_MODEL.md` (starting_equipment section and Items section) list the files like A51.
 - Player enchanting is not an MCP action; it stays on the site.
 - Nothing applies until a person approves it.
 
@@ -2649,10 +2673,10 @@ Open questions:
 | Rule | Existing behaviour | Decision |
 | --- | --- | --- |
 | Held items and value stats (U175-U176) | A generated item's value counts like any item. | Decided |
-| Junk marks | Junk-marked units can be sold or enchanted. | Decided |
+| Junk marks | Junk-marked units can be sold or enchanted; the junk mark is cut to the units left (U222, like U45). | Decided |
 | Player stalls and trading | The app has no character-to-character trades; trading means stalls (U64). | Decided |
 | Quest-needed warnings and requirements | A quest that asks for "Longsword" does not accept "Longsword +1"; exact item. | Decided; base match is open |
-| Dead, archived, and locked | Dead characters cannot buy (U140); archived characters are not selectable; the inventory lock (U195) blocks buying. | Decided |
+| Dead, archived, and locked | Dead characters cannot buy (U140); archived characters are not selectable; the inventory lock (U195) blocks enchanting and removal. The player sees "{name} cannot trade yet. Claim your starting equipment first." with a link to the claim step. | Decided |
 | "Not allowed as starting equipment" | A flag on the item, read by U215; generated items copy it. | Decided |
 | Weight per bundle | Weight is per unit and never blocks (U154). | Decided |
 | Retiring a base item or an enchantment | Held items stay; retired items are not offered for new use. | Decided |
@@ -2676,8 +2700,7 @@ Earlier stories touched: U8 coins; U9 and S1 stock and shop percentages; U45 and
 3. Tiered rods and wands as enchantments; they are ordinary items.
 4. Upgrade-in-place; an upgrade is remove, then enchant.
 5. Character-to-character trades; the app has none.
-6. Creating, renaming, deleting, or activating templates; admin-only.
-7. Book prices; rarities and flat amounts are the club's to set.
+6. Book prices; rarities and flat amounts are the club's to set.
 
 ### Open questions
 
@@ -2695,7 +2718,7 @@ Earlier stories touched: U8 coins; U9 and S1 stock and shop percentages; U45 and
 ### Decisions made without the owner
 
 1. "Non-magic" means the item has no rarity and is not itself a generated item.
-2. A generated item is not hand-editable; editing the base or the enchantment overwrites it.
+2. A generated item is not hand-editable; editing the base or the enchantment overwrites it. (Proposed, owner to confirm; see open question 4.)
 3. Removal credit rounds down.
 4. Removal does not change a line's quantity.
 5. Ledger kinds: `enchanted`, `disenchanted`.
@@ -2704,10 +2727,10 @@ Earlier stories touched: U8 coins; U9 and S1 stock and shop percentages; U45 and
 8. Quests match the exact item; base matches are open.
 9. Junk-marked units and stall listings are cut to units left; the junk mark is cut to units left, like U45.
 10. Item notes move to the new generated item.
-11. Agents cannot create tag names; creating tags stays admin-only.
+11. Agents cannot create tag names; creating tags stays admin-only. (Proposed, owner to confirm; see open question 8.)
 12. Dead characters cannot enchant or remove.
 13. Any shop with at least one enchantment line can remove an enchantment.
-14. Seeded enchantments: yes, proposed, for new clubs and a catch-up command in a later build story.
+14. Seeded enchantments: yes, proposed, for new clubs and a catch-up command in a later build story. (Proposed, owner to confirm; see open question 9.)
 
 ## Quests
 
