@@ -53,8 +53,13 @@
         {% endif %}
 
         <div class="d-flex gap-2">
-          <button type="submit" class="btn btn-{% if decision == "approve" %}success{% else %}danger{% endif %}">{{ action }}</button>
-          <a href="{% url 'accounts:message_inbox' request.club.slug %}?status={{ request.GET.filter|default:'open' }}&kind={{ request.GET.kind|default:'all' }}" class="btn btn-outline-secondary">Cancel</a>
+          {% if decision == "approve" %}
+            <a href="{{ item_create_url }}" class="btn btn-primary">{{ action }}</a>
+            <a href="{% url 'accounts:message_inbox' request.club.slug %}?status={{ request.GET.filter|default:'open' }}&kind={{ request.GET.kind|default:'all' }}" class="btn btn-outline-secondary">Cancel</a>
+          {% else %}
+            <button type="submit" class="btn btn-danger">{{ action }}</button>
+            <a href="{% url 'accounts:message_inbox' request.club.slug %}?status={{ request.GET.filter|default:'open' }}&kind={{ request.GET.kind|default:'all' }}" class="btn btn-outline-secondary">Cancel</a>
+          {% endif %}
         </div>
       </form>
     </div>

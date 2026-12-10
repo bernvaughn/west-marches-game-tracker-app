@@ -9,6 +9,7 @@ from django.utils import timezone
 from accounts.models import Club, Membership, User
 from play_sessions import core
 from play_sessions.models import PlaySession
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("P1")]
 
@@ -183,7 +184,7 @@ def test_form_has_no_repeat_fields(client):
     url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
     response = client.get(url)
     assert response.status_code == 200
-    content = response.content.decode()
+    content = strip_tokens(response.content.decode())
     assert "repeat" not in content.lower() or "Repeat" not in content
     assert "count" not in content.lower() or "Count" not in content
 

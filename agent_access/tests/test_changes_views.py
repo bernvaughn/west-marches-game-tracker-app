@@ -8,6 +8,7 @@ from agent_access.change_kinds import _KINDS
 from agent_access.change_kinds.base import ChangeInvalid, ChangeKind, DiffRow
 from agent_access.models import ProposedChange, TokenAuditLog
 from shops.models import Shop
+from tests.html_utils import strip_tokens
 
 
 class FakeKind:
@@ -538,7 +539,7 @@ def test_detail_undo_button_only_when_approved(club_admin, club, login, make_fak
     url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
     response = client.get(url)
     assert response.status_code == 200
-    assert b"Undo" not in response.content
+    assert "Undo" not in strip_tokens(response.content)
 
     # Approved: Undo button present
     change = make_fake_change(status="approved")

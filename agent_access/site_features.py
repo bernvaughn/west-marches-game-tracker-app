@@ -68,16 +68,15 @@ def _load_tools() -> list[dict]:
     return tools
 
 
-def search(query: str = "", kind: str = "", limit: int = DEFAULT_LIST_LIMIT) -> list[dict]:
-    """Search stories and tools.
+def search_all(query: str = "", kind: str = "") -> list[dict]:
+    """Return every matching story/tool, with no limit.
 
     Every word of `query` must appear in a row's title or text (case-insensitive
-    AND). Title hits rank first. An empty query lists everything. `limit` is
-    clamped to 1..MAX_LIMIT.
+    AND). Title hits rank first. An empty query lists everything. The order is
+    stable: title matches first, then catalogue order.
     """
     if kind and kind not in {"story", "tool"}:
         raise ValueError('kind must be "story" or "tool".')
-    limit = max(1, min(int(limit), MAX_LIMIT))
     words = [word for word in query.lower().split() if word]
 
     def matches(row: dict) -> bool:
@@ -113,4 +112,15 @@ def search(query: str = "", kind: str = "", limit: int = DEFAULT_LIST_LIMIT) -> 
             )
 
     rows.sort(key=lambda row: not any(word in row["title"].lower() for word in words))
-    return rows[:limit]
+    return rows
+
+
+def search(query: str = "", kind: str = "", limit: int = DEFAULT_LIST_LIMIT) -> list[dict]:
+    """Search stories and tools, capped at ``limit``.
+
+    Every word of `query` must appear in a row's title or text (case-insensitive
+    AND). Title hits rank first. An empty query lists everything. `limit` is
+    clamped to 1..MAX_LIMIT.
+    """
+    limit = max(1, min(int(limit), MAX_LIMIT))
+    return search_all(query, kind=kind)[:limit]

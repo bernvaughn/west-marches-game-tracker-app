@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from accounts.models import Membership
 from player_characters.models import Character, SelectedCharacter
+from tests.html_utils import strip_tokens
 
 pytestmark = pytest.mark.django_db
 
@@ -77,7 +78,7 @@ def test_directory_gm_and_admin_see_all_links(login, club, player, game_master, 
 def test_directory_cross_club_isolation(login, club, other_club, player, foreign_member, two):
     other_owner = Membership.objects.get(user=foreign_member, club=other_club)
     Character.objects.create(club=other_club, owner=other_owner, name="Zelda")
-    html = login(player).get(u("characters:directory", club)).content.decode()
+    html = strip_tokens(login(player).get(u("characters:directory", club)).content.decode())
     assert "Zelda" not in html
     assert login(foreign_member).get(u("characters:directory", club)).status_code in (403, 404)
 

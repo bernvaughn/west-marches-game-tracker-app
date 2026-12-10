@@ -29,22 +29,28 @@
   {% elif decision == "approve" %}
     <div class="mb-3">
       <div class="alert alert-info">
-        <strong>Approve flow:</strong> This will open the item creation form pre-filled with the requested
-        name and description, and the rarity locked to <strong>{{ magic_request.slot.get_rarity_display }}</strong>.
-        Complete the item form to create the catalogue item and grant it to the character in one transaction.
+        <strong>Approve flow:</strong> press "Continue to item creation" to open the item creation form,
+        pre-filled with the requested name and description, with the rarity locked to
+        <strong>{{ magic_request.slot.get_rarity_display }}</strong>. Complete the item form to create
+        the catalogue item and grant it to the character in one transaction.
       </div>
     </div>
   {% endif %}
 {% endblock %}
 {% block confirm_label %}{{ action }}{% endblock %}
-{% block extra_footer %}
-  {% if decision == "approve" and item_create_url %}
-    <a href="{{ item_create_url }}?filter={{ request.GET.filter }}&kind={{ request.GET.kind }}"
-       class="btn btn-primary"
-       hx-get="{{ item_create_url }}?filter={{ request.GET.filter }}&kind={{ request.GET.kind }}"
-       hx-target="#app-modal .modal-content"
-       data-app-modal>
+{% block footer %}
+  {% if decision == "approve" %}
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+    <a
+      href="{{ item_create_url }}"
+      class="btn btn-primary"
+      hx-get="{{ item_create_url }}"
+      hx-target="#app-modal .modal-content"
+      hx-swap="innerHTML"
+      data-app-modal>
       Continue to item creation
     </a>
+  {% else %}
+    {{ block.super }}
   {% endif %}
 {% endblock %}

@@ -19,7 +19,7 @@
 {% for shop, is_open in rows %}
 <tr>
 <td><a href="{% url 'shops:manage_edit' club.slug shop.pk %}">{{ shop.name }}</a></td>
-<td class="num">{{ shop.street_position }}</td>
+<td class="num"><a class="wm-cell-link" href="{{ street_editor_url }}" title="Street position {{ shop.street_position }} for {{ shop.name }}. Open the street editor" aria-label="Street position {{ shop.street_position }} for {{ shop.name }}. Open the street editor" data-wm-tooltip>{{ shop.street_position }}</a></td>
 <td class="wm-col-optional">{{ shop.keeper_name|default:"—" }}</td>
 <td class="num">{{ shop.sell_percent }}%</td>
 <td class="num">{{ shop.buy_percent }}%</td>
