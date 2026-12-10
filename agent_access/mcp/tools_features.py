@@ -114,9 +114,9 @@ def search_site_features(
     routing = (
         f"{ROUTING_RULE} "
         "Example report_to_site_admins: "
-        "\"Add a per-option hidden flag to container slots.\" "
+        '"Add a per-option hidden flag to container slots." '
         "Example propose_feature_request: "
-        "\"Ask the club admins to add a Cloak of Elvenkind to the loot table.\""
+        '"Ask the club admins to add a Cloak of Elvenkind to the loot table."'
     )
     return {
         "query": query,
