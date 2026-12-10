@@ -227,3 +227,21 @@ def test_other_club_cannot_edit_silhouette(login, club_admin, other_club, other_
     assert c.post(url, shop_data(silhouette="robed_mage")).status_code in (403, 404)
     other_shop.refresh_from_db()
     assert other_shop.silhouette == "hooded_trader"
+
+
+@pytest.mark.story("U4")
+def test_edit_shop_page_has_back_link(admin_client, club, shop):
+    html = admin_client.get(u("manage_edit", club, shop.pk)).content.decode()
+    expected_href = u("manage_list", club)
+    assert "wm-back-link" in html
+    assert f'href="{expected_href}"' in html
+    assert "Back to Manage shops" in html
+
+
+@pytest.mark.story("U4")
+def test_new_shop_page_has_back_link(admin_client, club):
+    html = admin_client.get(u("manage_create", club)).content.decode()
+    expected_href = u("manage_list", club)
+    assert "wm-back-link" in html
+    assert f'href="{expected_href}"' in html
+    assert "Back to Manage shops" in html

@@ -3,7 +3,7 @@
 {% block title %}{% if shop %}Edit {{ shop.name }}{% else %}New shop{% endif %}{% endblock %}
 {% block content %}
 {% url 'shops:manage_list' club.slug as back_url %}
-{% if shop %}{% include "components/page_header.html" with title="Edit "|add:shop.name %}{% else %}{% include "components/page_header.html" with title="New shop" %}{% endif %}
+{% if shop %}{% include "components/page_header.html" with title="Edit "|add:shop.name back_url=back_url back_label="Back to Manage shops" %}{% else %}{% include "components/page_header.html" with title="New shop" back_url=back_url back_label="Back to Manage shops" %}{% endif %}
 {% include "components/form_layout.html" with form=form cancel_url=back_url %}
 {% if shop %}
 <section class="wm-section wm-stock-section">
