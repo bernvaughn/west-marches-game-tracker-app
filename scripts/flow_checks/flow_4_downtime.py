@@ -17,13 +17,6 @@ fixed outcome.
 Bug budget: up to 2. Real bugs are filed as CodeHerder bug tasks under the
 epic "Flow check: click every control"; the fix story must add a browser test.
 
-Expected remaining problem: bug 01a224ba-d03b-7114-a859-db45afbeb145
-(Tooltip throws TypeError "Cannot convert undefined or null to object" in
-Bootstrap Tooltip._isWithActiveTrigger after a dashboard downtime spend at
-390 px width). The script leaves that page error reported; Escape itself now
-closes the modal with natural focus (bug 01a224a8 was a probe artifact and
-is cancelled).
-
 Run: ``python scripts/flow_checks/flow_4_downtime.py`` (exit 0 clean, 1 on problems).
 """
 
@@ -147,6 +140,18 @@ def parse_coins(parts: list[str]) -> int | None:
             return None
         total += int(match.group(1).replace(",", "")) * CP_PER[match.group(2)]
     return total if parts else None
+
+
+REPLAY_HREF_RE = re.compile(r"/c/demo/downtime/result/(\d+)/replay/?$")
+
+
+def parse_result_pk(href: str | None) -> str | None:
+    """Parse a downtime result pk from a replay href like
+    /c/demo/downtime/result/7/replay/."""
+    if not href:
+        return None
+    match = REPLAY_HREF_RE.search(href)
+    return match.group(1) if match else None
 
 
 def first_int(text: str | None) -> int | None:
@@ -648,6 +653,7 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
         again.count() == 1,
         again.count() == 1,
     )
+    again_href = again.get_attribute("hx-get") if again.count() else None
     if again.count():
         again.click()
         settled = w.wait_for_result(6)
@@ -677,6 +683,12 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
             dt_points(result2.get("balance", "")) == 1,
         )
 
+    # Capture inputs for the full result page check (section 4b) while still
+    # on the play page: the result pk from the replay href and the card's
+    # reward outcomes.
+    state["result_pk"] = parse_result_pk(again_href)
+    state["result_labels"] = w.reward_labels(card)
+
     # Sound toggle: flip 🔇 <-> 🔊, read localStorage.
     toggle = page.locator("[data-sound-toggle]").first
     w.ck(
@@ -699,16 +711,34 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
             before != after and after != back,
         )
 
-    # Back to Downtime link navigates to the play page.
+    # Close the replay modal via its Close button (data-bs-dismiss).
+    close_btn = page.locator('#app-modal [data-bs-dismiss="modal"]').first
+    w.ck(
+        "replay: modal Close button present",
+        "Close button present",
+        close_btn.count() == 1,
+        close_btn.count() == 1,
+    )
+    if close_btn.count():
+        close_btn.click()
+        closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
+        w.ck(
+            "replay: Close button closes the modal",
+            "modal closed",
+            "closed" if closed else "still open",
+            closed,
+        )
+
+    # Back to Downtime link: href points to the play page. The real click on
+    # this link is exercised on the full result page in section 4b.
     back_link = page.locator('#app-modal a:has-text("Back to Downtime")').first
+    href = back_link.get_attribute("href") if back_link.count() else None
     w.ck(
         "replay: 'Back to Downtime' link",
         f"href = {PLAY_PATH}",
-        back_link.get_attribute("href") if back_link.count() else "none",
-        back_link.count() == 1 and back_link.get_attribute("href") == PLAY_PATH,
+        href,
+        back_link.count() == 1 and href == PLAY_PATH,
     )
-    if back_link.count():
-        w.click_nav(back_link, "'Back to Downtime' link", PLAY_PATH)
 
     # Reload: balance still 1.
     resp = page.reload(wait_until="networkidle")
@@ -721,6 +751,88 @@ def check_spend_1_and_replay(w: Walker, state: dict) -> None:
         200 <= status < 400 and w.page_balance() == "Aria Windrunner has 1 downtime point.",
     )
     state["after_spend1_balance"] = 1
+
+
+def check_result_page(w: Walker, state: dict) -> None:
+    """4b. Full result page: GET /c/demo/downtime/result/<pk>/, check the
+    result label matches a card reward outcome, click Back to Downtime (real
+    click, expect /c/demo/downtime/), check the sound toggle if present, and
+    surface any console/CSP error."""
+    page = w.page
+    pk = state.get("result_pk")
+    labels = state.get("result_labels", [])
+
+    w.ck(
+        "full result page: result pk captured from replay href",
+        "pk captured",
+        pk or "none",
+        bool(pk),
+    )
+    if not pk:
+        return
+    w.goto(f"/c/demo/downtime/result/{pk}/", "full result page")
+    res = page.locator("[data-wheel-result]")
+    w.ck(
+        "full result page: result body present",
+        "[data-wheel-result] present",
+        res.count() == 1,
+        res.count() == 1,
+    )
+    label = ""
+    if res.count() and res.locator("h2").count():
+        label = res.locator("h2").inner_text().strip()
+    w.ck(
+        "full result page: result label matches a card reward outcome",
+        f"label in {labels}",
+        label,
+        label in labels,
+    )
+    wheel = page.locator("[data-downtime-wheel]")
+    if wheel.count():
+        chosen = wheel.get_attribute("data-chosen")
+        w.ck(
+            "full result page: wheel data-chosen",
+            "chosen set",
+            chosen,
+            chosen is not None,
+        )
+    else:
+        w.ck(
+            "full result page: wheel",
+            "wheel rendered only in the replay modal",
+            "absent",
+            True,
+        )
+    back = page.locator('a:has-text("Back to Downtime")').first
+    href = back.get_attribute("href") if back.count() else None
+    w.ck(
+        "full result page: 'Back to Downtime' link",
+        f"href = {PLAY_PATH}",
+        href,
+        back.count() == 1 and href == PLAY_PATH,
+    )
+    if back.count() and href == PLAY_PATH:
+        w.click_nav(back, "'Back to Downtime' link", PLAY_PATH)
+    toggle = page.locator("[data-sound-toggle]").first
+    if toggle.count():
+        before = toggle.inner_text().strip()
+        toggle.click()
+        after = toggle.inner_text().strip()
+        toggle.click()
+        back_txt = toggle.inner_text().strip()
+        w.ck(
+            "full result page: sound toggle flips 🔇 <-> 🔊",
+            f"{before} -> {after} -> {back_txt}",
+            f"{before} -> {after} -> {back_txt}",
+            before != after and after != back_txt,
+        )
+    else:
+        w.ck(
+            "full result page: sound toggle",
+            "n/a on the full page",
+            "absent",
+            True,
+        )
 
 
 def check_result_vs_state(w: Walker, state: dict, sheet_before: dict) -> None:
@@ -1096,6 +1208,7 @@ def run_flow(w: Walker) -> None:
     w.section("4+6. spend 1 + replay", lambda: check_spend_1_and_replay(w, state))
     if not state.get("spend1"):
         return
+    w.section("4b. full result page", lambda: check_result_page(w, state))
     w.section(
         "5. result vs state",
         lambda: check_result_vs_state(w, state, state.get("sheet_before", {})),

@@ -11,10 +11,16 @@
           <span class="wm-badge wm-badge--warning wm-recent-badge" aria-label="Recent">★ Recent</span>
         {% endif %}
         {% if shop.closing_soon_on %}
-          <span class="wm-closing-ribbon" title="Leaves the street on {{ shop.closing_soon_on|date:"j M Y" }}">Closing soon</span>
+          <span class="wm-closing-ribbon">Closing soon</span>
         {% endif %}
         {% if shop.sold_out %}
           <span class="wm-sold-out-ribbon{% if shop.closing_soon_on %} wm-sold-out-ribbon--stacked{% endif %}" title="This shop has sold out">Sold out</span>
+        {% endif %}
+        {% if shop.leave_notice %}
+          <span class="wm-leave-note{% if shop.leave_notice.closing_soon %} wm-leave-note--soon{% endif %}">
+            {{ shop.leave_notice.label }}
+            {% if shop.leave_notice.closing_soon %}<span class="visually-hidden"> (open until {{ shop.leave_notice.date_text }})</span>{% endif %}
+          </span>
         {% endif %}
         <span class="wm-favorite-wrapper">
           {% include "shops/browse/_star_button.html" with lot=lot is_favorite=lot.is_favorite club=club character=character %}
