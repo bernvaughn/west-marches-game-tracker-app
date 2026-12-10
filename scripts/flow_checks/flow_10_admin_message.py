@@ -21,17 +21,15 @@ grant. Those admin actions are partly SETUP and partly checked here:
   survives reload) and Bob sees the empty state;
 * permissions: a player cannot open the inbox or another player's message.
 
-As a site admin (no club membership): opening a message detail returns 500 -
-that is a real app bug (membership.id read when membership is None), filed as
-[Flow 10: 500 when a site admin opens a message detail page]
-(01a229f9-e3fd-75f3-a1c4-4a0169d83de8). The check stays in the script and
-fails until the bug fix lands.
+As a site admin (no club membership): opening a message detail returns 200 -
+that bug was fixed in #710. The check expects HTTP 200 and verifies the
+detail page loads without error.
 
 The product has no reply box and no read/unread mark: the "answer" is a status
 change or a grant. Nothing to click for those, so nothing is filed for them.
 There is no "Back" link on the message form page by design; the player detail
 page links "Back to messages" (the form) and the admin detail page links
-"Back to inbox".
+"Back to inbox". The site-admin permission check expects HTTP 200.
 
 Runs at 1280 and 390 wide. Each width gets its own fresh seeded demo database
 and server (RESEND_API_KEY is stripped, so email is off). Firefox is used if
