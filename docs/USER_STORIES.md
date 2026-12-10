@@ -2531,9 +2531,10 @@ Open questions:
 - One ledger entry, as in U190. Extends U190 and U193.
 
 **U216 How the owner's examples are written.** As a club admin, I want the owner's example enchantments written down in a table, so the build has a reference for patterns, tags, conditions, and flags. *(items)*
-- The table lists each example with its name pattern, tags added or removed, tag conditions, flags, and choice.
+- The table lists each example with name pattern, tags added or removed, tag conditions, flags, and choice.
 - Rarities and flat amounts are the club's to set; the table gives no book prices.
 - Spell scrolls are later; a spell has to be picked. Tiered rods and wands are ordinary items.
+- Seeding gives each listed enchantment with these conditions.
 
 Owner's examples:
 | Example | Name pattern | Tags added | Tags removed | Conditions (all of / one of / none of) | Flags | Choice |
