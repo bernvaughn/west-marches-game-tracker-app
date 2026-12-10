@@ -160,12 +160,12 @@ def test_search_items_prefetch_avoids_n_plus_one(mcp, gm_connection, club):
             assert "loot" in item
 
     # Should be: 1 query for items, 1 for slots, 1 for options = 3 queries
-    # (Plus possibly 1 for club, but that's cached)
+    # plus 1 COUNT(*) for the paged `total` (Plus possibly 1 for club, but that's cached)
     select_queries = [
         q for q in ctx.captured_queries if q["sql"].strip().upper().startswith("SELECT")
     ]
-    # At most 5 SELECT queries (items + slots + options + maybe club + session)
-    assert len(select_queries) <= 5, (
+    # At most 6 SELECT queries (items + count + slots + options + maybe club + session)
+    assert len(select_queries) <= 6, (
         f"Too many queries: {len(select_queries)}: {[q['sql'] for q in select_queries]}"
     )
 

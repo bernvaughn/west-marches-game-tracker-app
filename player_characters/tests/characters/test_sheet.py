@@ -32,7 +32,7 @@ def test_coins_split(club, login, player, sheet):
 @pytest.mark.story("U19")
 def test_other_player_sees_name_and_owner_only(club, login, other_player, sheet):
     r = login(other_player).get(u("characters:detail", club, sheet.pk))
-    html = r.content.decode()
+    html = strip_tokens(r.content.decode())
     assert r.status_code == 200
     assert "Aria" in html and "Player" in html
     for secret in ("Secret backstory", "Rope", "pp: 1"):

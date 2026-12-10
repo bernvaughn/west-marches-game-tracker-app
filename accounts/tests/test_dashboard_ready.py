@@ -28,6 +28,7 @@ from starting_equipment.models import (
     StartingEquipmentLevelCoins,
     StartingEquipmentTemplate,
 )
+from tests.html_utils import strip_tokens
 
 
 def _membership(player, club):
@@ -181,14 +182,18 @@ def test_rsvp_row_pending_then_done(club, player, character, login):
     detail_url = reverse("play_sessions:session_detail", args=[club.slug, session.pk])
 
     c = login(player)
-    content = c.get(reverse("accounts:player_dashboard", args=[club.slug])).content.decode()
+    content = strip_tokens(
+        c.get(reverse("accounts:player_dashboard", args=[club.slug])).content.decode()
+    )
     assert "Answer the RSVP for The Whispering Caves" in content
     assert f'href="{detail_url}"' in content
     assert "To do" in content
     assert "Done" not in content
 
     PlayerRSVP.objects.create(session=session, member=membership, answer="yes")
-    content = c.get(reverse("accounts:player_dashboard", args=[club.slug])).content.decode()
+    content = strip_tokens(
+        c.get(reverse("accounts:player_dashboard", args=[club.slug])).content.decode()
+    )
     assert "You said Yes" in content
     assert "Done" in content
 

@@ -2609,6 +2609,8 @@ Design principles:
 
 **A18 Admin reviews and decides downtime action proposals.** As a club admin, I want to open a downtime action proposal's detail page with a before and after table, for create, update, and retire. I want to approve or reject it, and undo an approved one. Approval applies in one transaction and refuses with a clear reason if the action changed since the proposal. Undo restores the snapshot and refuses with a clear reason if the action was edited or used since, or has entries. Every step is written to the token audit log: propose, approve, reject, undo. Club admins only; a game master or player gets 403. *(agent_access, downtime)*
 
+**A59 Agent pages long MCP lists.** As a game master's agent, I want to page through long read lists with `offset` and `limit`, so I can reach rows past the first 100. Each read list returns `total`, `has_more`, `offset` and `limit`, and I page to the end by repeating with `offset += limit` until `has_more` is false. I can filter the item catalogue by rarity, magic type, value range and missing weight, and ask for a compact item row. *(agent_access)*
+
 Not included: players' agents, spending a player's coins, and anything outside the connecting GM's club.
 
 ## Later

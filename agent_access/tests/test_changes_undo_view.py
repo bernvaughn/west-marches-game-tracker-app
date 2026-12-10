@@ -8,6 +8,7 @@ from agent_access.models import ProposedChange, TokenAuditLog
 from agent_access.services.changes import approve, propose
 from ledger.models import LedgerEntry
 from shops.models import FavoriteShop, Rotation, Shop, ShopStock
+from tests.html_utils import strip_tokens
 
 DEFAULT_PAYLOAD = {
     "name": "The Wandering Cart",
@@ -255,7 +256,7 @@ def test_detail_undo_button_only_when_approved(club_admin, club, login, gm_conne
     url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
     response = client.get(url)
     assert response.status_code == 200
-    assert b"Undo" not in response.content
+    assert "Undo" not in strip_tokens(response.content)
 
     # Approved: Undo button present
     change, _shop = _approve_shop(club_admin, conn)

@@ -15,7 +15,6 @@ from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
     DEFAULT_LIST_LIMIT,
     MAX_IDEMPOTENCY_KEY,
-    MAX_LIMIT,
     MAX_NOTE,
     MAX_PENDING_PER_CONNECTION,
     MAX_TEXT,
@@ -28,8 +27,9 @@ from agent_access.services.pending import (
     check_pending_cap,
     find_by_idempotency_key,
 )
-from agent_access.site_features import search as search_site_features_impl
+from agent_access.site_features import search_all as search_site_features_impl
 
+from .paging import paginate_list
 from .server import ToolError, agent_tool
 
 
@@ -69,6 +69,7 @@ def search_site_features(
     query: str = "",
     kind: str = "",
     limit: int = DEFAULT_LIST_LIMIT,
+    offset: int = 0,
 ) -> dict[str, Any]:
     """Search the site's own features: shipped stories and registered MCP tools.
 
@@ -81,11 +82,15 @@ def search_site_features(
     title or text (case-insensitive AND). Empty query lists everything.
     `kind`: optional filter — "story" or "tool".
     `limit`: maximum rows returned, clamped to 1..100 (default: 25).
+    `offset` defaults to 0; a negative offset is treated as 0. Results are in
+    catalogue order, so paging is stable: repeat with `offset += limit` until
+    `has_more` is false to page to the end. The result includes `results`,
+    `total` (all rows matching the filters), `has_more`, `offset` and `limit`.
     """
     if kind and kind not in {"story", "tool"}:
         raise ToolError('kind must be "story" or "tool".')
-    limit = max(1, min(int(limit), MAX_LIMIT))
-    rows = search_site_features_impl(query, kind=kind, limit=limit)
+    rows = search_site_features_impl(query, kind=kind)
+    rows, meta = paginate_list(rows, limit, offset)
     routing = (
         "Club feature requests go to this club's admins with propose_feature_request. "
         "App bugs and ideas for the site itself go to the site admins with "
@@ -94,7 +99,10 @@ def search_site_features(
     return {
         "query": query,
         "kind": kind or None,
-        "limit": limit,
+        "limit": meta["limit"],
+        "offset": meta["offset"],
+        "total": meta["total"],
+        "has_more": meta["has_more"],
         "results": rows,
         "routing": routing,
     }
