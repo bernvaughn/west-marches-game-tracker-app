@@ -25,6 +25,7 @@ from .item import (
     validate_value_cp,
     validate_value_units,
     validate_weight_lb,
+    validate_weight_units,
 )
 
 EDITABLE_FIELDS = [
@@ -37,6 +38,7 @@ EDITABLE_FIELDS = [
     "magic_type",
     "value_cp",
     "weight_lb",
+    "weight_units",
     "is_container",
     "is_stacked",
     "unit_name",
@@ -122,6 +124,8 @@ def validate(club, raw: dict) -> dict:
         cleaned["unit_name"] = validate_unit_name(raw["unit_name"])
     if "value_units" in raw:
         cleaned["value_units"] = validate_value_units(raw["value_units"])
+    if "weight_units" in raw:
+        cleaned["weight_units"] = validate_weight_units(raw["weight_units"])
     if "slots" in raw:
         cleaned["slots"] = raw["slots"]
     if has_new_name:
@@ -148,8 +152,9 @@ def validate(club, raw: dict) -> dict:
     eff_is_stacked = cleaned.get("is_stacked", item.is_stacked)
     eff_unit_name = cleaned.get("unit_name", item.unit_name)
     eff_value_units = cleaned.get("value_units", item.value_units)
+    eff_weight_units = cleaned.get("weight_units", item.weight_units)
 
-    validate_stack_rules(eff_is_stacked, eff_unit_name, eff_value_units, eff_is_container)
+    validate_stack_rules(eff_is_stacked, eff_unit_name, eff_value_units, eff_weight_units, eff_is_container)
 
     # Refuse to flip is_stacked when can_toggle_stacked is false
     if "is_stacked" in cleaned:
@@ -250,6 +255,8 @@ def apply_payload_to_item(item, payload):
             item.unit_name = value
         elif field == "value_units":
             item.value_units = value
+        elif field == "weight_units":
+            item.weight_units = value
         elif field == "symbol":
             item.symbol = value
         elif field == "coins_min_cp":
@@ -410,6 +417,7 @@ def undo(change, actor) -> None:
         item.weight_hundredth_lb = validate_weight_lb(weight_lb_str)
     else:
         item.weight_hundredth_lb = None
+    item.weight_units = before_fields.get("weight_units", 1)
     item.is_container = before_fields.get("is_container", False)
     item.is_stacked = before_fields.get("is_stacked", False)
     item.unit_name = before_fields.get("unit_name", "")

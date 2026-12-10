@@ -19,6 +19,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Clearer "Variant (Kind)" item names | 2026-11-22 ([#488](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/488)) | `rename_seeded_items` |
 | SRD weights on 15 gear items only | 2026-11-24 ([#550](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/550)) | `seed_item_weights` |
 | SRD weights on every seeded item that has one | 2026-12-06 ([#852](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/852)) | `seed_item_weights` |
+| Bundle weights for stacked items and corrected ammunition and gear weights | 2026-12-10 (this PR) | `seed_item_weights` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
@@ -78,9 +79,9 @@ Adds the General Store, run by Mabel Packwell, stocked with the basic adventurin
 
 ### `seed_item_weights (--club <slug> | --all) [--apply]`
 
-Needed for clubs created before 2026-12-06. Clubs from 2026-11-24 only have 15 weights, so they need it too.
+Needed for clubs created before 2026-12-10. Clubs from 2026-11-24 only have 15 weights, so they need it too.
 
-Fills in the SRD weight on seeded items whose weight is blank. It never changes a weight that is already set, including one an admin set. `--all` covers every club.
+Fills in the SRD weight on seeded items whose weight is blank. It also corrects known stale stacked-item weights (Ball Bearings, Caltrops, Spikes Iron, Crossbow Bolts, Arrows) that were seeded with per-unit weights and weight_units=1. It never changes a weight that an admin set, other than the listed stale values. `--all` covers every club.
 
 ### `convert_seeded_bundles --club <slug> [--apply]`
 

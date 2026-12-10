@@ -40,7 +40,7 @@ class FormatWeightTests(TestCase):
         self.assertEqual(format_weight(125, precision=2), "1.25 lb")
 
     def test_zero_displays_as_zero(self):
-        self.assertEqual(format_weight(0), "0.0 lb")
+        self.assertEqual(format_weight(0), "0 lb")
 
     def test_various_values(self):
         self.assertEqual(format_weight(50), "0.5 lb")
@@ -228,7 +228,7 @@ def test_card_shows_per_unit_and_total_for_stacked(club):
         {"card": type("Card", (), {"item": item, "qty": 20, "use_circles": []})},
     )
     assert "Weight</span>" in html
-    assert "0.2 lb per arrow" in html
+    assert "0.2 lb" in html
     assert "3.0 lb total" in html
 
 

@@ -36,6 +36,7 @@ ITEM_FIELDS = [
     "magic_type",
     "value_cp",
     "weight_lb",
+    "weight_units",
     "is_container",
     "is_stacked",
     "unit_name",
@@ -79,6 +80,7 @@ def item_fields(item) -> dict:
         "magic_type": item.magic_type,
         "value_cp": item.value_cp,
         "weight_lb": _weight_lb(item.weight_hundredth_lb),
+        "weight_units": item.weight_units,
         "is_container": item.is_container,
         "is_stacked": item.is_stacked,
         "unit_name": item.unit_name,
@@ -284,7 +286,29 @@ def validate_value_units(value):
     return val
 
 
-def validate_stack_rules(is_stacked, unit_name, value_units, is_container):
+def validate_weight_units(value):
+    """Validate weight_units: whole number, 1 to MAX_INT."""
+    try:
+        val = int(value)
+    except (TypeError, ValueError) as err:
+        raise ChangeInvalid(
+            "weight_units must be a whole number of 1 or more.",
+            errors={"weight_units": "weight_units must be a whole number of 1 or more."},
+        ) from err
+    if val < 1:
+        raise ChangeInvalid(
+            "weight_units must be 1 or more.",
+            errors={"weight_units": "weight_units must be 1 or more."},
+        )
+    if val > MAX_INT:
+        raise ChangeInvalid(
+            f"weight_units exceeds the maximum of {MAX_INT}.",
+            errors={"weight_units": f"weight_units exceeds the maximum of {MAX_INT}."},
+        )
+    return val
+
+
+def validate_stack_rules(is_stacked, unit_name, value_units, weight_units, is_container):
     """Validate stacked/container rules (mirror the form)."""
     if is_stacked and is_container:
         raise ChangeInvalid(
@@ -296,8 +320,8 @@ def validate_stack_rules(is_stacked, unit_name, value_units, is_container):
             "A stacked item needs a unit name.",
             errors={"unit_name": "A stacked item needs a unit name."},
         )
-    if not is_stacked and (unit_name or value_units != 1):
-        msg = "A non-stacked item cannot have a unit name or value_units other than 1."
+    if not is_stacked and (unit_name or value_units != 1 or weight_units != 1):
+        msg = "A non-stacked item cannot have a unit name, value_units, or weight_units other than 1."
         raise ChangeInvalid(
             msg,
             errors={"is_stacked": msg},
@@ -695,6 +719,7 @@ def apply_fields(item, cleaned):
     item.magic_type = cleaned.get("magic_type", "")
     item.value_cp = cleaned.get("value_cp", 0)
     item.weight_hundredth_lb = cleaned.get("weight_hundredth_lb")
+    item.weight_units = cleaned.get("weight_units", 1)
     item.is_container = cleaned.get("is_container", False)
     item.is_stacked = cleaned.get("is_stacked", False)
     item.unit_name = cleaned.get("unit_name", "")

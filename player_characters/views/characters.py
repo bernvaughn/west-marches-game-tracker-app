@@ -317,7 +317,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                     "value_per_unit_text": v["value_per_unit_text"],
                     "weight_text": v["weight_text"],
                     "weight_hundredths": v["weight_hundredths"],
-                    "weight_per_unit_text": v["weight_per_unit_text"],
+                    "weight_rate_text": v["weight_rate_text"],
                 }
                 for r, v in zip(rows, row_values, strict=False)
             ]

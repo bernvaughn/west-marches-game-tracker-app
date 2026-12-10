@@ -8,19 +8,23 @@ Use ``--club <slug>`` to backfill one club or ``--all`` to backfill every
 club. Exactly one of them is required.
 
 Per club it:
-1. Builds ``{name: weight_hundredths}`` from ``shops/gear.GENERAL_STORE_GEAR``
-   and ``starting_equipment.seeding.STARTING_EQUIPMENT_WEIGHTS``.
+1. Builds ``{name: (weight_hundredths, weight_units)}`` from the SRD seed
+   tables (``shops/gear.GENERAL_STORE_GEAR``, ``starting_equipment.seeding.STARTING_EQUIPMENT_WEIGHTS``,
+   and ``items.seed_weights.STACKED_SEED_WEIGHTS``).
 2. For each seeded name with a weight, finds the club item by exact name:
    - missing: skipped, counted as "not in club"
    - retired: skipped, counted as "retired" (retired items are never touched)
    - more than one item with that name: skipped, counted as "ambiguous"
-   - weight already set: skipped, counted as "already set" (a weight an admin
-     set is never overwritten, even if it differs from the SRD value)
-   - blank weight: set and saved, counted as "filled"
+   - blank weight: set weight and weight_units, counted as "filled"
+   - stacked item with weight_units == 1 and weight matching a known stale value:
+     correct weight and weight_units, counted as "corrected"
+   - weight already set (and not a stale stacked item): skipped, counted as
+     "already set" (a weight an admin set is never overwritten)
 3. Prints each change, then counts.
 
 Safe to run once per existing club per deploy (dry run first, then
-``--apply``). Idempotent: a second apply run fills nothing.
+``--apply``). Idempotent: a second apply run changes nothing because
+corrections set weight_units != 1.
 """
 
 from django.core.management.base import BaseCommand, CommandError
@@ -28,26 +32,49 @@ from django.db import transaction
 
 from accounts.models import Club
 from items.models import Item
+from items.seed_weights import STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
 from shops.gear import GENERAL_STORE_GEAR
-from starting_equipment.seeding import STARTING_EQUIPMENT_WEIGHTS
 
 
-def _seed_weight_map() -> dict[str, int]:
-    """Build ``{seeded name: weight in hundredths of a pound}``."""
-    weights: dict[str, int] = {}
+def _seed_weight_map() -> dict[str, tuple[int, int]]:
+    """Build ``{seeded name: (weight in hundredths of a pound, weight_units)}``."""
+    weights: dict[str, tuple[int, int]] = {}
+
+    # General Store gear (non-stacked items have weight_units=1)
     for gear in GENERAL_STORE_GEAR:
         if gear.weight_lb is not None:
-            weights[gear.name] = round(gear.weight_lb * 100)
+            weights[gear.name] = (round(gear.weight_lb * 100), gear.weight_units)
+
+    # Starting equipment non-stacked items (weight_units=1)
     for name, weight_lb in STARTING_EQUIPMENT_WEIGHTS.items():
         if weight_lb is not None:
-            weights[name] = round(weight_lb * 100)
+            weights[name] = (round(weight_lb * 100), 1)
+
+    # Stacked items with bundle weights (from STACKED_SEED_WEIGHTS)
+    for name, (weight_lb, weight_units) in STACKED_SEED_WEIGHTS.items():
+        weights[name] = (round(weight_lb * 100), weight_units)
+
     return weights
+
+
+# Known stale weight values (weight_hundredth_lb) for stacked items that were
+# seeded with weight_units=1 and per-unit weight. These are the exact old
+# seeded values that should be corrected.
+STALE_WEIGHTS: dict[str, set[int]] = {
+    "Ball Bearings": {100, 1},          # 1.00 lb or 0.01 lb per ball
+    "Caltrops": {100, 10},              # 1.00 lb or 0.10 lb per caltrop
+    "Spikes, Iron": {500},              # 5.00 lb per spike
+    "Crossbow Bolts": {10},             # 0.10 lb per bolt
+    "Arrows": {5},                      # 0.05 lb per arrow
+}
 
 
 class Command(BaseCommand):
     help = (
         "Backfill SRD weights onto seeded items whose weight is blank for a club. "
-        "Dry run by default; use --apply to write. Never overwrites an admin-set weight."
+        "Also corrects known stale stacked-item weights (weight_units=1 with old per-unit values). "
+        "Dry run by default; use --apply to write. Never overwrites an admin-set weight "
+        "other than the listed stale values."
     )
 
     def add_arguments(self, parser):
@@ -82,15 +109,15 @@ class Command(BaseCommand):
 
         seed_weights = _seed_weight_map()
 
-        total_filled = total_already = total_not_in = total_retired = total_ambiguous = 0
+        total_filled = total_corrected = total_already = total_not_in = total_retired = total_ambiguous = 0
         for club in clubs:
             self.stdout.write(f"Seeding item weights for club '{club.name}' ({club.slug})")
             if not apply:
                 self.stdout.write(self.style.WARNING("DRY RUN - changes will be rolled back"))
 
-            filled = already_set = not_in_club = retired = ambiguous = 0
+            filled = corrected = already_set = not_in_club = retired = ambiguous = 0
             with transaction.atomic():
-                for name, weight_hundredths in sorted(seed_weights.items()):
+                for name, (weight_hundredths, weight_units) in sorted(seed_weights.items()):
                     items = list(Item.objects.filter(club=club, name=name))
                     if not items:
                         not_in_club += 1
@@ -107,17 +134,42 @@ class Command(BaseCommand):
                         retired += 1
                         self.stdout.write(f'  "{name}": retired, skipping')
                         continue
-                    if item.weight_hundredth_lb is not None:
+
+                    # Check if this is a stale stacked item that needs correction
+                    is_stale = (
+                        item.is_stacked
+                        and item.weight_units == 1
+                        and item.weight_hundredth_lb is not None
+                        and item.weight_hundredth_lb in STALE_WEIGHTS.get(name, set())
+                    )
+
+                    if item.weight_hundredth_lb is not None and not is_stale:
                         already_set += 1
                         self.stdout.write(
                             f'  "{name}": weight already set '
-                            f"({item.weight_hundredth_lb / 100:.2f} lb), not overwritten"
+                            f"({item.weight_hundredth_lb / 100:.2f} lb per {item.weight_units}), not overwritten"
                         )
                         continue
-                    item.weight_hundredth_lb = weight_hundredths
-                    item.save(update_fields=["weight_hundredth_lb"])
-                    filled += 1
-                    self.stdout.write(f'  "{name}": weight set to {weight_hundredths / 100:.2f} lb')
+
+                    if is_stale:
+                        old_w = item.weight_hundredth_lb
+                        old_u = item.weight_units
+                        item.weight_hundredth_lb = weight_hundredths
+                        item.weight_units = weight_units
+                        item.save(update_fields=["weight_hundredth_lb", "weight_units"])
+                        corrected += 1
+                        self.stdout.write(
+                            f'  "{name}": corrected {old_w / 100:.2f} lb per {old_u} -> '
+                            f'{weight_hundredths / 100:.2f} lb per {weight_units:,}'
+                        )
+                    else:
+                        item.weight_hundredth_lb = weight_hundredths
+                        item.weight_units = weight_units
+                        item.save(update_fields=["weight_hundredth_lb", "weight_units"])
+                        filled += 1
+                        self.stdout.write(
+                            f'  "{name}": weight set to {weight_hundredths / 100:.2f} lb per {weight_units:,}'
+                        )
 
                 if not apply:
                     transaction.set_rollback(True)
@@ -126,6 +178,7 @@ class Command(BaseCommand):
             self.stdout.write("")
             self.stdout.write(self.style.SUCCESS("Done." if apply else "Dry run done."))
             self.stdout.write(f"  Weights filled: {filled}")
+            self.stdout.write(f"  Weights corrected: {corrected}")
             self.stdout.write(f"  Already set: {already_set}")
             self.stdout.write(f"  Not in club: {not_in_club}")
             if retired:
@@ -134,6 +187,7 @@ class Command(BaseCommand):
                 self.stdout.write(f"  Ambiguous name: {ambiguous}")
 
             total_filled += filled
+            total_corrected += corrected
             total_already += already_set
             total_not_in += not_in_club
             total_retired += retired
@@ -143,6 +197,7 @@ class Command(BaseCommand):
             self.stdout.write("")
             self.stdout.write(self.style.SUCCESS("All clubs done."))
             self.stdout.write(f"  Weights filled: {total_filled}")
+            self.stdout.write(f"  Weights corrected: {total_corrected}")
             self.stdout.write(f"  Already set: {total_already}")
             self.stdout.write(f"  Not in club: {total_not_in}")
             if total_retired:

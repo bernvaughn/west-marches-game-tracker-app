@@ -73,7 +73,15 @@ class ItemForm(forms.ModelForm):
         min_value=0,
         label="Weight (hundredths of lb)",
         widget=forms.NumberInput(attrs={"min": 0, "class": "form-control"}),
-        help_text="Weight of one unit in hundredths of a pound. Leave blank if unknown.",
+        help_text="Weight of the number of units in 'Weight units' (default 1). Leave blank if unknown.",
+    )
+    weight_units = forms.IntegerField(
+        required=False,
+        min_value=1,
+        initial=1,
+        label="Weight units",
+        widget=forms.NumberInput(attrs={"min": 1, "class": "form-control"}),
+        help_text="How many units the weight covers. 1 for a normal item.",
     )
 
     class Meta:
@@ -92,6 +100,7 @@ class ItemForm(forms.ModelForm):
             "unit_name",
             "value_units",
             "weight",
+            "weight_units",
             "coins_min",
             "coins_max",
             "coins_round",
@@ -110,6 +119,7 @@ class ItemForm(forms.ModelForm):
             "unit_name",
             "value_units",
             "weight",
+            "weight_units",
             "coins_min",
             "coins_max",
             "coins_round",
@@ -149,6 +159,7 @@ class ItemForm(forms.ModelForm):
             self.initial["unit_name"] = self.instance.unit_name
             self.initial["value_units"] = self.instance.value_units
             self.initial["weight"] = self.instance.weight_hundredth_lb
+            self.initial["weight_units"] = self.instance.weight_units
             self.initial["coins_min"] = self.instance.coins_min_cp
             self.initial["coins_max"] = self.instance.coins_max_cp
             self.initial["coins_round"] = self.instance.coins_round_cp
@@ -232,10 +243,12 @@ class ItemForm(forms.ModelForm):
             self.instance.is_stacked = True
             self.instance.unit_name = self.cleaned_data.get("unit_name") or ""
             self.instance.value_units = self.cleaned_data.get("value_units") or 1
+            self.instance.weight_units = self.cleaned_data.get("weight_units") or 1
         else:
             self.instance.is_stacked = False
             self.instance.unit_name = ""
             self.instance.value_units = 1
+            self.instance.weight_units = 1
         if "is_container" in self.cleaned_data:
             self.instance.is_container = self.cleaned_data["is_container"]
             is_container = self.cleaned_data["is_container"]

@@ -6,11 +6,12 @@ Usage::
     {{ item.weight_hundredth_lb|weight_display }}
     {{ item.weight_hundredth_lb|weight_display:2 }}
     {{ item|weight_total:qty|weight_display:2 }}
+    {{ item|item_weight_display }}
 """
 
 from django import template
 
-from items.weights import format_weight, item_weight_total
+from items.weights import format_weight, item_weight_total, format_item_weight
 
 register = template.Library()
 
@@ -41,3 +42,17 @@ def weight_total(item, qty):
         Total weight in hundredths of a pound, or None if item has no weight.
     """
     return item_weight_total(item, qty)
+
+
+@register.filter
+def item_weight_display(item, precision=1):
+    """Format an item's weight for display (handles weight_units).
+
+    Args:
+        item: An Item instance.
+        precision: Decimal places for the weight value (default 1).
+
+    Returns:
+        Formatted string like "2 lb per 1,000 ball bearings" or "1.3 lb" or "not listed".
+    """
+    return format_item_weight(item, precision)

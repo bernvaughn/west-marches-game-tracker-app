@@ -11,21 +11,12 @@ from accounts.permissions import can_see_gm_details
 from items.coin_range import format_coin_range
 from items.containers import loot_preview
 from items.models import ContainerSlot, ContainerSlotOption, Item
+from items.weights import format_item_weight
 from ledger.coins import format_coins
 from player_characters.models import Character
 from quests.models import Quest
 
 from .server import ToolError, agent_tool
-
-
-def _format_weight(hundredths, precision=1):
-    """Format weight in hundredths of a pound as a string."""
-    if hundredths is None:
-        return "not listed"
-    pounds = Decimal(hundredths) / Decimal(100)
-    quantizer = Decimal(10) ** -precision
-    rounded = pounds.quantize(quantizer, rounding=ROUND_HALF_UP)
-    return f"{rounded:.{precision}f} lb"
 
 
 def _format_weight_lb_string(hundredths):
@@ -202,7 +193,8 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
             "unit_name": item.unit_name if item.is_stacked else "",
             "value_units": item.value_units if item.is_stacked else 1,
             "weight_hundredth_lb": item.weight_hundredth_lb,
-            "weight": _format_weight(item.weight_hundredth_lb),
+            "weight_units": item.weight_units,
+            "weight": format_item_weight(item),
             "coins_min_cp": item.coins_min_cp,
             "coins_max_cp": item.coins_max_cp,
             "coins_round_cp": item.coins_round_cp,
@@ -212,7 +204,7 @@ def search_items(ctx, query: str = "", limit: int = 25) -> dict[str, Any]:
             "coins_round": format_coins(item.coins_round_cp) or None,
         }
         if item.is_stacked:
-            item_data["weight_per_unit"] = _format_weight(item.weight_hundredth_lb)
+            item_data["weight_per_unit"] = format_item_weight(item)
             # bundle_units would need to be provided by the caller
         if item.is_container:
             # Build preview; unknowns always masked in search_items (matching main behavior)
@@ -409,7 +401,9 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "value_cp": item.value_cp,
         "value": format_coins(item.value_cp),
         "weight_hundredth_lb": item.weight_hundredth_lb,
+        "weight_units": item.weight_units,
         "weight_lb": _format_weight_lb_string(item.weight_hundredth_lb),
+        "weight": format_item_weight(item),
         "is_container": item.is_container,
         "is_stacked": item.is_stacked,
         "unit_name": item.unit_name if item.is_stacked else "",

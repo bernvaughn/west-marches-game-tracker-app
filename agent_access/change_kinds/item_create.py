@@ -25,6 +25,7 @@ from .item import (
     validate_value_cp,
     validate_value_units,
     validate_weight_lb,
+    validate_weight_units,
 )
 
 
@@ -70,9 +71,10 @@ def validate(club, raw: dict) -> dict:
     is_stacked = bool(raw.get("is_stacked", False))
     unit_name = validate_unit_name(raw.get("unit_name"))
     value_units = validate_value_units(raw.get("value_units", 1))
+    weight_units = validate_weight_units(raw.get("weight_units", 1))
     slots = raw.get("slots")
 
-    validate_stack_rules(is_stacked, unit_name, value_units, is_container)
+    validate_stack_rules(is_stacked, unit_name, value_units, weight_units, is_container)
 
     clash = active_name_clash(club, name)
     if clash is not None:
@@ -102,6 +104,7 @@ def validate(club, raw: dict) -> dict:
         "magic_type": magic_type,
         "value_cp": value_cp,
         "weight_hundredth_lb": weight_hundredth_lb,
+        "weight_units": weight_units,
         "is_container": is_container,
         "is_stacked": is_stacked,
         "unit_name": unit_name,

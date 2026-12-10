@@ -13,11 +13,7 @@
     {% endif %}
     {% if card.item.magic_type %}<li class="wm-pill"><span class="wm-pill-label">Type</span> <span class="wm-pill-value">{{ card.item.get_magic_type_display }}</span></li>{% endif %}
     {% if card.item.weight_hundredth_lb is not None %}
-      {% if card.item.is_stacked %}
-      <li class="wm-pill"><span class="wm-pill-label">Weight</span> <span class="wm-pill-value">{{ card.item.weight_hundredth_lb|weight_display }} per {{ card.item.unit_name }}, {{ card.item|weight_total:card.qty|weight_display:2 }} total</span></li>
-      {% else %}
-      <li class="wm-pill"><span class="wm-pill-label">Weight</span> <span class="wm-pill-value">{{ card.item.weight_hundredth_lb|weight_display }}</span></li>
-      {% endif %}
+      <li class="wm-pill"><span class="wm-pill-label">Weight</span> <span class="wm-pill-value">{{ card.item|item_weight_display }}{% if not card.item.is_stacked %}, {{ card.item|weight_total:card.qty|weight_display:2 }} total{% elif card.item.is_stacked and card.qty > 1 %}, {{ card.item|weight_total:card.qty|weight_display:2 }} total{% endif %}</span></li>
     {% endif %}
   </ul>
   <hr class="wm-pass-rule">

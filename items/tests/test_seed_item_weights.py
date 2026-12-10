@@ -156,7 +156,7 @@ def test_new_clubs_seed_with_weights(club):
     assert w["Sack"] == 50  # 0.5 lb, general-store-only
     assert w["Acid"] == 100  # 1 lb, general-store-only
     assert w["Chain"] == 1000  # 10 lb, general-store-only
-    assert w["Arrows"] == 5  # 0.05 lb per arrow (stacked)
+    assert w["Arrows"] == 100  # 1 lb per 20 arrows (stacked, weight_units=20)
     assert w["Leather Armor"] == 1000  # starting equipment, 10 lb
     assert w["Longsword"] == 300  # starting equipment, 3 lb
     assert w["Backpack"] == 500  # pack content / starting equipment, 5 lb

@@ -86,6 +86,7 @@ class TestAgentSearchItemsStacked:
             "unit_name",
             "value_units",
             "weight_hundredth_lb",
+            "weight_units",
             "weight",
             # Coin range (present on every row; None when unset).
             "coins_min_cp",

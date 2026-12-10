@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from items.models import Item
-from items.weights import format_weight, item_weight_total
+from items.weights import format_weight, item_weight_total, format_item_weight
 from ledger.coins import display_parts, format_coins
 from ledger.services import coin_balance, held_coins, held_items, item_quantities
 
@@ -180,7 +180,7 @@ def inventory_values(rows):
     Reads already-fetched Item attributes (no extra queries). Returns a list of
     dicts parallel to ``rows`` with keys:
     value_cp, value_text, value_per_unit_text,
-    weight_hundredths, weight_text, weight_per_unit_text.
+    weight_hundredths, weight_text, weight_rate_text.
     """
     out = []
     for row in rows:
@@ -197,14 +197,14 @@ def inventory_values(rows):
         value_text = format_coins(total_cp) if total_cp else "no value"
         value_per_unit_text = format_coins(per_unit_cp) if per_unit_cp else "no value"
 
-        # --- weight (total and per-unit) ---
+        # --- weight (total and rate) ---
         total_hundredths = item_weight_total(item, units)
         if total_hundredths is None:
             weight_text = "—"
-            weight_per_unit_text = "—"
+            weight_rate_text = "—"
         else:
             weight_text = format_weight(total_hundredths, precision=1)
-            weight_per_unit_text = format_weight(item.weight_hundredth_lb, precision=1)
+            weight_rate_text = format_item_weight(item, precision=1)
 
         out.append(
             {
@@ -213,7 +213,7 @@ def inventory_values(rows):
                 "value_per_unit_text": value_per_unit_text,
                 "weight_hundredths": total_hundredths,
                 "weight_text": weight_text,
-                "weight_per_unit_text": weight_per_unit_text,
+                "weight_rate_text": weight_rate_text,
             }
         )
     return out

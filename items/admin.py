@@ -41,6 +41,8 @@ class ItemAdminForm(forms.ModelForm):
             "is_stacked",
             "unit_name",
             "value_units",
+            "weight_hundredth_lb",
+            "weight_units",
             "coins_min_cp",
             "coins_max_cp",
             "coins_round_cp",
@@ -91,6 +93,9 @@ class ItemAdminForm(forms.ModelForm):
                     for key, messages in e.error_dict.items():
                         for msg in messages:
                             self.add_error(key, msg)
+        # Validate weight_units for non-stacked items
+        if not cleaned.get("is_stacked") and cleaned.get("weight_units", 1) != 1:
+            self.add_error("weight_units", "A non-stacked item must have weight_units = 1.")
         return cleaned
 
 
