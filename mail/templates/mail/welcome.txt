@@ -1,3 +1,4 @@
+{% autoescape off %}
 Welcome to {{ club.name }}!
 
 You've been invited to join {{ club.name }} on Downtime Market.
@@ -12,3 +13,4 @@ This link will expire in 7 days. If you didn't expect this invitation, you can s
 {% for line in footer_lines %}
 {{ line }}
 {% endfor %}
+{% endautoescape %}
