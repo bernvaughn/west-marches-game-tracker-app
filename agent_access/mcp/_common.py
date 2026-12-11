@@ -1,0 +1,218 @@
+"""Shared helpers for MCP tools.
+
+Consolidates the proposal flow, URL helpers and change serialization.
+"""
+
+from collections.abc import Callable
+from typing import Any
+
+from django.db import transaction
+from django.urls import NoReverseMatch, reverse
+from mcp.server.mcpserver import Context
+
+from agent_access.change_kinds import ChangeInvalid
+from agent_access.mcp.limits import (
+    MAX_PENDING_PER_CONNECTION,
+    PendingCapExceeded,
+    check_pending_cap,
+    find_by_idempotency_key,
+)
+from agent_access.models import ProposedChange
+from agent_access.services import changes as changes_service
+from ledger.coins import format_coins
+
+from .server import ToolError
+
+
+def absolute_url(mcp_ctx: Context, route: str, club, pk: int) -> str:
+    """Return the absolute URL for a route, or empty string if not found.
+
+    Tries to prefix with `request.base_url` when present; otherwise returns
+    the path. Catches only `NoReverseMatch`.
+    """
+    try:
+        path = reverse(route, kwargs={"club_slug": club.slug, "pk": pk})
+    except NoReverseMatch:
+        return ""
+    try:
+        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
+    except AttributeError:
+        return path
+    return base + path
+
+
+def with_coins_formatted(payload: Any) -> Any:
+    """Return a copy of `payload` with `coins_formatted` added to each reward entry.
+
+    Never mutates the input. Only entries that are dicts with an int `coins`
+    get the new key; everything else is copied as-is.
+    """
+    if not isinstance(payload, dict):
+        return payload
+    result = {}
+    for key, value in payload.items():
+        if key == "entries" and isinstance(value, list):
+            result[key] = [
+                {**entry, "coins_formatted": format_coins(entry["coins"])}
+                if isinstance(entry, dict)
+                and isinstance(entry.get("coins"), int)
+                and not isinstance(entry.get("coins"), bool)
+                else entry
+                for entry in value
+            ]
+        elif key == "rewards" and isinstance(value, list):
+            result[key] = [
+                {**entry, "coins_formatted": format_coins(entry["coins"])}
+                if isinstance(entry, dict)
+                and isinstance(entry.get("coins"), int)
+                and not isinstance(entry.get("coins"), bool)
+                else entry
+                for entry in value
+            ]
+        else:
+            result[key] = value
+    return result
+
+
+def serialize_change(
+    change: ProposedChange,
+    mcp_ctx: Context,
+    *,
+    before_applied: bool = False,
+    note_created: bool = False,
+    format_coins_flag: bool = False,
+) -> dict[str, Any]:
+    """Serialize a ProposedChange for MCP responses.
+
+    Args:
+        change: The ProposedChange to serialize.
+        mcp_ctx: The MCP context for URL building.
+        before_applied: Include `before` and `applied` fields (downtime, quests).
+        note_created: Include `note` and `created` timestamp (rotations, features, items).
+        format_coins_flag: Wrap payload/before/applied with `with_coins_formatted`
+            (downtime, quests, changes list).
+    """
+    fmt = with_coins_formatted if format_coins_flag else lambda x: x
+
+    base = {
+        "proposed_change_id": change.pk,
+        "kind": change.kind,
+        "status": change.status,
+        "payload": fmt(change.payload),
+        "review_url": absolute_url(mcp_ctx, "agent_access:change_detail", change.club, change.pk),
+    }
+
+    if before_applied:
+        base["before"] = fmt(change.before)
+        base["applied"] = fmt(change.applied)
+
+    if note_created:
+        base["note"] = change.note
+        base["created"] = change.created.isoformat() if change.created else None
+
+    return base
+
+
+def decided_at(change: ProposedChange) -> str | None:
+    """Return the decision timestamp for a change.
+
+    Priority: approved_at, then rejected_at, then reversed_at.
+    """
+    if change.approved_at:
+        return change.approved_at.isoformat()
+    if change.rejected_at:
+        return change.rejected_at.isoformat()
+    if change.reversed_at:
+        return change.reversed_at.isoformat()
+    return None
+
+
+def change_invalid_to_tool_error(exc: ChangeInvalid) -> ToolError:
+    """Convert a ChangeInvalid exception to a ToolError with formatted message."""
+    errors = getattr(exc, "errors", {})
+    if errors:
+        msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
+        raise ToolError(f"{exc}: {msg}") from exc
+    raise ToolError(str(exc)) from exc
+
+
+def submit_proposal(
+    ctx,
+    mcp_ctx: Context,
+    kind: str,
+    label: str,
+    raw: dict[str, Any],
+    note: str,
+    idempotency_key: str,
+    serialize: Callable[[ProposedChange, Context], dict[str, Any]],
+    *,
+    dedupe: tuple[str, Any] | None = None,
+    on_created: Callable[[ProposedChange], None] | None = None,
+) -> dict[str, Any]:
+    """Shared proposal flow used by all `propose_*` tools.
+
+    Performs inside `transaction.atomic()`:
+    1. Idempotency key lookup
+    2. Pending-name/field dedupe scan (if `dedupe=(field, value)`)
+    3. Pending cap check
+    4. `changes_service.propose`
+    5. `ChangeInvalid` to `ToolError`
+
+    Returns `serialize(change, mcp_ctx) | {"created": bool}`.
+
+    After the atomic block, calls `on_created(change)` when created
+    (used by feature_request for audit write).
+
+    The `dedupe` parameter replaces the old `dedupe_name`: use
+    `dedupe=("name", name)` for casefold name dedupe, `dedupe=("text", text)`
+    for feature_request, `dedupe=("rotation_id", rotation_id)` for int compare,
+    or `None` for no dedupe (e.g., shop_stock_update).
+    """
+    club = ctx.club
+    connection = ctx.connection
+
+    with transaction.atomic():
+        # 1. Idempotency key lookup
+        existing = find_by_idempotency_key(connection, idempotency_key)
+        if existing:
+            return serialize(existing, mcp_ctx) | {"created": False}
+
+        # 2. Pending dedupe (field, value) scan
+        if dedupe is not None:
+            field, value = dedupe
+            pending_changes = ProposedChange.objects.for_club(club).filter(
+                connection=connection,
+                kind=kind,
+                status=ProposedChange.Status.PENDING,
+            )
+            for pending in pending_changes:
+                payload_value = pending.payload.get(field)
+                if isinstance(payload_value, str) and isinstance(value, str):
+                    if payload_value.strip().casefold() == value.strip().casefold():
+                        return serialize(pending, mcp_ctx) | {"created": False}
+                elif payload_value == value:
+                    return serialize(pending, mcp_ctx) | {"created": False}
+
+        # 3. Pending cap check
+        try:
+            check_pending_cap(connection, kind, label, MAX_PENDING_PER_CONNECTION)
+        except PendingCapExceeded as exc:
+            raise ToolError(exc.message) from exc
+
+        # 4. Propose the change
+        try:
+            change, created = changes_service.propose(
+                connection,
+                kind,
+                raw,
+                note=note,
+                idempotency_key=idempotency_key,
+            )
+        except ChangeInvalid as exc:
+            raise change_invalid_to_tool_error(exc) from exc
+
+    # 5. Post-commit callback (feature_request audit)
+    if created and on_created is not None:
+        on_created(change)
+
+    return serialize(change, mcp_ctx) | {"created": created}

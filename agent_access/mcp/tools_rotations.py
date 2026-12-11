@@ -3,64 +3,29 @@
 A proposal never changes a Rotation. A club admin must approve it first.
 """
 
+from functools import partial
 from typing import Any
 
-from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from mcp.server.mcpserver import Context
 
-from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
     MAX_IDEMPOTENCY_KEY,
     MAX_NAME,
     MAX_NOTE,
-    MAX_PENDING_PER_CONNECTION,
-)
-from agent_access.models import ProposedChange
-from agent_access.services import changes as changes_service
-from agent_access.services.pending import (
-    PendingCapExceeded,
-    check_pending_cap,
-    find_by_idempotency_key,
 )
 from shops.models import Rotation
 from shops.services._core import open_shops
 
+from ._common import (
+    serialize_change,
+    submit_proposal,
+)
 from .server import ToolError, agent_tool
 
-
-def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
-    """Return the review URL for a proposed change, or empty string if not found."""
-    from django.urls import NoReverseMatch, reverse
-
-    try:
-        path = reverse(
-            "agent_access:change_detail",
-            kwargs={"club_slug": club.slug, "pk": change.pk},
-        )
-    except NoReverseMatch:
-        return ""
-    try:
-        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
-    except AttributeError:
-        return path
-    return base + path
-
-
-def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
-    """Serialize a ProposedChange for MCP responses."""
-    return {
-        "proposed_change_id": change.pk,
-        "kind": change.kind,
-        "status": change.status,
-        "payload": change.payload,
-        "before": change.before,
-        "applied": change.applied,
-        "note": change.note,
-        "review_url": _review_url(mcp_ctx, change.club, change),
-        "created": change.created.isoformat() if change.created else None,
-    }
+# Serializer: note_created=True for note + created timestamp, no coin formatting
+_serialize_change = partial(serialize_change, note_created=True)
 
 
 @agent_tool(read_only=True)
@@ -159,53 +124,17 @@ def propose_rotation(
         raw["end_date"] = end_date
     raw["shops"] = shops
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        # 1. Idempotency key lookup
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        # 2. Pending-name check (case-insensitive)
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="rotation_create",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        # 3. Limit: at most MAX_PENDING_PER_CONNECTION pending rotation_create proposals
-        try:
-            check_pending_cap(
-                connection,
-                "rotation_create",
-                "rotation",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        # 4. Propose the change
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "rotation_create",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "rotation_create",
+        "rotation",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )
 
 
 @agent_tool
@@ -264,49 +193,17 @@ def propose_rotation_update(
     if len(raw) == 1:
         raise ToolError("At least one of name, start_date, end_date or shops must be provided.")
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="rotation_update",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("rotation_id") == rotation_id:
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        try:
-            check_pending_cap(
-                connection,
-                "rotation_update",
-                "rotation update",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "rotation_update",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "rotation_update",
+        "rotation update",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("rotation_id", rotation_id),
+    )
 
 
 @agent_tool
@@ -346,46 +243,14 @@ def propose_rotation_retire(
     if end_date is not None:
         raw["end_date"] = end_date
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="rotation_retire",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("rotation_id") == rotation_id:
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        try:
-            check_pending_cap(
-                connection,
-                "rotation_retire",
-                "rotation retire",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "rotation_retire",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "rotation_retire",
+        "rotation retire",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("rotation_id", rotation_id),
+    )

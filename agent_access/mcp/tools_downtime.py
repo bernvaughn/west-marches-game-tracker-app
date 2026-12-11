@@ -3,83 +3,31 @@
 A proposal never changes a DowntimeAction. A club admin must approve it first.
 """
 
+from functools import partial
 from typing import Any
 
-from django.db import transaction
-from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
-from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
     MAX_IDEMPOTENCY_KEY,
     MAX_NAME,
     MAX_NOTE,
-    MAX_PENDING_PER_CONNECTION,
-)
-from agent_access.models import ProposedChange
-from agent_access.services import changes as changes_service
-from agent_access.services.pending import (
-    PendingCapExceeded,
-    check_pending_cap,
-    find_by_idempotency_key,
 )
 from downtime.models import DowntimeAction
-from ledger.coins import format_coins
 
+from ._common import (
+    absolute_url,
+    serialize_change,
+    submit_proposal,
+    with_coins_formatted,
+)
 from .server import ToolError, agent_tool
 
-
-def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
-    """Return the review URL for a proposed change, or empty string if not found."""
-    try:
-        path = reverse(
-            "agent_access:change_detail", kwargs={"club_slug": club.slug, "pk": change.pk}
-        )
-    except NoReverseMatch:
-        return ""
-    try:
-        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
-    except AttributeError:
-        return path
-    return base + path
-
-
-def _with_coins_formatted(payload: Any) -> Any:
-    """Return a copy of `payload` with `coins_formatted` added to each reward entry.
-
-    Never mutates the input. Only entries that are dicts with an int `coins`
-    get the new key; everything else is copied as-is.
-    """
-    if not isinstance(payload, dict):
-        return payload
-    result = {}
-    for key, value in payload.items():
-        if key == "entries" and isinstance(value, list):
-            result[key] = [
-                {**entry, "coins_formatted": format_coins(entry["coins"])}
-                if isinstance(entry, dict)
-                and isinstance(entry.get("coins"), int)
-                and not isinstance(entry.get("coins"), bool)
-                else entry
-                for entry in value
-            ]
-        else:
-            result[key] = value
-    return result
-
-
-def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
-    """Serialize a ProposedChange for MCP responses."""
-    return {
-        "proposed_change_id": change.pk,
-        "kind": change.kind,
-        "status": change.status,
-        "payload": _with_coins_formatted(change.payload),
-        "before": _with_coins_formatted(change.before),
-        "applied": _with_coins_formatted(change.applied),
-        "review_url": _review_url(mcp_ctx, change.club, change),
-    }
+# Aliases for backward compatibility with tools_quests (which imports from here)
+_review_url = absolute_url
+_with_coins_formatted = with_coins_formatted
+_serialize_change = partial(serialize_change, before_applied=True, format_coins_flag=True)
 
 
 @agent_tool(read_only=True)
@@ -180,53 +128,17 @@ def propose_downtime_action(
     if entries is not None:
         raw["entries"] = entries
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        # 1. Idempotency key lookup
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        # 2. Pending-name check (case-insensitive)
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="downtime_action_create",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        # 3. Limit: at most MAX_PENDING_PER_CONNECTION pending downtime_action_create proposals
-        try:
-            check_pending_cap(
-                connection,
-                "downtime_action_create",
-                "downtime action",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        # 4. Propose the change
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "downtime_action_create",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "downtime_action_create",
+        "downtime action",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )
 
 
 @agent_tool
@@ -297,49 +209,17 @@ def propose_downtime_action_update(
             "At least one of description, cost, start_date, end_date or entries must be provided."
         )
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="downtime_action_update",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        try:
-            check_pending_cap(
-                connection,
-                "downtime_action_update",
-                "downtime action update",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "downtime_action_update",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "downtime_action_update",
+        "downtime action update",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )
 
 
 @agent_tool
@@ -375,46 +255,14 @@ def propose_downtime_action_retire(
     if end_date is not None:
         raw["end_date"] = end_date
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="downtime_action_retire",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        try:
-            check_pending_cap(
-                connection,
-                "downtime_action_retire",
-                "downtime action retire",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "downtime_action_retire",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "downtime_action_retire",
+        "downtime action retire",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )
