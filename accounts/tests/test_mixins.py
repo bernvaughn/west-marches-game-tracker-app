@@ -9,7 +9,6 @@ from accounts.mixins import (
     ClubContextMixin,
     ClubScopedMixin,
     PermissionMixin,
-    ViewMixin,
 )
 from player_characters.models import Character
 
@@ -163,18 +162,3 @@ class ClubContextMixinTests(TestCase):
     def test_user_property(self):
         self.request.user = "test_user"
         self.assertEqual(self.mixin.user, "test_user")
-
-
-class ViewMixinTests(TestCase):
-    """Test that ViewMixin combines all mixins correctly."""
-
-    def setUp(self):
-        self.mixin = ViewMixin()
-        self.request = MagicMock()
-        self.mixin.request = self.request
-
-    def test_inherits_all_mixins(self):
-        self.assertIsInstance(self.mixin, ClubScopedMixin)
-        self.assertIsInstance(self.mixin, CharacterContextMixin)
-        self.assertIsInstance(self.mixin, PermissionMixin)
-        self.assertIsInstance(self.mixin, ClubContextMixin)

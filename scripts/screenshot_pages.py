@@ -361,6 +361,7 @@ EXCLUDED = {
     "accounts:consumable_consume_partial": "HTMX partial endpoint for consumable confirm modal.",
     "shops:sell_junk_pick": "HTMX partial endpoint for shop picker modal.",
     "characters:bulk_award": "GM-only page for bulk awarding loot to multiple characters.",
+    "characters:favorite": "POST only; toggles item favorite on character sheet.",
     "accounts:message_detail": "Read-only message detail page; requires specific message PK.",
     "play_sessions:rsvp_set": "POST only; set RSVP answer for a session.",
     # C1 death and archive stub views
@@ -666,14 +667,6 @@ def _build_pages() -> list[Page]:
         # --- Added for the U84 audit: every other GET page, and role variants ---
         # auth
         P("password-change-done", "alice", lambda d: reverse("password_change_done")),
-        P("password-reset", "anon", lambda d: reverse("password_reset")),
-        P("password-reset-done", "anon", lambda d: reverse("password_reset_done")),
-        P("password-reset-complete", "anon", lambda d: reverse("password_reset_complete")),
-        P(
-            "password-reset-confirm-invalid",
-            "anon",
-            lambda d: reverse("password_reset_confirm", args=["x", "bad"]),
-        ),
         # characters. Alice has characters, so `mine` redirects for her.
         P("characters-mine-empty", "gm_only", _c("characters:mine")),
         P("characters-slips-print", "alice", _c("characters:slips_print")),

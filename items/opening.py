@@ -86,9 +86,3 @@ def opening_view_model(opening):
         row = merged.setdefault(line.item_id, {"item": line.item, "qty": 0})
         row["qty"] += line.quantity
     return list(merged.values())
-
-
-def opening_coins(opening) -> int:
-    """Return the stored coin amount (cp) for an opening, or 0 for old rows."""
-
-    return opening.coins_cp

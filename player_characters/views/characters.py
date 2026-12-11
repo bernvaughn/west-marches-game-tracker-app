@@ -44,6 +44,7 @@ from ..carrying import (
     over_capacity,
 )
 from ..character_forms import CharacterForm, HandoverForm
+from ..favorites import favorite_item_ids
 from ..junk import get_junk_summary
 from ..models import Character
 from ..notes import item_notes
@@ -306,8 +307,10 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             ctx["xp_progress"] = xp_progress(character)
             rows = char_ctx["inventory_rows"]
             row_values = inventory_values(rows)
-            ctx["rows"] = [
-                {
+            favorite_ids = favorite_item_ids(character)
+            rows_with_fav = []
+            for r, v in zip(rows, row_values, strict=False):
+                row_dict = {
                     "item": r.item,
                     "owned": r.owned,
                     "held": r.held,
@@ -318,9 +321,12 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                     "weight_text": v["weight_text"],
                     "weight_hundredths": v["weight_hundredths"],
                     "weight_per_unit_text": v["weight_per_unit_text"],
+                    "is_favorite": r.item.pk in favorite_ids,
                 }
-                for r, v in zip(rows, row_values, strict=False)
-            ]
+                rows_with_fav.append(row_dict)
+            ctx["rows"] = rows_with_fav
+            ctx["favorite_rows"] = [r for r in rows_with_fav if r["is_favorite"]]
+            ctx["other_rows"] = [r for r in rows_with_fav if not r["is_favorite"]]
             weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=character.club)
             total_hundredths, unweighted_count, unweighted_names = calculate_carried_weight(
                 char_ctx["inventory_rows"],
