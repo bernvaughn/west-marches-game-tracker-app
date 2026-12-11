@@ -177,6 +177,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Rotation**: a name, an open date, and an optional close date (S2). An empty close date means always open, which is how always-open shops (U5) work. Links to the shops that are open in it; a shop can be in several rotations.
 
 - **Town**: the street view combines shops, open quests (U241), live downtime actions (U240), the cartographer (U247), the graveyard (U248), and player stalls in one ordered list. Each kind has a `building` field chosen from a shared list of building types (U244, U245). The cartographer and graveyard are fixed entries while their features are on; they cannot be deleted or duplicated. Player stalls stay at the end. Feature toggles (Round 45) hide buildings and filter chips for disabled features. The stored shape is the build story's choice. See Round 46 in docs/USER_STORIES.md.
+- **Shelves and departments**: a shop has an ordered list of department tags, taken from the club's item tags (U259). An item goes in the highest-ranked department whose tag it has; the rest go in "General", shown last (U260, U261). The view choice (shelves or table) is remembered per device, not stored on the account (U256). The stored shape is the build story's choice. See Round 47 in docs/USER_STORIES.md.
 
 There is no separate purchase record. A purchase or sale changes the stock and writes a ledger entry that points at the shop.
 
