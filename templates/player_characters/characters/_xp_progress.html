@@ -1,5 +1,6 @@
 {% comment %}XP progress bar and level-up nudge. Renders nothing for blank XP.
-Context: xp_progress (from sheet.xp_progress), can_edit, character, club.{% endcomment %}
+Context: xp_progress (from sheet.xp_progress), can_edit, character, club.
+request.user is available via context processors.{% endcomment %}
 {% if xp_progress %}
 {% if xp_progress.is_max %}
 <p class="wm-xp-text">Max level</p>
@@ -22,6 +23,48 @@ Context: xp_progress (from sheet.xp_progress), can_edit, character, club.{% endc
       {% include "components/badge.html" with status="warning" text="Level up ready" %}
     </a>
   {% endif %}
+
+  {% comment %}Owner-only forms for adding XP and leveling up{% endcomment %}
+  {% if character.owner.user_id == request.user.id and xp_progress.can_change %}
+  <div class="wm-xp-forms no-print mt-2">
+    {% comment %}Add XP form{% endcomment %}
+    <form method="post" action="{% url 'characters:xp_add' club.slug character.pk %}" class="d-inline-flex align-items-center gap-2 flex-wrap">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <label for="id_xp" class="visually-hidden">Add XP</label>
+      <input type="number" name="xp" id="id_xp" min="1" step="1" inputmode="numeric" class="form-control form-control-sm w-auto" placeholder="Add XP" aria-label="Add XP" required>
+      <button type="submit" class="btn btn-sm btn-outline-primary">Add XP</button>
+    </form>
+
+    {% comment %}Level up form{% endcomment %}
+    {% if xp_progress.level_up_ready %}
+    <form method="post" action="{% url 'characters:level_up' club.slug character.pk %}" class="d-inline-flex align-items-center gap-2 flex-wrap">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <input type="hidden" name="level" value="{{ xp_progress.level_up_to }}">
+      <button type="submit" class="btn btn-sm btn-success">
+        {% include "components/icon.html" with name="arrow-up" %} Level up to {{ xp_progress.level_up_to }}
+      </button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
+{% endif %}
+
+{% comment %}Fanfare on level up: shown when ?leveled=N matches the character's level and viewer is owner{% endcomment %}
+{% if xp_progress and request.GET.leveled|stringformat:"s" == character.level|stringformat:"s" and character.owner.user_id == request.user.id %}
+{% include "player_characters/characters/_fanfare_assets.html" %}
+<section class="wm-level-up-celebration no-print" aria-labelledby="level-up-title">
+  <div data-fanfare data-container-icon="⭐">
+    <h2 id="level-up-title">Level {{ character.level }}!</h2>
+    <div data-wm-reveal>
+      <ul>
+        <li data-wm-reveal-item><span aria-hidden="true">⭐</span>Congratulations, {{ character.name }}!</li>
+      </ul>
+    </div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+</section>
 {% endif %}
 {% endif %}
