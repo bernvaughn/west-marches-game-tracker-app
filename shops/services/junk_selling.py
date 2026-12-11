@@ -122,3 +122,57 @@ def execute_sell_junk(character, shop, lines: list, actor) -> list:
     from shops.selling import sell_many
 
     return sell_many(character, shop, lines, actor=actor)
+
+
+def rows_total(rows: list[dict]) -> int:
+    """Sum line_total for ticked rows with valid quantity.
+
+    Args:
+        rows: List of row dicts from build_junk_rows.
+
+    Returns:
+        Sum of line_total for rows where ticked is True and
+        1 <= quantity <= junk.
+    """
+    total = 0
+    for r in rows:
+        if r["ticked"] and 1 <= r["quantity"] <= r["junk"]:
+            total += r["line_total"]
+    return total
+
+
+def sell_junk_post(request, character, shop, data) -> tuple[str | None, list | None, list | None]:
+    """Process a POST to sell junk.
+
+    Args:
+        request: The HttpRequest (for messages and actor).
+        character: The character selling junk.
+        shop: The shop buying the junk.
+        data: Request.POST or QueryDict.
+
+    Returns:
+        Tuple of (error, posted, entries):
+        - error: error message string or None
+        - posted: dict with ticked/quantities for re-render, or None on success
+        - entries: list of LedgerEntry on success, None on error
+    """
+    # Lazy imports
+    from django.contrib import messages
+    from ledger.coins import format_coins
+    from player_characters.life import LifeError
+    from shops.services import ShopError
+
+    lines, error, posted = parse_sell_form(data, character, shop)
+    if error is None:
+        try:
+            entries = execute_sell_junk(character, shop, lines, actor=request.user)
+        except (ShopError, LifeError) as exc:
+            error = str(exc)
+            return error, posted, None
+        else:
+            total = sum(
+                line.coins for entry in entries for line in entry.lines.all() if line.coins
+            )
+            messages.success(request, f"Sold junk to {shop} for {format_coins(total)}.")
+            return None, None, entries
+    return error, posted, None

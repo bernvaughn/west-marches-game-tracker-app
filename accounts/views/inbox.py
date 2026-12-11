@@ -12,6 +12,7 @@ from items.models import Item
 from ledger.coins import format_coins
 from ledger.services import LedgerError, Line, record
 from map import services as map_services
+from map.services import apply_credit
 from map.models import HexMap, Location
 from player_characters.forms import formset_lines, item_line_formset
 from player_characters.models import Character
@@ -274,17 +275,17 @@ def _apply_grant(request, msg, kind, data, lines):
             )
         map_kind = data.get("map_kind") if kind == "map" else None
         location = data.get("location")
-        if map_kind == "visit":
-            if location is not None:
-                hex_map, q, r = location.tile.map, location.tile.q, location.tile.r
-            else:
-                hex_map, q, r = data["hex_map"], data["q"], data["r"]
-            map_services.record_visits(hex_map, q, r, [character], date, source_message=msg)
-        elif map_kind in ("discovered", "explored"):
-            map_services.add_to_credit(location, map_kind, [character], date, source_message=msg)
-        elif map_kind == "found":
-            map_services.add_found_marks(
-                location, [character], date, created_by=request.membership, source_message=msg
+        if map_kind:
+            apply_credit(
+                map_kind,
+                [character],
+                date,
+                location=location,
+                hex_map=data.get("hex_map"),
+                q=data.get("q"),
+                r=data.get("r"),
+                created_by=request.membership,
+                source_message=msg,
             )
         if data["mark_handled"]:
             msg.status = Message.Status.HANDLED
@@ -380,27 +381,17 @@ def _apply_batch_grant(request, msg, batch, club):
             elif grant.get("hex_map_pk"):
                 hex_map = club_queryset(request, HexMap).get(pk=grant["hex_map_pk"])
 
-            if map_kind == "visit":
-                if location is not None:
-                    hex_map, q, r = location.tile.map, location.tile.q, location.tile.r
-                if hex_map is not None:
-                    map_services.record_visits(
-                        hex_map, q, r, [character], date_val, source_message=msg
-                    )
-            elif map_kind in ("discovered", "explored"):
-                if location is not None:
-                    map_services.add_to_credit(
-                        location, map_kind, [character], date_val, source_message=msg
-                    )
-            elif map_kind == "found":
-                if location is not None:
-                    map_services.add_found_marks(
-                        location,
-                        [character],
-                        date_val,
-                        created_by=request.membership,
-                        source_message=msg,
-                    )
+            apply_credit(
+                map_kind,
+                [character],
+                date_val,
+                location=location,
+                hex_map=hex_map,
+                q=q,
+                r=r,
+                created_by=request.membership,
+                source_message=msg,
+            )
 
         # Mark message handled if any grant requested it
         if mark_handled:

@@ -14,7 +14,9 @@ from shops.buying import buy as buy_service
 from shops.forms.buy import BuyForm
 from shops.models import ShopStock
 from shops.services import get_healing_potion_stock, is_open, open_shops, sell_price
-from shops.services.junk_selling import build_junk_rows, execute_sell_junk, parse_sell_form
+from shops.services.junk_selling import build_junk_rows, rows_total, sell_junk_post
+from shops.services import ShopError
+from player_characters.life import LifeError
 
 
 @club_member_required
@@ -39,23 +41,15 @@ def quick_action_sell_junk(request, club_slug):
 
     error, posted = None, None
     if request.method == "POST":
-        lines, error, posted = parse_sell_form(request.POST, character, shop)
-        if error is None:
-            try:
-                entries = execute_sell_junk(character, shop, lines, actor=request.user)
-            except Exception as exc:
-                error = str(exc)
-            else:
-                total = sum(
-                    line.coins for entry in entries for line in entry.lines.all() if line.coins
-                )
-                messages.success(request, f"Sold junk to {shop} for {format_coins(total)}.")
-                dashboard_url = reverse("accounts:player_dashboard", args=[club_slug])
-                return htmx_or_redirect(request, dashboard_url, trigger="junkChanged")
+        error, posted, entries = sell_junk_post(request, character, shop, request.POST)
+        if error is None and entries is not None:
+            dashboard_url = reverse("accounts:player_dashboard", args=[club_slug])
+            return htmx_or_redirect(request, dashboard_url, trigger="junkChanged")
     elif request.GET.get("recalc"):
         _, _, posted = parse_sell_form(request.GET, character, shop)
 
     rows = build_junk_rows(character, shop, posted)
+    form_url = reverse("accounts:quick_action_sell_junk", args=[club_slug])
     return render_modal_or_page(
         request,
         "accounts/modals/_sell_junk.html",
@@ -65,9 +59,8 @@ def quick_action_sell_junk(request, club_slug):
             "character": character,
             "rows": rows,
             "error": error,
-            "total": sum(
-                r["line_total"] for r in rows if r["ticked"] and 1 <= r["quantity"] <= r["junk"]
-            ),
+            "total": rows_total(rows),
+            "form_url": form_url,
         },
     )
 

@@ -19,6 +19,8 @@ from player_items.notices import notify_decision
 from .. import services
 from ..forms_requests import CreditRequestForm, VisitRequestForm
 from ..models import HexMap, Location, LocationCredit, MapRequest, Tile
+from ..services import apply_credit
+from player_items.notices import join_names
 from ..visibility import found_location_ids, is_map_editor, own_characters, visible_positions
 
 LOCATION_KINDS = {
@@ -90,6 +92,13 @@ def _blocked_picks(characters):
         if reason:
             reasons.append(reason)
     return reasons
+
+
+def _annotate_tile(req):
+    """Annotate req with tile_q and tile_r from tile or location."""
+    src = req.tile or (req.location.tile if req.location else None)
+    req.tile_q = req.q if req.q is not None else (src.q if src else None)
+    req.tile_r = req.r if req.q is not None else (src.r if src else None)
 
 
 @club_member_required
@@ -222,9 +231,7 @@ def queue(request, club_slug):
     for req in requests_list:
         picked = list(req.characters.all())
         req.location_label = _location_label(req.location, picked, is_editor)
-        src = req.tile or (req.location.tile if req.location else None)
-        req.tile_q = req.q if req.q is not None else (src.q if src else None)
-        req.tile_r = req.r if req.q is not None else (src.r if src else None)
+        _annotate_tile(req)
         req.can_approve = _can_approve(req, list(req.characters.all()))
     return render(
         request,
@@ -238,12 +245,17 @@ def _get_object(request, pk):
 
 
 def _on_approve(req, chars, request):
-    if req.kind == MapRequest.Kind.VISIT:
-        services.record_visits(req.map, req.q, req.r, chars, req.date)
-    elif req.kind == MapRequest.Kind.FOUND:
-        services.add_found_marks(req.location, chars, req.date, created_by=request.membership)
-    else:
-        services.add_to_credit(req.location, req.kind, chars, req.date)
+    apply_credit(
+        req.kind,
+        chars,
+        req.date,
+        location=req.location,
+        hex_map=req.map,
+        q=req.q,
+        r=req.r,
+        created_by=request.membership,
+        source_message=None,
+    )
 
 
 def _notice_text(req, chars, status, decision_note):
@@ -254,14 +266,7 @@ def _notice_text(req, chars, status, decision_note):
         MapRequest.Kind.EXPLORED: "explored credit",
         MapRequest.Kind.FOUND: "found mark",
     }[req.kind]
-    if len(char_names) == 1:
-        name_str = char_names[0]
-    elif len(char_names) == 2:
-        name_str = f"{char_names[0]} and {char_names[1]}"
-    elif char_names:
-        name_str = f"{', '.join(char_names[:-1])} and {char_names[-1]}"
-    else:
-        name_str = ""
+    name_str = join_names(char_names)
     return f"Your {kind_label} request for {name_str} was {status}."
 
 
@@ -309,9 +314,7 @@ def bulk_approve(request, club_slug):
     for req in qs:
         picked = list(req.characters.all())
         req.location_label = _location_label(req.location, picked, True)
-        src = req.tile or (req.location.tile if req.location else None)
-        req.tile_q = req.q if req.q is not None else (src.q if src else None)
-        req.tile_r = req.r if req.q is not None else (src.r if src else None)
+        _annotate_tile(req)
         requests_list.append(req)
     groups = {}
     for req in requests_list:
@@ -333,27 +336,18 @@ def bulk_approve(request, club_slug):
                 )
                 if not claimed:
                     continue
-                if req.kind == MapRequest.Kind.FOUND:
-                    services.add_found_marks(
-                        req.location, chars, req.date, created_by=request.membership
-                    )
-                else:
-                    services.add_to_credit(req.location, req.kind, chars, req.date)
-                char_names = [c.name for c in chars]
-                kind_label = {
-                    MapRequest.Kind.DISCOVERED: "discovered credit",
-                    MapRequest.Kind.EXPLORED: "explored credit",
-                    MapRequest.Kind.FOUND: "found mark",
-                }[req.kind]
-                if len(char_names) == 1:
-                    name_str = char_names[0]
-                elif len(char_names) == 2:
-                    name_str = f"{char_names[0]} and {char_names[1]}"
-                elif char_names:
-                    name_str = f"{', '.join(char_names[:-1])} and {char_names[-1]}"
-                else:
-                    name_str = ""
-                text = f"Your {kind_label} request for {name_str} was approved."
+                apply_credit(
+                    req.kind,
+                    chars,
+                    req.date,
+                    location=req.location,
+                    hex_map=req.map,
+                    q=req.q,
+                    r=req.r,
+                    created_by=request.membership,
+                    source_message=None,
+                )
+                text = _notice_text(req, chars, "approved", "")
                 character = chars[0] if len(chars) == 1 else None
                 notify_decision(req.requested_by, character, text)
                 approved += 1
