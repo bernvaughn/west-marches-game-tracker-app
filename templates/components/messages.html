@@ -1,11 +1,12 @@
 {% comment %}messages: the flash messages list. Rendered once per request by the flash_slot and flash_messages tags (accounts_tags), below the page header; at the top of main when a page has no header.{% endcomment %}
+{% load life_tags %}
 {% if messages %}
 <ul class="messages wm-messages">
 {% for m in messages %}
   {% if "toast-" in m.tags %}
   <li class="wm-message-toast d-none" data-message="{{ m|escapejs }}" data-type="{{ m.tags|cut:'toast-'|cut:' ' }}" role="status"></li>
-  {% elif m.tags|slice:":13" == "wm-lock-url:" %}
-  {% with url=m.tags|slice:"13:" %}
+  {% elif "wm-lock-url:" in m.tags %}
+  {% with url=m.tags|lock_url %}
   <li class="alert alert-danger wm-alert" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ m|escape }}</div> <a href="{{ url }}">Claim your starting items</a></li>
   {% endwith %}
   {% else %}

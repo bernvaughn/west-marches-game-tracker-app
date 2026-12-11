@@ -7,6 +7,7 @@ from player_characters.life import (
     act_block_reason,
     buy_block_reason,
     inventory_lock_reason,
+    inventory_lock_url,
 )
 
 register = template.Library()
@@ -48,10 +49,20 @@ def lock_link(character, reason):
         return ""
     if reason != inventory_lock_reason(character):
         return ""
-    url = ""
-    from player_characters.life import inventory_lock_url
-
     url = inventory_lock_url(character)
     if not url:
         return ""
     return format_html('<a class="wm-lock-link" href="{}">Claim your starting items</a>', url)
+
+
+@register.filter
+def lock_url(tags):
+    """Extract the claim URL from message tags containing ``wm-lock-url:``.
+
+    Django message tags are space-separated; the extra tag is
+    ``wm-lock-url:<url>``. Returns the URL or empty string.
+    """
+    for tag in tags.split():
+        if tag.startswith("wm-lock-url:"):
+            return tag[len("wm-lock-url:") :]
+    return ""

@@ -79,6 +79,7 @@ def sell_junk(request, club_slug, shop_id):
         if reason:
             lock_reason = inventory_lock_reason(character)
             if lock_reason and reason == lock_reason:
+                error = reason
                 locked = True
             else:
                 error = reason

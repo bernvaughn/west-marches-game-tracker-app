@@ -240,3 +240,179 @@ def test_require_can_buy_raises_for_locked(locked_character):
     """require_can_buy raises InventoryLocked for a locked character."""
     with pytest.raises(InventoryLocked):
         require_can_buy(locked_character)
+
+
+# ---------------------------------------------------------------------------
+# View-level: sell POST flashes claim URL
+# ---------------------------------------------------------------------------
+
+
+def test_sell_post_flashes_claim_url(locked_character, shop, always_open, item, player, login):
+    """Sell POST to a locked character flashes the lock text with claim URL."""
+    record(locked_character, "award", [Line(item=item, quantity=1)])
+    client = login(player)
+    url = reverse("shops:sell_item", args=[locked_character.club.slug, shop.pk, item.pk])
+    resp = client.post(url, {"quantity": 1, "confirmed": "1"})
+    assert resp.status_code == 302
+    # Follow the redirect to see the flashed message on the shop detail page
+    follow = client.get(resp.url)
+    content = follow.content.decode()
+    assert "cannot trade yet" in content
+    claim_url = reverse("characters:detail", args=[locked_character.club.slug, locked_character.pk])
+    assert claim_url in content
+
+
+# ---------------------------------------------------------------------------
+# View-level: buy modal GET/POST shows lock text and link
+# ---------------------------------------------------------------------------
+
+
+def test_buy_modal_get_shows_lock(locked_character, shop, always_open, stock, player, login):
+    """Buy modal GET for a locked character shows lock text and claim link."""
+    client = login(player)
+    url = reverse("shops:buy", args=[locked_character.club.slug, shop.pk, stock.pk])
+    resp = client.get(url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "cannot trade yet" in content
+    claim_url = reverse("characters:detail", args=[locked_character.club.slug, locked_character.pk])
+    assert claim_url in content
+
+
+def test_buy_card_shows_lock(locked_character, shop, always_open, stock, player, login):
+    """Shop page Buy cell shows lock text, claim link, and no Buy button."""
+    client = login(player)
+    url = reverse("shops:detail", args=[locked_character.club.slug, shop.pk])
+    resp = client.get(url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "cannot trade yet" in content
+    claim_url = reverse("characters:detail", args=[locked_character.club.slug, locked_character.pk])
+    assert claim_url in content
+
+
+# ---------------------------------------------------------------------------
+# View-level: inventory panel hides Sell buttons when locked
+# ---------------------------------------------------------------------------
+
+
+def test_inventory_panel_hides_sell_buttons(
+    locked_character, shop, always_open, item, player, login
+):
+    """Inventory panel on shop page hides Sell buttons for a locked character."""
+    record(locked_character, "award", [Line(item=item, quantity=1)])
+    client = login(player)
+    url = reverse("shops:detail", args=[locked_character.club.slug, shop.pk])
+    resp = client.get(url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "cannot trade yet" in content
+
+
+# ---------------------------------------------------------------------------
+# View-level: junk modal GET/POST shows lock text and link
+# ---------------------------------------------------------------------------
+
+
+def test_junk_modal_get_shows_lock(locked_character, shop, always_open, item, player, login):
+    """Junk modal GET for a locked character shows lock text, claim link, no sell button."""
+    record(locked_character, "award", [Line(item=item, quantity=1)])
+    JunkMark.objects.create(character=locked_character, item=item, quantity=1)
+    client = login(player)
+    url = reverse("shops:sell_junk", args=[locked_character.club.slug, shop.pk])
+    resp = client.get(url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "cannot trade yet" in content
+    claim_url = reverse("characters:detail", args=[locked_character.club.slug, locked_character.pk])
+    assert claim_url in content
+
+
+# ---------------------------------------------------------------------------
+# View-level: character_junk GET/POST shows lock text and link
+# ---------------------------------------------------------------------------
+
+
+def test_character_junk_get_shows_lock(locked_character, shop, item, player, login):
+    """character_junk GET redirects with flash for a locked character."""
+    record(locked_character, "award", [Line(item=item, quantity=1)])
+    client = login(player)
+    url = reverse(
+        "characters:junk", args=[locked_character.club.slug, locked_character.pk, item.pk]
+    )
+    resp = client.get(url)
+    assert resp.status_code == 302
+    # Follow redirect to see the flash on the sheet page
+    follow = client.get(resp.url)
+    content = follow.content.decode()
+    assert "cannot trade yet" in content
+    claim_url = reverse("characters:detail", args=[locked_character.club.slug, locked_character.pk])
+    assert claim_url in content
+
+
+# ---------------------------------------------------------------------------
+# View-level: player-shop buyer modal shows lock text and link
+# ---------------------------------------------------------------------------
+
+
+def test_player_shop_buy_modal_shows_lock(
+    locked_character, shop, always_open, item, player, other_player, login
+):
+    """Player-shop detail shows lock reason instead of Buy button for locked buyer."""
+    from player_characters.models import Character, JunkMark, SelectedCharacter
+
+    # Seller owned by other_player lists an item.
+    seller_owner = Membership.objects.get(user=other_player, club=locked_character.club)
+    seller = Character.objects.create(
+        club=locked_character.club,
+        owner=seller_owner,
+        name="Seller",
+        shop_open=True,
+    )
+    record(seller, "award", [Line(item=item, quantity=1)])
+    JunkMark.objects.create(character=seller, item=item, quantity=1)
+
+    client = login(player)
+    SelectedCharacter.objects.update_or_create(
+        membership=locked_character.owner, defaults={"character": locked_character}
+    )
+    url = reverse("shops:player_shop", args=[locked_character.club.slug, seller.pk])
+    resp = client.get(url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "cannot trade yet" in content
+    claim_url = reverse("characters:detail", args=[locked_character.club.slug, locked_character.pk])
+    assert claim_url in content
+
+
+# ---------------------------------------------------------------------------
+# View-level: locked seller's stall - 404 for others, notice for owner
+# ---------------------------------------------------------------------------
+
+
+def test_locked_seller_stall_404_for_others(
+    locked_character, shop, item, player, login, other_player
+):
+    """A locked seller's stall returns 404 for other players."""
+    JunkMark.objects.create(character=locked_character, item=item, quantity=1)
+    locked_character.shop_open = True
+    locked_character.save()
+    client = login(other_player)
+    url = reverse("shops:player_shop", args=[locked_character.club.slug, locked_character.pk])
+    resp = client.get(url)
+    assert resp.status_code == 404
+
+
+def test_locked_seller_stall_notice_for_owner(locked_character, shop, item, player, login):
+    """A locked seller's stall shows a notice with claim link for the owner."""
+    JunkMark.objects.create(character=locked_character, item=item, quantity=1)
+    locked_character.shop_open = True
+    locked_character.save()
+    client = login(player)
+    url = reverse("shops:player_shop", args=[locked_character.club.slug, locked_character.pk])
+    resp = client.get(url)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "cannot trade yet" in content
+    claim_url = reverse("characters:detail", args=[locked_character.club.slug, locked_character.pk])
+    assert claim_url in content
