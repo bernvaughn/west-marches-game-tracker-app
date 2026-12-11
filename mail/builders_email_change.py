@@ -15,7 +15,17 @@ def build_confirm_email(context: dict) -> tuple[str, str, str]:
     """
     subject = "Confirm your new email address"
     context["subject"] = subject
+<<<<<<< HEAD
+
+    detail_rows = [
+        {"label": "New email", "value": context.get("new_email", "")},
+    ]
+
+    context["detail_rows"] = detail_rows
+    return render_email("email_change", "email_change_confirm", context, context.get("club"))
+=======
     return render_email("email_change", "confirm_email", context, context.get("club"))
+>>>>>>> origin/main
 
 
 def build_email_changed_notice(context: dict) -> tuple[str, str, str]:
@@ -25,4 +35,14 @@ def build_email_changed_notice(context: dict) -> tuple[str, str, str]:
     """
     subject = "Your email address has been changed"
     context["subject"] = subject
+<<<<<<< HEAD
+
+    detail_rows = [
+        {"label": "Old email", "value": context.get("old_email", "")},
+        {"label": "New email", "value": context.get("new_email", "")},
+    ]
+
+    context["detail_rows"] = detail_rows
+=======
+>>>>>>> origin/main
     return render_email("email_change", "email_changed", context, context.get("club"))

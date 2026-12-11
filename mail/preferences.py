@@ -119,9 +119,16 @@ def unsubscribe_extra(kind: str):
 
         text = f"\n\nTo stop receiving {display}, visit: {link}"
         html = (
+<<<<<<< HEAD
+            f'\n\n<p style="color: #6b625a; font-size: 13px;">'
+            f"To stop receiving <strong>{display}</strong>, "
+            f'<a href="{link}" style="color:#b8322e;text-decoration:underline;">'
+            f'unsubscribe here</a>.'
+=======
             f'\n\n<p style="color: #586069; font-size: 13px;">'
             f"To stop receiving <strong>{display}</strong>, "
             f'<a href="{link}">unsubscribe here</a>.'
+>>>>>>> origin/main
             f"</p>"
         )
         return text, html

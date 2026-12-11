@@ -1,4 +1,18 @@
 {% extends "mail/base.html" %}
+<<<<<<< HEAD
+{% load i18n %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">You've been added to <strong>{{ club.name }}</strong>!</p>
+
+<p style="margin:0 0 16px 0;">You're now a member of <strong>{{ club.name }}</strong> on Downtime Market.</p>
+
+<p style="margin:0 0 16px 0;">You can sign in using your existing Downtime Market account at:</p>
+
+{% include "mail/email/_button.html" with href=site_url label="Go to Downtime Market" %}
+
+<p style="margin:16px 0 0 0;font-size:13px;color:#6b625a;">If you didn't expect this, you can safely ignore this email.</p>
+=======
 
 {% block content %}
 <p>You've been added to <strong>{{ club.name }}</strong>!</p>
@@ -12,4 +26,5 @@
 </p>
 
 <p>If you didn't expect this, you can safely ignore this email.</p>
+>>>>>>> origin/main
 {% endblock %}

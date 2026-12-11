@@ -9,6 +9,12 @@ Date: {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}{
 Location: {{ location }}
 
 ---
+<<<<<<< HEAD
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+=======
 This email was sent by {{ club.name }}.
 {% if club.mail_settings.contact_email %}Replies go to {{ club.mail_settings.contact_email }}.{% else %}Replies to this email are not read.{% endif %}
+>>>>>>> origin/main
 {% endautoescape %}

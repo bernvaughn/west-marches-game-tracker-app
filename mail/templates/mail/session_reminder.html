@@ -1,6 +1,19 @@
 {% extends "mail/base.html" %}
 {% load play_sessions_tags %}
 
+<<<<<<< HEAD
+{% block heading %}
+<h1 class="wm-email-heading" style="font-family:'Source Serif 4',Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;line-height:1.3;color:#2b2622;margin:0 0 16px 0;">
+  Reminder: {{ session.title }}
+</h1>
+{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">This reminder was sent {{ days }} day{{ days|pluralize }} before the session.</p>
+
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
+
+=======
 {% block content %}
 <h2>Reminder: {{ session.title }}</h2>
 
@@ -11,4 +24,5 @@
 </p>
 
 <p>This reminder was sent {{ days }} day{{ days|pluralize }} before the session.</p>
+>>>>>>> origin/main
 {% endblock %}

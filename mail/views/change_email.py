@@ -9,6 +9,13 @@ from django.views import View
 
 from accounts.permissions import club_member_required
 from accounts.ratelimit import rate_limit
+<<<<<<< HEAD
+from mail.builders_email_change import (
+    build_confirm_email,
+    build_email_changed_notice,
+)
+=======
+>>>>>>> origin/main
 from mail.forms import ChangeEmailForm
 from mail.service import email_enabled, queue_email
 from mail.tokens import consume, issue, peek
@@ -272,6 +279,8 @@ class ConfirmEmailView(View):
             ),
         }
         return render(request, self.template_name, context)
+<<<<<<< HEAD
+=======
 
 
 def build_confirm_email(context: dict) -> tuple[str, str, str]:
@@ -290,3 +299,4 @@ def build_email_changed_notice(context: dict) -> tuple[str, str, str]:
     subject = "Your email address has been changed"
     context["subject"] = subject
     return render_email("email_change", "email_changed", context, context.get("club"))
+>>>>>>> origin/main

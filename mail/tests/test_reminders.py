@@ -6,7 +6,11 @@ import pytest
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
+<<<<<<< HEAD
+from mail.models import ClubMailSettings, EmailMessage, EmailPreference
+=======
 from mail.models import EmailMessage, EmailPreference
+>>>>>>> origin/main
 from mail.reminders import send_reminders
 from play_sessions.models import PlayerRSVP, PlaySession
 from player_characters.models import Character
@@ -22,7 +26,10 @@ def _make_club_and_members(suffix: str, tz="America/New_York"):
         timezone=tz,
     )
     # Create ClubMailSettings with default reminder_days
+<<<<<<< HEAD
+=======
     from mail.models import ClubMailSettings
+>>>>>>> origin/main
 
     ClubMailSettings.objects.create(club=club)
     admin_user = User.objects.create_user(
@@ -125,25 +132,44 @@ def _disable_notice(membership):
     )
 
 
+<<<<<<< HEAD
+def test_reminder_only_sent_to_members_with_enabled_preference():
+    """Members with reminder disabled don't get emails."""
+=======
 # --- Reminder job tests ---
 
 
 def test_default_reminder_3_days_before():
     """Default one reminder 3 days before session."""
+>>>>>>> origin/main
     data = _make_club_and_members("1")
     club = data["club"]
     gm = data["admin_membership"]
     member1_mem = data["member1_membership"]
     member2_mem = data["member2_membership"]
 
+<<<<<<< HEAD
+    _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _disable_reminder(member2_mem)
+=======
     # Default reminder_days is [3]
     _make_session(club, gm, days_from_now=3, title="Test Session")
     _enable_reminder(member1_mem)
     _enable_reminder(member2_mem)
+>>>>>>> origin/main
 
     send_reminders()
 
     messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+<<<<<<< HEAD
+    assert messages.count() == 2  # admin + member1 (member2 opted out)
+    assert all(m.user in [data["admin_user"], data["member1_user"]] for m in messages)
+
+
+def test_reminder_not_sent_for_cancelled_session():
+    """Cancelled sessions don't generate reminders."""
+=======
     # admin + member1 + member2 (all members, none opted out or said no)
     assert messages.count() == 3
 
@@ -155,12 +181,119 @@ def test_default_reminder_3_days_before():
 
 def test_run_twice_sends_once():
     """Running the job twice sends only once (dedupe)."""
+>>>>>>> origin/main
     data = _make_club_and_members("2")
     club = data["club"]
     gm = data["admin_membership"]
     member1_mem = data["member1_membership"]
     member2_mem = data["member2_membership"]
 
+<<<<<<< HEAD
+    _make_session(club, gm, days_from_now=3, cancelled=True)
+    _enable_reminder(member1_mem)
+    _enable_reminder(member2_mem)
+
+    send_reminders()
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+    assert messages.count() == 0
+
+
+def test_reminder_sent_at_correct_window():
+    """Reminders only sent when session is in the reminder window."""
+    data = _make_club_and_members("3")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    # Session in 10 days - not in default 3-day window
+    _make_session(club, gm, days_from_now=10)
+    _enable_reminder(member1_mem)
+    _enable_reminder(member2_mem)
+
+    send_reminders()
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+    assert messages.count() == 0
+
+
+def test_reminder_multiple_days_config():
+    """Club with multiple reminder days sends for each day."""
+    data = _make_club_and_members("4")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    # Set club to remind at 1 and 3 days
+
+    settings = ClubMailSettings.objects.get(club=club)
+    settings.reminder_days = [1, 3]
+    settings.save()
+
+    # Session in 3 days
+    _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_reminder(member2_mem)
+
+    send_reminders()
+
+    # Should get one reminder (for 3 days)
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+    assert messages.count() == 2  # admin + member1
+
+
+def test_reminder_dedupe_same_session_same_days():
+    """Same session + same days + same user = no duplicate."""
+    data = _make_club_and_members("5")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+
+    send_reminders()
+    send_reminders()  # Run again
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+    assert messages.count() == 1
+
+
+def test_reminder_dedupe_different_days():
+    """Same session + different days = separate reminders."""
+    data = _make_club_and_members("6")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+
+    settings = ClubMailSettings.objects.get(club=club)
+    settings.reminder_days = [1, 3]
+    settings.save()
+
+    # Session in 3 days
+    _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+
+    send_reminders()
+
+    # Manually advance time by 2 days (so session is now in 1 day)
+    # We can't easily mock time, so instead create a session for 1 day
+    _make_session(club, gm, days_from_now=1, title="Session 2")
+    _enable_reminder(member1_mem)
+
+    send_reminders()
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+    assert messages.count() == 2
+
+
+def test_reminder_member_who_said_no_excluded():
+    """Members who answered No don't get reminders."""
+    data = _make_club_and_members("7")
+=======
     _make_session(club, gm, days_from_now=3)
     _enable_reminder(member1_mem)
     _disable_reminder(member2_mem)  # Disable for member2 to isolate test
@@ -176,6 +309,7 @@ def test_run_twice_sends_once():
 def test_member_who_said_no_is_skipped():
     """Member who answered 'no' via PlayerRSVP is skipped."""
     data = _make_club_and_members("3")
+>>>>>>> origin/main
     club = data["club"]
     gm = data["admin_membership"]
     member1_mem = data["member1_membership"]
@@ -185,7 +319,11 @@ def test_member_who_said_no_is_skipped():
     _enable_reminder(member1_mem)
     _enable_reminder(member2_mem)
 
+<<<<<<< HEAD
+    # Member2 says No
+=======
     # member2 answers no (per-player RSVP)
+>>>>>>> origin/main
     PlayerRSVP.objects.create(
         session=session,
         member=member2_mem,
@@ -196,6 +334,12 @@ def test_member_who_said_no_is_skipped():
     send_reminders()
 
     messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+<<<<<<< HEAD
+    # Admin + member1 only (member2 said no)
+    assert messages.count() == 2
+    users = {m.user for m in messages}
+    assert data["member2_user"] not in users
+=======
     # admin + member1 (member2 said no); dedupe keeps one each
     assert messages.count() == 2
     user_emails = {msg.user.email for msg in messages}
@@ -963,6 +1107,7 @@ def test_change_email_contains_old_and_new_times():
 
 
 # --- Answer awareness tests ---
+>>>>>>> origin/main
 
 
 def test_reminder_respects_existing_yes_answer():
@@ -975,7 +1120,11 @@ def test_reminder_respects_existing_yes_answer():
 
     session = _make_session(club, gm, days_from_now=3, title="D&D Night")
     _enable_reminder(member1_mem)
+<<<<<<< HEAD
+    _disable_reminder(member2_mem)
+=======
     _disable_reminder(member2_mem)  # Disable member2 to isolate test
+>>>>>>> origin/main
 
     # Member already answered Yes
     PlayerRSVP.objects.create(
@@ -1077,6 +1226,10 @@ def test_reminder_no_answer_shows_three_buttons():
 
     messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
     assert messages.count() == 2  # admin + member1
+<<<<<<< HEAD
+
+=======
+>>>>>>> origin/main
     msg = messages.get(user=data["member1_user"])
     payload = msg.payload
 
@@ -1100,6 +1253,10 @@ def test_reminder_no_answer_shows_three_buttons():
     assert html.count('<table role="presentation"') == 1
 
 
+<<<<<<< HEAD
+def test_reminder_html_single_card():
+    """RSVP extra renders as a single card with border."""
+=======
 def test_reminder_member_who_answered_no_gets_no_reminder():
     """Member who answered No is skipped (existing behavior)."""
     data = _make_club_and_members("ya4")
@@ -1184,13 +1341,18 @@ def test_reminder_answer_changes_reflected_on_rebuild():
 
 def test_reminder_html_single_card():
     """HTML contains exactly one card (table) for RSVP."""
+>>>>>>> origin/main
     data = _make_club_and_members("ya6")
     club = data["club"]
     gm = data["admin_membership"]
     member1_mem = data["member1_membership"]
     member2_mem = data["member2_membership"]
 
+<<<<<<< HEAD
+    _make_session(club, gm, days_from_now=3, title="Test Session")
+=======
     _make_session(club, gm, days_from_now=3)
+>>>>>>> origin/main
     _enable_reminder(member1_mem)
     _disable_reminder(member2_mem)
 
@@ -1199,10 +1361,17 @@ def test_reminder_html_single_card():
     msg = EmailMessage.objects.get(kind=EmailMessage.Kind.REMINDER, user=data["member1_user"])
     html = msg.payload.html
 
+<<<<<<< HEAD
+    # Exactly one card marker (table) - RSVP card uses exact string for test compat
+    assert html.count('<table role="presentation"') == 1
+    # The card has ink border (1px solid #2b2622) and no border-radius
+    assert html.count("border: 1px solid #2b2622") >= 1
+=======
     # Exactly one card marker (table)
     assert html.count('<table role="presentation"') == 1
     # The card div has border-radius: 6px and overflow: hidden
     assert html.count("border-radius: 6px; overflow: hidden;") == 1
+>>>>>>> origin/main
 
 
 def test_reminder_unsubscribe_after_rsvp_buttons():
@@ -1223,6 +1392,21 @@ def test_reminder_unsubscribe_after_rsvp_buttons():
     text = msg.payload.text
     html = msg.payload.html
 
+<<<<<<< HEAD
+    # In text: RSVP section then unsubscribe
+    rsvp_idx = text.index("Will you come?")
+    unsub_idx = text.index("unsubscribe")
+    assert rsvp_idx < unsub_idx
+
+    # In HTML: RSVP card then unsubscribe in footer
+    rsvp_idx = html.index("Will you come?")
+    unsub_idx = html.index("unsubscribe here")
+    assert rsvp_idx < unsub_idx
+
+
+def test_reminder_suppressed_email_skipped():
+    """Members with .invalid email or DoNotEmail don't get reminders."""
+=======
     # In text, RSVP buttons come before unsubscribe
     rsvp_idx = text.index("Will you come?")
     unsub_idx = text.index("To stop receiving session reminders")
@@ -1518,12 +1702,34 @@ def test_test_email_no_html_entities_in_text():
 
 def test_end_time_on_same_line_in_text():
     """End time appears on same line as start time in reminder text."""
+>>>>>>> origin/main
     data = _make_club_and_members("ya8")
     club = data["club"]
     gm = data["admin_membership"]
     member1_mem = data["member1_membership"]
     member2_mem = data["member2_membership"]
 
+<<<<<<< HEAD
+    _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_reminder(member2_mem)
+
+    # Suppress member2's email
+    from mail.models import DoNotEmail
+
+    DoNotEmail.objects.create(address=data["member2_user"].email)
+
+    send_reminders()
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+    assert messages.count() == 2  # admin + member1
+    users = {m.user for m in messages}
+    assert data["member2_user"] not in users
+
+
+def test_reminder_includes_session_title():
+    """Reminder email includes session title in subject and body."""
+=======
     _make_session(club, gm, days_from_now=3, title="D&D Night")
     _enable_reminder(member1_mem)
     _disable_reminder(member2_mem)
@@ -1546,11 +1752,27 @@ def test_end_time_on_same_line_in_text():
 
 def test_cancel_end_time_on_same_line_in_text():
     """End time appears on same line as start time in cancel text."""
+>>>>>>> origin/main
     data = _make_club_and_members("ya9")
     club = data["club"]
     gm = data["admin_membership"]
     member1_mem = data["member1_membership"]
 
+<<<<<<< HEAD
+    _make_session(club, gm, days_from_now=3, title="Special Session Title")
+    _enable_reminder(member1_mem)
+
+    send_reminders()
+
+    msg = EmailMessage.objects.get(kind=EmailMessage.Kind.REMINDER, user=data["member1_user"])
+    assert "Special Session Title" in msg.subject
+    assert "Special Session Title" in msg.payload.text
+    assert "Special Session Title" in msg.payload.html
+
+
+def test_reminder_includes_date_time_location():
+    """Reminder email includes formatted date, time, and location."""
+=======
     session = _make_session(club, gm, days_from_now=3, title="D&D Night")
     _enable_reminder(member1_mem)
     _enable_notice(member1_mem)
@@ -1576,11 +1798,226 @@ def test_cancel_end_time_on_same_line_in_text():
 
 def test_change_end_time_on_same_line_in_text():
     """End time appears on same line as new start time in change text."""
+>>>>>>> origin/main
     data = _make_club_and_members("ya10")
     club = data["club"]
     gm = data["admin_membership"]
     member1_mem = data["member1_membership"]
 
+<<<<<<< HEAD
+    _make_session(club, gm, days_from_now=3, location="Tavern")
+    _enable_reminder(member1_mem)
+
+    send_reminders()
+
+    msg = EmailMessage.objects.get(kind=EmailMessage.Kind.REMINDER, user=data["member1_user"])
+    payload = msg.payload
+
+    # Text has date and location
+    assert "Tavern" in payload.text
+    assert "Date:" in payload.text
+    assert "Location:" in payload.text
+
+    # HTML has detail block with Date and Location
+    assert "Tavern" in payload.html
+    assert "Date" in payload.html
+    assert "Location" in payload.html
+
+
+def test_reminder_days_pluralization():
+    """Reminder text correctly pluralizes 'day' vs 'days'."""
+    data = _make_club_and_members("ya11")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    # 1 day
+    _make_session(club, gm, days_from_now=1)
+    _enable_reminder(member1_mem)
+    send_reminders()
+
+    msg1 = EmailMessage.objects.get(kind=EmailMessage.Kind.REMINDER, user=data["member1_user"])
+    assert "1 day before" in msg1.payload.text
+
+    # Clean up and test 3 days
+    EmailMessage.objects.all().delete()
+    _make_session(club, gm, days_from_now=3)
+    send_reminders()
+
+    msg3 = EmailMessage.objects.get(kind=EmailMessage.Kind.REMINDER, user=data["member1_user"])
+    assert "3 days before" in msg3.payload.text
+
+
+def test_cancelled_email_sent_to_all_members():
+    """Session cancelled email goes to all members with notice enabled."""
+    data = _make_club_and_members("c1")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3, title="Cancelled Session")
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    from mail.builders_sessions import build_cancelled
+    from mail.service import queue_email
+
+    subject, text, html = build_cancelled(club, session)
+
+    for membership in [member1_mem, member2_mem]:
+        user = membership.user
+        result = queue_email(
+            kind=EmailMessage.Kind.CANCEL,
+            to=user.email,
+            club=club,
+            subject=subject,
+            text=text,
+            html=html,
+            user=user,
+        )
+        assert result.status == "queued"
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    assert messages.count() == 2
+
+
+def test_cancelled_email_content():
+    """Cancelled email has session title, date, time, location."""
+    data = _make_club_and_members("c2")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    session = _make_session(club, gm, days_from_now=3, title="Cancelled Session", location="Tavern")
+    _enable_notice(member1_mem)
+
+    from mail.builders_sessions import build_cancelled
+
+    subject, text, html = build_cancelled(club, session)
+
+    assert "Session cancelled: Cancelled Session" in subject
+    assert "Cancelled Session" in text
+    assert "Tavern" in text
+    assert "Date:" in text
+    assert "Location:" in text
+    assert "Cancelled Session" in html
+    assert "Tavern" in html
+
+
+def test_cancelled_member_who_said_no_still_notified():
+    """Even members who said No get cancellation notice."""
+    data = _make_club_and_members("c3")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    # Member2 says No
+    PlayerRSVP.objects.create(
+        session=session,
+        member=member2_mem,
+        answer=PlayerRSVP.Answer.NO,
+        answered_by=data["member2_user"],
+    )
+
+    from mail.builders_sessions import build_cancelled
+    from mail.service import queue_email
+
+    subject, text, html = build_cancelled(club, session)
+
+    for membership in [member1_mem, member2_mem]:
+        user = membership.user
+        result = queue_email(
+            kind=EmailMessage.Kind.CANCEL,
+            to=user.email,
+            club=club,
+            subject=subject,
+            text=text,
+            html=html,
+            user=user,
+        )
+        assert result.status == "queued"
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    assert messages.count() == 2
+    users = {m.user for m in messages}
+    assert data["member2_user"] in users
+
+
+def test_cancelled_does_not_go_to_opted_out():
+    """Members with notice disabled don't get cancellation email."""
+    data = _make_club_and_members("c4")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_notice(member1_mem)
+    _disable_notice(member2_mem)
+
+    from mail.builders_sessions import build_cancelled
+    from mail.service import queue_email
+
+    subject, text, html = build_cancelled(club, session)
+
+    for membership in [member1_mem, member2_mem]:
+        user = membership.user
+        result = queue_email(
+            kind=EmailMessage.Kind.CANCEL,
+            to=user.email,
+            club=club,
+            subject=subject,
+            text=text,
+            html=html,
+            user=user,
+        )
+        if membership == member2_mem:
+            assert result.status == "refused"
+        else:
+            assert result.status == "queued"
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL)
+    assert messages.count() == 1
+
+
+def test_change_notice_has_calendar_note():
+    """The changed email tells subscribers their calendar feed updates by itself."""
+    data = _make_club_and_members("8")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_reminder(member2_mem)
+    _enable_notice(member1_mem)
+    _enable_notice(member2_mem)
+
+    send_reminders()
+
+    # member2 says no
+    PlayerRSVP.objects.create(
+        session=session,
+        member=member2_mem,
+        answer=PlayerRSVP.Answer.NO,
+        answered_by=data["member2_user"],
+    )
+
+    # Change start time (also update end time to maintain constraint)
+    from play_sessions.core import from_club_local
+
+    target_date = timezone.now().date() + timedelta(days=3)
+    naive_new = timezone.datetime(target_date.year, target_date.month, target_date.day, 20, 0, 0)
+    new_start = from_club_local(club, naive_new)
+
+=======
     session = _make_session(club, gm, days_from_now=3, title="D&D Night")
     _enable_reminder(member1_mem)
     _enable_notice(member1_mem)
@@ -1593,10 +2030,286 @@ def test_change_end_time_on_same_line_in_text():
     target_date = timezone.now().date() + timedelta(days=3)
     naive_new = timezone.datetime(target_date.year, target_date.month, target_date.day, 20, 0, 0)
     new_start = from_club_local(club, naive_new)
+>>>>>>> origin/main
     session.starts_at = new_start
     session.ends_at = new_start + timedelta(hours=3)
     session.save()
 
+<<<<<<< HEAD
+    note_substring = "calendar feed"
+
+    change_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CHANGE)
+    assert change_messages.count() == 2
+    for msg in change_messages:
+        payload = msg.payload
+        assert payload is not None
+        assert note_substring in payload.text
+        assert note_substring in payload.html
+        # The note comes after the details block and before the footer.
+        text = payload.text
+        assert text.index("Location:") < text.index(note_substring) < text.index("---")
+        html = payload.html
+        # In new layout, Location is a detail label without colon
+        # Footer contains "This email was sent by"
+        assert (
+            html.index("Location")
+            < html.index(note_substring)
+            < html.index("This email was sent by")
+        )
+
+
+def test_change_notice_dedupe_includes_new_start():
+    """Change notice dedupe key includes new start; changing again sends for new time."""
+    data = _make_club_and_members("9")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_notice(member1_mem)
+    _disable_reminder(member2_mem)
+    _disable_notice(member2_mem)
+
+    send_reminders()
+
+    from play_sessions.core import from_club_local
+
+    # First change
+    target_date = timezone.now().date() + timedelta(days=3)
+    naive_new1 = timezone.datetime(target_date.year, target_date.month, target_date.day, 20, 0, 0)
+    new_start1 = from_club_local(club, naive_new1)
+
+    session.starts_at = new_start1
+    session.ends_at = new_start1 + timedelta(hours=3)
+    session.save()
+
+    change_messages1 = EmailMessage.objects.filter(kind=EmailMessage.Kind.CHANGE)
+    assert change_messages1.count() == 1
+
+    # Second change - different time
+    naive_new2 = timezone.datetime(target_date.year, target_date.month, target_date.day, 21, 0, 0)
+    new_start2 = from_club_local(club, naive_new2)
+
+    session.starts_at = new_start2
+    session.ends_at = new_start2 + timedelta(hours=3)
+    session.save()
+
+    change_messages2 = EmailMessage.objects.filter(kind=EmailMessage.Kind.CHANGE)
+    # Should have one more (total 2)
+    assert change_messages2.count() == 2
+
+
+def test_change_notice_same_time_no_duplicate():
+    """Changing to the same time doesn't send duplicate notice."""
+    data = _make_club_and_members("10")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+    _enable_notice(member1_mem)
+
+    send_reminders()
+
+    from play_sessions.core import from_club_local
+
+    target_date = timezone.now().date() + timedelta(days=3)
+    naive_new = timezone.datetime(target_date.year, target_date.month, target_date.day, 20, 0, 0)
+    new_start = from_club_local(club, naive_new)
+
+    session.starts_at = new_start
+    session.ends_at = new_start + timedelta(hours=3)
+    session.save()
+
+    change_messages1 = EmailMessage.objects.filter(kind=EmailMessage.Kind.CHANGE)
+    assert change_messages1.count() == 1
+
+    # Change to same time again
+    session.starts_at = new_start
+    session.ends_at = new_start + timedelta(hours=3)
+    session.save()
+
+    change_messages2 = EmailMessage.objects.filter(kind=EmailMessage.Kind.CHANGE)
+    assert change_messages2.count() == 1
+
+
+def test_change_notice_only_to_notice_enabled():
+    """Only members with notice enabled get change email."""
+    data = _make_club_and_members("11")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+    member2_mem = data["member2_membership"]
+
+    session = _make_session(club, gm, days_from_now=3)
+    _enable_notice(member1_mem)
+    _disable_notice(member2_mem)
+
+    from play_sessions.core import from_club_local
+
+    target_date = timezone.now().date() + timedelta(days=3)
+    naive_new = timezone.datetime(target_date.year, target_date.month, target_date.day, 20, 0, 0)
+    new_start = from_club_local(club, naive_new)
+
+    session.starts_at = new_start
+    session.ends_at = new_start + timedelta(hours=3)
+    session.save()
+
+    change_messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.CHANGE)
+    assert change_messages.count() == 1
+    assert change_messages[0].user == data["member1_user"]
+
+
+def test_change_notice_content():
+    """Change email has old/new date, time, location."""
+    data = _make_club_and_members("12")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    session = _make_session(club, gm, days_from_now=3, location="Tavern")
+    _enable_notice(member1_mem)
+
+    from mail.builders_sessions import build_changed
+
+    old_start = session.starts_at - timedelta(days=1)
+    new_start = session.starts_at
+
+    subject, text, html = build_changed(club, session, old_start, new_start)
+
+    assert "Session changed:" in subject
+    assert "Old date:" in text
+    assert "New date:" in text
+    assert "Tavern" in text
+    assert "Location:" in text
+    assert "Old date:" in html
+    assert "New date:" in html
+    assert "Tavern" in html
+
+
+def test_cancelled_and_change_use_same_template_as_reminder():
+    """Cancelled and change emails use the same base template as reminders."""
+    data = _make_club_and_members("13")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    session = _make_session(club, gm, days_from_now=3, location="Tavern")
+    _enable_notice(member1_mem)
+
+    from mail.builders_sessions import build_cancelled, build_changed
+    from mail.service import queue_email
+
+    old_start = session.starts_at - timedelta(days=1)
+
+    for template, kind in [
+        ("session_reminder", EmailMessage.Kind.REMINDER),
+        ("session_cancelled", EmailMessage.Kind.CANCEL),
+        ("session_changed", EmailMessage.Kind.CHANGE),
+    ]:
+        if template == "session_reminder":
+            subject, text, html = build_changed(club, session, old_start, session.starts_at)
+        elif template == "session_cancelled":
+            subject, text, html = build_cancelled(club, session)
+        else:
+            subject, text, html = build_changed(club, session, old_start, session.starts_at)
+
+        result = queue_email(
+            kind=kind,
+            to=data["member1_user"].email,
+            club=club,
+            subject=subject,
+            text=text,
+            html=html,
+            user=data["member1_user"],
+        )
+        assert result.status == "queued"
+
+    messages = EmailMessage.objects.filter(user=data["member1_user"])
+    assert messages.count() == 3
+    for msg in messages:
+        assert msg.payload is not None
+        # All should have the shared layout markers
+        assert "Adventurer" in msg.payload.html
+        assert 'class="footer"' in msg.payload.html or "wm-email-footer" in msg.payload.html
+
+
+def test_reminder_admin_also_gets_email():
+    """Club admin also receives reminder if they have a membership."""
+    data = _make_club_and_members("14")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    _make_session(club, gm, days_from_now=3)
+    _enable_reminder(gm)  # Admin has reminder enabled
+    _enable_reminder(member1_mem)
+
+    send_reminders()
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+    # Admin + member1
+    assert messages.count() == 2
+    users = {m.user for m in messages}
+    assert data["admin_user"] in users
+    assert data["member1_user"] in users
+
+
+def test_reminder_character_not_required():
+    """Members without characters still get reminders if they have reminder enabled."""
+    data = _make_club_and_members("15")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    # Delete member1's characters
+    from player_characters.models import Character
+
+    Character.objects.filter(owner=member1_mem).delete()
+
+    _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+
+    send_reminders()
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+    assert messages.count() == 2  # admin + member1
+    assert any(m.user == data["member1_user"] for m in messages)
+
+
+def test_reminder_excludes_membership_without_user():
+    """Memberships without a user (shouldn't happen) are skipped gracefully."""
+    data = _make_club_and_members("16")
+    club = data["club"]
+    gm = data["admin_membership"]
+    member1_mem = data["member1_membership"]
+
+    _make_session(club, gm, days_from_now=3)
+    _enable_reminder(member1_mem)
+
+    # Create a membership without a user (edge case)
+    from accounts.models import Membership
+
+    Membership.objects.create(club=club)  # No user
+
+    send_reminders()
+
+    messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+    # Should not crash, and should only send to valid members
+    assert messages.count() >= 2
+
+
+def test_send_reminders_job_registered():
+    """The send_reminders job is registered."""
+    from mail.jobs import get_job
+
+    job = get_job("send_reminders")
+    assert job is not None
+    assert job.__name__ == "send_reminders"
+=======
     from mail.models import EmailMessage
 
     msg = EmailMessage.objects.get(kind=EmailMessage.Kind.CHANGE, user=data["member1_user"])
@@ -1609,3 +2322,4 @@ def test_change_end_time_on_same_line_in_text():
     new_date_line = new_date_lines[0]
     assert "at" in new_date_line
     assert "-" in new_date_line
+>>>>>>> origin/main

@@ -10,4 +10,8 @@ If you did not log in recently, please contact your club administrators immediat
 {% for line in footer_lines %}
 {{ line }}
 {% endfor %}
+<<<<<<< HEAD
 {% endautoescape %}
+=======
+{% endautoescape %}
+>>>>>>> origin/main
