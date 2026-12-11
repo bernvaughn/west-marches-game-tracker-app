@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts import approvals
+from accounts.features import feature_enabled
 from accounts.permissions import is_club_admin, is_game_master
 from player_characters.selection import own_characters
 
@@ -52,29 +53,35 @@ def build_session_desk(request):
         bulk_award_url = wrapup["bulk_award_url"]
         downtime_url = wrapup["downtime_url"]
 
-    after = [
-        ("Award Loot to Party", bulk_award_url),
-        ("Downtime points", downtime_url),
-        ("Map", reverse("map:index", args=[club.slug])),
-        ("Character slips", reverse("characters:slips", args=[club.slug])),
-    ]
+    after = [("Award Loot to Party", bulk_award_url)]
+    if feature_enabled(club, "downtime"):
+        after.append(("Downtime points", downtime_url))
+    if feature_enabled(club, "map"):
+        after.append(("Map", reverse("map:index", args=[club.slug])))
+    after.append(("Character slips", reverse("characters:slips", args=[club.slug])))
 
-    after_tools = [
-        ("Map", reverse("map:index", args=[club.slug])),
-        ("Character slips", reverse("characters:slips", args=[club.slug])),
-    ]
+    after_tools = []
+    if feature_enabled(club, "map"):
+        after_tools.append(("Map", reverse("map:index", args=[club.slug])))
+    after_tools.append(("Character slips", reverse("characters:slips", args=[club.slug])))
 
     wrapup_title = wrapup_session_obj.title if wrapup_session_obj else None
-    before = next_session_block(club, now)
+    # When sessions are off, hide the coming-up block, the wrap-up and the
+    # before block.
+    sessions_on = feature_enabled(club, "sessions")
+    if not sessions_on:
+        coming_up = []
+        wrapup = None
+        before = None
+    else:
+        coming_up = upcoming_sessions(club, timezone.now(), membership, 3)["sessions"]
+        before = next_session_block(club, now)
 
     dashboard_url = None
     if own_characters(request).exists():
         dashboard_url = reverse("accounts:player_dashboard", args=[club.slug])
 
     from play_sessions.core import can_manage_sessions
-    from play_sessions.upcoming import upcoming_sessions
-
-    coming_up = upcoming_sessions(club, timezone.now(), membership, 3)["sessions"]
 
     return {
         "waiting": waiting,
