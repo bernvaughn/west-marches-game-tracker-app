@@ -25,6 +25,7 @@ from agent_access.services.pending import (
     check_pending_cap,
     find_by_idempotency_key,
 )
+from items.where_used import usage_warnings
 from ledger.coins import format_coins
 
 from .server import ToolError, agent_tool
@@ -82,9 +83,11 @@ def _review_url_change(mcp_ctx: Context, club, change: ProposedChange) -> str:
     return base + path
 
 
-def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
+def _serialize_change(
+    change: ProposedChange, mcp_ctx: Context, warnings: list[str] | None = None
+) -> dict[str, Any]:
     """Serialize a ProposedChange for MCP responses."""
-    return {
+    result = {
         "proposed_change_id": change.pk,
         "kind": change.kind,
         "status": change.status,
@@ -104,6 +107,9 @@ def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any
             else None
         ),
     }
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 @agent_tool
@@ -400,7 +406,16 @@ def propose_item_update(
                 raise ToolError(f"{exc}: {msg}") from exc
             raise ToolError(str(exc)) from exc
 
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    # Compute warnings for rename
+    warnings = []
+    new_name = raw.get("new_name", "").strip()
+    if new_name and new_name.casefold() != name.casefold():
+        from accounts.permissions import can_see_gm_details
+
+        can_see_gm = can_see_gm_details(ctx.user, ctx.club)
+        warnings = usage_warnings(ctx.club, "item_update", raw, can_see_gm=can_see_gm)
+
+    return _serialize_change(change, mcp_ctx, warnings=warnings) | {"created": created}
 
 
 @agent_tool
@@ -475,7 +490,13 @@ def propose_item_retire(
                 raise ToolError(f"{exc}: {msg}") from exc
             raise ToolError(str(exc)) from exc
 
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    # Compute warnings for retire
+    from accounts.permissions import can_see_gm_details
+
+    can_see_gm = can_see_gm_details(ctx.user, ctx.club)
+    warnings = usage_warnings(ctx.club, "item_retire", raw, can_see_gm=can_see_gm)
+
+    return _serialize_change(change, mcp_ctx, warnings=warnings) | {"created": created}
 
 
 @agent_tool(read_only=True)
