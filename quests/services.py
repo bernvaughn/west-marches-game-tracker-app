@@ -2,6 +2,7 @@ from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
+from accounts.features import feature_enabled
 from items.services import StackedPricingService
 from items.unit_notes import with_unit_summary
 from ledger.services import InsufficientItems, Line, available_items, record_many
@@ -175,7 +176,10 @@ def needed_by_open_quests(character, today=None):
     """Map item id to the open quests asking for it that this character can still complete.
 
     Open means live today, under the club limit and under this character's limit.
+    Returns {} when quests are off for the character's club.
     """
+    if not feature_enabled(character.club, "quests"):
+        return {}
     from django.db.models import Count
 
     from .models import Quest
