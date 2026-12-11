@@ -84,4 +84,4 @@ Additional demo data:
 4. Add the header `Authorization: Bearer wm_demo_local_token_change_me`.
 5. Connect and call the `whoami` tool.
 
-The demo token is for local use only and must never exist on a hosted site. OAuth sign-in also works: pick **OAuth** in the Inspector, add no header, then sign in and approve a club where you are a game master.# CI trigger
+The demo token is for local use only and must never exist on a hosted site. OAuth sign-in also works: pick **OAuth** in the Inspector, add no header, then sign in and approve a club where you are a game master.
