@@ -9,20 +9,25 @@ from .models import ClubMailSettings
 _extras_registry: dict[str, list] = {}
 
 
-def register_email_extra(kind: str, fn):
+def register_email_extra(kind: str, fn, order: int = 100):
     """Register an extra content function for a given email kind.
 
     fn(context) -> (text, html) where html is already mark_safe'd if needed.
-    Multiple extras per kind are supported; they are concatenated.
+    Multiple extras per kind are supported; they are concatenated in order.
+    Args:
+        kind: Email kind (e.g., "reminder", "cancel", "change").
+        fn: Function that returns (text, html).
+        order: Sort order (lower runs first). Default 100.
+               Use higher values (e.g., 900) for unsubscribe to run last.
     """
-    _extras_registry.setdefault(kind, []).append(fn)
+    _extras_registry.setdefault(kind, []).append((order, fn))
 
 
 def render_extras(kind: str, context: dict) -> tuple[str, str]:
-    """Render all extras for a kind, concatenating their output."""
+    """Render all extras for a kind, concatenating their output in order."""
     text_parts = []
     html_parts = []
-    for fn in _extras_registry.get(kind, []):
+    for _order, fn in sorted(_extras_registry.get(kind, []), key=lambda x: x[0]):
         t, h = fn(context)
         text_parts.append(t)
         html_parts.append(h)
