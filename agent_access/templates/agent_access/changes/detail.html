@@ -34,7 +34,7 @@
           {% if slot.options %}
             <ul class="mb-0">
             {% for opt in slot.options %}
-              <li><a href="{% url 'items:detail' club.slug opt.item_id %}">{{ opt.item_name }}</a> x{{ opt.qty_min }}{% if opt.qty_max != opt.qty_min %}-{{ opt.qty_max }}{% endif %} (weight {{ opt.weight }}){% if opt.unit_name %} {{ opt.unit_name }}{% endif %}</li>
+              <li><a href="{% url 'items:detail' club.slug opt.item_id %}">{{ opt.item_name }}</a> x{{ opt.qty_min }}{% if opt.qty_max != opt.qty_min %}-{{ opt.qty_max }}{% endif %} (weight {{ opt.weight }})</li>
             {% endfor %}
             </ul>
           {% endif %}
@@ -110,6 +110,7 @@
     </div>
   {% endif %}
   <p class="text-muted small mt-2">Total references: {{ usage.total_references }}</p>
+</div>
 {% include "components/card_close.html" %}
 {% endif %}
 
