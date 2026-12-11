@@ -16,6 +16,7 @@ from player_characters import life
 from player_characters.selection import selected_character
 from quests import services
 from quests.models import Quest, QuestCompletion
+from quests.services import _missing_text
 from quests.turnin import turnin_context
 
 
@@ -117,6 +118,10 @@ def index(request, club_slug):
             q.notice_label = "Full"
             q.notice_url = reverse("quests:detail", args=[request.club.slug, q.pk])
         taken_down.append(q)
+    ready_count = sum(1 for q in board if q.turn_in_url is not None)
+    turn_in_all_url = None
+    if character is not None and ready_count >= 2 and not blocked:
+        turn_in_all_url = reverse("quests:turn_in_all", args=[request.club.slug])
     celebration = request.session.pop("quest_celebration", None)
     if celebration and celebration.get("club") != request.club.slug:
         celebration = None
@@ -129,6 +134,8 @@ def index(request, club_slug):
             "character": character,
             "is_admin": is_admin,
             "celebration": celebration,
+            "ready_count": ready_count,
+            "turn_in_all_url": turn_in_all_url,
         },
     )
 
@@ -188,14 +195,6 @@ def detail(request, club_slug, pk):
             "club_left": club_left,
             "is_admin": _is_admin(request),
         },
-    )
-
-
-def _missing_text(missing):
-    return (
-        "Missing "
-        + ", ".join(StackedPricingService.unit_label(item, n) for item, n in missing)
-        + "."
     )
 
 
@@ -270,3 +269,72 @@ def turn_in(request, club_slug, pk):
         )
         return redirect("quests:index", club_slug=request.club.slug)
     return detail_url
+
+
+@club_member_required
+@require_POST
+def turn_in_all(request, club_slug):
+    character = selected_character(request)
+    index_url = reverse("quests:index", args=[club_slug])
+    if character is None:
+        messages.error(request, "You have no character in this club.")
+        return redirect(index_url)
+
+    blocked = life.buy_block_reason(character)
+    if blocked:
+        messages.error(request, blocked)
+        return redirect(index_url)
+
+    completed, failed = services.turn_in_all(character, request.user)
+    if not completed and not failed:
+        messages.error(request, "No quests are ready to turn in.")
+        return redirect(index_url)
+
+    names = [q.name for q in completed]
+    quests_joined = ", ".join(names)
+
+    if completed:
+        # One toast listing every quest with its rewards.
+        parts = []
+        all_rows = []
+        for quest in completed:
+            rows = _reward_rows(quest)
+            all_rows.extend(rows)
+            labels = [row["label"] for row in rows]
+            reward_summary = ", ".join(labels) if labels else "no reward"
+            parts.append(f"{quest.name} ({reward_summary})")
+        toast_message = f"✦ {character.name} turned in {len(completed)} quests: " + "; ".join(parts)
+        messages.success(request, toast_message, extra_tags="toast-success")
+
+        # Set ONE celebration for the fanfare panel.
+        request.session["quest_celebration"] = {
+            "club": request.club.slug,
+            "quests": names,
+            "quest": quests_joined,
+            "character": character.name,
+            "rows": all_rows,
+        }
+
+    # Name each failed quest.
+    for quest, reason in failed:
+        messages.error(request, f"{quest.name}: {reason}")
+
+    if is_htmx(request):
+        trigger = {
+            "questCompleted": True,
+        }
+        if completed:
+            trigger["toast"] = {
+                "message": toast_message,
+                "type": "success",
+            }
+        return hx_response(redirect=index_url, trigger=trigger)
+
+    if failed:
+        messages.error(
+            request,
+            f"{character} turned in {len(completed)} quest(s). "
+            f"{len(failed)} quest(s) could not be completed.",
+            extra_tags="toast-success",
+        )
+    return redirect(index_url)
