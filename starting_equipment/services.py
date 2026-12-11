@@ -127,9 +127,10 @@ def would_grant(
         if bg_entry.lines.filter(is_choice=True, choice_group__gt="").exists():
             return True
 
-    # Check level coins
+    # Check level coins or coin bag
     if character_level > 1:
-        if template.level_coins.filter(level=character_level).exists():
+        level_row = template.level_coins.filter(level=character_level).first()
+        if level_row and (level_row.coins_cp > 0 or level_row.coin_bag_id):
             return True
 
     return False
@@ -147,7 +148,7 @@ def _no_template_message() -> str:
 def _empty_template_message() -> str:
     return (
         "This starting equipment template has no class entries, background entries, "
-        "or level coins, so there is nothing to grant."
+        "or level coins or coin bags, so there is nothing to grant."
     )
 
 
@@ -220,7 +221,7 @@ def explain_starting_equipment(
 
     Codes:
     - no_template: template is None or belongs to another club.
-    - empty_template: template has no class entries, background entries or level coins.
+    - empty_template: template has no class entries, background entries or level coins or coin bags.
     - class_missing: class text blank and no class_option FK.
     - class_custom: class text set, class_option None.
     - class_no_entry: class_option set, template has no entry for it.
@@ -428,9 +429,9 @@ def apply_starting_equipment(
     """
     Apply starting equipment for a character.
 
-    Creates one ledger entry with all granted items and coins.
-    Returns a StartingEquipmentResult with the ledger entry (or None) and
-    a list of reasons explaining why any gear was not granted.
+    Creates one ledger entry with all granted items, coins and the level
+    coin bag. Returns a StartingEquipmentResult with the ledger entry (or
+    None) and a list of reasons explaining why any gear was not granted.
 
     Choice groups: for each class/background entry, all non-choice lines are
     granted, plus exactly one picked line per non-empty choice_group.
@@ -497,14 +498,27 @@ def apply_starting_equipment(
 
         lines.extend(_granted_lines(bg_entry.lines, picks=bg_picks))
 
-    # 3. Level coins for level > 1
+    # 3. Level coins and coin bag for level > 1
     if character_level > 1:
-        level_coins_entry = template.level_coins.filter(
-            level=character_level,
-        ).first()
+        level_coins_entry = (
+            template.level_coins.select_related("coin_bag")
+            .filter(
+                level=character_level,
+            )
+            .first()
+        )
 
         if level_coins_entry:
             total_coins += level_coins_entry.coins_cp
+            # Grant the coin bag if the row has one
+            if level_coins_entry.coin_bag_id:
+                lines.append(
+                    LedgerLine(
+                        item=level_coins_entry.coin_bag,
+                        quantity=1,
+                        coins=0,
+                    )
+                )
 
     # Note: approved magic item requests are already granted immediately by
     # request_decide (approve). They are intentionally NOT re-granted here to
