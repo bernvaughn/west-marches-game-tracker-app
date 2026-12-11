@@ -172,11 +172,12 @@ def test_no_trade_or_transfer_category_for_any_role(rf, login):
         assert "trade" not in html.lower() and "transfer" not in html.lower(), role
 
     c = login(player)
-    # Character detail page: no transfer link, no "In open trades" text
+    # Character detail page: no transfer link, no "In open trades" text, no "Held"
     detail_url = reverse("characters:detail", args=[club.slug, character.pk])
     detail_html = c.get(detail_url).content.decode()
     assert f"/c/{club.slug}/characters/transfer/" not in detail_html
     assert "In open trades" not in detail_html
+    assert "Held" not in detail_html
     # Topbar: no Trades shortcut
     home_html = c.get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
     nav = home_html[home_html.index('<nav class="site-header') :]

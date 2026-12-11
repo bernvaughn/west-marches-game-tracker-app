@@ -76,6 +76,7 @@ class TestApplyStartingEquipment:
         [
             ("character_level_5", "level_coins", 6500),
             ("character_level_10", "level_coins_lvl_10", 16500),
+            ("character_level_5", None, 1500),
         ],
     )
     def test_level_coins_applied_for_level_gt_1(
@@ -93,7 +94,8 @@ class TestApplyStartingEquipment:
     ):
         """Level coins applied for character level > 1 from LevelCoins table."""
         character = request.getfixturevalue(char_fixture)
-        request.getfixturevalue(coins_fixture)
+        if coins_fixture is not None:
+            request.getfixturevalue(coins_fixture)
 
         result = apply_starting_equipment(character, template, game_master_user)
         entry = result.entry

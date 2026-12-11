@@ -76,7 +76,7 @@ def _ready_result(club, player, character):
     )
 
 
-def _ready_result_for(scenario, club, player, character, monkeypatch=None):
+def _ready_result_for(scenario, club, player, character, monkeypatch):
     """Apply a scenario (dead/archived/none/cannot_act) and return the ready result."""
     if scenario == "dead":
         character.died_on = timezone.localdate()
@@ -1089,6 +1089,8 @@ def test_info_rows_two_row_cap_and_order(club, player, character):
     assert info_keys == ["info_description"]
 
 
+@pytest.mark.django_db
+@pytest.mark.story("U173")
 @pytest.mark.parametrize("scenario", ["dead", "archived", "none", "cannot_act"])
 def test_info_rows_suppressed_for_scenario(scenario, club, player, character, monkeypatch):
     if scenario != "none":
@@ -1188,6 +1190,8 @@ def test_info_abilities_row_never_done(club, player, character):
     assert row["done"] is False
 
 
+@pytest.mark.django_db
+@pytest.mark.story("U173")
 @pytest.mark.parametrize("scenario", ["dead", "archived", "none", "cannot_act"])
 def test_info_abilities_suppressed_for_scenario(scenario, club, player, character, monkeypatch):
     if scenario != "none":
