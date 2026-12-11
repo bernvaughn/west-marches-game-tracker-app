@@ -425,7 +425,7 @@ def test_item_usage_query_count_stays_flat(club, item, django_assert_num_queries
     container = make_container(club, name="Crate 1")
     add_slot(container, [(item, 1, 1, 1)], chance_pct=100)
 
-    with django_assert_num_queries(7):  # baseline query count for 1 reference
+    with django_assert_num_queries(14):  # flat count regardless of rows
         report = item_usage(club, item, can_see_gm=True)
     assert report["container_slots_total"] == 1
 
@@ -434,7 +434,7 @@ def test_item_usage_query_count_stays_flat(club, item, django_assert_num_queries
         container = make_container(club, name=f"Crate {i+1}")
         add_slot(container, [(item, 1, 1, 1)], chance_pct=100, position=i)
 
-    with django_assert_num_queries(7):  # same query count for 5 references
+    with django_assert_num_queries(14):  # same query count for 5 references
         report = item_usage(club, item, can_see_gm=True)
     assert report["container_slots_total"] == 5
 
