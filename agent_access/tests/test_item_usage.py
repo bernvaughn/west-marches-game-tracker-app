@@ -1,0 +1,247 @@
+"""Tests for the get_item_usage MCP tool and warnings on propose tools."""
+
+import pytest
+
+from agent_access.mcp.tools_lookup import get_item_usage
+
+pytestmark = [pytest.mark.django_db]
+
+
+# ---- get_item_usage MCP tool ----
+
+
+def test_get_item_usage_empty_report(call, gm_connection, club, item):
+    """An unused item returns an empty report."""
+    _, secret = gm_connection
+    _, res = call(secret, "get_item_usage", item_id=item.pk)
+    data = res["structuredContent"]
+
+    assert data["total_references"] == 0
+    assert data["container_slots_total"] == 0
+    assert data["shop_stock_total"] == 0
+    assert data["quest_requirements_total"] == 0
+    assert data["quest_rewards_total"] == 0
+    assert data["downtime_rewards_total"] == 0
+    assert data["starting_equipment_total"] == 0
+
+
+def test_get_item_usage_cross_club_refused(
+    call, gm_connection, other_club_gm_connection, club, other_club, item
+):
+    """An item from another club is refused."""
+    conn1, secret1 = gm_connection
+    _, secret2 = other_club_gm_connection
+
+    # Connection 2 (other club) tries to access item in club A
+    is_err, res = call(secret2, "get_item_usage", item_id=item.pk)
+    assert is_err is True
+
+
+def test_get_item_usage_container_slots(call, gm_connection, club, item):
+    """Container slot references appear in the report."""
+    from items.tests.factories import add_slot, make_container
+
+    _, secret = gm_connection
+    container = make_container(club, name="Loot Crate")
+    add_slot(container, [(item, 1, 2, 1)], chance_pct=50)
+
+    _, res = call(secret, "get_item_usage", item_id=item.pk)
+    data = res["structuredContent"]
+
+    assert data["container_slots_total"] == 1
+    assert len(data["container_slots"]) == 1
+    assert data["container_slots"][0]["container_name"] == "Loot Crate"
+
+
+def test_get_item_usage_unknown_slot_hidden_for_non_gm(gm_connection, club, item, player):
+    """An unknown=True slot is hidden for non-GM callers."""
+    from accounts.models import Membership
+    from agent_access.mcp.server import AgentContext
+    from agent_access.tokens import create_token
+    from items.tests.factories import add_slot, make_container
+
+    # Ensure player is not GM
+    member = Membership.objects.get(user=player, club=club)
+    member.is_game_master = False
+    member.is_club_admin = False
+    member.save()
+
+    conn, _ = create_token(player, club, "Player agent")
+    ctx = AgentContext(connection=conn, user=player, club=club)
+
+    container = make_container(club, name="Mystery Box")
+    add_slot(container, [(item, 1, 1, 1)], chance_pct=100, unknown=True)
+
+    data = get_item_usage(ctx, item.pk)
+    assert data["container_slots_total"] == 1
+    assert data["container_slots"] == []
+
+
+def test_get_item_usage_unknown_slot_shown_for_gm(call, gm_connection, club, item):
+    """An unknown=True slot is shown for GM callers."""
+    from items.tests.factories import add_slot, make_container
+
+    _, secret = gm_connection
+    container = make_container(club, name="Mystery Box")
+    add_slot(container, [(item, 1, 1, 1)], chance_pct=100, unknown=True)
+
+    _, res = call(secret, "get_item_usage", item_id=item.pk)
+    data = res["structuredContent"]
+    assert data["container_slots_total"] == 1
+    assert len(data["container_slots"]) == 1
+
+
+# ---- propose_item_retire warnings ----
+
+
+def test_propose_item_retire_returns_warnings(call, gm_connection, club, item):
+    """propose_item_retire returns warnings when item has references."""
+    from shops.models import Shop, ShopStock
+
+    _, secret = gm_connection
+    shop = Shop.objects.create(
+        club=club,
+        name="Test Shop",
+        keeper_name="K",
+        keeper_description="",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+        street_position=0,
+        symbol="",
+        sell_percent=100,
+        buy_percent=50,
+    )
+    ShopStock.objects.create(shop=shop, item=item, quantity=1)
+
+    _, res = call(secret, "propose_item_retire", name=item.name)
+    data = res["structuredContent"]
+
+    assert "warnings" in data
+    assert len(data["warnings"]) >= 1
+    assert "Retiring" in data["warnings"][0]
+
+
+def test_propose_item_retire_no_warnings_for_unused(call, gm_connection, club, item):
+    """propose_item_retire returns no warnings for an unused item."""
+    _, secret = gm_connection
+    _, res = call(secret, "propose_item_retire", name=item.name)
+    data = res["structuredContent"]
+
+    assert data.get("warnings") is None or data.get("warnings") == []
+
+
+# ---- propose_item_update warnings ----
+
+
+def test_propose_item_update_rename_returns_warnings(call, gm_connection, club, item):
+    """propose_item_update with new_name returns warnings when item has references."""
+    from shops.models import Shop, ShopStock
+
+    _, secret = gm_connection
+    shop = Shop.objects.create(
+        club=club,
+        name="Test Shop",
+        keeper_name="K",
+        keeper_description="",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+        street_position=0,
+        symbol="",
+        sell_percent=100,
+        buy_percent=50,
+    )
+    ShopStock.objects.create(shop=shop, item=item, quantity=1)
+
+    _, res = call(secret, "propose_item_update", name=item.name, new_name="Renamed Item")
+    data = res["structuredContent"]
+
+    assert "warnings" in data
+    assert len(data["warnings"]) >= 1
+    assert "Renaming" in data["warnings"][0]
+
+
+def test_propose_item_update_plain_no_warnings(call, gm_connection, club, item):
+    """A plain update (no new_name) returns no warnings."""
+    _, secret = gm_connection
+    _, res = call(secret, "propose_item_update", name=item.name, description="New desc")
+    data = res["structuredContent"]
+
+    assert data.get("warnings") is None or data.get("warnings") == []
+
+
+# ---- validate warnings ----
+
+
+def test_validate_returns_warnings_for_retire(call, gm_connection, club, item):
+    """validate returns warnings for item_retire with valid: true."""
+    from shops.models import Shop, ShopStock
+
+    _, secret = gm_connection
+    shop = Shop.objects.create(
+        club=club,
+        name="Test Shop",
+        keeper_name="K",
+        keeper_description="",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+        street_position=0,
+        symbol="",
+        sell_percent=100,
+        buy_percent=50,
+    )
+    ShopStock.objects.create(shop=shop, item=item, quantity=1)
+
+    _, res = call(secret, "validate", kind="item_retire", payload={"name": item.name})
+    data = res["structuredContent"]
+
+    assert data["valid"] is True
+    assert "warnings" in data
+    assert len(data["warnings"]) >= 1
+
+
+def test_validate_returns_warnings_for_update_rename(call, gm_connection, club, item):
+    """validate returns warnings for item_update rename with valid: true."""
+    from shops.models import Shop, ShopStock
+
+    _, secret = gm_connection
+    shop = Shop.objects.create(
+        club=club,
+        name="Test Shop",
+        keeper_name="K",
+        keeper_description="",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+        street_position=0,
+        symbol="",
+        sell_percent=100,
+        buy_percent=50,
+    )
+    ShopStock.objects.create(shop=shop, item=item, quantity=1)
+
+    _, res = call(
+        secret, "validate", kind="item_update", payload={"name": item.name, "new_name": "New Name"}
+    )
+    data = res["structuredContent"]
+
+    assert data["valid"] is True
+    assert "warnings" in data
+    assert len(data["warnings"]) >= 1
+
+
+def test_validate_no_warnings_for_plain_update(call, gm_connection, club, item):
+    """validate returns no warnings for plain item_update."""
+    _, secret = gm_connection
+    _, res = call(
+        secret,
+        "validate",
+        kind="item_update",
+        payload={"name": item.name, "description": "New desc"},
+    )
+    data = res["structuredContent"]
+
+    assert data["valid"] is True
+    assert data.get("warnings") is None or data.get("warnings") == []
