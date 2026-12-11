@@ -2123,35 +2123,35 @@ Open questions:
 - Existing characters that already claimed regular gear still need the magic step.
 - The dashboard "Claim starting equipment" row and the character sheet button get a magic step row and button.
 - An admin can see the state on the character admin.
-- Admin "mark starting items done" sets both the regular and magic claim records as done (U196).
+- Admin "mark starting items done" sets a mark that overrides both claim records. It does not rewrite them. Undo removes the mark. (U196).
 
 **U195 Inventory lock.** As a player, I want my inventory locked until I have claimed my starting equipment and my magic starting items, so a new character cannot trade before it is ready. *(player_characters, starting_equipment, shops, quests, items)*
 - The lock runs from creation until both claims are complete: regular starting equipment granted (or nothing to grant) and the magic step done (no slot open).
-- It blocks: shop buy, player-shop buy and sell, sell, sell junk, quest turn-in, and opening any container (including seeded packs such as Explorer's Pack).
+- It blocks: shop buy, player-shop buy and sell, sell, sell junk, quest turn-in, opening any container (including seeded packs such as Explorer's Pack), and consuming an item (player consume). Admin and GM consume still works.
 - Admin and GM adjustments and awards still work. The claim steps still work.
-- A character with nothing to claim is not locked: no active template, or the template gives no regular gear and no magic entitlement at the character's level.
+- Nothing to claim: follows `would_grant`. Not locked. Admin can still mark done.
 - Existing characters are locked too until they claim or request. Dead or archived reasons win first.
 - The player sees a clear message with a link to the claim step.
-- The lock uses a new `inventory_lock_reason(character)`, not `can_act` or `act_block_reason`. Those call `buy_block_reason`, and putting the lock there would block the claim itself. `buy_block_reason` and `sell_block_reason` call `inventory_lock_reason`. Server-side checks live in the services, not only in the views. Opening has no life check today, so it needs a new server check.
+- Removing an enchantment and enchanting are blocked too. Enchanting is not built yet, so the lock covers them when it lands. The builder of enchanting calls `inventory_lock_reason`.
 - "Hand over" has no item meaning today (U16 hands a character to a player). There is no item hand-over. "Give items to another character" does not exist.
+- The lock uses a new `inventory_lock_reason(character)`, not `can_act` or `act_block_reason`. Those call `buy_block_reason`, and putting the lock there would block the claim itself. `buy_block_reason` and `sell_block_reason` call `inventory_lock_reason`. Server-side checks live in the services, not only in the views. Opening has no life check today, so it needs a new server check.
 
-Open questions:
-- **Nothing to claim.** A character with no class or background, or with a class the template has no entry for but with other gear or a level entitlement: locked until an admin marks done, or not locked? Options: locked until marked done; not locked.
-- **Mark-as-done scope.** Does the admin mark-as-done button cover regular and magic claims together, or each alone? Options: together; each alone.
-- **Other blocked flows.** Does the lock also block downtime spending and map requests? They share `buy_block_reason` / `act_block_reason`. Draft says no.
-- **Consumed entries.** Are `consumed` ledger entries allowed while locked? Draft says yes.
-- **GM or admin opening.** May a GM or admin open a container for a locked character? No decision yet.
-- **Lock message wording.** Draft: "{name} cannot trade yet. Claim your starting equipment first." with a link.
+Decisions (from the epic defaults):
+- Nothing to claim: follows `would_grant`. Not locked. Admin can still mark done.
+- Mark done: both claims together, one mark, undo allowed.
+- Downtime and map: not blocked. They use the act checks, which are life-only.
+- Consume: player consume blocked. Admin and GM consume works.
+- GM or admin opening a container: blocked for everyone. The admin marks done or adjusts instead.
+- Message: "{name} cannot trade yet. Claim your starting equipment first." The magic step says "Claim your magic starting items first." Both carry a link.
 
 **U196 Admin marks starting items done.** As a club admin, I want to mark a character's starting items as done, so a character who cannot finish claiming is never stuck locked. *(player_characters, starting_equipment)*
 - A club admin can mark a character's starting items as done, with who and when recorded.
-- This sets both claim records (regular and magic) as done, or each alone — see the Open questions in U195.
-- An admin can undo it.
+- One mark covers both claims. It overrides them and does not rewrite them. Undo removes the mark.
 - Admin and GM adjustments, awards, and the claim steps still work.
 
-Open questions:
-- **Storage.** How is it stored? Options: `starting_items_marked_done_by` and `_at` on the character; or set both claim records directly.
-- **Undo.** Can an admin undo the mark-as-done? Options: yes; no.
+Decisions:
+- Storage: `starting_items_marked_done_by` and `starting_items_marked_done_at` on `Character`. Both null means no mark.
+- Undo: allowed. Undo removes the mark.
 
 **What this changes**
 - **U97 Automatic Starting Equipment.** Its line "Approved magic item requests are granted as part of the starting equipment" is out of date. Rewrite it to point at the magic step (U189-U192) instead of the old request flow.
@@ -2338,7 +2338,7 @@ Checklist:
 - **Which wheels show.** Follow `display_parts` (gp, sp, cp under 10,000 gp; pp added from 10,000 gp up), or always show pp, gp, sp and cp? Default: follow the rule.
 - **Flat level coins for custom templates.** Default: both flat coins and a bag are supported on a level row.
 - **Sound for the ticking.** Default: none.
-- **Optional extras.** GM or admin opening for a locked character: same open question as U195. Whether a coin bag may be marked "unknown" in preview.
+- **Optional extras.** GM or admin opening for a locked character: blocked. The admin marks done or adjusts instead. Whether a coin bag may be marked "unknown" in preview.
 
 ## Round 43: agents propose starting equipment tables (2026-12-06)
 
@@ -2891,6 +2891,187 @@ Open questions:
 7. Newsletter and pets toggles apply when those features ship.
 8. Ledger entries stay visible in the history for an off feature.
 
+## Round 46: Town view (2026-12-11)
+
+This round adds user stories for the Town view. The Shops page becomes Town and replaces many top bar links. It is docs only: it changes no code, no templates, and no migrations.
+
+### Rules every story shares
+1. **Top bar order.** The top bar shows Dashboard, Character, Town, Sessions, Stats, in that order. Visual order equals collapse priority. Quests, Downtime, Map, and The Fallen leave the top bar but stay in the side menu. Labels drop first, then links drop, as today (U58).
+2. **One building per action and per open quest.** One building per live downtime action and one per open quest. "Open" means live and not full (same as the quest board). Ended quests disappear. Upcoming and ended downtime actions show no building. The downtime screen and quest board stay and are linked from Town.
+3. **One street, one order.** Shops, quests, downtime actions, cartographer, and graveyard are all ordered in the Street editor in one combined order. New ones are added at the end. Blank lots keep working (U60, U65, PR 911).
+4. **Building types.** New building types include roads out of town, caravans leaving, animal tenders, building sites, and similar decorative art. The same list is available for every kind of place. Admins pick them.
+5. **One scale.** People are never as tall as buildings in other art. Measurable rule: figure height at most half of the shortest existing building. Same canvas ratio and monochrome-mask style as `shops/static/shops/buildings`.
+6. **Kind signs and filter.** Each kind has a labelled, coloured sign with an icon (Shop, Quest, Downtime, Cartographer, Graveyard, Player stall), never colour alone. Contrast in both themes. Screen-reader name follows "Quest: <name>". Players can filter by kind with chips in the URL.
+7. **Stalls and toggles.** Player stalls stay at the end of the street and follow shops. A disabled feature shows no buildings and no chip. Town shows while at least one building kind is on (extends U231).
+
+### Stories
+
+**U237 Shops page becomes Town.** As a player, I want the Shops page to become the Town page, so the old Shops URL and links land on Town and shop pages' "Leave" button goes to Town. *(shops)*
+- Page title, heading, and URL name stay working.
+- Old Shops links and shortcuts land on Town.
+- Shop pages' "Leave" goes to Town.
+- Acceptance: `GET /shops/` returns 200 and shows the Town street; a shop page's "Leave" link goes to `/shops/`.
+
+**U238 Top bar has five links.** As a player, I want the top bar to show Dashboard, Character, Town, Sessions, Stats in that order, so the most-used pages are always reachable. *(site-wide)*
+- Visual order equals collapse priority.
+- Labels drop first, then links drop, as today (U58).
+- `shortcut_order` on The Fallen, Quests, Downtime, Map is a build detail.
+- Acceptance: top bar renders exactly those five links in that order at desktop width; collapse order matches.
+
+**U239 Side menu keeps the rest.** As a player, I want Quests, Downtime, Map, and The Fallen to stay in the side menu, so I can still reach them. *(site-wide)*
+- Town entry replaces Shops in the side menu.
+- Keyboard shortcuts and command palette still reach them.
+- Acceptance: side menu contains Quests, Downtime, Map, The Fallen, and Town; no Shops entry; shortcuts and palette work.
+
+**U240 A building per downtime action.** As a player, I want one building on the street for each live downtime action, so I can click through to it. *(shops, downtime)*
+- One building per live action (status = live).
+- Upcoming and ended actions show no building.
+- Clicking the building opens the downtime action page.
+- Building shows the action's name.
+- Acceptance: a club with two live actions shows two downtime buildings; an upcoming action shows none; clicking opens the action page.
+
+**U241 A building per open quest.** As a player, I want one building on the street for each open quest, so I can click through to it. *(shops, quests)*
+- "Open" = live and not full (same as the board).
+- Ended quests vanish.
+- Upcoming and full quests show no building.
+- Clicking the building opens the quest page.
+- Building shows the quest's name.
+- Acceptance: a club with three open quests shows three quest buildings; a full quest shows none; an ended quest shows none.
+
+**U242 Click through the town.** As a player, I want every building to be a link with a hover/focus lift and tooltip, so I can explore the town. *(shops, quests, downtime)*
+- Every building is a link with a hover/focus lift and tooltip.
+- Downtime screen and quest board link to Town and back.
+- "Find in town" on a quest or action highlights its building.
+- Acceptance: keyboard tab order follows street order; hover/focus lifts the building; tooltip shows the name; "Find in town" scrolls to and highlights the building.
+
+**U243 One street, one order.** As a club admin, I want the Street editor to list every kind in one order, so I can drag to reorder shops, quests, downtime actions, cartographer, and graveyard together. *(shops)*
+- Single drag-and-drop list across all kinds.
+- Saved order is the single source of truth.
+- New ones are added at the end.
+- Blank lots keep working (U60, U65, PR 911).
+- Acceptance: the editor shows all kinds interleaved; drag reorders across kinds; save persists the combined order; blank lots render as before.
+
+**U244 Each place has a chosen building.** As a club admin, I want a building field on shops (exists), quests, downtime actions, cartographer, and graveyard, so each place shows its chosen building. *(shops, quests, downtime, map)*
+- Building field on quests, downtime actions, cartographer, graveyard.
+- Default for old rows.
+- Form shows preview like U47.
+- Acceptance: each form has a building picker with preview; existing rows get a sensible default; saving persists the choice.
+
+**U245 New building types.** As a club admin, I want new building types (road out of town, caravan leaving, animal tenders, building site, and similar), so I can pick them for quests, downtime actions, and other places. *(shops, quests, downtime)*
+- Same list for every kind of place.
+- Admins pick them.
+- Art is original and generic.
+- Acceptance: the building picker includes the new types; they render at the same scale; they are available for all kinds.
+
+**U246 One scale.** As a player, I want people in the art to never be as tall as buildings, so the street looks consistent. *(shops, quests, downtime)*
+- Measurable rule: figure height at most half of the shortest existing building.
+- Checked by a test over the art files.
+- Same canvas ratio and monochrome-mask style as `shops/static/shops/buildings`.
+- Acceptance: a test passes measuring figure height versus building height; all art uses the same canvas ratio.
+
+**U247 Fixed cartographer building.** As a player, I want a fixed cartographer building while the map is on, so I can open the maps index from town. *(shops, map)*
+- One per club while the map feature is on.
+- Opens the maps index.
+- Cannot be deleted or duplicated.
+- Acceptance: cartographer building appears when map is on; clicking opens the maps index; it cannot be deleted or duplicated in the editor.
+
+**U248 Fixed graveyard building.** As a player, I want a fixed graveyard building while The Fallen is on, so I can open The Fallen page from town. *(shops, player_characters)*
+- One per club while The Fallen (graveyard) feature is on.
+- Opens The Fallen page.
+- Cannot be deleted or duplicated.
+- Acceptance: graveyard building appears when The Fallen is on; clicking opens The Fallen page; it cannot be deleted or duplicated in the editor.
+
+**U249 Move the fixed buildings.** As a club admin, I want to set the cartographer and graveyard positions in the Street editor like any other building, so I can place them where I want. *(shops)*
+- Positions set in the Street editor like any other.
+- Building type editable.
+- Defaults after the shops, before player stalls.
+- Acceptance: the editor allows moving cartographer and graveyard; building type can be changed; on release they default after shops, before stalls.
+
+**U250 Kind signs.** As a player, I want each kind to have a labelled, coloured sign with an icon, so I can tell a quest building from a shop building. *(shops, quests, downtime, map, player_characters)*
+- Signs for Shop, Quest, Downtime, Cartographer, Graveyard, Player stall.
+- Never colour alone.
+- Contrast in both themes.
+- Screen-reader name "Quest: <name>".
+- Acceptance: each building shows its kind sign with label, colour, and icon; screen reader reads "Quest: Wolf hunt"; both themes pass contrast.
+
+**U251 Filter by kind.** As a player, I want chips for each kind to filter the street, so I can see only quests or only shops. *(shops, quests, downtime)*
+- Chips for each kind, multi-select, in the URL.
+- Works with existing tabs (All, Player Shops, Favorites).
+- Empty state when no buildings match.
+- No sideways scroll on phones.
+- Acceptance: selecting Quest chip shows only quest buildings; URL reflects filter; combining with tabs works; phone wraps with no scroll.
+
+**U252 Stalls and toggles.** As a player, I want player stalls to stay at the end of the street and follow shops, and a disabled feature to show no buildings. *(shops, quests, downtime, map, player_characters)*
+- Player stalls stay at the end and follow shops.
+- Disabled feature shows no buildings and no chip.
+- Town shows while at least one building kind is on (extends U231).
+- Acceptance: stalls render after all club buildings; shops off hides shop buildings and shop chip; Town stays visible while any kind is on.
+
+**U253 Existing clubs on release.** As a club admin, I want existing clubs' shop positions and filler unchanged on release, and new buildings appended after the shops, so no player sees a shop move. *(shops)*
+- Shop positions and filler unchanged.
+- New buildings appended after the shops.
+- No player sees a shop move.
+- Acceptance: an existing club's street looks identical for the shop section; new kinds appear after the last shop.
+
+**U254 Phone and keyboard.** As a player, I want the street to wrap on phones with no sideways scroll, tab order to follow street order, art to be decorative, and signs to be text. *(shops, quests, downtime, map, player_characters)*
+- Rows wrap, no sideways scroll.
+- Tab order follows street order.
+- Art is decorative; signs are text.
+- Acceptance: phone width wraps rows; tab order matches visual order; signs remain readable when images are off.
+
+**A62 Agents set buildings.** As a game master's agent, I want `propose_quest` and `propose_downtime_action` to carry a `building` field, and `describe_mcp` to list all building types, so agents can propose buildings for quests and downtime actions. *(agent_access, quests, downtime)*
+- `propose_quest` and `propose_downtime_action` carry `building`.
+- `describe_mcp` lists all building types (extends A33).
+- Blank means the kind's default.
+- Shops gain the new types.
+- Acceptance: MCP propose calls accept `building`; `describe_mcp` returns the full building type list; omitting `building` uses the kind's default.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Shop `street_position`, min/max gap, stall gap (U60, U65) and blank-lot PR #911 | One order for shops only; filler lots from gaps | One order across kinds; owner decision on whether gaps stay per club or become real entries in the one order |
+| Quest board "taken down" and Full quests (`quests/views/play.py`) | Board shows ended/faded; ended vanish | Town shows only open quests; board stays |
+| Downtime play page filters now / upcoming | Page filters live vs upcoming | Town shows live actions only; page stays |
+| Shop colour (U47) | Colours the building | Keeps colouring; kind sign has its own colour |
+| Round 45 toggles (U228, U231) | Town follows toggles | U231 already says Town stories apply per feature |
+| A33 shop look choices on MCP | Shops have building choices | Extended by A62 |
+| Existing 10 buildings and 10 silhouettes | Shops use them | Kept; silhouettes are shop keepers only |
+| Keyboard shortcuts and menu search | Reach all pages | Still reach the moved links |
+| Side-menu icon groups (U167 later change) | Groups exist | Town heading gains Town; check `MENU_GROUPS` |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 46, stories U237 to U254 and A62.
+- `docs/DATA_MODEL.md`: adds a Town note to the shops/Club section.
+
+### Out of scope
+1. Code, templates, and migrations; this round is docs only.
+2. The build stories that add building fields, extend the Street editor, and render the new art.
+3. Exact kind sign colours and icons (owner picks at build time).
+4. Whether roads and caravans may be decorative with no link (open question 4).
+5. Screenshots; decided in review.
+
+### Open questions
+1. Do upcoming quests and actions show a building, greyed, for GMs and admins? Proposal: no.
+2. Does a full quest (max completions reached) keep a building? Proposal: no, same as the board's "Full" notice.
+3. Exact scale number for people versus buildings. Proposal: at most half of the shortest existing building.
+4. Can every building type be used for every kind (a caravan as a shop)? Proposal: yes. Roads and caravans may be decorative with no link? Needs owner view.
+5. Does the cartographer link to the map index or to one chosen map when a club has several? Proposal: the index.
+6. When all five features are off except none, is Town hidden? Proposal: Town hides when no kind has buildings.
+7. Kind sign colours and icons: proposed Bootstrap icons shop, journal-text, hourglass-split, map, flower1; the owner picks colours.
+8. Do gaps (blank lots) stay a club setting, or become real "blank" entries in the one order? (PR #911 overlap.)
+9. Does the Town show decorative art (roads, caravans) that is not a place at all? Proposal: no, only chosen buildings.
+10. Does a player stall need a kind filter chip apart from the "Player Shops" tab? Proposal: yes, both reach the same result.
+
+### Decisions made without the owner
+1. Round 46 and U237+/A62+ numbering.
+2. "Open quest" = live and not full; upcoming and ended actions show no building.
+3. Fixed buildings sit after shops and before stalls on release.
+4. Town stays visible while any building kind is on.
+5. Old Shops URL and links go to Town.
+6. Kind sign colours decided at build time.
+7. Art scale rule is a testable ratio (figure height at most half of shortest building).
+8. Every proposal above that the owner did not give.
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*

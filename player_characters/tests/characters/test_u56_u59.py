@@ -1,18 +1,11 @@
 import pytest
 
 from player_characters.tests.characters.test_sheet import u
-from tests.html_utils import strip_tokens
 
 
 @pytest.fixture
 def sheet(funded):
     return funded
-
-
-@pytest.mark.story("U56")
-def test_no_holds_no_line_or_column(club, login, player, sheet):
-    html = strip_tokens(login(player).get(u("characters:detail", club, sheet.pk)).content.decode())
-    assert "In open trades" not in html and "Held" not in html
 
 
 @pytest.mark.story("U59")

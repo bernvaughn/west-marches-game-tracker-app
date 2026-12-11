@@ -143,13 +143,17 @@
             <tr>
               <th>Level</th>
               <th>Coins</th>
+              <th>Coin bag</th>
             </tr>
           </thead>
           <tbody>
             {% for lc in level_coins %}
             <tr>
               <td>{{ lc.level }}</td>
-              <td>{{ lc.coins_cp|coins }}</td>
+              <td>{% if lc.coins_cp %}{{ lc.coins_cp|coins }}{% else %}&mdash;{% endif %}</td>
+              <td>
+                {% if lc.coin_bag %}{{ lc.coin_bag.name }} ({{ lc.coin_bag|coin_range }}){% else %}&mdash;{% endif %}
+              </td>
             </tr>
             {% endfor %}
           </tbody>

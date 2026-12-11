@@ -116,7 +116,7 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 
 A player's email is shown only to club admins (U17). Email is optional and never carries passwords; it only delivers one-time links.
 - **Club** adds `timezone` (IANA string, default from settings).
-- **Feature flags**: one per-club on/off toggle for each of the nine togglable features — shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen). All default on, so existing clubs do not change. Characters, inventory, and the item catalogue are always on and have no toggle. Data for an off feature is kept and restored when the flag is switched back on. The stored shape is the build story's choice. See Round 45 in docs/USER_STORIES.md.
+- **Feature flags**: one per-club on/off toggle for each of the nine togglable features — shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen). All default on, so existing clubs do not change. Characters, inventory, and the item catalogue are always on and have no toggle. Data for an off feature is kept and restored when the flag is switched back on. Stored as `Club.disabled_features` (JSON list of off feature keys, default `[]`; missing key means on). Registry in `accounts/features.py`. See Round 45 in docs/USER_STORIES.md.
 
 ### items
 
@@ -140,6 +140,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
   - **`died_on`** (date, nullable): the date the character died. If set, the character is dead.
   - **`death_note`** (text, blank): optional note about the death.
   - **`archived_at`** (datetime, nullable): when the character was archived. If set, the character is archived.
+  - **`starting_items_marked_done_by`** (Membership FK, nullable): who marked the character's starting items done. **`starting_items_marked_done_at`** (datetime, nullable): when. Both null means no mark. The mark overrides the claims. It does not rewrite them.
   - Dead and archived are independent states; each can be set without the other.
   - Properties: `is_dead` (`died_on` is set), `is_archived` (`archived_at` is set), `is_active` (not archived).
   - Queryset methods: `not_archived()`, `living()` (not dead), `dead()`. Lookups by id still find archived characters.
@@ -147,7 +148,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Junk mark**: a character, an item, and a quantity the player set aside to sell (U47). One per character and item. The quantity is capped at the number owned when read, so it needs no cleanup when items leave. It never touches the ledger.
 
 - **Character status change** (append-only): one row per state change on a character. Fields: `character` (FK), `kind` (died, revived, archived, unarchived), `by` (Membership, nullable), `at` (datetime), `note` (text), `date` (date). Uses `AppendOnlyModel` so rows cannot be updated or deleted. Ordered by `-at, -id`. Index on `(character, at)`.
-  - The single guard for all state checks is `player_characters/life.py`: `can_buy`, `can_sell`, `can_act`, `buy_block_reason`, `sell_block_reason`, `require_can_buy`, `require_can_sell`, `require_can_act`, plus service functions `mark_dead`, `undo_death`, `archive`, `unarchive` that write one history row each in a transaction.
+  - The single guard for all state checks is `player_characters/life.py`: `can_buy`, `can_sell`, `can_act`, `buy_block_reason`, `sell_block_reason`, `require_can_buy`, `require_can_sell`, `require_can_act`, plus service functions `mark_dead`, `undo_death`, `archive`, `unarchive` that write one history row each in a transaction. The lock helper is `inventory_lock_reason(character)` (order: archived, dead, lock). It has `inventory_lock_url(character)`, `InventoryLocked(LifeError)` with `.url`, and `require_unlocked`. `buy_block_reason` and `sell_block_reason` call it. `act_block_reason` and `can_act` stay life-only, so claims, map and downtime stay open.
 
 ### starting_equipment
 
@@ -159,6 +160,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Magic item request**: `MagicItemRequest` per slot: `name`, `description`, `status` (pending, approved, declined), `decided_by`, `decided_at`, `decision_note`, `message` FK (kind `magic_item_request`). No item FK. One pending request per slot.
 - **Slot life**: open -> picked / requested; requested -> picked on approve, -> open on decline.
 - **`magic_claim_done`** rule: true when slots exist and none is open, or when the table gives nothing at the character's level.
+- **`starting_items_done(character)`**: true when an admin marked it done (`starting_items_marked_done_by`/`_at` set), or when the regular claim is done (`starting_equipment_claimed` or `would_grant` is false) and the magic step is done (`magic_claim_done`). A mark overrides both claims.
 - **Legacy**: `MagicItemStartingOption` (read-only in admin, unused by app) and `StartingEquipmentRequest` (kept for old pending requests).
 - **Claim flow**: applying starting equipment returns an entry plus additive reason codes (`no_template`, `empty_template`, `class_missing`, `class_custom`, `class_no_entry`, `class_level_not_covered`, `background_missing`, `background_custom`, `background_no_entry`). Granting anything marks the character claimed; unmatched or custom values surface as warnings instead of blocking the grant. The claim grants all fixed lines plus one picked option per choice group. After a character is saved, the player is sent to a choices page (`starting_equipment:choices`) to pick one option per group when the template has choice groups for the class/background; templates without choice groups grant the default pick immediately. The claimed flag (`starting_equipment_claimed`) tracks whether the single `Starting equipment` ledger entry has been granted, so reloading cannot grant twice. A player who leaves can finish later from the character sheet via the "Choose starting equipment" link.
 - Background entries are unique per template + background option per club.
@@ -173,6 +175,8 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Shop**: belongs to a club. Name, description, shopkeeper's name and description, a default sell percentage, a default buy percentage (S1), and its look: a preset colour, a symbol, and a preset shopkeeper silhouette (U10, U36).
 - **Shop stock**: a shop, an item, a quantity in stock (empty means unlimited), and optional sell and buy percentage overrides for that item in that shop (U9, S1). **`bundle_units`** (positive int, default 1) is the number of units in one bundle line. Stock lives here and carries over between rotations. Only items with a stock row are purchasable. A shop can still buy items it has no stock row for, using its default buy percentage, and that does not create a stock row. The unique key is now `(shop, item, bundle_units)`, so one shop can stock the same item in several bundle sizes, each with its own stock.
 - **Rotation**: a name, an open date, and an optional close date (S2). An empty close date means always open, which is how always-open shops (U5) work. Links to the shops that are open in it; a shop can be in several rotations.
+
+- **Town**: the street view combines shops, open quests (U241), live downtime actions (U240), the cartographer (U247), the graveyard (U248), and player stalls in one ordered list. Each kind has a `building` field chosen from a shared list of building types (U244, U245). The cartographer and graveyard are fixed entries while their features are on; they cannot be deleted or duplicated. Player stalls stay at the end. Feature toggles (Round 45) hide buildings and filter chips for disabled features. The stored shape is the build story's choice. See Round 46 in docs/USER_STORIES.md.
 
 There is no separate purchase record. A purchase or sale changes the stock and writes a ledger entry that points at the shop.
 

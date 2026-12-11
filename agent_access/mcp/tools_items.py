@@ -15,6 +15,8 @@ from agent_access.mcp.limits import (
     MAX_NOTE,
 )
 from agent_access.models import ProposedChange, ProposedItem
+from agent_access.similar_names import find_similar_item_names, format_similar_warning
+from items.models import Item
 from ledger.coins import format_coins
 
 from ._common import (
@@ -93,6 +95,8 @@ def propose_item(
     returned with created: false. The same applies if you repeat the same
     idempotency key.
 
+    A similar name only warns: it does not block proposing.
+
     Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
     value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
     At most 20 pending item_create proposals per connection.
@@ -162,7 +166,9 @@ def propose_item(
     if coins_round_cp is not None:
         raw["coins_round_cp"] = coins_round_cp
 
-    return submit_proposal(
+    club = ctx.club
+
+    result = submit_proposal(
         ctx,
         mcp_ctx,
         "item_create",
@@ -170,9 +176,13 @@ def propose_item(
         raw,
         note,
         idempotency_key,
-        _serialize_change,
+        serialize_change,
         dedupe=("name", name),
     )
+    # Similar item names warning (never blocks)
+    matches = find_similar_item_names(club, name, exclude_change_ids=[result["proposed_change_id"]])
+    warnings = [format_similar_warning(matches)] if matches else []
+    return result | {"warnings": warnings, "similar_items": matches if matches else []}
 
 
 @agent_tool
@@ -209,6 +219,8 @@ def propose_item_update(
     Nothing changes until a club admin approves it.
 
     Refused if the item changed since the proposal (stale) at approval time.
+
+    A similar name only warns: it does not block proposing.
 
     Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
     value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
@@ -275,7 +287,9 @@ def propose_item_update(
     if len(raw) == 1:
         raise ToolError("At least one field to change must be provided.")
 
-    return submit_proposal(
+    club = ctx.club
+
+    result = submit_proposal(
         ctx,
         mcp_ctx,
         "item_update",
@@ -283,9 +297,28 @@ def propose_item_update(
         raw,
         note,
         idempotency_key,
-        _serialize_change,
+        serialize_change,
         dedupe=("name", name),
     )
+    # Similar item names warning (never blocks) — only when renaming
+    new_name = raw.get("new_name")
+    warnings = []
+    similar_items = []
+    if new_name:
+        # Exclude the item being renamed (match by current name, case-insensitive, active)
+        item_to_rename = (
+            Item.objects.for_club(club).filter(name__iexact=name, retired=False).first()
+        )
+        exclude_item_pk = item_to_rename.pk if item_to_rename else None
+        matches = find_similar_item_names(
+            club,
+            new_name,
+            exclude_item_pk=exclude_item_pk,
+            exclude_change_ids=[result["proposed_change_id"]],
+        )
+        warnings = [format_similar_warning(matches)] if matches else []
+        similar_items = matches if matches else []
+    return result | {"warnings": warnings, "similar_items": similar_items}
 
 
 @agent_tool

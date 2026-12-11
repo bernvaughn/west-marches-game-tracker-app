@@ -17,6 +17,7 @@ from items.services import (
     conversion_preview,
     convert_to_stacked,
 )
+from items.tests.factories import ItemTagFactory
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import Line, item_quantities, record
 from player_characters.models import Character, JunkMark
@@ -187,6 +188,20 @@ def test_convert_multiplies_owned_quantities_once(club, owned_item, two_holders)
         convert_to_stacked(owned_item, 2, "ft")
     owned_item.refresh_from_db()
     assert item_quantities(c1)[owned_item.pk] == 100  # unchanged
+
+
+def test_convert_keeps_tags(club, owned_item):
+    """Convert to stacked edits the item in place, so its tags are unchanged."""
+    tag_weapon = ItemTagFactory.create(club, name="weapon")
+    tag_metal = ItemTagFactory.create(club, name="metal")
+    owned_item.tags.add(tag_weapon, tag_metal)
+
+    convert_to_stacked(owned_item, 5, "ft")
+
+    owned_item.refresh_from_db()
+    assert owned_item.is_stacked
+    tag_names = set(owned_item.tags.filter(club=club).values_list("name", flat=True))
+    assert tag_names == {"weapon", "metal"}
 
 
 def test_convert_writes_one_adjustment_entry_per_holder(club, owned_item, two_holders):
