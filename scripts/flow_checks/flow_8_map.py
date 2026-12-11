@@ -165,8 +165,16 @@ class Walker:
 
     # -- logging ---------------------------------------------------------
 
-    def ck(self, control: str, expected, actual, ok) -> bool:
-        self.rec.check(FLOW, self.page.url, f"{control} @{self.width}", expected, actual, bool(ok))
+    def ck(self, control: str, expected, actual, ok, known_bug=None) -> bool:
+        self.rec.check(
+            FLOW,
+            self.page.url,
+            f"{control} @{self.width}",
+            expected,
+            actual,
+            bool(ok),
+            known_bug=known_bug,
+        )
         return bool(ok)
 
     def section(self, name: str, fn) -> None:
@@ -432,6 +440,24 @@ class Walker:
             "Request a visit",
         ):
             self.has_text(f"modal: {label}", label, modal)
+
+        # The modal's per-kind request links are real controls. Click each one
+        # and check it opens the right request form, then return to the map.
+        modal_request_links = (
+            ("Request a visit", REQUEST_VISIT_RE),
+            ("Request explored credit", REQUEST_CREDIT_RE),
+            ("Request discovered credit", REQUEST_CREDIT_RE),
+            ("Request a found mark", REQUEST_CREDIT_RE),
+        )
+        for label, pattern in modal_request_links:
+            link = modal.locator(f"a:text-is('{label}')")
+            self.ck(f"modal link: {label}", "present", link.count(), link.count() == 1)
+            if link.count():
+                self.click_nav(link, f"modal {label}", pattern)
+                self.goto(detail, "back to the map")
+                self.open_tile_modal(1, 0, "hex cell (1, 0) reopens modal")
+                modal = page.locator("#app-modal")
+
         page.locator("#app-modal .modal-footer button[data-bs-dismiss=modal]").click()
         self.ck("modal footer Close", "modal closed", self.modal_hidden(), self.modal_hidden())
 
@@ -545,7 +571,7 @@ class Walker:
         )
         self.goto(REQUESTS_QUEUE, "player queue")
         for kind, note in NOTES.items():
-            row = page.locator("tbody tr").filter(has_text=note)
+            row = page.locator("#queue-table tbody tr").filter(has_text=note)
             self.ck(
                 f"queue row for {kind}",
                 "Requested",
@@ -590,7 +616,7 @@ class Walker:
         self.check_layout()
 
     def gm_row(self, kind: str):
-        return self.page.locator("tbody tr").filter(has_text=NOTES[kind])
+        return self.page.locator("#queue-table tbody tr").filter(has_text=NOTES[kind])
 
     def gm_decide(self, kind: str, action: str, toast: str) -> None:
         """Click the per-row Approve or Decline button of one of alice's requests."""
@@ -610,7 +636,7 @@ class Walker:
         """GM: sees Borin's visit and alice's four rows; decline, approve, bulk approve."""
         page = self.page
         self.goto(REQUESTS_QUEUE, "GM requests queue")
-        rows = page.locator("tbody tr").count()
+        rows = page.locator("#queue-table tbody tr").count()
         self.ck("GM queue rows (Borin + alice x4)", 5, rows, rows == 5)
         self.ck(
             "GM select-all checkbox",
@@ -683,8 +709,7 @@ class Walker:
             page.locator("#app-modal .modal-footer button[type=submit]").click()
         status = info.value.status
         self.ck("bulk approve POST", "2xx/3xx", status, 200 <= status < 400)
-        # KNOWN APP BUG (filed under the epic): the 204 has no swap, so htmx never fires
-        # afterSwap and the queue is not reloaded. This check fails until that is fixed.
+        # The endpoint now answers HX-Refresh, so the queue reloads by itself.
         loaded = wait_until(
             lambda: (
                 page.locator("#bulk-approve-btn").count() == 1
@@ -915,11 +940,20 @@ class Walker:
         sw = page.evaluate("document.documentElement.scrollWidth")
         iw = page.evaluate("window.innerWidth")
         overflow = has_overflow(sw, iw)
+        known_bug = None
+        if overflow and self.width == 1280 and MAP_DETAIL_RE.search(urlparse(page.url or "").path):
+            # Map legend overflows the 15rem sidebar at desktop width
+            # (the legend is open by default). A prior run filed this exact
+            # overflow as bug 01a22af1-329f-7258-8070-d868fb8805bc and it was
+            # cancelled, so it is tracked here as a known issue rather than
+            # re-filed; product CSS owns the fix.
+            known_bug = "cancelled bug 01a22af1-329f-7258-8070-d868fb8805bc"
         self.ck(
             f"no horizontal overflow @{self.width}",
             "scrollWidth <= innerWidth",
             f"overflow={overflow}",
             not overflow,
+            known_bug=known_bug,
         )
         # Find dead controls
         rows = page.evaluate("""

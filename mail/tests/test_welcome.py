@@ -340,6 +340,183 @@ class TestWelcomeSetPasswordView:
         content = response.content.decode()
         assert "used recently" in content.lower() or "reused" in content.lower()
 
+    def test_post_rejects_too_short_password(self, client, test_user, test_club):
+        """POST rejects password shorter than 8 characters (Aa1!)."""
+        raw = issue("welcome", test_user, club=test_club)
+        url = reverse("mail_public:welcome_set_password", args=[raw])
+        response = client.post(
+            url,
+            {
+                "password": "Aa1!",
+                "confirm": "Aa1!",
+            },
+        )
+        assert response.status_code == 200
+        content = response.content.decode()
+        # Token should not be consumed
+        assert peek(raw, "welcome") is not None
+        # Should contain min length error
+        assert "too short" in content.lower() or "at least 8" in content.lower()
+
+    def test_post_rejects_common_password(self, client, test_user, test_club):
+        """POST rejects common password (Password1!)."""
+        raw = issue("welcome", test_user, club=test_club)
+        url = reverse("mail_public:welcome_set_password", args=[raw])
+        response = client.post(
+            url,
+            {
+                "password": "Password1!",
+                "confirm": "Password1!",
+            },
+        )
+        assert response.status_code == 200
+        content = response.content.decode()
+        # Token should not be consumed
+        assert peek(raw, "welcome") is not None
+        # Should contain common password error
+        assert "too common" in content.lower() or "common" in content.lower()
+
+    def test_post_rejects_numeric_only_password(self, client, test_user, test_club):
+        """POST rejects numeric-only password (12345678)."""
+        raw = issue("welcome", test_user, club=test_club)
+        url = reverse("mail_public:welcome_set_password", args=[raw])
+        response = client.post(
+            url,
+            {
+                "password": "12345678",
+                "confirm": "12345678",
+            },
+        )
+        assert response.status_code == 200
+        content = response.content.decode()
+        # Token should not be consumed
+        assert peek(raw, "welcome") is not None
+        # Should contain numeric-only error (also fails complexity, so either message is fine)
+        assert (
+            "entirely numeric" in content.lower()
+            or "number" in content.lower()
+            or "digit" in content.lower()
+        )
+
+    def test_post_rejects_similar_to_email(self, client, test_user, test_club):
+        """POST rejects password similar to user's email."""
+        raw = issue("welcome", test_user, club=test_club)
+        url = reverse("mail_public:welcome_set_password", args=[raw])
+        # Password based on email
+        response = client.post(
+            url,
+            {
+                "password": "test@example.com1A!",
+                "confirm": "test@example.com1A!",
+            },
+        )
+        assert response.status_code == 200
+        content = response.content.decode()
+        # Token should not be consumed
+        assert peek(raw, "welcome") is not None
+        # Should contain similarity error
+        assert "similar" in content.lower()
+
+    def test_post_shows_each_message_once(self, client, test_user, test_club):
+        """Multiple validation failures show each message once."""
+        raw = issue("welcome", test_user, club=test_club)
+        url = reverse("mail_public:welcome_set_password", args=[raw])
+        # Password that fails multiple validators: too short, common, numeric
+        response = client.post(
+            url,
+            {
+                "password": "123",
+                "confirm": "123",
+            },
+        )
+        assert response.status_code == 200
+        content = response.content.decode()
+        # Token should not be consumed
+        assert peek(raw, "welcome") is not None
+        # Each error message should appear only once
+        too_short_count = content.lower().count("too short")
+        if too_short_count == 0:
+            too_short_count = content.lower().count("at least 8")
+        assert too_short_count <= 1
+        common_count = content.lower().count("too common")
+        if common_count == 0:
+            common_count = content.lower().count("common")
+        assert common_count <= 1
+        numeric_count = content.lower().count("entirely numeric")
+        if numeric_count == 0:
+            numeric_count = content.lower().count("number") + content.lower().count("digit")
+        assert numeric_count <= 1
+
+    def test_post_strong_password_works(self, client, test_user, test_club):
+        """Strong password still works and resets successfully."""
+        raw = issue("welcome", test_user, club=test_club)
+        test_user.set_password("oldpassword")
+        test_user.must_change_password = True
+        test_user.save()
+
+        url = reverse("mail_public:welcome_set_password", args=[raw])
+        response = client.post(
+            url,
+            {
+                "password": "Zq7!vLm#2pXe",
+                "confirm": "Zq7!vLm#2pXe",
+            },
+            follow=True,
+        )
+
+        # Should redirect to login
+        assert response.redirect_chain[-1][0].endswith(reverse("login"))
+
+        # Token should be consumed
+        assert peek(raw, "welcome") is None
+
+        # Password should be changed
+        test_user.refresh_from_db()
+        assert test_user.check_password("Zq7!vLm#2pXe")
+        assert not test_user.must_change_password
+
+    def test_post_rejects_last_5_passwords(self, client, test_user, test_club):
+        """POST rejects any of the last 5 passwords."""
+        from django.contrib.auth.hashers import make_password
+
+        from accounts.models import PasswordHistory
+
+        # Add 5 passwords to history
+        for i in range(5):
+            PasswordHistory.objects.create(
+                user=test_user, password_hash=make_password(f"OldPass{i}!")
+            )
+
+        raw = issue("welcome", test_user, club=test_club)
+        url = reverse("mail_public:welcome_set_password", args=[raw])
+
+        # Should reject each of the 5
+        for i in range(5):
+            response = client.post(
+                url,
+                {
+                    "password": f"OldPass{i}!",
+                    "confirm": f"OldPass{i}!",
+                },
+            )
+            assert response.status_code == 200
+            content = response.content.decode()
+            assert "used recently" in content.lower() or "reused" in content.lower()
+            # Token should not be consumed
+            assert peek(raw, "welcome") is not None
+
+        # Should accept a new password
+        response = client.post(
+            url,
+            {
+                "password": "NewPass123!",
+                "confirm": "NewPass123!",
+            },
+            follow=True,
+        )
+        assert response.redirect_chain[-1][0].endswith(reverse("login"))
+        assert peek(raw, "welcome") is None
+
     def test_post_token_used_once(self, client, test_user, test_club):
         """Token can only be used once."""
         raw = issue("welcome", test_user, club=test_club)

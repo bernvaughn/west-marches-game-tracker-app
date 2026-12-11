@@ -1,5 +1,6 @@
 """Views for changing email address (E9)."""
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.db import transaction
@@ -7,12 +8,21 @@ from django.shortcuts import render
 from django.views import View
 
 from accounts.permissions import club_member_required
+from accounts.ratelimit import rate_limit
 from mail.forms import ChangeEmailForm
 from mail.service import email_enabled, queue_email
 from mail.tokens import consume, issue, peek
 
 
 @club_member_required
+@rate_limit(
+    prefix="email_change",
+    limit=lambda: settings.RATELIMIT_EMAIL_CHANGE_ATTEMPTS,
+    window=lambda: settings.RATELIMIT_EMAIL_CHANGE_WINDOW,
+    key_func=lambda req, club_slug: str(req.user.id),
+    count_methods=("POST",),
+    html_429=True,
+)
 def change_email(request, club_slug):
     """Club view to request an email change.
 
@@ -24,7 +34,7 @@ def change_email(request, club_slug):
     current_email = user.email
 
     if request.method == "GET":
-        form = ChangeEmailForm()
+        form = ChangeEmailForm(user=user)
         return render(
             request,
             "mail/change_email.html",
@@ -32,7 +42,7 @@ def change_email(request, club_slug):
         )
 
     # POST: process new email
-    form = ChangeEmailForm(request.POST)
+    form = ChangeEmailForm(request.POST, user=user)
     if not form.is_valid():
         return render(
             request,
@@ -60,7 +70,7 @@ def change_email(request, club_slug):
                 request,
                 "If that email address is not already in use, a confirmation link has been sent.",
             )
-            form = ChangeEmailForm()  # Reset form for neutral answer
+            form = ChangeEmailForm(user=user)  # Reset form for neutral answer
             return render(
                 request,
                 "mail/change_email.html",
