@@ -235,6 +235,28 @@ def set_feature(club, key: str, on: bool) -> bool:
 feature_toggled = Signal()
 
 
+def clubs_with_feature(key: str) -> list["Club"]:
+    """Return the clubs with the feature enabled, ordered by name.
+
+    Used by scheduled jobs and management commands to skip clubs where
+    a feature is off, in one filter line.
+
+    Args:
+        key: Feature key (must be in FEATURES_BY_KEY).
+
+    Returns:
+        List of Club instances with the key enabled.
+
+    Raises:
+        KeyError: If key is not a known feature.
+    """
+    if key not in FEATURES_BY_KEY:
+        raise KeyError(f"Unknown feature key: {key}")
+    from .models import Club
+
+    return [club for club in Club.objects.order_by("name") if feature_enabled(club, key)]
+
+
 def feature_required(key: str):
     """Decorator for views that require a feature to be enabled.
 
