@@ -1,14 +1,13 @@
 """Tests for player consume inventory lock (slice S3)."""
 
 import pytest
-from django.urls import reverse
 from django.contrib.messages import get_messages
+from django.urls import reverse
 
 from ledger.models import LedgerEntry
 from ledger.services import Line, record
-from player_characters.life import InventoryLocked
 from player_characters.consume import require_can_consume
-from player_characters.models import Character
+from player_characters.life import InventoryLocked
 
 pytestmark = [pytest.mark.story("S3"), pytest.mark.django_db]
 
@@ -59,7 +58,9 @@ def test_require_can_consume_allows_dead_character(character):
 # ---------------------------------------------------------------------------
 
 
-def test_locked_character_owner_get_shows_reason_with_link(login, player, club, locked_character, item, club_admin):
+def test_locked_character_owner_get_shows_reason_with_link(
+    login, player, club, locked_character, item, club_admin
+):
     """Owner GET while locked shows the reason and claim link."""
     award(locked_character, item, actor=club_admin)
     c = login(player)
@@ -75,11 +76,17 @@ def test_locked_character_owner_get_shows_reason_with_link(login, player, club, 
     assert 'type="submit">Consume</button>' not in content
 
 
-def test_locked_character_owner_post_shows_reason_nothing_recorded(login, player, club, locked_character, item, club_admin):
+def test_locked_character_owner_post_shows_reason_nothing_recorded(
+    login, player, club, locked_character, item, club_admin
+):
     """Owner POST while locked shows the reason, nothing recorded."""
     award(locked_character, item, actor=club_admin)
     c = login(player)
-    r = c.post(consume_url(club, locked_character, item), {"quantity": "1", "note": "test"}, HTTP_HX_REQUEST="true")
+    r = c.post(
+        consume_url(club, locked_character, item),
+        {"quantity": "1", "note": "test"},
+        HTTP_HX_REQUEST="true",
+    )
     assert r.status_code == 200
     content = r.content.decode()
     assert "cannot trade yet" in content
@@ -88,7 +95,9 @@ def test_locked_character_owner_post_shows_reason_nothing_recorded(login, player
     assert LedgerEntry.objects.filter(kind="consumed", character=locked_character).count() == 0
 
 
-def test_locked_character_plain_post_redirects_with_link(login, player, club, locked_character, item, club_admin):
+def test_locked_character_plain_post_redirects_with_link(
+    login, player, club, locked_character, item, club_admin
+):
     """Non-HTMX POST for locked character redirects with message containing link."""
     award(locked_character, item, actor=club_admin)
     c = login(player)
@@ -111,7 +120,11 @@ def test_unlocked_character_can_consume(login, player, club, character, item, cl
     """Unlocked character can consume normally."""
     award(character, item, quantity=5, actor=club_admin)
     c = login(player)
-    r = c.post(consume_url(club, character, item), {"quantity": "2", "note": "Drank them"}, HTTP_HX_REQUEST="true")
+    r = c.post(
+        consume_url(club, character, item),
+        {"quantity": "2", "note": "Drank them"},
+        HTTP_HX_REQUEST="true",
+    )
     assert r.status_code == 204  # HX-Redirect
     assert "HX-Redirect" in r.headers
     entry = LedgerEntry.objects.get(kind="consumed", character=character)
@@ -137,13 +150,12 @@ def test_unlocked_after_claim_can_consume(login, player, club, locked_character,
 
 def test_admin_consume_via_adjust_works_for_locked(login, club_admin, club, locked_character, item):
     """Admin consume via character_adjust still works for locked character."""
-    from ledger.services import available_items
-    from player_characters.views.character_adjust import consume as adjust_consume
 
     award(locked_character, item, quantity=5, actor=club_admin)
 
     # Verify character is locked for player consume
     from player_characters.life import buy_block_reason
+
     assert "cannot trade yet" in buy_block_reason(locked_character)
 
     # Admin consume via adjust view
@@ -171,7 +183,6 @@ def test_admin_consume_via_adjust_works_for_locked(login, club_admin, club, lock
 
 def test_gm_consume_via_adjust_works_for_locked(login, game_master, club, locked_character, item):
     """GM consume via character_adjust still works for locked character."""
-    from ledger.services import available_items
 
     award(locked_character, item, quantity=5, actor=game_master)
 

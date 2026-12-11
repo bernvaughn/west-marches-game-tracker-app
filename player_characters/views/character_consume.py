@@ -57,7 +57,9 @@ def player_consume(request, club_slug, pk, item_pk):
                         "lock_url": lock_url,
                     },
                 )
-            messages.error(request, format_html("{} <a href=\"{}\">Claim now</a>", lock_reason, lock_url))
+            messages.error(
+                request, format_html('{} <a href="{}">Claim now</a>', lock_reason, lock_url)
+            )
             return redirect(sheet_url)
         form = PlayerConsumeForm(request.POST, item=item, available=available)
         if form.is_valid():
@@ -83,7 +85,9 @@ def player_consume(request, club_slug, pk, item_pk):
                             "lock_url": lock_url,
                         },
                     )
-                messages.error(request, format_html("{} <a href=\"{}\">Claim now</a>", lock_reason, lock_url))
+                messages.error(
+                    request, format_html('{} <a href="{}">Claim now</a>', lock_reason, lock_url)
+                )
                 return redirect(sheet_url)
             try:
                 record(

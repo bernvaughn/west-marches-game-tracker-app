@@ -4,7 +4,7 @@ Admin and GM consume in ``character_adjust.py`` deliberately bypasses this
 check so they can adjust a locked character's inventory.
 """
 
-from player_characters.life import InventoryLocked, require_unlocked
+from player_characters.life import require_unlocked
 
 
 def require_can_consume(character):

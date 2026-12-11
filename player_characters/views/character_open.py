@@ -46,7 +46,7 @@ def open_container_view(request, club_slug, pk, item_pk):
                 },
             )
         if lock_url:
-            messages.error(request, format_html("{} <a href=\"{}\">Claim now</a>", exc, lock_url))
+            messages.error(request, format_html('{} <a href="{}">Claim now</a>', exc, lock_url))
         else:
             messages.error(request, str(exc))
         return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
