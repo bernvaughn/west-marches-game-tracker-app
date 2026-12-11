@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
 from core.admin_safety import DeleteBlockedByHistoryMixin
+
 from .models import (
     Club,
     Membership,

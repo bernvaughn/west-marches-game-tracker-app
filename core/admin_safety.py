@@ -1,6 +1,5 @@
 """Mixin to block admin deletes when an object has history."""
 
-from django.contrib import admin
 from django.contrib.admin import ActionLocation
 
 
@@ -22,7 +21,9 @@ class DeleteBlockedByHistoryMixin:
         """Return False when obj has history; default when obj is None."""
         if obj is None:
             return super().has_delete_permission(request, obj)
-        return super().has_delete_permission(request, obj) and not self.delete_block_reason(obj)
+        super_result = super().has_delete_permission(request, obj)
+        block_reason = self.delete_block_reason(obj)
+        return super_result and not block_reason
 
     def get_fieldsets(self, request, obj=None):
         """Add delete block reason to the first fieldset description when blocked."""

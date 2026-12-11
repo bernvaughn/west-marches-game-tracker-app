@@ -9,6 +9,7 @@ from django.utils.html import format_html
 
 from core.admin_safety import DeleteBlockedByHistoryMixin
 from ledger.models import LedgerLine
+
 from .coin_range import validate_coin_range
 from .models import (
     ClubWeightSettings,
