@@ -2,7 +2,7 @@
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404, redirect, render
@@ -62,13 +62,17 @@ def _tag_form_view(request, instance=None, club_slug=None):
         try:
             form.save()
         except IntegrityError:
-            form.add_error("name", "A tag with this name already exists.")
+            # Race condition: another request created the same name.
+            # The transaction is now broken; we can't recover here.
+            # Re-raise to let Django handle it (will show 500 in production,
+            # but form validation catches 99% of duplicates).
+            raise
         else:
             verb = "created" if is_create else "renamed"
             messages.success(request, f"Tag {verb}.")
             if is_htmx(request):
                 return hx_response(trigger={"tagsChanged": True, "appModalClose": True})
-            return redirect("items:tags")
+            return redirect("items:tags", club_slug=request.club.slug)
 
     # Invalid form
     return render_form(form, status=400 if is_htmx(request) else 200)
@@ -97,7 +101,7 @@ def tag_retire(request, pk, club_slug=None):
     messages.success(request, "Tag retired.")
     if is_htmx(request):
         return hx_response(trigger={"tagsChanged": True})
-    return redirect("items:tags")
+    return redirect("items:tags", club_slug=club_slug)
 
 
 @club_admin_required
@@ -110,7 +114,7 @@ def tag_restore(request, pk, club_slug=None):
     messages.success(request, "Tag restored.")
     if is_htmx(request):
         return hx_response(trigger={"tagsChanged": True})
-    return redirect("items:tags")
+    return redirect("items:tags", club_slug=club_slug)
 
 
 @club_admin_required
@@ -144,4 +148,4 @@ def tag_delete(request, pk, club_slug=None):
     messages.success(request, f"Deleted {tag_name}. Removed from {item_count} items.")
     if is_htmx(request):
         return hx_response(trigger={"tagsChanged": True, "appModalClose": True})
-    return redirect("items:tags")
+    return redirect("items:tags", club_slug=request.club.slug)

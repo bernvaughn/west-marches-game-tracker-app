@@ -40,9 +40,5 @@ class ItemTagForm(forms.ModelForm):
         return name
 
     def save(self, commit=True):
-        try:
-            return super().save(commit=commit)
-        except IntegrityError:
-            # Race condition: another request created the same name
-            self.add_error("name", "A tag with this name already exists.")
-            raise
+        self.instance.club = self.club
+        return super().save(commit=commit)

@@ -388,7 +388,6 @@ EXCLUDED = {
     "character_options:delete": "GET shows confirm modal; POST deletes.",
     "character_options:move": "POST only.",
     # items:tags - admin only, HTMX modals
-    "items:tags": "Admin list with HTMX partials; modals are separate.",
     "items:tag_create": "Admin create modal; POST only for non-HTMX.",
     "items:tag_rename": "Admin edit modal; POST only for non-HTMX.",
     "items:tag_retire": "POST only.",

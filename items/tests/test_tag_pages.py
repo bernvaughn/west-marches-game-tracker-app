@@ -296,6 +296,13 @@ def test_tag_delete_flash_message(client, club_admin, club):
 
 # --- Non-admin access ---
 
+VIEWS_NEEDING_PK = {
+    "items:tag_rename",
+    "items:tag_retire",
+    "items:tag_restore",
+    "items:tag_delete",
+}
+
 @pytest.mark.parametrize("view_name", [
     "items:tags",
     "items:tag_create",
@@ -305,7 +312,10 @@ def test_tag_delete_flash_message(client, club_admin, club):
     "items:tag_delete",
 ])
 def test_non_admin_player_get_403(client, player, club, view_name):
-    url = reverse(view_name, args=[club.slug] + ([1] if "pk" in view_name else []))
+    args = [club.slug]
+    if view_name in VIEWS_NEEDING_PK:
+        args.append(1)
+    url = reverse(view_name, args=args)
     resp = get(client, url, player, follow=False)
     assert resp.status_code == 403
 
@@ -319,7 +329,10 @@ def test_non_admin_player_get_403(client, player, club, view_name):
     "items:tag_delete",
 ])
 def test_non_admin_gm_get_403(client, game_master, club, view_name):
-    url = reverse(view_name, args=[club.slug] + ([1] if "pk" in view_name else []))
+    args = [club.slug]
+    if view_name in VIEWS_NEEDING_PK:
+        args.append(1)
+    url = reverse(view_name, args=args)
     resp = get(client, url, game_master, follow=False)
     assert resp.status_code == 403
 
@@ -342,7 +355,11 @@ def test_anonymous_redirected_to_login(client, club):
 def test_other_club_tag_returns_404(client, club_admin, club, other_club, view_name):
     tag = ItemTagFactory.create(other_club, name="OtherClubTag")
     url = reverse(view_name, args=[club.slug, tag.pk])
-    resp = get(client, url, club_admin, follow=False)
+    # tag_retire and tag_restore are POST-only
+    if view_name in {"items:tag_retire", "items:tag_restore"}:
+        resp = post(client, url, {}, club_admin, follow=False)
+    else:
+        resp = get(client, url, club_admin, follow=False)
     assert resp.status_code == 404
 
 
