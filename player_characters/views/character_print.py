@@ -144,11 +144,13 @@ def print_session_pack(request, club_slug, pk):
         character.last_printed_at = timezone.now()
         character.save(update_fields=["last_printed_at"])
 
+    from accounts.features import feature_enabled
+
     options = pack_options(request)
     include_sheet = options["sheet"]
     include_items = options["items"]
-    include_quests = options["quests"]
-    include_map = options["map"]
+    include_quests = options["quests"] and feature_enabled(request.club, "quests")
+    include_map = options["map"] and feature_enabled(request.club, "map")
 
     # Character sheet data
     coins = coin_summary(character)
