@@ -3,6 +3,7 @@
 import pytest
 
 from items.models import Item
+from starting_equipment.coin_bags import COIN_BAGS, bag_for_level
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
     MagicEntitlement,
@@ -74,14 +75,15 @@ class TestSeedDefaultStartingEquipment:
             lines = entry.lines.all()
             assert lines.count() == len(BACKGROUND_EQUIPMENT[bg_name]["items"])
 
-        # Check level coins - one per LEVEL_COINS_CP key
-        from starting_equipment.seeding import LEVEL_COINS_CP
-
+        # Check level coins - rows for levels 2-20 with coin_bag and coins_cp=0
         level_coins = StartingEquipmentLevelCoins.objects.for_club(club).all()
-        assert level_coins.count() == len(LEVEL_COINS_CP)
-        for level, coins_cp in LEVEL_COINS_CP.items():
+        assert level_coins.count() == 19  # levels 2-20
+        for level in range(2, 21):
             lc = level_coins.get(level=level)
-            assert lc.coins_cp == coins_cp
+            assert lc.coins_cp == 0
+            assert lc.coin_bag is not None
+            expected_bag = bag_for_level(level)
+            assert lc.coin_bag.name == expected_bag.name
 
         # Check items were created
         # Count unique items across class and background equipment, plus pack contents
@@ -100,6 +102,9 @@ class TestSeedDefaultStartingEquipment:
             for entry in contents:
                 for content_name, *_ in slot_options(entry):
                     expected_items_lower.add(content_name.lower())
+        # Add the four coin bag items
+        for bag in COIN_BAGS:
+            expected_items_lower.add(bag.name.lower())
         items = Item.objects.for_club(club).all()
         actual_items_lower = {item.name.lower() for item in items}
         assert len(actual_items_lower) == len(expected_items_lower)
@@ -210,6 +215,7 @@ class TestSeedDefaultStartingEquipment:
         # Change level coins
         lc = StartingEquipmentLevelCoins.objects.for_club(club).get(level=5)
         lc.coins_cp = 12345
+        lc.coin_bag = None
         lc.save()
 
         # Run with force=True
@@ -229,7 +235,10 @@ class TestSeedDefaultStartingEquipment:
         assert longsword_line.quantity == 1  # Original value
 
         lc.refresh_from_db()
-        assert lc.coins_cp == 50000  # Original value from LEVEL_COINS_CP
+        assert lc.coins_cp == 0  # Now always 0
+        assert lc.coin_bag is not None
+        expected_bag = bag_for_level(5)
+        assert lc.coin_bag.name == expected_bag.name
 
         # No new rows created
         assert StartingEquipmentClassEntry.objects.for_club(club).count() == 12  # 12 classes
@@ -417,6 +426,7 @@ class TestSeedDefaultStartingEquipment:
         # Modify level coins
         lc = StartingEquipmentLevelCoins.objects.for_club(club).get(level=10)
         lc.coins_cp = 99999
+        lc.coin_bag = None
         lc.save()
 
         # Run with force
@@ -425,7 +435,10 @@ class TestSeedDefaultStartingEquipment:
         assert summary.level_coins_updated > 0
 
         lc.refresh_from_db()
-        assert lc.coins_cp == 50000  # Original
+        assert lc.coins_cp == 0  # Now always 0
+        assert lc.coin_bag is not None
+        expected_bag = bag_for_level(10)
+        assert lc.coin_bag.name == expected_bag.name
 
     def test_no_duplicate_item_names_per_club(self, club):
         """Seeded items have no duplicate names within a club."""
@@ -436,3 +449,102 @@ class TestSeedDefaultStartingEquipment:
         # Check for duplicate item names within the club
         dupes = Item.objects.for_club(club).values("name").annotate(c=Count("id")).filter(c__gt=1)
         assert not dupes.exists(), f"Duplicate item names found: {list(dupes)}"
+
+    # New tests for coin bags
+
+    def test_four_bag_items_exist_per_club(self, club):
+        """Four bag items exist per club with value 0, is_container,
+        is_coin_bag, and COIN_BAGS range."""
+        seed_default_starting_equipment(club)
+
+        for bag in COIN_BAGS:
+            item = Item.objects.for_club(club).get(name=bag.name)
+            assert item.value_cp == 0
+            assert item.is_container is True
+            assert item.is_coin_bag is True
+            assert item.coins_min_cp == bag.coins_min_cp
+            assert item.coins_max_cp == bag.coins_max_cp
+            assert item.coins_round_cp == bag.coins_round_cp
+
+    def test_bag_items_created_on_skipped_run_for_club_lacking_them(self, club):
+        """Bag items are created on a skipped (second, non-force) run for a club that lacks them."""
+        # First run creates everything
+        seed_default_starting_equipment(club)
+
+        # Delete the level_coins rows first (they reference the bags via PROTECT)
+        StartingEquipmentLevelCoins.objects.for_club(club).delete()
+        # Delete the bag items
+        Item.objects.for_club(club).filter(name__in=[b.name for b in COIN_BAGS]).delete()
+
+        # Second run without force (template exists, so skipped)
+        summary = seed_default_starting_equipment(club)
+        assert summary.skipped is True
+
+        # Bag items should be recreated because _create_items runs every time
+        for bag in COIN_BAGS:
+            item = Item.objects.for_club(club).get(name=bag.name)
+            assert item.is_coin_bag is True
+        # Level coins are NOT recreated on skipped run (function returns early)
+        assert StartingEquipmentLevelCoins.objects.for_club(club).count() == 0
+
+    def test_bag_items_are_club_scoped(self, club, other_club):
+        """Bag items are club-scoped (other club untouched)."""
+        seed_default_starting_equipment(club)
+
+        # Club A has the bags
+        for bag in COIN_BAGS:
+            assert Item.objects.for_club(club).filter(name=bag.name).exists()
+
+        # Club B has nothing
+        for bag in COIN_BAGS:
+            assert not Item.objects.for_club(other_club).filter(name=bag.name).exists()
+
+    def test_level_rows_at_band_edges(self, club):
+        """Rows at levels 1, 2, 4, 5, 10, 11, 16, 17, 20 have correct bags and coins_cp=0."""
+        seed_default_starting_equipment(club)
+
+        # Level 1 has no row
+        assert not StartingEquipmentLevelCoins.objects.for_club(club).filter(level=1).exists()
+
+        # Check band edges
+        test_levels = [2, 4, 5, 10, 11, 16, 17, 20]
+        for level in test_levels:
+            lc = StartingEquipmentLevelCoins.objects.for_club(club).get(level=level)
+            assert lc.coins_cp == 0
+            assert lc.coin_bag is not None
+            expected_bag = bag_for_level(level)
+            assert lc.coin_bag.name == expected_bag.name
+
+    def test_second_run_and_forced_second_run_add_no_items_or_rows(self, club):
+        """Second run and forced second run add no items or rows."""
+        # First run
+        seed_default_starting_equipment(club)
+        item_count_1 = Item.objects.for_club(club).count()
+        level_coins_count_1 = StartingEquipmentLevelCoins.objects.for_club(club).count()
+
+        # Second run without force
+        seed_default_starting_equipment(club)
+        assert Item.objects.for_club(club).count() == item_count_1
+        assert StartingEquipmentLevelCoins.objects.for_club(club).count() == level_coins_count_1
+
+        # Forced second run
+        seed_default_starting_equipment(club, force=True)
+        assert Item.objects.for_club(club).count() == item_count_1
+        assert StartingEquipmentLevelCoins.objects.for_club(club).count() == level_coins_count_1
+
+    def test_existing_same_name_item_not_overwritten(self, club):
+        """An existing same-name item is not overwritten."""
+        # First run
+        seed_default_starting_equipment(club)
+
+        # Edit a bag item
+        bag_item = Item.objects.for_club(club).get(name="Coin Bag (Levels 2-4)")
+        bag_item.value_cp = 9999
+        bag_item.save()
+
+        # Second run with force
+        seed_default_starting_equipment(club, force=True)
+
+        # Item should be unchanged (get_or_create never updates items)
+        bag_item.refresh_from_db()
+        assert bag_item.value_cp == 9999

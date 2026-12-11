@@ -8,6 +8,7 @@ from django.core.management.base import CommandError
 
 from accounts.models import Club
 from items.models import Item
+from starting_equipment.coin_bags import bag_for_level
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
     MagicEntitlement,
@@ -16,7 +17,6 @@ from starting_equipment.models import (
     StartingEquipmentLevelCoins,
     StartingEquipmentTemplate,
 )
-from starting_equipment.seeding import LEVEL_COINS_CP
 
 
 @pytest.mark.django_db
@@ -35,7 +35,7 @@ class TestSeedStartingEquipmentCommand:
         assert "Created" in output and "new items" in output
         assert "Class entries: 12 created, 0 updated" in output
         assert "Background entries: 16 created, 0 updated" in output
-        assert f"Level coins: {len(LEVEL_COINS_CP)} created, 0 updated" in output
+        assert "Level coins: 19 created, 0 updated" in output
         assert f"Magic entitlements: {len(DMG_MAGIC_TABLE)} created, 0 updated" in output
         assert "Successfully seeded '2024 D&D Default' template" in output
 
@@ -91,6 +91,7 @@ class TestSeedStartingEquipmentCommand:
         # Modify level coins
         lc = StartingEquipmentLevelCoins.objects.for_club(club).get(level=5)
         lc.coins_cp = 12345
+        lc.coin_bag = None
         lc.save()
 
         # Modify magic entitlement
@@ -118,7 +119,9 @@ class TestSeedStartingEquipmentCommand:
         longsword.refresh_from_db()
         assert longsword.quantity == 1
         lc.refresh_from_db()
-        assert lc.coins_cp == 50000
+        assert lc.coins_cp == 0
+        assert lc.coin_bag is not None
+        assert lc.coin_bag.name == bag_for_level(5).name
 
         # Verify magic entitlement restored
         ent.refresh_from_db()
