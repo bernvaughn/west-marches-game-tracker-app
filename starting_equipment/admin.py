@@ -48,7 +48,8 @@ class StartingEquipmentBackgroundEntryInline(admin.StackedInline):
 class StartingEquipmentLevelCoinsInline(admin.StackedInline):
     model = StartingEquipmentLevelCoins
     extra = 0
-    fields = ["level", "coins_cp"]
+    fields = ["level", "coins_cp", "coin_bag"]
+    autocomplete_fields = ["coin_bag"]
 
 
 class StartingEquipmentRequestInline(admin.StackedInline):
@@ -145,11 +146,11 @@ class StartingEquipmentBackgroundLineAdmin(admin.ModelAdmin):
 
 @admin.register(StartingEquipmentLevelCoins)
 class StartingEquipmentLevelCoinsAdmin(admin.ModelAdmin):
-    list_display = ["template", "level", "coins_cp"]
+    list_display = ["template", "level", "coins_cp", "coin_bag"]
     list_filter = ["template__club", "template"]
     search_fields = ["level"]
-    autocomplete_fields = ["template"]
-    list_select_related = ["template"]
+    autocomplete_fields = ["template", "coin_bag"]
+    list_select_related = ["template", "coin_bag"]
     ordering = ["template", "level"]
 
 

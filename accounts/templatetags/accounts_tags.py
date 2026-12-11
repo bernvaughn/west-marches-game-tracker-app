@@ -3,6 +3,7 @@ import json
 from django import template
 from django.utils.safestring import mark_safe
 
+from ..features import FEATURE_KEYS
 from ..permissions import (
     _membership,
     can_reset_password,
@@ -172,3 +173,54 @@ def is_club_member(user, club):
 def can_view_inventory(user, character):
     """True if user can view the character's inventory (owner | GM | club admin | site admin)."""
     return _can_view_inventory(user, character)
+
+
+class FeatureOnNode(template.Node):
+    """Node for the {% feature_on %} block tag."""
+
+    def __init__(self, feature_key, nodelist_true, nodelist_false):
+        self.feature_key = feature_key
+        self.nodelist_true = nodelist_true
+        self.nodelist_false = nodelist_false
+
+    def render(self, context):
+        # Get club_features from context (set by context processor)
+        club_features = context.get("club_features")
+        if club_features is None:
+            # Fallback: try to get from request.club
+            request = context.get("request")
+            if request is not None:
+                club_features = getattr(request, "club_features", None)
+            if club_features is None:
+                # No club context - treat as all features enabled
+                club_features = set(FEATURE_KEYS)
+
+        # feature_key is a FilterExpression (from parser.compile_filter)
+        # Both Variable and FilterExpression have a resolve() method
+        feature_key = self.feature_key.resolve(context)
+
+        if feature_key in club_features:
+            return self.nodelist_true.render(context)
+        else:
+            return self.nodelist_false.render(context)
+
+
+@register.tag(name="feature_on")
+def do_feature_on(parser, token):
+    """Block tag: {% feature_on "key" %}...{% else %}...{% endfeature_on %}"""
+    bits = token.split_contents()
+    if len(bits) != 2:
+        raise template.TemplateSyntaxError(
+            f"'{bits[0]!r}' tag takes exactly one argument (the feature key)"
+        )
+    feature_key = bits[1]
+    # Parse as a variable so it can be a string literal or context variable
+    feature_key_var = parser.compile_filter(feature_key)
+    nodelist_true = parser.parse(("else", "endfeature_on"))
+    token = parser.next_token()
+    if token.contents == "else":
+        nodelist_false = parser.parse(("endfeature_on",))
+        parser.delete_first_token()
+    else:
+        nodelist_false = template.NodeList()
+    return FeatureOnNode(feature_key_var, nodelist_true, nodelist_false)

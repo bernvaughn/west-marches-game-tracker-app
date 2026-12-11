@@ -13,7 +13,7 @@
     <ul class="dropdown-menu dropdown-menu-end wm-character-dropdown" role="menu">
       {% for c, ctx in chars_ctx %}
       <li>
-        <a class="dropdown-item d-flex align-items-center gap-2"
+        <a class="dropdown-item d-flex align-items-center gap-2 flex-wrap"
            href="#"
            role="menuitem"
            data-character-pk="{{ c.pk }}"
@@ -25,6 +25,8 @@
           <span class="wm-avatar wm-avatar-sm" aria-hidden="true">{{ c.name|first|upper }}</span>
           <span class="flex-grow-1">{{ c.name }}</span>
           {% include "player_characters/characters/_life_badge.html" with character=c %}
+          {% if ctx.coins %}<span class="small text-muted">{{ ctx.coins }}</span>{% endif %}
+          {% if ctx.todo > 0 %}<span class="wm-badge wm-badge--warning">{{ ctx.todo }} to do</span>{% endif %}
           {% if c == selected_character %}<span class="visually-hidden">(current)</span>{% endif %}
         </a>
       </li>

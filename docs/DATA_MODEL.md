@@ -116,7 +116,7 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 
 A player's email is shown only to club admins (U17). Email is optional and never carries passwords; it only delivers one-time links.
 - **Club** adds `timezone` (IANA string, default from settings).
-- **Feature flags**: one per-club on/off toggle for each of the nine togglable features — shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen). All default on, so existing clubs do not change. Characters, inventory, and the item catalogue are always on and have no toggle. Data for an off feature is kept and restored when the flag is switched back on. The stored shape is the build story's choice. See Round 45 in docs/USER_STORIES.md.
+- **Feature flags**: one per-club on/off toggle for each of the nine togglable features — shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen). All default on, so existing clubs do not change. Characters, inventory, and the item catalogue are always on and have no toggle. Data for an off feature is kept and restored when the flag is switched back on. Stored as `Club.disabled_features` (JSON list of off feature keys, default `[]`; missing key means on). Registry in `accounts/features.py`. See Round 45 in docs/USER_STORIES.md.
 
 ### items
 
@@ -175,6 +175,8 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Shop**: belongs to a club. Name, description, shopkeeper's name and description, a default sell percentage, a default buy percentage (S1), and its look: a preset colour, a symbol, and a preset shopkeeper silhouette (U10, U36).
 - **Shop stock**: a shop, an item, a quantity in stock (empty means unlimited), and optional sell and buy percentage overrides for that item in that shop (U9, S1). **`bundle_units`** (positive int, default 1) is the number of units in one bundle line. Stock lives here and carries over between rotations. Only items with a stock row are purchasable. A shop can still buy items it has no stock row for, using its default buy percentage, and that does not create a stock row. The unique key is now `(shop, item, bundle_units)`, so one shop can stock the same item in several bundle sizes, each with its own stock.
 - **Rotation**: a name, an open date, and an optional close date (S2). An empty close date means always open, which is how always-open shops (U5) work. Links to the shops that are open in it; a shop can be in several rotations.
+
+- **Town**: the street view combines shops, open quests (U241), live downtime actions (U240), the cartographer (U247), the graveyard (U248), and player stalls in one ordered list. Each kind has a `building` field chosen from a shared list of building types (U244, U245). The cartographer and graveyard are fixed entries while their features are on; they cannot be deleted or duplicated. Player stalls stay at the end. Feature toggles (Round 45) hide buildings and filter chips for disabled features. The stored shape is the build story's choice. See Round 46 in docs/USER_STORIES.md.
 
 There is no separate purchase record. A purchase or sale changes the stock and writes a ledger entry that points at the shop.
 

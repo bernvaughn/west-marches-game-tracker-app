@@ -27,10 +27,12 @@ def validate(
     Returns a structured result with:
     - valid: true if no errors, false otherwise
     - errors: list of error messages (all collected at once)
-    - warnings: list of warnings (idempotency key reuse, pending duplicate name)
+    - warnings: list of warnings (idempotency key reuse, pending duplicate name, similar item names)
     - cleaned: the validated payload (empty if errors)
     - diff: list of {label, before, after} showing what would change
     - pending: {count, cap} of pending proposals for this connection and kind
+    - similar_items: list of {name, matches[]} where each match has name and
+      item_id or proposed_change_id
 
     Use `describe_mcp` to list all registered kinds and their payload fields.
     """

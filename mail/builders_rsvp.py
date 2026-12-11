@@ -5,14 +5,17 @@ as an email extra for the 'reminder' kind.
 
 The one-click token now carries the member (not a character). Each
 reminder email contains one set of three buttons (Yes / Maybe / No)
-for the member it is addressed to.
+for the member it is addressed to. If the member has already answered,
+it shows their answer and offers only the other options.
 """
 
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.html import escape
 
 from mail.tokens import issue
+from play_sessions.models import PlayerRSVP
 
 
 def build_rsvp_extra(context: dict) -> tuple[str, str]:
@@ -21,6 +24,8 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
     Context contains: user, club, session, membership.
     Generates one token per answer; each token's extra carries
     session_id, member_id, and the answer.
+    If the member has already answered Yes or Maybe, shows their
+    current answer and offers only the other two options.
     """
     membership = context.get("membership")
     club = context.get("club")
@@ -30,12 +35,29 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
         return "", ""
 
     user = membership.user
-    member_name = membership.user.display_name or membership.user.email
 
-    text_parts = []
-    html_parts = []
+    # Check for existing answer at send time
+    existing = PlayerRSVP.objects.filter(session=session, member=membership).first()
 
-    for answer in ("yes", "maybe", "no"):
+    existing_answer = existing.answer if existing else None
+
+    # Determine which answers to offer
+    if existing_answer == PlayerRSVP.Answer.NO:
+        # Members who answered No don't get reminders (handled in send_reminders)
+        return "", ""
+
+    answers_to_offer = ["yes", "maybe", "no"]
+    if existing_answer == PlayerRSVP.Answer.YES:
+        answers_to_offer = ["maybe", "no"]
+    elif existing_answer == PlayerRSVP.Answer.MAYBE:
+        answers_to_offer = ["yes", "no"]
+
+    site_url = context.get("site_url", "")
+    base_url = f"{site_url}/mail/rsvp/"
+
+    # Build tokens for each answer we offer
+    tokens = {}
+    for answer in answers_to_offer:
         token = issue(
             purpose="rsvp",
             user=user,
@@ -43,32 +65,77 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
             ttl=_ttl_until_session_start(session),
             extra={"session_id": session.pk, "member_id": membership.pk, "answer": answer},
         )
+        tokens[answer] = f"{base_url}{token}/"
 
-        site_url = context.get("site_url", "")
-        base_url = f"{site_url}/mail/rsvp/"
-        url = f"{base_url}{token}/"
+    # Text version
+    text_parts = []
 
-        label = answer.capitalize()
+    if existing_answer:
+        text_parts.append(f"\nYou answered: {existing_answer.capitalize()}")
+        text_parts.append("Change your answer:")
+        for answer in answers_to_offer:
+            label = f"Change to {answer.capitalize()}"
+            text_parts.append(f"  {label}: {tokens[answer]}")
+    else:
+        text_parts.append("\nWill you come?")
+        for answer in answers_to_offer:
+            label = answer.capitalize()
+            text_parts.append(f"  {label}: {tokens[answer]}")
 
-        # Text version
-        text_parts.append(f"\n{member_name}:")
-        text_parts.append(f"  {label}: {url}")
+    # HTML version - single card with table layout for email client compatibility
+    html_parts = []
 
-        # HTML version
-        card_style = "margin: 16px 0; padding: 16px; border: 1px solid #e1e4e8; border-radius: 6px;"
-        button_styles = {
-            "yes": "background: #28a745;",
-            "maybe": "background: #ffc107; color: #24292e;",
-            "no": "background: #cb2431;",
-        }
-        html_parts.append(f'<div style="{card_style}">')
-        html_parts.append(f'<strong style="font-size: 16px;">{member_name}</strong>')
-        flex_style = "margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;"
-        html_parts.append(f'<div style="{flex_style}">')
+    card_style = (
+        "margin: 16px 0; padding: 0; border: 1px solid #e1e4e8; "
+        "border-radius: 6px; overflow: hidden;"
+    )
+    html_parts.append(f'<div style="{card_style}">')
+
+    # Card header
+    header_style = "background: #f6f8fa; padding: 12px 16px; border-bottom: 1px solid #e1e4e8;"
+    if existing_answer:
+        html_parts.append(f'<div style="{header_style}">')
         html_parts.append(
-            f'<a href="{url}" class="button" style="{button_styles[answer]}">{label}</a>'
+            f'<strong style="font-size: 16px;">You answered: '
+            f"{escape(existing_answer.capitalize())}</strong>"
         )
-        html_parts.append("</div></div>")
+        html_parts.append("</div>")
+        html_parts.append(f'<div style="{header_style}">')
+        html_parts.append('<strong style="font-size: 14px;">Change your answer:</strong>')
+        html_parts.append("</div>")
+    else:
+        html_parts.append(f'<div style="{header_style}">')
+        html_parts.append('<strong style="font-size: 16px;">Will you come?</strong>')
+        html_parts.append("</div>")
+
+    # Button row using table for email client compatibility
+    button_styles = {
+        "yes": "background: #28a745;",
+        "maybe": "background: #ffc107; color: #24292e;",
+        "no": "background: #cb2431;",
+    }
+    button_common = (
+        "display: block; padding: 12px 16px; color: #fff; text-decoration: none; "
+        "font-weight: 500; text-align: center; border-radius: 0;"
+    )
+    cell_style = "padding: 8px; width: 33.3333%;"
+
+    html_parts.append('<table role="presentation" style="width: 100%; border-collapse: collapse;">')
+    html_parts.append("<tr>")
+
+    for answer in answers_to_offer:
+        url = tokens[answer]
+        label = answer.capitalize()
+        if existing_answer:
+            label = f"Change to {label}"
+        style = f"{button_common} {button_styles[answer]}"
+        html_parts.append(f'<td style="{cell_style}">')
+        html_parts.append(f'<a href="{url}" style="{style}">{escape(label)}</a>')
+        html_parts.append("</td>")
+
+    html_parts.append("</tr>")
+    html_parts.append("</table>")
+    html_parts.append("</div>")
 
     return "\n".join(text_parts), "\n".join(html_parts)
 
