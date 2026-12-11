@@ -117,9 +117,12 @@ class Item(models.Model):
         """Tags sorted by name, ignoring case.
 
         Uses the prefetch cache when the queryset was prefetched with
-        ``prefetch_related("tags")``.
+        ``prefetch_related("tags")``. Returns ``[]`` for an unsaved item
+        (no pk), whose many-to-many relation cannot be used yet.
         """
 
+        if self.pk is None:
+            return []
         return sorted(self.tags.all(), key=lambda tag: tag.name.lower())
 
 

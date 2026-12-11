@@ -180,3 +180,14 @@ def test_detail_query_count_does_not_grow_per_tag(login, player, club):
     tag_queries = [q for q in ctx if "items_itemtag" in q["sql"]]
     # Fetching the item's tags is a single M2M query, no matter how many tags.
     assert len(tag_queries) == 1
+
+
+def test_unsaved_item_details_body_shows_no_tags(login, club_admin, club):
+    from django.template.loader import render_to_string
+
+    item = Item(club=club, name="Unsaved")
+    body = render_to_string(
+        "items/_details_body.html",
+        {"item": item, "weight_precision": 1},
+    )
+    assert "<dt>Tags</dt>" not in body
