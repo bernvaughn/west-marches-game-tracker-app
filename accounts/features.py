@@ -5,8 +5,13 @@ It also provides helper functions and a signal for feature toggle changes.
 """
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
 from django.dispatch import Signal
 from django.urls import ResolverMatch
+
+if TYPE_CHECKING:
+    from .models import Club
 
 
 @dataclass(frozen=True)
@@ -123,7 +128,8 @@ def feature_for_match(resolver_match: ResolverMatch | None) -> str | None:
     # Check exact url_name (ns:name)
     url_name = resolver_match.url_name
     if url_name:
-        full_name = f"{resolver_match.namespace}:{url_name}" if resolver_match.namespace else url_name
+        ns = resolver_match.namespace
+        full_name = f"{ns}:{url_name}" if ns else url_name
         for feature in FEATURES:
             if full_name in feature.url_names:
                 return feature.key
@@ -298,9 +304,9 @@ def _club_for_public_resolver(resolver_match: ResolverMatch, request) -> "Club |
             from mail.tokens import peek
             from play_sessions.models import PlaySession
 
-            extra = peek(token, "rsvp")
-            if extra and "session_id" in extra:
-                session = PlaySession.objects.filter(pk=extra["session_id"]).first()
+            token_obj = peek(token, "rsvp")
+            if token_obj and token_obj.extra and "session_id" in token_obj.extra:
+                session = PlaySession.objects.filter(pk=token_obj.extra["session_id"]).first()
                 if session:
                     return session.club
 

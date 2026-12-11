@@ -164,6 +164,25 @@ def make_db_item(club):
     return _make
 
 
+@pytest.fixture
+def club_features_off(db):
+    """Return a callable to disable features for a club.
+
+    Usage:
+        club_features_off(club, "shops", "quests")
+    """
+    from accounts.features import set_feature
+
+    def _off(club, *keys):
+        for key in keys:
+            set_feature(club, key, False)
+        # Reload the club to pick up the change
+        club.refresh_from_db()
+        return club
+
+    return _off
+
+
 # --- Test helpers for date formatting ----------------------------------------
 
 

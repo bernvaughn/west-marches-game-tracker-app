@@ -195,11 +195,9 @@ class FeatureOnNode(template.Node):
                 # No club context - treat as all features enabled
                 club_features = set(FEATURE_KEYS)
 
-        # feature_key might be a template variable
-        if isinstance(self.feature_key, template.Variable):
-            feature_key = self.feature_key.resolve(context)
-        else:
-            feature_key = self.feature_key
+        # feature_key is a FilterExpression (from parser.compile_filter)
+        # Both Variable and FilterExpression have a resolve() method
+        feature_key = self.feature_key.resolve(context)
 
         if feature_key in club_features:
             return self.nodelist_true.render(context)
@@ -213,7 +211,7 @@ def do_feature_on(parser, token):
     bits = token.split_contents()
     if len(bits) != 2:
         raise template.TemplateSyntaxError(
-            "'%r' tag takes exactly one argument (the feature key)" % bits[0]
+            f"'{bits[0]!r}' tag takes exactly one argument (the feature key)"
         )
     feature_key = bits[1]
     # Parse as a variable so it can be a string literal or context variable
