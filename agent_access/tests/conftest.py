@@ -16,9 +16,8 @@ def se_connection(se_club):
     """Agent connection for starting equipment tests."""
     user = User.objects.create_user("se_gm@example.com", password="pw", display_name="SE GM")
     Membership.objects.create(user=user, club=se_club, is_game_master=True)
-    return AgentConnection.objects.create(
-        user=user, club=se_club, label="SE Agent", token=create_token(user, se_club, "SE Agent")[0]
-    )
+    connection, _ = create_token(user, se_club, "SE Agent")
+    return connection
 
 
 @pytest.fixture

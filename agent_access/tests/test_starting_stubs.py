@@ -41,7 +41,8 @@ def gm_connection(db):
     seed_default_options(club)
     user = User.objects.create_user("gm@example.com", password="pw", display_name="GM")
     Membership.objects.create(user=user, club=club, is_game_master=True)
-    return create_token(user, club, "Test agent")
+    connection, _ = create_token(user, club, "Test agent")
+    return connection
 
 
 @pytest.mark.django_db
@@ -80,7 +81,7 @@ def test_snapshot_refuses_not_built_yet(gm_connection):
 def test_apply_refuses_not_built_yet(gm_connection):
     for key in STARTING_KINDS:
         kind = get(key)
-        change = ProposedChange(club=gm_connection.club, kind=key, payload={})
+        change = ProposedChange(club=gm_connection.club, connection=gm_connection, kind=key, payload={})
         with pytest.raises(ChangeInvalid) as exc:
             kind.apply(change, gm_connection.user)
         assert "not built yet" in str(exc.value)
@@ -90,7 +91,13 @@ def test_apply_refuses_not_built_yet(gm_connection):
 def test_undo_refuses_not_built_yet(gm_connection):
     for key in STARTING_KINDS:
         kind = get(key)
-        change = ProposedChange(club=gm_connection.club, kind=key, payload={}, status="approved")
+        change = ProposedChange(
+            club=gm_connection.club,
+            connection=gm_connection,
+            kind=key,
+            payload={},
+            status="approved",
+        )
         with pytest.raises(ChangeInvalid) as exc:
             kind.undo(change, gm_connection.user)
         assert "not built yet" in str(exc.value)
@@ -100,21 +107,28 @@ def test_undo_refuses_not_built_yet(gm_connection):
 def test_diff_returns_empty_list(gm_connection):
     for key in STARTING_KINDS:
         kind = get(key)
-        change = ProposedChange(club=gm_connection.club, kind=key, payload={})
+        change = ProposedChange(club=gm_connection.club, connection=gm_connection, kind=key, payload={})
         assert kind.diff(change) == []
 
 
 @pytest.mark.django_db
 def test_preview_renders_template_with_notices(gm_connection):
     from agent_access.change_kinds import starting_class_entry
+    from starting_equipment.models import StartingEquipmentTemplate
+
+    # Create an active template in the club
+    active_tpl = StartingEquipmentTemplate.objects.create(
+        club=gm_connection.club, name="Current Active", is_active=True
+    )
 
     change = ProposedChange.objects.create(
         club=gm_connection.club,
+        connection=gm_connection,
         kind="starting_class_entry",
         payload={
-            "template_id": 1,
+            "template_id": 999,  # non-existent template
             "template_name": "Test Template",
-            "active_template_id": 2,  # different from current active
+            "active_template_id": active_tpl.pk,  # was active at proposal time
         },
     )
 
@@ -128,10 +142,42 @@ def test_preview_renders_template_with_notices(gm_connection):
     assert "after_blocks" in ctx
     assert "not_active" in ctx
     assert "active_changed" in ctx
-    # With template_id=1 and active_template_id=2, and no active template in DB,
-    # not_active should be True (template 1 doesn't exist, so current_active is None)
+    # template_id=999 doesn't exist, so not_active is True (no current active matches)
     assert ctx["not_active"] is True
-    # active_template_id (2) != current_active_id (None), so active_changed should be True
+    # active_template_id matches current active, so active_changed is False
+    assert ctx["active_changed"] is False
+
+
+@pytest.mark.django_db
+def test_preview_active_changed_notice(gm_connection):
+    from agent_access.change_kinds import starting_class_entry
+    from starting_equipment.models import StartingEquipmentTemplate
+
+    # Create two templates, make one active now, but proposal was made when other was active
+    old_active = StartingEquipmentTemplate.objects.create(
+        club=gm_connection.club, name="Old Active", is_active=False
+    )
+    new_active = StartingEquipmentTemplate.objects.create(
+        club=gm_connection.club, name="New Active", is_active=True
+    )
+
+    change = ProposedChange.objects.create(
+        club=gm_connection.club,
+        connection=gm_connection,
+        kind="starting_class_entry",
+        payload={
+            "template_id": old_active.pk,
+            "template_name": old_active.name,
+            "active_template_id": old_active.pk,  # was active at proposal time
+        },
+    )
+
+    result = starting_class_entry.preview(change)
+    assert result is not None
+    template_name, ctx = result
+    # stored template (old_active) is not active now
+    assert ctx["not_active"] is True
+    # active template changed after proposal (was old_active, now new_active)
     assert ctx["active_changed"] is True
 
 
@@ -142,6 +188,7 @@ def test_change_summary_dispatches_to_kind_summary(gm_connection):
     for key in STARTING_KINDS:
         change = ProposedChange.objects.create(
             club=gm_connection.club,
+            connection=gm_connection,
             kind=key,
             payload={"template_name": "Test Template"},
         )
@@ -178,7 +225,6 @@ def test_propose_starting_level_remove_coins_routes_to_correct_kind(gm_connectio
         pass  # Expected to fail with "not built yet"
     # No ProposedChange should be created because validation fails before submit_proposal
     # actually creates it (submit_proposal validates first)
-    # Actually submit_proposal calls validate which raises, so no row is created
 
 
 @pytest.mark.django_db
@@ -194,7 +240,3 @@ def test_propose_starting_level_remove_magic_routes_to_correct_kind(gm_connectio
         )
     except Exception:
         pass
-
-
-# Need to import AgentConnection for gm_connection fixture
-from agent_access.models import AgentConnection

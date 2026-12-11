@@ -409,6 +409,14 @@ VALID_SAMPLES = {
     },
     "rotation_update": {"rotation_id": 1, "name": "Updated Rotation"},
     "rotation_retire": {"rotation_id": 1, "end_date": "2026-06-01"},
+    "starting_class_entry": {"template": 1, "class": "Fighter", "lines": []},
+    "starting_class_entry_remove": {"template": 1, "class": "Fighter"},
+    "starting_background_entry": {"template": 1, "background": "Acolyte", "lines": []},
+    "starting_background_entry_remove": {"template": 1, "background": "Acolyte"},
+    "starting_level_grant": {"template": 1, "min_level": 2, "max_level": 4, "coins_cp": 1000},
+    "starting_level_remove": {"template": 1, "min_level": 2, "max_level": 4},
+    "starting_magic_entitlement": {"template": 1, "min_level": 2, "max_level": 4, "rarity": "common", "count": 1},
+    "starting_magic_remove": {"template": 1, "min_level": 2, "max_level": 4, "rarity": "common"},
 }
 
 
@@ -451,7 +459,22 @@ def _setup_for_kind(club, kind_key):
         Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
 
 
-@pytest.mark.parametrize("kind_key,payload", VALID_SAMPLES.items())
+# Starting equipment kinds are stubs that return "not built yet"
+_STARTING_STUB_KINDS = {
+    "starting_class_entry",
+    "starting_class_entry_remove",
+    "starting_background_entry",
+    "starting_background_entry_remove",
+    "starting_level_grant",
+    "starting_level_remove",
+    "starting_magic_entitlement",
+    "starting_magic_remove",
+}
+
+@pytest.mark.parametrize(
+    "kind_key,payload",
+    [(k, v) for k, v in VALID_SAMPLES.items() if k not in _STARTING_STUB_KINDS],
+)
 def test_validate_valid_sample(gm_connection, club, kind_key, payload):
     """Valid sample payload returns valid: true and non-empty diff."""
     _setup_for_kind(club, kind_key)
@@ -739,6 +762,21 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * lim,
         lambda lim: "x" * (lim + 1),
     ),
+    # propose_starting_level_remove fields
+    (
+        "propose_starting_level_remove",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_starting_level_remove",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
     (
         "propose_quest_update",
         "description",
@@ -998,6 +1036,9 @@ def _base_payload_for_tool(tool_name: str, club) -> dict:
         }
     elif tool_name == "propose_bundle":
         return {"items": [{"temp_id": "$rope", "name": "Test Item"}]}
+    elif tool_name == "propose_starting_level_remove":
+        # Requires table="coins" or "magic"
+        return {"table": "coins", "min_level": 2, "max_level": 4}
     return {}
 
 
@@ -1032,12 +1073,19 @@ def _kind_for_tool(tool_name: str) -> str:
         "propose_rotation": "rotation_create",
         "propose_rotation_update": "rotation_update",
         "propose_rotation_retire": "rotation_retire",
+    "propose_starting_level_remove": "starting_level_remove",
     }
     return mapping.get(tool_name, tool_name.replace("propose_", ""))
 
 
+# Starting equipment stub tools are not built yet and will refuse
+_STARTING_STUB_TOOLS = {
+    "propose_starting_level_remove",
+}
+
 @pytest.mark.parametrize(
-    "tool_name,field_name,limit_key,valid_factory,invalid_factory", PROPOSE_TOOL_LIMITS
+    "tool_name,field_name,limit_key,valid_factory,invalid_factory",
+    [entry for entry in PROPOSE_TOOL_LIMITS if entry[0] not in _STARTING_STUB_TOOLS],
 )
 def test_validate_agrees_with_propose_tool_limits(
     mcp, gm_connection, club, tool_name, field_name, limit_key, valid_factory, invalid_factory

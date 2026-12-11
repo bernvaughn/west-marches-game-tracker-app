@@ -90,7 +90,6 @@ LIMITS = {
     "max_idempotency_key": MAX_IDEMPOTENCY_KEY,
     "max_pending_per_connection": MAX_PENDING_PER_CONNECTION,
     "max_stock_lines": MAX_STOCK_LINES,
-    "max_starting_lines": MAX_STARTING_LINES,
     "max_limit": MAX_LIMIT,
     "default_list_limit": DEFAULT_LIST_LIMIT,
     "min_cost": MIN_COST,
