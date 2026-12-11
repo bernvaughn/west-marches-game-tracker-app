@@ -56,7 +56,7 @@ class WishlistDashboardProvider(BaseDashboardProvider):
         )
 
         if not wishes.exists():
-            return {"rows": [], "empty": True}
+            return {"rows": [], "empty": True, "club": club}
 
         # Get available coins for the character
         available = coin_summary(character).available
@@ -140,4 +140,4 @@ class WishlistDashboardProvider(BaseDashboardProvider):
                 }
             )
 
-        return {"rows": rows, "empty": False}
+        return {"rows": rows, "empty": False, "club": club}

@@ -1,6 +1,7 @@
 """Tests for WishlistDashboardProvider and dashboard integration."""
 
 import pytest
+pytestmark = pytest.mark.django_db
 from datetime import date
 from django.urls import reverse
 from django.utils import timezone
@@ -8,7 +9,7 @@ from django.utils import timezone
 from accounts.models import Membership
 from items.models import Item
 from ledger.models import LedgerEntry
-from ledger.services import record as ledger_record
+from ledger.services import Line, record as ledger_record
 from player_characters.life import mark_dead, archive
 from player_characters.models import Character
 from shops.models import Shop, ShopStock
@@ -53,13 +54,13 @@ def test_dashboard_shown_after_wish(client, club, character, item):
     assert provider.should_show(request, club, character, request.membership)
 
 
-def test_dashboard_meter_text_31_of_50_gp(client, club, character, item):
+def test_dashboard_meter_text_31_of_50_gp(player, club, character, item):
     """Meter text is exactly '31 of 50 gp' (3100 cp available, shop price 5000 cp)."""
     # Award 3100 cp to character
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 3100}],
+        lines=[Line(coins=3100)],
         note="Test award",
     )
 
@@ -77,14 +78,11 @@ def test_dashboard_meter_text_31_of_50_gp(client, club, character, item):
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test3@example.com", password="pw", display_name="Test3")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     assert ctx["rows"]
@@ -95,7 +93,7 @@ def test_dashboard_meter_text_31_of_50_gp(client, club, character, item):
     assert row["max_cp"] == 5000
 
 
-def test_dashboard_cheapest_of_two_shops(client, club, character, item):
+def test_dashboard_cheapest_of_two_shops(player, club, character, item):
     """The cheapest of two open shops is chosen."""
     item.value_cp = 10000
     item.save()
@@ -116,7 +114,7 @@ def test_dashboard_cheapest_of_two_shops(client, club, character, item):
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 10000}],
+        lines=[Line(coins=10000)],
         note="Test award",
     )
 
@@ -124,14 +122,11 @@ def test_dashboard_cheapest_of_two_shops(client, club, character, item):
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test4@example.com", password="pw", display_name="Test4")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     row = ctx["rows"][0]
@@ -156,7 +151,7 @@ def test_dashboard_ignores_closed_rotation(client, club, character, item):
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 10000}],
+        lines=[Line(coins=10000)],
         note="Test award",
     )
 
@@ -164,14 +159,11 @@ def test_dashboard_ignores_closed_rotation(client, club, character, item):
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test5@example.com", password="pw", display_name="Test5")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     row = ctx["rows"][0]
@@ -181,7 +173,7 @@ def test_dashboard_ignores_closed_rotation(client, club, character, item):
     assert row["shop"] is None
 
 
-def test_dashboard_ignores_sold_out_stock(client, club, character, item):
+def test_dashboard_ignores_sold_out_stock(player, club, character, item):
     """Sold-out stock (quantity=0) is ignored."""
     item.value_cp = 10000
     item.save()
@@ -192,7 +184,7 @@ def test_dashboard_ignores_sold_out_stock(client, club, character, item):
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 10000}],
+        lines=[Line(coins=10000)],
         note="Test award",
     )
 
@@ -200,14 +192,11 @@ def test_dashboard_ignores_sold_out_stock(client, club, character, item):
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test6@example.com", password="pw", display_name="Test6")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     row = ctx["rows"][0]
@@ -229,7 +218,7 @@ def test_dashboard_ignores_other_club_shop(client, club, other_club, character, 
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 10000}],
+        lines=[Line(coins=10000)],
         note="Test award",
     )
 
@@ -237,14 +226,11 @@ def test_dashboard_ignores_other_club_shop(client, club, other_club, character, 
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test7@example.com", password="pw", display_name="Test7")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     row = ctx["rows"][0]
@@ -253,7 +239,7 @@ def test_dashboard_ignores_other_club_shop(client, club, other_club, character, 
     assert row["price_source"] == "base"
 
 
-def test_dashboard_buy_link_when_affordable(client, club, character, item):
+def test_dashboard_buy_link_when_affordable(player, club, character, item):
     """Buy link present when affordable."""
     item.value_cp = 10000
     item.save()
@@ -265,7 +251,7 @@ def test_dashboard_buy_link_when_affordable(client, club, character, item):
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 5000}],
+        lines=[Line(coins=5000)],
         note="Test award",
     )
 
@@ -273,14 +259,11 @@ def test_dashboard_buy_link_when_affordable(client, club, character, item):
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test8@example.com", password="pw", display_name="Test8")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     row = ctx["rows"][0]
@@ -288,7 +271,7 @@ def test_dashboard_buy_link_when_affordable(client, club, character, item):
     assert "shops:detail" in row["buy_url"]
 
 
-def test_dashboard_no_buy_link_when_not_affordable(client, club, character, item):
+def test_dashboard_no_buy_link_when_not_affordable(player, club, character, item):
     """Buy link absent when not affordable."""
     item.value_cp = 10000
     item.save()
@@ -300,7 +283,7 @@ def test_dashboard_no_buy_link_when_not_affordable(client, club, character, item
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 1000}],
+        lines=[Line(coins=1000)],
         note="Test award",
     )
 
@@ -308,14 +291,11 @@ def test_dashboard_no_buy_link_when_not_affordable(client, club, character, item
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test9@example.com", password="pw", display_name="Test9")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     row = ctx["rows"][0]
@@ -333,7 +313,7 @@ def test_dashboard_no_buy_link_for_dead_character(client, club, character, item,
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 10000}],
+        lines=[Line(coins=10000)],
         note="Test award",
     )
 
@@ -366,7 +346,7 @@ def test_dashboard_fallback_to_base_value(client, club, character, item):
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 2000}],
+        lines=[Line(coins=2000)],
         note="Test award",
     )
 
@@ -429,7 +409,7 @@ def test_dashboard_held_coins_uses_available(client, club, character, item):
     ledger_record(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        lines=[{"coins": 10000}],
+        lines=[Line(coins=10000)],
         note="Test award",
     )
 

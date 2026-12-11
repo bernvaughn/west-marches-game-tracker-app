@@ -1,6 +1,7 @@
 """Tests for WishlistEntry model and queryset."""
 
 import pytest
+pytestmark = pytest.mark.django_db
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
@@ -28,7 +29,7 @@ def test_club_path():
 def test_for_club_works(character, item, other_club, other_player):
     """for_club filters by character's club."""
     WishlistEntry.objects.create(character=character, item=item)
-    other_owner = Membership.objects.get(user=other_player, club=other_club)
+    other_owner = Membership.objects.create(user=other_player, club=other_club)
     other_char = Character.objects.create(club=other_club, owner=other_owner, name="Other")
     other_item = Item.objects.create(club=other_club, name="Other Item", value_cp=100)
     WishlistEntry.objects.create(character=other_char, item=other_item)

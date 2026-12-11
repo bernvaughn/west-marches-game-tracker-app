@@ -15,7 +15,7 @@
       {% for row in provider_context.rows %}
       <li class="list-group-item wm-wishlist-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
         <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 min-width-0">
-          <a href="{% url 'items:detail' club.slug row.item.pk %}" class="text-decoration-none stretched-link d-flex flex-column align-items-start">
+          <a href="{% url 'items:detail' provider_context.club.slug row.item.pk %}" class="text-decoration-none stretched-link d-flex flex-column align-items-start">
             <span>{{ row.item.name }}</span>
             {% if row.price_source == "base" %}
               <small class="text-muted">No open shop sells this</small>
@@ -42,7 +42,7 @@
           <form method="post" action="{{ row.remove_url }}" class="wm-wish-remove-form">
             {% csrf_token %}
             <input type="hidden" name="wish" value="0">
-            <input type="hidden" name="next" value="{% url 'accounts:player_dashboard' club.slug %}">
+            <input type="hidden" name="next" value="{% url 'accounts:player_dashboard' provider_context.club.slug %}">
             <button type="submit" class="btn btn-sm btn-outline-secondary">Remove</button>
           </form>
         </div>

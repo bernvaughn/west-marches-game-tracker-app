@@ -1,6 +1,7 @@
 """Tests for WishToggleView."""
 
 import pytest
+pytestmark = pytest.mark.django_db
 from django.http import Http404
 from django.urls import reverse
 
@@ -14,18 +15,21 @@ from wishlist.services import set_wish
 pytestmark = pytest.mark.story("WISHLIST")
 
 
-def test_toggle_add_removes_wish(client, club, character, item):
+def test_toggle_add_removes_wish(login, club, character, item):
     """POST adds and second POST removes (non-HTMX redirects to next, 302)."""
-    client.force_login(character.owner.user)
+    from player_characters.models import SelectedCharacter
+    membership = character.owner
+    SelectedCharacter.objects.update_or_create(membership=membership, defaults={"character": character})
+    c = login(character.owner.user)
     url = reverse("wishlist:toggle", args=[club.slug, item.pk])
 
     # First POST - add
-    response = client.post(url, {"next": "/dashboard/"}, HTTP_HX_REQUEST="false")
-    assert response.status_code == 302
-    assert WishlistEntry.objects.filter(character=character, item=item).exists()
+    response = c.post(url, {"wish": "1", "next": "/dashboard/"}, HTTP_HX_REQUEST="false")
+    assert response.status_code == 302, f"Status: {response.status_code}, URL: {response.url}, Content: {response.content}"
+    assert WishlistEntry.objects.filter(character=character, item=item).exists(), f"No wish created. Response: {response.content}"
 
     # Second POST - remove
-    response = client.post(url, {"next": "/dashboard/"}, HTTP_HX_REQUEST="false")
+    response = c.post(url, {"wish": "0", "next": "/dashboard/"}, HTTP_HX_REQUEST="false")
     assert response.status_code == 302
     assert not WishlistEntry.objects.filter(character=character, item=item).exists()
 
