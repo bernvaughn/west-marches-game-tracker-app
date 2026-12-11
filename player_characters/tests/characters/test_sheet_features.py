@@ -153,11 +153,16 @@ def test_sheet_section_registry_feature_aware(club, login, player, character):
 
     from player_characters.sheet_sections import get_sheet_sections
     from accounts.features import set_feature
+    from django.test import RequestFactory
 
-    c = login(player)
+    # Create a proper request with club attribute
+    factory = RequestFactory()
+    request = factory.get("/")
+    request.club = club
+    request.user = player
 
     # All features on by default
-    sections = get_sheet_sections(c.request, character)
+    sections = get_sheet_sections(request, character)
     keys = [s["key"] for s in sections]
     assert "fake_quests" in keys
     assert "fake_map" in keys
@@ -168,9 +173,8 @@ def test_sheet_section_registry_feature_aware(club, login, player, character):
     # Turn off quests
     set_feature(club, "quests", False)
     club.refresh_from_db()
-    c.get(u("characters:detail", club, character.pk))  # refresh context
 
-    sections = get_sheet_sections(c.request, character)
+    sections = get_sheet_sections(request, character)
     keys = [s["key"] for s in sections]
     assert "fake_quests" not in keys
     assert "fake_map" in keys
@@ -181,7 +185,7 @@ def test_sheet_section_registry_feature_aware(club, login, player, character):
     # Turn off map
     set_feature(club, "map", False)
     club.refresh_from_db()
-    sections = get_sheet_sections(c.request, character)
+    sections = get_sheet_sections(request, character)
     keys = [s["key"] for s in sections]
     assert "fake_quests" not in keys
     assert "fake_map" not in keys
@@ -192,7 +196,7 @@ def test_sheet_section_registry_feature_aware(club, login, player, character):
     # Turn off pets
     set_feature(club, "pets", False)
     club.refresh_from_db()
-    sections = get_sheet_sections(c.request, character)
+    sections = get_sheet_sections(request, character)
     keys = [s["key"] for s in sections]
     assert "fake_quests" not in keys
     assert "fake_map" not in keys
@@ -203,7 +207,7 @@ def test_sheet_section_registry_feature_aware(club, login, player, character):
     # Turn off sessions
     set_feature(club, "sessions", False)
     club.refresh_from_db()
-    sections = get_sheet_sections(c.request, character)
+    sections = get_sheet_sections(request, character)
     keys = [s["key"] for s in sections]
     assert "fake_quests" not in keys
     assert "fake_map" not in keys
@@ -221,18 +225,23 @@ def test_attendance_section_follows_sessions_feature(club, login, player, charac
 
     from player_characters.sheet_sections import get_sheet_sections
     from accounts.features import set_feature
+    from django.test import RequestFactory
 
-    c = login(player)
+    # Create a proper request with club attribute
+    factory = RequestFactory()
+    request = factory.get("/")
+    request.club = club
+    request.user = player
 
     # Sessions on by default
-    sections = get_sheet_sections(c.request, character)
+    sections = get_sheet_sections(request, character)
     keys = [s["key"] for s in sections]
     assert "attendance_history" in keys
 
     # Turn off sessions
     set_feature(club, "sessions", False)
     club.refresh_from_db()
-    sections = get_sheet_sections(c.request, character)
+    sections = get_sheet_sections(request, character)
     keys = [s["key"] for s in sections]
     assert "attendance_history" not in keys
 
@@ -244,6 +253,10 @@ def test_map_off_level_xp_header_still_show(club, club_features_off, login, play
     """Map feature off still shows level, XP bar and header level."""
     club_features_off(club, "map")
     c = login(player)
+
+    # Give character some XP so the progress bar renders
+    character.xp = 500
+    character.save()
 
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
 
@@ -362,6 +375,7 @@ def test_stats_staff_and_player_alike(club, club_features_off, login, player, cl
 def test_catalogue_shops_off_hides_where_to_buy_button(club, club_features_off, login, player, item):
     """Shops feature off hides the where-to-buy button on catalogue."""
     club_features_off(club, "shops")
+    club.refresh_from_db()
     c = login(player)
 
     # Make item for sale
@@ -370,6 +384,12 @@ def test_catalogue_shops_off_hides_where_to_buy_button(club, club_features_off, 
 
     resp = c.get(u("items:index", club))
     html = resp.content.decode()
+    
+    # Debug: check if feature_on is working
+    from accounts.features import feature_enabled
+    print(f"DEBUG: shops enabled: {feature_enabled(club, 'shops')}")
+    print(f"DEBUG: club disabled_features: {club.disabled_features}")
+    
     assert "Where to buy" not in html
     assert "items:where_to_buy" not in html
 
@@ -496,9 +516,14 @@ def test_junk_badge_stays_in_selector_when_shops_off(club, club_features_off, lo
 
 def test_mark_as_junk_button_stays_on_sheet_when_shops_off(club, club_features_off, login, player, character, item):
     """Mark as junk button on sheet stays when shops is off (it's inventory data)."""
+    from ledger.services import Line, record
+    # Give character the item first
+    record(character, "award", [Line(item=item, quantity=1)])
+    
     club_features_off(club, "shops")
     c = login(player)
 
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
     # The junk/tag button should still be in the inventory row actions
+    # It has aria-label="Mark as junk" and uses the tag icon
     assert "Mark as junk" in html or "tag" in html
