@@ -1,7 +1,5 @@
 """Mixin to block admin deletes when an object has history."""
 
-from django.contrib.admin import ActionLocation
-
 
 class DeleteBlockedByHistoryMixin:
     """Mixin that blocks delete when the object has history.
@@ -46,19 +44,3 @@ class DeleteBlockedByHistoryMixin:
                     first_fieldset[1] = options
                     fieldsets[0] = tuple(first_fieldset)
         return fieldsets
-
-    def get_actions(self, request, action_location=ActionLocation.CHANGE_LIST):
-        """Remove delete_selected action if any object would be blocked.
-
-        Django's delete_selected calls has_delete_permission per object, but
-        we also remove the action to be safe and avoid the "cannot delete"
-        page for mixed selections.
-        """
-        actions = super().get_actions(request, action_location)
-        # Check if any selected objects would be blocked
-        if "delete_selected" in actions:
-            # We don't have the queryset here, so we'll check in the action itself
-            # by letting Django's get_deleted_objects handle it. But we can also
-            # proactively remove the action if all objects would be blocked.
-            pass
-        return actions
