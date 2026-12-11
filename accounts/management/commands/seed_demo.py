@@ -6,6 +6,8 @@ from accounts import demo as accounts_demo
 from agent_access import demo as agent_demo
 from downtime import demo as downtime_demo
 from items import demo as items_demo
+from items.srd_tags import tag_srd_items
+from items.tags import seed_club_tags
 from ledger import demo as ledger_demo
 from mail import demo as mail_demo
 from map import demo as map_demo
@@ -45,6 +47,12 @@ class Command(BaseCommand):
                 "--apply",
                 stdout=self.stdout,
             )
+
+            # Item tags are a club-level definition: new clubs get them via seed_new_club,
+            # so the demo club gets them here too (parity fix). Runs after items exist so
+            # tag_srd_items can tag seeded SRD items such as Longsword.
+            seed_club_tags(club)
+            tag_srd_items(club)
 
             for module in (
                 characters_demo,

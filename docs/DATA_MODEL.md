@@ -79,6 +79,7 @@ The site admin "new club" form creates a club and seeds it in one transaction.
 | Starting equipment | Active template named "2024 D&D Default". Holds class entries, background entries, and level rows (levels 2-20) that grant a coin bag, 0 flat coins. Each "X or Y" option of the 2024 PHB is a choice group (see below). |
 | Starting packs | The seven standard packs (Explorer's, Priest's, Dungeoneer's, Burglar's, Scholar's, Diplomat's, Entertainer's) are containers with their PHB contents as fixed slots. A character can open them. |
 | Shops | General Store run by Mabel Packwell (halfling grocer), sells at 100%/buys at 75%, stocks all Adventuring Gear plus ammunition, unlimited quantity, in "Always open" rotation at street position 0. Stacked ammunition is stocked as bundle lines whose bundle size matches the item's unit size. |
+| Item tags | The ten SRD item tags (weapon, sword, martial, light, metal, armor, medium, heavy, shield, ammunition), with the seeded SRD items tagged (for example Longsword gets weapon, martial, sword, metal). |
 
 ### Not seeded
 
@@ -95,6 +96,7 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 - `seed_pack_containers --club <slug>` configures the packs only. It skips a pack that already has slots.
 - `seed_general_store --club <slug>` adds the General Store to an existing club. It never runs automatically; a deleted shop does not return on its own.
 - `seed_item_weights --club <slug> --apply` backfills SRD and gear-list weights onto seeded items whose weight is blank for an existing club. Use `--all` instead of `--club <slug>` to backfill every club. Dry run without `--apply`; never overwrites an admin-set weight. Idempotent.
+- `seed_item_tags --club <slug> --apply` creates the ten SRD item tags and tags the seeded SRD items on an existing club. Dry run without `--apply`; never removes or renames an admin tag. Idempotent.
 
 ### Choice groups in the default template
 
