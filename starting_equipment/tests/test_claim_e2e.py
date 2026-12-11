@@ -317,3 +317,52 @@ class TestNoDoubleGrant:
                     longsword_count += 1
         assert potion_count == 1  # still exactly once (no double grant)
         assert longsword_count == 1  # class item granted by the claim
+
+
+class TestCoinBagRender:
+    """Tests that coin bags appear on the character sheet after claim."""
+
+    def test_claim_with_bag_renders_on_sheet(
+        self,
+        club,
+        login,
+        player,
+        character_with_class_bg,
+        template,
+        class_entry,
+        bg_entry,
+        coin_bag_items,
+    ):
+        """POST claim for level 5 character with bag row, then GET sheet
+        and assert bag name appears."""
+        from character_options.models import Background, CharacterClass
+        from starting_equipment.models import StartingEquipmentLevelCoins
+
+        # Set character to level 5 and ensure FKs are set
+        fighter_class = CharacterClass.objects.get(club=club, name="Fighter")
+        acolyte_bg = Background.objects.get(club=club, name="Acolyte")
+        character_with_class_bg.level = 5
+        character_with_class_bg.class_option = fighter_class
+        character_with_class_bg.background_option = acolyte_bg
+        character_with_class_bg.save(update_fields=["level", "class_option", "background_option"])
+
+        # Add level row with bag for level 5
+        bag_item = coin_bag_items["Coin Bag (Levels 5-10)"]
+        StartingEquipmentLevelCoins.objects.create(
+            template=template, level=5, coins_cp=0, coin_bag=bag_item
+        )
+
+        client = login(player)
+
+        # POST claim
+        response = client.post(claim_url(club, character_with_class_bg), HTTP_HX_REQUEST="true")
+        assert response.status_code == 204
+        assert response["HX-Refresh"] == "true"
+
+        # GET character sheet (detail page)
+        response = client.get(detail_url(club, character_with_class_bg))
+        assert response.status_code == 200
+
+        # Assert the bag name appears in the response content
+        content = response.content.decode()
+        assert "Coin Bag (Levels 5-10)" in content

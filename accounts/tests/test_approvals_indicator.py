@@ -141,17 +141,21 @@ def test_demo_gwen_badge(login):
     assert 'approvals-total">17<' in html
 
 
-def test_no_trade_or_transfer_category_for_any_role(rf):
+def test_no_trade_or_transfer_category_for_any_role(rf, login):
     call_command("seed_demo")
     from django.template import Context, Template
+    from django.urls import reverse
 
     from conftest import _member  # noqa: PLC0415
+    from player_characters.models import Character
 
     club = Club.objects.get(slug="demo")
     player = User.objects.get(email="alice@example.com")
     gm = User.objects.get(email="gm@example.com")
     club_admin = _member(club, "ca@example.com", "Club Admin", is_club_admin=True)
     superuser = User.objects.get(email="admin@example.com")
+
+    character = Character.objects.filter(club=club, owner__user=player).first()
 
     dropdown = Template("{% include 'components/_approvals_dropdown.html' %}")
 
@@ -166,3 +170,20 @@ def test_no_trade_or_transfer_category_for_any_role(rf):
         assert not any("trade" in label or "transfer" in label for label in labels), role
         html = dropdown.render(Context(approvals.context_processor(request)))
         assert "trade" not in html.lower() and "transfer" not in html.lower(), role
+
+    c = login(player)
+    # Character detail page: no transfer link, no "In open trades" text, no "Held"
+    detail_url = reverse("characters:detail", args=[club.slug, character.pk])
+    detail_html = c.get(detail_url).content.decode()
+    assert f"/c/{club.slug}/characters/transfer/" not in detail_html
+    assert "In open trades" not in detail_html
+    assert "Held" not in detail_html
+    # Topbar: no Trades shortcut
+    home_html = c.get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
+    nav = home_html[home_html.index('<nav class="site-header') :]
+    nav = nav[: nav.index("</nav>")]
+    assert 'aria-label="Trades"' not in nav
+    # Character preview JSON: no open_trades key
+    preview_url = reverse("characters:preview", args=[club.slug, character.pk])
+    preview_data = c.get(preview_url).json()
+    assert "open_trades" not in preview_data

@@ -477,7 +477,7 @@ def test_batch_ledger_error_shows_on_confirm(
     def boom(*a, **k):
         raise LedgerError("cannot grant: map credit already recorded")
 
-    monkeypatch.setattr(inbox.map_services, "add_to_credit", boom)
+    monkeypatch.setattr(inbox, "apply_credit", boom)
     c = login(club_admin)
     c.post(
         give_url(club, msg, "map"),

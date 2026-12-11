@@ -599,7 +599,8 @@ def test_page_query_bound_with_owned_characters(
 
     client = login(player)
     # Base ~25 queries + 3 per character for selector (coins, junk, downtime)
-    with django_assert_max_num_queries(80):
+    # + ~10 per living character for todo_count → build_ready (S1 Switch menu)
+    with django_assert_max_num_queries(250):
         resp = client.get(reverse("characters:stats", args=[club.slug]))
     assert resp.status_code == 200
 

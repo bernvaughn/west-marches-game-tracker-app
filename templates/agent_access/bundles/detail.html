@@ -20,6 +20,9 @@
 {% include "components/card_open.html" with title=card.child.temp_id subtitle=card.kind_label %}
 <p><strong>Name:</strong> {{ card.name }}</p>
 <p>{% include "components/status_badge.html" with value=card.status text=card.status_display %}</p>
+{% if card.similar_warning %}
+{% include "components/alert.html" with level="warning" title="Similar item names" text=card.similar_warning %}
+{% endif %}
 {% if card.replaced_edits %}
 {% include "components/alert.html" with level="warning" title="Updated by the agent after your edits" text="Your earlier edits were replaced when the agent updated this child." %}
 {% endif %}
