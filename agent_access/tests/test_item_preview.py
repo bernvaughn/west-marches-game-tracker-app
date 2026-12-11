@@ -293,7 +293,7 @@ def test_item_update_approved_preview_shows_snapshot_weight_units(
         is_stacked=True,
         unit_name="clock",
         weight_hundredth_lb=400,  # 4.0 lb
-        weight_units=20,          # 4.0 lb per 20 clocks
+        weight_units=20,  # 4.0 lb per 20 clocks
     )
     change = _propose_item_update(
         club_admin, club, gm_connection, {"symbol": "CLK"}, name="Grandfather Clock"

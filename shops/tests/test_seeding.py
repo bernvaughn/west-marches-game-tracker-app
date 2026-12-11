@@ -216,16 +216,16 @@ def test_seed_default_general_store_applies_stacked_seed_weights(club):
     """New-club shop seeding applies the 8 stacked seed weights to the gear items."""
     seed_default_general_store(club)
 
-    shop = Shop.objects.get(club=club, name="General Store")
+    Shop.objects.get(club=club, name="General Store")
     expected = {
-        "Arrows": (100, 20),          # 1.0 lb per 20
+        "Arrows": (100, 20),  # 1.0 lb per 20
         "Crossbow Bolts": (150, 20),  # 1.5 lb per 20
-        "Firearm Bullets": (200, 10), # 2.0 lb per 10
-        "Sling Bullets": (150, 20),   # 1.5 lb per 20
-        "Needles": (100, 50),         # 1.0 lb per 50
-        "Caltrops": (200, 20),        # 2.0 lb per 20
-        "Ball Bearings": (200, 1000), # 2.0 lb per 1,000
-        "Spikes, Iron": (500, 10),    # 5.0 lb per 10
+        "Firearm Bullets": (200, 10),  # 2.0 lb per 10
+        "Sling Bullets": (150, 20),  # 1.5 lb per 20
+        "Needles": (100, 50),  # 1.0 lb per 50
+        "Caltrops": (200, 20),  # 2.0 lb per 20
+        "Ball Bearings": (200, 1000),  # 2.0 lb per 1,000
+        "Spikes, Iron": (500, 10),  # 5.0 lb per 10
     }
     for name, (hundredths, units) in expected.items():
         item = Item.objects.get(club=club, name=name)

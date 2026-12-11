@@ -698,8 +698,10 @@ def test_one_ball_bearing_item_card_shows_lt_01_lb(club):
     # weight_total returns the exact Fraction (0.2 hundredths), not 0
     result = weight_total(item, 1)
     from fractions import Fraction
+
     assert isinstance(result, Fraction)
     assert result == Fraction(1, 5)  # 0.2 hundredths
     # When displayed via weight_display, it shows "<0.01 lb"
     from items.weights import format_weight
+
     assert format_weight(result, precision=1) == "<0.01 lb"
