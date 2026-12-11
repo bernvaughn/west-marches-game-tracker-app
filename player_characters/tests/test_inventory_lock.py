@@ -357,3 +357,52 @@ def test_claim_starting_equipment_works_for_locked(locked_character, club, playe
     assert result.entry is not None
     locked_character.refresh_from_db()
     assert locked_character.starting_equipment_claimed is True
+
+
+# --- Downtime stays unlocked ---
+
+
+def test_downtime_spend_succeeds_for_locked(locked_character, club, player):
+    """downtime.services.spend succeeds for a locked character (uses act_block_reason)."""
+    from downtime import services as downtime_services
+    from downtime.models import DowntimeAction, DowntimeEntry
+
+    action = DowntimeAction.objects.create(
+        club=club,
+        name="Test Action",
+        cost=1,
+    )
+    DowntimeEntry.objects.create(
+        action=action,
+        label="Test Outcome",
+        weight=100,
+    )
+    # Give the character enough points to spend
+    downtime_services.award(locked_character, 5, note="Test points", by=player)
+    result = downtime_services.spend(locked_character, action, player)
+    assert result is not None
+    assert result.action == action
+
+
+def test_downtime_jobs_page_shows_no_lock_note(locked_character, club, player, login):
+    """Downtime jobs page uses act_block_reason filter; no lock note for locked character."""
+    from django.urls import reverse
+
+    from downtime.models import DowntimeAction, DowntimeEntry
+
+    action = DowntimeAction.objects.create(
+        club=club,
+        name="Test Action",
+        cost=1,
+    )
+    DowntimeEntry.objects.create(
+        action=action,
+        label="Test Outcome",
+        weight=100,
+    )
+    client = login(player)
+    url = reverse("downtime:play", args=[club.slug])
+    response = client.get(url)
+    assert response.status_code == 200
+    # No lock note should appear since act_block_reason ignores the inventory lock
+    assert "cannot trade yet" not in response.content.decode()
