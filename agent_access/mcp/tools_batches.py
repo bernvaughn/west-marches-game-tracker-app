@@ -7,7 +7,6 @@ from datetime import date as date_type
 from typing import Any
 
 from django.db import IntegrityError, transaction
-from django.urls import reverse
 from django.utils import timezone
 from mcp.server.mcpserver import Context
 from pydantic import BaseModel, Field
@@ -19,6 +18,7 @@ from items.models import Item
 from ledger.coins import format_coins
 from player_characters.models import Character
 
+from ._common import absolute_url
 from .server import ToolError, agent_tool
 from .tools_lookup import character_status
 
@@ -54,15 +54,6 @@ def _parse_date(value, where):
         return date_type.fromisoformat(value)
     except (TypeError, ValueError):
         raise ToolError(f"{where}: date must be ISO YYYY-MM-DD.") from None
-
-
-def _review_url(mcp_ctx, club, batch):
-    path = reverse("agent_access:batch_detail", kwargs={"club_slug": club.slug, "pk": batch.pk})
-    try:
-        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
-    except AttributeError:
-        return path
-    return base + path
 
 
 def _serialize(batch, mcp_ctx):
@@ -101,7 +92,7 @@ def _serialize(batch, mcp_ctx):
         "batch_id": batch.pk,
         "status": batch.status,
         "date": batch.date.isoformat(),
-        "review_url": _review_url(mcp_ctx, batch.club, batch),
+        "review_url": absolute_url(mcp_ctx, "agent_access:batch_detail", batch.club, batch.pk),
         "warnings": warnings,
         "lines": lines_data,
     }
