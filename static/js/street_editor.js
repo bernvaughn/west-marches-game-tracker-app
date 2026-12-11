@@ -218,11 +218,29 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     grid.appendChild(docFrag);
   }
 
-  // Update a single gap row's count and disabled states in place.
-  // Keeps icons (from server-rendered template) and keyboard focus intact.
-  function updateGapRow(idx) {
+  // Re-order the server-rendered gap panel rows to match `order`.
+  // Moves existing DOM nodes (icons, focus survive). Then updates
+  // each row's count and disabled state from `gaps` by slot index.
+  function syncGapPanelOrder() {
+    var rowsById = {};
     var rows = gapPanel.querySelectorAll(".wm-gap-row");
-    var row = rows[idx];
+    rows.forEach(function (row) {
+      rowsById[row.dataset.shopId] = row;
+    });
+    order.forEach(function (shopId) {
+      var row = rowsById[shopId];
+      if (row) gapPanel.appendChild(row);
+    });
+    // Update every row's count/disabled from its slot index
+    order.forEach(function (shopId, idx) {
+      updateGapRowById(shopId, idx);
+    });
+  }
+
+  // Update a single gap row's count and disabled states by shop id.
+  // Finds the row by data-shop-id so it works after rows have been reordered.
+  function updateGapRowById(shopId, idx) {
+    var row = gapPanel.querySelector(".wm-gap-row[data-shop-id='" + shopId + "']");
     if (!row) return;
     var gap = gaps[idx];
     var output = row.querySelector(".wm-gap-count");
@@ -274,7 +292,7 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     if (newGap !== currentGap) {
       gaps[idx] = newGap;
       renderGrid();
-      updateGapRow(idx);
+      syncGapPanelOrder();
       syncHiddenInputs();
       announce(nameForShop(shopId) + " now has " + newGap + " blank lot" + (newGap !== 1 ? "s" : "") + " before it");
     }
@@ -309,10 +327,11 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     if (dragged) {
       dragged.classList.remove("wm-dragging");
     }
-    // If the drag was cancelled (no drop), re-render the grid from state so
-    // the DOM order matches the state order.
+    // If the drag was cancelled (no drop), re-render the grid and gap panel
+    // from state so DOM order matches state order.
     if (!dropped) {
       renderGrid();
+      syncGapPanelOrder();
     }
     dragged = null;
     draggedIdx = -1;
@@ -350,6 +369,7 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     // gaps array stays the same (gaps belong to slots, not shops)
 
     renderGrid();
+    syncGapPanelOrder();
     syncHiddenInputs();
     announce(movedName + " moved to position " + (newIdx + 1));
   });
