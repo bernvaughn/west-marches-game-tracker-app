@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
+from items.models import Item
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
@@ -18,6 +19,13 @@ from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.bulk import BULK_APPROVE_LIMIT, SESSION_KEY, BulkResult
 from ..services.changes import approve, edit, reject, undo
+from ..services.site_feedback import (
+    AlreadySent,
+    NotForwardable,
+    RateLimited,
+    forward_to_site_admins,
+)
+from ..similar_names import find_similar_item_names
 from ..summary import change_summary  # noqa: F401
 
 FILTERS = ["pending", "approved", "rejected", "reversed"]
@@ -250,6 +258,52 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         show_agent_updated_notice = True
 
     preview = preview_for(change)
+
+    # Similar item names warning for pending item_create / item_update changes
+    similar_items = []
+    similar_warning = ""
+    if change.status == ProposedChange.Status.PENDING and change.kind in (
+        "item_create",
+        "item_update",
+    ):
+        payload = change.effective_payload or {}
+        if change.kind == "item_create":
+            sim_name = payload.get("name", "")
+        else:
+            sim_name = payload.get("new_name", "")
+        if sim_name:
+            # Exclude the change itself so an admin-edited name doesn't flag its
+            # own proposal. For item_update, also exclude the item being renamed.
+            # target_id is only set at approval time, so fall back to name lookup.
+            exclude_item_pk = None
+            if change.kind == "item_update":
+                if change.target_id:
+                    exclude_item_pk = change.target_id
+                else:
+                    current_name = (change.effective_payload or {}).get("name", "")
+                    if current_name:
+                        item = (
+                            Item.objects.for_club(change.club)
+                            .filter(name__iexact=current_name, retired=False)
+                            .first()
+                        )
+                        exclude_item_pk = item.pk if item else None
+            matches = find_similar_item_names(
+                change.club,
+                sim_name,
+                exclude_item_pk=exclude_item_pk,
+                exclude_change_ids=[change.pk],
+            )
+            similar_items = matches
+            if matches:
+                parts = []
+                for m in matches:
+                    if m["item_id"] is not None:
+                        parts.append(f'"{m["name"]}" (item #{m["item_id"]})')
+                    else:
+                        parts.append(f'"{m["name"]}" (proposal #{m["proposed_change_id"]})')
+                similar_warning = ", ".join(parts)
+
     return {
         "change": change,
         "kind_label": kind_label,
@@ -263,6 +317,8 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         "replaced_rows": replaced_rows,
         "show_agent_updated_notice": show_agent_updated_notice,
         "replaced_at": replaced_at,
+        "similar_items": similar_items,
+        "similar_warning": similar_warning,
     }
 
 
@@ -445,4 +501,23 @@ def change_undo(request, club_slug, pk):
         messages.error(request, str(exc))
     except (ChangeInvalid, NotImplementedError) as exc:
         messages.error(request, str(exc))
+    return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
+
+
+@club_admin_required
+@require_POST
+def change_forward_to_site_admins(request, club_slug, pk):
+    """Forward a feature_request proposal to site admins."""
+    change = club_get_object_or_404(request, ProposedChange, pk=pk)
+
+    try:
+        forward_to_site_admins(change, request.user)
+        messages.success(request, "Sent to the site admins.")
+    except NotForwardable:
+        messages.error(request, "Only feature requests can be forwarded.")
+    except AlreadySent as exc:
+        messages.info(request, f"Already sent to site admins on {exc.sent_at}.")
+    except RateLimited as exc:
+        messages.error(request, str(exc))
+
     return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)

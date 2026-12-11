@@ -11,7 +11,6 @@ from agent_access.mcp.limits import (
     MAGIC_TYPES,
     MAX_DESCRIPTION,
     MAX_INT,
-    MAX_NAME,
     MAX_SLOT_OPTIONS,
     MAX_SLOTS,
     MAX_SYMBOL,
@@ -22,7 +21,15 @@ from items.coin_range import validate_coin_range
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from items.weights import format_weight  # noqa: F401 (re-exported)
 
-from .base import ChangeInvalid
+from .base import ChangeInvalid, validate_name  # noqa: F401 (re-exported)
+
+
+def item_names(club, item_ids):
+    """Return {pk: name} for the given item ids in the club."""
+    if not item_ids:
+        return {}
+    return {item.pk: item.name for item in Item.objects.for_club(club).filter(pk__in=item_ids)}
+
 
 # All fields an item can have in a proposal
 ITEM_FIELDS = [
@@ -156,30 +163,12 @@ def validate_weight_lb(value):
     return hundredths
 
 
-def find_item(club, name):
-    """Return the item in the club with this name (case-insensitive), or None."""
-    return Item.objects.for_club(club).filter(name__iexact=name).first()
-
-
 def active_name_clash(club, name, exclude_pk=None):
     """Return the active item in the club with this name (case-insensitive)."""
     qs = Item.objects.for_club(club).filter(retired=False, name__iexact=name)
     if exclude_pk is not None:
         qs = qs.exclude(pk=exclude_pk)
     return qs.first()
-
-
-def validate_name(name):
-    """Validate the item name: required, stripped, at most 200 characters."""
-    name = (name or "").strip()
-    if not name:
-        raise ChangeInvalid("Name is required.", errors={"name": "Name is required."})
-    if len(name) > MAX_NAME:
-        raise ChangeInvalid(
-            f"Name exceeds {MAX_NAME} characters",
-            errors={"name": f"Name exceeds {MAX_NAME} characters"},
-        )
-    return name
 
 
 def validate_text_field(value, field_name, max_len=MAX_DESCRIPTION):

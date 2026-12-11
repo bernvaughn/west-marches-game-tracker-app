@@ -11,10 +11,4 @@
 </p>
 
 <p>This reminder was sent {{ days }} day{{ days|pluralize }} before the session.</p>
-
-{% if extra_html %}
-<div class="extra">
-  {{ extra_html|safe }}
-</div>
-{% endif %}
 {% endblock %}

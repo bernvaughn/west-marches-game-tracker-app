@@ -1,6 +1,9 @@
+import hashlib
+
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
+from django.core.cache import cache
 from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -11,20 +14,79 @@ from ..context_processors import clubs as clubs_context
 from ..forms.login import CaseInsensitiveEmailAuthenticationForm
 from ..models import Membership
 from ..permissions import club_member_required, is_club_admin, is_game_master
-from ..ratelimit import RateLimitMixin, get_client_ip
+from ..ratelimit import RateLimitMixin, _build_429_response, get_client_ip
 from ..session_desk import build_session_desk
 
 
 class RateLimitedLoginView(RateLimitMixin, LoginView):
-    """Login view with rate limiting (5 attempts per minute per IP)."""
+    """Login view with rate limiting.
+
+    Only POST attempts count (ratelimit_count_methods = ("POST",)): repeatedly
+    viewing the login form can no longer burn the per-IP allowance. On top of
+    the per-IP limit, failed logins are counted per lower-cased email whatever
+    the IP, so a guesser cannot spread attempts across IPs against one account.
+    GET requests never touch either counter.
+    """
 
     ratelimit_prefix = "login"
     ratelimit_limit = settings.RATELIMIT_LOGIN_ATTEMPTS
     ratelimit_window = settings.RATELIMIT_LOGIN_WINDOW
+    ratelimit_count_methods = ("POST",)
     ratelimit_key_func = staticmethod(get_client_ip)
     ratelimit_html_429 = True
     template_name = "registration/login.html"
     authentication_form = CaseInsensitiveEmailAuthenticationForm
+
+    # Per-account failed-login limit, keyed on a hash of the lower-cased email.
+    _account_prefix = "login_account"
+
+    def _account_key(self, email):
+        """Cache key for an account's failed-login counter (no raw email stored)."""
+        digest = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+        return f"ratelimit:{self._account_prefix}:{digest}"
+
+    def _account_attempts(self):
+        return settings.RATELIMIT_LOGIN_ACCOUNT_ATTEMPTS
+
+    def _account_window(self):
+        return settings.RATELIMIT_LOGIN_ACCOUNT_WINDOW
+
+    def post(self, request, *args, **kwargs):
+        email = request.POST.get("username", "").strip().lower()
+        if email:
+            key = self._account_key(email)
+            # Check before authentication: the reply does not depend on whether
+            # the email exists, so it never reveals accounts.
+            if cache.get(key, 0) >= self._account_attempts():
+                return _build_429_response(
+                    request,
+                    self._account_attempts(),
+                    0,
+                    self._account_window(),
+                    html_429=True,
+                )
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        # Count one failure for the email (wrong password, unknown email and
+        # inactive users all fail form validation the same way).
+        email = self.request.POST.get("username", "").strip().lower()
+        if email:
+            key = self._account_key(email)
+            cache.add(key, 0, self._account_window())
+            try:
+                cache.incr(key)
+            except ValueError:
+                # DummyCache has no incr: fall back to setting the counter.
+                cache.set(key, 1, self._account_window())
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        # A correct login clears the account's failure counter.
+        email = self.request.POST.get("username", "").strip().lower()
+        if email:
+            cache.delete(self._account_key(email))
+        return super().form_valid(form)
 
 
 rate_limited_login = RateLimitedLoginView.as_view()

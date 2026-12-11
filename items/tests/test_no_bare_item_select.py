@@ -14,7 +14,6 @@ Forms covered by S2-S6 (must use ItemPickerWidget):
 
 Additional forms fixed in S7:
 - player_characters.forms.ItemLineForm
-- player_characters.forms_adjust.BulkAwardItemLineForm
 - accounts.views.inbox uses item_line_formset (which uses ItemLineForm)
 """
 
@@ -45,7 +44,8 @@ REQUIRED_PICKER_FORMS = [
     ("agent_access.forms_batches", "LineForm", "item"),
     # S7: Player characters adjust/consume/bulk
     ("player_characters.forms", "ItemLineForm", "item"),
-    ("player_characters.forms_adjust", "BulkAwardItemLineForm", "item"),
+    # Starting equipment level coins
+    ("starting_equipment.forms", "LevelCoinsForm", "coin_bag"),
 ]
 
 
@@ -108,10 +108,7 @@ def test_required_forms_use_picker_widget():
         "starting_equipment.forms.BackgroundLineForm": {"club": club},
         "agent_access.forms_batches.LineForm": {"club": club, "line": line},
         "player_characters.forms.ItemLineForm": {"items": Item.objects.none(), "club": club},
-        "player_characters.forms_adjust.BulkAwardItemLineForm": {
-            "items": Item.objects.none(),
-            "club": club,
-        },
+        "starting_equipment.forms.LevelCoinsForm": {"club": club},
     }
 
     for module_path, class_name, field_name in REQUIRED_PICKER_FORMS:

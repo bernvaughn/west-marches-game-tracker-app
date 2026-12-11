@@ -2,7 +2,9 @@ from django.contrib import admin
 
 from .models import (
     MagicEntitlement,
+    MagicItemRequest,
     MagicItemStartingOption,
+    MagicStartingSlot,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
@@ -46,7 +48,8 @@ class StartingEquipmentBackgroundEntryInline(admin.StackedInline):
 class StartingEquipmentLevelCoinsInline(admin.StackedInline):
     model = StartingEquipmentLevelCoins
     extra = 0
-    fields = ["level", "coins_cp"]
+    fields = ["level", "coins_cp", "coin_bag"]
+    autocomplete_fields = ["coin_bag"]
 
 
 class StartingEquipmentRequestInline(admin.StackedInline):
@@ -66,6 +69,14 @@ class StartingEquipmentRequestInline(admin.StackedInline):
     autocomplete_fields = ["character", "item"]
     search_fields = ["character__name", "item__name"]
     can_delete = False
+
+    GUARDED = ("status", "decided_by", "decided_at", "decision_note")
+
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            base += [f for f in self.GUARDED if f not in base]
+        return base
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -135,11 +146,11 @@ class StartingEquipmentBackgroundLineAdmin(admin.ModelAdmin):
 
 @admin.register(StartingEquipmentLevelCoins)
 class StartingEquipmentLevelCoinsAdmin(admin.ModelAdmin):
-    list_display = ["template", "level", "coins_cp"]
+    list_display = ["template", "level", "coins_cp", "coin_bag"]
     list_filter = ["template__club", "template"]
     search_fields = ["level"]
-    autocomplete_fields = ["template"]
-    list_select_related = ["template"]
+    autocomplete_fields = ["template", "coin_bag"]
+    list_select_related = ["template", "coin_bag"]
     ordering = ["template", "level"]
 
 
@@ -192,24 +203,56 @@ class StartingEquipmentRequestAdmin(admin.ModelAdmin):
     date_hierarchy = "created"
     ordering = ["-created"]
     readonly_fields = ["created", "decided_by", "decided_at"]
-    actions = ["approve_requests", "decline_requests"]
 
-    @admin.action(description="Approve selected requests")
-    def approve_requests(self, request, queryset):
-        from django.utils import timezone
+    GUARDED = ("status", "decided_by", "decided_at", "decision_note")
 
-        queryset.filter(status=StartingEquipmentRequest.Status.PENDING).update(
-            status=StartingEquipmentRequest.Status.APPROVED,
-            decided_by=request.user,
-            decided_at=timezone.now(),
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            base += [f for f in self.GUARDED if f not in base]
+        return base
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is None:
+            return super().has_delete_permission(request, obj)
+        return (
+            obj.status == StartingEquipmentRequest.Status.PENDING
+            and super().has_delete_permission(request, obj)
         )
 
-    @admin.action(description="Decline selected requests")
-    def decline_requests(self, request, queryset):
-        from django.utils import timezone
 
-        queryset.filter(status=StartingEquipmentRequest.Status.PENDING).update(
-            status=StartingEquipmentRequest.Status.DECLINED,
-            decided_by=request.user,
-            decided_at=timezone.now(),
-        )
+@admin.register(MagicStartingSlot)
+class MagicStartingSlotAdmin(admin.ModelAdmin):
+    list_display = ["character", "rarity", "position", "state", "item", "request"]
+    list_filter = ["state", "rarity", "character__club"]
+    search_fields = ["character__name", "item__name"]
+    list_select_related = ["character", "item", "request"]
+    ordering = ["character", "rarity", "position"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MagicItemRequest)
+class MagicItemRequestAdmin(admin.ModelAdmin):
+    list_display = ["name", "character", "club", "status", "decided_by", "created"]
+    list_filter = ["status", "club"]
+    search_fields = ["name", "character__name", "description"]
+    list_select_related = ["character", "club", "decided_by"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

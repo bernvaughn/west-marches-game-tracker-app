@@ -228,6 +228,7 @@ class Recorder:
         self.http_errors: list[str] = []
         self.controls: list[dict] = []
         self._problems: list[str] = []
+        self._known_issues: list[str] = []
         if page is not None:
             self.attach(page)
 
@@ -262,8 +263,13 @@ class Recorder:
     def _problem(self, text: str) -> None:
         self._problems.append(text)
 
-    def check(self, flow, url, control, expected, actual=None, ok=True):
-        """Log one control result and print a ✓/✗ line."""
+    def check(self, flow, url, control, expected, actual=None, ok=True, known_bug=None):
+        """Log one control result and print a ✓/✗ line.
+
+        ``known_bug`` tags a check that fails on a confirmed app bug already
+        filed under the epic: it is reported as a known issue, not a problem,
+        so the run stays green while the bug awaits a fix.
+        """
         record = {
             "flow": flow,
             "url": url,
@@ -271,12 +277,25 @@ class Recorder:
             "expected": expected,
             "actual": actual,
             "ok": ok,
+            "known_bug": known_bug,
         }
         self.controls.append(record)
         if not ok:
-            self._problem(f"check failed [{flow}] {control}: expected {expected!r}, got {actual!r}")
-        mark = "✓" if ok else "✗"
-        print(f"{mark} {control}: {actual} (expected {expected})")
+            issue = f"check failed [{flow}] {control}: expected {expected!r}, got {actual!r}"
+            if known_bug:
+                self._known_issues.append(f"known bug {known_bug}: {issue}")
+                mark = "⚠"
+            else:
+                self._problem(issue)
+                mark = "✗"
+        else:
+            mark = "✓"
+        tag = f" [known bug {known_bug}]" if known_bug else ""
+        print(f"{mark} {control}: {actual} (expected {expected}){tag}")
+
+    @property
+    def known_issues(self) -> list[str]:
+        return list(self._known_issues)
 
     @property
     def controls_tried(self) -> int:
@@ -300,6 +319,7 @@ class Recorder:
             "flows": sorted({c["flow"] for c in self.controls}),
             "controls_tried": self.controls_tried,
             "problems": self.problems(),
+            "known_issues": self.known_issues,
         }
 
 

@@ -97,7 +97,7 @@ def spend(character, action, by, rng=None, *, today=None):
     with transaction.atomic():
         locked = Character.objects.select_for_update().get(pk=character.pk)
         try:
-            life.require_can_buy(locked)
+            life.require_can_act(locked)
         except life.LifeError as exc:
             raise CharacterBlocked(str(exc)) from exc
         if not action.is_live_on(today):

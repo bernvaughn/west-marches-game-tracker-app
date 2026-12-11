@@ -1,0 +1,62 @@
+{% load static character_tags %}
+<tr id="inventory-row-{{ r.item.pk }}">
+  <td><span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}</span>{% if r.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}
+    {% for pk, qty in junk.items %}{% if pk == r.item.pk %} {% include "components/badge.html" with text="Junk" %} &times;{{ qty }}{% endif %}{% endfor %}
+    {% for pk, quests in quest_needs.items %}{% if pk == r.item.pk %}<div class="wm-sheet-note">Needed for quest: {% for q in quests %}{{ q.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endfor %}
+    {% if not is_owner %}{% for pk, note in notes.items %}{% if pk == r.item.pk and note.text %}<div class="wm-sheet-note">{{ note.text|linebreaksbr }}</div>{% endif %}{% endfor %}{% endif %}
+    <small class="wm-sheet-owned-inline">{% if r.item.is_stacked %}{{ r.owned }} {{ r.item.unit_name }}{% else %}&times; {{ r.owned }}{% endif %}{% if r.available != r.owned %}&middot; {% if r.item.is_stacked %}{{ r.available }} {{ r.item.unit_name }}{% else %}{{ r.available }}{% endif %} available{% endif %}</small></td>
+  <td class="num wm-col-value"{% if r.item.is_stacked %} data-wm-tooltip title="{{ r.value_per_unit_text }} per {{ r.item.unit_name }}"{% endif %}>{{ r.value_text }}</td>
+  <td class="num wm-col-weight"{% if r.item.is_stacked and r.weight_hundredths is not None %} data-wm-tooltip title="{{ r.weight_rate_text }}"{% endif %}>{{ r.weight_text }}</td>
+  <td class="num wm-col-optional">{% if r.item.is_stacked %}{% if r.owned > 0 %}{{ r.owned }} {{ r.item.unit_name }}{% else %}0{% endif %}{% else %}{{ r.owned }}{% endif %}</td>
+  <td class="num wm-col-optional">{% if r.item.is_stacked %}{% if r.available > 0 %}{{ r.available }} {{ r.item.unit_name }}{% else %}0{% endif %}{% else %}{{ r.available }}{% endif %}</td>
+  <td class="no-print wm-row-actions-cell">
+    {% url 'characters:junk' club.slug character.pk r.item.pk as junk_url %}
+    {% url 'characters:print_item' club.slug character.pk r.item.pk as print_url %}
+    {% url 'characters:favorite' club.slug character.pk r.item.pk as favorite_url %}
+    <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ r.item.name }}">
+      <form method="post" action="{{ favorite_url }}" class="wm-favorite-form"
+            id="favorite-{{ r.item.pk }}">
+        {% csrf_token %}
+        <input type="hidden" name="favorite" value="{% if r.is_favorite %}0{% else %}1{% endif %}">
+        <button type="submit"
+                class="wm-favorite-btn{% if r.is_favorite %} active{% endif %}"
+                aria-label="{% if r.is_favorite %}Unfavourite {{ r.item.name }}{% else %}Favourite {{ r.item.name }}{% endif %}"
+                aria-pressed="{% if r.is_favorite %}true{% else %}false{% endif %}"
+                data-wm-tooltip
+                title="{% if r.is_favorite %}Unfavourite {{ r.item.name }}{% else %}Favourite {{ r.item.name }}{% endif %}">
+          {% if r.is_favorite %}★{% else %}☆{% endif %}
+        </button>
+      </form>
+      {% if is_owner and r.available > 0 %}{% url 'characters:player_consume' club.slug character.pk r.item.pk as consume_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ consume_url }}" hx-get="{{ consume_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Mark items as lost or used up, based on what happened during the session." aria-label="Consume">{% include "components/icon.html" with name="dash-circle" %}</a>{% endif %}
+      {% if r.item.is_container and r.available > 0 and can_edit %}{% url 'characters:open_container' club.slug character.pk r.item.pk as open_url %}<form method="post" action="{{ open_url }}" hx-post="{{ open_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit" aria-label="Open {{ r.item.name }}" data-wm-tooltip title="Open this container and add what is inside to the inventory.">{% include "components/icon.html" with name="box" %} Open</button></form>{% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="{{ junk_url }}" hx-get="{{ junk_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Set aside items to sell later, in shops or your own stall." aria-label="Mark as junk">{% include "components/icon.html" with name="tag" %}</a>
+      {% if is_owner %}
+        {% url 'characters:note' club.slug character.pk r.item.pk as note_url %}
+        {% with notes|get_item:r.item.pk as note %}
+          {% if note %}
+            <a class="btn btn-sm btn-outline-secondary no-print" href="{{ note_url }}" hx-get="{{ note_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="{{ note.title }}" aria-label="{{ note.aria }}">
+              {% include "components/icon.html" with name=note.icon label=note.aria %}
+            </a>
+          {% else %}
+            <a class="btn btn-sm btn-outline-secondary no-print" href="{{ note_url }}" hx-get="{{ note_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Add your own note about this item." aria-label="Add note">
+              {% include "components/icon.html" with name="sticky" label="Add note" %}
+            </a>
+          {% endif %}
+        {% endwith %}
+      {% endif %}
+      <div class="btn-group btn-group-sm" role="group" data-wm-tooltip title="Print this one item's card, as a full page or in one spot of a card sheet.">
+        <a class="btn btn-sm btn-outline-secondary dropdown-toggle" href="{{ print_url }}" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Print card">{% include "components/icon.html" with name="printer" %}</a>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><h6 class="dropdown-header">One card per item type</h6></li>
+          <li><a class="dropdown-item" href="{{ print_url }}?layout=full&copies=type">Full page</a></li>
+          <li><a class="dropdown-item" href="{{ print_url }}?layout=grid&copies=type">Grid spot</a></li>
+          {% if r.owned > 1 and not r.item.is_stacked %}
+          <li><h6 class="dropdown-header">One card per item</h6></li>
+          <li><a class="dropdown-item" href="{{ print_url }}?layout=full&copies=item">Full page</a></li>
+          <li><a class="dropdown-item" href="{{ print_url }}?layout=grid&copies=item">Grid spot</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </td>
+</tr>

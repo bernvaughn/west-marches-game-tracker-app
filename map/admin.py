@@ -167,6 +167,18 @@ class MapRequestAdmin(admin.ModelAdmin):
         ),
     ]
 
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            return base + ["status"]
+        return base
+
+    def has_delete_permission(self, request, obj=None):
+        perm = super().has_delete_permission(request, obj)
+        if obj is None:
+            return perm
+        return perm and obj.status == MapRequest.Status.REQUESTED
+
 
 @admin.register(TileVisit)
 class TileVisitAdmin(admin.ModelAdmin):

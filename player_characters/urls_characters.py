@@ -6,6 +6,7 @@ from .views import (
     character_archive,
     character_consume,
     character_death,
+    character_favorite,
     character_junk,
     character_notes,
     character_open,
@@ -13,6 +14,7 @@ from .views import (
     character_shop,
     character_slips,
     character_starting_reveal,
+    character_xp,
     characters,
     fallen,
     selection,
@@ -46,6 +48,11 @@ urlpatterns = [
     path("<int:pk>/items/<int:item_pk>/junk/", character_junk.junk, name="junk"),
     path("<int:pk>/items/<int:item_pk>/note/", character_notes.note, name="note"),
     path(
+        "<int:pk>/items/<int:item_pk>/favorite/",
+        character_favorite.favorite,
+        name="favorite",
+    ),
+    path(
         "<int:pk>/items/<int:item_pk>/open/",
         character_open.open_container_view,
         name="open_container",
@@ -68,4 +75,6 @@ urlpatterns = [
     path("stats/", stats.stats, name="stats"),
     path("<int:pk>/archive/", character_archive.archive, name="archive"),
     path("<int:pk>/unarchive/", character_archive.unarchive, name="unarchive"),
+    path("<int:pk>/xp/", character_xp.add_xp, name="xp_add"),
+    path("<int:pk>/level-up/", character_xp.level_up, name="level_up"),
 ]

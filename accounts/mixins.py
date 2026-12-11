@@ -105,9 +105,3 @@ class ClubContextMixin:
     def user(self):
         """Return the current user from the request."""
         return self.request.user
-
-
-class ViewMixin(ClubScopedMixin, CharacterContextMixin, PermissionMixin, ClubContextMixin):
-    """Combined mixin with all common view functionality."""
-
-    pass

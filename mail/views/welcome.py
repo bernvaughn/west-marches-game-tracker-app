@@ -1,25 +1,25 @@
 """Welcome email views: public set-password and club admin show-link."""
 
 from django.contrib import messages
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
-from accounts.passwords import ComplexityValidator, PasswordHistoryValidator, save_password_history
+from accounts.passwords import save_password_history
 from accounts.permissions import club_admin_required
 from mail.builders import render_email
 from mail.models import EmailMessage
 from mail.service import queue_email
-from mail.tokens import consume, issue, revoke_older
+from mail.tokens import consume, issue, peek, revoke_older
 
 
 @require_http_methods(["GET", "POST"])
 def welcome_set_password(request, token):
     """Public view: GET shows password form, POST sets password and consumes token."""
     # Peek at the token first (GET doesn't consume)
-    from mail.tokens import peek
-
     peeked = peek(token, "welcome")
     if peeked is None:
         ctx = {"valid": False, "expired": True}
@@ -45,22 +45,13 @@ def welcome_set_password(request, token):
         add_never_cache_headers(response)
         return response
 
-    # Validate complexity
-    validator = ComplexityValidator()
+    # Validate password using all configured validators
     try:
-        validator.validate(password)
-    except Exception as e:
-        ctx = {"valid": True, "token": token, "error": str(e), "club": club}
-        response = render(request, "mail/welcome_set_password.html", ctx)
-        add_never_cache_headers(response)
-        return response
-
-    # Validate password history
-    history_validator = PasswordHistoryValidator()
-    try:
-        history_validator.validate(password, peeked.user)
-    except Exception as e:
-        ctx = {"valid": True, "token": token, "error": str(e), "club": club}
+        validate_password(password, peeked.user)
+    except ValidationError as e:
+        # Deduplicate messages while preserving order
+        error = " ".join(dict.fromkeys(e.messages))
+        ctx = {"valid": True, "token": token, "error": error, "club": club}
         response = render(request, "mail/welcome_set_password.html", ctx)
         add_never_cache_headers(response)
         return response

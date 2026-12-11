@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Delete {{ tag }}? - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url "items:tags" club.slug as list_url %}
+{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label="Item tags" %}
+
+<div class="card">
+  <div class="card-body">
+    <p>{{ tag }} is a tag in {{ club.name }}.</p>
+    {% if item_count %}
+    <p class="fw-bold">{{ item_count }} item{% if item_count != 1 %}s{% endif %} use this tag. Deleting removes it from them.</p>
+    {% else %}
+    <p class="fw-bold">No items use this tag.</p>
+    {% endif %}
+    <p class="fw-bold">This cannot be undone.</p>
+    <form method="post" action="{{ confirm_url }}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger">Delete</button>
+      <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -30,6 +30,42 @@ def form(**kw):
     }
 
 
+def slot_post(item, *, name="Container", slot_id=None, opt_id=None, **overrides):
+    """Build a single-slot, single-option POST payload for the container edit form.
+
+    `overrides` maps short keys (chance_pct, qty_min, qty_max, weight, item)
+    onto the full slots-0-... / slots-0-opts-0-... field names.
+    """
+    data = {
+        "slots-TOTAL_FORMS": "1",
+        "slots-INITIAL_FORMS": "1" if slot_id else "0",
+        "slots-0-chance_pct": "100",
+        "slots-0-unknown": "",
+        "slots-0-position": "0",
+        "slots-0-opts-TOTAL_FORMS": "1",
+        "slots-0-opts-INITIAL_FORMS": "0",
+        "slots-0-opts-0-item": str(item.pk),
+        "slots-0-opts-0-qty_min": "1",
+        "slots-0-opts-0-qty_max": "1",
+        "slots-0-opts-0-weight": "1",
+    }
+    if slot_id:
+        data["slots-0-id"] = str(slot_id)
+    if opt_id:
+        data["slots-0-opts-0-id"] = str(opt_id)
+    key_map = {
+        "chance_pct": "slots-0-chance_pct",
+        "qty_min": "slots-0-opts-0-qty_min",
+        "qty_max": "slots-0-opts-0-qty_max",
+        "weight": "slots-0-opts-0-weight",
+        "item": "slots-0-opts-0-item",
+    }
+    for key, value in overrides.items():
+        field = key_map[key]
+        data[field] = str(value.pk) if key == "item" else str(value)
+    return form(is_container="on", name=name, **data)
+
+
 # ---------------------------------------------------------------------------
 # Permissions
 # ---------------------------------------------------------------------------
@@ -110,26 +146,9 @@ def test_posting_foreign_club_item_rejected(login, club_admin, club, other_club)
     foreign = Item.objects.create(club=other_club, name="Foreign", value_cp=1)
     container = make_container(club, "Container")
     add_slot(container, [], position=0)
+    slot = container.slots.first()
 
-    # Build POST with foreign item in option
-    post = form(
-        is_container="on",
-        name="Container",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "1",
-            "slots-0-id": str(container.slots.first().pk),
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(foreign.pk),
-            "slots-0-opts-0-qty_min": "1",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "1",
-        },
-    )
+    post = slot_post(foreign, slot_id=slot.pk)
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200  # Re-renders with error, not redirect
     # Nothing should be saved
@@ -145,17 +164,8 @@ def test_posting_foreign_slot_id_rejected(login, club_admin, club, other_club):
     add_slot(foreign_container, [], position=0)
     foreign_slot = foreign_container.slots.first()
 
-    post = form(
-        is_container="on",
-        name="Container",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "1",
-            "slots-0-id": str(foreign_slot.pk),  # Foreign slot ID
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-        },
+    post = slot_post(
+        Item.objects.create(club=club, name="Item", value_cp=1), slot_id=foreign_slot.pk
     )
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200
@@ -170,115 +180,34 @@ def test_posting_foreign_slot_id_rejected(login, club_admin, club, other_club):
 # ---------------------------------------------------------------------------
 
 
-def test_reject_chance_out_of_range(login, club_admin, club):
-    c = login(club_admin)
-    container = make_container(club, "Container")
-
-    for bad_chance in ["0", "101", ""]:
-        post = form(
-            is_container="on",
-            name="Container",
-            **{
-                "slots-TOTAL_FORMS": "1",
-                "slots-INITIAL_FORMS": "0",
-                "slots-0-chance_pct": bad_chance,
-                "slots-0-unknown": "",
-                "slots-0-position": "0",
-                "slots-0-opts-TOTAL_FORMS": "1",
-                "slots-0-opts-INITIAL_FORMS": "0",
-                "slots-0-opts-0-item": str(
-                    Item.objects.create(club=club, name="Item", value_cp=1).pk
-                ),
-                "slots-0-opts-0-qty_min": "1",
-                "slots-0-opts-0-qty_max": "1",
-                "slots-0-opts-0-weight": "1",
-            },
-        )
-        r = c.post(url("edit", club, container.pk), post)
-        assert r.status_code == 200  # Re-renders with error, not redirect
-        # Nothing should be saved
-        container.refresh_from_db()
-        assert container.slots.count() == 0
-
-
-def test_reject_qty_min_below_1(login, club_admin, club):
+@pytest.mark.parametrize("bad_chance", ["0", "101", ""])
+def test_reject_chance_out_of_range(login, club_admin, club, bad_chance):
     c = login(club_admin)
     container = make_container(club, "Container")
     item = Item.objects.create(club=club, name="Item", value_cp=1)
 
-    post = form(
-        is_container="on",
-        name="Container",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "0",
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(item.pk),
-            "slots-0-opts-0-qty_min": "0",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "1",
-        },
-    )
+    post = slot_post(item, chance_pct=bad_chance)
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200  # Re-renders with error, not redirect
+    # Nothing should be saved
     container.refresh_from_db()
     assert container.slots.count() == 0
 
 
-def test_reject_qty_max_below_qty_min(login, club_admin, club):
+@pytest.mark.parametrize(
+    ("qty_min", "qty_max", "weight"),
+    [
+        ("0", "1", "1"),
+        ("5", "1", "1"),
+        ("1", "1", "0"),
+    ],
+)
+def test_reject_invalid_option_numbers(login, club_admin, club, qty_min, qty_max, weight):
     c = login(club_admin)
     container = make_container(club, "Container")
     item = Item.objects.create(club=club, name="Item", value_cp=1)
 
-    post = form(
-        is_container="on",
-        name="Container",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "0",
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(item.pk),
-            "slots-0-opts-0-qty_min": "5",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "1",
-        },
-    )
-    r = c.post(url("edit", club, container.pk), post)
-    assert r.status_code == 200  # Re-renders with error, not redirect
-    container.refresh_from_db()
-    assert container.slots.count() == 0
-
-
-def test_reject_weight_below_1(login, club_admin, club):
-    c = login(club_admin)
-    container = make_container(club, "Container")
-    item = Item.objects.create(club=club, name="Item", value_cp=1)
-
-    post = form(
-        is_container="on",
-        name="Container",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "0",
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(item.pk),
-            "slots-0-opts-0-qty_min": "1",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "0",
-        },
-    )
+    post = slot_post(item, qty_min=qty_min, qty_max=qty_max, weight=weight)
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200  # Re-renders with error, not redirect
     container.refresh_from_db()
@@ -290,23 +219,7 @@ def test_reject_newly_added_retired_item(login, club_admin, club):
     container = make_container(club, "Container")
     retired = Item.objects.create(club=club, name="Retired", value_cp=1, retired=True)
 
-    post = form(
-        is_container="on",
-        name="Container",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "0",
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(retired.pk),
-            "slots-0-opts-0-qty_min": "1",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "1",
-        },
-    )
+    post = slot_post(retired)
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200  # Re-renders with error, not redirect
     container.refresh_from_db()
@@ -350,23 +263,7 @@ def test_reject_self_reference_cycle(login, club_admin, club):
     add_slot(container, [], position=0)
     initial_slot_count = container.slots.count()
 
-    post = form(
-        is_container="on",
-        name="Container",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "0",
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(container.pk),  # Self reference
-            "slots-0-opts-0-qty_min": "1",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "1",
-        },
-    )
+    post = slot_post(container)
     r = c.post(url("edit", club, container.pk), post)
     assert r.status_code == 200  # Re-renders with error, not redirect
     container.refresh_from_db()
@@ -384,46 +281,12 @@ def test_reject_ab_cycle(login, club_admin, club):
     b_slot = b.slots.first()
 
     # A contains B
-    post = form(
-        is_container="on",
-        name="A",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "1",
-            "slots-0-id": str(a_slot.pk),
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(b.pk),
-            "slots-0-opts-0-qty_min": "1",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "1",
-        },
-    )
+    post = slot_post(b, slot_id=a_slot.pk)
     r = c.post(url("edit", club, a.pk), post)
     assert r.status_code == 302  # First save succeeds
 
     # Now B contains A - should fail
-    post = form(
-        is_container="on",
-        name="B",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "1",
-            "slots-0-id": str(b_slot.pk),
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(a.pk),
-            "slots-0-opts-0-qty_min": "1",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "1",
-        },
-    )
+    post = slot_post(a, slot_id=b_slot.pk)
     r = c.post(url("edit", club, b.pk), post)
     assert r.status_code == 200  # Re-renders with error, not redirect
     b.refresh_from_db()
@@ -442,24 +305,7 @@ def test_reject_depth_over_3(login, club_admin, club):
     add_slot(d, [], position=0)
     d_slot = d.slots.first()
 
-    post = form(
-        is_container="on",
-        name="D",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "1",
-            "slots-0-id": str(d_slot.pk),
-            "slots-0-chance_pct": "100",
-            "slots-0-unknown": "",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(c_.pk),
-            "slots-0-opts-0-qty_min": "1",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "1",
-        },
-    )
+    post = slot_post(c_, slot_id=d_slot.pk)
     r = c.post(url("edit", club, d.pk), post)
     assert r.status_code == 200  # Re-renders with error, not redirect
     d.refresh_from_db()
@@ -962,23 +808,7 @@ def test_same_club_foreign_slot_id_rejected(login, club_admin, club):
     box = make_container(club, "Box")
     foreign_slot = add_slot(box, [(gem, 1, 1, 1)], position=0)
     crate = make_container(club, "Crate C")
-    post = form(
-        is_container="on",
-        name="Crate C",
-        **{
-            "slots-TOTAL_FORMS": "1",
-            "slots-INITIAL_FORMS": "1",
-            "slots-0-id": str(foreign_slot.pk),
-            "slots-0-chance_pct": "100",
-            "slots-0-position": "0",
-            "slots-0-opts-TOTAL_FORMS": "1",
-            "slots-0-opts-INITIAL_FORMS": "0",
-            "slots-0-opts-0-item": str(gem.pk),
-            "slots-0-opts-0-qty_min": "1",
-            "slots-0-opts-0-qty_max": "1",
-            "slots-0-opts-0-weight": "1",
-        },
-    )
+    post = slot_post(gem, slot_id=foreign_slot.pk, name="Crate C")
     r = c.post(url("edit", club, crate.pk), post)
     assert r.status_code == 200
     assert b"does not belong to this container" in r.content

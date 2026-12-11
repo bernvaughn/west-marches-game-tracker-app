@@ -1,7 +1,7 @@
 """The downtime_action_update change kind."""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .downtime_action import (
     FIELDS,
     _date_iso,
@@ -192,8 +192,8 @@ def diff(change) -> list[DiffRow]:
         rows.append(
             DiffRow(
                 label=FIELD_LABELS[field],
-                before=_fmt(before.get(field)),
-                after=_fmt(payload.get(field, before.get(field))),
+                before=fmt_value(before.get(field)),
+                after=fmt_value(payload.get(field, before.get(field))),
             )
         )
     rows.extend(
@@ -204,12 +204,6 @@ def diff(change) -> list[DiffRow]:
         )
     )
     return rows
-
-
-def _fmt(value):
-    if value is None or value == "":
-        return "—"
-    return str(value)
 
 
 downtime_action_update = ChangeKind(

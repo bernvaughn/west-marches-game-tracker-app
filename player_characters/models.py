@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -151,6 +152,19 @@ class Character(models.Model):
     description = models.TextField(blank=True)
     shop_open = models.BooleanField(default=False)
     starting_equipment_claimed = models.BooleanField(default=False)
+    starting_items_marked_done_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text="User who marked starting items as done (admin override).",
+    )
+    starting_items_marked_done_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When starting items were marked as done (admin override).",
+    )
     created = models.DateTimeField(auto_now_add=True)
     last_printed_at = models.DateTimeField(null=True, blank=True)
     # Death and archive
@@ -246,6 +260,36 @@ class ItemNote(models.Model):
 
     def __str__(self):
         return f"{self.character}: note on {self.item}"
+
+
+class FavoriteItem(models.Model):
+    """A player's favorite item in their character's inventory.
+
+    One row per character and item. The row is kept when the item leaves the
+    inventory, so the favorite hides and returns with the item. Never touches
+    the ledger or the item catalogue.
+    """
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        Character, on_delete=models.CASCADE, related_name="favorite_items"
+    )
+    item = models.ForeignKey("items.Item", on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["character", "item"], name="unique_favorite_item_per_character"
+            )
+        ]
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.character}: favorite {self.item}"
 
 
 class CharacterStatusChange(AppendOnlyModel):

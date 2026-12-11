@@ -7,6 +7,9 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 
+from core.admin_safety import DeleteBlockedByHistoryMixin
+from ledger.models import LedgerLine
+
 from .coin_range import validate_coin_range
 from .models import (
     ClubWeightSettings,
@@ -14,6 +17,7 @@ from .models import (
     ContainerSlot,
     ContainerSlotOption,
     Item,
+    ItemTag,
     RecentItemPick,
 )
 from .services import (
@@ -47,7 +51,14 @@ class ItemAdminForm(forms.ModelForm):
             "coins_min_cp",
             "coins_max_cp",
             "coins_round_cp",
+            "tags",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Limit tag choices to the item's club
+        if self.instance and self.instance.club_id:
+            self.fields["tags"].queryset = ItemTag.objects.filter(club=self.instance.club)
 
     def clean(self):
         cleaned = super().clean()
@@ -116,15 +127,30 @@ class ReadOnlyAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(ItemTag)
+class ItemTagAdmin(admin.ModelAdmin):
+    list_display = ["name", "club", "retired", "created"]
+    list_filter = ["club", "retired"]
+    search_fields = ["name"]
+    autocomplete_fields = ["club"]
+    ordering = ["club", "name"]
+
+
 @admin.register(Item)
-class ItemAdmin(admin.ModelAdmin):
+class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     form = ItemAdminForm
     list_display = ["name", "club", "rarity", "magic_type", "value_cp", "is_stacked"]
     list_filter = ["club", "rarity", "magic_type", "is_stacked", "no_starting_equipment"]
     search_fields = ["name", "description"]
     autocomplete_fields = ["club"]
+    filter_horizontal = ["tags"]
     date_hierarchy = "club__created"
     ordering = ["-club__created"]
+
+    def delete_block_reason(self, obj):
+        if LedgerLine.objects.filter(item=obj).exists():
+            return "This item is used by ledger lines, so it cannot be deleted."
+        return ""
 
     def get_urls(self):
         urls = super().get_urls()

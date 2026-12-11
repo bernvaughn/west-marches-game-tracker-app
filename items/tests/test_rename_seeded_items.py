@@ -10,6 +10,7 @@ from accounts.models import Membership, User
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from items.seed_names import MAP_CASE, SCROLL_CASE
 from items.services_rename import get_related_objects_to_item
+from items.tests.factories import ItemTagFactory
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import Line, item_quantities, record
 from player_characters.models import Character
@@ -423,6 +424,47 @@ def test_map_case_split(club, map_case_old, map_or_scroll_case_old, diplomats_pa
         assert names == {MAP_CASE, SCROLL_CASE}
 
 
+def test_map_case_split_copies_tags(club, map_case_old, map_or_scroll_case_old):
+    """Split copies the survivor's (Map Case) tags onto the newly created Scroll Case."""
+    tag_map = ItemTagFactory.create(club, name="Map Tag")
+    tag_scroll = ItemTagFactory.create(club, name="Scroll Tag")
+    map_case_old.tags.add(tag_map)
+    map_or_scroll_case_old.tags.add(tag_scroll)
+
+    out = run(club, apply=True)
+    assert "Splits" in out
+
+    map_case = Item.objects.get(club=club, name=MAP_CASE)
+    scroll_case = Item.objects.get(club=club, name=SCROLL_CASE)
+
+    # Map Case (survivor) holds the union of both case items' tags.
+    map_tag_names = set(map_case.tags.filter(club=club).values_list("name", flat=True))
+    assert map_tag_names == {"Map Tag", "Scroll Tag"}
+
+    # Scroll Case gets the union copied from the survivor.
+    scroll_tag_names = set(scroll_case.tags.filter(club=club).values_list("name", flat=True))
+    assert scroll_tag_names == {"Map Tag", "Scroll Tag"}
+
+
+def test_existing_scroll_case_tags_untouched(club, map_case_old, map_or_scroll_case_old):
+    """An already-existing Scroll Case keeps its own tags; split does not touch it."""
+    tag_map = ItemTagFactory.create(club, name="Map Tag")
+    tag_scroll = ItemTagFactory.create(club, name="Existing Scroll Tag")
+    map_case_old.tags.add(tag_map)
+
+    scroll_case = Item.objects.create(
+        club=club, name=SCROLL_CASE, value_cp=100, symbol="\U0001f4dc"
+    )
+    scroll_case.tags.add(tag_scroll)
+
+    out = run(club, apply=True)
+    assert "Splits" in out
+
+    scroll_case.refresh_from_db()
+    scroll_tag_names = set(scroll_case.tags.filter(club=club).values_list("name", flat=True))
+    assert scroll_tag_names == {"Existing Scroll Tag"}
+
+
 def test_edited_pack_left_alone(club, map_case_old, map_or_scroll_case_old, diplomats_pack):
     """Customized Diplomat's Pack slots not changed."""
     # Customized pack: already has choice slots
@@ -646,3 +688,57 @@ def test_magic_option_repoint_on_merge(club):
     # No options should point to the retired item (lute_new)
     assert not MagicItemStartingOption.objects.filter(item=lute_new).exists()
     assert MagicItemStartingOption.objects.filter(item=survivor).count() == 1
+
+
+def test_merge_unions_tags(club):
+    """Merge puts the union of both items' tags on the survivor; a retired source keeps its tags."""
+    lute1 = Item.objects.create(club=club, name="Lute", value_cp=3500, symbol="🎵")
+    lute2 = Item.objects.create(
+        club=club, name="Musical Instrument (Lute)", value_cp=3500, symbol="🎵"
+    )
+
+    tag_a = ItemTagFactory.create(club, name="A")
+    tag_b = ItemTagFactory.create(club, name="B")
+    tag_c = ItemTagFactory.create(club, name="C")
+    lute1.tags.add(tag_a, tag_b)
+    lute2.tags.add(tag_b, tag_c)
+
+    # Give the source a holder so it is retired, not deleted.
+    char = make_character(club, "Aria")
+    record(char, "award", [Line(item=lute2, quantity=1)])
+
+    out = run(club, apply=True)
+    assert "Merges" in out
+
+    survivor = Item.objects.get(club=club, name="Lute (Musical Instrument)")
+    assert survivor.pk == lute1.pk  # lower ID wins
+    survivor_tag_names = set(survivor.tags.filter(club=club).values_list("name", flat=True))
+    assert survivor_tag_names == {"A", "B", "C"}
+
+    # Retired source keeps its own tags.
+    lute2.refresh_from_db()
+    assert lute2.retired
+    lute2_tag_names = set(lute2.tags.filter(club=club).values_list("name", flat=True))
+    assert lute2_tag_names == {"B", "C"}
+
+
+def test_merge_ignores_other_club_tag(club, other_club):
+    """Merge never copies a tag belonging to another club."""
+    lute1 = Item.objects.create(club=club, name="Lute", value_cp=3500, symbol="🎵")
+    lute2 = Item.objects.create(
+        club=club, name="Musical Instrument (Lute)", value_cp=3500, symbol="🎵"
+    )
+
+    other_tag = ItemTagFactory.create(other_club, name="Other Club Tag")
+    lute2.tags.add(other_tag)
+
+    char = make_character(club, "Aria")
+    record(char, "award", [Line(item=lute2, quantity=1)])
+
+    out = run(club, apply=True)
+    assert "Merges" in out
+
+    survivor = Item.objects.get(club=club, name="Lute (Musical Instrument)")
+    assert survivor.pk == lute1.pk  # lower ID wins
+    survivor_tag_names = set(survivor.tags.filter(club=club).values_list("name", flat=True))
+    assert "Other Club Tag" not in survivor_tag_names

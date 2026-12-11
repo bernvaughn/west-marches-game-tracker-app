@@ -7,6 +7,7 @@ from items.weights import format_item_weight, format_weight, item_weight_total
 from ledger.coins import display_parts, format_coins
 from ledger.services import coin_balance, held_coins, held_items, item_quantities
 
+from .life import can_act
 from .models import ABILITIES, ABILITY_GROUPS
 from .xp_levels import MAX_LEVEL, level_for_xp, next_threshold, progress_fraction
 
@@ -123,6 +124,8 @@ def xp_progress(character):
         "percent": int(progress_fraction(xp) * 100),
         "is_max": is_max,
         "level_up_ready": level_up_ready,
+        "level_up_to": xp_level,
+        "can_change": can_act(character),
     }
     if threshold is not None:
         progress["xp_label"] = f"{xp:,} / {threshold:,} XP to level {xp_level + 1}"

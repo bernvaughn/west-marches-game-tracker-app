@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Lower
 
 from accounts.scoping import ClubScopedManager
 from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
@@ -62,6 +63,11 @@ class Item(models.Model):
         blank=True,
         help_text="Round-to step in copper.",
     )
+    tags = models.ManyToManyField(
+        "ItemTag",
+        blank=True,
+        related_name="items",
+    )
 
     objects = ClubScopedManager()
 
@@ -115,6 +121,19 @@ class Item(models.Model):
         """True when this container has a coin range."""
 
         return self.is_container and self.coins_max_cp is not None
+
+    @property
+    def sorted_tags(self):
+        """Tags sorted by name, ignoring case.
+
+        Uses the prefetch cache when the queryset was prefetched with
+        ``prefetch_related("tags")``. Returns ``[]`` for an unsaved item
+        (no pk), whose many-to-many relation cannot be used yet.
+        """
+
+        if self.pk is None:
+            return []
+        return sorted(self.tags.all(), key=lambda tag: tag.name.lower())
 
 
 class ContainerSlot(models.Model):
@@ -219,6 +238,40 @@ class ClubWeightSettings(models.Model):
 
     def __str__(self):
         return f"Weight settings for {self.club}"
+
+
+class ItemTag(models.Model):
+    """A tag for items, scoped to a club."""
+
+    club_path = "club"
+
+    club = models.ForeignKey(
+        "accounts.Club",
+        on_delete=models.CASCADE,
+        related_name="item_tags",
+    )
+    name = models.CharField(max_length=40)
+    retired = models.BooleanField(default=False)
+    created = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = [Lower("name")]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"),
+                "club",
+                name="item_tag_unique_club_name_ci",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.name = self.name.strip()
+        super().save(*args, **kwargs)
 
 
 class ContainerOpening(AppendOnlyModel):

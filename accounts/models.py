@@ -100,6 +100,11 @@ class Club(models.Model):
         validators=[validate_timezone],
         help_text="IANA timezone name (e.g., America/New_York)",
     )
+    disabled_features = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of feature keys that are disabled for this club.",
+    )
 
     class Meta:
         ordering = ["name"]

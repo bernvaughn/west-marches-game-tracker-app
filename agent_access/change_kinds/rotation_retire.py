@@ -3,7 +3,7 @@
 from django.utils import timezone
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .downtime_action import _date_iso, _parse_date
 from .rotation import find_rotation, rotation_fields, validate_rotation_id
 
@@ -136,17 +136,11 @@ def diff(change) -> list[DiffRow]:
     rows.append(
         DiffRow(
             label=FIELD_LABELS["end_date"],
-            before=_fmt(before.get("end_date")),
-            after=_fmt(payload.get("end_date", before.get("end_date"))),
+            before=fmt_value(before.get("end_date")),
+            after=fmt_value(payload.get("end_date", before.get("end_date"))),
         )
     )
     return rows
-
-
-def _fmt(value):
-    if value is None or value == "":
-        return "—"
-    return str(value)
 
 
 rotation_retire = ChangeKind(

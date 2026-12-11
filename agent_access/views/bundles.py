@@ -14,10 +14,11 @@ from accounts.scoping import club_get_object_or_404
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
-from ..change_kinds.bundle import _child_name, approve_child, ordered_children
+from ..change_kinds.bundle import _child_name, approve_child, ordered_children, waiting_names
 from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.changes import approve, reject, undo
+from ..similar_names import find_similar_item_names
 
 
 def _child_cards(parent):
@@ -42,7 +43,29 @@ def _child_cards(parent):
         preview = preview_for(child)
         waiting = None
         if child.status == ProposedChange.Status.PENDING:
-            waiting = _waiting_names(child, parent, approved_temp_ids)
+            waiting = waiting_names(child, parent, approved_temp_ids)
+
+        # Similar item names warning for pending item_create children
+        similar = []
+        similar_warning = ""
+        if child.status == ProposedChange.Status.PENDING and child.kind == "item_create":
+            child_name = (child.effective_payload or {}).get("name", "")
+            if child_name:
+                # Exclude all children of this bundle
+                exclude_ids = [c.pk for c in children]
+                matches = find_similar_item_names(
+                    parent.club, child_name, exclude_change_ids=exclude_ids
+                )
+                similar = matches
+                if matches:
+                    parts = []
+                    for m in matches:
+                        if m["item_id"] is not None:
+                            parts.append(f'"{m["name"]}" (item #{m["item_id"]})')
+                        else:
+                            parts.append(f'"{m["name"]}" (proposal #{m["proposed_change_id"]})')
+                    similar_warning = ", ".join(parts)
+
         created_url = None
         if child.target_id:
             if child.kind == "item_create":
@@ -66,27 +89,13 @@ def _child_cards(parent):
                 "status_display": child.get_status_display(),
                 "preview": preview,
                 "waiting": waiting,
+                "similar": similar,
+                "similar_warning": similar_warning,
                 "created_url": created_url,
                 "replaced_edits": replaced,
             }
         )
     return cards
-
-
-def _waiting_names(child, parent, approved_temp_ids):
-    """Names of siblings this pending child waits for (not yet approved)."""
-    from ..change_kinds.bundle import _collect_refs
-
-    names = []
-    for temp_id, _family in _collect_refs(child.payload or {}, child.kind):
-        if temp_id in approved_temp_ids:
-            continue
-        sibling = parent.children.filter(temp_id=temp_id).first()
-        if sibling is not None:
-            names.append((sibling.payload or {}).get("name", temp_id))
-        else:
-            names.append(temp_id)
-    return names
 
 
 @club_admin_required

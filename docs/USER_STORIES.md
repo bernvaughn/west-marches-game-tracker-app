@@ -2138,35 +2138,35 @@ Open questions:
 - Existing characters that already claimed regular gear still need the magic step.
 - The dashboard "Claim starting equipment" row and the character sheet button get a magic step row and button.
 - An admin can see the state on the character admin.
-- Admin "mark starting items done" sets both the regular and magic claim records as done (U196).
+- Admin "mark starting items done" sets a mark that overrides both claim records. It does not rewrite them. Undo removes the mark. (U196).
 
 **U195 Inventory lock.** As a player, I want my inventory locked until I have claimed my starting equipment and my magic starting items, so a new character cannot trade before it is ready. *(player_characters, starting_equipment, shops, quests, items)*
 - The lock runs from creation until both claims are complete: regular starting equipment granted (or nothing to grant) and the magic step done (no slot open).
-- It blocks: shop buy, player-shop buy and sell, sell, sell junk, quest turn-in, and opening any container (including seeded packs such as Explorer's Pack).
+- It blocks: shop buy, player-shop buy and sell, sell, sell junk, quest turn-in, opening any container (including seeded packs such as Explorer's Pack), and consuming an item (player consume). Admin and GM consume still works.
 - Admin and GM adjustments and awards still work. The claim steps still work.
-- A character with nothing to claim is not locked: no active template, or the template gives no regular gear and no magic entitlement at the character's level.
+- Nothing to claim: follows `would_grant`. Not locked. Admin can still mark done.
 - Existing characters are locked too until they claim or request. Dead or archived reasons win first.
 - The player sees a clear message with a link to the claim step.
-- The lock uses a new `inventory_lock_reason(character)`, not `can_act` or `act_block_reason`. Those call `buy_block_reason`, and putting the lock there would block the claim itself. `buy_block_reason` and `sell_block_reason` call `inventory_lock_reason`. Server-side checks live in the services, not only in the views. Opening has no life check today, so it needs a new server check.
+- Removing an enchantment and enchanting are blocked too. Enchanting is not built yet, so the lock covers them when it lands. The builder of enchanting calls `inventory_lock_reason`.
 - "Hand over" has no item meaning today (U16 hands a character to a player). There is no item hand-over. "Give items to another character" does not exist.
+- The lock uses a new `inventory_lock_reason(character)`, not `can_act` or `act_block_reason`. Those call `buy_block_reason`, and putting the lock there would block the claim itself. `buy_block_reason` and `sell_block_reason` call `inventory_lock_reason`. Server-side checks live in the services, not only in the views. Opening has no life check today, so it needs a new server check.
 
-Open questions:
-- **Nothing to claim.** A character with no class or background, or with a class the template has no entry for but with other gear or a level entitlement: locked until an admin marks done, or not locked? Options: locked until marked done; not locked.
-- **Mark-as-done scope.** Does the admin mark-as-done button cover regular and magic claims together, or each alone? Options: together; each alone.
-- **Other blocked flows.** Does the lock also block downtime spending and map requests? They share `buy_block_reason` / `act_block_reason`. Draft says no.
-- **Consumed entries.** Are `consumed` ledger entries allowed while locked? Draft says yes.
-- **GM or admin opening.** May a GM or admin open a container for a locked character? No decision yet.
-- **Lock message wording.** Draft: "{name} cannot trade yet. Claim your starting equipment first." with a link.
+Decisions (from the epic defaults):
+- Nothing to claim: follows `would_grant`. Not locked. Admin can still mark done.
+- Mark done: both claims together, one mark, undo allowed.
+- Downtime and map: not blocked. They use the act checks, which are life-only.
+- Consume: player consume blocked. Admin and GM consume works.
+- GM or admin opening a container: blocked for everyone. The admin marks done or adjusts instead.
+- Message: "{name} cannot trade yet. Claim your starting equipment first." The magic step says "Claim your magic starting items first." Both carry a link.
 
 **U196 Admin marks starting items done.** As a club admin, I want to mark a character's starting items as done, so a character who cannot finish claiming is never stuck locked. *(player_characters, starting_equipment)*
 - A club admin can mark a character's starting items as done, with who and when recorded.
-- This sets both claim records (regular and magic) as done, or each alone — see the Open questions in U195.
-- An admin can undo it.
+- One mark covers both claims. It overrides them and does not rewrite them. Undo removes the mark.
 - Admin and GM adjustments, awards, and the claim steps still work.
 
-Open questions:
-- **Storage.** How is it stored? Options: `starting_items_marked_done_by` and `_at` on the character; or set both claim records directly.
-- **Undo.** Can an admin undo the mark-as-done? Options: yes; no.
+Decisions:
+- Storage: `starting_items_marked_done_by` and `starting_items_marked_done_at` on `Character`. Both null means no mark.
+- Undo: allowed. Undo removes the mark.
 
 **What this changes**
 - **U97 Automatic Starting Equipment.** Its line "Approved magic item requests are granted as part of the starting equipment" is out of date. Rewrite it to point at the magic step (U189-U192) instead of the old request flow.
@@ -2353,7 +2353,7 @@ Checklist:
 - **Which wheels show.** Follow `display_parts` (gp, sp, cp under 10,000 gp; pp added from 10,000 gp up), or always show pp, gp, sp and cp? Default: follow the rule.
 - **Flat level coins for custom templates.** Default: both flat coins and a bag are supported on a level row.
 - **Sound for the ticking.** Default: none.
-- **Optional extras.** GM or admin opening for a locked character: same open question as U195. Whether a coin bag may be marked "unknown" in preview.
+- **Optional extras.** GM or admin opening for a locked character: blocked. The admin marks done or adjusts instead. Whether a coin bag may be marked "unknown" in preview.
 
 ## Round 43: agents propose starting equipment tables (2026-12-06)
 
@@ -2445,6 +2445,828 @@ The owner wants MCP proposals for all starting tables: "Allow MCP proposals for 
 - Can a bundle mix starting entries with shops, rotations, actions, and quests? Items plus entries is allowed (owner rule 6). Can one bundle hold entries for two templates?
 - Stored shape of level bands: Round 42 says "level row" and bands; the model today has one row per level (`StartingEquipmentLevelCoins`, levels 2 to 20). Row per level or per band?
 - Is the template resolved at proposal time or at approval time?
+
+## Round 44: item tags and enchantments (2026-12-10)
+
+This round adds user stories for item tags and enchantments. It is docs only: it changes no code, no templates, and no migrations. It builds on the magic starting items round (U188) and the shop stock and rotation rounds.
+
+A club's tags are its own list, seeded with SRD basics. Tags are a general feature, not only for enchanting. Enchantments are club-level definitions applied to non-magic base items. Base plus enchantment plus choice becomes a generated item that behaves like any item. Shops can offer enchantment lines, enchant a player's item, or remove an enchantment. MCP agents can read and propose all of it, but nothing applies until a person approves it.
+
+Rules every story shares
+1. A club owns its tags, enchantments, shops, and items. Data in one club is never visible to another.
+2. "Admin" means a club admin unless the story says site admin.
+3. Money amounts are stored in copper.
+
+### Tags
+
+**U204 Club item tags.** As a club admin, I want a list of item tags for my club, seeded with SRD basics, so I can tag items in a way that fits my game. *(items)*
+- Each club has its own tag list.
+- New clubs are seeded with SRD basics: weapon, sword, martial, light, metal, armor, medium, heavy, shield, ammunition.
+- An admin can add, rename, and retire tags.
+- Tag names are unique within a club, case-insensitive.
+- A tag belongs to one club; clubs never share tags.
+
+**U205 Tag an item.** As a player or game master, I want to add tags to an item on the item form, so the item is easier to find and rules can key off its tags. *(items)*
+- An item can have any number of tags.
+- Tags show on the item details page and in the catalogue.
+- The catalogue has a tag filter.
+- Tags are a general feature, for example "metal" for the Heat Metal spell, not only for enchanting.
+- Tags are not tied to enchanting.
+
+Open questions:
+- **Retiring a tag in use.** Refuse to retire a tag that is in use, or hide it and keep it on items? Options: refuse; hide.
+
+**U206 Catch up existing clubs with the tags.** As a site admin, I want existing clubs to get the seeded tags, so clubs made before this round are not left out. *(items)*
+- Command `seed_item_tags`, dry run by default.
+- Use `--apply` to write changes.
+- Exactly one of `--club` or `--all` is required.
+- Safe to run twice.
+- Never removes or renames an admin's tag.
+
+Open questions:
+- **Seed SRD items.** Does the command also tag the seeded SRD items by exact name, only when they have no tags yet? Options: yes; no.
+
+### Enchantments and generated items
+
+**U207 Define an enchantment.** As a club admin, I want to define an enchantment at club level, so I can offer it for enchanting and list it in shop lines. *(items)*
+- Fields: name pattern with `{base}`, flat amount in copper, rarity, description, traits, GM-only details, tags added, tags removed, "Not allowed as starting equipment", "Cannot be removed", and optional choices such as a resistance type.
+- The pattern must contain `{base}` once.
+- Examples: "{base} +1", "Flame Tongue {base}", "{base} of Warning".
+- A choice shows in the name, for example "Armor of Resistance (Fire)".
+
+**U208 Who can be enchanted.** As a club admin, I want to set conditions on an enchantment by tag, so it only applies to eligible items. *(items)*
+- Conditions: must have all of, must have at least one of, must have none of.
+- Worked example, Mithral: all of armor and metal; at least one of medium or heavy; none of shield.
+- Empty condition lists mean no limit.
+- Only non-magic base items can be enchanted. "Non-magic" means the item has no rarity and is not itself a generated item.
+- One enchantment per item.
+
+**U209 Price of an enchanted item.** As a club admin, I want the price of an enchanted item to be clear, so players know what they pay. *(items)*
+- Price is base value plus the flat amount.
+- For stacked items, the flat amount applies per unit, so a bundle's value is base value plus amount times unit count.
+- No multipliers; multipliers are a possible later feature.
+
+**U210 Generated items.** As a game master, I want base plus enchantment plus choice to become a normal catalogue item, so it can be bought, sold, and tracked like any item. *(items)*
+- The generated item is created the first time it is needed and reused after that.
+- It remembers its base item, its enchantment, and its choice.
+- Two requests at once give one item (row lock or unique key).
+
+Open questions:
+- **Name clash.** If the generated name matches an existing hand-written item, what happens? Options: refuse with a message; reuse the existing item; add a disambiguator.
+
+**U211 Tags of a generated item.** As a club admin, I want a generated item to keep the right tags, so tag-based rules and filters work on it. *(items)*
+- A generated item inherits the base item's tags, plus the enchantment's tags added, minus the tags removed.
+- Editing the enchantment or the base updates every generated item made from it: name, value, rarity, text, tags, flags.
+
+Open questions:
+- **Hand edits.** Can a game master hand-edit a generated item, or are such edits blocked and overwritten on the next update? Options: blocked; overwritten.
+
+**U212 Generated items work like any item.** As a player, I want an enchanted item to behave like any item in my inventory, so nothing special is needed to use it. *(items, player_characters, shops, quests)*
+- It works in inventory, shops, stalls, quests as rewards and requirements, weight, junk marks, notes, container slots, awards, and MCP.
+- Ammunition stays stacked.
+- Weight is the base item's weight per unit.
+
+**U213 Retire a base item or an enchantment.** As a club admin, I want to retire a base item or an enchantment, so neither can be used to make new generated items. *(items)*
+- Retiring an enchantment retires its generated items for new use; held ones stay.
+- Retiring a base item does the same.
+- A retired enchantment cannot be offered in shop lines or picked.
+
+Open questions:
+- **Requalify.** When enchantment conditions change, do held generated items that no longer qualify get hidden? Options: no, held items stay; yes, hide them.
+
+**U214 Shops sell pre-enchanted items.** As a club admin, I want to list a generated item as an ordinary shop stock line, so a shop can sell an item that is already enchanted. *(shops, items)*
+- An admin picks the base and enchantment on the stock form; the generated item is made if needed.
+- Normal pricing, rotations, and copy stock apply.
+
+**U215 Magic starting items with an enchantment.** As a player, I want to fill a magic starting slot with a base plus an enchantment, so I can start with a magic item that fits my character. *(player_characters, starting_equipment, items)*
+- A magic slot of rarity R may be filled with a base plus any enchantment of rarity R that is not flagged "Not allowed as starting equipment", on any eligible base.
+- The shop need not stock the enchantment.
+- The server checks rarity, the flag, and eligibility.
+- Slot rarity matches the enchantment's rarity, not the base's; the base is non-magic.
+- One ledger entry, as in U190. Extends U190 and U193.
+
+**U216 How the owner's examples are written.** As a club admin, I want the owner's example enchantments written down in a table, so the build has a reference for patterns, tags, conditions, and flags. *(items)*
+- The table lists each example with name pattern, tags added or removed, tag conditions, flags, and choice.
+- Rarities and flat amounts are the club's to set; the table gives no book prices.
+- Spell scrolls are later; a spell has to be picked. Tiered rods and wands are ordinary items.
+- Seeding gives each listed enchantment with these conditions.
+
+Owner's examples:
+| Example | Name pattern | Tags added | Tags removed | Conditions (all of / one of / none of) | Flags | Choice |
+| --- | --- | --- | --- | --- | --- | --- |
+| +1 weapon | "{base} +1" | +1 |  | all of weapon |  |  |
+| +2 weapon | "{base} +2" | +2 |  | all of weapon |  |  |
+| +3 weapon | "{base} +3" | +3 |  | all of weapon |  |  |
+| +1 armor | "{base} +1" | +1 |  | all of armor |  |  |
+| +2 armor | "{base} +2" | +2 |  | all of armor |  |  |
+| +3 armor | "{base} +3" | +3 |  | all of armor |  |  |
+| +1 shield | "{base} +1" | +1 |  | all of shield |  |  |
+| +2 shield | "{base} +2" | +2 |  | all of shield |  |  |
+| +3 shield | "{base} +3" | +3 |  | all of shield |  |  |
+| +1 ammunition | "{base} +1" | +1 |  | all of ammunition |  |  |
+| +2 ammunition | "{base} +2" | +2 |  | all of ammunition |  |  |
+| +3 ammunition | "{base} +3" | +3 |  | all of ammunition |  |  |
+| Mithral | "Mithral {base}" | mithral | metal | all of armor, metal; one of medium, heavy; none of shield |  |  |
+| Adamantine | "Adamantine {base}" | adamantine | metal | all of armor, metal |  |  |
+| Weapon of Warning | "{base} of Warning" | warning |  | all of weapon |  |  |
+| Flame Tongue | "Flame Tongue {base}" | flame_tongue |  | all of weapon, metal |  |  |
+| Sword of Wounding | "{base} of Wounding" | wounding |  | all of weapon |  |  |
+| Vicious Weapon | "{base} of Vicious" | vicious |  | all of weapon |  |  |
+| Giant Slayer | "{base} of Giant Slaying" | giant_slayer |  | all of weapon |  |  |
+| Dragon Slayer | "{base} of Dragon Slaying" | dragon_slayer |  | all of weapon |  |  |
+| Armor of Resistance | "{base} of Resistance" | resistance |  | all of armor |  | resistance type |
+| Berserker Axe | "{base} of the Berserker" | cursed |  | all of weapon | Cannot be removed |  |
+
+Open questions:
+- **Seed the examples.** Ship these as seeded enchantments for new clubs and in a catch-up command, in a later build story? Options: yes; no.
+
+**U217 Seeded enchantments catch-up.** As a site admin, I want existing clubs to get the owner's example enchantments, so clubs made before this round are not left out. *(items)*
+- A catch-up command seeds the owner's example enchantments, dry run by default.
+- Use `--apply` to write changes.
+- Exactly one of `--club` or `--all` is required.
+- Safe to run twice.
+- Never removes or renames an admin's enchantment.
+
+### Enchantment lines, enchanting and removal
+
+**U218 Enchantment lines on a shop.** As a club admin, I want a list of enchantment lines beside the item stock on the shop form, so a shop can offer enchanting. *(shops)*
+- A line names an enchantment, a quantity (blank means unlimited), and an optional price override.
+- A shop with enchantment lines and no items is an "enchanter"; its street look is unchanged.
+- A player enchants at a shop that offers enchanting.
+
+Open questions:
+- **Street sign badge.** Does the street show a badge for enchanters? Options: yes; no.
+
+**U219 Price of a line.** As a player, I want to know the price of enchanting before I pay, so I can decide. *(shops)*
+- The shop's sell percentage applies to the enchantment price, the flat amount; for ammunition, per unit.
+- A line can override the sell percentage.
+- Rounding goes up in the shop's favour, as U125.
+- Ammunition shows the price per unit.
+
+**U220 Lines follow rotations and copy stock.** As a club admin, I want enchantment lines to follow the same rotations and copy stock as item stock, so I manage them the same way. *(shops)*
+- Enchantment lines follow rotations (Round 39).
+- Enchantment lines support copy stock.
+- Sold-out lines follow U187 rules extended.
+
+Open questions:
+- **Ribbon counts.** Does the sold-out ribbon count item and enchantment lines together? Options: yes; no.
+
+**U221 Enchant an item I own.** As a player, I want to enchant an item I own, instantly on payment, so I can upgrade my gear in one transaction. *(shops, player_characters)*
+- I pick a line, then an eligible owned item, and a quantity for ammunition.
+- One transaction: the base item leaves, coins are paid, the enchanted item arrives, and the line's quantity goes down.
+- I pay only the added amount, the flat amount per unit for ammunition.
+- Row locks on character, line, and inventory row.
+- A stale line says "Already sold".
+- I pick the choice in the same step.
+- The confirm modal shows the item, the result name, the price, and the coins left.
+
+**U222 Which owned items are offered.** As a player, I want to see only the items I can enchant, so the picker is not confusing. *(shops, player_characters)*
+- Items are offered when eligible by the line's conditions, non-magic, not already enchanted, and not retired.
+- Enchanting takes units from a stack; the junk mark is cut to the units left, like U45. Set-aside units are offered last.
+- Item notes move to the new item.
+- A player stall listing is cut to units left.
+- A quest-needed item shows "Needed for" on the picker row and warns in the confirm modal; it never blocks.
+
+**U223 Remove an enchantment.** As a player, I want to remove an enchantment at a shop that offers enchanting, so my item becomes its base item again. *(shops, player_characters)*
+- Any shop with at least one enchantment line can remove an enchantment.
+- The item turns back into its base item.
+- The player is credited the shop's buy percentage of the enchantment's value, flat amount per unit for ammunition, rounded down.
+- "Cannot be removed" is refused with a message.
+- Only generated items can be stripped; hand-written magic items have no base and are refused with the reason.
+- No upgrade-in-place: an upgrade is remove, then enchant.
+- Removal does not change a line's quantity.
+
+**U224 Dead, archived and locked characters.** As a player, I want dead and archived characters to be excluded and locked inventories to block enchanting, so nothing happens to a character that cannot act. *(shops, player_characters)*
+- Dead characters cannot enchant or remove, as with buying (U140).
+- Archived characters are not selectable.
+- The inventory lock (U195) blocks both enchanting and removal. The player sees the message "{name} cannot trade yet. Claim your starting equipment first." with a link to the claim step.
+- The server checks in the services, not only in the views.
+- GM and admin adjustments still work.
+- One ledger entry per action with the lines: base out, new item in, coins. New `Kind` values: `enchanted`, `disenchanted`, shown on the sheet history in plain words.
+
+### MCP
+
+**A52 Read tags and enchantments.** As a game master's agent, I want to read tags and enchantments, so I can build correct proposals. *(agent_access)*
+- `list_item_tags` and `list_enchantments` are read only and club scoped.
+- `search_items` and `get_item` return tags, base, enchantment, and choice.
+
+**A53 Propose tags on an item.** As a game master's agent, I want to set tags on an item in a proposal, so items are tagged through MCP. *(agent_access, items)*
+- Tags in `propose_item` and `propose_item_update` use existing tag names only.
+- Creating tag names stays admin-only.
+
+Open questions:
+- **Agent-created tag names.** Can an agent create a new tag name in a proposal? Options: no, admin-only; yes.
+
+**A54 Propose, change and retire an enchantment.** As a game master's agent, I want to propose, change, and retire an enchantment, so MCP can manage enchantments end to end. *(agent_access, items)*
+- Three kinds: create, change, retire.
+- Whole fields as U207.
+- Stale check, undo, and refusal rules as in other change kinds.
+
+**A55 Propose an enchanted item.** As a game master's agent, I want to propose an enchanted item, base plus enchantment plus choice, so a GM can award "Longsword +1". *(agent_access, items)*
+- Base plus enchantment plus choice, by id or bundle temp id.
+- Creates the generated item on approval.
+- Allowed as a line in an award (A3).
+
+**A56 Propose enchantment lines and pre-enchanted stock.** As a game master's agent, I want to propose enchantment lines and pre-enchanted stock lines, so shop stock can include enchanting. *(agent_access, shops)*
+- `propose_shop_stock` gets enchantment lines: add, change, remove.
+- Stock lines may name a base plus enchantment pair.
+
+**A57 Bundles.** As a game master's agent, I want temp ids for enchantments and tags, so a bundle can create them and reference them later. *(agent_access)*
+- Temp id family `enchantment` and `tag`.
+- Apply order: tags, items, enchantments, generated items, shops, stock and lines, rotations.
+- Undo in reverse.
+- Extends A20 and A31.
+
+**A58 Review, rules and the cascade.** As a club admin, I want to review an enchantment proposal before and after, so I can check it before I approve. *(agent_access, docs)*
+- Review page before and after; a club admin approves (A25).
+- Idempotency key and pending cap.
+- `validate` (A24), `describe_mcp` (A30), `demo.py`, `field_help.py`, `previews.py`, `tools_describe.py`, `limits.py`, the README tool list, and `docs/DATA_MODEL.md` (starting_equipment section and Items section) list the files like A51.
+- Player enchanting is not an MCP action; it stays on the site.
+- Nothing applies until a person approves it.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Held items and value stats (U175-U176) | A generated item's value counts like any item. | Decided |
+| Junk marks | Junk-marked units can be sold or enchanted; the junk mark is cut to the units left (U222, like U45). | Decided |
+| Player stalls and trading | The app has no character-to-character trades; trading means stalls (U64). | Decided |
+| Quest-needed warnings and requirements | A quest that asks for "Longsword" does not accept "Longsword +1"; exact item. | Decided; base match is open |
+| Dead, archived, and locked | Dead characters cannot buy (U140); archived characters are not selectable; the inventory lock (U195) blocks enchanting and removal. The player sees "{name} cannot trade yet. Claim your starting equipment first." with a link to the claim step. | Decided |
+| "Not allowed as starting equipment" | A flag on the item, read by U215; generated items copy it. | Decided |
+| Weight per bundle | Weight is per unit and never blocks (U154). | Decided |
+| Retiring a base item or an enchantment | Held items stay; retired items are not offered for new use. | Decided |
+| Container slots and drops | Generated items use container slots and drops like any item. | Decided |
+| Printed cards | Traits and details come from base plus enchantment. | Decided |
+| Item notes | Notes move to the new generated item. | Decided |
+| Starting equipment templates | Templates may list a generated item. | Decided |
+
+### What this changes
+
+Earlier stories touched: U8 coins; U9 and S1 stock and shop percentages; U45 and U56 junk; U64, U65, U129 stalls; U123-U131 stacked items; U137 quest-needed warning; U140-U142 dead characters; archived characters (Round 19); U154 weight; U96 GM-only details; U91 magic type; U188-U196 magic starting slots; Round 39 rotations; U203 and U154 dry-run catch-up; A20 and A31 bundles; A13, A17, A18, A24, A30 lifecycle.
+
+1. The ledger gains two `Kind` values: `enchanted` and `disenchanted`.
+2. The item catalogue gains a tag filter.
+3. Shop stock gains enchantment lines beside item stock.
+
+### Out of scope
+
+1. Multipliers on enchantment price; multipliers are a possible later feature.
+2. Spell scrolls; a spell has to be picked.
+3. Tiered rods and wands as enchantments; they are ordinary items.
+4. Upgrade-in-place; an upgrade is remove, then enchant.
+5. Character-to-character trades; the app has none.
+6. Book prices; rarities and flat amounts are the club's to set.
+
+### Open questions
+
+1. Does the tag catch-up command also tag the seeded SRD items (U206)?
+2. Does retiring a tag in use refuse or hide it (U205)?
+3. What happens on a name clash with an existing hand-written item (U210)?
+4. Can a game master hand-edit a generated item (U211)?
+5. Do held generated items get hidden when enchantment conditions change (U213)?
+6. Does the street show a badge for enchanters (U218)?
+7. Does the sold-out ribbon count item and enchantment lines together (U220)?
+8. Can an agent create a new tag name in a proposal (A53)?
+9. Are the owner's examples shipped as seeded enchantments (U216/U217)?
+10. Are junk-marked units used first, or does the player pick (U222)?
+
+### Decisions made without the owner
+
+1. "Non-magic" means the item has no rarity and is not itself a generated item.
+2. A generated item is not hand-editable; editing the base or the enchantment overwrites it. (Proposed, owner to confirm; see open question 4.)
+3. Removal credit rounds down.
+4. Removal does not change a line's quantity.
+5. Ledger kinds: `enchanted`, `disenchanted`.
+6. Choice name format: "Armor of Resistance (Fire)".
+7. Held items stay when a base item or an enchantment is retired.
+8. Quests match the exact item; base matches are open.
+9. Junk-marked units and stall listings are cut to units left; the junk mark is cut to units left, like U45.
+10. Item notes move to the new generated item.
+11. Agents cannot create tag names; creating tags stays admin-only. (Proposed, owner to confirm; see open question 8.)
+12. Dead characters cannot enchant or remove.
+13. Any shop with at least one enchantment line can remove an enchantment.
+14. Seeded enchantments: yes, proposed, for new clubs and a catch-up command in a later build story. (Proposed, owner to confirm; see open question 9.)
+
+## Round 45: per-club feature toggles (2026-12-11)
+
+This round adds user stories for per-club feature toggles. It is docs only: it changes no code, no templates, and no migrations. A club admin can switch nine features on or off for their club — shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen). All are on by default, so existing clubs do not change. Characters, inventory, and the item catalogue are always on and have no switch. When a feature is off, its navigation, pages, URLs, dashboard cards, town buildings, sheet panels, emails, and MCP tools are hidden or refused; its data is kept and comes back when the feature is switched on again.
+
+Rules every story shares
+1. The nine toggles are shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen). All start on for new and existing clubs.
+2. Characters, inventory, and the item catalogue are always on. They have no toggle.
+3. "Admin" means a club admin unless the story says site admin.
+4. A disabled feature's data is kept. Switching it back on restores the same data.
+5. A toggle takes effect at once for everyone in the club.
+
+### The nine toggles
+
+**U225 The list of features and defaults.** As a club admin, I want a fixed list of togglable features, all on by default, so my club behaves exactly as it does today until I change a switch. *(accounts)*
+- The nine features are shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen).
+- Every club starts with all nine on. Existing clubs keep all nine on; nothing changes on release.
+- Characters, inventory, and the item catalogue are not in the list; they are always on.
+- The list and the defaults are the same for every club; only the on/off state is per club.
+
+**U226 Club admins set the toggles.** As a club admin, I want a "Features" section on Club settings with one switch per feature, so I can choose what my players can do between sessions. *(accounts)*
+- One switch per feature, each with a plain-words line on what it hides.
+- The switch saves with a notice confirming the change.
+- GMs and players cannot see or post the Features section.
+- Site admins can edit the toggles like a club admin.
+
+**U227 Warn before turning a feature off.** As a club admin, I want to see what open work a feature has before I switch it off, so I understand what will be hidden and nothing is lost by surprise. *(accounts)*
+- Turning a feature off shows a confirm step first.
+- The page counts open work for that feature: open quests, pending stock requests, pending map requests, future sessions, pending downtime requests, open shops.
+- Nothing is deleted or cancelled by switching off.
+- The admin must confirm before the switch is saved.
+
+**U228 Navigation hides disabled features.** As a player, I want navigation to leave out features my club has turned off, so I never click into something that is not available. *(accounts)*
+- The top bar, side menu, side-menu search results, keyboard shortcuts, and club home tiles hide disabled features.
+- An empty menu group disappears.
+- Links to a disabled feature are not rendered anywhere on the site.
+
+**U229 Dashboard cards and to-dos.** As a player, I want dashboard cards, to-dos, quick actions, and admin approval counts to skip features my club has turned off, so my dashboard only shows what I can use. *(accounts)*
+- Provider cards for a disabled feature are gone.
+- Ready to-dos for a disabled feature are gone.
+- Quick actions for a disabled feature are gone.
+- Admin approval counts for a disabled feature are gone.
+
+**U230 Disabled URLs are refused.** As a player, I want a disabled feature's pages, forms, fragments, downloads, feeds, and public pages to return a refusal page, so no part of the feature is reachable by URL. *(accounts)*
+- Pages, forms, htmx fragments, downloads, calendar feeds, and public pages for a disabled feature return the refusal page.
+- The refusal page says the club turned the feature off.
+- Club admins get a link to the Features section on the refusal page.
+- Refused URLs use a plain "turned off" page with HTTP 404. (Proposed, owner to confirm; see open question 1.)
+
+**U231 Town and street buildings.** As a player, I want town and street buildings to follow the toggles, so a disabled feature shows no buildings for it. *(shops, map, player_characters)*
+- A disabled feature shows no buildings for it on the town or street view.
+- Player stalls follow shops; the cartographer follows the map; the graveyard follows The Fallen.
+- Building position order is kept for the features that stay on.
+- Cross-ref the Town round: the Town round's stories apply to each feature's buildings when that feature is on.
+
+**U232 Character sheet and stats.** As a player, I want sheet panels and stats to follow the toggles, so a disabled feature shows nothing on my character sheet or the stats page. *(player_characters)*
+- Panels for a disabled feature hide: downtime points, quest log, map credit, attendance, pets, shop or stall.
+- The stats page and stat cards follow their own toggles.
+- Characters and inventory stay; the item catalogue stays.
+
+Open questions:
+- **Header stat numbers.** Does "stats" off also hide the character-level stat numbers in the header? Options: yes; no. (Proposed, owner to confirm; see open question 10.)
+
+**U233 Emails.** As a player, I want emails for a disabled feature to stop, so my club's inbox only carries mail for features that are on. *(mail)*
+- Session reminders, changed and cancelled sessions, RSVP mail, and newsletter mail stop when their feature is off.
+- Preference pages hide the option for an off feature.
+- Mail already queued is dropped at send time and logged.
+- Required mail (welcome, password reset) never stops, whatever the toggles.
+
+**A60 MCP hides disabled tools.** As a game master's agent, I want `describe_mcp` to list only enabled tools and to refuse disabled ones, so I never propose what the club has turned off. *(agent_access)*
+- `describe_mcp` lists only enabled tools and says which features are off.
+- A call to a disabled tool is refused with a plain error naming the feature.
+- Read tools of always-on areas (characters, inventory, catalogue) stay available.
+- Proposals of a disabled feature are refused at propose time. (See A61.)
+
+**A61 Proposals, awards and bundles.** As a game master's agent, I want proposals, award lines, and bundles to respect the toggles, so nothing of an off feature enters the club through MCP. *(agent_access)*
+- Proposals of a disabled feature are refused at propose time.
+- Award lines for a disabled feature (for example downtime points) are refused.
+- Bundles apply no part of a refused kind; `validate` reports it.
+- Pending proposals of an off feature stay and show as "feature off" until the feature is back on. (Proposed, owner to confirm; see open question 9.)
+
+**U234 Data is kept and restored.** As a club admin, I want switching a feature off and back on to give back the same data, so nothing is lost while the feature is off. *(accounts)*
+- Rotations, rosters, requests, and history are untouched while a feature is off.
+- Switching the feature back on restores the same data and navigation.
+- Scheduled jobs skip an off feature and resume when it is back on.
+- Ledger history still shows entries for an off feature.
+
+**U235 Features that lean on each other.** As a club admin, I want each link between features to have a decided behaviour, so turning one feature off does not silently break another. *(accounts, downtime, quests, shops, map, play_sessions)*
+- Attendance awards downtime points (P9): with downtime off, attendance is recorded but points are not given until downtime is back on. (Proposed, owner to confirm; see open question 6.)
+- Quest rewards in downtime points: with downtime off, the reward is recorded but not paid out until downtime is back on.
+- Quest-needed warning (U137) with quests off: the warning vanishes. (Proposed, owner to confirm; see open question 5.)
+- Sell junk (U45/U56) with shops off: no. (Proposed, owner to confirm; see open question 4.)
+- Map credit and XP with map off: level and XP still show. (Proposed, owner to confirm; see open question 3.)
+- Coin and item rewards follow their own toggles; coins and inventory are always on.
+
+**U236 Release and catch-up.** As a site admin, I want the feature toggles to ship without changing what any club sees, and a note in the data model, so the rollout is safe and the flag storage is documented. *(accounts, docs)*
+- No migration changes what a club sees; all toggles ship on.
+- New features ship with their toggle on.
+- Add a "Features" note to docs/DATA_MODEL.md: per-club feature flags, default on, data kept. The stored shape is the build story's choice.
+- The switches apply to newsletter and pets when those features ship.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Always-on areas | Characters, inventory, item catalogue, starting equipment, magic item requests have no flag today. | Always on; no toggle. |
+| Item catalogue pages | Catalogue pages mention shops and quests; those mentions are hidden when the feature is off. | Hidden with the feature. |
+| Ledger and sheet history | History for an off feature stays visible today. | Entries stay visible; decided. |
+| Admin inbox and approval counts | Counts cover all features today. | Counts drop to zero for an off feature (U229). |
+| Stats cards | Cards come from downtime, quests, map, sessions. | Each card follows its feature toggle (U232). |
+| Session attendance and downtime points (P9) | Attendance awards downtime points today. | Attendance records; points wait for downtime to come back on (open question 6). |
+| Quest-needed warning (U137) | A quest-needed item warns on the picker today. | Warning vanishes with quests off (open question 5). |
+| Inventory lock (U195) on quest turn-in | The lock blocks turn-ins today. | Lock is independent of the quests toggle. |
+| Sell junk (U45/U56) | Players can sell junk to shops today. | No selling with shops off (open question 4). |
+| Map XP and levels | Map credit gives XP and levels today. | XP and levels still show with map off (open question 3). |
+| Player stalls and stock requests | Stalls and stock requests follow shops today. | Stalls follow shops; requests wait while shops are off (U231, U234). |
+| Site admin access | Site admins administer every club today. | Site admins can edit toggles (U226). |
+| MCP demo data and field_help | MCP lists all tools today. | `describe_mcp` lists only enabled tools (A60). |
+| The Town round | Town stories are still open. | Town round stories apply per feature when the feature is on (U231). |
+| Newsletter and pets | Both features are still open tasks. | Their toggles apply when they ship (U236). |
+
+### What this changes
+
+- `docs/USER_STORIES.md`: adds Round 45, stories U225 to U236 and A60 to A61.
+- `docs/DATA_MODEL.md`: adds a per-club feature flags note to the Club section.
+
+### Out of scope
+
+1. Code, templates, and migrations; this round is docs only.
+2. The build story that stores the flag and checks it on every surface.
+3. Whether a site admin sees a disabled feature's pages (open question 2).
+4. Giving the three always-on areas a toggle later (open question 8).
+5. Auto-rejecting pending proposals of an off feature; they wait (decision 4).
+6. Screenshots; decided in review.
+
+### Open questions
+
+1. What does a refused URL show: 404 or a "turned off" page (U230)? Proposal: a plain page with HTTP 404.
+2. Does a site admin see a disabled feature's pages (U226)?
+3. Do level and XP still show when the map is off (U235)? Proposal: yes.
+4. Can a player still sell junk when shops are off (U235)? Proposal: no.
+5. Do quest-needed warnings vanish when quests are off (U235)? Proposal: yes.
+6. Do session attendance points still award downtime points when downtime is off (U235)? Proposal: attendance records; points are not given until downtime is back on.
+7. Is the history of toggle changes shown in the club history (U226)?
+8. Do the three always-on areas get a toggle later? Out of scope now.
+9. Do pending proposals of an off feature auto-reject or wait (A61)? Proposal: wait.
+10. Does "stats" off also hide the character-level stat numbers in the header (U232)?
+
+### Decisions made without the owner
+
+1. Refused URLs use a plain "turned off" page with HTTP 404. (Proposed, owner to confirm; see open question 1.)
+2. Toggle changes take effect at once for everyone.
+3. Turning off warns first and deletes nothing.
+4. Pending proposals and requests wait; they are hidden, not rejected.
+5. Queued emails for an off feature are dropped at send time.
+6. A site admin can edit toggles like a club admin.
+7. Newsletter and pets toggles apply when those features ship.
+8. Ledger entries stay visible in the history for an off feature.
+
+## Round 46: Town view (2026-12-11)
+
+This round adds user stories for the Town view. The Shops page becomes Town and replaces many top bar links. It is docs only: it changes no code, no templates, and no migrations.
+
+### Rules every story shares
+1. **Top bar order.** The top bar shows Dashboard, Character, Town, Sessions, Stats, in that order. Visual order equals collapse priority. Quests, Downtime, Map, and The Fallen leave the top bar but stay in the side menu. Labels drop first, then links drop, as today (U58).
+2. **One building per action and per open quest.** One building per live downtime action and one per open quest. "Open" means live and not full (same as the quest board). Ended quests disappear. Upcoming and ended downtime actions show no building. The downtime screen and quest board stay and are linked from Town.
+3. **One street, one order.** Shops, quests, downtime actions, cartographer, and graveyard are all ordered in the Street editor in one combined order. New ones are added at the end. Blank lots keep working (U60, U65, PR 911).
+4. **Building types.** New building types include roads out of town, caravans leaving, animal tenders, building sites, and similar decorative art. The same list is available for every kind of place. Admins pick them.
+5. **One scale.** People are never as tall as buildings in other art. Measurable rule: figure height at most half of the shortest existing building. Same canvas ratio and monochrome-mask style as `shops/static/shops/buildings`.
+6. **Kind signs and filter.** Each kind has a labelled, coloured sign with an icon (Shop, Quest, Downtime, Cartographer, Graveyard, Player stall), never colour alone. Contrast in both themes. Screen-reader name follows "Quest: <name>". Players can filter by kind with chips in the URL.
+7. **Stalls and toggles.** Player stalls stay at the end of the street and follow shops. A disabled feature shows no buildings and no chip. Town shows while at least one building kind is on (extends U231).
+
+### Stories
+
+**U237 Shops page becomes Town.** As a player, I want the Shops page to become the Town page, so the old Shops URL and links land on Town and shop pages' "Leave" button goes to Town. *(shops)*
+- Page title, heading, and URL name stay working.
+- Old Shops links and shortcuts land on Town.
+- Shop pages' "Leave" goes to Town.
+- Acceptance: `GET /shops/` returns 200 and shows the Town street; a shop page's "Leave" link goes to `/shops/`.
+
+**U238 Top bar has five links.** As a player, I want the top bar to show Dashboard, Character, Town, Sessions, Stats in that order, so the most-used pages are always reachable. *(site-wide)*
+- Visual order equals collapse priority.
+- Labels drop first, then links drop, as today (U58).
+- `shortcut_order` on The Fallen, Quests, Downtime, Map is a build detail.
+- Acceptance: top bar renders exactly those five links in that order at desktop width; collapse order matches.
+
+**U239 Side menu keeps the rest.** As a player, I want Quests, Downtime, Map, and The Fallen to stay in the side menu, so I can still reach them. *(site-wide)*
+- Town entry replaces Shops in the side menu.
+- Keyboard shortcuts and command palette still reach them.
+- Acceptance: side menu contains Quests, Downtime, Map, The Fallen, and Town; no Shops entry; shortcuts and palette work.
+
+**U240 A building per downtime action.** As a player, I want one building on the street for each live downtime action, so I can click through to it. *(shops, downtime)*
+- One building per live action (status = live).
+- Upcoming and ended actions show no building.
+- Clicking the building opens the downtime action page.
+- Building shows the action's name.
+- Acceptance: a club with two live actions shows two downtime buildings; an upcoming action shows none; clicking opens the action page.
+
+**U241 A building per open quest.** As a player, I want one building on the street for each open quest, so I can click through to it. *(shops, quests)*
+- "Open" = live and not full (same as the board).
+- Ended quests vanish.
+- Upcoming and full quests show no building.
+- Clicking the building opens the quest page.
+- Building shows the quest's name.
+- Acceptance: a club with three open quests shows three quest buildings; a full quest shows none; an ended quest shows none.
+
+**U242 Click through the town.** As a player, I want every building to be a link with a hover/focus lift and tooltip, so I can explore the town. *(shops, quests, downtime)*
+- Every building is a link with a hover/focus lift and tooltip.
+- Downtime screen and quest board link to Town and back.
+- "Find in town" on a quest or action highlights its building.
+- Acceptance: keyboard tab order follows street order; hover/focus lifts the building; tooltip shows the name; "Find in town" scrolls to and highlights the building.
+
+**U243 One street, one order.** As a club admin, I want the Street editor to list every kind in one order, so I can drag to reorder shops, quests, downtime actions, cartographer, and graveyard together. *(shops)*
+- Single drag-and-drop list across all kinds.
+- Saved order is the single source of truth.
+- New ones are added at the end.
+- Blank lots keep working (U60, U65, PR 911).
+- Acceptance: the editor shows all kinds interleaved; drag reorders across kinds; save persists the combined order; blank lots render as before.
+
+**U244 Each place has a chosen building.** As a club admin, I want a building field on shops (exists), quests, downtime actions, cartographer, and graveyard, so each place shows its chosen building. *(shops, quests, downtime, map)*
+- Building field on quests, downtime actions, cartographer, graveyard.
+- Default for old rows.
+- Form shows preview like U47.
+- Acceptance: each form has a building picker with preview; existing rows get a sensible default; saving persists the choice.
+
+**U245 New building types.** As a club admin, I want new building types (road out of town, caravan leaving, animal tenders, building site, and similar), so I can pick them for quests, downtime actions, and other places. *(shops, quests, downtime)*
+- Same list for every kind of place.
+- Admins pick them.
+- Art is original and generic.
+- Acceptance: the building picker includes the new types; they render at the same scale; they are available for all kinds.
+
+**U246 One scale.** As a player, I want people in the art to never be as tall as buildings, so the street looks consistent. *(shops, quests, downtime)*
+- Measurable rule: figure height at most half of the shortest existing building.
+- Checked by a test over the art files.
+- Same canvas ratio and monochrome-mask style as `shops/static/shops/buildings`.
+- Acceptance: a test passes measuring figure height versus building height; all art uses the same canvas ratio.
+
+**U247 Fixed cartographer building.** As a player, I want a fixed cartographer building while the map is on, so I can open the maps index from town. *(shops, map)*
+- One per club while the map feature is on.
+- Opens the maps index.
+- Cannot be deleted or duplicated.
+- Acceptance: cartographer building appears when map is on; clicking opens the maps index; it cannot be deleted or duplicated in the editor.
+
+**U248 Fixed graveyard building.** As a player, I want a fixed graveyard building while The Fallen is on, so I can open The Fallen page from town. *(shops, player_characters)*
+- One per club while The Fallen (graveyard) feature is on.
+- Opens The Fallen page.
+- Cannot be deleted or duplicated.
+- Acceptance: graveyard building appears when The Fallen is on; clicking opens The Fallen page; it cannot be deleted or duplicated in the editor.
+
+**U249 Move the fixed buildings.** As a club admin, I want to set the cartographer and graveyard positions in the Street editor like any other building, so I can place them where I want. *(shops)*
+- Positions set in the Street editor like any other.
+- Building type editable.
+- Defaults after the shops, before player stalls.
+- Acceptance: the editor allows moving cartographer and graveyard; building type can be changed; on release they default after shops, before stalls.
+
+**U250 Kind signs.** As a player, I want each kind to have a labelled, coloured sign with an icon, so I can tell a quest building from a shop building. *(shops, quests, downtime, map, player_characters)*
+- Signs for Shop, Quest, Downtime, Cartographer, Graveyard, Player stall.
+- Never colour alone.
+- Contrast in both themes.
+- Screen-reader name "Quest: <name>".
+- Acceptance: each building shows its kind sign with label, colour, and icon; screen reader reads "Quest: Wolf hunt"; both themes pass contrast.
+
+**U251 Filter by kind.** As a player, I want chips for each kind to filter the street, so I can see only quests or only shops. *(shops, quests, downtime)*
+- Chips for each kind, multi-select, in the URL.
+- Works with existing tabs (All, Player Shops, Favorites).
+- Empty state when no buildings match.
+- No sideways scroll on phones.
+- Acceptance: selecting Quest chip shows only quest buildings; URL reflects filter; combining with tabs works; phone wraps with no scroll.
+
+**U252 Stalls and toggles.** As a player, I want player stalls to stay at the end of the street and follow shops, and a disabled feature to show no buildings. *(shops, quests, downtime, map, player_characters)*
+- Player stalls stay at the end and follow shops.
+- Disabled feature shows no buildings and no chip.
+- Town shows while at least one building kind is on (extends U231).
+- Acceptance: stalls render after all club buildings; shops off hides shop buildings and shop chip; Town stays visible while any kind is on.
+
+**U253 Existing clubs on release.** As a club admin, I want existing clubs' shop positions and filler unchanged on release, and new buildings appended after the shops, so no player sees a shop move. *(shops)*
+- Shop positions and filler unchanged.
+- New buildings appended after the shops.
+- No player sees a shop move.
+- Acceptance: an existing club's street looks identical for the shop section; new kinds appear after the last shop.
+
+**U254 Phone and keyboard.** As a player, I want the street to wrap on phones with no sideways scroll, tab order to follow street order, art to be decorative, and signs to be text. *(shops, quests, downtime, map, player_characters)*
+- Rows wrap, no sideways scroll.
+- Tab order follows street order.
+- Art is decorative; signs are text.
+- Acceptance: phone width wraps rows; tab order matches visual order; signs remain readable when images are off.
+
+**A62 Agents set buildings.** As a game master's agent, I want `propose_quest` and `propose_downtime_action` to carry a `building` field, and `describe_mcp` to list all building types, so agents can propose buildings for quests and downtime actions. *(agent_access, quests, downtime)*
+- `propose_quest` and `propose_downtime_action` carry `building`.
+- `describe_mcp` lists all building types (extends A33).
+- Blank means the kind's default.
+- Shops gain the new types.
+- Acceptance: MCP propose calls accept `building`; `describe_mcp` returns the full building type list; omitting `building` uses the kind's default.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Shop `street_position`, min/max gap, stall gap (U60, U65) and blank-lot PR #911 | One order for shops only; filler lots from gaps | One order across kinds; owner decision on whether gaps stay per club or become real entries in the one order |
+| Quest board "taken down" and Full quests (`quests/views/play.py`) | Board shows ended/faded; ended vanish | Town shows only open quests; board stays |
+| Downtime play page filters now / upcoming | Page filters live vs upcoming | Town shows live actions only; page stays |
+| Shop colour (U47) | Colours the building | Keeps colouring; kind sign has its own colour |
+| Round 45 toggles (U228, U231) | Town follows toggles | U231 already says Town stories apply per feature |
+| A33 shop look choices on MCP | Shops have building choices | Extended by A62 |
+| Existing 10 buildings and 10 silhouettes | Shops use them | Kept; silhouettes are shop keepers only |
+| Keyboard shortcuts and menu search | Reach all pages | Still reach the moved links |
+| Side-menu icon groups (U167 later change) | Groups exist | Town heading gains Town; check `MENU_GROUPS` |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 46, stories U237 to U254 and A62.
+- `docs/DATA_MODEL.md`: adds a Town note to the shops/Club section.
+
+### Out of scope
+1. Code, templates, and migrations; this round is docs only.
+2. The build stories that add building fields, extend the Street editor, and render the new art.
+3. Exact kind sign colours and icons (owner picks at build time).
+4. Whether roads and caravans may be decorative with no link (open question 4).
+5. Screenshots; decided in review.
+
+### Open questions
+1. Do upcoming quests and actions show a building, greyed, for GMs and admins? Proposal: no.
+2. Does a full quest (max completions reached) keep a building? Proposal: no, same as the board's "Full" notice.
+3. Exact scale number for people versus buildings. Proposal: at most half of the shortest existing building.
+4. Can every building type be used for every kind (a caravan as a shop)? Proposal: yes. Roads and caravans may be decorative with no link? Needs owner view.
+5. Does the cartographer link to the map index or to one chosen map when a club has several? Proposal: the index.
+6. When all five features are off except none, is Town hidden? Proposal: Town hides when no kind has buildings.
+7. Kind sign colours and icons: proposed Bootstrap icons shop, journal-text, hourglass-split, map, flower1; the owner picks colours.
+8. Do gaps (blank lots) stay a club setting, or become real "blank" entries in the one order? (PR #911 overlap.)
+9. Does the Town show decorative art (roads, caravans) that is not a place at all? Proposal: no, only chosen buildings.
+10. Does a player stall need a kind filter chip apart from the "Player Shops" tab? Proposal: yes, both reach the same result.
+
+### Decisions made without the owner
+1. Round 46 and U237+/A62+ numbering.
+2. "Open quest" = live and not full; upcoming and ended actions show no building.
+3. Fixed buildings sit after shops and before stalls on release.
+4. Town stays visible while any building kind is on.
+5. Old Shops URL and links go to Town.
+6. Kind sign colours decided at build time.
+7. Art scale rule is a testable ratio (figure height at most half of shortest building).
+8. Every proposal above that the owner did not give.
+
+## Round 47: shop shelves and departments (2026-12-11)
+
+This round adds user stories for shop shelves and departments. It is docs only: it changes no code, no templates, and no migrations. It builds on the shop page (U34), sold-out shops (U187), bundles (U123-U131), the buy modal (U31), item details (U95) and item tags (U204, U205).
+
+The owner wants buying to feel like the shop street. Today a shop page is a table (`shops/browse/_stock.html`). The new default is shelves: each item sits on a shelf with its icon, and a shelf label shows its name and price. Items sit in departments, such as Weapons or Potions. A button switches back to the table.
+
+### Rules every story shares
+1. **Shelves by default.** A shop page opens as shelves. A button switches to the table. The app remembers the choice.
+2. **Departments come from tags.** Each shop has its own list of department tags, in priority order. The tags are the club's item tags (U204). An item goes in the highest-ranked department whose tag it has. Every other item goes in "General", which shows last.
+3. **Empty departments are not shown.** This includes "General".
+4. **The label keeps the facts.** Price, sold out, and bundle information stay visible on the shelf label. They are text, never colour or a hover alone.
+5. **Same rules as the table.** Shelves show the same rows as the table: same stock, same prices, same retired-item hiding, same sold-out rule. Shelves change how rows look, not which rows exist or what they cost.
+6. **For everyone.** The shelves work with a keyboard, a screen reader, and a phone.
+
+### Stories
+
+**U255 Shelves are the default.** As a player, I want a shop page to open as shelves, so buying feels like walking the shop street. *(shops)*
+- Shelves are the default for every shop and every person who has not chosen the table.
+- The shop banner, counter, balance line, "Everything here has been sold." banner and "Your inventory" panel stay as they are (U34, U44, U187).
+- A shop with no stock rows still shows "Nothing in stock right now."
+- Acceptance: a person with no saved choice opens a shop with stock and sees shelves, not the table; the banner and inventory panel look as before.
+
+**U256 Switch between shelves and table.** As a player, I want a button that switches between shelves and the table, and I want the app to remember my choice, so I see the view I like every time. *(shops)*
+- The button sits in the shop toolbar next to Search and "I can afford". It names the view it switches to ("Show table" or "Show shelves"). It is not an icon alone.
+- The choice is remembered on this device and applies to every shop in every club.
+- A link with `?view=table` or `?view=shelves` also opens that view, and sets the remembered choice. This keeps the button working without JavaScript.
+- Buying from either view keeps the person in that view.
+- The player stall page (U64) is not changed by this round (open question 5).
+- Acceptance: choosing the table, then opening another shop, shows the table; reloading keeps it; choosing shelves again keeps shelves; with JavaScript off, the button still switches the view.
+
+**U257 An item on a shelf.** As a player, I want each item to show its icon, with its name and price on a shelf label, so I can see what is for sale at a glance. *(shops, items)*
+- The icon is the item's optional emoji symbol. An item with no symbol shows a neutral placeholder icon, so every item takes the same space.
+- The label shows the item name and the price in coins (U29), like the table's Price column.
+- The label shows the need-more cue ("Need 2 gp more") when the selected character cannot pay, as the table does.
+- Description, weight and loot preview are not on the label. They are in the item details (U258).
+- A long name wraps on the label. It never cuts off or spills out of the item.
+- Acceptance: each shelf item shows an icon or placeholder, the name and the price; the price equals the table's price for the same row; a long name wraps and stays inside its item.
+
+**U258 Click an item to buy or see details.** As a player, I want to click an item to buy it or to see its details, so I do not hunt for a small button. *(shops, items)*
+- The whole item is one control, and a second small "i" control beside it opens the item details (U95). The two controls do not nest.
+- When the selected character can buy the item, the item control opens the buy modal (U31), the same one the table's Buy button opens.
+- When the character cannot buy (no character, dead or archived character, or a sold-out item), the item control opens the item details instead. The reason text from the table ("You have no character in this club.") shows there.
+- Every rule of the buy modal stays: price check, stock check, inventory lock and character rules. The shelf adds no new way to buy.
+- Each item control has a plain link behind it that works without JavaScript, as the Buy button does today (U31).
+- Acceptance: clicking an affordable in-stock item opens the buy modal for that row; clicking a sold-out item opens details and offers no Buy; the "i" control opens details for any item; the same actions work by keyboard.
+
+**U259 A shop's department list.** As a club admin, I want to set a list of department tags on each shop, in priority order, so the shop's shelves are sorted the way I want. *(shops, items)*
+- The shop form has a "Departments" field. It is an ordered list of the club's item tags. An admin adds a tag, removes it, and moves it up or down. The order is the priority order.
+- A tag appears at most once in a shop's list. Only tags from the shop's own club can be picked. At most 12 tags per shop.
+- The department heading shows the tag's name. A department has no name of its own.
+- A new shop has an empty list, so all its items go in "General".
+- "General" is not a tag and cannot be put in the list. It is always last.
+- Acceptance: an admin saves a list of three tags in a chosen order and reopens the form to see the same order; a tag from another club is refused; the same tag twice is refused; a player cannot edit the list.
+
+**U260 Which department an item goes in.** As a player, I want each item to appear in exactly one department, so I never see an item twice. *(shops, items)*
+- An item goes in the highest-ranked department in the shop's list whose tag the item has (U205). Rank one is the highest.
+- An item with none of the listed tags goes in "General".
+- An item with several listed tags goes in the highest-ranked one only.
+- Two bundle lines of the same item (U123-U131) have the same tags, so they sit in the same department, each as its own shelf item.
+- A generated item (U210, U211) uses its own inherited tags, so no extra rule is needed.
+- Within a department, items sort by name, then by bundle size, like the table today.
+- A retired tag is skipped when choosing a department (open question 2).
+- Acceptance: with the list [Potion, Weapon], an item tagged weapon and potion appears under Potion only; an item tagged armor appears under General; a stacked item with two bundle sizes appears twice in one department.
+
+**U261 Department headings.** As a player, I want shelves grouped under department headings, with empty ones hidden and General last, so I can find what I need. *(shops)*
+- Each department has a heading with its name, then a shelf of its items. Departments follow the shop's priority order. "General" comes last.
+- A department with no items is not shown. If every item has a listed tag, "General" is not shown.
+- A shop with an empty list shows one plain shelf of all its items with no heading (open question 3).
+- A department whose items are all hidden by Search or "I can afford" is hidden while the filter is on, and shows again when the filter clears (U263).
+- Acceptance: a shop with a list of three tags and items in only two of them shows two departments in priority order, then General if any item has none of the tags; no empty heading shows.
+
+**U262 Sold out and bundles stay visible.** As a player, I want the shelf label to say when an item is sold out and what bundle I am buying, so I do not click on something I cannot get. *(shops)*
+- A sold-out item stays on its shelf, in its department, dimmed, with a "Sold out" text badge on the label (U187). It does not move to the end of its department.
+- A limited item shows its amount left on the label ("3 left"); an unlimited item shows no amount, or "Unlimited" (open question 4).
+- A stacked item (U123-U131) shows its bundle on the label ("bundle of 100 arrows"), using the same words as the table's bundle label.
+- Dimmed text still meets contrast. The sold-out badge never relies on colour alone.
+- A department whose items are all sold out still shows.
+- Acceptance: a sold-out item shows the "Sold out" badge and is dimmed; a stacked item shows its bundle text; a limited item shows the amount left; all of these show with no hover.
+
+**U263 Search and "I can afford" on shelves.** As a player, I want Search and "I can afford" to work on shelves, so the toolbar means the same in both views. *(shops)*
+- Search matches item names, as it does for the table. The toolbar controls are the same in both views.
+- Both filters apply to shelves and the table. The table's filter state carries over when the person switches view.
+- When no item matches, the same "No items match." text shows, and no department heading shows.
+- After a buy swaps the stock, the filters re-apply (as today).
+- Acceptance: typing a name hides other items and any department left empty; clearing it shows them again; switching to the table keeps the search text.
+
+**U264 Shelves by keyboard.** As a player using a keyboard, I want to reach and use every shelf item, so I can shop without a mouse. *(shops, accessibility)*
+- Tab order follows the visual order: departments in priority order, items in shelf order. Each item has one tab stop for the item control, and one for its "i" control.
+- Enter or Space on the item control does what a click does (U258).
+- The focus ring is clearly visible on the item, on both themes.
+- Focus does not get lost when a buy swaps the stock. It returns to the same item, or to the toolbar when that item is gone.
+- The switch button is reachable and works with Enter or Space.
+- Acceptance: a person can tab to an item, open the buy modal with Enter, and close it with Escape, with focus returning to the same item.
+
+**U265 Shelves for a screen reader.** As a screen reader user, I want the shelves to be read as headings and lists with clear names, so I can browse by department. *(shops, accessibility)*
+- Each department heading is a real heading at the level under the shop title.
+- Each shelf is a list, and each item is a list item, so the reader announces "list, 5 items".
+- The item control's name reads in full: for example "Longsword, 15 gp, 3 left. Buy." or "Potion of Healing, sold out. Details."
+- The icon is decorative and hidden from readers. The label text carries all meaning.
+- The switch button says which view it shows, and a status line announces the change ("Showing shelves").
+- Acceptance: a reader moves by headings to a department, hears each item's name, price, stock and action; icons are skipped.
+
+**U266 Shelves on a phone.** As a player on a phone, I want the shelves to fit my screen and be easy to tap, so I can shop between sessions. *(shops)*
+- At 390 px wide, shelves use two columns or fewer and never need a sideways scroll. Long names wrap.
+- Each item control is at least 44 px high and wide.
+- Department headings and the toolbar wrap. The toolbar stays above the shelves, as the table's does today.
+- The buy modal and details modal work as they do from the table.
+- Acceptance: at 390 px there is no horizontal scroll on a shop with 40 items across five departments; a thumb can tap one item without hitting its neighbour.
+
+**U267 Existing shops on release.** As a club admin, I want existing shops to work on release with no setup, so nothing breaks. *(shops)*
+- Existing shops have an empty department list, so they show one plain shelf of every item.
+- No data is changed for the table or for buying. Prices, stock and ledger entries are as before.
+- The seeded General Store and other seeded shops get no departments automatically. An admin sets them.
+- Acceptance: after release a shop with stock opens as shelves with every item in one shelf; the table shows the same rows, in the same order, as before.
+
+**A63 Agents read and propose departments.** As a game master's agent, I want to read a shop's department tags and propose changes to them, so a new shop can be set up with its departments. *(agent_access, shops)*
+- The shop read tools (A9) return the ordered list of department tag names.
+- `propose_shop` and the shop update proposal accept an optional ordered `departments` list of tag names. Names match case-insensitively. An unknown or retired tag is refused with a clear message.
+- The same limits as U259 apply: no repeats, at most 12.
+- The admin review page shows the list in the before and after table (A11). Nothing changes until a club admin approves.
+- `describe_mcp` documents the field.
+- Acceptance: a proposal with `["Potion", "Weapon"]` shows as two ordered tags on the review page; a proposal with an unknown tag is refused; `get_shop` shows the saved list.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Shelves are the default, a button switches, the choice is remembered | The shop page is a table (`_stock.html`). Nothing on the site remembers a view choice. | New remembered choice per device. No account setting and no migration. |
+| Department tags per shop, in priority order | `Item.tags` and `ItemTag` exist (#931). `Shop` has no tag list. The form, view and tag screens are still in other open tasks. | New ordered list on the shop. Shelves work as soon as items are tagged. Until then, everything is in General. |
+| Highest-ranked tag wins | An item can have any number of tags (U205). | One department per item, no duplicates. |
+| Retired tags (U204; the retire rule is open) | Round 44 leaves "refuse or hide" undecided. | A retired tag is skipped for sorting (open question 2). |
+| Empty departments hidden, General last | Not applicable today. | Also applies after Search and "I can afford". |
+| Sold out stays visible (U187) | The table dims the row, shows a badge, and hides Buy. | Shelf item is dimmed with the same badge and opens details only. |
+| Bundle information (U123-U131) | Table shows a bundle label under the name. | The label shows the same text. Same item, two bundle sizes: two shelf items. |
+| Price and need-more cue | Price column and "Need … more" text. | Same figures on the label. |
+| Buy modal (U31) and inventory lock | Buy button opens the modal; the view checks every rule. | The item control opens the same modal. No new buying path. |
+| Item details (U95) | "i" icon beside the name. | Separate "i" control beside the item. |
+| Search and afford filter (`shop_stock_filter.js`) | Filters `tr[data-stock-row]` rows only. | Must also filter shelf items and hide empty departments. |
+| Stock swap after a buy (`#stock` swap) | Swap re-runs the filter. | Shelves re-apply filters and restore focus after the swap. |
+| Player stalls (U64) | Own table page. | Not changed (open question 5). |
+| Round 46 Town and Round 45 toggles | Shop page "Leave" goes to Town. Shops off hides shops. | No conflict. Shelves live inside the shop page. |
+| Shop forms, MCP shop proposals (A10, A11) | Fields are fixed. | A63 and U259 add one field. |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 47, stories U255 to U267 and A63.
+- `docs/DATA_MODEL.md`: adds a note for department tags under shops.
+
+### Out of scope
+1. Code, templates and migrations. This round is docs only.
+2. The build story that makes shelves and departments.
+3. Shelf art, colours and icons (the build story picks them; they use the existing look).
+4. Department headings for the table, and shelves on the player stall page (open question 5).
+5. A new item-symbol picker. Items keep their current optional symbol.
+6. Restock rules and "notify me" (still open in Round 38).
+
+### Open questions
+1. **Where is the choice stored?** Proposal: on this device, read by the server so the page does not flash the wrong view. The alternative is an account setting, shared by phone and desktop, which needs a stored field.
+2. **A retired tag in a shop's list.** Proposal: it stays in the list, is skipped when sorting, and is marked "retired" in the form. This follows the open "retire a tag in use" question in Round 44.
+3. **Heading for a shop with no departments.** Proposal: show no heading and one plain shelf. The alternative is a "General" heading.
+4. **Unlimited stock on the label.** Proposal: show nothing for unlimited, and "N left" only when limited. The table says "Unlimited".
+5. **Table grouping and stalls.** Should the table also group by department? Should player stalls (U64) have shelves? Proposal: no to both, for now.
+6. **One click or two to buy.** Proposal: click buys when allowed; the "i" control shows details. The alternative: click always opens details, with a Buy button inside it.
+7. **Who may set departments.** Proposal: club admins only, as for the rest of the shop form.
+8. **Seeding.** Should the General Store and new clubs get starting departments (Weapons, Armor, Potions) from the SRD tags? Proposal: no, an admin sets them.
+
+### Decisions made without the owner
+1. Round 47, U255 to U267 and A63 numbering.
+2. The department tags are the club's item tags (U204), not a separate list of names.
+3. The remembered choice is per device, not per account, and applies to every shop and club.
+4. A plain `?view=` link also sets the view, so the button works without JavaScript.
+5. The whole item opens the buy modal when buying is allowed; a separate "i" control opens details. Otherwise the item opens details.
+6. An item with no symbol shows a neutral placeholder icon.
+7. At most 12 department tags per shop.
+8. A sold-out item keeps its place on its shelf. It does not move last.
+9. Search and "I can afford" apply to shelves, and an emptied department hides.
+10. Existing and seeded shops start with an empty list, so they show one plain shelf.
+11. The table view, and player stalls, are not changed.
+12. Agents get a read and a propose field (A63), with the usual admin approval.
+13. Phone rule: two columns or fewer at 390 px, tap targets at least 44 px.
 
 ## Quests
 

@@ -495,7 +495,7 @@ def test_feedback_post_counts(player, login):
     assert "Too many attempts" in body
 
 
-# --- Login tests (counts all methods, but gets styled 429) ---
+# --- Login tests ---
 
 LOGIN_CACHE_SETTINGS = {
     "default": {
@@ -504,27 +504,162 @@ LOGIN_CACHE_SETTINGS = {
     }
 }
 
+LOGIN_ACCOUNT_CACHE_SETTINGS = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "login-account-tests",
+    }
+}
+
+
+def _post_login(client, email, password="wrong", ip="127.0.0.1"):
+    return client.post(
+        reverse("login"),
+        {"username": email, "password": password},
+        REMOTE_ADDR=ip,
+    )
+
 
 @pytest.mark.story("FOUNDATION")
 @override_settings(CACHES=LOGIN_CACHE_SETTINGS)
-def test_login_get_and_post_both_count(client, player):
-    """Login counts all methods (current behaviour), but returns styled 429."""
+@pytest.mark.django_db
+def test_login_get_does_not_count_toward_limit(client, player):
+    """Only POST attempts count (S6). Repeated GETs never burn the allowance."""
     cache.clear()
     url = reverse("login")
-    # 5 attempts (mix of GET and POST) should hit limit
-    for i in range(5):
-        if i % 2 == 0:
-            resp = client.get(url)
-        else:
-            resp = client.post(url, {"username": "player@example.com", "password": "wrong"})
-        assert resp.status_code in (200, 302), f"Request {i} failed: {resp.status_code}"
-    # 6th request gets 429
-    resp = client.get(url)
+    # 20 GETs: all 200, none count
+    for _ in range(20):
+        resp = client.get(url)
+        assert resp.status_code == 200, f"GET failed: {resp.status_code}"
+    # A valid POST still works after all those GETs
+    resp = client.post(url, {"username": "player@example.com", "password": "pw"})
+    assert resp.status_code == 302
+    assert client.get(reverse("home")).status_code == 200
+
+
+@pytest.mark.story("S6")
+@override_settings(CACHES=LOGIN_ACCOUNT_CACHE_SETTINGS)
+@pytest.mark.django_db
+def test_login_account_limit_blocks_after_10_failures_any_ip(client, player):
+    """10 failed POSTs for one email from different IPs; the 11th is 429."""
+    cache.clear()
+    email = "target@example.com"
+    for i in range(10):
+        resp = _post_login(client, email, ip=f"10.0.0.{i + 1}")
+        assert resp.status_code == 200, f"failure {i} got {resp.status_code}"
+    # 11th POST from a new IP -> styled 429
+    resp = _post_login(client, email, ip="10.0.0.99")
     assert resp.status_code == 429
     assert resp["Retry-After"]
     body = resp.content.decode()
     assert "Too many attempts" in body
     assert "<html" in body.lower()
+
+
+@pytest.mark.story("S6")
+@override_settings(CACHES=LOGIN_ACCOUNT_CACHE_SETTINGS)
+@pytest.mark.django_db
+def test_login_account_limit_unknown_email(client):
+    """The same styled 429 appears for an email that does not exist."""
+    cache.clear()
+    email = "nonexistent@example.com"
+    for i in range(10):
+        resp = _post_login(client, email, ip=f"10.0.1.{i + 1}")
+        assert resp.status_code == 200, f"failure {i} got {resp.status_code}"
+    resp = _post_login(client, email, ip="10.0.1.99")
+    assert resp.status_code == 429
+    assert resp["Retry-After"]
+    body = resp.content.decode()
+    assert "Too many attempts" in body
+    assert "<html" in body.lower()
+
+
+@pytest.mark.story("S6")
+@override_settings(CACHES=LOGIN_ACCOUNT_CACHE_SETTINGS)
+@pytest.mark.django_db
+def test_login_account_limit_case_and_whitespace(client):
+    """Email case and whitespace share one counter."""
+    cache.clear()
+    for i in range(5):
+        resp = _post_login(client, "Bob@X.com", ip=f"10.0.2.{i + 1}")
+        assert resp.status_code == 200, f"failure {i} got {resp.status_code}"
+    for i in range(5):
+        resp = _post_login(client, " bob@x.com ", ip=f"10.0.3.{i + 1}")
+        assert resp.status_code == 200, f"failure 5+{i} got {resp.status_code}"
+    # 11th failure (any casing) -> 429
+    resp = _post_login(client, "BOB@X.COM", ip="10.0.2.99")
+    assert resp.status_code == 429
+
+
+@pytest.mark.story("S6")
+@override_settings(CACHES=LOGIN_ACCOUNT_CACHE_SETTINGS)
+@pytest.mark.django_db
+def test_login_successful_login_works(client, player):
+    """A correct login under both limits signs the user in."""
+    cache.clear()
+    resp = client.post(
+        reverse("login"),
+        {"username": "player@example.com", "password": "pw"},
+        REMOTE_ADDR="10.0.4.1",
+    )
+    assert resp.status_code == 302
+    assert resp["Location"] == reverse("home")
+    assert client.get(reverse("home")).status_code == 200
+    assert "_auth_user_id" in client.session
+
+
+@pytest.mark.story("S6")
+@override_settings(CACHES=LOGIN_ACCOUNT_CACHE_SETTINGS)
+@pytest.mark.django_db
+def test_login_success_resets_account_count(client, player):
+    """A correct login clears the email's failure counter."""
+    cache.clear()
+    email = "player@example.com"
+    for i in range(9):
+        resp = _post_login(client, email, ip=f"10.0.5.{i + 1}")
+        assert resp.status_code == 200, f"failure {i} got {resp.status_code}"
+    resp = client.post(
+        reverse("login"),
+        {"username": email, "password": "pw"},
+        REMOTE_ADDR="10.0.5.9",
+    )
+    assert resp.status_code == 302
+    # The counter was cleared: a fresh set of 10 failures is allowed
+    for i in range(10):
+        resp = _post_login(client, email, ip=f"10.0.6.{i + 1}")
+        assert resp.status_code == 200, f"reset failure {i} got {resp.status_code}"
+    # The limit is active again
+    resp = _post_login(client, email, ip="10.0.6.99")
+    assert resp.status_code == 429
+
+
+@pytest.mark.story("S6")
+@override_settings(CACHES=LOGIN_ACCOUNT_CACHE_SETTINGS)
+@pytest.mark.django_db
+def test_login_per_ip_limit_still_works(client):
+    """The per-IP limit of 5 POSTs per minute still applies."""
+    cache.clear()
+    ip = "10.0.7.1"
+    for i in range(5):
+        resp = _post_login(client, f"user{i}@example.com", ip=ip)
+        assert resp.status_code == 200, f"POST {i} got {resp.status_code}"
+    resp = _post_login(client, "user5@example.com", ip=ip)
+    assert resp.status_code == 429
+    assert resp["Retry-After"]
+
+
+@pytest.mark.story("S6")
+@override_settings(CACHES=LOGIN_ACCOUNT_CACHE_SETTINGS)
+@pytest.mark.django_db
+def test_login_blocked_email_does_not_block_other_email(client):
+    """A blocked email does not stop a different email from a new IP."""
+    cache.clear()
+    blocked = "victim@example.com"
+    for i in range(10):
+        _post_login(client, blocked, ip=f"10.0.8.{i + 1}")
+    assert _post_login(client, blocked, ip="10.0.8.99").status_code == 429
+    resp = _post_login(client, "other@example.com", ip="10.0.8.98")
+    assert resp.status_code == 200
 
 
 # --- OAuth token, healthz, test email keep current behaviour ---

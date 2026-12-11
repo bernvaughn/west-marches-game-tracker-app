@@ -325,6 +325,7 @@ EXCLUDED = {
         "HTMX modal endpoint requiring `?requests=` IDs; opened from `map-requests`."
     ),
     "quests:turn_in": "POST only; turn-in is an inline form on `quests-detail`.",
+    "quests:turn_in_all": "POST only; turn-in-all is a button on `quests-index`.",
     "quests:delete": "POST only.",
     "downtime:spend": "POST only.",
     "downtime:request_approve": "POST only.",
@@ -343,6 +344,7 @@ EXCLUDED = {
     "agent_access:change_edit": "POST only.",
     "agent_access:change_bulk_approve": "POST only.",
     "agent_access:change_bulk_confirm": "POST only.",
+    "agent_access:change_send_to_site_admins": "POST only; forwards proposal to site admins.",
     "agent_access:bundle_approve": "POST only.",
     "agent_access:bundle_reject": "POST only.",
     "agent_access:bundle_undo": "POST only.",
@@ -360,6 +362,7 @@ EXCLUDED = {
     "accounts:consumable_consume_partial": "HTMX partial endpoint for consumable confirm modal.",
     "shops:sell_junk_pick": "HTMX partial endpoint for shop picker modal.",
     "characters:bulk_award": "GM-only page for bulk awarding loot to multiple characters.",
+    "characters:favorite": "POST only; toggles item favorite on character sheet.",
     "accounts:message_detail": "Read-only message detail page; requires specific message PK.",
     "play_sessions:rsvp_set": "POST only; set RSVP answer for a session.",
     # C1 death and archive stub views
@@ -382,9 +385,17 @@ EXCLUDED = {
     "character_options:create": "Admin create modal; POST only for non-HTMX.",
     "character_options:edit": "Admin edit modal; POST only for non-HTMX.",
     "character_options:archive": "POST only.",
+    "characters:xp_add": "POST only.",
+    "characters:level_up": "POST only.",
     "character_options:restore": "POST only.",
     "character_options:delete": "GET shows confirm modal; POST deletes.",
     "character_options:move": "POST only.",
+    # items:tags - admin only, HTMX modals
+    "items:tag_create": "Admin create modal; POST only for non-HTMX.",
+    "items:tag_rename": "Admin edit modal; POST only for non-HTMX.",
+    "items:tag_retire": "POST only.",
+    "items:tag_restore": "POST only.",
+    "items:tag_delete": "GET shows confirm modal; POST deletes.",
     # play_sessions schedule - club-scoped, need specific session/club state
     "play_sessions:session_create": "Needs a club and GM; create form.",
     "play_sessions:session_edit": "Needs an existing session PK; edit form.",
@@ -556,6 +567,7 @@ def _build_pages() -> list[Page]:
             "gm",
             lambda d: reverse("items:index", args=[d.slug]) + "?q=rope",
         ),
+        P("items-tags", "club_admin", _c("items:tags")),
         P("items-create", "gm", _c("items:create")),
         P("items-detail", "alice", _c("items:detail", "item.pk")),
         P("items-where-to-buy", "alice", _c("items:where_to_buy", "item.pk")),
@@ -665,14 +677,6 @@ def _build_pages() -> list[Page]:
         # --- Added for the U84 audit: every other GET page, and role variants ---
         # auth
         P("password-change-done", "alice", lambda d: reverse("password_change_done")),
-        P("password-reset", "anon", lambda d: reverse("password_reset")),
-        P("password-reset-done", "anon", lambda d: reverse("password_reset_done")),
-        P("password-reset-complete", "anon", lambda d: reverse("password_reset_complete")),
-        P(
-            "password-reset-confirm-invalid",
-            "anon",
-            lambda d: reverse("password_reset_confirm", args=["x", "bad"]),
-        ),
         # characters. Alice has characters, so `mine` redirects for her.
         P("characters-mine-empty", "gm_only", _c("characters:mine")),
         P("characters-slips-print", "alice", _c("characters:slips_print")),

@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -198,6 +199,13 @@ class StartingEquipmentLevelCoins(models.Model):
         validators=[MinValueValidator(2), MaxValueValidator(20)]
     )
     coins_cp = models.PositiveIntegerField()  # Total starting coins at this level
+    coin_bag = models.ForeignKey(
+        "items.Item",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
 
     objects = ClubScopedManager()
 
@@ -214,7 +222,28 @@ class StartingEquipmentLevelCoins(models.Model):
         ]
 
     def __str__(self):
-        return f"Level {self.level}: {self.coins_cp} cp ({self.template})"
+        bag_info = f", bag {self.coin_bag.name}" if self.coin_bag_id else ""
+        return f"Level {self.level}: {self.coins_cp} cp{bag_info} ({self.template})"
+
+    def clean(self):
+        """A row needs coins above 0 or a coin bag.
+
+        A coin bag must be a coin bag (is_coin_bag) and, when the template is
+        known, belong to the same club as the template.
+        """
+        errors = {}
+        if not self.coins_cp and not self.coin_bag_id:
+            errors["__all__"] = ["Enter coins above 0 or pick a coin bag."]
+        if self.coin_bag_id:
+            bag = self.coin_bag
+            if not bag.is_coin_bag:
+                errors.setdefault("coin_bag", []).append("Select a coin bag, not a plain item.")
+            if self.template_id and bag.club_id != self.template.club_id:
+                errors.setdefault("coin_bag", []).append(
+                    "The coin bag must belong to the same club as the template."
+                )
+        if errors:
+            raise ValidationError(errors)
 
 
 class MagicItemStartingOption(models.Model):

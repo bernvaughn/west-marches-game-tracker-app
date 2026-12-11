@@ -16,6 +16,9 @@ def _tile_url(club_slug, tile):
     )
 
 
+FORM_TEMPLATE = "map/edit/form_page.html"
+
+
 def _form_page(request, template, form, title, **extra):
     ctx = {"club": request.club, "form": form, "title": title, **extra}
     return render(request, template, ctx)
@@ -29,7 +32,7 @@ def map_create(request, club_slug):
         hex_map.club = request.club
         hex_map.save()
         return redirect("map:detail", club_slug=club_slug, map_id=hex_map.pk)
-    return _form_page(request, "map/edit/map_form.html", form, "New map")
+    return _form_page(request, FORM_TEMPLATE, form, "New map")
 
 
 @admin_or_gm_required
@@ -39,9 +42,7 @@ def map_edit(request, club_slug, map_id):
     if request.method == "POST" and form.is_valid():
         form.save()
         return redirect("map:detail", club_slug=club_slug, map_id=hex_map.pk)
-    return _form_page(
-        request, "map/edit/map_form.html", form, "Rename or archive map", hex_map=hex_map
-    )
+    return _form_page(request, FORM_TEMPLATE, form, "Rename or archive map", hex_map=hex_map)
 
 
 @admin_or_gm_required
@@ -107,7 +108,7 @@ def encounter_create(request, club_slug, pk):
         return redirect(_tile_url(club_slug, location.tile))
     return _form_page(
         request,
-        "map/edit/encounter_form.html",
+        FORM_TEMPLATE,
         form,
         f"Add an encounter at {location.name}",
         back=_tile_url(club_slug, location.tile),
@@ -124,7 +125,7 @@ def encounter_edit(request, club_slug, pk):
         return redirect(_tile_url(club_slug, tile))
     return _form_page(
         request,
-        "map/edit/encounter_form.html",
+        FORM_TEMPLATE,
         form,
         "Edit encounter",
         back=_tile_url(club_slug, tile),

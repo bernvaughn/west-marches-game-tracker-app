@@ -19,9 +19,6 @@ def _today():
     return timezone.localdate()
 
 
-H = {"HTTP_HOST": "testserver"}
-
-
 def _make_item(club, **kw):
     defaults = {
         "name": "Test Item",
@@ -132,28 +129,7 @@ def _propose(conn, kind, payload, key=None):
 
 
 @pytest.fixture
-def mcp_raw_client():
-    from django.test import Client
-
-    MCP_HEADERS = {
-        "HTTP_ACCEPT": "application/json, text/event-stream",
-        "HTTP_MCP_PROTOCOL_VERSION": "2025-11-25",
-    }
-
-    def call(secret, body, headers=None):
-        extra = dict(MCP_HEADERS)
-        if secret is not None:
-            extra["HTTP_AUTHORIZATION"] = f"Bearer {secret}"
-        extra.update(headers or {})
-        return Client().post(
-            "/mcp", data=json.dumps(body), content_type="application/json", **extra
-        )
-
-    return call
-
-
-@pytest.fixture
-def mcp_call(mcp_raw_client):
+def mcp_call(mcp_raw):
     def call(secret, tool, **arguments):
         body = {
             "jsonrpc": "2.0",
@@ -161,7 +137,7 @@ def mcp_call(mcp_raw_client):
             "method": "tools/call",
             "params": {"name": tool, "arguments": arguments},
         }
-        response = mcp_raw_client(secret, body)
+        response = mcp_raw(secret, body)
         data = response.json()
         return response.status_code, data.get("result", data)
 
