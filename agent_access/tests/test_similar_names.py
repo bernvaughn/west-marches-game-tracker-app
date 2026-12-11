@@ -334,7 +334,7 @@ class ProposeBundleSimilarTests(TestCase):
         )
         self.assertIn("warnings", result)
         self.assertIn("similar_items", result)
-        self.assertTrue(any("Hooded lantern" in w for w in result["warnings"]))
+        self.assertTrue(any("Lantern, Hooded" in w for w in result["warnings"]))
 
 
 class AdminPageSimilarTests(TestCase):
