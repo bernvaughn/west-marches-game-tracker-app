@@ -63,6 +63,7 @@ class AccountsConfig(AppConfig):
             register_provider,
         )
         from .dashboard_ready import ReadyDashboardProvider
+        from wishlist.providers import WishlistDashboardProvider
 
         approvals.register(open_messages)
         register_provider(QuickActionsProvider())
@@ -123,3 +124,4 @@ class AccountsConfig(AppConfig):
         register_provider(MyMessagesDashboardProvider())
         register_provider(PlayerShopDashboardProvider())
         register_provider(ConsumablesDashboardProvider())
+        register_provider(WishlistDashboardProvider())

@@ -1,0 +1,57 @@
+{% comment %}Wishlist dashboard card: shows wished items with savings meter and buy links{% endcomment %}
+<div
+  id="dashboard-card-wishlist"
+  class="wm-dashboard-section card wm-card-raised h-100 no-print"
+>
+  <div class="card-header d-flex align-items-center justify-content-between py-2">
+    <h3 class="h6 mb-0 d-flex align-items-center gap-2">
+      {% include "components/icon.html" with name="star" %}
+      Wish list
+    </h3>
+    <span class="badge text-bg-primary badge-pill">{{ provider_context.rows|length }}</span>
+  </div>
+  <div class="card-body p-0">
+    <ul class="list-group list-group-flush">
+      {% for row in provider_context.rows %}
+      <li class="list-group-item wm-wishlist-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
+        <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 min-width-0">
+          <a href="{% url 'items:detail' club.slug row.item.pk %}" class="text-decoration-none stretched-link d-flex flex-column align-items-start">
+            <span>{{ row.item.name }}</span>
+            {% if row.price_source == "base" %}
+              <small class="text-muted">No open shop sells this</small>
+            {% elif row.shop %}
+              <small class="text-muted">At {{ row.shop.name }}</small>
+            {% endif %}
+          </a>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          {% if row.price_cp > 0 %}
+          <progress
+            class="wm-ready-meter"
+            value="{{ row.have_cp }}"
+            max="{{ row.max_cp }}"
+            aria-label="{{ row.text }}"
+          ></progress>
+          <span class="wm-ready-meter-text">{{ row.text }}</span>
+          {% else %}
+            <span class="text-muted small">No price yet</span>
+          {% endif %}
+          {% if row.buy_url %}
+          <a href="{{ row.buy_url }}" class="btn btn-sm btn-primary">Buy at {{ row.shop.name }}</a>
+          {% endif %}
+          <form method="post" action="{{ row.remove_url }}" class="wm-wish-remove-form">
+            {% csrf_token %}
+            <input type="hidden" name="wish" value="0">
+            <input type="hidden" name="next" value="{% url 'accounts:player_dashboard' club.slug %}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Remove</button>
+          </form>
+        </div>
+      </li>
+      {% empty %}
+      <li class="list-group-item text-center py-4 text-muted small">
+        No wishes yet.
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
