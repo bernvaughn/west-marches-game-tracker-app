@@ -325,6 +325,7 @@ EXCLUDED = {
         "HTMX modal endpoint requiring `?requests=` IDs; opened from `map-requests`."
     ),
     "quests:turn_in": "POST only; turn-in is an inline form on `quests-detail`.",
+    "quests:turn_in_all": "POST only; turn-in-all is a button on `quests-index`.",
     "quests:delete": "POST only.",
     "downtime:spend": "POST only.",
     "downtime:request_approve": "POST only.",
@@ -384,6 +385,8 @@ EXCLUDED = {
     "character_options:create": "Admin create modal; POST only for non-HTMX.",
     "character_options:edit": "Admin edit modal; POST only for non-HTMX.",
     "character_options:archive": "POST only.",
+    "characters:xp_add": "POST only.",
+    "characters:level_up": "POST only.",
     "character_options:restore": "POST only.",
     "character_options:delete": "GET shows confirm modal; POST deletes.",
     "character_options:move": "POST only.",

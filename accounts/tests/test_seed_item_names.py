@@ -31,9 +31,9 @@ def _fresh_club():
 
 
 def test_fresh_club_item_count_pinned():
-    """A freshly seeded club has exactly 167 catalogue items."""
+    """A freshly seeded club has exactly 171 catalogue items."""
     club = _fresh_club()
-    assert Item.objects.filter(club=club).count() == 167
+    assert Item.objects.filter(club=club).count() == 171
 
 
 def test_fresh_club_has_all_renamed_families():

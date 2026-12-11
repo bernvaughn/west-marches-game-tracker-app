@@ -8,7 +8,7 @@
 </div>
 {% endblock %}
 {% block footer %}
-{% with reason=result.character|buy_block_reason %}
+{% with reason=result.character|act_block_reason %}
 {% if reason %}
 <p class="wm-sheet-note" role="status">{{ reason }}</p>
 {% else %}
