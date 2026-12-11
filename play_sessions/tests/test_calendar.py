@@ -23,6 +23,18 @@ from tests.html_utils import strip_tokens
 pytestmark = [pytest.mark.django_db, pytest.mark.story("P3")]
 
 
+@pytest.fixture
+def mid_month_now():
+    """Freeze time to a mid-month instant (2027-06-10 12:00 UTC).
+
+    This prevents month-boundary flakiness when tests create sessions at
+    timezone.now() + timedelta(days=N) and assert on the current month.
+    """
+    fixed = datetime(2027, 6, 10, 12, 0, tzinfo=UTC)
+    with patch("django.utils.timezone.now", return_value=fixed):
+        yield
+
+
 def _session(
     club,
     title,
