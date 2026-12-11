@@ -129,34 +129,6 @@ def expected_for(status: int, base: str, path: str) -> list[str]:
     ]
 
 
-# GM top bar overflows sideways at 390-430 px because the two-digit Approvals
-# badge pushes `scrollWidth` beyond the viewport. Filed as bug
-# 01a24486-0fb5-7594-a7d5-221ee8b5ee72 (owning files: static/css/components.css,
-# templates/components/_approvals_dropdown.html). Until it is fixed, only the
-# Approvals overflow is tolerated in the 390 px layout check.
-APPROVALS_OVERFLOW_BUG = "01a24486-0fb5-7594-a7d5-221ee8b5ee72"
-
-
-def overflow_only_approvals(offenders: list[str]) -> bool:
-    """True when there is at least one overflowing element and all of them
-    belong to the Approvals dropdown.
-
-    ``offenders`` is the list returned by the page script in :meth:`Tab.no_hscroll`:
-    one entry per overflowing element. An entry is ``"approvals"`` when the
-    element is the Approvals toggle or sits inside its ``.dropdown`` wrapper,
-    ``"other"`` otherwise. At 390 px the two-digit Approvals badge overflows
-    the viewport on every GM page (bug APPROVALS_OVERFLOW_BUG); only that
-    overflow is tolerated. Anything else still fails the check. Once the
-    product bug is fixed this branch becomes dead code and can be removed.
-
-    An empty list returns False because an empty overflow scan at a width
-    where ``scrollWidth > innerWidth`` means something overflowed that the
-    scan missed (e.g. a pseudo-element or a clipped box). The check must fail
-    in that case rather than silently pass with the approvals label.
-    """
-    return bool(offenders) and all(o == "approvals" for o in offenders)
-
-
 class Tab:
     """A page, its recorder and a check helper that folds in the recorder state."""
 
@@ -249,11 +221,9 @@ class Tab:
     def no_hscroll(self, control: str):
         """No horizontal scroll at the current width.
 
-        scrollWidth must not exceed the viewport. At 390 px the two-digit
-        Approvals badge overflows on every GM page
-        (bug 01a24486-0fb5-7594-a7d5-221ee8b5ee72); that overflow alone is
-        tolerated and labelled with the bug id. Any other overflowing element
-        still fails the check.
+        scrollWidth must not exceed the viewport. The offender scan at width
+        <= 480 is diagnostics only; a failure still lists the offending
+        elements. Any overflow fails.
         """
         sw, iw = self.page.evaluate("[document.documentElement.scrollWidth, window.innerWidth]")
         offenders: list[str] = []
@@ -269,17 +239,6 @@ class Tab:
                 " && el.querySelector('.approvals-menu')) return 'approvals';"
                 " el = el.parentElement; } return 'other'; })"
             )
-            if overflow_only_approvals(offenders):
-                label = (
-                    f"scrollWidth <= {iw} "
-                    f"(approvals overflow tolerated [BUG-{APPROVALS_OVERFLOW_BUG}])"
-                )
-                actual = (
-                    f"scrollWidth {sw}; only the Approvals dropdown overflows"
-                    f" [BUG-{APPROVALS_OVERFLOW_BUG}]"
-                )
-                self.check(control, label, actual, True)
-                return
         self.check(
             control,
             f"scrollWidth <= {iw}",

@@ -5,7 +5,6 @@ from scripts.flow_checks.flow_7_gm import (
     expected_for,
     filter_expected,
     money,
-    overflow_only_approvals,
 )
 
 
@@ -103,17 +102,3 @@ def test_batch_text_output_for_1_and_2_grants():
         "((document.querySelector('#app-modal .modal-footer')||{}).innerText||'')"
         ".includes('Batch: 2 grants')"
     )
-
-
-def test_overflow_only_approvals_approvals_only_passes():
-    assert overflow_only_approvals(["approvals"]) is True
-    assert overflow_only_approvals(["approvals", "approvals"]) is True
-
-
-def test_overflow_only_approvals_mixed_with_other_fails():
-    assert overflow_only_approvals(["approvals", "other"]) is False
-    assert overflow_only_approvals(["dropdown", "other"]) is False
-
-
-def test_overflow_only_approvals_empty_list_fails():
-    assert overflow_only_approvals([]) is False
