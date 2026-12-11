@@ -96,17 +96,25 @@ def test_quests_off_hides_quest_needed_note(club, club_features_off, login, play
 def test_quests_on_shows_quest_needed_note(club, login, player, character, item):
     """Quests feature on shows 'Needed for quest' note on inventory rows."""
     from ledger.services import Line, record
+    from django.utils import timezone
     # Give character the item first
     record(character, "award", [Line(item=item, quantity=1)])
     
     c = login(player)
 
     from quests.models import Quest, QuestRequirement, QuestReward
+    # Create an open quest (no start/end dates means always open)
     quest = Quest.objects.create(club=club, name="Test Quest")
     QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
     QuestReward.objects.create(quest=quest, coins=100)
 
+    # Debug: check needed_by_open_quests
+    from quests.services import needed_by_open_quests
+    needs = needed_by_open_quests(character)
+    print(f"DEBUG: needs = {needs}")
+    
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
+    print(f"DEBUG: quest_needs in context = {html.count('Needed for quest')}")
     assert "Needed for quest" in html
     assert "Test Quest" in html
 
@@ -274,7 +282,10 @@ def test_map_off_level_xp_header_still_show(club, club_features_off, login, play
 
 def test_all_nine_off_sheet_inventory_catalogue_200(club, club_features_off, login, player, character, item):
     """All nine features off: sheet, inventory and item catalogue return 200 and show items."""
+    from ledger.services import Line, record
     from accounts.features import FEATURE_KEYS
+    # Give character the item first
+    record(character, "award", [Line(item=item, quantity=1)])
     club_features_off(club, *FEATURE_KEYS)
 
     c = login(player)
