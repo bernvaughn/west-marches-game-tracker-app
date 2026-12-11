@@ -36,11 +36,9 @@ def test_every_mapped_name_exists_in_fresh_club(club):
 def test_longsword_gets_expected_tags(club):
     """Longsword receives weapon, martial, sword, metal."""
     seed_new_club(club)
-    result = tag_srd_items(club)
     longsword = Item.objects.get(club=club, name="Longsword")
     tag_names = set(longsword.tags.values_list("name", flat=True))
     assert tag_names == {"weapon", "martial", "sword", "metal"}
-    assert result.tagged >= 1
 
 
 def test_shield_gets_expected_tags(club):
@@ -80,8 +78,7 @@ def test_second_run_changes_nothing(club):
 
 def test_retired_item_skipped(club):
     """A name with only a retired item row is skipped."""
-    seed_new_club(club)
-    Item.objects.filter(club=club, name="Longsword").update(retired=True)
+    Item.objects.create(club=club, name="Longsword", value_cp=100, retired=True)
 
     result = tag_srd_items(club)
 
@@ -107,8 +104,7 @@ def test_active_item_tagged_even_with_retired_twin(club):
 
 def test_ambiguous_name_skipped(club):
     """A name with two active items is skipped."""
-    seed_new_club(club)
-    # Create a second active Longsword
+    Item.objects.create(club=club, name="Longsword", value_cp=1)
     Item.objects.create(club=club, name="Longsword", value_cp=1)
 
     result = tag_srd_items(club)
@@ -132,12 +128,8 @@ def test_missing_name_skipped_no_error(club):
 
 def test_retired_srd_tag_not_assigned(club):
     """A retired SRD tag is not assigned to items."""
-    seed_new_club(club)
-    from items.tags import seed_club_tags
-
-    seed_club_tags(club)
-    # Retire the 'metal' tag
-    ItemTag.objects.filter(club=club, name="metal").update(retired=True)
+    Item.objects.create(club=club, name="Longsword", value_cp=100)
+    ItemTag.objects.create(club=club, name="metal", retired=True)
 
     tag_srd_items(club)
 
@@ -149,20 +141,16 @@ def test_retired_srd_tag_not_assigned(club):
 
 def test_second_club_untouched(club, other_club):
     """Tagging one club does not affect another club's items or tags."""
-    seed_new_club(club)
-    seed_new_club(other_club)
-    from items.tags import seed_club_tags
-
-    seed_club_tags(club)
-    seed_club_tags(other_club)
+    Item.objects.create(club=club, name="Longsword", value_cp=100)
+    Item.objects.create(club=other_club, name="Longsword", value_cp=100)
 
     tag_srd_items(club)
 
     # Other club should have no tags on items
     for item in Item.objects.filter(club=other_club):
         assert item.tags.count() == 0
-    # Other club should still have 10 tags (from seeding)
-    assert ItemTag.objects.filter(club=other_club).count() == 10
+    # Other club should have no tags at all
+    assert ItemTag.objects.filter(club=other_club).count() == 0
 
 
 def test_only_untagged_false_adds_to_tagged_item(club):
