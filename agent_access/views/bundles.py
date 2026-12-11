@@ -14,7 +14,7 @@ from accounts.scoping import club_get_object_or_404
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
-from ..change_kinds.bundle import _child_name, approve_child, ordered_children
+from ..change_kinds.bundle import _child_name, approve_child, ordered_children, waiting_names
 from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.changes import approve, reject, undo
@@ -42,7 +42,7 @@ def _child_cards(parent):
         preview = preview_for(child)
         waiting = None
         if child.status == ProposedChange.Status.PENDING:
-            waiting = _waiting_names(child, parent, approved_temp_ids)
+            waiting = waiting_names(child, parent, approved_temp_ids)
         created_url = None
         if child.target_id:
             if child.kind == "item_create":
@@ -71,22 +71,6 @@ def _child_cards(parent):
             }
         )
     return cards
-
-
-def _waiting_names(child, parent, approved_temp_ids):
-    """Names of siblings this pending child waits for (not yet approved)."""
-    from ..change_kinds.bundle import _collect_refs
-
-    names = []
-    for temp_id, _family in _collect_refs(child.payload or {}, child.kind):
-        if temp_id in approved_temp_ids:
-            continue
-        sibling = parent.children.filter(temp_id=temp_id).first()
-        if sibling is not None:
-            names.append((sibling.payload or {}).get("name", temp_id))
-        else:
-            names.append(temp_id)
-    return names
 
 
 @club_admin_required

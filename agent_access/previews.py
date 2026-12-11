@@ -12,6 +12,7 @@ import copy
 from items.coin_range import format_coin_range
 
 from .change_kinds.downtime_action import _date_iso
+from .change_kinds.item import item_names
 from .change_kinds.rotation import find_rotation, rotation_fields, shop_labels
 
 # Coin range keys read straight from the raw proposal payload (plain keys, no
@@ -243,7 +244,7 @@ def _rows_from_slots_data(club, slots_data):
     from items.models import Item
 
     item_ids = [opt["item_id"] for slot in slots_data for opt in slot.get("options", [])]
-    names = {it.pk: it.name for it in Item.objects.for_club(club).filter(pk__in=item_ids)}
+    names = item_names(club, item_ids)
     rows = []
     for slot in slots_data:
         options = slot.get("options", [])
@@ -466,10 +467,9 @@ def _quest_requirement_rows(club, requirements):
     """
     if not requirements:
         return []
-    from items.models import Item
 
     item_ids = [r["item_id"] for r in requirements if r.get("item_id") is not None]
-    names = {item.pk: item.name for item in Item.objects.for_club(club).filter(pk__in=item_ids)}
+    names = item_names(club, item_ids)
     out = []
     for req in requirements:
         item_id = req.get("item_id")
@@ -495,11 +495,10 @@ def _quest_reward_rows(club, rewards):
     """
     if not rewards:
         return []
-    from items.models import Item
     from ledger.coins import format_coins
 
     item_ids = [r["item_id"] for r in rewards if r.get("item_id") is not None]
-    names = {item.pk: item.name for item in Item.objects.for_club(club).filter(pk__in=item_ids)}
+    names = item_names(club, item_ids)
     out = []
     for rew in rewards:
         item_id = rew.get("item_id")

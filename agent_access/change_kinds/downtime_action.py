@@ -19,7 +19,7 @@ from agent_access.mcp.limits import (
     MAX_NAME,
 )
 
-from .base import ChangeInvalid, DiffRow
+from .base import ChangeInvalid, DiffRow, validate_name  # noqa: F401 (re-exported)
 
 FIELDS = ["name", "description", "cost", "start_date", "end_date"]
 
@@ -64,19 +64,6 @@ def find_action(club, name):
     from downtime.models import DowntimeAction
 
     return DowntimeAction.objects.for_club(club).filter(name__iexact=name).first()
-
-
-def validate_name(name):
-    """Validate the action name: required, stripped, at most 200 characters."""
-    name = (name or "").strip()
-    if not name:
-        raise ChangeInvalid("Name is required.", errors={"name": "Name is required."})
-    if len(name) > MAX_NAME:
-        raise ChangeInvalid(
-            f"Name exceeds {MAX_NAME} characters",
-            errors={"name": f"Name exceeds {MAX_NAME} characters"},
-        )
-    return name
 
 
 def validate_description(value):

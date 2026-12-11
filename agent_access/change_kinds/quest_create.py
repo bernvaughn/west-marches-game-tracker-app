@@ -1,7 +1,7 @@
 """The quest_create change kind."""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .downtime_action import (
     validate_dates,
     validate_description,
@@ -204,16 +204,10 @@ def diff(change) -> list[DiffRow]:
     }
     for field in FIELDS:
         value = payload.get(field)
-        rows.append(DiffRow(label=labels[field], before="—", after=_fmt(value)))
+        rows.append(DiffRow(label=labels[field], before="—", after=fmt_value(value)))
     rows.extend(requirement_diff_rows(change.club, [], payload.get("requirements", [])))
     rows.extend(reward_diff_rows(change.club, [], payload.get("rewards", [])))
     return rows
-
-
-def _fmt(value):
-    if value is None or value == "":
-        return "—"
-    return str(value)
 
 
 quest_create = ChangeKind(

@@ -6,7 +6,7 @@ from agent_access.mcp.limits import MAX_TEXT
 
 from ..models import ProposedChange
 from . import register
-from .base import ChangeInvalid, ChangeKind, DiffRow
+from .base import ChangeInvalid, ChangeKind, DiffRow, fmt_value
 
 MAX_RELATED_TOOL = 100
 
@@ -94,25 +94,19 @@ def diff(change) -> list[DiffRow]:
     """Diff rows: what was requested, its links, and that nothing changes on approve."""
     payload = change.effective_payload or {}
     return [
-        DiffRow(label="Request", before="", after=_fmt(payload.get("text", ""))),
+        DiffRow(label="Request", before="", after=fmt_value(payload.get("text", ""))),
         DiffRow(
             label="Related proposal",
             before="",
-            after=_fmt(payload.get("related_change_id")),
+            after=fmt_value(payload.get("related_change_id")),
         ),
-        DiffRow(label="Related tool", before="", after=_fmt(payload.get("related_tool", ""))),
+        DiffRow(label="Related tool", before="", after=fmt_value(payload.get("related_tool", ""))),
         DiffRow(
             label="On approve",
             before="",
             after="Marked handled; nothing on the site changes.",
         ),
     ]
-
-
-def _fmt(value):
-    if value is None or value == "":
-        return "—"
-    return str(value)
 
 
 feature_request = ChangeKind(
