@@ -395,7 +395,8 @@ def test_page_fixed_query_count(client, club, player, login, django_assert_max_n
     DowntimePointEntry.objects.create(character=char, delta=5, kind="award")
 
     client = login(player)
-    with django_assert_max_num_queries(33):
+    # Base ~33 + ~10 per living character for todo_count → build_ready (S1 Switch menu)
+    with django_assert_max_num_queries(45):
         resp = client.get(reverse("characters:stats", args=[club.slug]))
     assert resp.status_code == 200
 
