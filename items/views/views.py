@@ -1,5 +1,6 @@
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+import django.db.models as models
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -28,7 +29,7 @@ from ..availability import where_to_buy as find_where_to_buy
 from ..containers import loot_preview, validate_container_config
 from ..forms import ConvertToStackedForm, ItemForm, SlotFormSet
 from ..magic_types import NONE_LABEL, MagicType
-from ..models import Item
+from ..models import Item, ItemTag
 from ..picker import search_items
 from ..rarity import Rarity
 from ..references import reference_items
@@ -72,6 +73,33 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 include_gm_details=can_see_gm_details(request.user, request.club),
             )
             items = items.filter(pk__in=matches.values("pk"))
+        # Tag filter
+        tag_ids = request.GET.getlist("tag")
+        valid_tag_ids = []
+        if tag_ids:
+            # Keep only valid ints, drop duplicates
+            seen = set()
+            for tid in tag_ids:
+                try:
+                    tid_int = int(tid)
+                except (TypeError, ValueError):
+                    continue
+                if tid_int in seen:
+                    continue
+                seen.add(tid_int)
+                valid_tag_ids.append(tid_int)
+            if valid_tag_ids:
+                # Valid tags for this club: active OR in-use (on at least one item)
+                valid_tags = (
+                    ItemTag.objects.filter(club=request.club, pk__in=valid_tag_ids)
+                    .filter(models.Q(retired=False) | models.Q(items__isnull=False))
+                    .distinct()
+                )
+                valid_tag_ids = list(valid_tags.values_list("pk", flat=True))
+                # Apply AND filter: item must have ALL selected tags
+                for tid in valid_tag_ids:
+                    items = items.filter(tags=tid)
+        items = items.prefetch_related("tags")
         items = list(items)
         for_sale = available_item_ids(request.club, timezone.localdate())
         show_counts = is_admin or is_gm
@@ -87,46 +115,47 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
             items.sort(key=lambda i: (i.weight_hundredth_lb is None, i.weight_hundredth_lb or 0))
         elif weight_sort == "desc":
             items.sort(key=lambda i: (i.weight_hundredth_lb is None, -(i.weight_hundredth_lb or 0)))
-        # Build sort URLs preserving other params
-        base_params = dict(parse_qsl(request.META.get("QUERY_STRING", "")))
-        base_params.pop("weight", None)
+        # Build sort URLs preserving other params including validated tags
+        query_pairs = parse_qsl(request.META.get("QUERY_STRING", ""))
+        # Drop weight, tag, and q keys (q will be added back if present)
+        base_params = [(k, v) for k, v in query_pairs if k not in ("weight", "tag", "q")]
+        # Add validated tag IDs
+        for tid in valid_tag_ids:
+            base_params.append(("tag", str(tid)))
         if q:
-            base_params["q"] = q
-        else:
-            base_params.pop("q", None)
+            base_params.append(("q", q))
 
         def url_for(sort_val):
-            params = dict(base_params)
+            params = list(base_params)
             if sort_val:
-                params["weight"] = sort_val
+                params.append(("weight", sort_val))
             return "?" + urlencode(params) if params else ""
 
         weight_off_url = url_for("")
         weight_asc_url = url_for("asc")
         weight_desc_url = url_for("desc")
-        # retired_qs now includes no_weight and q
-        retired_qs_parts = []
-        if magic_type:
-            retired_qs_parts.append(("magic_type", magic_type))
-        if no_weight:
-            retired_qs_parts.append(("no_weight", "1"))
-        if q:
-            retired_qs_parts.append(("q", q))
+        # retired_qs now includes no_weight, q, and validated tags
+        retired_qs_parts = list(base_params)
+        retired_qs_parts.append(("retired", "1"))
         retired_qs = "&" + urlencode(retired_qs_parts) if retired_qs_parts else ""
-        # Hide retired link keeps magic_type, no_weight, and q
-        hide_qs_parts = []
-        if magic_type:
-            hide_qs_parts.append(("magic_type", magic_type))
+        # Hide retired link keeps magic_type, no_weight, q, and validated tags
+        hide_qs_parts = list(base_params)
         if no_weight:
             hide_qs_parts.append(("no_weight", "1"))
-        if q:
-            hide_qs_parts.append(("q", q))
         hide_retired_qs = "?" + urlencode(hide_qs_parts) if hide_qs_parts else ""
-        # Clear link drops q, keeps retired=1 if showing retired
+        # Clear link drops q and tag, keeps retired=1 if showing retired
         clear_url = request.path + ("?retired=1" if show_retired else "")
         result_count = len(items)
         searching = bool(q)
         empty_text = f'No items match "{q}".' if searching else "No items."
+        # Tag options for filter UI: active tags of the club, plus any selected retired tag
+        tag_options = ItemTag.objects.filter(club=request.club, retired=False)
+        if valid_tag_ids:
+            selected_retired = ItemTag.objects.filter(
+                club=request.club, pk__in=valid_tag_ids, retired=True
+            )
+            tag_options = tag_options | selected_retired
+        tag_options = tag_options.distinct()
         return render(
             request,
             "items/index.html",
@@ -150,6 +179,8 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 "searching": searching,
                 "clear_url": clear_url,
                 "empty_text": empty_text,
+                "tag_options": tag_options,
+                "selected_tag_ids": valid_tag_ids,
             },
         )
 
