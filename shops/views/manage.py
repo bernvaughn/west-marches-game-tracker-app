@@ -57,15 +57,16 @@ def street_editor(request, club_slug):
     max_gap = club.street_max_gap
     stall_gap = club.street_stall_gap
 
-    # Determine if controls are disabled
-    controls_disabled = max_gap == 0
-    if controls_disabled:
-        controls_disabled_reason = "Maximum gap is 0, so no blank lots are allowed."
+    # Determine if gap controls are disabled (max_gap=0 or min==max).
+    # Save button is always enabled so admins can still reorder when max_gap=0.
+    gap_controls_disabled = max_gap == 0
+    if gap_controls_disabled:
+        gap_controls_disabled_reason = "Maximum gap is 0, so no blank lots are allowed."
     elif min_gap == max_gap:
-        controls_disabled = True
-        controls_disabled_reason = f"Gap is fixed at {min_gap} blank lot(s)."
+        gap_controls_disabled = True
+        gap_controls_disabled_reason = f"Gap is fixed at {min_gap} blank lot(s)."
     else:
-        controls_disabled_reason = ""
+        gap_controls_disabled_reason = ""
 
     if request.method == "POST":
         # Parse ordered shop IDs
@@ -74,20 +75,34 @@ def street_editor(request, club_slug):
         for value in raw:
             ordered.extend([part.strip() for part in value.split(",") if part.strip()])
 
-        # Parse gaps: gap_<shop_id>
-        gaps = []
+        # Build gaps list aligned with valid, de-duplicated shop ids
+        gap_map = {}
         for shop_id in ordered:
             gap_val = request.POST.get(f"gap_{shop_id}")
             if gap_val is not None:
                 try:
-                    gaps.append(int(gap_val))
+                    gap_map[shop_id] = int(gap_val)
                 except (TypeError, ValueError):
-                    gaps.append(None)
+                    gap_map[shop_id] = None
             else:
-                gaps.append(None)
+                gap_map[shop_id] = None
 
-        set_street_layout(club, ordered, gaps, min_gap=min_gap, max_gap=max_gap)
+        # Build ordered list of valid, de-duplicated shop ids and their gaps
+        club_shop_ids = {str(s.pk) for s in club.shops.all()}
+        valid_ordered = []
+        valid_gaps = []
+        seen = set()
+        for shop_id in ordered:
+            if shop_id not in club_shop_ids or shop_id in seen:
+                continue
+            seen.add(shop_id)
+            valid_ordered.append(shop_id)
+            valid_gaps.append(gap_map.get(shop_id))
+
+        # set_street_layout handles no-op internally (skips write if layout unchanged)
+        set_street_layout(club, valid_ordered, valid_gaps, min_gap=min_gap, max_gap=max_gap)
         messages.success(request, "Street layout saved.")
+
         return redirect("shops:street_editor", club_slug=club_slug)
 
     shops = ordered_shops(club_queryset(request, Shop))
@@ -98,6 +113,7 @@ def street_editor(request, club_slug):
     open_shop_ids = set(open_shops(club, today).values_list("pk", flat=True))
     gaps = effective_gaps(shops, min_gap=min_gap, max_gap=max_gap)
     gap_rows = []
+    is_open_by_shop_id = {}
     for idx, (shop, gap) in enumerate(zip(shops, gaps, strict=False)):
         slot_min_gap = 0 if idx == 0 else min_gap
         gap_rows.append(
@@ -108,6 +124,7 @@ def street_editor(request, club_slug):
                 "slot_min_gap": slot_min_gap,
             }
         )
+        is_open_by_shop_id[str(shop.pk)] = shop.pk in open_shop_ids
 
     lots = street_lots(
         shops,
@@ -117,6 +134,10 @@ def street_editor(request, club_slug):
         stall_gap=stall_gap,
         per_row=STREET_ROW,
     )
+    # Annotate each shop lot with its open flag so the template can mark closed shops.
+    for lot in lots:
+        if lot.get("shop"):
+            lot["is_open"] = is_open_by_shop_id.get(str(lot["shop"].pk), True)
 
     return render(
         request,
@@ -130,8 +151,9 @@ def street_editor(request, club_slug):
             "max_gap": max_gap,
             "stall_gap": stall_gap,
             "per_row": STREET_ROW,
-            "controls_disabled": controls_disabled,
-            "controls_disabled_reason": controls_disabled_reason,
+            "gap_controls_disabled": gap_controls_disabled,
+            "gap_controls_disabled_reason": gap_controls_disabled_reason,
+            "is_open_by_shop_id": is_open_by_shop_id,
             "building_keys": [v for v, _ in Shop.Building.choices],
         },
     )

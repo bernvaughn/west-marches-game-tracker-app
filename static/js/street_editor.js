@@ -16,7 +16,7 @@
   var stallGap = parseInt(form.dataset.stallGap, 10) || 1;
   var perRow = parseInt(form.dataset.perRow, 10) || 8;
   var clubSlug = form.dataset.clubSlug || "";
-  var controlsDisabled = form.querySelector('button[type="submit"]').disabled;
+  var controlsDisabled = maxGap === 0 || minGap === maxGap;
 
   // State: arrays parallel by slot index
   var order = [];   // shop IDs in visual order
@@ -26,6 +26,7 @@
   var shopColors = {}; // shop_id -> color
   var shopBuildings = {}; // shop_id -> building key
   var shopSymbols = {}; // shop_id -> symbol
+var shopHrefs = {}; // shop_id -> href from server-rendered link
 
   // Filler building keys cycle (same as server: (i*7+3) % n)
   var fillerKeys = [];
@@ -78,7 +79,7 @@
       shopNames[shopId] = name;
     });
 
-    // Also read from grid for colors, buildings, symbols
+    // Also read from grid for colors, buildings, symbols, hrefs
     var shopLots = grid.querySelectorAll("[data-lot='shop']");
     shopLots.forEach(function (lot) {
       var shopId = lot.dataset.shopId;
@@ -95,6 +96,8 @@
       }
       var symbol = lot.querySelector(".wm-street-symbol");
       if (symbol) shopSymbols[shopId] = symbol.textContent;
+      var link = lot.querySelector("a.wm-street-link");
+      if (link) shopHrefs[shopId] = link.getAttribute("href");
     });
   }
 
@@ -166,7 +169,7 @@
 
         var a = document.createElement("a");
         a.className = "wm-street-link";
-        a.href = "/" + clubSlug + "/shops/" + item.shopId + "/";
+        a.href = shopHrefs[item.shopId] || ("/" + clubSlug + "/shops/" + item.shopId + "/");
 
         var building = document.createElement("span");
         building.className = "wm-building wm-building--" + item.building;
@@ -300,8 +303,6 @@
       if (minusBtn) minusBtn.disabled = controlsDisabled || gap <= (idx === 0 ? 0 : minGap);
       if (plusBtn) plusBtn.disabled = controlsDisabled || gap >= maxGap;
     });
-    var submitBtn = form.querySelector('button[type="submit"]');
-    if (submitBtn) submitBtn.disabled = controlsDisabled;
   }
 
   // Announce change to screen readers

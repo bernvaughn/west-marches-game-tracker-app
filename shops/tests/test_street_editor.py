@@ -95,7 +95,7 @@ def test_get_shows_gap_controls_and_limits(admin_client, club, street_shops):
     # Minus buttons for first shop (gap=0, min=0) are disabled - expected behavior
 
 
-def test_get_controls_disabled_when_max_zero(club, admin_client):
+def test_get_controls_disabled_when_max_zero(club, admin_client, street_shops):
     club.street_max_gap = 0
     club.save()
     page = admin_client.get(u(club))
@@ -103,10 +103,122 @@ def test_get_controls_disabled_when_max_zero(club, admin_client):
     assert "Maximum gap is 0, so no blank lots are allowed" in html
     # All plus/minus buttons disabled
     assert "disabled" in html
-    # Submit button disabled
+    # Submit button is NOT disabled - admin can still reorder when max_gap=0
     form_html = html.split('id="street-editor-form"')[1]
-    submit_btn = form_html.split('<button type="submit"')[1].split(">")[0]
-    assert "disabled" in submit_btn
+    submit_btn_open = form_html.split('<button type="submit"')[1].split(">")[0]
+    assert "disabled" not in submit_btn_open
+    # Button text should say "Save street layout"
+    submit_btn_full = form_html.split('<button type="submit"')[1].split("</button>")[0]
+    assert "Save street layout" in submit_btn_full
+
+
+def test_post_reorders_when_max_gap_zero(admin_client, club, street_shops):
+    """With max_gap=0, gap controls are disabled but Save still works for reordering."""
+    club.street_max_gap = 0
+    club.save()
+    a, b, c = street_shops
+    r = admin_client.post(u(club), {"shop_order": [str(c.pk), str(a.pk), str(b.pk)]})
+    assert r.status_code == 302
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    assert (a.street_position, b.street_position, c.street_position) == (1, 2, 0)
+
+
+def test_open_shop_has_no_closed_class(admin_client, club, street_shops):
+    """An open shop in the editor grid must not have wm-street-lot--closed class."""
+    from datetime import date
+
+    from shops.models import Rotation
+
+    rot = Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1))
+    rot.shops.add(*street_shops)
+
+    page = admin_client.get(u(club))
+    html = page.content.decode()
+    # All shops are open, none should have closed class
+    for shop in street_shops:
+        assert f'data-shop-id="{shop.pk}"' in html
+        assert 'data-open="1"' in html
+    # wm-street-lot--closed should not appear for any open shop
+    assert "wm-street-lot--closed" not in html
+
+
+def test_save_without_changes_keeps_player_street_min_gap_closed_shop(admin_client, club):
+    """With min_gap=1 and a closed shop, posting the editor's own order/gaps
+    leaves positions and player street unchanged (no-op save).
+    Regression test: server clamp differs from player-side merge of closed shop.
+    """
+    from datetime import date
+
+    from django.utils import timezone
+
+    from shops.models import Rotation
+    from shops.services import open_shops
+    from shops.views.browse import street_lots, street_stalls
+
+    club.street_min_gap = 1
+    club.street_max_gap = 2
+    club.save()
+
+    a = Shop.objects.create(club=club, name="A", street_position=0)
+    b = Shop.objects.create(club=club, name="B", street_position=1)
+    c = Shop.objects.create(club=club, name="C", street_position=2)
+
+    # B is closed today
+    today = timezone.localdate()
+    rot = Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1))
+    rot.shops.add(a, c)
+
+    # Get current player street (closed shop B vanishes, gaps merge)
+    open_shop_list = list(open_shops(club, today))
+    stalls = street_stalls(club)
+    before_lots = street_lots(
+        open_shop_list,
+        stalls,
+        min_gap=club.street_min_gap,
+        max_gap=club.street_max_gap,
+        stall_gap=club.street_stall_gap,
+    )
+    before_positions = {s.pk: s.street_position for s in [a, b, c]}
+
+    # POST the editor's own order and gaps (what the editor would send back)
+    editor_order = [str(a.pk), str(b.pk), str(c.pk)]
+    # Effective gaps: A=0 (first), B=max(1,min(1-0-1,2))=0, C=max(1,min(2-1-1,2))=0
+    # But player sees: A, gap=clamp(2-0-1,1,2)=1, C
+    admin_client.post(
+        u(club),
+        {
+            "shop_order": editor_order,
+            f"gap_{a.pk}": "0",
+            f"gap_{b.pk}": "0",
+            f"gap_{c.pk}": "0",
+        },
+    )
+
+    # Positions should be unchanged (no-op save)
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    after_positions = {s.pk: s.street_position for s in [a, b, c]}
+    assert before_positions == after_positions
+
+    # Player street should be identical
+    after_lots = street_lots(
+        open_shops(club, today),
+        stalls,
+        min_gap=club.street_min_gap,
+        max_gap=club.street_max_gap,
+        stall_gap=club.street_stall_gap,
+    )
+    assert len(before_lots) == len(after_lots)
+    for b_lot, a_lot in zip(before_lots, after_lots, strict=False):
+        if b_lot["shop"] and a_lot["shop"]:
+            assert b_lot["shop"].pk == a_lot["shop"].pk
+        elif b_lot["stall"] and a_lot["stall"]:
+            assert b_lot["stall"].pk == a_lot["stall"].pk
+        else:
+            assert b_lot["shape"] == a_lot["shape"]
 
 
 # --- POST -------------------------------------------------------------------
