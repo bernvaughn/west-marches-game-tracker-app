@@ -47,6 +47,8 @@ class AccountsConfig(AppConfig):
     name = "accounts"
 
     def ready(self):
+        from wishlist.providers import WishlistDashboardProvider
+
         from . import approvals, navigation
         from .approval_providers import open_messages
         from .dashboard_providers import (
@@ -63,7 +65,6 @@ class AccountsConfig(AppConfig):
             register_provider,
         )
         from .dashboard_ready import ReadyDashboardProvider
-        from wishlist.providers import WishlistDashboardProvider
 
         approvals.register(open_messages)
         register_provider(QuickActionsProvider())

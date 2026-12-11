@@ -15,7 +15,7 @@
       {% for row in provider_context.rows %}
       <li class="list-group-item wm-wishlist-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
         <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 min-width-0">
-          <a href="{% url 'items:detail' provider_context.club.slug row.item.pk %}" class="text-decoration-none stretched-link d-flex flex-column align-items-start">
+          <a href="{% url 'items:detail' provider_context.club.slug row.item.pk %}" class="text-decoration-none d-flex flex-column align-items-start">
             <span>{{ row.item.name }}</span>
             {% if row.price_source == "base" %}
               <small class="text-muted">No open shop sells this</small>

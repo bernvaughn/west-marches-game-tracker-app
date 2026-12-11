@@ -13,6 +13,7 @@
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ next_url }}">
   <input type="hidden" name="wish" value="{% if is_wished %}0{% else %}1{% endif %}">
+  <input type="hidden" name="label" value="{% if label %}1{% else %}0{% endif %}">
   <button
     type="submit"
     class="wm-favorite-btn{% if is_wished %} active{% endif %}"

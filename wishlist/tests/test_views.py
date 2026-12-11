@@ -48,6 +48,12 @@ def test_toggle_htmx_returns_star_partial(login, club, character, item):
     assert "HX-Trigger" in response.headers
     assert "toast" in response.headers["HX-Trigger"]
     assert WishlistEntry.objects.filter(character=character, item=item).exists()
+    # Verify the HTMX response contains the updated form
+    content = response.content.decode()
+    assert 'class="wm-favorite-form wm-wish-form"' in content
+    assert 'aria-pressed="true"' in content
+    assert 'name="wish" value="0"' in content
+    assert 'name="next" value="/dashboard/"' in content
 
     # Remove via HTMX
     response = c.post(url, {"wish": "0", "next": "/dashboard/"}, HTTP_HX_REQUEST="true")
@@ -55,6 +61,12 @@ def test_toggle_htmx_returns_star_partial(login, club, character, item):
     assert "HX-Trigger" in response.headers
     assert "toast" in response.headers["HX-Trigger"]
     assert not WishlistEntry.objects.filter(character=character, item=item).exists()
+    # Verify the HTMX response contains the updated form
+    content = response.content.decode()
+    assert 'class="wm-favorite-form wm-wish-form"' in content
+    assert 'aria-pressed="false"' in content
+    assert 'name="wish" value="1"' in content
+    assert 'name="next" value="/dashboard/"' in content
 
 
 def test_toggle_get_returns_405(login, club, character, item):

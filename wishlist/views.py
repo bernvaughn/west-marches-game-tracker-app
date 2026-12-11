@@ -49,11 +49,16 @@ class WishToggleView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, V
         # Handle HTMX request
         if is_htmx(request):
             # Re-render the star partial
+            next_url = request.POST.get("next", request.get_full_path())
+            label = request.POST.get("label") == "1"
             context = {
+                "show_form": True,
                 "item": item,
                 "is_wished": wanted,
                 "club": self.club,
                 "character": character,
+                "next_url": next_url,
+                "label": label,
             }
             response = render(request, "wishlist/_star.html", context)
             return set_hx_headers(
