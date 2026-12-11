@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
+from core.admin_safety import DeleteBlockedByHistoryMixin
 from .models import (
     Club,
     Membership,
@@ -36,11 +37,16 @@ class UserAdmin(BaseUserAdmin):
 
 
 @admin.register(Club)
-class ClubAdmin(admin.ModelAdmin):
+class ClubAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     list_display = ["name", "slug", "created"]
     search_fields = ["name", "slug"]
     date_hierarchy = "created"
     ordering = ["name"]
+
+    def delete_block_reason(self, obj):
+        if obj.characters.exists() or obj.ledger_entries.exists():
+            return "This club has characters or ledger entries, so it cannot be deleted."
+        return ""
 
 
 @admin.register(Membership)

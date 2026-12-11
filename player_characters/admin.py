@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from core.admin_safety import DeleteBlockedByHistoryMixin
 from starting_equipment.models import MagicStartingSlot
 
 from .models import (
@@ -28,7 +29,7 @@ class MagicStartingSlotInline(admin.TabularInline):
 
 
 @admin.register(Character)
-class CharacterAdmin(admin.ModelAdmin):
+class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     list_display = ["name", "club", "owner", "level", "char_class", "died_on", "archived_at"]
     list_filter = ["club", "level", "died_on", "archived_at"]
     search_fields = ["name", "char_class"]
@@ -44,6 +45,11 @@ class CharacterAdmin(admin.ModelAdmin):
     inlines = [MagicStartingSlotInline]
     date_hierarchy = "created"
     ordering = ["-created"]
+
+    def delete_block_reason(self, obj):
+        if obj.ledger_entries.exists() or obj.status_changes.exists():
+            return "This character has ledger entries or status changes, so it cannot be deleted."
+        return ""
 
     def _ability_fieldsets():
         """Physical and Mental fieldsets built from the one ABILITY_GROUPS source."""
