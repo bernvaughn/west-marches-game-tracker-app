@@ -45,8 +45,25 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
 
     from playwright.sync_api import sync_playwright
 
+    from shops.models import Shop
+
     user = User.objects.get(email="gm@example.com")
     session_id = _session_id(user)
+
+    club = user.memberships.filter(is_club_admin=True).first().club
+
+    # Remove demo-created shops so we start with exactly 3 shops.
+    Shop.objects.filter(club=club).delete()
+
+    # Create 3 shops with non-uniform gaps: A=1, B=0, C=2 (mid-range for focus test).
+    a = Shop.objects.create(club=club, name="Alpha", street_position=0)
+    b = Shop.objects.create(club=club, name="Bravo", street_position=2)
+    c = Shop.objects.create(club=club, name="Charlie", street_position=4)
+
+    from shops.models import Rotation
+
+    rot = Rotation.objects.create(club=club, name="Always", open_date="2000-01-01")
+    rot.shops.add(a, b, c)
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -72,28 +89,34 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
                 f"Plus icon href should use bootstrap-icons sprite: {plus_href}"
             )
 
-            # Click plus and check the grid blank count increases.
-            gap_count_before = page.locator(".wm-gap-count").first.text_content()
-            plus.click()
-            page.wait_for_timeout(200)
-            gap_count_after = page.locator(".wm-gap-count").first.text_content()
-            assert int(gap_count_after) == int(gap_count_before) + 1, (
-                f"Gap count should increase from {gap_count_before} to {gap_count_after}"
-            )
+            # Test focus with mid-range gap (Bravo starts at gap 1).
+            # Select the Bravo row's plus button.
+            bravo_row = page.locator(".wm-gap-row:has-text('Bravo')")
+            bravo_plus = bravo_row.locator(".wm-gap-plus")
+            bravo_minus = bravo_row.locator(".wm-gap-minus")
+            bravo_count = bravo_row.locator(".wm-gap-count")
 
-            # Focus should stay on the pressed button.
+            # Click plus on Bravo (gap 1 -> 2). Focus should stay on plus.
+            bravo_plus.click()
+            page.wait_for_timeout(200)
+            assert bravo_count.text_content() == "2"
             _wait_for(page, "document.activeElement.classList.contains('wm-gap-plus')")
 
-            # Click minus to go back.
-            minus.click()
+            # Click minus on Bravo (gap 2 -> 1). Focus should stay on minus.
+            bravo_minus.click()
             page.wait_for_timeout(200)
-            gap_count_back = page.locator(".wm-gap-count").first.text_content()
-            assert gap_count_back == gap_count_before, (
-                f"Gap count should return to {gap_count_before}"
-            )
-
-            # Focus should stay on the pressed button.
+            assert bravo_count.text_content() == "1"
             _wait_for(page, "document.activeElement.classList.contains('wm-gap-minus')")
+
+            # Icons should use the real bootstrap-icons sprite.
+            minus_href = minus.locator("svg use").get_attribute("href")
+            assert "bootstrap-icons" in minus_href and minus_href.endswith("#dash-lg"), (
+                f"Minus icon href should use bootstrap-icons sprite: {minus_href}"
+            )
+            plus_href = plus.locator("svg use").get_attribute("href")
+            assert "bootstrap-icons" in plus_href and plus_href.endswith("#plus-lg"), (
+                f"Plus icon href should use bootstrap-icons sprite: {plus_href}"
+            )
 
             # Save the layout.
             page.get_by_role("button", name="Save street layout").click()
@@ -102,25 +125,58 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
             # Reload and check the grid still shows the saved gaps.
             page.reload()
             page.wait_for_load_state("networkidle")
-            gap_count_reloaded = page.locator(".wm-gap-count").first.text_content()
-            msg = (
-                f"After save+reload, gap count should be {gap_count_before}, "
-                f"got {gap_count_reloaded}"
-            )
-            assert gap_count_reloaded == gap_count_before, msg
+            assert bravo_count.text_content() == "1"
 
             # Compare editor grid with player street at 390px.
-            # At minimum, verify shops appear on both.
-            editor_shop_count = page.locator("#street-editor-grid [data-lot='shop']").count()
-            assert editor_shop_count > 0, "Editor grid should show at least one shop"
+            # Extract blank counts before each open shop from the editor grid.
+            editor_blanks = page.evaluate(
+                """() => {
+                    const grid = document.querySelector("#street-editor-grid");
+                    const lots = Array.from(grid.querySelectorAll(".wm-street-lot"));
+                    const shops = lots.filter(
+                        l => l.dataset.lot === 'shop' && l.dataset.open === '1'
+                    );
+                    const blanks = [];
+                    for (const shop of shops) {
+                        let count = 0;
+                        for (let i = lots.indexOf(shop) - 1; i >= 0; i--) {
+                            if (lots[i].dataset.lot === 'shop') break;
+                            count++;
+                        }
+                        blanks.push(count);
+                    }
+                    return blanks;
+                }"""
+            )
 
             # Navigate to the player street.
             page.goto(f"{live_server.url}/c/demo/")
             page.wait_for_load_state("networkidle")
 
-            # The player street should show the same open shops.
-            player_shop_count = page.locator(".wm-street-lot[data-lot='shop']").count()
-            assert player_shop_count > 0, "Player street should show at least one shop"
+            # Extract blank counts before each open shop from the player street.
+            player_blanks = page.evaluate(
+                """() => {
+                    const lots = Array.from(document.querySelectorAll(".wm-street-lot"));
+                    const shops = lots.filter(
+                        l => l.dataset.lot === 'shop' && l.dataset.open === '1'
+                    );
+                    const blanks = [];
+                    for (const shop of shops) {
+                        let count = 0;
+                        for (let i = lots.indexOf(shop) - 1; i >= 0; i--) {
+                            if (lots[i].dataset.lot === 'shop') break;
+                            count++;
+                        }
+                        blanks.push(count);
+                    }
+                    return blanks;
+                }"""
+            )
+
+            # Compare blank counts before each open shop.
+            assert editor_blanks == player_blanks, (
+                f"Editor blanks {editor_blanks} != player blanks {player_blanks}"
+            )
         finally:
             browser.close()
 
@@ -215,8 +271,12 @@ def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, wi
             assert counts == ["0", "1", "2"], f"Initial counts should be 0,1,2: {counts}"
 
             # Drag Charlie to first position using drag events.
-            charlie_selector = '#street-editor-grid [data-lot="shop"][data-shop-id="' + c.pk + '"]'
-            alpha_selector = '#street-editor-grid [data-lot="shop"][data-shop-id="' + a.pk + '"]'
+            charlie_selector = (
+                '#street-editor-grid [data-lot="shop"][data-shop-id="' + str(c.pk) + '"]'
+            )
+            alpha_selector = (
+                '#street-editor-grid [data-lot="shop"][data-shop-id="' + str(a.pk) + '"]'
+            )
 
             # Dispatch drag events via page.evaluate with a DataTransfer.
             page.evaluate(
