@@ -19,8 +19,6 @@ from shops.models import Rotation, Shop
 
 pytestmark = [pytest.mark.django_db]
 
-from agent_access.tests.conftest import H
-
 
 def _shop(temp_id, name, start_date=None, end_date=None):
     payload = {"name": name, "sell_percent": 100, "buy_percent": 50}

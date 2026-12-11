@@ -9,8 +9,6 @@ from agent_access.models import ProposedChange
 
 pytestmark = [pytest.mark.django_db]
 
-from agent_access.tests.conftest import H
-
 
 # =============================================================================
 # field_label and field_help

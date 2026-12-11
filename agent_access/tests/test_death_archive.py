@@ -8,7 +8,6 @@ from django.urls import reverse
 from accounts.models import Membership
 from agent_access.models import ProposedBatch, ProposedLine
 from agent_access.services.confirm import ConfirmError, confirm_batch
-from agent_access.tokens import create_token
 from ledger.models import LedgerEntry
 from ledger.services import coin_balance
 from player_characters.models import Character

@@ -18,6 +18,7 @@ H = {"HTTP_HOST": "testserver"}
 @pytest.fixture
 def call(mcp_raw):
     """Shared fixture to call MCP tools via mcp_raw with testserver host."""
+
     def _call(secret, tool, **arguments):
         body = {
             "jsonrpc": "2.0",

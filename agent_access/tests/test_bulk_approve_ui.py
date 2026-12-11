@@ -28,7 +28,6 @@ def club_admin_client(club_admin, login):
     return login(club_admin)
 
 
-
 @pytest.fixture
 def make_pending_change(club, gm_connection):
     """Factory to create pending ProposedChange instances."""

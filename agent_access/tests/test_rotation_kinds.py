@@ -12,7 +12,6 @@ from django.utils import timezone
 from agent_access.change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from agent_access.models import ProposedChange
 from agent_access.services.changes import approve, propose, reject, undo
-from agent_access.tests.conftest import H
 from shops.models import Rotation, Shop
 
 pytestmark = [pytest.mark.django_db]

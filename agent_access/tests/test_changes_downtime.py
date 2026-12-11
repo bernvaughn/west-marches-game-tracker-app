@@ -17,8 +17,6 @@ from items.models import Item
 
 pytestmark = [pytest.mark.django_db]
 
-from agent_access.tests.conftest import H
-
 
 def _today():
     return timezone.localdate()

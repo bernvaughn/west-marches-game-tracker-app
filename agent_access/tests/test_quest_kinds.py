@@ -17,8 +17,6 @@ from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 
 pytestmark = [pytest.mark.django_db]
 
-from agent_access.tests.conftest import H
-
 
 def _today():
     return timezone.localdate()

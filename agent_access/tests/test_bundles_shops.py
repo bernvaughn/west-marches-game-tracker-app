@@ -20,8 +20,6 @@ from shops.models import Shop, ShopStock
 
 pytestmark = [pytest.mark.django_db]
 
-from agent_access.tests.conftest import H
-
 
 @pytest.fixture
 def call_view(client):
