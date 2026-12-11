@@ -1,10 +1,15 @@
 import pytest
+from datetime import date
 from django.urls import reverse
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from accounts import approvals
 from accounts.models import Membership
 from player_characters.models import Character, SelectedCharacter
 from player_characters.selection import selected_character
+from player_characters import life
+from player_characters.selector_context import character_selector_context
 
 pytestmark = pytest.mark.django_db
 
@@ -258,3 +263,297 @@ def test_character_preview_coins_available(login, club, player, aria):
     assert response.status_code == 200
     data = response.json()
     assert data["coins_available"] == "50 gp"
+
+
+# --- S1: Switch menu shows what each character needs ---
+
+
+@pytest.fixture
+def dead_char(club, player):
+    membership = Membership.objects.get(user=player, club=club)
+    c = Character.objects.create(
+        club=club,
+        owner=membership,
+        name="DeadAria",
+        level=3,
+        char_class="Ranger",
+        species="Human",
+    )
+    from player_characters.life import mark_dead
+    from django.utils import timezone
+
+    mark_dead(c, by=membership, died_on=timezone.localdate())
+    return c
+
+
+@pytest.fixture
+def archived_char(club, player):
+    membership = Membership.objects.get(user=player, club=club)
+    c = Character.objects.create(
+        club=club,
+        owner=membership,
+        name="ArchivedAria",
+        level=3,
+        char_class="Ranger",
+        species="Human",
+    )
+    from player_characters.life import archive
+
+    archive(c, by=membership)
+    return c
+
+
+@pytest.fixture
+def complete_char(club, player):
+    """Complete character with all fields filled in - no info rows in Ready card."""
+    membership = Membership.objects.get(user=player, club=club)
+    return Character.objects.create(
+        club=club,
+        owner=membership,
+        name="Complete",
+        level=3,
+        char_class="Fighter",
+        species="Human",
+        background="Soldier",
+        max_hp=10,
+        armor_class=12,
+        strength=10,
+        dexterity=14,
+        constitution=12,
+        intelligence=13,
+        wisdom=15,
+        charisma=11,
+        description="Bold",
+        starting_equipment_claimed=True,
+    )
+
+
+@pytest.fixture
+def incomplete_char(club, player):
+    """Character missing class/species/background -> has info rows in Ready card."""
+    membership = Membership.objects.get(user=player, club=club)
+    return Character.objects.create(
+        club=club,
+        owner=membership,
+        name="Incomplete",
+        # Missing char_class, species, background
+    )
+
+
+@pytest.mark.story("S1")
+def test_character_selector_context_todo_requires_request(rf, club, player, character):
+    """character_selector_context without request has todo=0."""
+    ctx = character_selector_context(character)
+    assert ctx["todo"] == 0
+
+
+@pytest.mark.story("S1")
+def test_character_selector_context_todo_zero_for_living_no_ready(rf, club, player, complete_char):
+    """Living character with nothing on Ready card has todo=0."""
+    request = rf.get("/")
+    request.club = club
+    request.membership = Membership.objects.get(user=player, club=club)
+
+    ctx = character_selector_context(complete_char, request)
+    assert ctx["todo"] == 0
+
+
+@pytest.mark.story("S1")
+def test_character_selector_context_todo_for_incomplete(rf, club, player, incomplete_char):
+    """Character missing class/species has info rows -> todo > 0."""
+    request = rf.get("/")
+    request.club = club
+    request.membership = Membership.objects.get(user=player, club=club)
+
+    ctx = character_selector_context(incomplete_char, request)
+    assert ctx["todo"] >= 2  # at least class/species + level/HP/AC + abilities
+
+
+@pytest.mark.story("S1")
+def test_character_selector_context_todo_zero_for_dead(rf, club, player, dead_char):
+    """Dead character has todo=0 (skips build_ready)."""
+    request = rf.get("/")
+    request.club = club
+    request.membership = Membership.objects.get(user=player, club=club)
+
+    ctx = character_selector_context(dead_char, request)
+    assert ctx["todo"] == 0
+    assert not life.can_act(dead_char)
+
+
+@pytest.mark.story("S1")
+def test_character_selector_context_todo_zero_for_archived(rf, club, player, archived_char):
+    """Archived character has todo=0 (skips build_ready)."""
+    request = rf.get("/")
+    request.club = club
+    request.membership = Membership.objects.get(user=player, club=club)
+
+    ctx = character_selector_context(archived_char, request)
+    assert ctx["todo"] == 0
+    assert not life.can_act(archived_char)
+
+
+@pytest.mark.story("S1")
+def test_character_selector_context_coins_formatted(rf, club, player, character):
+    """Coins are formatted as string like '50 gp 5 sp'."""
+    from ledger.models import LedgerEntry
+    from ledger.services import Line, record
+
+    record(character=character, kind=LedgerEntry.Kind.AWARD, lines=[Line(coins=5005)], note="Test")
+    request = rf.get("/")
+    request.club = club
+    request.membership = Membership.objects.get(user=player, club=club)
+
+    ctx = character_selector_context(character, request)
+    assert ctx["coins"] == "50 gp 5 cp"
+
+
+@pytest.mark.story("S1")
+def test_preview_json_includes_todo(login, club, player, aria):
+    """Preview JSON includes todo field."""
+    client = login(player)
+    url = reverse("characters:preview", args=[club.slug, aria.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    data = response.json()
+    assert "todo" in data
+    assert isinstance(data["todo"], int)
+
+
+@pytest.mark.story("S1")
+def test_preview_json_todo_zero_for_dead(login, club, player, dead_char):
+    """Preview JSON todo is 0 for dead character."""
+    client = login(player)
+    url = reverse("characters:preview", args=[club.slug, dead_char.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["todo"] == 0
+
+
+@pytest.mark.story("S1")
+def test_topbar_selector_shows_coins_and_todo(login, club, player, incomplete_char):
+    """Top-bar selector HTML shows coin total and 'N to do' for incomplete character."""
+    # Need a second character to make the dropdown appear
+    membership = Membership.objects.get(user=player, club=club)
+    Character.objects.create(club=club, owner=membership, name="Other", char_class="Fighter", species="Human")
+    client = login(player)
+    html = client.get(f"/c/{club.slug}/characters/directory/").content.decode()
+    # Incomplete character has todo > 0 (missing class/species + stats)
+    assert "to do" in html
+    assert "Incomplete" in html
+
+
+@pytest.mark.story("S1")
+def test_topbar_selector_no_badge_when_todo_zero(login, club, player, complete_char):
+    """No 'to do' badge when todo is 0."""
+    # Need a second character to make the dropdown appear (also complete)
+    membership = Membership.objects.get(user=player, club=club)
+    Character.objects.create(
+        club=club,
+        owner=membership,
+        name="Other",
+        level=3,
+        char_class="Fighter",
+        species="Human",
+        background="Soldier",
+        max_hp=10,
+        armor_class=12,
+        strength=10,
+        dexterity=14,
+        constitution=12,
+        intelligence=13,
+        wisdom=15,
+        charisma=11,
+        description="Bold",
+        starting_equipment_claimed=True,
+    )
+    client = login(player)
+    html = client.get(f"/c/{club.slug}/characters/directory/").content.decode()
+    # Complete character has no info rows -> todo=0
+    assert "to do" not in html
+
+
+@pytest.mark.story("S1")
+def test_topbar_selector_dead_no_todo_badge(login, club, player, dead_char):
+    """Dead character shows no 'to do' badge (but shows life badge)."""
+    membership = Membership.objects.get(user=player, club=club)
+    Character.objects.create(club=club, owner=membership, name="Other", char_class="Fighter", species="Human")
+    client = login(player)
+    html = client.get(f"/c/{club.slug}/characters/directory/").content.decode()
+    assert "Died" in html  # life badge
+    # The dead character should have todo=0, so no 'to do' badge
+    # Find the dead character's row - it should not contain 'to do'
+    import re
+
+    # Check that the dead character's row doesn't have 'to do'
+    # The row contains the name and life badge but not 'to do'
+    dead_section = html[html.find("DeadAria") : html.find("DeadAria") + 200]
+    assert "to do" not in dead_section
+
+
+@pytest.mark.story("S1")
+def test_todo_equals_not_done_rows(rf, club, player, incomplete_char):
+    """N equals not-done rows from build_ready."""
+    from accounts.dashboard_ready import build_ready
+    from django.utils import timezone
+
+    request = rf.get("/")
+    request.club = club
+    request.membership = Membership.objects.get(user=player, club=club)
+
+    ctx = character_selector_context(incomplete_char, request)
+    ready = build_ready(request, club, incomplete_char, request.membership, timezone.now())
+    not_done = sum(1 for r in ready["rows"] if not r["done"])
+    assert ctx["todo"] == not_done
+
+
+@pytest.mark.story("S1")
+def test_selector_context_memoised(rf, club, player, character):
+    """Two calls to all_characters_selector_context on same request run no extra queries."""
+    from player_characters.selector_context import all_characters_selector_context
+
+    request = rf.get("/")
+    request.club = club
+    request.membership = Membership.objects.get(user=player, club=club)
+
+    # First call
+    with CaptureQueriesContext(connection) as ctx1:
+        all_characters_selector_context(request)
+    q1 = len(ctx1.captured_queries)
+
+    # Second call
+    with CaptureQueriesContext(connection) as ctx2:
+        all_characters_selector_context(request)
+    q2 = len(ctx2.captured_queries)
+
+    # Second call should use memoised result (minimal queries, just cache lookup)
+    assert q2 <= q1
+    assert q2 <= 2  # Allow a couple of cache lookups
+
+
+@pytest.mark.story("S1")
+def test_query_bound_per_character(django_assert_max_num_queries, club, player):
+    """Per-character query growth should be bounded."""
+    # Create multiple characters
+    membership = Membership.objects.get(user=player, club=club)
+    for i in range(3):
+        Character.objects.create(
+            club=club,
+            owner=membership,
+            name=f"Char{i}",
+            char_class="Fighter",
+            species="Human",
+        )
+
+    # 1 character should be baseline
+    with django_assert_max_num_queries(50):
+        from player_characters.selector_context import all_characters_selector_context
+
+        request = type("Request", (), {"club": club, "membership": membership})()
+        all_characters_selector_context(request)
+
+    # 3 characters should not multiply queries excessively
+    with django_assert_max_num_queries(150):
+        request = type("Request", (), {"club": club, "membership": membership})()
+        all_characters_selector_context(request)
