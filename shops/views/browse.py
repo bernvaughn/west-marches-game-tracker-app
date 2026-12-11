@@ -117,6 +117,28 @@ STREET_ROW = 8
 SHAPE_KEYS = [v for v, _ in Shop.Building.choices]
 
 
+def slot_gap(position, prev_position, *, min_gap, max_gap):
+    """Gap before a shop at `position` given the previous shop's position.
+
+    First shop (prev_position < 0): clamp(position, 0, max_gap).
+    Others: clamp(position - prev_position - 1, min_gap, max_gap).
+    """
+    if prev_position < 0:
+        return max(0, min(position, max_gap))
+    return max(min_gap, min(position - prev_position - 1, max_gap))
+
+
+def effective_gaps(shops, *, min_gap, max_gap):
+    """Return the list of gaps before each shop in street order (all club shops)."""
+    shops = sorted(shops, key=shop_sort_key)
+    gaps = []
+    prev = -1
+    for s in shops:
+        gaps.append(slot_gap(s.street_position, prev, min_gap=min_gap, max_gap=max_gap))
+        prev = s.street_position
+    return gaps
+
+
 def street_lots(shops, stalls=(), *, min_gap=0, max_gap=2, stall_gap=1, per_row=STREET_ROW):
     """Lay out the street: club shops, then player stalls, padded to whole rows.
 
@@ -128,10 +150,7 @@ def street_lots(shops, stalls=(), *, min_gap=0, max_gap=2, stall_gap=1, per_row=
         return []
     items, prev = [], -1
     for s in shops:
-        if prev < 0 and not items:
-            gap = min(s.street_position, max_gap)
-        else:
-            gap = min(max(max(s.street_position - prev - 1, 0), min_gap), max_gap)
+        gap = slot_gap(s.street_position, prev, min_gap=min_gap, max_gap=max_gap)
         items.extend([(None, None)] * gap)
         items.append((s, None))
         prev = s.street_position

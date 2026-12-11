@@ -169,6 +169,16 @@ def test_seed_demo_creates_starting_equipment_template():
     assert template.class_entries.exists()
     assert template.background_entries.exists()
     assert template.level_coins.exists()
+    # Check that level rows carry a bag with 0 flat coins
+    from starting_equipment.coin_bags import bag_for_level
+
+    for level in range(2, 21):
+        lc = template.level_coins.get(level=level)
+        assert lc.coins_cp == 0
+        assert lc.coin_bag is not None
+        assert lc.coin_bag.name == bag_for_level(level).name
+    # Level 1 has no row
+    assert not template.level_coins.filter(level=1).exists()
 
 
 def test_seed_demo_twice_does_not_duplicate_template():

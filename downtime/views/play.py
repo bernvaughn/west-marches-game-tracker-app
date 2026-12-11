@@ -109,8 +109,8 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             reason = ""
             if character is None:
                 reason = "You have no character."
-            elif life.buy_block_reason(character):
-                reason = life.buy_block_reason(character)
+            elif life.act_block_reason(character):
+                reason = life.act_block_reason(character)
             elif balance < action.cost:
                 reason = "Not enough downtime points."
             cards.append({"action": action, "rewards": rewards, "reason": reason})
