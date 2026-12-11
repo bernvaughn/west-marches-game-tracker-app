@@ -31,8 +31,8 @@ request.user is available via context processors.{% endcomment %}
     <form method="post" action="{% url 'characters:xp_add' club.slug character.pk %}" class="d-inline-flex align-items-center gap-2 flex-wrap">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}">
-      <label for="id_xp" class="visually-hidden">Add XP</label>
-      <input type="number" name="xp" id="id_xp" min="1" step="1" inputmode="numeric" class="form-control form-control-sm w-auto" placeholder="Add XP" aria-label="Add XP" required>
+      <label for="id_xp_{{ character.pk }}" class="visually-hidden">Add XP</label>
+      <input type="number" name="xp" id="id_xp_{{ character.pk }}" min="1" step="1" inputmode="numeric" class="form-control form-control-sm w-auto" placeholder="Add XP" aria-label="Add XP" required>
       <button type="submit" class="btn btn-sm btn-outline-primary">Add XP</button>
     </form>
 

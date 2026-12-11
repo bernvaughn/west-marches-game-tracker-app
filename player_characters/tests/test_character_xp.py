@@ -151,6 +151,26 @@ def test_dead_character_no_form_and_403(club, login, player, character):
     assert resp.status_code == 403
 
 
+def test_add_xp_nonexistent_character_404(club, login, player):
+    """A POST for a missing character returns 404, not 500."""
+    client = login(player)
+    resp = client.post(
+        reverse("characters:xp_add", kwargs={"club_slug": club.slug, "pk": 99999}),
+        {"xp": 100},
+    )
+    assert resp.status_code == 404
+
+
+def test_level_up_nonexistent_character_404(club, login, player):
+    """A POST for a missing character returns 404, not 500."""
+    client = login(player)
+    resp = client.post(
+        reverse("characters:level_up", kwargs={"club_slug": club.slug, "pk": 99999}),
+        {"level": 5},
+    )
+    assert resp.status_code == 404
+
+
 def test_archived_character_no_form_and_403(club, login, player, character):
     _set(character, xp=1000, level=2, archived_at="2024-01-01T00:00:00Z")
     content = login(player).get(detail_url(club, character)).content.decode()
@@ -160,6 +180,33 @@ def test_archived_character_no_form_and_403(club, login, player, character):
         xp_add_url(club, character), {"xp": 100, "next": detail_url(club, character)}
     )
     assert resp.status_code == 403
+
+
+def test_add_xp_locked_path_adds_from_locked_value(club, login, player, character):
+    """add_xp reads XP from the locked row, not the unlocked instance."""
+    _set(character, xp=1000, level=2)
+    client = login(player)
+    resp = client.post(
+        xp_add_url(club, character), {"xp": 500, "next": detail_url(club, character)}
+    )
+    assert resp.status_code == 302
+    character.refresh_from_db()
+    assert character.xp == 1500
+
+
+def test_add_xp_cap_check_uses_locked_value(club, login, player, character):
+    """Cap check reads XP from the locked row."""
+    _set(character, xp=9_900_000, level=20)
+    client = login(player)
+    resp = client.post(
+        xp_add_url(club, character), {"xp": 200_000, "next": detail_url(club, character)}
+    )
+    assert resp.status_code == 302
+    character.refresh_from_db()
+    assert character.xp == 9_900_000
+    resp2 = client.get(resp.url)
+    messages = [m.message for m in resp2.context["messages"]]
+    assert any("exceed" in m for m in messages)
 
 
 # --- Level Up tests ---

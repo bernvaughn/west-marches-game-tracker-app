@@ -10,6 +10,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_member_required
+from accounts.scoping import club_get_object_or_404
 from player_characters.access import owns_character
 from player_characters.life import can_act
 from player_characters.models import Character
@@ -27,9 +28,7 @@ class AddXPForm(forms.Form):
 @require_POST
 def add_xp(request, club_slug, pk):
     """Add XP to the character. Owner only, alive and not archived."""
-    character = Character.objects.select_related("club", "owner__user").get(
-        pk=pk, club__slug=club_slug
-    )
+    character = club_get_object_or_404(request, Character, pk=pk)
     if not owns_character(request.user, character) or not can_act(character):
         raise PermissionDenied
 
@@ -39,17 +38,16 @@ def add_xp(request, club_slug, pk):
         return _redirect_back(request, club_slug, pk)
 
     xp_to_add = form.cleaned_data["xp"]
-    if character.xp is None:
-        messages.error(request, "Set starting XP in the edit form first.")
-        return _redirect_back(request, club_slug, pk)
-
-    new_total = character.xp + xp_to_add
-    if new_total > MAX_XP_CAP:
-        messages.error(request, f"Total XP would exceed {MAX_XP_CAP:,}.")
-        return _redirect_back(request, club_slug, pk)
 
     with transaction.atomic():
         locked = Character.objects.select_for_update().get(pk=character.pk)
+        if locked.xp is None:
+            messages.error(request, "Set starting XP in the edit form first.")
+            return _redirect_back(request, club_slug, pk)
+        new_total = locked.xp + xp_to_add
+        if new_total > MAX_XP_CAP:
+            messages.error(request, f"Total XP would exceed {MAX_XP_CAP:,}.")
+            return _redirect_back(request, club_slug, pk)
         locked.xp = new_total
         locked.save(update_fields=["xp"])
 
@@ -61,9 +59,7 @@ def add_xp(request, club_slug, pk):
 @require_POST
 def level_up(request, club_slug, pk):
     """Level up the character to the XP-allowed level. Owner only, alive and not archived."""
-    character = Character.objects.select_related("club", "owner__user").get(
-        pk=pk, club__slug=club_slug
-    )
+    character = club_get_object_or_404(request, Character, pk=pk)
     if not owns_character(request.user, character) or not can_act(character):
         raise PermissionDenied
 
