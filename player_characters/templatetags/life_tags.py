@@ -2,7 +2,7 @@
 
 from django import template
 
-from player_characters.life import act_block_reason, buy_block_reason
+from player_characters.life import act_block_reason, buy_block_reason, inventory_lock_url
 
 register = template.Library()
 
@@ -21,6 +21,14 @@ def act_block_reason_filter(character):
     if character is None:
         return ""
     return act_block_reason(character)
+
+
+@register.filter(name="inventory_lock_url")
+def inventory_lock_url_filter(character):
+    """Return the next open starting-items step URL, or empty string for None/unlocked."""
+    if character is None:
+        return ""
+    return inventory_lock_url(character)
 
 
 @register.filter
