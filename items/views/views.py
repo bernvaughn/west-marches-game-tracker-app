@@ -1,9 +1,9 @@
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-import django.db.models as models
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -92,7 +92,7 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 # Valid tags for this club: active OR in-use (on at least one item)
                 valid_tags = (
                     ItemTag.objects.filter(club=request.club, pk__in=valid_tag_ids)
-                    .filter(models.Q(retired=False) | models.Q(items__isnull=False))
+                    .filter(Q(retired=False) | Q(items__isnull=False))
                     .distinct()
                 )
                 valid_tag_ids = list(valid_tags.values_list("pk", flat=True))
@@ -115,35 +115,35 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
             items.sort(key=lambda i: (i.weight_hundredth_lb is None, i.weight_hundredth_lb or 0))
         elif weight_sort == "desc":
             items.sort(key=lambda i: (i.weight_hundredth_lb is None, -(i.weight_hundredth_lb or 0)))
-        # Build sort URLs preserving other params including validated tags
-        query_pairs = parse_qsl(request.META.get("QUERY_STRING", ""))
-        # Drop weight, tag, and q keys (q will be added back if present)
-        base_params = [(k, v) for k, v in query_pairs if k not in ("weight", "tag", "q")]
-        # Add validated tag IDs
-        for tid in valid_tag_ids:
-            base_params.append(("tag", str(tid)))
-        if q:
-            base_params.append(("q", q))
-
-        def url_for(sort_val):
-            params = list(base_params)
-            if sort_val:
-                params.append(("weight", sort_val))
-            return "?" + urlencode(params) if params else ""
-
-        weight_off_url = url_for("")
-        weight_asc_url = url_for("asc")
-        weight_desc_url = url_for("desc")
-        # retired_qs now includes no_weight, q, and validated tags
-        retired_qs_parts = list(base_params)
-        retired_qs_parts.append(("retired", "1"))
-        retired_qs = "&" + urlencode(retired_qs_parts) if retired_qs_parts else ""
-        # Hide retired link keeps magic_type, no_weight, q, and validated tags
-        hide_qs_parts = list(base_params)
+        # Build filter parts: magic_type, no_weight, validated tags, q
+        filter_parts = []
+        if magic_type:
+            filter_parts.append(("magic_type", magic_type))
         if no_weight:
-            hide_qs_parts.append(("no_weight", "1"))
-        hide_retired_qs = "?" + urlencode(hide_qs_parts) if hide_qs_parts else ""
-        # Clear link drops q and tag, keeps retired=1 if showing retired
+            filter_parts.append(("no_weight", "1"))
+        for tid in valid_tag_ids:
+            filter_parts.append(("tag", str(tid)))
+        if q:
+            filter_parts.append(("q", q))
+
+        # Sort links preserve filter parts + retired state
+        def sort_url(sort_val):
+            parts = list(filter_parts)
+            if show_retired:
+                parts.append(("retired", "1"))
+            if sort_val:
+                parts.append(("weight", sort_val))
+            return "?" + urlencode(parts) if parts else ""
+
+        weight_off_url = sort_url("")
+        weight_asc_url = sort_url("asc")
+        weight_desc_url = sort_url("desc")
+        # Show retired link: retired=1 + filter parts
+        show_parts = [("retired", "1")] + filter_parts
+        retired_qs = "&" + urlencode(show_parts) if show_parts else ""
+        # Hide retired link: filter parts only (no retired=1)
+        hide_retired_qs = "?" + urlencode(filter_parts) if filter_parts else ""
+        # Clear link: retired=1 if currently showing retired, else empty
         clear_url = request.path + ("?retired=1" if show_retired else "")
         result_count = len(items)
         searching = bool(q)
