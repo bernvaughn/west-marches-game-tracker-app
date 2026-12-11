@@ -5,19 +5,72 @@ from django.shortcuts import redirect, render
 
 from items.models import ClubWeightSettings
 
-from ..forms.club_settings import ClubSettingsForm, ClubWeightSettingsForm
+from ..features import set_feature
+from ..features_open_work import open_work_for
+from ..forms.club_settings import (
+    ClubSettingsForm,
+    ClubWeightSettingsForm,
+    FeaturesForm,
+)
 from ..permissions import club_admin_required
 
 
 @club_admin_required
 def club_settings(request, club_slug):
-    """Allow club admins to edit the club's time zone and weight settings."""
+    """Allow club admins to edit the club's time zone, weight, and feature settings."""
     club = request.club
     weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=club)
 
+    # Always instantiate the features form so it's in context for all render paths.
+    features_form = FeaturesForm(club, request.POST if request.method == "POST" else None)
+
     if request.method == "POST":
         form_key = request.POST.get("form")
-        if form_key == "weight" or "count_coin_weight" in request.POST:
+        if form_key == "features":
+            # Features card ("Save features").
+            form = ClubSettingsForm(instance=club)
+            weight_form = ClubWeightSettingsForm(instance=weight_settings)
+
+            if features_form.is_valid():
+                turn_on, turn_off = features_form.changes()
+
+                if turn_off and not request.POST.get("confirm"):
+                    # Turning off at least one feature without confirm: show confirm step.
+                    # Do NOT save anything yet.
+                    confirm_context = {key: open_work_for(club, [key])[key] for key in turn_off}
+                    context = _build_context(
+                        club,
+                        form,
+                        weight_form,
+                        features_form,
+                        features_confirm=confirm_context,
+                    )
+                    return render(request, "accounts/clubs/settings.html", context)
+
+                # Either no features turning off, or confirm=1 posted: save changes.
+                for key in turn_on:
+                    set_feature(club, key, True)
+                for key in turn_off:
+                    set_feature(club, key, False)
+
+                # Build a human-readable summary of what changed.
+                changed_labels = []
+                for key in turn_on:
+                    changed_labels.append(f"{_feature_label(key)} on")
+                for key in turn_off:
+                    changed_labels.append(f"{_feature_label(key)} off")
+
+                if changed_labels:
+                    messages.success(request, f"Features saved: {', '.join(changed_labels)}.")
+                else:
+                    messages.info(request, "No feature changes.")
+
+                return redirect("accounts:club_settings", club_slug=club.slug)
+            else:
+                print(f"DEBUG: form errors = {features_form.errors}")
+                print(f"DEBUG: cleaned_data = {features_form.cleaned_data}")
+
+        elif form_key == "weight" or "count_coin_weight" in request.POST:
             # Weight tracking card ("Save weight settings"). An unchecked
             # checkbox sends no field, so POST alone cannot identify the
             # card; the hidden "form" marker does. "count_coin_weight" is
@@ -47,8 +100,12 @@ def club_settings(request, club_slug):
         form = ClubSettingsForm(instance=club)
         weight_form = ClubWeightSettingsForm(instance=weight_settings)
 
-    # The embedded mail cards (contact email, test email) need this context on a
-    # plain page load, not just after their own HTMX actions.
+    context = _build_context(club, form, weight_form, features_form)
+    return render(request, "accounts/clubs/settings.html", context)
+
+
+def _build_context(club, form, weight_form, features_form, features_confirm=None):
+    """Build the template context for club settings."""
     from mail.models import ClubMailSettings, EmailMessage
     from mail.service import (
         email_can_send,
@@ -63,6 +120,7 @@ def club_settings(request, club_slug):
         "club": club,
         "form": form,
         "weight_form": weight_form,
+        "features_form": features_form,
         "settings": ClubMailSettings.objects.get_or_create(club=club)[0],
         "admins": Membership.objects.filter(club=club, is_club_admin=True).select_related("user"),
         "email_on": email_enabled(),
@@ -73,4 +131,14 @@ def club_settings(request, club_slug):
             :10
         ],
     }
-    return render(request, "accounts/clubs/settings.html", context)
+    if features_confirm is not None:
+        context["features_confirm"] = features_confirm
+    return context
+
+
+def _feature_label(key: str) -> str:
+    """Return the human-readable label for a feature key."""
+    from ..features import FEATURES_BY_KEY
+
+    feature = FEATURES_BY_KEY.get(key)
+    return feature.label if feature else key
