@@ -384,6 +384,8 @@ EXCLUDED = {
     "character_options:create": "Admin create modal; POST only for non-HTMX.",
     "character_options:edit": "Admin edit modal; POST only for non-HTMX.",
     "character_options:archive": "POST only.",
+    "characters:xp_add": "POST only.",
+    "characters:level_up": "POST only.",
     "character_options:restore": "POST only.",
     "character_options:delete": "GET shows confirm modal; POST deletes.",
     "character_options:move": "POST only.",
