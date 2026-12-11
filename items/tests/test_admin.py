@@ -521,3 +521,19 @@ def test_admin_weight_units_field_has_min_value(club, item):
     """ItemAdminForm's weight_units field has min_value=1."""
     form = ItemAdminForm(instance=item)
     assert form.fields["weight_units"].min_value == 1
+
+
+@pytest.mark.django_db
+def test_admin_form_refuses_blank_weight_units(club, item):
+    """ItemAdminForm refuses blank weight_units (required=True, no IntegrityError)."""
+    form = ItemAdminForm(
+        data={
+            "name": item.name,
+            "value_cp": item.value_cp,
+            "weight_hundredth_lb": item.weight_hundredth_lb or 100,
+            "weight_units": "",
+        },
+        instance=item,
+    )
+    assert not form.is_valid()
+    assert "weight_units" in form.errors

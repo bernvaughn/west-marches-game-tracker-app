@@ -483,6 +483,34 @@ def test_card_hides_weight_when_none(club):
     assert "Weight</span>" not in html
 
 
+@pytest.mark.django_db
+def test_card_non_stacked_shows_per_item_no_total(club):
+    """Non-stacked item card shows per-item weight, no 'total' line."""
+    item = make_item(club, "Iron Pot", is_stacked=False, weight_hundredth_lb=1000)
+    html = render_to_string(
+        "player_characters/characters/_item_card.html",
+        {"card": type("Card", (), {"item": item, "qty": 3, "use_circles": []})},
+    )
+    assert "Weight</span>" in html
+    assert "10.0 lb" in html
+    assert "total" not in html
+
+
+@pytest.mark.django_db
+def test_card_stacked_shows_total_when_qty_gt_1(club):
+    """Stacked item card shows total weight when qty > 1."""
+    item = make_item(
+        club, "Arrows", is_stacked=True, unit_name="arrow", weight_hundredth_lb=100, weight_units=20
+    )
+    html = render_to_string(
+        "player_characters/characters/_item_card.html",
+        {"card": type("Card", (), {"item": item, "qty": 20, "use_circles": []})},
+    )
+    assert "Weight</span>" in html
+    assert "1.0 lb per 20 arrows" in html
+    assert "1.0 lb total" in html
+
+
 # =============================================================================
 # Shop stock template weight tests
 # =============================================================================

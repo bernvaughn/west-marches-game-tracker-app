@@ -321,3 +321,19 @@ def test_second_apply_changes_nothing_for_stale(club):
     w2 = weights(club)
     assert w2 == w1
     assert "Weights corrected: 0" in out
+
+
+def test_blank_fill_non_stacked_keeps_weight_units_one(club):
+    """Blank-fill for a non-stacked item keeps weight_units = 1."""
+    Item.objects.create(
+        club=club,
+        name="Arrows",
+        weight_hundredth_lb=None,
+        is_stacked=False,
+    )
+
+    run(club, apply=True)
+
+    arrows = Item.objects.get(club=club, name="Arrows")
+    assert arrows.weight_hundredth_lb == 100  # 1 lb per 20 from seed
+    assert arrows.weight_units == 1  # non-stacked keeps default 1
