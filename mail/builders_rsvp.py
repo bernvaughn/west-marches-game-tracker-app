@@ -37,9 +37,7 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
     user = membership.user
 
     # Check for existing answer at send time
-    existing = PlayerRSVP.objects.filter(
-        session=session, member=membership
-    ).first()
+    existing = PlayerRSVP.objects.filter(session=session, member=membership).first()
 
     existing_answer = existing.answer if existing else None
 
@@ -99,16 +97,16 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
         html_parts.append(f'<div style="{header_style}">')
         html_parts.append(
             f'<strong style="font-size: 16px;">You answered: '
-            f'{escape(existing_answer.capitalize())}</strong>'
+            f"{escape(existing_answer.capitalize())}</strong>"
         )
-        html_parts.append('</div>')
+        html_parts.append("</div>")
         html_parts.append(f'<div style="{header_style}">')
         html_parts.append('<strong style="font-size: 14px;">Change your answer:</strong>')
-        html_parts.append('</div>')
+        html_parts.append("</div>")
     else:
         html_parts.append(f'<div style="{header_style}">')
         html_parts.append('<strong style="font-size: 16px;">Will you come?</strong>')
-        html_parts.append('</div>')
+        html_parts.append("</div>")
 
     # Button row using table for email client compatibility
     button_styles = {
@@ -122,10 +120,8 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
     )
     cell_style = "padding: 8px; width: 33.3333%;"
 
-    html_parts.append(
-        '<table role="presentation" style="width: 100%; border-collapse: collapse;">'
-    )
-    html_parts.append('<tr>')
+    html_parts.append('<table role="presentation" style="width: 100%; border-collapse: collapse;">')
+    html_parts.append("<tr>")
 
     for answer in answers_to_offer:
         url = tokens[answer]
@@ -135,11 +131,11 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
         style = f"{button_common} {button_styles[answer]}"
         html_parts.append(f'<td style="{cell_style}">')
         html_parts.append(f'<a href="{url}" style="{style}">{escape(label)}</a>')
-        html_parts.append('</td>')
+        html_parts.append("</td>")
 
-    html_parts.append('</tr>')
-    html_parts.append('</table>')
-    html_parts.append('</div>')
+    html_parts.append("</tr>")
+    html_parts.append("</table>")
+    html_parts.append("</div>")
 
     return "\n".join(text_parts), "\n".join(html_parts)
 

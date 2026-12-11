@@ -964,6 +964,7 @@ def test_change_email_contains_old_and_new_times():
 
 # --- Answer awareness tests ---
 
+
 def test_reminder_respects_existing_yes_answer():
     """Member who answered Yes gets 'You answered: Yes' and only Maybe/No buttons."""
     data = _make_club_and_members("ya1")
@@ -1107,7 +1108,7 @@ def test_reminder_member_who_answered_no_gets_no_reminder():
     member1_mem = data["member1_membership"]
     member2_mem = data["member2_membership"]
 
-    _make_session(club, gm, days_from_now=3)
+    session = _make_session(club, gm, days_from_now=3)
     _enable_reminder(member1_mem)
     _enable_reminder(member2_mem)
 
@@ -1138,7 +1139,7 @@ def test_reminder_answer_changes_reflected_on_rebuild():
     member1_mem = data["member1_membership"]
     member2_mem = data["member2_membership"]
 
-    _make_session(club, gm, days_from_now=3, title="D&D Night")
+    session = _make_session(club, gm, days_from_now=3, title="D&D Night")
     _enable_reminder(member1_mem)
     _disable_reminder(member2_mem)
 
@@ -1160,19 +1161,22 @@ def test_reminder_answer_changes_reflected_on_rebuild():
     )
     # Clear NoticeSent to force resend
     from mail.models import NoticeSent
+
     NoticeSent.objects.all().delete()
 
     send_reminders()
-    msg2 = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER, user=data["member1_user"]).order_by("created").last()
+    msg2 = qs.last()
     assert "You answered: Yes" in msg2.payload.text
     assert "Will you come?" not in msg2.payload.text
 
     # Now change to Maybe
-    PlayerRSVP.objects.filter(session=session, member=member1_mem).update(answer=PlayerRSVP.Answer.MAYBE)
+    PlayerRSVP.objects.filter(session=session, member=member1_mem).update(
+        answer=PlayerRSVP.Answer.MAYBE
+    )
     NoticeSent.objects.all().delete()
 
     send_reminders()
-    msg3 = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER, user=data["member1_user"]).order_by("created").last()
+    msg3 = qs.last()
     assert "You answered: Maybe" in msg3.payload.text
     assert "Change to Yes" in msg3.payload.text
     assert "Change to No" in msg3.payload.text
@@ -1186,7 +1190,7 @@ def test_reminder_html_single_card():
     member1_mem = data["member1_membership"]
     member2_mem = data["member2_membership"]
 
-    session = _make_session(club, gm, days_from_now=3)
+    _make_session(club, gm, days_from_now=3)
     _enable_reminder(member1_mem)
     _disable_reminder(member2_mem)
 
@@ -1198,7 +1202,7 @@ def test_reminder_html_single_card():
     # Exactly one card marker (table)
     assert html.count('<table role="presentation"') == 1
     # The card div has border-radius: 6px and overflow: hidden
-    assert html.count('border-radius: 6px; overflow: hidden;') == 1
+    assert html.count("border-radius: 6px; overflow: hidden;") == 1
 
 
 def test_reminder_unsubscribe_after_rsvp_buttons():
@@ -1209,7 +1213,7 @@ def test_reminder_unsubscribe_after_rsvp_buttons():
     member1_mem = data["member1_membership"]
     member2_mem = data["member2_membership"]
 
-    session = _make_session(club, gm, days_from_now=3)
+    _make_session(club, gm, days_from_now=3)
     _enable_reminder(member1_mem)
     _disable_reminder(member2_mem)
 
@@ -1238,17 +1242,18 @@ def test_reminder_no_html_entities_in_text():
         timezone="America/New_York",
     )
     from mail.models import ClubMailSettings
+
     ClubMailSettings.objects.create(club=club)
     admin_user = User.objects.create_user(
         email="admin@test.com", password="pass12345678", display_name="Admin"
     )
-    admin_membership = Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
+    Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
     member_user = User.objects.create_user(
         email="member@test.com", password="pass12345678", display_name="Member"
     )
     member_membership = Membership.objects.create(user=member_user, club=club)
 
-    session = PlaySession.objects.create(
+    PlaySession.objects.create(
         club=club,
         title="D&D Night",
         starts_at=timezone.now() + timedelta(days=3),
@@ -1257,6 +1262,7 @@ def test_reminder_no_html_entities_in_text():
     )
 
     from mail.models import EmailPreference
+
     EmailPreference.objects.create(
         membership=member_membership,
         kind=EmailPreference.Kind.REMINDER,
@@ -1287,11 +1293,12 @@ def test_cancel_email_no_html_entities_in_text():
         timezone="America/New_York",
     )
     from mail.models import ClubMailSettings
+
     ClubMailSettings.objects.create(club=club)
     admin_user = User.objects.create_user(
         email="admin2@test.com", password="pass12345678", display_name="Admin"
     )
-    admin_membership = Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
+    Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
     member_user = User.objects.create_user(
         email="member2@test.com", password="pass12345678", display_name="Member"
     )
@@ -1306,6 +1313,7 @@ def test_cancel_email_no_html_entities_in_text():
     )
 
     from mail.models import EmailPreference
+
     EmailPreference.objects.create(
         membership=member_membership,
         kind=EmailPreference.Kind.REMINDER,
@@ -1318,11 +1326,13 @@ def test_cancel_email_no_html_entities_in_text():
     )
 
     from mail.reminders import send_reminders
+
     send_reminders()
     session.cancelled = True
     session.save()
 
     from mail.models import EmailMessage
+
     msg = EmailMessage.objects.get(kind=EmailMessage.Kind.CANCEL, user=member_user)
     text = msg.payload.text
 
@@ -1343,11 +1353,12 @@ def test_changed_email_no_html_entities_in_text():
         timezone="America/New_York",
     )
     from mail.models import ClubMailSettings
+
     ClubMailSettings.objects.create(club=club)
     admin_user = User.objects.create_user(
         email="admin3@test.com", password="pass12345678", display_name="Admin"
     )
-    admin_membership = Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
+    Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
     member_user = User.objects.create_user(
         email="member3@test.com", password="pass12345678", display_name="Member"
     )
@@ -1362,6 +1373,7 @@ def test_changed_email_no_html_entities_in_text():
     )
 
     from mail.models import EmailPreference
+
     EmailPreference.objects.create(
         membership=member_membership,
         kind=EmailPreference.Kind.REMINDER,
@@ -1375,6 +1387,7 @@ def test_changed_email_no_html_entities_in_text():
 
     from mail.reminders import send_reminders
     from play_sessions.core import from_club_local
+
     send_reminders()
 
     target_date = timezone.now().date() + timedelta(days=3)
@@ -1385,6 +1398,7 @@ def test_changed_email_no_html_entities_in_text():
     session.save()
 
     from mail.models import EmailMessage
+
     msg = EmailMessage.objects.get(kind=EmailMessage.Kind.CHANGE, user=member_user)
     text = msg.payload.text
 
@@ -1410,6 +1424,7 @@ def test_added_to_club_no_html_entities_in_text():
     member_membership = Membership.objects.create(user=member_user, club=club)
 
     from mail.builders import render_email
+
     subject, text, html = render_email(
         "welcome",
         "added_to_club",
@@ -1444,6 +1459,7 @@ def test_welcome_no_html_entities_in_text():
     member_membership = Membership.objects.create(user=member_user, club=club)
 
     from mail.builders import render_email
+
     subject, text, html = render_email(
         "welcome",
         "welcome",
@@ -1472,11 +1488,12 @@ def test_test_email_no_html_entities_in_text():
         slug="bobs-co-test",
         timezone="America/New_York",
     )
-    sender_user = User.objects.create_user(
+    User.objects.create_user(
         email="sender@test.com", password="pass12345678", display_name="Sender's Name"
     )
 
     from mail.builders import render_email
+
     subject, text, html = render_email(
         "test",
         "test",
@@ -1507,7 +1524,7 @@ def test_end_time_on_same_line_in_text():
     member1_mem = data["member1_membership"]
     member2_mem = data["member2_membership"]
 
-    session = _make_session(club, gm, days_from_now=3, title="D&D Night")
+    _make_session(club, gm, days_from_now=3, title="D&D Night")
     _enable_reminder(member1_mem)
     _disable_reminder(member2_mem)
 
@@ -1518,7 +1535,7 @@ def test_end_time_on_same_line_in_text():
 
     # Find the Date line
     lines = text.split("\n")
-    date_lines = [l for l in lines if l.startswith("Date:")]
+    date_lines = [line for line in lines if line.startswith("Date:")]
     assert len(date_lines) == 1
     date_line = date_lines[0]
     # Should contain both start and end time on one line
@@ -1539,16 +1556,18 @@ def test_cancel_end_time_on_same_line_in_text():
     _enable_notice(member1_mem)
 
     from mail.reminders import send_reminders
+
     send_reminders()
     session.cancelled = True
     session.save()
 
     from mail.models import EmailMessage
+
     msg = EmailMessage.objects.get(kind=EmailMessage.Kind.CANCEL, user=data["member1_user"])
     text = msg.payload.text
 
     lines = text.split("\n")
-    date_lines = [l for l in lines if l.startswith("Date:")]
+    date_lines = [line for line in lines if line.startswith("Date:")]
     assert len(date_lines) == 1
     date_line = date_lines[0]
     assert "at" in date_line
@@ -1568,6 +1587,7 @@ def test_change_end_time_on_same_line_in_text():
 
     from mail.reminders import send_reminders
     from play_sessions.core import from_club_local
+
     send_reminders()
 
     target_date = timezone.now().date() + timedelta(days=3)
@@ -1578,12 +1598,13 @@ def test_change_end_time_on_same_line_in_text():
     session.save()
 
     from mail.models import EmailMessage
+
     msg = EmailMessage.objects.get(kind=EmailMessage.Kind.CHANGE, user=data["member1_user"])
     text = msg.payload.text
 
     lines = text.split("\n")
     # New date line should have end time on same line
-    new_date_lines = [l for l in lines if l.startswith("New date:")]
+    new_date_lines = [line for line in lines if line.startswith("New date:")]
     assert len(new_date_lines) == 1
     new_date_line = new_date_lines[0]
     assert "at" in new_date_line
