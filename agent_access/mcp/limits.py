@@ -25,6 +25,14 @@ MAX_SLOTS = 50
 MAX_SLOT_OPTIONS = 20
 MAX_BUNDLE_CHILDREN = 25
 
+# Starting equipment limits
+MAX_STARTING_LINES = 50
+MAX_LINE_QUANTITY = 99
+MAX_CHOICE_GROUP = 50
+STARTING_LEVEL_MIN = 2
+STARTING_LEVEL_MAX = 20
+MAGIC_BANDS = ((2, 4), (5, 10), (11, 16), (17, 20))
+
 MIN_COST = 1
 
 # Cost is a whole number of downtime points, 1 or more. There is no cost unit:
@@ -82,6 +90,7 @@ LIMITS = {
     "max_idempotency_key": MAX_IDEMPOTENCY_KEY,
     "max_pending_per_connection": MAX_PENDING_PER_CONNECTION,
     "max_stock_lines": MAX_STOCK_LINES,
+    "max_starting_lines": MAX_STARTING_LINES,
     "max_limit": MAX_LIMIT,
     "default_list_limit": DEFAULT_LIST_LIMIT,
     "min_cost": MIN_COST,

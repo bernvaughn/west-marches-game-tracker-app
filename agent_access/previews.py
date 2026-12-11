@@ -678,6 +678,14 @@ PREVIEWS = {
     "rotation_retire": preview_rotation,
     "feature_request": preview_plain_text,
     "retire": preview_plain_text,
+    "starting_class_entry": None,
+    "starting_class_entry_remove": None,
+    "starting_background_entry": None,
+    "starting_background_entry_remove": None,
+    "starting_level_grant": None,
+    "starting_level_remove": None,
+    "starting_magic_entitlement": None,
+    "starting_magic_remove": None,
 }
 
 

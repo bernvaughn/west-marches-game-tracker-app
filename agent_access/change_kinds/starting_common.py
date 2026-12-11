@@ -1,0 +1,605 @@
+"""Shared helpers for starting equipment change kinds.
+
+This module contains the contract shared by all starting equipment proposals.
+No model changes. No migrations.
+"""
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from django.db import transaction
+from django.db.models import Q
+
+from agent_access.change_kinds.base import ChangeInvalid
+from agent_access.change_kinds.bundle import TEMP_ID_RE
+from agent_access.mcp.limits import MAX_STARTING_LINES
+from items.models import Item
+from ledger.coins import format_coins
+from starting_equipment.magic import active_template
+from starting_equipment.models import (
+    StartingEquipmentBackgroundEntry,
+    StartingEquipmentBackgroundLine,
+    StartingEquipmentClassEntry,
+    StartingEquipmentClassLine,
+    StartingEquipmentLevelCoins,
+    StartingEquipmentTemplate,
+)
+from character_options.models import (
+    Background,
+    CharacterClass,
+)
+
+
+# --- Template resolution --------------------------------------------------------
+
+
+def resolve_template(club, name: str | None) -> dict[str, Any]:
+    """Resolve a template by name or return the active template.
+
+    Args:
+        club: The club to search in.
+        name: Template name (case-insensitive). Blank or None means active.
+
+    Returns:
+        Dict with: template (StartingEquipmentTemplate), template_id,
+        template_name, active_template_id.
+
+    Raises:
+        ChangeInvalid: If no template found or no active template when name not given.
+    """
+    if name is None or not name.strip():
+        # Use active template
+        active = active_template(club)
+        if active is None:
+            names = list(
+                StartingEquipmentTemplate.objects.for_club(club)
+                .order_by("name")
+                .values_list("name", flat=True)
+            )
+            if names:
+                msg = (
+                    "This club has no active starting equipment template. "
+                    f"Name one of: {', '.join(names)}."
+                )
+            else:
+                msg = "This club has no starting equipment templates. Create one first."
+            raise ChangeInvalid(msg)
+        return {
+            "template": active,
+            "template_id": active.pk,
+            "template_name": active.name,
+            "active_template_id": active.pk,
+        }
+
+    # Look up by name (case-insensitive, club-scoped)
+    tpl = StartingEquipmentTemplate.objects.for_club(club).filter(name__iexact=name.strip()).first()
+    if tpl is None:
+        names = list(
+            StartingEquipmentTemplate.objects.for_club(club)
+            .order_by("name")
+            .values_list("name", flat=True)
+        )
+        msg = f'Unknown starting equipment template "{name}". '
+        if names:
+            msg += f"Available: {', '.join(names)}."
+        else:
+            msg += "This club has no templates."
+        raise ChangeInvalid(msg)
+
+    active = active_template(club)
+    return {
+        "template": tpl,
+        "template_id": tpl.pk,
+        "template_name": tpl.name,
+        "active_template_id": active.pk if active else None,
+    }
+
+
+def template_for_apply(club, payload: dict) -> StartingEquipmentTemplate:
+    """Load the template by template_id from payload for apply/snapshot.
+
+    Args:
+        club: The club.
+        payload: Must contain template_id.
+
+    Returns:
+        The StartingEquipmentTemplate.
+
+    Raises:
+        ChangeInvalid: If template_id missing or template no longer exists.
+    """
+    template_id = payload.get("template_id")
+    if template_id is None:
+        raise ChangeInvalid("template_id is required in payload")
+
+    tpl = StartingEquipmentTemplate.objects.for_club(club).filter(pk=template_id).first()
+    if tpl is None:
+        tpl_name = payload.get("template_name", f"id={template_id}")
+        raise ChangeInvalid(f'The template "{tpl_name}" no longer exists.')
+    return tpl
+
+
+# --- Class and background lookup ------------------------------------------------
+
+
+def lookup_class(club, name: str) -> CharacterClass:
+    """Look up an active CharacterClass by name (case-insensitive).
+
+    Args:
+        club: The club.
+        name: Class name.
+
+    Returns:
+        The CharacterClass.
+
+    Raises:
+        ChangeInvalid: If not found or inactive.
+    """
+    cls = CharacterClass.objects.filter(club=club, name__iexact=name.strip(), is_active=True).first()
+    if cls is None:
+        raise ChangeInvalid(
+            f'There is no active class "{name}" in this club. '
+            "Add it first on the Character options page."
+        )
+    return cls
+
+
+def lookup_background(club, name: str) -> Background:
+    """Look up an active Background by name (case-insensitive).
+
+    Args:
+        club: The club.
+        name: Background name.
+
+    Returns:
+        The Background.
+
+    Raises:
+        ChangeInvalid: If not found or inactive.
+    """
+    bg = Background.objects.filter(club=club, name__iexact=name.strip(), is_active=True).first()
+    if bg is None:
+        raise ChangeInvalid(
+            f'There is no active background "{name}" in this club. '
+            "Add it first on the Character options page."
+        )
+    return bg
+
+
+# --- Line validation ------------------------------------------------------------
+
+
+MAX_LINE_QUANTITY = 99
+MAX_CHOICE_GROUP = 50
+
+
+def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[dict]:
+    """Validate starting equipment lines.
+
+    Args:
+        club: The club.
+        lines: List of line dicts. Each must have exactly one of item_id (int)
+            or item_ref (str matching TEMP_ID_RE). quantity 1-99. Optional
+            choice_group (str, max 50 chars, blank means fixed).
+        allow_refs: Whether to allow item_ref (for bundle children).
+
+    Returns:
+        Cleaned list of line dicts with keys: item_id | item_ref, quantity, choice_group.
+
+    Raises:
+        ChangeInvalid: On any validation failure.
+    """
+    if not isinstance(lines, list):
+        raise ChangeInvalid("lines must be a list")
+    if not lines:
+        raise ChangeInvalid("At least one line is required")
+    if len(lines) > MAX_STARTING_LINES:
+        raise ChangeInvalid(f"At most {MAX_STARTING_LINES} lines allowed per proposal")
+
+    # Collect item_ids for batch lookup
+    item_ids = [line.get("item_id") for line in lines if line.get("item_id") is not None]
+    if item_ids:
+        items = Item.objects.for_club(club).filter(pk__in=item_ids)
+        item_map = {item.pk: item for item in items}
+
+    seen_groups: dict[str, set[int]] = {}  # choice_group -> set of item_ids
+    cleaned = []
+
+    for idx, line in enumerate(lines):
+        if not isinstance(line, dict):
+            raise ChangeInvalid(f"Line {idx}: must be an object")
+
+        # Exactly one of item_id or item_ref
+        has_id = "item_id" in line and line["item_id"] is not None
+        has_ref = allow_refs and "item_ref" in line and line["item_ref"] is not None
+        if has_id and has_ref:
+            raise ChangeInvalid(
+                f"Line {idx}: both item_id and item_ref provided. Use exactly one."
+            )
+        if not has_id and not has_ref:
+            raise ChangeInvalid(f"Line {idx}: requires item_id or item_ref")
+
+        # quantity: int, 1-99 (bool is not int in Python but we check explicitly)
+        qty = line.get("quantity")
+        if not isinstance(qty, int) or isinstance(qty, bool):
+            raise ChangeInvalid(f"Line {idx}: quantity must be an integer")
+        if qty < 1 or qty > MAX_LINE_QUANTITY:
+            raise ChangeInvalid(f"Line {idx}: quantity must be between 1 and {MAX_LINE_QUANTITY}")
+
+        # choice_group: optional string, max 50 chars
+        choice_group = line.get("choice_group", "")
+        if choice_group is not None:
+            choice_group = str(choice_group).strip()
+        if len(choice_group) > MAX_CHOICE_GROUP:
+            raise ChangeInvalid(
+                f"Line {idx}: choice_group must be at most {MAX_CHOICE_GROUP} characters"
+            )
+
+        # item_id validation
+        if has_id:
+            item_id = line["item_id"]
+            if not isinstance(item_id, int):
+                raise ChangeInvalid(f"Line {idx}: item_id must be an integer")
+            if item_id not in item_map:
+                raise ChangeInvalid(f"Line {idx}: unknown item id {item_id}")
+            if item_map[item_id].retired:
+                raise ChangeInvalid(f"Line {idx}: item {item_map[item_id].name} is retired")
+
+        # item_ref validation
+        if has_ref:
+            item_ref = line["item_ref"]
+            if not isinstance(item_ref, str) or not TEMP_ID_RE.match(item_ref):
+                raise ChangeInvalid(
+                    f"Line {idx}: item_ref must match ^\\$[a-z][a-z0-9_]{{0,38}}$"
+                )
+
+        # choice_group rules
+        if choice_group:
+            # Track items per group for duplicate check
+            if has_id:
+                item_id = line["item_id"]
+                group_items = seen_groups.setdefault(choice_group, set())
+                if item_id in group_items:
+                    item = item_map[item_id]
+                    raise ChangeInvalid(
+                        f"Line {idx}: item {item.name} appears twice in choice group "
+                        f"'{choice_group}'"
+                    )
+                group_items.add(item_id)
+
+        cleaned_line = {"quantity": qty}
+        if has_id:
+            cleaned_line["item_id"] = line["item_id"]
+        else:
+            cleaned_line["item_ref"] = line["item_ref"]
+        if choice_group:
+            cleaned_line["choice_group"] = choice_group
+        cleaned.append(cleaned_line)
+
+    # Verify each choice group has 2+ lines
+    for group_name, items_in_group in seen_groups.items():
+        # Count lines in this group
+        count = sum(1 for line in cleaned if line.get("choice_group") == group_name)
+        if count < 2:
+            raise ChangeInvalid(
+                f"Choice group '{group_name}' needs at least 2 lines (has {count})"
+            )
+
+    return cleaned
+
+
+def is_choice(line: dict) -> bool:
+    """Return True if line has a choice_group."""
+    return bool(line.get("choice_group"))
+
+
+# --- Entry snapshot / equality / restore ----------------------------------------
+
+
+@dataclass(frozen=True)
+class EntrySpec:
+    """Spec for generic entry operations."""
+
+    entry_model: Any
+    line_model: Any
+    fk_name: str  # 'class_entry' or 'background_entry'
+    name_field: str  # 'class_option' or 'background_option'
+
+
+CLASS_SPEC = EntrySpec(
+    entry_model=StartingEquipmentClassEntry,
+    line_model=StartingEquipmentClassLine,
+    fk_name="class_entry",
+    name_field="class_option",
+)
+
+BACKGROUND_SPEC = EntrySpec(
+    entry_model=StartingEquipmentBackgroundEntry,
+    line_model=StartingEquipmentBackgroundLine,
+    fk_name="background_entry",
+    name_field="background_option",
+)
+
+
+def entry_snapshot(entry, spec: EntrySpec) -> dict:
+    """Snapshot an entry (class or background) for comparison.
+
+    Returns dict with: min_level, max_level, coins_cp, name (class/background name),
+    lines: sorted list of {item_id, quantity, choice_group}.
+    """
+    name_obj = getattr(entry, spec.name_field)
+    name = name_obj.name if name_obj else ""
+
+    lines = []
+    for line in entry.lines.select_related("item").order_by("choice_group", "id"):
+        lines.append(
+            {
+                "item_id": line.item_id,
+                "quantity": line.quantity,
+                "choice_group": line.choice_group,
+            }
+        )
+
+    data = {
+        "name": name,
+        "coins_cp": entry.coins_cp,
+        "lines": lines,
+    }
+    if spec == CLASS_SPEC:
+        data["min_level"] = entry.min_level
+        data["max_level"] = entry.max_level
+    return data
+
+
+def entries_equal(a: dict, b: dict) -> bool:
+    """Compare two entry snapshots (ignoring line order)."""
+    if a.get("name") != b.get("name"):
+        return False
+    if a.get("coins_cp") != b.get("coins_cp"):
+        return False
+    if a.get("min_level") != b.get("min_level"):
+        return False
+    if a.get("max_level") != b.get("max_level"):
+        return False
+
+    # Compare lines as sorted lists
+    a_lines = sorted(a.get("lines", []), key=lambda x: (x.get("choice_group", ""), x.get("item_id", 0)))
+    b_lines = sorted(b.get("lines", []), key=lambda x: (x.get("choice_group", ""), x.get("item_id", 0)))
+    return a_lines == b_lines
+
+
+def restore_entry(template, spec: EntrySpec, snap: dict, entry=None):
+    """Restore or create an entry from a snapshot.
+
+    Args:
+        template: The StartingEquipmentTemplate.
+        spec: CLASS_SPEC or BACKGROUND_SPEC.
+        snap: Snapshot from entry_snapshot.
+        entry: Existing entry to update, or None to create.
+
+    Returns:
+        The created/updated entry.
+    """
+    with transaction.atomic():
+        if entry is None:
+            # Create new entry
+            create_kwargs = {
+                "template": template,
+                spec.name_field + "_id": _get_option_id(template.club, spec.name_field, snap["name"]),
+                "coins_cp": snap["coins_cp"],
+            }
+            if spec == CLASS_SPEC:
+                create_kwargs["min_level"] = snap["min_level"]
+                create_kwargs["max_level"] = snap["max_level"]
+            entry = spec.entry_model.objects.create(**create_kwargs)
+        else:
+            # Update existing entry
+            entry.coins_cp = snap["coins_cp"]
+            if spec == CLASS_SPEC:
+                entry.min_level = snap["min_level"]
+                entry.max_level = snap["max_level"]
+            entry.save(update_fields=_entry_update_fields(spec))
+
+        # Replace lines
+        entry.lines.all().delete()
+        for line_data in snap.get("lines", []):
+            choice_group = line_data.get("choice_group", "")
+            spec.line_model.objects.create(
+                **{spec.fk_name: entry},
+                item_id=line_data["item_id"],
+                quantity=line_data["quantity"],
+                is_choice=bool(choice_group),
+                choice_group=choice_group,
+            )
+    return entry
+
+
+def _get_option_id(club, name_field: str, name: str) -> int:
+    """Get the ID of a CharacterClass or Background by name (case-insensitive)."""
+    if name_field == "class_option":
+        return CharacterClass.objects.get(club=club, name__iexact=name, is_active=True).pk
+    else:
+        return Background.objects.get(club=club, name__iexact=name, is_active=True).pk
+
+
+def _entry_update_fields(spec: EntrySpec) -> list[str]:
+    if spec == CLASS_SPEC:
+        return ["coins_cp", "min_level", "max_level"]
+    return ["coins_cp"]
+
+
+# --- Level band grouping --------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Band:
+    """A band of consecutive levels with equal coins and bag."""
+
+    min_level: int
+    max_level: int
+    coins_cp: int
+    coin_bag_id: int | None
+
+
+def group_level_bands(rows: list[dict]) -> list[Band]:
+    """Group StartingEquipmentLevelCoins rows into bands.
+
+    Args:
+        rows: List of dicts or model instances with keys/attrs: level, coins_cp,
+            coin_bag_id (or coin_bag). Any order.
+
+    Returns:
+        List of Band objects, sorted by min_level. Consecutive levels with equal
+        coins_cp and coin_bag_id are grouped. A gap or a value change starts a new band.
+    """
+    if not rows:
+        return []
+
+    # Normalize to list of (level, coins_cp, coin_bag_id)
+    normalized = []
+    for row in rows:
+        if hasattr(row, "level"):  # model instance
+            level = row.level
+            coins_cp = row.coins_cp
+            coin_bag_id = row.coin_bag_id
+        else:  # dict
+            level = row["level"]
+            coins_cp = row["coins_cp"]
+            coin_bag_id = row.get("coin_bag_id") or row.get("coin_bag")
+        normalized.append((level, coins_cp, coin_bag_id))
+
+    # Sort by level
+    normalized.sort(key=lambda x: x[0])
+
+    bands = []
+    current_min = current_max = normalized[0][0]
+    current_coins = normalized[0][1]
+    current_bag = normalized[0][2]
+
+    for level, coins_cp, coin_bag_id in normalized[1:]:
+        # Check if consecutive and same values
+        if level == current_max + 1 and coins_cp == current_coins and coin_bag_id == current_bag:
+            current_max = level
+        else:
+            # Close current band, start new
+            bands.append(Band(current_min, current_max, current_coins, current_bag))
+            current_min = current_max = level
+            current_coins = coins_cp
+            current_bag = coin_bag_id
+
+    bands.append(Band(current_min, current_max, current_coins, current_bag))
+    return bands
+
+
+# --- Coin formatter -------------------------------------------------------------
+
+
+def format_cp(cp: int) -> str:
+    """Format copper as 'X cp (Y gp Z sp)' or '0 cp'.
+
+    Examples:
+        0 -> "0 cp"
+        1 -> "1 cp"
+        50 -> "50 cp (5 sp)"
+        500 -> "500 cp (5 gp)"
+        1550 -> "1,550 cp (15 gp 5 sp)"
+        100000 -> "100,000 cp (1,000 gp)"
+    """
+    if cp == 0:
+        return "0 cp"
+    if cp < 0:
+        return f"-{format_cp(-cp)}"
+
+    # Use ledger.coins.format_coins for the gp/sp/cp breakdown
+    formatted = format_coins(cp)
+    if cp < 100:  # Under 1 gp, just show cp and sp
+        return f"{cp:,} cp ({formatted})"
+    else:
+        return f"{cp:,} cp ({formatted})"
+
+
+# --- Review template context ----------------------------------------------------
+
+
+def _build_block(template, entries, lines_by_entry, heading: str, coins_text: str, note: str = "") -> dict:
+    """Build a block dict for the review template."""
+    lines_out = []
+    for line in lines_by_entry:
+        item = line.item
+        lines_out.append(
+            {
+                "item": item,
+                "quantity": line.quantity,
+                "choice_group": line.choice_group,
+                "is_choice": line.is_choice,
+            }
+        )
+    return {
+        "heading": heading,
+        "coins_text": coins_text,
+        "lines": lines_out,
+        "note": note,
+    }
+
+
+def review_context(change, before_entries, after_entries) -> dict:
+    """Build context for the starting_equipment review template.
+
+    Args:
+        change: The ProposedChange.
+        before_entries: List of (entry, lines_queryset) tuples for before state.
+        after_entries: List of (entry, lines_queryset) tuples for after state (from payload).
+
+    Returns:
+        Context dict for the template.
+    """
+    payload = change.effective_payload or {}
+    template_id = payload.get("template_id")
+    active_template_id = payload.get("active_template_id")
+
+    # Check if stored template is active now
+    current_active = active_template(change.club)
+    current_active_id = current_active.pk if current_active else None
+
+    not_active = template_id != current_active_id
+    active_changed = (
+        active_template_id is not None
+        and current_active_id is not None
+        and active_template_id != current_active_id
+    )
+
+    # Build before blocks
+    before_blocks = []
+    for entry, lines in before_entries:
+        if entry is None:
+            continue
+        name = getattr(entry, CLASS_SPEC.name_field if hasattr(entry, "class_option") else BACKGROUND_SPEC.name_field).name
+        coins_text = format_cp(entry.coins_cp)
+        if hasattr(entry, "min_level"):
+            note = f"Levels {entry.min_level}-{entry.max_level}"
+        else:
+            note = ""
+        before_blocks.append(_build_block(None, [entry], lines, name, coins_text, note))
+
+    # Build after blocks
+    after_blocks = []
+    for entry, lines in after_entries:
+        if entry is None:
+            continue
+        name = getattr(entry, CLASS_SPEC.name_field if hasattr(entry, "class_option") else BACKGROUND_SPEC.name_field).name
+        coins_text = format_cp(entry.coins_cp)
+        if hasattr(entry, "min_level"):
+            note = f"Levels {entry.min_level}-{entry.max_level}"
+        else:
+            note = ""
+        after_blocks.append(_build_block(None, [entry], lines, name, coins_text, note))
+
+    return {
+        "change": change,
+        "payload": payload,
+        "before_blocks": before_blocks,
+        "after_blocks": after_blocks,
+        "not_active": not_active,
+        "active_changed": active_changed,
+    }
