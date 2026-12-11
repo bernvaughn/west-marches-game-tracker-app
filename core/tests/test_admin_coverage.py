@@ -23,6 +23,8 @@ from django.contrib import admin as django_admin
 LEFT_OUT_ON_PURPOSE = {
     # mail: holds message bodies with live tokens, deleted after sending
     "mail.EmailPayload",
+    # items: Contract only. Admin comes with the Manage tags slice.
+    "items.ItemTag",
 }
 
 
