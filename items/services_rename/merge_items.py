@@ -56,6 +56,13 @@ def _merge_items(club: Club, source: Item, target: Item, log: Callable[[str], No
     if specs:
         record_many(specs)
 
+    # 4b. Copy the source's tags to the target (club-filtered), before the source
+    # is deleted or retired. The target ends up with the union of both items' tags.
+    source_tags = list(source.tags.filter(club=club))
+    if source_tags:
+        target.tags.add(*source_tags)
+        log(f'    Added {len(source_tags)} tag(s) from "{source.name}" to "{target.name}"')
+
     # 5. Delete or retire source
     deleted = delete_or_retire(source)
     if deleted:
