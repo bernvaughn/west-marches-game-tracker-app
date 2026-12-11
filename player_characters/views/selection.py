@@ -70,7 +70,7 @@ def character_preview(request, club_slug, pk):
     if character not in own_characters(request):
         raise Http404("No such character.")
 
-    ctx = character_selector_context(character)
+    ctx = character_selector_context(character, request)
 
     data = {
         "name": character.name,
@@ -81,5 +81,6 @@ def character_preview(request, club_slug, pk):
         "junk_count": ctx["junk_qty"],
         "junk_value": ctx["junk_value"],
         "downtime": ctx["downtime"],
+        "todo": ctx["todo"],
     }
     return JsonResponse(data)
