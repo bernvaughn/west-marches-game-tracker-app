@@ -7,8 +7,13 @@
 {% if celebration %}
 <section class="wm-quest-celebration" aria-labelledby="quest-celebration-title">
   <div data-fanfare data-container-icon="📜">
+    {% if celebration.quests %}
+    <h2 id="quest-celebration-title">Quests complete: {{ celebration.quests|join:", " }}</h2>
+    <p>{{ celebration.character }} turned them in.</p>
+    {% else %}
     <h2 id="quest-celebration-title">Quest complete: {{ celebration.quest }}</h2>
     <p>{{ celebration.character }} turned it in.</p>
+    {% endif %}
     <span class="wm-fanfare-container-icon">📜</span>
     <div data-wm-reveal>
       <ul>
@@ -23,6 +28,12 @@
 {% include "player_characters/characters/_fanfare_assets.html" %}
 {% endif %}
 <div class="wm-board" hx-get="{% url 'quests:index' club.slug %}" hx-trigger="questCompleted from:body" hx-target=".wm-board" hx-swap="outerHTML" hx-disinherit="hx-swap">
+  {% if turn_in_all_url %}
+  <form method="post" action="{{ turn_in_all_url }}" class="wm-board-turnin-all">
+    {% csrf_token %}
+    <button class="btn btn-primary">Turn in all ready quests ({{ ready_count }})</button>
+  </form>
+  {% endif %}
   {% if board %}
   <ul class="wm-board-grid">
     {% for quest in board %}
