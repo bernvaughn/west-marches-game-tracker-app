@@ -26,6 +26,8 @@ LEFT_OUT_ON_PURPOSE = {
     # starting_equipment: Contract C0 only. Admin screens come in slice S2.
     "starting_equipment.MagicStartingSlot",
     "starting_equipment.MagicItemRequest",
+    # items: Contract only. Admin comes with the Manage tags slice.
+    "items.ItemTag",
 }
 
 

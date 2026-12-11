@@ -4,7 +4,20 @@ Content items are created with ``get_or_create`` by name inside a club so the
 same fixture can be reused across tests without duplicates.
 """
 
-from items.models import ContainerSlot, ContainerSlotOption, Item
+from items.models import ContainerSlot, ContainerSlotOption, Item, ItemTag
+
+
+class ItemTagFactory:
+    """Create item tags with unique default names per call."""
+
+    _counter = 0
+
+    @classmethod
+    def create(cls, club, name=None, **kw):
+        if name is None:
+            cls._counter += 1
+            name = f"tag-{cls._counter}"
+        return ItemTag.objects.create(club=club, name=name, **kw)
 
 
 def _get_or_create_item(club, name, **kw):
@@ -119,3 +132,8 @@ def make_rope(club):
 def make_arrows(club):
     """Arrows: 100 cp per 20 arrows."""
     return make_stacked(club, "Arrows", "arrow", 100, 20)
+
+
+def make_item_tag(club, name=None, **kw):
+    """Thin alias for ``ItemTagFactory.create``."""
+    return ItemTagFactory.create(club, name=name, **kw)
