@@ -138,9 +138,8 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
         weight_off_url = sort_url("")
         weight_asc_url = sort_url("asc")
         weight_desc_url = sort_url("desc")
-        # Show retired link: retired=1 + filter parts
-        show_parts = [("retired", "1")] + filter_parts
-        retired_qs = "&" + urlencode(show_parts) if show_parts else ""
+        # Show retired link: template adds retired=1, retired_qs is filter parts only
+        retired_qs = "&" + urlencode(filter_parts) if filter_parts else ""
         # Hide retired link: filter parts only (no retired=1)
         hide_retired_qs = "?" + urlencode(filter_parts) if filter_parts else ""
         # Clear link: retired=1 if currently showing retired, else empty

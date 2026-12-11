@@ -1,5 +1,7 @@
 """Tests for catalogue tag badges and tag filter (U205)."""
 
+from urllib.parse import parse_qsl, urlsplit
+
 import pytest
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -56,6 +58,19 @@ def other_club_tags(other_club):
 @pytest.fixture
 def membership(club, club_admin):
     return Membership.objects.get(user=club_admin, club=club)
+
+
+def _find_link(soup, text):
+    """Find an anchor whose visible text contains ``text``."""
+    for a in soup.find_all("a"):
+        if text in a.get_text():
+            return a
+    return None
+
+
+def _params(href):
+    """Parse query string from an href into a list of (key, value) pairs."""
+    return parse_qsl(urlsplit(href).query)
 
 
 def test_badges_show_for_each_item(login, club_admin, club, items_with_tags):
@@ -321,36 +336,76 @@ def test_filter_preserves_magic_type_no_weight(login, club_admin, club, items_wi
 
 
 def test_show_retired_link_keeps_tags(login, club_admin, club, items_with_tags, tags):
-    """Show retired link preserves tag filter parameters."""
+    """Show retired link has retired=1 once, plus filter params each once."""
     c = login(club_admin)
 
     # Create a retired item with tag
     retired_item = Item.objects.create(club=club, name="Retired Sword", value_cp=100, retired=True)
     retired_item.tags.add(tags["sword"])
 
-    r = c.get(url("index", club) + f"?tag={tags['sword'].pk}")
+    r = c.get(url("index", club) + f"?tag={tags['sword'].pk}&magic_type=weapon&no_weight=1&q=test")
     assert r.status_code == 200
     content = r.content.decode()
 
-    # Show retired link should include the tag parameter
-    assert "retired=1" in content
-    assert f"tag={tags['sword'].pk}" in content
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(content, "html.parser")
+    show_link = _find_link(soup, "Show retired")
+    assert show_link is not None
+
+    params = _params(show_link.get("href", ""))
+    param_dict = {}
+    for k, v in params:
+        param_dict.setdefault(k, []).append(v)
+
+    # retired=1 exactly once
+    assert param_dict.get("retired") == ["1"]
+
+    # tag appears once
+    assert param_dict.get("tag") == [str(tags["sword"].pk)]
+
+    # magic_type, no_weight, q each once
+    assert param_dict.get("magic_type") == ["weapon"]
+    assert param_dict.get("no_weight") == ["1"]
+    assert param_dict.get("q") == ["test"]
 
 
 def test_hide_retired_link_keeps_tags(login, club_admin, club, items_with_tags, tags):
-    """Hide retired link preserves tag filter parameters."""
+    """Hide retired link has no retired, filter params each once."""
     c = login(club_admin)
 
     # Create a retired item with tag
     retired_item = Item.objects.create(club=club, name="Retired Sword", value_cp=100, retired=True)
     retired_item.tags.add(tags["sword"])
 
-    r = c.get(url("index", club) + f"?tag={tags['sword'].pk}&retired=1")
+    r = c.get(
+        url("index", club)
+        + f"?tag={tags['sword'].pk}&magic_type=weapon&no_weight=1&q=test&retired=1"
+    )
     assert r.status_code == 200
     content = r.content.decode()
 
-    # Hide retired link should include the tag parameter
-    assert f"tag={tags['sword'].pk}" in content
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(content, "html.parser")
+    hide_link = _find_link(soup, "Hide retired")
+    assert hide_link is not None
+
+    params = _params(hide_link.get("href", ""))
+    param_dict = {}
+    for k, v in params:
+        param_dict.setdefault(k, []).append(v)
+
+    # No retired param
+    assert "retired" not in param_dict
+
+    # tag appears once
+    assert param_dict.get("tag") == [str(tags["sword"].pk)]
+
+    # magic_type, no_weight, q each once
+    assert param_dict.get("magic_type") == ["weapon"]
+    assert param_dict.get("no_weight") == ["1"]
+    assert param_dict.get("q") == ["test"]
 
 
 def test_clear_link_drops_tags_keeps_retired(login, club_admin, club, items_with_tags, tags):
@@ -364,11 +419,7 @@ def test_clear_link_drops_tags_keeps_retired(login, club_admin, club, items_with
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(content, "html.parser")
-    clear_link = None
-    for a in soup.find_all("a"):
-        if "Clear" in a.get_text():
-            clear_link = a
-            break
+    clear_link = _find_link(soup, "Clear")
     assert clear_link is not None
     clear_href = clear_link.get("href", "")
     assert "tag=" not in clear_href
@@ -380,13 +431,39 @@ def test_weight_sort_link_keeps_two_tags(login, club_admin, club, items_with_tag
     """Weight sort link preserves two tag parameters."""
     c = login(club_admin)
 
+    # Request with two tags and weight sort asc
     r = c.get(url("index", club) + f"?tag={tags['sword'].pk}&tag={tags['metal'].pk}&weight=asc")
     assert r.status_code == 200
     content = r.content.decode()
 
-    # The sort toggle links should include both tag parameters
-    assert f"tag={tags['sword'].pk}" in content
-    assert f"tag={tags['metal'].pk}" in content
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(content, "html.parser")
+
+    # Find the weight sort link header cell
+    table = soup.select_one("table.wm-items-table")
+    headers = table.select("thead th")
+    weight_th = headers[4]
+    link = weight_th.find("a")
+    assert link is not None
+
+    href = link.get("href", "")
+    params = _params(href)
+    param_dict = {}
+    for k, v in params:
+        param_dict.setdefault(k, []).append(v)
+
+    # Both tag params appear once each
+    assert sorted(param_dict.get("tag", [])) == sorted(
+        [str(tags["sword"].pk), str(tags["metal"].pk)]
+    )
+    assert len(param_dict.get("tag", [])) == 2
+
+    # weight=desc toggles the sort
+    assert param_dict.get("weight") == ["desc"]
+
+    # no_weight does not appear
+    assert "no_weight" not in param_dict
 
 
 def test_tag_options_in_context(login, club_admin, club, items_with_tags, tags):
