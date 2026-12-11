@@ -63,16 +63,14 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
             plus = page.locator(".wm-gap-plus").first
 
             # Icons should use the real bootstrap-icons sprite.
-            assert (
-                minus.locator("svg use")
-                .get_attribute("href")
-                .endswith("bootstrap-icons.svg#dash-lg")
-            ), "Minus button should use the real sprite"
-            assert (
-                plus.locator("svg use")
-                .get_attribute("href")
-                .endswith("bootstrap-icons.svg#plus-lg")
-            ), "Plus button should use the real sprite"
+            minus_href = minus.locator("svg use").get_attribute("href")
+            assert "bootstrap-icons" in minus_href and minus_href.endswith("#dash-lg"), (
+                f"Minus icon href should use bootstrap-icons sprite: {minus_href}"
+            )
+            plus_href = plus.locator("svg use").get_attribute("href")
+            assert "bootstrap-icons" in plus_href and plus_href.endswith("#plus-lg"), (
+                f"Plus icon href should use bootstrap-icons sprite: {plus_href}"
+            )
 
             # Click plus and check the grid blank count increases.
             gap_count_before = page.locator(".wm-gap-count").first.text_content()
@@ -141,6 +139,7 @@ def test_street_editor_apostrophe_name(transactional_db, live_server):
 
     # Create a shop with an apostrophe/quote name in the demo club.
     club = user.memberships.filter(is_club_admin=True).first().club
+    Shop.objects.filter(club=club).delete()
     shop = Shop.objects.create(
         club=club,
         name='Bob\'s "Wares" <b>',
@@ -188,6 +187,9 @@ def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, wi
     session_id = _session_id(user)
 
     club = user.memberships.filter(is_club_admin=True).first().club
+
+    # Remove demo-created shops so we start with exactly 3 shops.
+    Shop.objects.filter(club=club).delete()
 
     # Create 3 shops with non-uniform gaps.
     a = Shop.objects.create(club=club, name="Alpha", street_position=0)
@@ -250,27 +252,28 @@ def test_street_editor_drag_keeps_gaps_in_sync(transactional_db, live_server, wi
                 f"After drag C,A,B with gaps [0,1,2], counts should be 0,1,2: {counts}"
             )
 
-            # Verify Charlie is before Alpha in the grid.
-            charlie_grid = page.locator(
-                '#street-editor-grid [data-lot="shop"][data-shop-id="' + c.pk + '"]'
+            # Verify Charlie is before Alpha in the grid, with 1 blank between them.
+            result = page.evaluate(
+                """([cShopId, aShopId]) => {
+                    const grid = document.querySelector("#street-editor-grid");
+                    const lots = Array.from(grid.querySelectorAll(".wm-street-lot"));
+                    const cIdx = lots.findIndex(l => {
+                        return l.dataset.lot === 'shop' && l.dataset.shopId === cShopId;
+                    });
+                    const aIdx = lots.findIndex(l => {
+                        return l.dataset.lot === 'shop' && l.dataset.shopId === aShopId;
+                    });
+                    let blanks = 0;
+                    for (let i = cIdx + 1; i < aIdx; i++) {
+                        if (lots[i].dataset.lot !== 'shop') blanks++;
+                    }
+                    return { cIdx, aIdx, blanks };
+                }""",
+                [str(c.pk), str(a.pk)],
             )
-            alpha_grid = page.locator(
-                '#street-editor-grid [data-lot="shop"][data-shop-id="' + a.pk + '"]'
-            )
-            charlie_idx = page.locator("#street-editor-grid [data-lot='shop']").indexOf(
-                charlie_grid
-            )
-            alpha_idx = page.locator("#street-editor-grid [data-lot='shop']").indexOf(alpha_grid)
-            assert alpha_idx > charlie_idx, "Charlie should be before Alpha after drag"
-
-            # Blanks between Charlie and Alpha in the grid.
-            lots = page.locator("#street-editor-grid .wm-street-lot")
-            between_count = 0
-            for i in range(charlie_idx + 1, alpha_idx):
-                if lots.nth(i).get_attribute("data-lot") != "shop":
-                    between_count += 1
-            assert between_count == 1, (
-                f"Should have 1 blank between Charlie and Alpha: {between_count}"
+            assert result["aIdx"] > result["cIdx"], "Charlie should be before Alpha after drag"
+            assert result["blanks"] == 1, (
+                f"Should have 1 blank between Charlie and Alpha: {result['blanks']}"
             )
         finally:
             browser.close()
