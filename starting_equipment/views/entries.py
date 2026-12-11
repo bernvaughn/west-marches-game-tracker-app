@@ -298,6 +298,7 @@ class BackgroundEntryDeleteView(_EntryDeleteView):
 
 class LevelCoinsListView(_EntryListView):
     related_name = "level_coins"
+    select_related = ("coin_bag",)
     page_title = "Level coins"
     entry_type = "level-coins"
     create_url_name = "level_coins_create"
