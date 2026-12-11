@@ -382,3 +382,69 @@ def test_coin_bag_double_open_fails_via_view(login, player, club, character, clu
     content = r.content.decode()
     assert "has no" in content  # OpenError shown in modal
     assert LedgerEntry.objects.filter(kind="opened").count() == 1  # no extra entry
+
+
+# ---------------------------------------------------------------------------
+# Inventory lock tests (S3)
+# ---------------------------------------------------------------------------
+
+
+def test_locked_character_htmx_open_shows_reason_with_link(login, player, club, locked_character, diplomats_pack, club_admin):
+    """HTMX POST for a locked character returns modal with reason and claim link."""
+    award(locked_character, diplomats_pack, actor=club_admin)
+    c = login(player)
+    r = c.post(open_url(club, locked_character, diplomats_pack), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "cannot trade yet" in content
+    assert "Claim starting items" in content
+    assert "Claim now" not in content  # modal has button, not link
+    # No opening created
+    from ledger.models import LedgerEntry
+    from items.models import ContainerOpening
+    assert LedgerEntry.objects.filter(kind="opened", character=locked_character).count() == 0
+    assert ContainerOpening.objects.filter(character=locked_character).count() == 0
+
+
+def test_locked_character_plain_open_redirects_with_link(login, player, club, locked_character, diplomats_pack, club_admin):
+    """Non-HTMX POST for a locked character redirects with message containing link."""
+    award(locked_character, diplomats_pack, actor=club_admin)
+    c = login(player)
+    r = c.post(open_url(club, locked_character, diplomats_pack))
+    assert r.status_code == 302  # redirect to sheet
+    # Check the flash message has the link
+    from django.contrib.messages import get_messages
+    messages_list = list(get_messages(r.wsgi_request))
+    assert len(messages_list) == 1
+    assert "cannot trade yet" in str(messages_list[0])
+    assert "Claim now" in str(messages_list[0])
+    assert "<a href=" in str(messages_list[0])
+
+
+def test_locked_character_gm_and_admin_also_blocked(login, club, locked_character, diplomats_pack, game_master, club_admin):
+    """GM and admin also cannot open for a locked character."""
+    award(locked_character, diplomats_pack, actor=club_admin)
+    for who in [game_master, club_admin]:
+        c = login(who)
+        r = c.post(open_url(club, locked_character, diplomats_pack), HTTP_HX_REQUEST="true")
+        assert r.status_code == 200, f"failed for {who}"
+        content = r.content.decode()
+        assert "cannot trade yet" in content
+        from ledger.models import LedgerEntry
+        from items.models import ContainerOpening
+        assert LedgerEntry.objects.filter(kind="opened", character=locked_character).count() == 0
+        assert ContainerOpening.objects.filter(character=locked_character).count() == 0
+
+
+def test_unlocked_character_after_claim_can_open(login, player, club, locked_character, diplomats_pack, club_admin):
+    """After claiming starting equipment, character can open containers."""
+    award(locked_character, diplomats_pack, actor=club_admin)
+    locked_character.starting_equipment_claimed = True
+    locked_character.save()
+    c = login(player)
+    r = c.post(open_url(club, locked_character, diplomats_pack), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "data-wm-reveal" in content  # success, shows result
+    from ledger.models import LedgerEntry
+    assert LedgerEntry.objects.filter(kind="opened", character=locked_character).count() == 1

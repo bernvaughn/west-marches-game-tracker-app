@@ -410,3 +410,137 @@ def test_roll_coins_bounds(club):
         assert 100 <= roll.coins <= 1000
         seen.add(roll.coins)
     assert len(seen) > 1  # varied results
+
+
+# ---------------------------------------------------------------------------
+# Inventory lock tests (S3)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_open_container_locked_character_refused(club, locked_character, diplomats_pack, club_admin):
+    """A locked character cannot open a seeded pack."""
+    # Award the container to the locked character
+    from ledger.services import Line, record
+    record(locked_character, "award", [Line(item=diplomats_pack, quantity=1)], actor=club_admin)
+
+    with pytest.raises(OpenError) as exc_info:
+        open_container(locked_character, diplomats_pack, club_admin)
+
+    exc = exc_info.value
+    assert "cannot trade yet" in str(exc)
+    assert exc.url
+    # URL points to the character sheet (claim step)
+    assert "characters" in exc.url and str(locked_character.pk) in exc.url
+
+    # No ledger entry or opening record created
+    from ledger.models import LedgerEntry
+    from items.models import ContainerOpening
+    assert LedgerEntry.objects.filter(kind="opened", character=locked_character).count() == 0
+    assert ContainerOpening.objects.filter(character=locked_character).count() == 0
+    # Container still in inventory
+    from ledger.services import item_quantities
+    assert item_quantities(locked_character).get(diplomats_pack.pk) == 1
+
+
+@pytest.mark.django_db
+def test_open_container_locked_coin_bag_refused(club, locked_character, club_admin):
+    """A locked character cannot open a coin bag."""
+    from items.tests.factories import make_coin_bag
+    from ledger.services import Line, record
+
+    bag = make_coin_bag(club, min_cp=100, max_cp=500)
+    record(locked_character, "award", [Line(item=bag, quantity=1)], actor=club_admin)
+
+    with pytest.raises(OpenError) as exc_info:
+        open_container(locked_character, bag, club_admin)
+
+    exc = exc_info.value
+    assert "cannot trade yet" in str(exc)
+    assert exc.url
+
+    from ledger.models import LedgerEntry
+    from items.models import ContainerOpening
+    from ledger.services import item_quantities
+    assert LedgerEntry.objects.filter(kind="opened", character=locked_character).count() == 0
+    assert ContainerOpening.objects.filter(character=locked_character).count() == 0
+    assert item_quantities(locked_character).get(bag.pk) == 1
+
+
+@pytest.mark.django_db
+def test_open_container_locked_owner_refused(club, locked_character, diplomats_pack, player):
+    """A locked character's owner cannot open a container."""
+    from ledger.services import Line, record
+    record(locked_character, "award", [Line(item=diplomats_pack, quantity=1)], actor=player)
+
+    with pytest.raises(OpenError) as exc_info:
+        open_container(locked_character, diplomats_pack, player)
+
+    assert "cannot trade yet" in str(exc_info.value)
+
+
+@pytest.mark.django_db
+def test_open_container_locked_gm_refused(club, locked_character, diplomats_pack, game_master):
+    """A GM cannot open a container for a locked character."""
+    from ledger.services import Line, record
+    record(locked_character, "award", [Line(item=diplomats_pack, quantity=1)], actor=game_master)
+
+    with pytest.raises(OpenError) as exc_info:
+        open_container(locked_character, diplomats_pack, game_master)
+
+    assert "cannot trade yet" in str(exc_info.value)
+
+
+@pytest.mark.django_db
+def test_open_container_locked_admin_refused(club, locked_character, diplomats_pack, club_admin):
+    """A club admin cannot open a container for a locked character."""
+    from ledger.services import Line, record
+    record(locked_character, "award", [Line(item=diplomats_pack, quantity=1)], actor=club_admin)
+
+    with pytest.raises(OpenError) as exc_info:
+        open_container(locked_character, diplomats_pack, club_admin)
+
+    assert "cannot trade yet" in str(exc_info.value)
+
+
+@pytest.mark.django_db
+def test_open_container_unlocked_after_claim(club, locked_character, diplomats_pack, club_admin):
+    """After claiming starting equipment, a character can open containers."""
+    from ledger.services import Line, record
+    record(locked_character, "award", [Line(item=diplomats_pack, quantity=1)], actor=club_admin)
+
+    # Mark starting equipment as claimed
+    locked_character.starting_equipment_claimed = True
+    locked_character.save()
+
+    opening = open_container(locked_character, diplomats_pack, club_admin)
+    assert opening is not None
+    assert opening.container == diplomats_pack
+
+
+@pytest.mark.django_db
+def test_open_container_unlocked_after_admin_mark_done(club, locked_character, diplomats_pack, club_admin):
+    """After admin marks starting items done, a character can open containers."""
+    from ledger.services import Line, record
+    record(locked_character, "award", [Line(item=diplomats_pack, quantity=1)], actor=club_admin)
+
+    # Admin marks starting items done
+    from django.utils import timezone
+    locked_character.starting_items_marked_done_by = club_admin
+    locked_character.starting_items_marked_done_at = timezone.now()
+    locked_character.save()
+
+    opening = open_container(locked_character, diplomats_pack, club_admin)
+    assert opening is not None
+    assert opening.container == diplomats_pack
+
+
+@pytest.mark.django_db
+def test_open_container_unlocked_default_character_still_works(club, character, diplomats_pack, club_admin):
+    """An unlocked default character can still open containers (regression test)."""
+    from ledger.services import Line, record
+    record(character, "award", [Line(item=diplomats_pack, quantity=1)], actor=club_admin)
+
+    opening = open_container(character, diplomats_pack, club_admin)
+    assert opening is not None
+    assert opening.container == diplomats_pack
