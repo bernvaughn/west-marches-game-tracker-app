@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from items.models import Item
 from items.services import item_is_referenced
+from items.forms import ItemForm
 from ledger.models import LedgerLine
 from ledger.services import Line, record
 from player_characters.models import JunkMark
@@ -188,6 +189,21 @@ def test_non_stacked_save_resets_weight_units_to_one(login, club_admin, club):
     item.refresh_from_db()
     assert not item.is_stacked
     assert item.weight_units == 1
+
+
+def test_form_refuses_weight_units_zero(club):
+    """ItemForm refuses weight_units < 1."""
+    form = ItemForm(
+        data={
+            "name": "Test Item",
+            "value": "100",
+            "weight": "100",
+            "weight_units": 0,
+        },
+        club=club,
+    )
+    assert not form.is_valid()
+    assert "weight_units" in form.errors
 
 
 def test_edit_shows_stacked_fields(login, club_admin, club):

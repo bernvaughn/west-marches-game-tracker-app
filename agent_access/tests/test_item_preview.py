@@ -282,6 +282,32 @@ def test_item_update_approved_shows_snapshot_not_live(club_admin, club, login, g
     assert "XX" not in content
 
 
+def test_item_update_approved_preview_shows_snapshot_weight_units(
+    club_admin, club, login, gm_connection
+):
+    """Decided-update preview builds the item from the snapshot (_item_from_fields),
+    so the snapshot's weight_units drives the displayed weight."""
+    item = _make_item(
+        club,
+        name="Grandfather Clock",
+        is_stacked=True,
+        unit_name="clock",
+        weight_hundredth_lb=400,  # 4.0 lb
+        weight_units=20,          # 4.0 lb per 20 clocks
+    )
+    change = _propose_item_update(
+        club_admin, club, gm_connection, {"symbol": "CLK"}, name="Grandfather Clock"
+    )
+    approve(change, club_admin)
+
+    client = login(club_admin)
+    response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
+    content = strip_tokens(response.content)
+
+    # Preview is built from the snapshot via _item_from_fields
+    assert "4.0 lb per 20 clocks" in content
+
+
 # ---------------------------------------------------------------------------
 # Item retire
 # ---------------------------------------------------------------------------

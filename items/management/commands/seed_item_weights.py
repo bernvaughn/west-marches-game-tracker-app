@@ -151,7 +151,7 @@ class Command(BaseCommand):
                         self.stdout.write(
                             f'  "{name}": weight already set '
                             f"({item.weight_hundredth_lb / 100:.2f} lb per "
-                            f'{item.weight_units}), not overwritten"'
+                            f"{item.weight_units}), not overwritten"
                         )
                         continue
 

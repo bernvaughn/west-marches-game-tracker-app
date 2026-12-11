@@ -34,14 +34,14 @@ this table covers the starting-equipment seed only.
 
 # name -> (weight_lb, weight_units) for stacked items with bundle weights
 # Sources: SRD 5.2 Adventuring Gear / Ammunition tables
-# Arrows: 1 lb per 20 arrows (PHB 2024, Ammunition)
-# Crossbow Bolts: 1.5 lb per 20 bolts (PHB 2024, Ammunition)
-# Firearm Bullets: 2 lb per 10 bullets (PHB 2024, Ammunition)
-# Sling Bullets: 1.5 lb per 20 bullets (PHB 2024, Ammunition)
-# Needles: 1 lb per 50 needles (PHB 2024, Adventuring Gear)
-# Caltrops: 2 lb per 20 caltrops (PHB 2024, Adventuring Gear)
-# Ball Bearings: 2 lb per 1,000 ball bearings (PHB 2024, Adventuring Gear)
-# Spikes, Iron: 5 lb per 10 spikes (PHB 2024, Adventuring Gear)
+# Arrows: 1 lb per 20 arrows (SRD 5.2, Ammunition)
+# Crossbow Bolts: 1.5 lb per 20 bolts (SRD 5.2, Ammunition)
+# Firearm Bullets: 2 lb per 10 bullets (SRD 5.2, Ammunition)
+# Sling Bullets: 1.5 lb per 20 bullets (SRD 5.2, Ammunition)
+# Needles: 1 lb per 50 needles (SRD 5.2, Adventuring Gear)
+# Caltrops: 2 lb per 20 caltrops (SRD 5.2, Adventuring Gear)
+# Ball Bearings: 2 lb per 1,000 ball bearings (SRD 5.2, Adventuring Gear)
+# Spikes, Iron: 5 lb per 10 spikes (SRD 5.2, Adventuring Gear)
 STACKED_SEED_WEIGHTS: dict[str, tuple[float, int]] = {
     "Arrows": (1.0, 20),
     "Crossbow Bolts": (1.5, 20),

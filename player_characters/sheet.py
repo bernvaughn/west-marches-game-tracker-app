@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from items.models import Item
-from items.weights import format_item_weight, format_weight, item_weight_total
+from items.weights import format_item_weight, format_weight, item_weight_exact, item_weight_total
 from ledger.coins import display_parts, format_coins
 from ledger.services import coin_balance, held_coins, held_items, item_quantities
 
@@ -206,7 +206,15 @@ def inventory_values(rows):
             weight_text = "—"
             weight_rate_text = "—"
         else:
-            weight_text = format_weight(total_hundredths, precision=1)
+            exact = item_weight_exact(item, units)
+            # A positive weight that rounds to 0 (e.g. one ball bearing at
+            # 0.002 lb) must not display as "0 lb". Show the exact fraction
+            # instead, which formats to "<0.01 lb". The carried total still
+            # rounds once at the end.
+            if exact is not None and exact > 0 and total_hundredths == 0:
+                weight_text = format_weight(exact, precision=1)
+            else:
+                weight_text = format_weight(total_hundredths, precision=1)
             weight_rate_text = format_item_weight(item, precision=1)
 
         out.append(

@@ -28,6 +28,14 @@ from .services import (
 
 
 class ItemAdminForm(forms.ModelForm):
+    weight_units = forms.IntegerField(
+        min_value=1,
+        required=False,
+        initial=1,
+        label="Weight units",
+        help_text="How many units the weight covers. 1 for a normal item.",
+    )
+
     class Meta:
         model = Item
         fields = [

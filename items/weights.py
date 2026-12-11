@@ -73,6 +73,10 @@ def item_weight_total(item, units: int) -> int | None:
 
     Rounds once at the end (half-up).
 
+    Stacked items scale with units. Non-stacked items show the per-item
+    weight (units ignored), matching the value column which also shows
+    per-item.
+
     Args:
         item: An Item instance.
         units: Number of units.
@@ -80,7 +84,13 @@ def item_weight_total(item, units: int) -> int | None:
     Returns:
         Total weight in hundredths of a pound (rounded), or None if item has no weight.
     """
-    exact = item_weight_exact(item, units)
+    if item.weight_hundredth_lb is None:
+        return None
+    if item.is_stacked:
+        exact = _weight_fraction(item, units)
+    else:
+        # Non-stacked: per-item weight, units ignored.
+        exact = Fraction(item.weight_hundredth_lb, 1)
     return round_hundredths(exact)
 
 

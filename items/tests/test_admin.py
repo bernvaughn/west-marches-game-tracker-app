@@ -13,6 +13,7 @@ from items.models import (
     Item,
     RecentItemPick,
 )
+from items.admin import ItemAdminForm
 
 
 @pytest.mark.django_db
@@ -505,3 +506,18 @@ def test_clubweightsettings_admin_ordering(site_admin, login, club):
     rows = response.context["cl"].result_list
     names = [row.club.name for row in rows]
     assert names == ["Alpha Club", "Beta Club"]
+
+
+@pytest.mark.django_db
+def test_admin_form_refuses_weight_units_zero(club, item):
+    """ItemAdminForm refuses weight_units < 1."""
+    form = ItemAdminForm(data={"weight_units": 0}, instance=item)
+    assert not form.is_valid()
+    assert "weight_units" in form.errors
+
+
+@pytest.mark.django_db
+def test_admin_weight_units_field_has_min_value(club, item):
+    """ItemAdminForm's weight_units field has min_value=1."""
+    form = ItemAdminForm(instance=item)
+    assert form.fields["weight_units"].min_value == 1

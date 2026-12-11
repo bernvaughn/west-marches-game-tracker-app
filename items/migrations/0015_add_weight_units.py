@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('items', '0013_add_no_starting_equipment'),
+        ('items', '0014_item_tags'),
     ]
 
     operations = [

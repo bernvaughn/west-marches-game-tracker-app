@@ -439,7 +439,9 @@ def undo(change, actor) -> None:
         item.weight_hundredth_lb = validate_weight_lb(weight_lb_str)
     else:
         item.weight_hundredth_lb = None
-    item.weight_units = before_fields.get("weight_units", 1)
+    # Restore weight_units only if the snapshot recorded it
+    if "weight_units" in before_fields:
+        item.weight_units = before_fields["weight_units"]
     item.is_container = before_fields.get("is_container", False)
     item.is_stacked = before_fields.get("is_stacked", False)
     # Restore no_starting_equipment only if it was in the snapshot

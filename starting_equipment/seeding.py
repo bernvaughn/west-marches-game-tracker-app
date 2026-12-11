@@ -620,7 +620,7 @@ def _create_items(club: Club) -> int:
         if created:
             created_count += 1
         else:
-            # Update stacked fields if they were blank on an existing row
+            # Never overwrite weights the admin set on an existing row.
             updated = []
             if name in STACKED_AMMO_SPECS:
                 _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
@@ -633,27 +633,6 @@ def _create_items(club: Club) -> int:
                 if item.value_units != value_units:
                     item.value_units = value_units
                     updated.append("value_units")
-                # Update weight for stacked ammo
-                if name in STACKED_SEED_WEIGHTS:
-                    weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
-                    if item.weight_hundredth_lb != round(weight_lb * 100):
-                        item.weight_hundredth_lb = round(weight_lb * 100)
-                        updated.append("weight_hundredth_lb")
-                    if item.weight_units != weight_units:
-                        item.weight_units = weight_units
-                        updated.append("weight_units")
-            elif name in STACKED_SEED_WEIGHTS:
-                # Other stacked gear (Caltrops, Ball Bearings, Spikes, Iron, Needles, etc.)
-                weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
-                if not item.is_stacked:
-                    item.is_stacked = True
-                    updated.append("is_stacked")
-                if item.weight_hundredth_lb != round(weight_lb * 100):
-                    item.weight_hundredth_lb = round(weight_lb * 100)
-                    updated.append("weight_hundredth_lb")
-                if item.weight_units != weight_units:
-                    item.weight_units = weight_units
-                    updated.append("weight_units")
             if updated:
                 item.save(update_fields=updated)
 

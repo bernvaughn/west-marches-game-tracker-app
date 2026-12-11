@@ -311,7 +311,8 @@ def test_stacked_scales_with_units(club):
 
 
 @pytest.mark.django_db
-def test_non_stacked_multiplies_by_units(club):
+def test_non_stacked_ignores_units(club):
+    """Non-stacked weight cell shows per-item weight, units ignored."""
     normal_item = make_item(
         club,
         "Normal Item",
@@ -319,8 +320,8 @@ def test_non_stacked_multiplies_by_units(club):
         weight_hundredth_lb=250,  # 2.5 lb
     )
     assert item_weight_total(normal_item, 1) == 250
-    assert item_weight_total(normal_item, 5) == 1250
-    assert item_weight_total(normal_item, 100) == 25000
+    assert item_weight_total(normal_item, 5) == 250
+    assert item_weight_total(normal_item, 100) == 250
 
 
 @pytest.mark.django_db
@@ -650,3 +651,55 @@ def test_container_opening_with_weight_succeeds(club):
     )
 
     assert opening is not None
+
+
+# =============================================================================
+# "0 lb" bug: positive weight that rounds to 0
+# =============================================================================
+
+
+@pytest.mark.django_db
+def test_one_ball_bearing_sheet_cell_shows_lt_01_lb(club):
+    """One ball bearing (0.002 lb) must show "<0.01 lb", not "0 lb", on the sheet cell."""
+    item = make_item(
+        club,
+        "Ball Bearings",
+        is_stacked=True,
+        unit_name="ball bearing",
+        weight_hundredth_lb=200,  # 2 lb per 1,000
+        weight_units=1000,
+    )
+    from items.weights import item_weight_total, item_weight_exact, format_weight
+
+    # exact > 0 but rounds to 0
+    exact = item_weight_exact(item, 1)
+    assert exact is not None
+    assert exact > 0
+    assert item_weight_total(item, 1) == 0
+
+    # Sheet cell: weight_text should not be "0 lb" - format_weight reveals the non-zero weight
+    assert format_weight(exact, precision=1) == "<0.01 lb"
+
+
+@pytest.mark.django_db
+def test_one_ball_bearing_item_card_shows_lt_01_lb(club):
+    """One ball bearing's weight_total filter returns the exact Fraction, not 0,
+    so the item card would show "<0.01 lb" instead of "0 lb total"."""
+    item = make_item(
+        club,
+        "Ball Bearings",
+        is_stacked=True,
+        unit_name="ball bearing",
+        weight_hundredth_lb=200,  # 2 lb per 1,000
+        weight_units=1000,
+    )
+    from items.templatetags.weights import weight_total
+
+    # weight_total returns the exact Fraction (0.2 hundredths), not 0
+    result = weight_total(item, 1)
+    from fractions import Fraction
+    assert isinstance(result, Fraction)
+    assert result == Fraction(1, 5)  # 0.2 hundredths
+    # When displayed via weight_display, it shows "<0.01 lb"
+    from items.weights import format_weight
+    assert format_weight(result, precision=1) == "<0.01 lb"

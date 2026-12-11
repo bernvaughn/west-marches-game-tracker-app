@@ -212,6 +212,27 @@ def test_seed_default_general_store_keeps_existing_shop_look(club):
     assert not Rotation.objects.filter(club=club, name="Always open").exists()
 
 
+def test_seed_default_general_store_applies_stacked_seed_weights(club):
+    """New-club shop seeding applies the 8 stacked seed weights to the gear items."""
+    seed_default_general_store(club)
+
+    shop = Shop.objects.get(club=club, name="General Store")
+    expected = {
+        "Arrows": (100, 20),          # 1.0 lb per 20
+        "Crossbow Bolts": (150, 20),  # 1.5 lb per 20
+        "Firearm Bullets": (200, 10), # 2.0 lb per 10
+        "Sling Bullets": (150, 20),   # 1.5 lb per 20
+        "Needles": (100, 50),         # 1.0 lb per 50
+        "Caltrops": (200, 20),        # 2.0 lb per 20
+        "Ball Bearings": (200, 1000), # 2.0 lb per 1,000
+        "Spikes, Iron": (500, 10),    # 5.0 lb per 10
+    }
+    for name, (hundredths, units) in expected.items():
+        item = Item.objects.get(club=club, name=name)
+        assert item.weight_hundredth_lb == hundredths, name
+        assert item.weight_units == units, name
+
+
 def test_seed_new_club_includes_general_store(club):
     """seed_new_club returns general_store in result dict."""
     result = seed_new_club(club)

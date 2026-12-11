@@ -2053,6 +2053,80 @@ def test_comparable_fields_skips_flag_for_old_snapshot():
     }
 
 
+def test_item_update_undo_old_snapshot_without_weight_units(call, call_view, gm_connection, club, club_admin):
+    """Undo with an old snapshot (no weight_units key) keeps the current weight_units value."""
+    item = Item.objects.create(
+        club=club, name="Weighted Item", value_cp=100, weight_hundredth_lb=200
+    )
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        name=item.name,
+        weight_lb="1.50",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Approve
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    assert item.weight_hundredth_lb == 150
+
+    # Another admin changes weight_units after approval
+    item.weight_units = 5
+    item.save()
+
+    # Manually remove weight_units from before snapshot to simulate old proposal
+    change = ProposedChange.objects.get(pk=change_id)
+    before_fields = change.before.get("fields", {})
+    before_fields.pop("weight_units", None)
+    change.before["fields"] = before_fields
+    change.save(update_fields=["before"])
+
+    # Undo should not fail and should not reset weight_units (key missing from before)
+    resp = call_view(club_admin, "change_undo", club.slug, change_id)
+    assert resp.status_code == 302
+    item.refresh_from_db()
+    # weight_units should remain 5 (not restored from old snapshot)
+    assert item.weight_units == 5
+    # But weight should be restored to original (200)
+    assert item.weight_hundredth_lb == 200
+
+
+def test_item_create_undo_old_applied_without_weight_units(call, call_view, gm_connection, club, club_admin):
+    """Undo of item_create with old applied snapshot (no weight_units key) still works."""
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item",
+        name="Undo Weighted Item",
+        value_cp=100,
+        weight_lb="1.00",
+    )
+    assert not err
+    change_id = res["structuredContent"]["proposed_change_id"]
+
+    # Approve
+    resp = call_view(club_admin, "change_approve", club.slug, change_id)
+    assert resp.status_code == 302
+    item = Item.objects.get(club=club, name="Undo Weighted Item")
+    assert item.weight_units == 1  # default
+
+    # Manually remove weight_units from applied snapshot to simulate old proposal
+    change = ProposedChange.objects.get(pk=change_id)
+    applied_fields = change.applied.get("fields", {})
+    applied_fields.pop("weight_units", None)
+    change.applied["fields"] = applied_fields
+    change.save(update_fields=["applied"])
+
+    # Undo should still work (default missing weight_units to 1 for comparison)
+    resp = call_view(club_admin, "change_undo", club.slug, change_id)
+    assert resp.status_code == 302
+    assert not Item.objects.filter(club=club, name="Undo Weighted Item").exists()
+
+
 # =============================================================================
 # item_create: weight_units validation
 # =============================================================================
@@ -2135,14 +2209,7 @@ def test_item_update_weight_units_on_unstack(call, call_view, gm_connection, clu
         unit_name="",
         weight_units=1,
     )
-    # Unstacking via MCP may be refused if the item is referenced; skip assert on err
-    if err:
-        # Item may be referenced or unstacking refused - that's acceptable
-        assert (
-            "referenced" in str(res["content"][0]).lower()
-            or "non-stacked" in str(res["content"][0]).lower()
-        )
-        return
+    assert not err, res.get("content", [])
     change_id = res["structuredContent"]["proposed_change_id"]
     resp = call_view(club_admin, "change_approve", club.slug, change_id)
     assert resp.status_code == 302
@@ -2180,6 +2247,52 @@ def test_item_update_weight_units_kept_on_stacked(call, call_view, gm_connection
     item.refresh_from_db()
     assert item.weight_units == 40
     assert item.weight_hundredth_lb == 200
+
+
+def test_item_update_refuses_weight_units_zero(call, call_view, gm_connection, club, club_admin):
+    """propose_item_update refuses weight_units = 0."""
+    item = Item.objects.create(
+        club=club,
+        name="Stacked Item",
+        is_stacked=True,
+        unit_name="arrow",
+        weight_hundredth_lb=100,
+        weight_units=20,
+    )
+
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        item_id=item.pk,
+        name="Stacked Item",
+        weight_units=0,
+    )
+    assert err
+    assert "weight_units" in str(res["content"][0]["text"]).lower()
+
+
+def test_item_update_refuses_non_stacked_weight_units_20(call, call_view, gm_connection, club, club_admin):
+    """propose_item_update refuses a non-stacked item with weight_units other than 1."""
+    item = Item.objects.create(
+        club=club,
+        name="Normal Item",
+        is_stacked=False,
+        weight_hundredth_lb=250,
+    )
+
+    _, secret = gm_connection
+    err, res = call(
+        secret,
+        "propose_item_update",
+        item_id=item.pk,
+        name="Normal Item",
+        is_stacked=False,
+        unit_name="",
+        weight_units=20,
+    )
+    assert err
+    assert "non-stacked" in str(res["content"][0]["text"]).lower()
 
 
 # =============================================================================

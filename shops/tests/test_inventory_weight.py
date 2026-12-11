@@ -101,7 +101,7 @@ def test_shop_weight_cells_match_sheet(
 
     rows = inventory_rows(character)
     values = {r.item.name: v for r, v in zip(rows, inventory_values(rows), strict=True)}
-    assert values["Iron Pot"]["weight_text"] == "15.0 lb"  # 3 items x 5.0 lb
+    assert values["Iron Pot"]["weight_text"] == "5.0 lb"  # non-stacked: per-item weight, units ignored
     assert values["Arrows"]["weight_text"] == "10.0 lb"  # 5 units x 2 lb
     assert values["Magic Scroll"]["weight_text"] == "—"
 

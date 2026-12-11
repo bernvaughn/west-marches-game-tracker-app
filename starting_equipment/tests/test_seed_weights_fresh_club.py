@@ -109,3 +109,19 @@ def test_fresh_club_seeds_weights(club):
         else:
             assert lower_name in no_weight_lower, f"{lower_name}: blank but not in NO_SRD_WEIGHT"
             assert weight_hundredths is None, f"{lower_name}: no-SRD-weight item has weight"
+
+
+def test_existing_item_keeps_admin_weight_after_reseed(club):
+    """Re-seeding starting equipment must not overwrite an admin-set weight."""
+    seed_new_club(club)
+    # Pre-set an admin weight on Arrows (0.10 lb, units 1)
+    arrows = Item.objects.get(club=club, name__iexact="Arrows")
+    arrows.weight_hundredth_lb = 10  # 0.10 lb
+    arrows.weight_units = 1
+    arrows.save(update_fields=["weight_hundredth_lb", "weight_units"])
+
+    seed_new_club(club)
+
+    arrows.refresh_from_db()
+    assert arrows.weight_hundredth_lb == 10, "admin weight_hundredth_lb must not be overwritten"
+    assert arrows.weight_units == 1, "admin weight_units must not be overwritten"
