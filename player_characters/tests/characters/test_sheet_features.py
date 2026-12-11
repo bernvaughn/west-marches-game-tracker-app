@@ -95,6 +95,10 @@ def test_quests_off_hides_quest_needed_note(club, club_features_off, login, play
 
 def test_quests_on_shows_quest_needed_note(club, login, player, character, item):
     """Quests feature on shows 'Needed for quest' note on inventory rows."""
+    from ledger.services import Line, record
+    # Give character the item first
+    record(character, "award", [Line(item=item, quantity=1)])
+    
     c = login(player)
 
     from quests.models import Quest, QuestRequirement, QuestReward

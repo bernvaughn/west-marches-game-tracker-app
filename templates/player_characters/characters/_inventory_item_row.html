@@ -1,4 +1,4 @@
-{% load static character_tags %}
+{% load static character_tags accounts_tags %}
 <tr id="inventory-row-{{ r.item.pk }}">
   <td><span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}</span>{% if r.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}
     {% for pk, qty in junk.items %}{% if pk == r.item.pk %} {% include "components/badge.html" with text="Junk" %} &times;{{ qty }}{% endif %}{% endfor %}
