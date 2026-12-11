@@ -84,6 +84,3 @@ def bag_for_level(level: int | None) -> CoinBag | None:
         if bag.min_level <= level <= bag.max_level:
             return bag
     return None
-
-
-

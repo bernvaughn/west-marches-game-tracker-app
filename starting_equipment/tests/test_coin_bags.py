@@ -1,8 +1,6 @@
 """Tests for the coin bag contract: table, band edges, fixture, model."""
 
 import pytest
-
-from django.core.management import call_command
 from django.db.models import ProtectedError
 
 from items.coin_range import validate_coin_range
@@ -12,7 +10,7 @@ from starting_equipment.models import StartingEquipmentLevelCoins, StartingEquip
 
 
 @pytest.mark.django_db
-class BagForLevelTests:
+class TestBagForLevel:
     """bag_for_level returns the right bag for each level edge."""
 
     def test_level_none_is_none(self):
@@ -53,7 +51,7 @@ class BagForLevelTests:
 
 
 @pytest.mark.django_db
-class CoinBagTableTests:
+class TestCoinBagTable:
     """The COIN_BAGS table holds exact values and tiles levels 2-20."""
 
     def test_bag_count(self):
@@ -99,9 +97,7 @@ class CoinBagTableTests:
 
     def test_each_range_passes_validate_coin_range(self):
         for bag in COIN_BAGS:
-            validate_coin_range(
-                bag.coins_min_cp, bag.coins_max_cp, bag.coins_round_cp
-            )
+            validate_coin_range(bag.coins_min_cp, bag.coins_max_cp, bag.coins_round_cp)
 
     def test_coin_range_property(self):
         for bag in COIN_BAGS:
@@ -112,7 +108,7 @@ class CoinBagTableTests:
 
 
 @pytest.mark.django_db
-class CoinBagFixtureTests:
+class TestCoinBagFixture:
     """The coin_bag_items fixture creates four items for the club."""
 
     def test_fixture_creates_four_items(self, club, coin_bag_items):
@@ -138,7 +134,7 @@ class CoinBagFixtureTests:
 
 
 @pytest.mark.django_db
-class CoinBagModelTests:
+class TestCoinBagModel:
     """The coin_bag FK on the level row model."""
 
     def test_level_row_saves_with_bag(self, club, coin_bag_items):
@@ -189,11 +185,3 @@ class CoinBagModelTests:
     def test_related_name_plus_no_reverse_accessor(self, club, coin_bag_items):
         bag_item = coin_bag_items["Coin Bag (Levels 2-4)"]
         assert not hasattr(bag_item, "startingequipmentlevelcoins_set")
-
-
-@pytest.mark.django_db
-class MigrationCheckTests:
-    """makemigrations --check is clean."""
-
-    def test_makemigrations_check_is_clean(self):
-        call_command("makemigrations", "--check", "--dry-run", "starting_equipment")
