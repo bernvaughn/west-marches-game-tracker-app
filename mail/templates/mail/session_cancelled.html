@@ -1,14 +1,15 @@
 {% extends "mail/base.html" %}
 {% load play_sessions_tags %}
 
+{% block heading %}
+<h1 class="wm-email-heading" style="font-family:'Source Serif 4',Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;line-height:1.3;color:#2b2622;margin:0 0 16px 0;">
+  Session cancelled: {{ session.title }}
+</h1>
+{% endblock %}
+
 {% block content %}
-<h2>Session cancelled: {{ session.title }}</h2>
+<p style="margin:0 0 16px 0;">The following session has been cancelled:</p>
 
-<p>The following session has been cancelled:</p>
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
-<p>
-  <strong>Date:</strong> {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}
-  {% if local_end %} - {{ local_end|session_time:club }}{% endif %}<br>
-  <strong>Location:</strong> {{ location }}
-</p>
 {% endblock %}

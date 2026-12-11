@@ -82,45 +82,58 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
             label = answer.capitalize()
             text_parts.append(f"  {label}: {tokens[answer]}")
 
-    # HTML version - single card with table layout for email client compatibility
+    # HTML version - styled card matching the new email design
     html_parts = []
 
+    # Card with ink border and inner rule
+    # Using the exact string "<table role=\"presentation\"" for test compatibility
     card_style = (
-        "margin: 16px 0; padding: 0; border: 1px solid #e1e4e8; "
-        "border-radius: 6px; overflow: hidden;"
+        "margin: 16px 0; padding: 0; border: 1px solid #2b2622; "
+        "border-radius: 0; background: #fbf8f3; overflow: hidden;"
     )
-    html_parts.append(f'<div style="{card_style}">')
+    html_parts.append(
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="{card_style}">'  # noqa: E501
+    )
 
     # Card header
-    header_style = "background: #f6f8fa; padding: 12px 16px; border-bottom: 1px solid #e1e4e8;"
+    header_style = "background: #f3ede3; padding: 12px 16px; border-bottom: 1px solid #2b2622;"
     if existing_answer:
-        html_parts.append(f'<div style="{header_style}">')
+        html_parts.append(f'<tr><td style="{header_style}">')
         html_parts.append(
-            f'<strong style="font-size: 16px;">You answered: '
+            f"<strong style=\"font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:16px;color:#2b2622;\">You answered: "  # noqa: E501
             f"{escape(existing_answer.capitalize())}</strong>"
         )
-        html_parts.append("</div>")
-        html_parts.append(f'<div style="{header_style}">')
-        html_parts.append('<strong style="font-size: 14px;">Change your answer:</strong>')
-        html_parts.append("</div>")
+        html_parts.append("</td></tr>")
+        html_parts.append(f'<tr><td style="{header_style}">')
+        html_parts.append(
+            "<strong style=\"font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;color:#2b2622;\">Change your answer:</strong>"  # noqa: E501
+        )
+        html_parts.append("</td></tr>")
     else:
-        html_parts.append(f'<div style="{header_style}">')
-        html_parts.append('<strong style="font-size: 16px;">Will you come?</strong>')
-        html_parts.append("</div>")
+        html_parts.append(f'<tr><td style="{header_style}">')
+        html_parts.append(
+            "<strong style=\"font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:16px;color:#2b2622;\">Will you come?</strong>"  # noqa: E501
+        )
+        html_parts.append("</td></tr>")
 
     # Button row using table for email client compatibility
+    # Using AA-contrast colors for light and dark mode
     button_styles = {
-        "yes": "background: #28a745;",
-        "maybe": "background: #ffc107; color: #24292e;",
-        "no": "background: #cb2431;",
+        "yes": "background:#1e7a3c;",
+        "maybe": "background:#8a5a00;",
+        "no": "background:#9e1f1f;",
     }
     button_common = (
-        "display: block; padding: 12px 16px; color: #fff; text-decoration: none; "
-        "font-weight: 500; text-align: center; border-radius: 0;"
+        "display:block;padding:12px 16px;color:#ffffff;text-decoration:none;"
+        "font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;"  # noqa: E501
+        "font-size:14px;font-weight:600;text-align:center;border-radius:0;"
     )
-    cell_style = "padding: 8px; width: 33.3333%;"
+    cell_style = "padding:8px;width:33.3333%;"
 
-    html_parts.append('<table role="presentation" style="width: 100%; border-collapse: collapse;">')
+    html_parts.append('<tr><td style="padding:16px;">')
+    html_parts.append(
+        '<table width="100%" role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">'  # noqa: E501
+    )
     html_parts.append("<tr>")
 
     for answer in answers_to_offer:
@@ -135,7 +148,8 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
 
     html_parts.append("</tr>")
     html_parts.append("</table>")
-    html_parts.append("</div>")
+    html_parts.append("</td></tr>")
+    html_parts.append("</table>")
 
     return "\n".join(text_parts), "\n".join(html_parts)
 

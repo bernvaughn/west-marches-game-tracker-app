@@ -11,6 +11,7 @@ This reminder was sent {{ days }} day{{ days|pluralize }} before the session.
 {{ extra_text }}
 
 ---
-This email was sent by {{ club.name }}.
-{% if club.mail_settings.contact_email %}Replies go to {{ club.mail_settings.contact_email }}.{% else %}Replies to this email are not read.{% endif %}
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
 {% endautoescape %}

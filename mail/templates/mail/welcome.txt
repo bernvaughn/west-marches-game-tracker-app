@@ -7,6 +7,9 @@ Click the link below to set your password and sign in:
 
 {{ welcome_link }}
 
+Or copy this link into your browser:
+{{ welcome_link }}
+
 This link will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.
 
 ---
