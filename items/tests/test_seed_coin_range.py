@@ -236,10 +236,14 @@ class TestStartingEquipmentSeedingWithoutKeys:
         seed_default_starting_equipment(club)
 
         bag_names = [b.name for b in COIN_BAGS]
-        items_with_range = Item.objects.filter(
-            club=club,
-            coins_min_cp__isnull=False,
-        ).exclude(name__in=bag_names).exists()
+        items_with_range = (
+            Item.objects.filter(
+                club=club,
+                coins_min_cp__isnull=False,
+            )
+            .exclude(name__in=bag_names)
+            .exists()
+        )
         assert items_with_range is False
         # Verify the four coin bag items have ranges
         assert Item.objects.filter(club=club, name__in=bag_names).count() == 4
@@ -253,16 +257,20 @@ class TestNewClubSeedingWithoutKeys:
     def test_seed_new_club_leaves_all_ranges_null(self, club):
         """seed_new_club leaves every item's coin range null
         except the four coin bag items."""
-        from starting_equipment.coin_bags import COIN_BAGS
         from accounts.club_seeding import seed_new_club
+        from starting_equipment.coin_bags import COIN_BAGS
 
         seed_new_club(club)
 
         bag_names = [b.name for b in COIN_BAGS]
-        items_with_range = Item.objects.filter(
-            club=club,
-            coins_min_cp__isnull=False,
-        ).exclude(name__in=bag_names).exists()
+        items_with_range = (
+            Item.objects.filter(
+                club=club,
+                coins_min_cp__isnull=False,
+            )
+            .exclude(name__in=bag_names)
+            .exists()
+        )
         assert items_with_range is False
         # Verify the four coin bag items have ranges
         assert Item.objects.filter(club=club, name__in=bag_names).count() == 4
