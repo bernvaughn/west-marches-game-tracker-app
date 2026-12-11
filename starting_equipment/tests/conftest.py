@@ -7,6 +7,7 @@ from character_options.models import Background, CharacterClass
 from character_options.services import seed_default_options
 from items.models import Item
 from player_characters.models import Character
+from starting_equipment.coin_bags import COIN_BAGS
 from starting_equipment.models import (
     MagicEntitlement,
     MagicItemStartingOption,
@@ -557,3 +558,21 @@ def make_magic_item(club):
         )
 
     return _make_magic_item
+
+
+@pytest.fixture
+def coin_bag_items(club):
+    """Four coin bag items for the club, keyed by bag name."""
+    items = {}
+    for bag in COIN_BAGS:
+        item = Item.objects.create(
+            club=club,
+            name=bag.name,
+            value_cp=0,
+            is_container=True,
+            coins_min_cp=bag.coins_min_cp,
+            coins_max_cp=bag.coins_max_cp,
+            coins_round_cp=bag.coins_round_cp,
+        )
+        items[bag.name] = item
+    return items

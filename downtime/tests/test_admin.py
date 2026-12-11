@@ -187,50 +187,6 @@ def test_downtimepointrequest_admin_changelist_and_change(site_admin, login, poi
 
 
 @pytest.mark.django_db
-def test_downtimepointrequest_admin_approve_requests(site_admin, login, club, player):
-    """Approve selected pending requests."""
-    membership = player.memberships.get(club=club)
-    req = DowntimePointRequest.objects.create(
-        club=club,
-        requested_by=membership,
-        points=3,
-        status=DowntimePointRequest.Status.PENDING,
-    )
-    client = login(site_admin)
-    url = reverse("admin:downtime_downtimepointrequest_changelist")
-    response = client.post(
-        url,
-        {"action": "approve_requests", "_selected_action": [req.pk]},
-    )
-    assert response.status_code == 302
-    req.refresh_from_db()
-    assert req.status == DowntimePointRequest.Status.APPROVED
-    assert req.decided_at is not None
-
-
-@pytest.mark.django_db
-def test_downtimepointrequest_admin_decline_requests(site_admin, login, club, player):
-    """Decline selected pending requests."""
-    membership = player.memberships.get(club=club)
-    req = DowntimePointRequest.objects.create(
-        club=club,
-        requested_by=membership,
-        points=3,
-        status=DowntimePointRequest.Status.PENDING,
-    )
-    client = login(site_admin)
-    url = reverse("admin:downtime_downtimepointrequest_changelist")
-    response = client.post(
-        url,
-        {"action": "decline_requests", "_selected_action": [req.pk]},
-    )
-    assert response.status_code == 302
-    req.refresh_from_db()
-    assert req.status == DowntimePointRequest.Status.DECLINED
-    assert req.decided_at is not None
-
-
-@pytest.mark.django_db
 def test_downtimeaction_admin_list_display(site_admin, login, club):
     """DowntimeAction admin shows correct fields in changelist."""
     from datetime import date
@@ -559,8 +515,8 @@ def test_downtimepointrequest_admin_autocomplete_club_requested_by_decided_by(
 
 
 @pytest.mark.django_db
-def test_downtimepointrequest_admin_bulk_actions_appear(site_admin, login, club, player):
-    """DowntimePointRequest changelist shows approve/decline bulk actions."""
+def test_downtimepointrequest_admin_bulk_actions_absent(site_admin, login, club, player):
+    """DowntimePointRequest changelist does not show approve/decline bulk actions."""
     from accounts.models import Membership
 
     membership = Membership.objects.get(user=player, club=club)
@@ -572,7 +528,7 @@ def test_downtimepointrequest_admin_bulk_actions_appear(site_admin, login, club,
     response = client.get(url)
     assert response.status_code == 200
     content = response.content.decode()
-    assert "approve_requests" in content
-    assert "decline_requests" in content
-    assert "Approve selected requests" in content
-    assert "Decline selected requests" in content
+    assert "approve_requests" not in content
+    assert "decline_requests" not in content
+    assert "Approve selected requests" not in content
+    assert "Decline selected requests" not in content

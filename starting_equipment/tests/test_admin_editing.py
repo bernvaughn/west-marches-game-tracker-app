@@ -1,4 +1,4 @@
-"""Test starting_equipment admin editing: changelists, forms, FK widgets, and actions."""
+"""Test starting_equipment admin editing: changelists, forms, and FK widgets."""
 
 import pytest
 from django.contrib import admin as django_admin
@@ -179,46 +179,6 @@ def test_starting_equipment_admin_post_valid_change(site_admin, login, class_ent
 
     class_entry.refresh_from_db()
     assert class_entry.coins_cp == 2000
-
-
-@pytest.mark.django_db
-def test_starting_equipment_request_admin_approve_action(site_admin, login, pending_request):
-    """Approve action sets status to APPROVED and fills decided_by/decided_at."""
-    client = login(site_admin)
-    url = reverse("admin:starting_equipment_startingequipmentrequest_changelist")
-
-    # POST the approve action
-    data = {
-        "action": "approve_requests",
-        "_selected_action": [str(pending_request.pk)],
-    }
-    response = client.post(url, data, follow=True)
-    assert response.status_code == 200
-
-    pending_request.refresh_from_db()
-    assert pending_request.status == StartingEquipmentRequest.Status.APPROVED
-    assert pending_request.decided_by == site_admin
-    assert pending_request.decided_at is not None
-
-
-@pytest.mark.django_db
-def test_starting_equipment_request_admin_decline_action(site_admin, login, pending_request):
-    """Decline action sets status to DECLINED and fills decided_by/decided_at."""
-    client = login(site_admin)
-    url = reverse("admin:starting_equipment_startingequipmentrequest_changelist")
-
-    # POST the decline action
-    data = {
-        "action": "decline_requests",
-        "_selected_action": [str(pending_request.pk)],
-    }
-    response = client.post(url, data, follow=True)
-    assert response.status_code == 200
-
-    pending_request.refresh_from_db()
-    assert pending_request.status == StartingEquipmentRequest.Status.DECLINED
-    assert pending_request.decided_by == site_admin
-    assert pending_request.decided_at is not None
 
 
 @pytest.mark.django_db
