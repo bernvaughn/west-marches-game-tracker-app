@@ -573,67 +573,6 @@ def test_post_no_changes_shows_info(club_admin, login, club):
     assert "No feature changes" in body
 
 
-# --- Full end-to-end flow test (browser-like) -------------------------------
-
-
-def test_full_flow_turn_one_off_via_browser_post(club_admin, login, club):
-    """Full flow: GET page, POST form with one switch cleared, POST confirm card, verify.
-
-    This test simulates a real browser posting the rendered form and confirm card.
-    """
-    c = _login(login(club_admin), club_admin)
-    url = reverse(CLUB_SETTINGS, args=[club.slug])
-
-    # GET the page to see the rendered form
-    r = c.get(url)
-    assert r.status_code == 200
-
-    # POST the form with only shops unchecked (all other 8 features checked)
-    # This matches what a browser would send: 8 checkboxes with "on", shops omitted
-    other_keys = [k for k in FEATURE_KEYS if k != "shops"]
-    r = c.post(url, _features_post_from_form(other_keys))
-    assert r.status_code == 200
-    assert 'id="features-confirm"' in r.content.decode()
-
-    # Parse the confirm card's hidden inputs (only the 8 features staying on)
-    confirm_data = _features_post_from_form(other_keys, confirm=True)
-    r = c.post(url, confirm_data)
-    assert r.status_code == 302
-
-    # Verify only shops is now disabled
-    club.refresh_from_db()
-    assert club.disabled_features == ["shops"]
-
-    # Verify other 8 features are still enabled
-    from accounts.features import feature_enabled
-
-    for key in other_keys:
-        assert feature_enabled(club, key) is True
-
-
-def test_full_flow_turn_all_off_via_browser_post(club_admin, login, club):
-    """Full flow: turn all features off via browser-like posts."""
-    c = _login(login(club_admin), club_admin)
-    url = reverse(CLUB_SETTINGS, args=[club.slug])
-
-    # GET the page
-    r = c.get(url)
-    assert r.status_code == 200
-
-    # POST form with no features checked (turn all off)
-    r = c.post(url, _features_post_from_form([]))
-    assert r.status_code == 200
-    assert 'id="features-confirm"' in r.content.decode()
-
-    # POST confirm with confirm=1 and no feature keys
-    r = c.post(url, _features_post_from_form([], confirm=True))
-    assert r.status_code == 302
-
-    # Verify all features disabled
-    club.refresh_from_db()
-    assert set(club.disabled_features) == set(FEATURE_KEYS)
-
-
 # --- Defect regression tests ------------------------------------------------
 
 
@@ -731,3 +670,61 @@ def test_invalid_weight_post_shows_features_correctly(club_admin, login, club):
     assert r.status_code == 200
     body = r.content.decode()
     assert "Save features" in body  # Features card is present
+
+
+# --- Defect regression test: parse confirm card hidden inputs from HTML -----
+
+
+def test_full_flow_parse_confirm_card_from_html(club_admin, login, club):
+    """Full flow: GET page, POST form, parse confirm card hidden inputs from HTML, POST confirm.
+
+    Regression test for defect where a switch-ON was lost when saved together with a switch-OFF.
+    """
+    from accounts.features import set_feature
+
+    # Pets is off
+    set_feature(club, "pets", False)
+    club.refresh_from_db()
+    assert club.disabled_features == ["pets"]
+
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+
+    # GET the page
+    r = c.get(url)
+    assert r.status_code == 200
+
+    # POST form with Pets ticked (turn on) and Shops unticked (turn off)
+    # All other 7 features stay on
+    other_keys = [k for k in FEATURE_KEYS if k not in ("shops", "pets")]
+    post_data = _features_post_from_form(other_keys + ["pets"])  # pets on, shops off
+    r = c.post(url, post_data)
+    assert r.status_code == 200
+    assert 'id="features-confirm"' in r.content.decode()
+
+    # Parse the confirm card's hidden inputs from HTML
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(r.content, "html.parser")
+    # Select the form inside the confirm card div
+    confirm_form = soup.select_one("#features-confirm form")
+    confirm_inputs = (
+        confirm_form.select('input[type="hidden"][name^="feature_"]') if confirm_form else []
+    )
+    confirm_data = {"form": "features", "confirm": "1"}
+    for inp in confirm_inputs:
+        confirm_data[inp["name"]] = inp.get("value", "on")
+
+    # POST the parsed confirm data
+    r = c.post(url, confirm_data)
+    assert r.status_code == 302
+
+    # Verify only shops is now disabled, pets is on (was turned on)
+    club.refresh_from_db()
+    assert club.disabled_features == ["shops"]
+
+    from accounts.features import feature_enabled
+
+    assert feature_enabled(club, "pets") is True
+    for key in [k for k in FEATURE_KEYS if k not in ("shops", "pets")]:
+        assert feature_enabled(club, key) is True

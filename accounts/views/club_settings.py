@@ -27,16 +27,16 @@ def club_settings(request, club_slug):
             # Features card ("Save features").
             form = ClubSettingsForm(instance=club)
             weight_form = ClubWeightSettingsForm(instance=weight_settings)
-            features_form = FeaturesForm(club, request.POST)
+            features_form_bound = FeaturesForm(club, request.POST)
 
-            if features_form.is_valid():
-                turn_on, turn_off = features_form.changes()
+            if features_form_bound.is_valid():
+                turn_on, turn_off = features_form_bound.changes()
 
                 if turn_off and not request.POST.get("confirm"):
                     # Turning off at least one feature without confirm: show confirm step.
                     # Do NOT save anything yet.
                     confirm_context = {key: open_work_for(club, [key])[key] for key in turn_off}
-                    # Build an unbound features form to show current state in confirm card
+                    # Pass both bound form (for posted values) and unbound form (for current state)
                     features_form_unbound = FeaturesForm(club)
                     context = _build_context(
                         club,
@@ -44,6 +44,7 @@ def club_settings(request, club_slug):
                         weight_form,
                         features_form_unbound,
                         features_confirm=confirm_context,
+                        features_form_posted=features_form_bound,
                     )
                     return render(request, "accounts/clubs/settings.html", context)
 
@@ -68,7 +69,14 @@ def club_settings(request, club_slug):
                 return redirect("accounts:club_settings", club_slug=club.slug)
             else:
                 # Invalid features form: re-render with errors
-                features_form = FeaturesForm(club, request.POST)
+                features_form_unbound = FeaturesForm(club)
+                context = _build_context(
+                    club,
+                    form,
+                    weight_form,
+                    features_form_unbound,
+                )
+                return render(request, "accounts/clubs/settings.html", context)
 
         elif form_key == "weight" or "count_coin_weight" in request.POST:
             # Weight tracking card ("Save weight settings"). An unchecked
@@ -77,7 +85,7 @@ def club_settings(request, club_slug):
             # the fallback for old clients that do not send the marker.
             form = ClubSettingsForm(instance=club)
             weight_form = ClubWeightSettingsForm(request.POST, instance=weight_settings)
-            features_form = FeaturesForm(club)  # unbound
+            features_form_unbound = FeaturesForm(club)  # unbound
             if weight_form.is_valid():
                 weight_form.save()
                 messages.success(request, "Weight settings saved.")
@@ -87,7 +95,7 @@ def club_settings(request, club_slug):
             # other card POST.
             form = ClubSettingsForm(request.POST, instance=club)
             weight_form = ClubWeightSettingsForm(instance=weight_settings)
-            features_form = FeaturesForm(club)  # unbound
+            features_form_unbound = FeaturesForm(club)  # unbound
             if form.is_valid():
                 club.timezone = form.cleaned_data["timezone"]
                 club.save(update_fields=["timezone"])
@@ -98,17 +106,19 @@ def club_settings(request, club_slug):
             # context vars stay bound so rendering never raises.
             form = ClubSettingsForm(instance=club)
             weight_form = ClubWeightSettingsForm(instance=weight_settings)
-            features_form = FeaturesForm(club)  # unbound
+            features_form_unbound = FeaturesForm(club)  # unbound
     else:
         form = ClubSettingsForm(instance=club)
         weight_form = ClubWeightSettingsForm(instance=weight_settings)
-        features_form = FeaturesForm(club)
+        features_form_unbound = FeaturesForm(club)
 
-    context = _build_context(club, form, weight_form, features_form)
+    context = _build_context(club, form, weight_form, features_form_unbound)
     return render(request, "accounts/clubs/settings.html", context)
 
 
-def _build_context(club, form, weight_form, features_form, features_confirm=None):
+def _build_context(
+    club, form, weight_form, features_form, features_confirm=None, features_form_posted=None
+):
     """Build the template context for club settings."""
     from mail.models import ClubMailSettings, EmailMessage
     from mail.service import (
@@ -137,6 +147,8 @@ def _build_context(club, form, weight_form, features_form, features_confirm=None
     }
     if features_confirm is not None:
         context["features_confirm"] = features_confirm
+    if features_form_posted is not None:
+        context["features_form_posted"] = features_form_posted
     return context
 
 

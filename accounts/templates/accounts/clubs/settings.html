@@ -13,20 +13,16 @@
   {% csrf_token %}
   <input type="hidden" name="form" value="features">
   <input type="hidden" name="confirm" value="1">
-  {% for field in features_form %}
+  {% for field in features_form_posted %}
     {% with feature_key=field.name|cut:"feature_" %}
-      {% with feature_label=field.label %}
-        {% if feature_key not in features_confirm and field.value|yesno:"1,0" == "1" %}
-          <input type="hidden" name="{{ field.name }}" value="on">
-        {% endif %}
-      {% endwith %}
+      {% if feature_key not in features_confirm and field.value %}
+        <input type="hidden" name="{{ field.name }}" value="on">
+      {% endif %}
     {% endwith %}
   {% endfor %}
   <dl class="wm-feature-counts">
     {% for feature_key, counts in features_confirm.items %}
-      {% with feature_label=feature_key|capfirst %}
-        <dt>{{ feature_label }}</dt>
-      {% endwith %}
+      <dt>{{ feature_key|capfirst }}</dt>
       {% for label, count in counts %}
         {% if label == "No open work" %}
           <dd>{{ label }}</dd>
