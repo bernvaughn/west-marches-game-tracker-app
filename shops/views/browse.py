@@ -34,6 +34,7 @@ from shops.services import (
     shop_sort_key,
     sold_out_shop_ids,
 )
+from shops.street_kinds import street_kind_enabled
 
 MAX_RECENT_SHOPS = 10
 
@@ -181,7 +182,12 @@ def add_favorite_flags(lots, favorite_shop_ids, favorite_stall_ids):
 
 
 def street_stalls(club):
-    """Open player shops in this club with something listed, by name then id."""
+    """Open player shops in this club with something listed, by name then id.
+
+    Returns ``[]`` when the stalls building kind (feature ``shops``) is off.
+    """
+    if not street_kind_enabled(club, "stall"):
+        return []
     characters = (
         Character.objects.for_club(club)
         .filter(shop_open=True)
@@ -221,6 +227,12 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         active_tab = request.GET.get("tab", "all")
 
         shops_qs = ordered_shops(open_shops(self.club, timezone.localdate()))
+
+        # Belt and braces: if the shop building kind is off, show no shops.
+        # The URL middleware already 404s the shops namespace when shops are
+        # off, but this also covers direct calls.
+        if not street_kind_enabled(self.club, "shop"):
+            shops_qs = shops_qs.none()
 
         # Filter shops for "Player Shops" tab
         if active_tab == "my_shops":
