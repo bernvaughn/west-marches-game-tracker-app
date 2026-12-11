@@ -13,14 +13,14 @@ PERCENT = [MinValueValidator(0), MaxValueValidator(1000)]
 class SilhouetteSelect(forms.RadioSelect):
     """Radio buttons, each with a small preview of the silhouette."""
 
-    template_name = "shops/widgets/silhouette_radios.html"
+    template_name = "shops/widgets/radios.html"
     option_template_name = "shops/widgets/silhouette_option.html"
 
 
 class BuildingSelect(forms.RadioSelect):
     """Radio buttons, each with a small preview of the building."""
 
-    template_name = "shops/widgets/building_radios.html"
+    template_name = "shops/widgets/radios.html"
     option_template_name = "shops/widgets/building_option.html"
 
 
