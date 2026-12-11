@@ -14,13 +14,11 @@ from accounts.request_flow import (
 from accounts.scoping import club_get_object_or_404, club_queryset
 from player_characters import life
 from player_characters.selection import selected_character
-from player_items.notices import notify_decision
+from player_items.notices import join_names, notify_decision
 
-from .. import services
 from ..forms_requests import CreditRequestForm, VisitRequestForm
 from ..models import HexMap, Location, LocationCredit, MapRequest, Tile
 from ..services import apply_credit
-from player_items.notices import join_names
 from ..visibility import found_location_ids, is_map_editor, own_characters, visible_positions
 
 LOCATION_KINDS = {

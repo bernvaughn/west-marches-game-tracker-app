@@ -196,8 +196,18 @@ def get_uncredited_tiles(club, character) -> UncreditedTilesResult:
 
 
 @transaction.atomic
-def apply_credit(kind, characters, date, *, location=None, hex_map=None, q=None, r=None,
-                created_by=None, source_message=None):
+def apply_credit(
+    kind,
+    characters,
+    date,
+    *,
+    location=None,
+    hex_map=None,
+    q=None,
+    r=None,
+    created_by=None,
+    source_message=None,
+):
     """Apply map credit of the given kind to characters.
 
     Args:

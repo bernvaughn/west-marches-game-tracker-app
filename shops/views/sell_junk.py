@@ -1,4 +1,3 @@
-from django.contrib import messages
 from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
@@ -6,11 +5,10 @@ from django.utils import timezone
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-from ledger.coins import format_coins
-from player_characters.life import LifeError, sell_block_reason
+from player_characters.life import sell_block_reason
 from player_characters.selection import selected_character
 from shops.models import Shop
-from shops.services import ShopError, is_open, open_shops
+from shops.services import is_open, open_shops
 from shops.services.junk_selling import build_junk_rows, parse_sell_form, rows_total, sell_junk_post
 from shops.views.browse import add_recent_shop
 

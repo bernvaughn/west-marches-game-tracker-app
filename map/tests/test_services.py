@@ -5,7 +5,6 @@ import pytest
 from map.models import LocationCredit, Tile, TileVisit
 from map.services import (
     add_to_credit,
-    add_found_marks,
     apply_credit,
     ensure_tile,
     prune_tile,
@@ -128,6 +127,7 @@ class TestApplyCredit:
     def test_found_skip_when_location_none(self, player_character, game_master):
         """Found credit is skipped when location is None."""
         from accounts.models import Membership
+
         gm_membership = Membership.objects.get(user=game_master)
         result = apply_credit(
             "found",
@@ -142,6 +142,7 @@ class TestApplyCredit:
     def test_found_with_location_and_created_by(self, tile_location, player_character, game_master):
         """Found credit works with location and created_by."""
         from accounts.models import Membership
+
         gm_membership = Membership.objects.get(user=game_master)
         result = apply_credit(
             "found",
@@ -152,6 +153,7 @@ class TestApplyCredit:
         )
         assert len(result) == 1
         from map.models import FoundMark
+
         assert FoundMark.objects.filter(location=tile_location, character=player_character).exists()
 
     def test_unknown_kind_returns_none(self, player_character):

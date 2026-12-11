@@ -7,8 +7,8 @@ from accounts.models import Membership, Message
 from items.models import Item
 from ledger.models import LedgerEntry
 from ledger.services import coin_balance, item_quantities
-from map import services as map_services
 from map.models import CreditGrant, FoundMark, HexMap, Location, Tile, TileVisit
+from map.services import apply_credit
 from player_characters.models import Character
 
 pytestmark = pytest.mark.story("U30")
@@ -227,7 +227,7 @@ def test_ledger_error_rolls_back(club, club_admin, character, msg, location, log
     def boom(*a, **k):
         raise LedgerError("nope")
 
-    monkeypatch.setattr(inbox.map_services, "add_found_marks", boom)
+    monkeypatch.setattr(inbox, "apply_credit", boom)
     r = give(
         login(club_admin),
         club,
@@ -242,11 +242,11 @@ def test_ledger_error_rolls_back(club, club_admin, character, msg, location, log
 
 
 def test_service_source_message(location, character, msg):
-    created = map_services.add_found_marks(location, [character], source_message=msg)
+    created = apply_credit("found", [character], datetime.date.today(), location=location, source_message=msg)
     assert created[0].source_message == msg
-    assert map_services.add_found_marks(location, [character], source_message=msg) == []
-    map_services.add_to_credit(location, "explored", [character], source_message=msg)
-    map_services.add_to_credit(location, "explored", [character], source_message=msg)
+    assert apply_credit("found", [character], datetime.date.today(), location=location, source_message=msg) == []
+    apply_credit("explored", [character], datetime.date.today(), location=location, source_message=msg)
+    apply_credit("explored", [character], datetime.date.today(), location=location, source_message=msg)
     assert CreditGrant.objects.count() == 1
     assert TileVisit.objects.get().source_message == msg
 

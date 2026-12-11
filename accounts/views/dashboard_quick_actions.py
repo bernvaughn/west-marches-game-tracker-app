@@ -8,15 +8,12 @@ from django.utils import timezone
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-from ledger.coins import format_coins
 from player_characters.selection import selected_character
 from shops.buying import buy as buy_service
 from shops.forms.buy import BuyForm
 from shops.models import ShopStock
 from shops.services import get_healing_potion_stock, is_open, open_shops, sell_price
-from shops.services.junk_selling import build_junk_rows, rows_total, sell_junk_post
-from shops.services import ShopError
-from player_characters.life import LifeError
+from shops.services.junk_selling import build_junk_rows, parse_sell_form, rows_total, sell_junk_post
 
 
 @club_member_required

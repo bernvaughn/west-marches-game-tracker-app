@@ -158,6 +158,7 @@ def sell_junk_post(request, character, shop, data) -> tuple[str | None, list | N
     """
     # Lazy imports
     from django.contrib import messages
+
     from ledger.coins import format_coins
     from player_characters.life import LifeError
     from shops.services import ShopError
@@ -170,9 +171,7 @@ def sell_junk_post(request, character, shop, data) -> tuple[str | None, list | N
             error = str(exc)
             return error, posted, None
         else:
-            total = sum(
-                line.coins for entry in entries for line in entry.lines.all() if line.coins
-            )
+            total = sum(line.coins for entry in entries for line in entry.lines.all() if line.coins)
             messages.success(request, f"Sold junk to {shop} for {format_coins(total)}.")
             return None, None, entries
     return error, posted, None

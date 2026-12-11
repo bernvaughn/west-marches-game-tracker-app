@@ -11,9 +11,8 @@ from django.views.decorators.http import require_POST
 from items.models import Item
 from ledger.coins import format_coins
 from ledger.services import LedgerError, Line, record
-from map import services as map_services
-from map.services import apply_credit
 from map.models import HexMap, Location
+from map.services import apply_credit
 from player_characters.forms import formset_lines, item_line_formset
 from player_characters.models import Character
 from player_characters.selection import selected_character
