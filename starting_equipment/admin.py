@@ -2,7 +2,9 @@ from django.contrib import admin
 
 from .models import (
     MagicEntitlement,
+    MagicItemRequest,
     MagicItemStartingOption,
+    MagicStartingSlot,
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
@@ -213,3 +215,40 @@ class StartingEquipmentRequestAdmin(admin.ModelAdmin):
             decided_by=request.user,
             decided_at=timezone.now(),
         )
+
+
+@admin.register(MagicStartingSlot)
+class MagicStartingSlotAdmin(admin.ModelAdmin):
+    list_display = ["character", "rarity", "position", "state", "item", "request"]
+    list_filter = ["state", "rarity", "character__club"]
+    search_fields = ["character__name", "item__name"]
+    list_select_related = ["character", "item", "request"]
+    ordering = ["character", "rarity", "position"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MagicItemRequest)
+class MagicItemRequestAdmin(admin.ModelAdmin):
+    list_display = ["name", "character", "club", "status", "decided_by", "created"]
+    list_filter = ["status", "club"]
+    search_fields = ["name", "character__name", "description"]
+    list_select_related = ["character", "club", "decided_by"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
