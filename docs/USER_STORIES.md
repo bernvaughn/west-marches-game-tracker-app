@@ -2123,35 +2123,35 @@ Open questions:
 - Existing characters that already claimed regular gear still need the magic step.
 - The dashboard "Claim starting equipment" row and the character sheet button get a magic step row and button.
 - An admin can see the state on the character admin.
-- Admin "mark starting items done" sets both the regular and magic claim records as done (U196).
+- Admin "mark starting items done" sets a mark that overrides both claim records. It does not rewrite them. Undo removes the mark. (U196).
 
 **U195 Inventory lock.** As a player, I want my inventory locked until I have claimed my starting equipment and my magic starting items, so a new character cannot trade before it is ready. *(player_characters, starting_equipment, shops, quests, items)*
 - The lock runs from creation until both claims are complete: regular starting equipment granted (or nothing to grant) and the magic step done (no slot open).
-- It blocks: shop buy, player-shop buy and sell, sell, sell junk, quest turn-in, and opening any container (including seeded packs such as Explorer's Pack).
+- It blocks: shop buy, player-shop buy and sell, sell, sell junk, quest turn-in, opening any container (including seeded packs such as Explorer's Pack), and consuming an item (player consume). Admin and GM consume still works.
 - Admin and GM adjustments and awards still work. The claim steps still work.
-- A character with nothing to claim is not locked: no active template, or the template gives no regular gear and no magic entitlement at the character's level.
+- Nothing to claim: follows `would_grant`. Not locked. Admin can still mark done.
 - Existing characters are locked too until they claim or request. Dead or archived reasons win first.
 - The player sees a clear message with a link to the claim step.
-- The lock uses a new `inventory_lock_reason(character)`, not `can_act` or `act_block_reason`. Those call `buy_block_reason`, and putting the lock there would block the claim itself. `buy_block_reason` and `sell_block_reason` call `inventory_lock_reason`. Server-side checks live in the services, not only in the views. Opening has no life check today, so it needs a new server check.
+- Removing an enchantment and enchanting are blocked too. Enchanting is not built yet, so the lock covers them when it lands. The builder of enchanting calls `inventory_lock_reason`.
 - "Hand over" has no item meaning today (U16 hands a character to a player). There is no item hand-over. "Give items to another character" does not exist.
+- The lock uses a new `inventory_lock_reason(character)`, not `can_act` or `act_block_reason`. Those call `buy_block_reason`, and putting the lock there would block the claim itself. `buy_block_reason` and `sell_block_reason` call `inventory_lock_reason`. Server-side checks live in the services, not only in the views. Opening has no life check today, so it needs a new server check.
 
-Open questions:
-- **Nothing to claim.** A character with no class or background, or with a class the template has no entry for but with other gear or a level entitlement: locked until an admin marks done, or not locked? Options: locked until marked done; not locked.
-- **Mark-as-done scope.** Does the admin mark-as-done button cover regular and magic claims together, or each alone? Options: together; each alone.
-- **Other blocked flows.** Does the lock also block downtime spending and map requests? They share `buy_block_reason` / `act_block_reason`. Draft says no.
-- **Consumed entries.** Are `consumed` ledger entries allowed while locked? Draft says yes.
-- **GM or admin opening.** May a GM or admin open a container for a locked character? No decision yet.
-- **Lock message wording.** Draft: "{name} cannot trade yet. Claim your starting equipment first." with a link.
+Decisions (from the epic defaults):
+- Nothing to claim: follows `would_grant`. Not locked. Admin can still mark done.
+- Mark done: both claims together, one mark, undo allowed.
+- Downtime and map: not blocked. They use the act checks, which are life-only.
+- Consume: player consume blocked. Admin and GM consume works.
+- GM or admin opening a container: blocked for everyone. The admin marks done or adjusts instead.
+- Message: "{name} cannot trade yet. Claim your starting equipment first." The magic step says "Claim your magic starting items first." Both carry a link.
 
 **U196 Admin marks starting items done.** As a club admin, I want to mark a character's starting items as done, so a character who cannot finish claiming is never stuck locked. *(player_characters, starting_equipment)*
 - A club admin can mark a character's starting items as done, with who and when recorded.
-- This sets both claim records (regular and magic) as done, or each alone — see the Open questions in U195.
-- An admin can undo it.
+- One mark covers both claims. It overrides them and does not rewrite them. Undo removes the mark.
 - Admin and GM adjustments, awards, and the claim steps still work.
 
-Open questions:
-- **Storage.** How is it stored? Options: `starting_items_marked_done_by` and `_at` on the character; or set both claim records directly.
-- **Undo.** Can an admin undo the mark-as-done? Options: yes; no.
+Decisions:
+- Storage: `starting_items_marked_done_by` and `starting_items_marked_done_at` on `Character`. Both null means no mark.
+- Undo: allowed. Undo removes the mark.
 
 **What this changes**
 - **U97 Automatic Starting Equipment.** Its line "Approved magic item requests are granted as part of the starting equipment" is out of date. Rewrite it to point at the magic step (U189-U192) instead of the old request flow.
@@ -2338,7 +2338,7 @@ Checklist:
 - **Which wheels show.** Follow `display_parts` (gp, sp, cp under 10,000 gp; pp added from 10,000 gp up), or always show pp, gp, sp and cp? Default: follow the rule.
 - **Flat level coins for custom templates.** Default: both flat coins and a bag are supported on a level row.
 - **Sound for the ticking.** Default: none.
-- **Optional extras.** GM or admin opening for a locked character: same open question as U195. Whether a coin bag may be marked "unknown" in preview.
+- **Optional extras.** GM or admin opening for a locked character: blocked. The admin marks done or adjusts instead. Whether a coin bag may be marked "unknown" in preview.
 
 ## Round 43: agents propose starting equipment tables (2026-12-06)
 

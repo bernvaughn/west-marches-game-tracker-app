@@ -66,6 +66,7 @@ def other_club_gm_connection(other_club):
 
 @pytest.fixture
 def gm_connection(game_master_user, club):
+    # Returns conn only (not (conn, secret) tuple) -- differs from shared fixture
     conn, _ = create_token(game_master_user, club, "Test agent")
     return conn
 

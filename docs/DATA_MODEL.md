@@ -140,6 +140,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
   - **`died_on`** (date, nullable): the date the character died. If set, the character is dead.
   - **`death_note`** (text, blank): optional note about the death.
   - **`archived_at`** (datetime, nullable): when the character was archived. If set, the character is archived.
+  - **`starting_items_marked_done_by`** (Membership FK, nullable): who marked the character's starting items done. **`starting_items_marked_done_at`** (datetime, nullable): when. Both null means no mark. The mark overrides the claims. It does not rewrite them.
   - Dead and archived are independent states; each can be set without the other.
   - Properties: `is_dead` (`died_on` is set), `is_archived` (`archived_at` is set), `is_active` (not archived).
   - Queryset methods: `not_archived()`, `living()` (not dead), `dead()`. Lookups by id still find archived characters.
@@ -147,7 +148,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Junk mark**: a character, an item, and a quantity the player set aside to sell (U47). One per character and item. The quantity is capped at the number owned when read, so it needs no cleanup when items leave. It never touches the ledger.
 
 - **Character status change** (append-only): one row per state change on a character. Fields: `character` (FK), `kind` (died, revived, archived, unarchived), `by` (Membership, nullable), `at` (datetime), `note` (text), `date` (date). Uses `AppendOnlyModel` so rows cannot be updated or deleted. Ordered by `-at, -id`. Index on `(character, at)`.
-  - The single guard for all state checks is `player_characters/life.py`: `can_buy`, `can_sell`, `can_act`, `buy_block_reason`, `sell_block_reason`, `require_can_buy`, `require_can_sell`, `require_can_act`, plus service functions `mark_dead`, `undo_death`, `archive`, `unarchive` that write one history row each in a transaction.
+  - The single guard for all state checks is `player_characters/life.py`: `can_buy`, `can_sell`, `can_act`, `buy_block_reason`, `sell_block_reason`, `require_can_buy`, `require_can_sell`, `require_can_act`, plus service functions `mark_dead`, `undo_death`, `archive`, `unarchive` that write one history row each in a transaction. The lock helper is `inventory_lock_reason(character)` (order: archived, dead, lock). It has `inventory_lock_url(character)`, `InventoryLocked(LifeError)` with `.url`, and `require_unlocked`. `buy_block_reason` and `sell_block_reason` call it. `act_block_reason` and `can_act` stay life-only, so claims, map and downtime stay open.
 
 ### starting_equipment
 
@@ -159,6 +160,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Magic item request**: `MagicItemRequest` per slot: `name`, `description`, `status` (pending, approved, declined), `decided_by`, `decided_at`, `decision_note`, `message` FK (kind `magic_item_request`). No item FK. One pending request per slot.
 - **Slot life**: open -> picked / requested; requested -> picked on approve, -> open on decline.
 - **`magic_claim_done`** rule: true when slots exist and none is open, or when the table gives nothing at the character's level.
+- **`starting_items_done(character)`**: true when an admin marked it done (`starting_items_marked_done_by`/`_at` set), or when the regular claim is done (`starting_equipment_claimed` or `would_grant` is false) and the magic step is done (`magic_claim_done`). A mark overrides both claims.
 - **Legacy**: `MagicItemStartingOption` (read-only in admin, unused by app) and `StartingEquipmentRequest` (kept for old pending requests).
 - **Claim flow**: applying starting equipment returns an entry plus additive reason codes (`no_template`, `empty_template`, `class_missing`, `class_custom`, `class_no_entry`, `class_level_not_covered`, `background_missing`, `background_custom`, `background_no_entry`). Granting anything marks the character claimed; unmatched or custom values surface as warnings instead of blocking the grant. The claim grants all fixed lines plus one picked option per choice group. After a character is saved, the player is sent to a choices page (`starting_equipment:choices`) to pick one option per group when the template has choice groups for the class/background; templates without choice groups grant the default pick immediately. The claimed flag (`starting_equipment_claimed`) tracks whether the single `Starting equipment` ledger entry has been granted, so reloading cannot grant twice. A player who leaves can finish later from the character sheet via the "Choose starting equipment" link.
 - Background entries are unique per template + background option per club.

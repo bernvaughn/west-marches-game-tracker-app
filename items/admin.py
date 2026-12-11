@@ -7,6 +7,9 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 
+from core.admin_safety import DeleteBlockedByHistoryMixin
+from ledger.models import LedgerLine
+
 from .coin_range import validate_coin_range
 from .models import (
     ClubWeightSettings,
@@ -112,7 +115,7 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 
 
 @admin.register(Item)
-class ItemAdmin(admin.ModelAdmin):
+class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     form = ItemAdminForm
     list_display = ["name", "club", "rarity", "magic_type", "value_cp", "is_stacked"]
     list_filter = ["club", "rarity", "magic_type", "is_stacked", "no_starting_equipment"]
@@ -120,6 +123,11 @@ class ItemAdmin(admin.ModelAdmin):
     autocomplete_fields = ["club"]
     date_hierarchy = "club__created"
     ordering = ["-club__created"]
+
+    def delete_block_reason(self, obj):
+        if LedgerLine.objects.filter(item=obj).exists():
+            return "This item is used by ledger lines, so it cannot be deleted."
+        return ""
 
     def get_urls(self):
         urls = super().get_urls()

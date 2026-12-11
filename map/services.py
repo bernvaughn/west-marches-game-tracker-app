@@ -193,3 +193,51 @@ def get_uncredited_tiles(club, character) -> UncreditedTilesResult:
         first_map=first_map,
         first_map_uncredited_tiles=first_map_uncredited_tiles,
     )
+
+
+@transaction.atomic
+def apply_credit(
+    kind,
+    characters,
+    date,
+    *,
+    location=None,
+    hex_map=None,
+    q=None,
+    r=None,
+    created_by=None,
+    source_message=None,
+):
+    """Apply map credit of the given kind to characters.
+
+    Args:
+        kind: One of MapRequest.Kind.VISIT, DISCOVERED, EXPLORED, FOUND.
+        characters: List of Character instances.
+        date: Date for the credit.
+        location: Location instance (required for DISCOVERED, EXPLORED, FOUND).
+        hex_map: HexMap instance (for VISIT when location is None).
+        q, r: Tile coordinates (for VISIT when location is None).
+        created_by: Membership that created the credit (for FOUND).
+        source_message: Message instance for audit trail.
+
+    Returns:
+        Result of the underlying service call, or None if skipped.
+    """
+    from .models import MapRequest
+
+    if kind == MapRequest.Kind.VISIT:
+        if location is not None:
+            tile = location.tile
+            hex_map, q, r = tile.map, tile.q, tile.r
+        if hex_map is None or q is None or r is None:
+            return None
+        return record_visits(hex_map, q, r, characters, date, source_message)
+    elif kind in (MapRequest.Kind.DISCOVERED, MapRequest.Kind.EXPLORED):
+        if location is None:
+            return None
+        return add_to_credit(location, kind, characters, date, source_message)
+    elif kind == MapRequest.Kind.FOUND:
+        if location is None:
+            return None
+        return add_found_marks(location, characters, date, created_by, source_message)
+    return None
