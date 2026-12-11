@@ -319,6 +319,7 @@ EXCLUDED = {
     "shops:stock_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:favorite_toggle": "POST only; htmx endpoint for favorite toggle.",
     "shops:stall_favorite_toggle": "POST only; htmx endpoint for stall favorite toggle.",
+    "wishlist:toggle": "POST only; htmx endpoint for wishlist toggle.",
     "map:request_approve": "POST only.",
     "map:request_decline": "POST only.",
     "map:request_bulk_approve": (
