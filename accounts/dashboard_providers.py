@@ -39,6 +39,8 @@ PROVIDER_FEATURES: dict[str, str] = {
     "quests": "quests",
     "downtime": "downtime",
     "map": "map",
+    "next_session": "sessions",
+    "last_session": "sessions",
 }
 
 
