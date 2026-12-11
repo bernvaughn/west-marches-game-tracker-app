@@ -11,17 +11,15 @@ from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import ChangeInvalid
-from agent_access.mcp.limits import (
-    MAX_PENDING_PER_CONNECTION,
+from agent_access.mcp.limits import MAX_PENDING_PER_CONNECTION
+from agent_access.models import ProposedChange
+from agent_access.services import changes as changes_service
+from agent_access.services.pending import (
     PendingCapExceeded,
     check_pending_cap,
     find_by_idempotency_key,
 )
-from agent_access.models import ProposedChange
-from agent_access.services import changes as changes_service
 from ledger.coins import format_coins
-
-from .server import ToolError
 
 
 def absolute_url(mcp_ctx: Context, route: str, club, pk: int) -> str:
@@ -127,8 +125,10 @@ def decided_at(change: ProposedChange) -> str | None:
     return None
 
 
-def change_invalid_to_tool_error(exc: ChangeInvalid) -> ToolError:
+def change_invalid_to_tool_error(exc: ChangeInvalid):
     """Convert a ChangeInvalid exception to a ToolError with formatted message."""
+    from .server import ToolError
+
     errors = getattr(exc, "errors", {})
     if errors:
         msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
@@ -168,6 +168,8 @@ def submit_proposal(
     for feature_request, `dedupe=("rotation_id", rotation_id)` for int compare,
     or `None` for no dedupe (e.g., shop_stock_update).
     """
+    from .server import ToolError
+
     club = ctx.club
     connection = ctx.connection
 
