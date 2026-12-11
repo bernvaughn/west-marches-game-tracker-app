@@ -7,8 +7,6 @@ the can_see_gm flag.
 
 from typing import Any
 
-from django.db.models import Sum
-
 from accounts.scoping import club_queryset
 from downtime.models import DowntimeEntryItem
 from items.models import ContainerSlotOption, Item

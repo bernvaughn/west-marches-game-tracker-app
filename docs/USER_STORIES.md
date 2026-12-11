@@ -3479,7 +3479,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - **Where things are spent.** Items are spent at quests, coins at shops, and downtime points at downtime actions. A downtime action costs downtime points only, and only its start and end dates limit it. Points are loosely about days, but the site does not tie them to days (A22).
 - **Left for later.** Lore and the donate service.
 
-**A63 Agent sees where an item is used.** As a game master's agent, I want to call `get_item_usage(item_id)` to see everywhere an item is referenced, so I can warn the club before retiring or renaming it. *(agent_access, items)*
+**A64 Agent sees where an item is used.** As a game master's agent, I want to call `get_item_usage(item_id)` to see everywhere an item is referenced, so I can warn the club before retiring or renaming it. *(agent_access, items)*
 - Returns a structured report with lists (capped at 25 rows each) and totals for: container loot slots, shop stock, quest requirements, quest rewards, downtime rewards, starting equipment lines.
 - Also returns aggregate counts only: characters holding the item (and total units), player stalls offering it, pending starting equipment requests, magic starting slots referencing it, pending batch lines naming it.
 - GM-only unknown container slots are hidden from callers who cannot see GM details.
