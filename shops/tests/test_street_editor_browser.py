@@ -178,9 +178,9 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
                     let count = 0;
                     let inShopRun = false;
                     for (const lot of lots) {
-                        const isShop = lot.querySelector(".wm-street-name");
                         const isFiller = lot.classList.contains("wm-street-lot--filler");
                         const isStall = lot.classList.contains("wm-street-lot--stall");
+                        const isShop = !isStall && lot.querySelector(".wm-street-name");
                         if (isShop) {
                             blanks.push(count);
                             count = 0;
