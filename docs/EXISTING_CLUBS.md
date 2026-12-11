@@ -19,6 +19,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Clearer "Variant (Kind)" item names | 2026-11-22 ([#488](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/488)) | `rename_seeded_items` |
 | SRD weights on 15 gear items only | 2026-11-24 ([#550](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/550)) | `seed_item_weights` |
 | SRD weights on every seeded item that has one | 2026-12-06 ([#852](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/852)) | `seed_item_weights` |
+| Coin bags for starting equipment level rows | 2026-12-10 ([#NNN](#)) | `seed_coin_bags` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
@@ -45,6 +46,7 @@ The commands are not all the same, so check this column before you run one:
 | Command | Without a flag | To write |
 | --- | --- | --- |
 | `seed_item_weights` | Dry run | `--apply` |
+| `seed_coin_bags` | Dry run | `--apply` |
 | `convert_seeded_bundles` | Dry run | `--apply` |
 | `rename_seeded_items` | Dry run | `--apply` |
 | `convert_to_stacked` | **Writes** | Use `--dry-run` to preview |
@@ -82,6 +84,12 @@ Needed for clubs created before 2026-12-06. Clubs from 2026-11-24 only have 15 w
 
 Fills in the SRD weight on seeded items whose weight is blank. It never changes a weight that is already set, including one an admin set. `--all` covers every club.
 
+### `seed_coin_bags (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-10.
+
+Gives existing clubs coin bag items for their starting equipment level rows, converting rows that still hold the old seeded flat coins. Creates the four bag items (value 0, container, coin range) if missing, then sets `coins_cp=0` and the bag on matching level rows. Dry run by default; `--apply` writes. `--all` covers every club. Ledger and inventories are never touched.
+
 ### `convert_seeded_bundles --club <slug> [--apply]`
 
 Needed for clubs created before 2026-11-21.
@@ -105,6 +113,7 @@ Converts one item to a stacked item. It is not a seed command. Use it for an ite
 3. `convert_seeded_bundles --club <slug>`, then again with `--apply`
 4. `seed_general_store --club <slug>`
 5. `seed_item_weights --club <slug>`, then again with `--apply`
+6. `seed_coin_bags --club <slug>`, then again with `--apply`
 
 Preview each dry run before you apply it.
 
