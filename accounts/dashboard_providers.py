@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import Truncator
 
+from accounts.features import feature_enabled
 from accounts.models import Message
 from accounts.scoping import club_queryset
 from downtime import services as downtime_services
@@ -30,6 +31,28 @@ if TYPE_CHECKING:
     from player_characters.models import Character
 
 
+# Provider-to-feature map: provider key -> feature key.
+# Providers not listed here are always on.
+PROVIDER_FEATURES: dict[str, str] = {
+    "quick_actions": "shops",
+    "player_shop": "shops",
+    "quests": "quests",
+    "downtime": "downtime",
+    "map": "map",
+}
+
+
+def provider_enabled(provider, club) -> bool:
+    """Return True if a dashboard provider's feature is enabled for the club.
+
+    Providers not in ``PROVIDER_FEATURES`` are always on.
+    """
+    feature_key = PROVIDER_FEATURES.get(provider.key)
+    if feature_key is None:
+        return True
+    return feature_enabled(club, feature_key)
+
+
 def is_consumable(item: Item) -> bool:
     """Check if item is consumable.
 
@@ -43,17 +66,26 @@ def is_consumable(item: Item) -> bool:
     return "consumable" in traits.lower()
 
 
-def build_header_stats(character: "Character") -> dict:
-    """Build header stats dict: coins, downtime, junk count/value, unread messages."""
+def build_header_stats(character: "Character", club=None) -> dict:
+    """Build header stats dict: coins, downtime, junk count/value, unread messages.
+
+    ``club`` is optional; when None (e.g. character preview JSON), all
+    feature flags default to True.
+    """
     coin_sum = coin_summary(character)
     downtime_balance = downtime_services.balance(character)
     summary = get_junk_summary(character)
+
+    show_downtime = feature_enabled(club, "downtime") if club is not None else True
+    show_junk = feature_enabled(club, "shops") if club is not None else True
 
     return {
         "coin_summary": coin_sum,
         "downtime_balance": downtime_balance,
         "junk_count": summary["count"],
         "junk_value": summary["value"],
+        "show_downtime": show_downtime,
+        "show_junk": show_junk,
     }
 
 
@@ -81,7 +113,7 @@ class HeaderDashboardProvider(BaseDashboardProvider):
     template = "accounts/_dashboard_header.html"
 
     def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        return build_header_stats(character)
+        return build_header_stats(character, club=club)
 
 
 # =============================================================================

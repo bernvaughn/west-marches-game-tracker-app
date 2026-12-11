@@ -5,6 +5,8 @@ A provider is a callable `provider(request)` returning `(label, count, url)` or 
 
 from typing import NamedTuple
 
+from accounts.features import feature_enabled
+
 
 class Approval(NamedTuple):
     label: str
@@ -12,12 +14,13 @@ class Approval(NamedTuple):
     url: str
 
 
+# Each entry: (provider_callable, feature_key_or_None)
 _providers = []
 
 
-def register(provider):
-    if provider not in _providers:
-        _providers.append(provider)
+def register(provider, feature=None):
+    if provider not in [p for p, _ in _providers]:
+        _providers.append((provider, feature))
     return provider
 
 
@@ -25,8 +28,11 @@ def pending_approvals(request):
     user = getattr(request, "user", None)
     if getattr(request, "club", None) is None or user is None or not user.is_authenticated:
         return []
+    club = request.club
     items = []
-    for provider in list(_providers):
+    for provider, feature in list(_providers):
+        if feature is not None and not feature_enabled(club, feature):
+            continue
         result = provider(request)
         if result is None:
             continue

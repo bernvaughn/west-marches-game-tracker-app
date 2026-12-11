@@ -5,6 +5,7 @@ from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.features import feature_required
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
@@ -17,6 +18,7 @@ from shops.services.junk_selling import build_junk_rows, parse_sell_form, rows_t
 
 
 @club_member_required
+@feature_required("shops")
 def quick_action_sell_junk(request, club_slug):
     """Modal partial for selling all junk to the best available shop."""
     club = request.club
@@ -63,6 +65,7 @@ def quick_action_sell_junk(request, club_slug):
 
 
 @club_member_required
+@feature_required("shops")
 def quick_action_buy_potions(request, club_slug):
     """Modal partial for buying healing potions from open shops."""
     club = request.club

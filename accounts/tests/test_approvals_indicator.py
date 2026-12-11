@@ -58,8 +58,9 @@ def test_registry_has_real_providers():
         open_map_requests,
         open_messages,
     )
+    registered = [p for p, _ in approvals._providers]
     for p in providers:
-        assert p in approvals._providers
+        assert p in registered
 
 
 def test_game_master_counts(rf, club, game_master):
