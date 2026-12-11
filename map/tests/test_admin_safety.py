@@ -5,10 +5,16 @@ is blocked for non-requested rows.
 """
 
 import pytest
+from django.test import RequestFactory
 from django.urls import reverse
 
 from accounts.models import Membership
 from map.models import MapRequest
+
+
+@pytest.fixture
+def rf():
+    return RequestFactory()
 
 
 @pytest.mark.django_db
@@ -26,7 +32,8 @@ class TestMapRequestAdminSafety:
         )
 
     @pytest.fixture
-    def approved_request(self, club, player, hex_map, membership):
+    def approved_request(self, club, player, hex_map):
+        membership = Membership.objects.get(user=player, club=club)
         return MapRequest.objects.create(
             club=club,
             kind="visit",
@@ -35,7 +42,8 @@ class TestMapRequestAdminSafety:
         )
 
     @pytest.fixture
-    def declined_request(self, club, player, hex_map, membership):
+    def declined_request(self, club, player, hex_map):
+        membership = Membership.objects.get(user=player, club=club)
         return MapRequest.objects.create(
             club=club,
             kind="visit",
@@ -97,7 +105,9 @@ class TestMapRequestAdminSafety:
         "request_fixture",
         ["approved_request", "declined_request"],
     )
-    def test_post_does_not_change_status(self, site_admin, login, request_fixture, request, club, player, hex_map):
+    def test_post_does_not_change_status(
+        self, site_admin, login, request_fixture, request, club, player, hex_map
+    ):
         """POST with forged status leaves status unchanged."""
         client = login(site_admin)
         map_request = request.getfixturevalue(request_fixture)
@@ -130,33 +140,38 @@ class TestMapRequestAdminSafety:
 
     # --- Delete permission ---
 
-    def test_has_delete_permission_requested(self, site_admin, login, requested_request):
+    def _make_admin_request(self, rf, site_admin):
+        request = rf.get("/admin/")
+        request.user = site_admin
+        return request
+
+    def test_has_delete_permission_requested(self, site_admin, rf, requested_request):
         """has_delete_permission returns True for requested request."""
         from map.admin import MapRequestAdmin
 
         admin = MapRequestAdmin(MapRequest, site_admin)
-        request_obj = login(site_admin).request
+        request_obj = self._make_admin_request(rf, site_admin)
         assert admin.has_delete_permission(request_obj, requested_request) is True
 
     @pytest.mark.parametrize(
         "request_fixture",
         ["approved_request", "declined_request"],
     )
-    def test_has_delete_permission_non_requested(self, site_admin, login, request_fixture, request):
+    def test_has_delete_permission_non_requested(self, site_admin, rf, request_fixture, request):
         """has_delete_permission returns False for non-requested requests."""
         from map.admin import MapRequestAdmin
 
         admin = MapRequestAdmin(MapRequest, site_admin)
         map_request = request.getfixturevalue(request_fixture)
-        request_obj = login(site_admin).request
+        request_obj = self._make_admin_request(rf, site_admin)
         assert admin.has_delete_permission(request_obj, map_request) is False
 
-    def test_has_delete_permission_none_obj(self, site_admin, login):
+    def test_has_delete_permission_none_obj(self, site_admin, rf):
         """has_delete_permission with obj=None returns default (True)."""
         from map.admin import MapRequestAdmin
 
         admin = MapRequestAdmin(MapRequest, site_admin)
-        request = login(site_admin).request
+        request = self._make_admin_request(rf, site_admin)
         assert admin.has_delete_permission(request, None) is True
 
     @pytest.mark.parametrize(
@@ -191,7 +206,7 @@ class TestMapRequestAdminSafety:
         client = login(site_admin)
         map_request = request.getfixturevalue(request_fixture)
         url = reverse("admin:map_maprequest_changelist")
-        response = client.post(
+        client.post(
             url,
             {
                 "action": "delete_selected",

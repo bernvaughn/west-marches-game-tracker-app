@@ -6,8 +6,8 @@ blocked for non-pending rows.
 """
 
 import pytest
-from django.urls import reverse
 from django.test import RequestFactory
+from django.urls import reverse
 
 from accounts.models import User
 from agent_access.models import (
@@ -22,9 +22,7 @@ from items.models import Item
 
 @pytest.fixture
 def user(club):
-    return User.objects.create_user(
-        "agent@example.com", password="pw", display_name="Agent User"
-    )
+    return User.objects.create_user("agent@example.com", password="pw", display_name="Agent User")
 
 
 @pytest.fixture
@@ -169,7 +167,9 @@ class TestProposedBatchAdminSafety:
         "batch_fixture",
         ["confirmed_batch", "discarded_batch", "reversed_batch"],
     )
-    def test_post_does_not_change_status(self, site_admin, login, batch_fixture, request, character, item):
+    def test_post_does_not_change_status(
+        self, site_admin, login, batch_fixture, request, character, item
+    ):
         """POST with forged status leaves status unchanged."""
         client = login(site_admin)
         batch = request.getfixturevalue(batch_fixture)
@@ -281,7 +281,7 @@ class TestProposedBatchAdminSafety:
         client = login(site_admin)
         batch = request.getfixturevalue(batch_fixture)
         url = reverse("admin:agent_access_proposedbatch_changelist")
-        response = client.post(
+        client.post(
             url,
             {
                 "action": "delete_selected",
@@ -296,7 +296,9 @@ class TestProposedBatchAdminSafety:
         "batch_fixture",
         ["confirmed_batch", "discarded_batch", "reversed_batch"],
     )
-    def test_inline_readonly_when_batch_not_pending(self, site_admin, login, batch_fixture, request, character, item):
+    def test_inline_readonly_when_batch_not_pending(
+        self, site_admin, login, batch_fixture, request, character, item
+    ):
         """ProposedLineInline has no add/change/delete when batch is not pending."""
         client = login(site_admin)
         batch = request.getfixturevalue(batch_fixture)
@@ -308,10 +310,17 @@ class TestProposedBatchAdminSafety:
         content = response.content.decode()
         assert 'name="lines-0-quantity"' not in content
 
-    def test_inline_editable_when_batch_pending(self, site_admin, login, pending_batch, character, item):
+    def test_inline_editable_when_batch_pending(
+        self, site_admin, login, pending_batch, character, item
+    ):
         """ProposedLineInline allows edits when batch is pending."""
         ProposedLine.objects.create(
-            batch=pending_batch, character=character, item=item, quantity=1, coins=100, date="2024-01-15"
+            batch=pending_batch,
+            character=character,
+            item=item,
+            quantity=1,
+            coins=100,
+            date="2024-01-15",
         )
         client = login(site_admin)
         url = reverse("admin:agent_access_proposedbatch_change", args=[pending_batch.pk])
@@ -409,7 +418,9 @@ class TestProposedItemAdminSafety:
         "item_fixture",
         ["approved_proposed_item", "rejected_item"],
     )
-    def test_post_does_not_change_status_or_approved_item(self, site_admin, login, item_fixture, request, approved_item_model):
+    def test_post_does_not_change_status_or_approved_item(
+        self, site_admin, login, item_fixture, request, approved_item_model
+    ):
         client = login(site_admin)
         item = request.getfixturevalue(item_fixture)
         original_status = item.status
@@ -497,6 +508,7 @@ class TestProposedChangeAdminSafety:
     @pytest.fixture
     def pending_change(self, club, connection):
         from agent_access.models import ProposedChange
+
         return ProposedChange.objects.create(
             club=club,
             connection=connection,
@@ -508,6 +520,7 @@ class TestProposedChangeAdminSafety:
     @pytest.fixture
     def approved_change(self, club, connection, user):
         from agent_access.models import ProposedChange
+
         change = ProposedChange.objects.create(
             club=club,
             connection=connection,
@@ -523,6 +536,7 @@ class TestProposedChangeAdminSafety:
     @pytest.fixture
     def rejected_change(self, club, connection, user):
         from agent_access.models import ProposedChange
+
         change = ProposedChange.objects.create(
             club=club,
             connection=connection,
@@ -538,6 +552,7 @@ class TestProposedChangeAdminSafety:
     @pytest.fixture
     def reversed_change(self, club, connection, user):
         from agent_access.models import ProposedChange
+
         change = ProposedChange.objects.create(
             club=club,
             connection=connection,
@@ -614,7 +629,9 @@ class TestProposedChangeAdminSafety:
         "change_fixture",
         ["approved_change", "rejected_change", "reversed_change"],
     )
-    def test_post_does_not_change_status_or_decision_fields(self, site_admin, login, change_fixture, request, user):
+    def test_post_does_not_change_status_or_decision_fields(
+        self, site_admin, login, change_fixture, request, user
+    ):
         client = login(site_admin)
         change = request.getfixturevalue(change_fixture)
         original_status = change.status
@@ -623,6 +640,7 @@ class TestProposedChangeAdminSafety:
         original_reversed = change.reversed_by
         url = reverse("admin:agent_access_proposedchange_change", args=[change.pk])
         import json
+
         response = client.post(
             url,
             {
