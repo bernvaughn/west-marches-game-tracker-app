@@ -1,10 +1,15 @@
 from django.contrib import admin
+from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
 from accounts import views as account_views
 from config import views as config_views
+from config.admin_site import rate_limit_admin_login
 from mail.urls import club_urls, public_urls
 from play_sessions.urls import public_urlpatterns as play_sessions_public_urlpatterns
+
+# Wrap the admin login view with rate limiting before admin.site.urls is read.
+rate_limit_admin_login(admin.site)
 
 club_patterns = [
     path("", account_views.club_home, name="club_home"),
@@ -29,7 +34,12 @@ urlpatterns = [
     path("healthz", config_views.healthz, name="healthz"),
     path("", account_views.home, name="home"),
     path("", include("accounts.urls_site")),
-    path("accounts/", include("django.contrib.auth.urls")),
+    path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path(
+        "accounts/password_change/done/",
+        auth_views.PasswordChangeDoneView.as_view(),
+        name="password_change_done",
+    ),
     path("admin/", admin.site.urls),
     path("", include("agent_access.urls_root")),
     path("mail/", include(public_urls)),
