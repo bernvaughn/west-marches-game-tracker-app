@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Item tags - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url "items:tag_create" club.slug as create_url %}
+
+{% include "components/page_header.html" with title="Item tags" subtitle=club.name action_url=create_url action_label="New tag" action_icon="plus-lg" %}
+
+<div id="tags-list"
+     hx-get="{% url 'items:tags' club.slug %}"
+     hx-trigger="tagsChanged from:body"
+     hx-select="#tags-list"
+     hx-swap="outerHTML"
+     hx-disinherit="*">
+  {% include "items/tags/_list.html" %}
+</div>
+{% endblock %}

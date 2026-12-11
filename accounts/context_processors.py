@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from .features import enabled_features
 from .models import Club, SiteSettings
 
 
@@ -22,9 +23,11 @@ def clubs(request):
         user_clubs = Club.objects.all()
     else:
         user_clubs = Club.objects.filter(memberships__user=user).distinct()
+    club = getattr(request, "club", None)
     return {
         "user_clubs": user_clubs,
-        "club": getattr(request, "club", None),
+        "club": club,
+        "club_features": frozenset(enabled_features(club)),
         "donate_url": _get_valid_donate_url(),
     }
 

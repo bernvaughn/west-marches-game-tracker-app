@@ -2,7 +2,7 @@
 <div id="downtime-jobs">
   {% if character and is_htmx %}<p id="downtime-balance" class="wm-chalk-balance wm-downtime-balance" hx-swap-oob="true">{{ character.name }} has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>{% endif %}
   {% if cards %}
-  {% with reason=character|buy_block_reason %}
+  {% with reason=character|act_block_reason %}
   <ul class="wm-chalk-list">
     {% for card in cards %}
     <li class="wm-chalk-job">

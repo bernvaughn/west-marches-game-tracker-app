@@ -11,7 +11,8 @@ from agent_access.models import AgentConnection, ProposedChange
 from character_options.defaults import DEFAULT_CLASSES
 from character_options.models import Background, CharacterClass, Species
 from downtime.models import DowntimeAction, DowntimePointRequest
-from items.models import Item
+from items.models import Item, ItemTag
+from items.tags import SRD_TAG_NAMES
 from map.models import HexMap, XPLevel
 from map.xp import DEFAULT_XP_TABLE
 from player_characters.models import Character, ItemNote
@@ -189,9 +190,55 @@ def test_seed_new_club_is_idempotent(club):
 
 def test_seed_new_club_return_value(club):
     result = seed_new_club(club)
-    assert set(result) == {"options", "starting_equipment", "general_store"}
+    assert set(result) == {"options", "starting_equipment", "general_store", "item_tags"}
     assert result["starting_equipment"].template_created is True
     assert result["general_store"].shop_created is True
+    assert set(result["item_tags"]) == {"tags_created", "srd_items"}
+
+
+def test_new_club_has_item_tags(club):
+    """A new club gets exactly the ten SRD item tags."""
+    seed_new_club(club)
+
+    tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
+    assert tag_names == set(SRD_TAG_NAMES)
+
+
+def test_new_club_longsword_has_tags(club):
+    """Longsword on a new club carries weapon, martial, sword, metal."""
+    seed_new_club(club)
+
+    longsword = Item.objects.get(club=club, name="Longsword")
+    tag_names = set(longsword.tags.values_list("name", flat=True))
+    assert tag_names == {"weapon", "martial", "sword", "metal"}
+
+
+def test_seed_new_club_item_tags_is_idempotent(club):
+    """Seeding twice does not create duplicate tags or duplicate item tags."""
+    seed_new_club(club)
+    first_tag_count = ItemTag.objects.filter(club=club).count()
+    longsword = Item.objects.get(club=club, name="Longsword")
+    first_tag_ids = set(longsword.tags.values_list("id", flat=True))
+
+    seed_new_club(club)
+
+    assert ItemTag.objects.filter(club=club).count() == first_tag_count
+    assert set(longsword.tags.values_list("id", flat=True)) == first_tag_ids
+
+
+def test_view_seeds_club_creates_item_tags(site_admin, login):
+    """Creating a club through the site-admin view creates the item tags."""
+    c = login(site_admin)
+    r = _post(c)
+    assert r.status_code == 200
+    club = Club.objects.get(slug="club-c")
+
+    tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
+    assert tag_names == set(SRD_TAG_NAMES)
+
+    longsword = Item.objects.get(club=club, name="Longsword")
+    tag_names = set(longsword.tags.values_list("name", flat=True))
+    assert tag_names == {"weapon", "martial", "sword", "metal"}
 
 
 def test_seed_new_club_item_count_matches_docs(club):
