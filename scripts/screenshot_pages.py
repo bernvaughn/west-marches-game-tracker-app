@@ -361,6 +361,7 @@ EXCLUDED = {
     "accounts:consumable_consume_partial": "HTMX partial endpoint for consumable confirm modal.",
     "shops:sell_junk_pick": "HTMX partial endpoint for shop picker modal.",
     "characters:bulk_award": "GM-only page for bulk awarding loot to multiple characters.",
+    "characters:favorite": "POST only; toggles item favorite on character sheet.",
     "accounts:message_detail": "Read-only message detail page; requires specific message PK.",
     "play_sessions:rsvp_set": "POST only; set RSVP answer for a session.",
     # C1 death and archive stub views
