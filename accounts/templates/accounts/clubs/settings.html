@@ -15,16 +15,24 @@
   <input type="hidden" name="confirm" value="1">
   {% for field in features_form %}
     {% with feature_key=field.name|cut:"feature_" %}
-      {% if feature_key not in features_confirm %}
-        <input type="hidden" name="{{ field.name }}" value="on">
-      {% endif %}
+      {% with feature_label=field.label %}
+        {% if feature_key not in features_confirm and field.value|yesno:"1,0" == "1" %}
+          <input type="hidden" name="{{ field.name }}" value="on">
+        {% endif %}
+      {% endwith %}
     {% endwith %}
   {% endfor %}
   <dl class="wm-feature-counts">
     {% for feature_key, counts in features_confirm.items %}
-      <dt>{{ feature_key|capfirst }}</dt>
+      {% with feature_label=feature_key|capfirst %}
+        <dt>{{ feature_label }}</dt>
+      {% endwith %}
       {% for label, count in counts %}
-        <dd>{{ label }}: <strong>{{ count }}</strong></dd>
+        {% if label == "No open work" %}
+          <dd>{{ label }}</dd>
+        {% else %}
+          <dd>{{ label }}: <strong>{{ count }}</strong></dd>
+        {% endif %}
       {% endfor %}
     {% endfor %}
   </dl>

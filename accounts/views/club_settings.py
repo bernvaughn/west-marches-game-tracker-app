@@ -21,15 +21,13 @@ def club_settings(request, club_slug):
     club = request.club
     weight_settings, _ = ClubWeightSettings.objects.get_or_create(club=club)
 
-    # Always instantiate the features form so it's in context for all render paths.
-    features_form = FeaturesForm(club, request.POST if request.method == "POST" else None)
-
     if request.method == "POST":
         form_key = request.POST.get("form")
         if form_key == "features":
             # Features card ("Save features").
             form = ClubSettingsForm(instance=club)
             weight_form = ClubWeightSettingsForm(instance=weight_settings)
+            features_form = FeaturesForm(club, request.POST)
 
             if features_form.is_valid():
                 turn_on, turn_off = features_form.changes()
@@ -38,11 +36,13 @@ def club_settings(request, club_slug):
                     # Turning off at least one feature without confirm: show confirm step.
                     # Do NOT save anything yet.
                     confirm_context = {key: open_work_for(club, [key])[key] for key in turn_off}
+                    # Build an unbound features form to show current state in confirm card
+                    features_form_unbound = FeaturesForm(club)
                     context = _build_context(
                         club,
                         form,
                         weight_form,
-                        features_form,
+                        features_form_unbound,
                         features_confirm=confirm_context,
                     )
                     return render(request, "accounts/clubs/settings.html", context)
@@ -66,6 +66,9 @@ def club_settings(request, club_slug):
                     messages.info(request, "No feature changes.")
 
                 return redirect("accounts:club_settings", club_slug=club.slug)
+            else:
+                # Invalid features form: re-render with errors
+                features_form = FeaturesForm(club, request.POST)
 
         elif form_key == "weight" or "count_coin_weight" in request.POST:
             # Weight tracking card ("Save weight settings"). An unchecked
@@ -74,6 +77,7 @@ def club_settings(request, club_slug):
             # the fallback for old clients that do not send the marker.
             form = ClubSettingsForm(instance=club)
             weight_form = ClubWeightSettingsForm(request.POST, instance=weight_settings)
+            features_form = FeaturesForm(club)  # unbound
             if weight_form.is_valid():
                 weight_form.save()
                 messages.success(request, "Weight settings saved.")
@@ -83,6 +87,7 @@ def club_settings(request, club_slug):
             # other card POST.
             form = ClubSettingsForm(request.POST, instance=club)
             weight_form = ClubWeightSettingsForm(instance=weight_settings)
+            features_form = FeaturesForm(club)  # unbound
             if form.is_valid():
                 club.timezone = form.cleaned_data["timezone"]
                 club.save(update_fields=["timezone"])
@@ -93,9 +98,11 @@ def club_settings(request, club_slug):
             # context vars stay bound so rendering never raises.
             form = ClubSettingsForm(instance=club)
             weight_form = ClubWeightSettingsForm(instance=weight_settings)
+            features_form = FeaturesForm(club)  # unbound
     else:
         form = ClubSettingsForm(instance=club)
         weight_form = ClubWeightSettingsForm(instance=weight_settings)
+        features_form = FeaturesForm(club)
 
     context = _build_context(club, form, weight_form, features_form)
     return render(request, "accounts/clubs/settings.html", context)
