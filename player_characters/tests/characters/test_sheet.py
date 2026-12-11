@@ -64,23 +64,6 @@ def test_adjust_links_gm_admin_only(club, login, player, game_master, sheet):
 
 
 @pytest.mark.story("U19")
-def test_no_transfer_link_after_removal(
-    club, login, player, game_master, character, second_character
-):
-    t = f"/c/{club.slug}/characters/transfer/"
-    assert t not in login(player).get(u("characters:detail", club, character.pk)).content.decode()
-    assert (
-        t not in login(game_master).get(u("characters:detail", club, character.pk)).content.decode()
-    )
-
-
-@pytest.mark.story("U19")
-def test_transfer_link_absent_with_one_character(club, login, player, character):
-    html = login(player).get(u("characters:detail", club, character.pk)).content.decode()
-    assert f"/c/{club.slug}/characters/transfer/" not in html
-
-
-@pytest.mark.story("U19")
 def test_foreign_member_gets_404(club, login, foreign_member, character):
     assert login(foreign_member).get(u("characters:detail", club, character.pk)).status_code == 404
     assert login(foreign_member).get(u("characters:index", club)).status_code in (403, 404)

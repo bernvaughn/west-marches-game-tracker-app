@@ -24,24 +24,6 @@ def _today():
     return timezone.localdate()
 
 
-H = {"HTTP_HOST": "testserver"}
-
-
-@pytest.fixture
-def call(mcp_raw):
-    def _call(secret, tool, **arguments):
-        body = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": arguments},
-        }
-        result = mcp_raw(secret, body, headers=H).json()["result"]
-        return result.get("isError", False), result
-
-    return _call
-
-
 @pytest.fixture
 def call_view(client):
     """Call a Django view directly for approve/undo."""

@@ -1,5 +1,7 @@
 """Unit tests for the shared junk selling service (shops.services.junk_selling)."""
 
+from unittest.mock import patch
+
 import pytest
 from django.http import QueryDict
 
@@ -8,10 +10,13 @@ from ledger.services import Line, record
 from player_characters.junk import set_junk
 from quests.models import Quest, QuestRequirement
 from shops.selling import SellLineError
+from shops.services import ShopError
 from shops.services.junk_selling import (
     build_junk_rows,
     execute_sell_junk,
     parse_sell_form,
+    rows_total,
+    sell_junk_post,
 )
 
 
@@ -329,3 +334,231 @@ class TestBuildJunkRowsEdgeCases:
         assert rows == []
 
     # test_junk_quantity_greater_than_inventory removed: set_junk prevents junk > owned
+
+
+@pytest.mark.django_db
+class TestRowsTotal:
+    """Tests for rows_total function."""
+
+    def test_empty_rows_returns_zero(self):
+        """Empty rows list returns zero."""
+        assert rows_total([]) == 0
+
+    def test_sums_only_ticked_with_valid_quantity(
+        self, character, shop, item, torch, player, always_open
+    ):
+        """Sums line_total only for ticked rows with 1 <= quantity <= junk."""
+        record(character, "award", [Line(item=item, quantity=3), Line(item=torch, quantity=4)])
+        set_junk(character, item, 3, player)
+        set_junk(character, torch, 4, player)
+
+        # Both ticked with valid quantities
+        rows = build_junk_rows(
+            character,
+            shop,
+            posted={
+                "ticked": {str(item.pk), str(torch.pk)},
+                "quantities": {item.pk: 2, torch.pk: 3},
+            },
+        )
+        # line_total = value * quantity * buy_percent / 100
+        expected = rows[0]["line_total"] + rows[1]["line_total"]
+        assert rows_total(rows) == expected
+
+    def test_excludes_unticked_rows(self, character, shop, item, torch, player, always_open):
+        """Unticked rows are not included in total."""
+        record(character, "award", [Line(item=item, quantity=3), Line(item=torch, quantity=4)])
+        set_junk(character, item, 3, player)
+        set_junk(character, torch, 4, player)
+
+        # Only item ticked
+        rows = build_junk_rows(
+            character,
+            shop,
+            posted={
+                "ticked": {str(item.pk)},
+                "quantities": {item.pk: 2, torch.pk: 3},
+            },
+        )
+        assert rows_total(rows) == rows[0]["line_total"]
+
+    def test_excludes_quantity_zero(self, character, shop, item, player, always_open):
+        """Rows with quantity 0 are not included."""
+        record(character, "award", [Line(item=item, quantity=3)])
+        set_junk(character, item, 3, player)
+
+        rows = build_junk_rows(
+            character,
+            shop,
+            posted={
+                "ticked": {str(item.pk)},
+                "quantities": {item.pk: 0},
+            },
+        )
+        assert rows_total(rows) == 0
+
+    def test_excludes_quantity_exceeds_junk(self, character, shop, item, player, always_open):
+        """Rows with quantity > junk are not included."""
+        record(character, "award", [Line(item=item, quantity=3)])
+        set_junk(character, item, 3, player)
+
+        rows = build_junk_rows(
+            character,
+            shop,
+            posted={
+                "ticked": {str(item.pk)},
+                "quantities": {item.pk: 5},
+            },
+        )
+        assert rows_total(rows) == 0
+
+    def test_includes_quantity_equal_to_junk(self, character, shop, item, player, always_open):
+        """Rows with quantity == junk are included."""
+        record(character, "award", [Line(item=item, quantity=3)])
+        set_junk(character, item, 3, player)
+
+        rows = build_junk_rows(
+            character,
+            shop,
+            posted={
+                "ticked": {str(item.pk)},
+                "quantities": {item.pk: 3},
+            },
+        )
+        assert rows_total(rows) == rows[0]["line_total"]
+
+
+@pytest.mark.django_db
+class TestSellJunkPost:
+    """Tests for sell_junk_post function."""
+
+    def test_success_sells_and_returns_entries(
+        self, character, shop, item, player, always_open, client
+    ):
+        """Valid POST sells items and returns ledger entries."""
+        record(character, "award", [Line(item=item, quantity=3)])
+        set_junk(character, item, 3, player)
+
+        from django.test import Client
+
+        c = Client()
+        c.force_login(player)
+        response = c.post("/", {"item": [str(item.pk)], f"qty_{item.pk}": "2"})
+        # Use the request from the response
+        request = response.wsgi_request
+
+        error, posted, entries = sell_junk_post(request, character, shop, request.POST)
+
+        assert error is None
+        assert posted is None
+        assert len(entries) == 1
+        assert entries[0].kind == "sale"
+
+    def test_returns_error_when_nothing_ticked(
+        self, character, shop, item, player, always_open, client
+    ):
+        """Returns error when no items ticked."""
+        record(character, "award", [Line(item=item, quantity=3)])
+        set_junk(character, item, 3, player)
+
+        from django.test import Client
+
+        c = Client()
+        c.force_login(player)
+        response = c.post("/", {})
+        request = response.wsgi_request
+
+        error, posted, entries = sell_junk_post(request, character, shop, request.POST)
+
+        assert error == "Tick at least one item."
+        assert posted is not None
+        assert entries is None
+
+    def test_returns_posted_on_validation_error(
+        self, character, shop, item, player, always_open, client
+    ):
+        """Returns posted data for re-render on validation error."""
+        record(character, "award", [Line(item=item, quantity=3)])
+        set_junk(character, item, 3, player)
+
+        # Quantity too high
+        from django.test import Client
+
+        c = Client()
+        c.force_login(player)
+        response = c.post("/", {"item": [str(item.pk)], f"qty_{item.pk}": "5"})
+        request = response.wsgi_request
+
+        error, posted, entries = sell_junk_post(request, character, shop, request.POST)
+
+        assert error is not None
+        assert "choose a quantity from 1 to 3" in error
+        assert posted is not None
+        assert posted["quantities"].get(item.pk) == 5
+        assert entries is None
+
+    def test_catches_shop_error(self, character, shop, item, player, always_open, client):
+        """ShopError is caught and returned as error message."""
+        record(character, "award", [Line(item=item, quantity=3)])
+        set_junk(character, item, 3, player)
+
+        from django.test import Client
+
+        c = Client()
+        c.force_login(player)
+
+        with patch(
+            "shops.services.junk_selling.execute_sell_junk", side_effect=ShopError("Shop is closed")
+        ):
+            response = c.post("/", {"item": [str(item.pk)], f"qty_{item.pk}": "2"})
+            request = response.wsgi_request
+
+            error, posted, entries = sell_junk_post(request, character, shop, request.POST)
+
+            assert error == "Shop is closed"
+            assert posted is not None
+            assert entries is None
+
+    def test_catches_life_error(self, character, shop, item, player, always_open, client):
+        """LifeError is caught and returned as error message."""
+        record(character, "award", [Line(item=item, quantity=3)])
+        set_junk(character, item, 3, player)
+
+        from django.test import Client
+
+        from player_characters.life import LifeError
+
+        c = Client()
+        c.force_login(player)
+
+        with patch(
+            "shops.services.junk_selling.execute_sell_junk",
+            side_effect=LifeError("Character is dead"),
+        ):
+            response = c.post("/", {"item": [str(item.pk)], f"qty_{item.pk}": "2"})
+            request = response.wsgi_request
+
+            error, posted, entries = sell_junk_post(request, character, shop, request.POST)
+
+            assert error == "Character is dead"
+            assert posted is not None
+            assert entries is None
+
+    def test_other_exceptions_propagate(self, character, shop, item, player, always_open, client):
+        """Other exceptions (not ShopError or LifeError) propagate."""
+        record(character, "award", [Line(item=item, quantity=3)])
+        set_junk(character, item, 3, player)
+
+        from django.test import Client
+
+        c = Client()
+        c.force_login(player)
+
+        with patch(
+            "shops.services.junk_selling.execute_sell_junk", side_effect=ValueError("Unexpected")
+        ):
+            response = c.post("/", {"item": [str(item.pk)], f"qty_{item.pk}": "2"})
+            request = response.wsgi_request
+
+            with pytest.raises(ValueError, match="Unexpected"):
+                sell_junk_post(request, character, shop, request.POST)

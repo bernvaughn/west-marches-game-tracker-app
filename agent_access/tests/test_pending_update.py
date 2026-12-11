@@ -4,10 +4,9 @@ import pytest
 
 from agent_access.models import ProposedChange, TokenAuditLog
 from agent_access.services.pending_update import PendingUpdateError, update_pending
+from agent_access.tests.conftest import H
 
 pytestmark = [pytest.mark.django_db]
-
-H = {"HTTP_HOST": "testserver"}
 
 
 # Full shop payload with all defaults (what validate returns)
@@ -24,21 +23,6 @@ FULL_SHOP_PAYLOAD = {
     "sell_percent": 100,
     "buy_percent": 50,
 }
-
-
-@pytest.fixture
-def call(mcp_raw):
-    def _call(secret, tool, **arguments):
-        body = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": arguments},
-        }
-        result = mcp_raw(secret, body, headers=H).json()["result"]
-        return result.get("isError", False), result
-
-    return _call
 
 
 # --- Service layer tests ---
@@ -645,28 +629,3 @@ def test_update_pending_mcp_bundle_parent_updated(call, gm_connection, club):
     assert data["added"] == []
     assert data["changed_children"] == ["$item1"]
     assert data["dropped"] == []
-
-
-# --- Helper to use mcp_raw fixture in tests ---
-@pytest.fixture
-def mcp_raw():
-    """Raw MCP call for testing tool registration."""
-    import json
-
-    from django.test import Client
-
-    MCP_HEADERS = {
-        "HTTP_ACCEPT": "application/json, text/event-stream",
-        "HTTP_MCP_PROTOCOL_VERSION": "2025-11-25",
-    }
-
-    def call(secret, body, headers=None):
-        extra = dict(MCP_HEADERS)
-        if secret is not None:
-            extra["HTTP_AUTHORIZATION"] = f"Bearer {secret}"
-        extra.update(headers or {})
-        return Client().post(
-            "/mcp", data=json.dumps(body), content_type="application/json", **extra
-        )
-
-    return call
