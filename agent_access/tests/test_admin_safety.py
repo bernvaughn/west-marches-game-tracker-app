@@ -622,21 +622,23 @@ class TestProposedChangeAdminSafety:
         original_rejected = change.rejected_by
         original_reversed = change.reversed_by
         url = reverse("admin:agent_access_proposedchange_change", args=[change.pk])
+        import json
         response = client.post(
             url,
             {
                 "club": change.club.pk,
                 "connection": change.connection.pk,
                 "kind": change.kind,
-                "payload": change.payload,
-                "before": change.before,
-                "applied": change.applied,
+                "payload": json.dumps(change.payload),
+                "before": json.dumps(change.before),
+                "applied": json.dumps(change.applied),
                 "note": "Updated note",
                 "status": "pending",
                 "approved_by": user.pk,
                 "rejected_by": user.pk,
                 "reversed_by": user.pk,
                 "idempotency_key": change.idempotency_key,
+                "revision": change.revision,
             },
         )
         assert response.status_code == 302
