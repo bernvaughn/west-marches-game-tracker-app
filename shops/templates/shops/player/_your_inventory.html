@@ -1,0 +1,24 @@
+{% load coins units %}
+<section id="your-inventory" class="wm-your-inventory card" aria-labelledby="your-inventory-title">
+  <h2 id="your-inventory-title" class="h4">Your inventory</h2>
+  {% if buyer %}
+  <p class="wm-your-inventory-name"><strong>{{ buyer.name }}</strong></p>
+  <p class="wm-your-inventory-coins">{{ inventory_coins.owned|coins }}</p>
+  {% if inventory_rows %}
+  <div class="wm-table-scroll">
+    <table class="table table-sm wm-data-table">
+      <thead><tr><th scope="col">Item</th><th scope="col" class="num">Base value</th><th scope="col" class="num">Qty</th>{% if inventory_has_holds %}<th scope="col" class="num">Available</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for row in inventory_rows %}
+        <tr><td>{% include "items/_item_name.html" with item=row.item info=True %}</td><td class="num">{{ row.item.value_cp|coins }}</td><td class="num">{% if row.item.is_stacked %}{{ row.item|with_units:row.owned }}{% else %}{{ row.owned }}{% endif %}</td>{% if inventory_has_holds %}<td class="num">{{ row.available }}</td>{% endif %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {% include "components/empty_state.html" with text="No items yet." icon="bag" %}
+  {% endif %}
+  {% else %}
+  {% include "components/empty_state.html" with text="You have no character in this club." icon="person" %}
+  {% endif %}
+</section>

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}My email settings - {{ club.name }}{% endblock %}
+
+{% block content %}
+  {% url 'club_home' club.slug as home_url %}
+  {% with back_label="Back to "|add:club.name subtitle_text="Manage which emails you receive from "|add:club.name|add:"." %}
+    {% include "components/page_header.html" with title="My email settings" subtitle=subtitle_text back_url=home_url back_label=back_label %}
+  {% endwith %}
+
+  {% if suppressed %}
+    <div class="alert alert-warning" role="alert">
+      <strong>Email is off for you.</strong>
+      Your email address ({{ user_email }}) is on the suppression list.
+      You will not receive any emails from this club.
+    </div>
+  {% else %}
+    {% for kind in kinds %}
+      {% include "components/card_open.html" with title=kind.label %}
+        <p class="card-text text-muted small mb-3">{{ kind.description }}</p>
+
+        {% if kind.always_on %}
+          <span class="badge bg-success">Always on</span>
+        {% else %}
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if kind.enabled %}
+              <span class="badge bg-success">On</span>
+              <form method="post" class="mb-0">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="{{ kind.key }}">
+                <button type="submit" class="btn btn-outline-secondary btn-sm">
+                  Turn off <span class="visually-hidden">{{ kind.label }}</span>
+                </button>
+              </form>
+            {% else %}
+              <span class="badge bg-secondary">Off</span>
+              <form method="post" class="mb-0">
+                {% csrf_token %}
+                <input type="hidden" name="kind" value="{{ kind.key }}">
+                <button type="submit" name="enabled" value="on" class="btn btn-outline-secondary btn-sm">
+                  Turn on <span class="visually-hidden">{{ kind.label }}</span>
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        {% endif %}
+
+      {% include "components/card_close.html" %}
+    {% endfor %}
+  {% endif %}
+{% endblock %}

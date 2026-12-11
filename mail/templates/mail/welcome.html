@@ -1,0 +1,18 @@
+{% extends "mail/base.html" %}
+{% load i18n %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">Welcome to <strong>{{ club.name }}</strong>!</p>
+
+<p style="margin:0 0 16px 0;">You've been invited to join <strong>{{ club.name }}</strong> on Downtime Market.</p>
+
+<p style="margin:0 0 16px 0;">Click the button below to set your password and sign in:</p>
+
+{% include "mail/email/_button.html" with href=welcome_link label="Set your password and sign in" %}
+
+<p style="margin:16px 0 8px 0;">Or copy this link into your browser:</p>
+
+{% include "mail/email/_copy_box.html" with label="Confirmation link" url=welcome_link %}
+
+<p style="margin:16px 0 0 0;font-size:13px;color:#6b625a;">This link will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.</p>
+{% endblock %}

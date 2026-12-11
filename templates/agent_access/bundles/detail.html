@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Bundle proposal{% endblock %}
+{% block content %}
+{% url 'agent_access:changes' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to proposed changes" %}
+{% with name=parent.payload.name|default:"Bundle" %}
+{% include "components/page_header.html" with title="Bundle proposal" subtitle="Items first, then shops, then stock, then the rotation, then the action, then the quest." %}
+{% endwith %}
+<p>{% include "components/status_badge.html" with value=parent.status text=parent.get_status_display %}</p>
+{% if parent.note %}
+  <p class="mt-3"><strong>Note:</strong> {{ parent.note|linebreaks }}</p>
+{% endif %}
+{% if parent.revision and parent.revision > 0 and parent.status == "pending" %}
+{% include "components/alert.html" with level="info" title="Updated by the agent" text="This bundle has been revised by the agent." %}
+<p><strong>Revision:</strong> {{ parent.revision }}</p>
+<p><strong>Changed at:</strong> {{ parent.changed_at|date:"Y-m-d H:i" }}</p>
+{% endif %}
+
+{% include "components/card_open.html" with title="Children" subtitle="Approved, rejected or undone together. Items first, then shops, then stock, then the rotation, then the action, then the quest." %}
+{% for card in cards %}
+{% include "components/card_open.html" with title=card.child.temp_id subtitle=card.kind_label %}
+<p><strong>Name:</strong> {{ card.name }}</p>
+<p>{% include "components/status_badge.html" with value=card.status text=card.status_display %}</p>
+{% if card.similar_warning %}
+{% include "components/alert.html" with level="warning" title="Similar item names" text=card.similar_warning %}
+{% endif %}
+{% if card.replaced_edits %}
+{% include "components/alert.html" with level="warning" title="Updated by the agent after your edits" text="Your earlier edits were replaced when the agent updated this child." %}
+{% endif %}
+{% if card.preview and card.preview.0 %}
+{% include card.preview.0 with change=card.child preview=card.preview.1 %}
+{% endif %}
+{% if card.waiting %}
+{% include "components/alert.html" with level="warning" title="Waiting for" text=card.waiting|join:", " %}
+{% elif card.status == "pending" %}
+<form class="wm-form d-inline" method="post" action="{% url 'agent_access:bundle_child_approve' club.slug parent.pk card.child.pk %}">
+  {% csrf_token %}
+  <button class="btn btn-outline-success" type="submit">Approve this {{ card.kind_label|lower }}</button>
+</form>
+{% endif %}
+{% if card.status == "approved" and card.created_url %}
+<a class="btn btn-outline-primary btn-sm" href="{{ card.created_url }}" role="button">View created {{ card.kind_label|lower }}</a>
+{% endif %}
+{% include "components/card_close.html" %}
+{% empty %}
+<p class="text-muted">No children.</p>
+{% endfor %}
+{% include "components/card_close.html" %}
+
+{% if parent.status == "pending" %}
+{% include "components/card_open.html" with title="Decide the whole bundle" %}
+<form class="wm-form d-inline" method="post" action="{% url 'agent_access:bundle_approve' club.slug parent.pk %}">
+  {% csrf_token %}
+  <button class="btn btn-outline-success wm-agent-approve" type="submit">Approve all</button>
+</form>
+<form class="wm-form mt-2" method="post" action="{% url 'agent_access:bundle_reject' club.slug parent.pk %}">
+  {% csrf_token %}
+  <label class="form-label">Reject reason</label>
+  <textarea class="form-control mt-2" name="reason" rows="2" placeholder="Optional reason"></textarea>
+  <button class="btn btn-outline-danger mt-2" type="submit">Reject</button>
+</form>
+{% include "components/card_close.html" %}
+{% elif parent.status == "approved" %}
+{% include "components/card_open.html" with title="Undo the whole bundle" %}
+<p class="text-danger">Undoing reverses every approved child in reverse order: quest, action, rotation, stock, shops, items.</p>
+<form class="wm-form" method="post" action="{% url 'agent_access:bundle_undo' club.slug parent.pk %}">
+  {% csrf_token %}
+  <button class="btn btn-outline-danger" type="submit">Undo bundle</button>
+</form>
+{% include "components/card_close.html" %}
+{% endif %}
+<p><strong>Created:</strong> {{ parent.created|date:"Y-m-d H:i" }}</p>
+{% if parent.approved_by and parent.approved_at %}<p><strong>Approved by:</strong> {{ parent.approved_by }} at {{ parent.approved_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% if parent.rejected_by and parent.rejected_at %}<p><strong>Rejected by:</strong> {{ parent.rejected_by }} at {{ parent.rejected_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% if parent.reversed_by and parent.reversed_at %}<p><strong>Reversed by:</strong> {{ parent.reversed_by }} at {{ parent.reversed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% endblock %}

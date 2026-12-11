@@ -1,0 +1,312 @@
+/* Shop street (U49). Built from existing tokens only. */
+.wm-street {
+  --wm-street-road: var(--wm-border);
+  --wm-street-road-edge: var(--wm-text-muted);
+  --wm-street-road-height: 1.25rem;
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 0; row-gap: var(--wm-space-4);
+}
+.wm-street-lot--filler .wm-street-link { color: var(--wm-shop-slate-deep); }
+.wm-street-lot--stall .wm-street-link { color: var(--wm-stall-deep); }
+.wm-player-shop-figure .wm-building { width: 88px; height: 88px; color: var(--wm-stall-deep); }
+@media (min-width: 576px) { .wm-player-shop-figure .wm-building { width: 160px; height: 160px; } }
+.wm-street-lot--filler .wm-street-link:hover { transform: none; }
+@media (min-width: 768px) { .wm-street { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.wm-street-lot { position: relative; margin: 0; padding: 0; min-width: 0; }
+/* Each lot paints its own road segment; with no column gap they join into one band per row. */
+.wm-street-lot::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--wm-street-road-height);
+  background: var(--wm-street-road); border-top: 2px solid var(--wm-street-road-edge); z-index: 0;
+}
+.wm-street-link {
+  position: relative; z-index: 1; display: block; text-decoration: none; color: var(--wm-shop-edge);
+  padding: 0 var(--wm-space-2) var(--wm-street-road-height); transition: transform .15s ease;
+}
+.wm-street-link:hover { transform: translateY(-3px); }
+.wm-street-link:focus-visible { outline: var(--wm-focus-outline); outline-offset: 2px; }
+.wm-building {
+  display: block; width: 100%; aspect-ratio: 1; background-color: currentColor;
+  -webkit-mask: var(--wm-building-src) center bottom / contain no-repeat;
+  mask: var(--wm-building-src) center bottom / contain no-repeat;
+}
+/* One class per building key; the svg url() lives in the stylesheet (no inline
+   style attribute, so CSP style-src 'self' does not block it). Relative to this
+   CSS file: static/css/areas/ -> static/shops/buildings/. */
+.wm-building--apothecary { --wm-building-src: url('../../shops/buildings/apothecary.svg'); }
+.wm-building--chapel { --wm-building-src: url('../../shops/buildings/chapel.svg'); }
+.wm-building--general_store { --wm-building-src: url('../../shops/buildings/general_store.svg'); }
+.wm-building--guild_hall { --wm-building-src: url('../../shops/buildings/guild_hall.svg'); }
+.wm-building--inn { --wm-building-src: url('../../shops/buildings/inn.svg'); }
+.wm-building--player_stall { --wm-building-src: url('../../shops/buildings/player_stall.svg'); }
+.wm-building--smithy { --wm-building-src: url('../../shops/buildings/smithy.svg'); }
+.wm-building--stable { --wm-building-src: url('../../shops/buildings/stable.svg'); }
+.wm-building--stall { --wm-building-src: url('../../shops/buildings/stall.svg'); }
+.wm-building--tent { --wm-building-src: url('../../shops/buildings/tent.svg'); }
+.wm-building--tower { --wm-building-src: url('../../shops/buildings/tower.svg'); }
+/* Signs sit below the building at every width (U77; replaces U54's wide-screen layout). */
+.wm-street-sign {
+  position: static; margin: var(--wm-space-1) 0; padding: .125rem 1px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: var(--wm-space-1); overflow: visible;
+  background: var(--wm-shop-tint); color: var(--wm-text); border: 2px solid var(--wm-shop-edge);
+  border-radius: var(--wm-radius-sm); font-size: var(--wm-text-sm); line-height: 1.1; text-align: center;
+}
+.wm-street-name { overflow-wrap: break-word; hyphens: auto; min-width: 0; max-width: 100%; }
+.wm-building-swatch .wm-building { width: 64px; height: 64px; color: var(--wm-shop-parchment-deep); }
+@media (prefers-reduced-motion: reduce) { .wm-street-link { transition: none; } .wm-street-link:hover { transform: none; } }
+@media (max-width: 1199px) {
+  .wm-street-link { padding-left: var(--wm-space-1); padding-right: var(--wm-space-1); }
+  .wm-street-sign { font-size: var(--wm-text-xs); }
+}
+/* The narrowest lots: 8 per row at 768-991 px, and 4 per row below 360 px. */
+@media (max-width: 359px), (min-width: 768px) and (max-width: 991px) { .wm-street-sign { font-size: var(--wm-text-xs); } }
+@media print {
+  .wm-street-lot--filler { display: none; }
+  .wm-street { display: block; }
+  .wm-street-lot::after, .wm-building { display: none; }
+  .wm-street-link { padding: 0; }
+  .wm-street-sign { position: static; display: inline; border: 0; background: none; }
+  .wm-favorite-wrapper { display: none; }
+}
+
+/* ---- Favourite star (U49/U77) ---- */
+.wm-favorite-wrapper {
+  display: flex;
+  justify-content: center;
+}
+.wm-favorite-form {
+  margin: 0;
+}
+.wm-favorite-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--wm-size-touch);
+  min-height: var(--wm-size-touch);
+  padding: 0;
+  font: inherit;
+  font-size: var(--wm-text-lg);
+  line-height: 1;
+  color: var(--wm-text-muted);
+  background: var(--wm-surface-raised);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm);
+  cursor: pointer;
+}
+.wm-favorite-btn:hover {
+  border-color: var(--wm-accent);
+  color: var(--wm-accent);
+}
+.wm-favorite-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--wm-focus-ring);
+  border-color: var(--wm-accent);
+}
+.wm-favorite-btn.active {
+  color: var(--wm-accent);
+  background: rgba(var(--wm-accent-rgb), .12);
+  border-color: var(--wm-accent);
+  font-weight: 700;
+}
+.wm-favorite-btn[disabled] {
+  opacity: .6;
+  cursor: progress;
+}
+
+/* ---- Shop tabs (S11) ---- */
+.wm-shop-tabs {
+  display: flex; gap: var(--wm-space-2); margin-bottom: var(--wm-space-4); flex-wrap: wrap;
+}
+.wm-shop-tab {
+  display: inline-flex; align-items: center; padding: var(--wm-space-1) var(--wm-space-3);
+  background: var(--wm-neutral-bg); color: var(--wm-text); border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm); font-size: var(--wm-text-sm); font-weight: 500;
+  text-decoration: none; transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.wm-shop-tab:hover { background: var(--wm-hover-bg); border-color: var(--wm-border-strong); text-decoration: none; }
+.wm-shop-tab.active {
+  background: var(--wm-primary); color: var(--wm-on-primary); border-color: var(--wm-primary);
+}
+.wm-shop-tab:focus-visible { outline: var(--wm-focus-outline); outline-offset: 2px; }
+
+/* ---- Recent badge (S11) ---- */
+.wm-recent-badge {
+  font-size: var(--wm-text-xs); padding: 1px var(--wm-space-2); white-space: nowrap;
+}
+
+/* ---- Closing soon (Story) ---- */
+.wm-closing-ribbon {
+  position: absolute;
+  top: var(--wm-space-1);
+  right: var(--wm-space-1);
+  z-index: 2;
+  font-size: var(--wm-text-xs);
+  padding: 2px var(--wm-space-2);
+  background: var(--wm-warning-bg);
+  color: var(--wm-warning);
+  border: 1px solid var(--wm-warning);
+  border-radius: var(--wm-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- Sold out ribbon (U187, street) ---- */
+.wm-sold-out-ribbon {
+  position: absolute;
+  top: var(--wm-space-1);
+  right: var(--wm-space-1);
+  z-index: 2;
+  font-size: var(--wm-text-xs);
+  padding: 2px var(--wm-space-2);
+  background: var(--wm-danger-bg);
+  color: var(--wm-danger);
+  border: 1px solid var(--wm-danger);
+  border-radius: var(--wm-radius-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wm-sold-out-ribbon--stacked {
+  top: calc(var(--wm-space-1) + 1.75rem);
+}
+
+.wm-shop-closing-soon {
+  margin: 0 0 var(--wm-space-3);
+  font-size: var(--wm-text-sm);
+  color: var(--wm-warning);
+  background: var(--wm-warning-bg);
+  border: 1px solid var(--wm-warning);
+  border-radius: var(--wm-radius-sm);
+  padding: var(--wm-space-2) var(--wm-space-3);
+}
+.wm-shop-leave-note {
+  margin: 0 0 var(--wm-space-3);
+  font-size: var(--wm-text-sm);
+  color: var(--wm-text-muted);
+}
+/* Leave note on the street lot: normal flow under the name, so it never
+   hides the shop name or collides with the absolute ribbons. */
+.wm-leave-note {
+  font-size: var(--wm-text-xs);
+  color: var(--wm-text-muted);
+  overflow-wrap: break-word;
+  max-width: 100%;
+}
+.wm-leave-note--soon {
+  font-weight: 700;
+  color: var(--wm-warning);
+}
+
+/* U84 S4: shop customer pages */
+.wm-shop-closed { text-align: left; margin: 0 0 var(--wm-space-3); }
+.wm-sell-form { justify-content: flex-end; }
+.wm-your-inventory-junk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-2) var(--wm-space-3); margin-bottom: var(--wm-space-3); }
+.wm-your-inventory-junk .wm-sheet-note { margin: 0; }
+.wm-your-inventory-name, .wm-your-inventory-coins { margin: 0 0 var(--wm-space-2); }
+/* Desktop: the "sells for" line stays hidden; columns show as before. */
+.wm-inv-sells { display: none; }
+@media (max-width: 575.98px) {
+  .wm-sell-form input[type="number"] { width: 3.5rem; }
+  .wm-dl.wm-shop-sums { grid-template-columns: minmax(7rem, max-content) 1fr; gap: var(--wm-space-2) var(--wm-space-4); }
+  .wm-dl.wm-shop-sums dd { margin-bottom: 0; }
+  /* Phone: hide Base value (column 2) and the Sells-for column; the price shows under the item name instead. */
+  .wm-inventory-sell :is(th, td):nth-child(2),
+  .wm-inventory-sell th.wm-col-sells,
+  .wm-inventory-sell td.wm-col-sells { display: none; }
+  /* Keep the info icon on the name's first line (1.75rem = 28px >= 24px tap target). */
+  .wm-inventory-sell .wm-inv-name { display: flex; align-items: flex-start; min-width: 0; overflow-wrap: break-word; }
+  .wm-inventory-sell .wm-item-symbol { margin-right: .25rem; }
+  .wm-inventory-sell .wm-item-info { flex: none; width: 1.75rem; height: 1.75rem; margin-left: 0; }
+  .wm-inv-sells { display: block; font-size: var(--wm-text-xs); color: var(--wm-text-muted); }
+}
+
+/* ---- Shop management (U84 S5) ---- */
+.wm-street-settings-form .form-control.is-invalid { --bs-form-invalid-border-color: var(--wm-danger); background-image: none; padding-right: .75rem; }
+.wm-street-settings-form .wm-field-error { display: flex !important; }
+@media (min-width: 768px) {
+  .wm-street-settings-form { max-width: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--wm-space-4); }
+  /* Subgrid rows (label, input, help, error) keep the three inputs on one line, with or without an error. */
+  .wm-street-settings-form > .wm-field { display: grid; grid-row: span 4; grid-template-rows: subgrid; align-content: start; row-gap: 0; }
+  .wm-street-settings-form > .wm-field > label { align-self: end; }
+  .wm-street-settings-form > .wm-field input[type=number] { max-width: none; width: 100%; }
+  .wm-street-settings-form > :not(.wm-field) { grid-column: 1 / -1; }
+  .wm-street-settings-form > .wm-form-actions { margin-top: 0; }
+}
+@media (max-width: 575.98px) {
+  .wm-shop-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--wm-space-1); }
+  .wm-shop-picker .wm-silhouette-option { padding: var(--wm-space-1); min-height: 44px; }
+  .wm-shop-picker .wm-silhouette-swatch img { height: 40px; }
+  .wm-shop-picker .wm-building { width: 40px; height: 40px; }
+  .wm-shop-picker .wm-silhouette-label { font-size: var(--wm-text-xs); overflow-wrap: break-word; }
+}
+
+/* ---- Shop stock toolbar, balance, afford cue (Story S) ---- */
+.wm-shop-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--wm-space-3);
+  margin: var(--wm-space-3) 0;
+}
+.wm-shop-search-field { display: flex; align-items: center; gap: var(--wm-space-2); }
+.wm-shop-search-field label { margin: 0; font-size: var(--wm-text-md); cursor: pointer; }
+.wm-shop-toolbar input[type="search"] {
+  min-width: 12rem; padding: var(--wm-space-1) var(--wm-space-2);
+  min-height: var(--wm-size-touch);
+}
+.wm-shop-afford-label { display: inline-flex; align-items: center; gap: var(--wm-space-2); min-height: var(--wm-size-touch); cursor: pointer; margin: 0; }
+.wm-shop-afford { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; }
+.wm-shop-balance {
+  font-size: var(--wm-text-sm); margin: 0 0 var(--wm-space-2);
+  color: var(--wm-text); background: var(--wm-neutral-bg);
+  border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm);
+  padding: var(--wm-space-2) var(--wm-space-3); display: inline-block;
+}
+.wm-shop-held {
+  font-size: var(--wm-text-xs); color: var(--wm-text-muted); margin-left: var(--wm-space-2);
+}
+.wm-shop-need {
+  color: var(--wm-warning);
+  font-size: var(--wm-text-xs);
+  display: block;
+  white-space: normal;
+  max-width: 7rem;
+  overflow-wrap: break-word;
+}
+@media (max-width: 575.98px) {
+  .wm-shop-toolbar { flex-direction: column; align-items: stretch; }
+  .wm-shop-search-field { flex: 1; min-width: 0; width: 100%; }
+  .wm-shop-search-field input[type="search"] { min-width: 0; width: 100%; }
+  /* Phone: fold "Amount in stock" under the item name; hide the column.
+     Child 4 is Amount because Weight's th stays in the DOM at this breakpoint. */
+  .wm-shop-stock .wm-stock-qty, .wm-shop-stock thead th:nth-child(4) { display: none; }
+  .wm-stock-qty-inline { display: block; }
+}
+@media (min-width: 576px) {
+  .wm-stock-qty-inline { display: none; }
+}
+@media print {
+  .wm-shop-toolbar { display: none; }
+}
+/* ---- Sold-out shop page (U187) ---- */
+.wm-stock-row--sold-out td {
+  color: var(--wm-text-muted);
+}
+.wm-sold-out-badge {
+  display: inline-block;
+  color: var(--wm-danger);
+  background: var(--wm-danger-bg);
+  border: 1px solid var(--wm-danger);
+  border-radius: var(--wm-radius-sm);
+  padding: 1px var(--wm-space-2);
+  font-size: var(--wm-text-xs);
+  font-weight: 600;
+}
+.wm-sold-out-banner {
+  display: block;
+  color: var(--wm-danger);
+  background: var(--wm-danger-bg);
+  border: 1px solid var(--wm-danger);
+  border-radius: var(--wm-radius-sm);
+  padding: var(--wm-space-2) var(--wm-space-3);
+  font-size: var(--wm-text-sm);
+  font-weight: 600;
+  margin-bottom: var(--wm-space-3);
+}

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% load static character_tags coins loot_tags %}
+{% block title %}Award Loot to Party{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Award Loot to Party" %}
+{% if prefill_session %}
+  <div class="alert alert-info mb-3" role="alert">
+    Prefilled from {{ prefill_session.title }}: characters who played are ticked.
+  </div>
+{% endif %}
+<form method="post" class="wm-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+
+  <!-- Datalist for item autocomplete -->
+  <datalist id="item-catalogue">
+    {% for item in items %}
+    <option value="{{ item.pk }}" data-name="{{ item.name }}" data-value="{{ item.value_cp }}" {% if item.is_stacked %}data-unit="{{ item.unit_name }}"{% endif %}>
+      {% if item.symbol %}{{ item.symbol }} {% endif %}{% if item.is_stacked %}{{ item.name }} ({{ item.value_cp|coins }} per {{ item.value_units }} {{ item.unit_name }}){% else %}{{ item.name }} ({{ item.value_cp|coins }}){% endif %}
+    </option>
+    {% endfor %}
+  </datalist>
+
+  <!-- Hidden loot preview templates for container items -->
+  {% for item_pk, rows in loot_previews.items %}
+    <template id="loot-preview-{{ item_pk }}">
+      {% include "components/loot_rows.html" with rows=rows %}
+    </template>
+  {% endfor %}
+
+  <h2 class="h6">Characters</h2>
+  {{ form.characters.errors }}
+  {% if character_data %}
+  <div class="mb-2 no-print">
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-check-all hidden>Select all</button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-check-none hidden>Clear</button>
+  </div>
+  <div class="wm-table-scroll"><table class="table table-sm wm-data-table">
+    <thead>
+      <tr>
+        <th scope="col">Award</th>
+        <th scope="col">Name</th>
+        <th scope="col">Player</th>
+        <th scope="col">Level</th>
+        <th scope="col">Class</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for cd in character_data %}{% with c=cd.character %}
+      <tr>
+        <td>
+          <input class="form-check-input" type="checkbox" name="characters" value="{{ c.pk }}"
+                 id="award-{{ c.pk }}" aria-label="Award loot to {{ c.name }}"
+                 {% if cd.checked %} checked{% endif %}
+                 data-wm-toggle="#char-section-{{ c.pk }}">
+        </td>
+        <td><label for="award-{{ c.pk }}">{{ c.name }}{% if c.is_archived %} {% include "components/badge.html" with status="neutral" text="(archived)" %}{% endif %}</label></td>
+        <td>{{ c.owner.user.display_name|default:c.owner.user.email }}</td>
+        <td>{{ c.level|default_if_none:"—" }}</td>
+        <td>{{ c.char_class|default:"—" }}</td>
+      </tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="wm-sheet-note">No characters in this club.</p>
+  {% endif %}
+
+  {% for cd in character_data %}{% with c=cd.character %}
+  <div id="char-section-{{ c.pk }}" class="wm-char-section" data-char-pk="{{ c.pk }}">
+    <hr class="my-3">
+    <h3 class="h6 mb-2">{{ c.name }}{% if c.is_archived %} {% include "components/badge.html" with status="neutral" text="(archived)" %}{% endif %}</h3>
+    {% if c.is_archived %}
+    {% include "components/alert.html" with level="warning" title="Archived character." text=c.name|add:" is archived. It cannot act or shop. The award still applies." %}
+    {% endif %}
+    <div class="row g-3 mb-3">
+      <div class="col-md-8">
+        <fieldset class="wm-bulk-coins">
+          <legend class="form-label">Coins</legend>
+          {{ cd.coins_form.coins }}{{ cd.coins_form.coins.errors }}
+        </fieldset>
+      </div>
+    </div>
+
+    <h4 class="h6 mb-2">Items</h4>
+    <div class="btn-group btn-group-sm mb-2" role="group" aria-label="Item row actions for {{ c.name }}">
+      <button type="button" class="btn btn-outline-secondary" data-wm-add-item hidden>Add item</button>
+      <button type="button" class="btn btn-outline-secondary" data-wm-copy-loot hidden>Copy this loot to all picked characters</button>
+    </div>
+    <input type="hidden" name="items_{{ c.pk }}-TOTAL_FORMS" id="id_items_{{ c.pk }}-TOTAL_FORMS" value="{{ cd.item_rows|length }}">
+    <input type="hidden" name="items_{{ c.pk }}-INITIAL_FORMS" id="id_items_{{ c.pk }}-INITIAL_FORMS" value="0">
+    <input type="hidden" name="items_{{ c.pk }}-MIN_NUM_FORMS" id="id_items_{{ c.pk }}-MIN_NUM_FORMS" value="0">
+    <input type="hidden" name="items_{{ c.pk }}-MAX_NUM_FORMS" id="id_items_{{ c.pk }}-MAX_NUM_FORMS" value="500">
+
+    <div class="wm-item-rows" data-prefix="items_{{ c.pk }}">
+      {% for row in cd.item_rows %}
+      <div class="wm-form-row wm-form-row--wide-first wm-item-row">
+        <div class="col-md-5">
+          <label class="form-label mb-1" for="id_items_{{ c.pk }}-{{ row.index }}-item">Item</label>
+          <input type="text" class="form-control form-control-sm" name="items_{{ c.pk }}-{{ row.index }}-item"
+                 id="id_items_{{ c.pk }}-{{ row.index }}-item" list="item-catalogue"
+                 placeholder="Search items by name..." value="{{ row.item }}">
+          <input type="hidden" name="items_{{ c.pk }}-{{ row.index }}-item_id"
+                 id="id_items_{{ c.pk }}-{{ row.index }}-item_id" value="{{ row.item_id }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label mb-1" for="id_items_{{ c.pk }}-{{ row.index }}-quantity">Quantity (units for stacked)</label>
+          <input type="number" class="form-control form-control-sm" name="items_{{ c.pk }}-{{ row.index }}-quantity"
+                 id="id_items_{{ c.pk }}-{{ row.index }}-quantity" min="1" value="{{ row.quantity }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label mb-1" for="id_items_{{ c.pk }}-{{ row.index }}-value_override">Value (cp)</label>
+          <input type="number" class="form-control form-control-sm" name="items_{{ c.pk }}-{{ row.index }}-value_override"
+                 id="id_items_{{ c.pk }}-{{ row.index }}-value_override" min="0" value="{{ row.value_override }}"
+                 placeholder="Override value (optional)">
+        </div>
+        <div class="col-12 wm-loot-slot" hidden></div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endwith %}{% endfor %}
+
+  {% for field in form.visible_fields %}{% if field.name != "characters" %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="wm-required" aria-hidden="true">*</span>{% endif %}</label>
+    {{ field }}
+    {{ field.errors }}
+  </div>
+  {% endif %}{% endfor %}
+
+  <div class="wm-form-actions">
+    <button class="btn btn-primary" type="submit" data-wm-tooltip title="Award the coins and items to every ticked character.">Award Loot</button>
+    <a class="btn btn-outline-secondary" href="{% url 'characters:index' club_slug=club.slug %}">Cancel</a>
+  </div>
+</form>
+<script src="{% static 'js/check_all.js' %}" defer></script>
+<script src="{% static 'js/bulk_award.js' %}" defer></script>
+<script src="{% static 'js/loot_rows.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "components/_confirm_modal.html" %}
+{% block title %}Delete {{ tag }}?{% endblock %}
+{% block summary %}
+{% if item_count %}
+<p>{{ item_count }} item{% if item_count != 1 %}s{% endif %} use this tag. Deleting removes it from them.</p>
+{% else %}
+<p>No items use this tag.</p>
+{% endif %}
+{% endblock %}
+{% block confirm_label %}Delete{% endblock %}

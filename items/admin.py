@@ -1,0 +1,247 @@
+from django import forms
+from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
+from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
+from django.utils.html import format_html
+
+from core.admin_safety import DeleteBlockedByHistoryMixin
+from ledger.models import LedgerLine
+
+from .coin_range import validate_coin_range
+from .models import (
+    ClubWeightSettings,
+    ContainerOpening,
+    ContainerSlot,
+    ContainerSlotOption,
+    Item,
+    ItemTag,
+    RecentItemPick,
+)
+from .services import (
+    StackedConversionError,
+    can_toggle_stacked,
+    convert_to_stacked,
+)
+
+
+class ItemAdminForm(forms.ModelForm):
+    class Meta:
+        model = Item
+        fields = [
+            "name",
+            "symbol",
+            "description",
+            "traits",
+            "details",
+            "gm_details",
+            "rarity",
+            "magic_type",
+            "value_cp",
+            "retired",
+            "is_container",
+            "is_stacked",
+            "no_starting_equipment",
+            "unit_name",
+            "value_units",
+            "coins_min_cp",
+            "coins_max_cp",
+            "coins_round_cp",
+            "tags",
+        ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Limit tag choices to the item's club
+        if self.instance and self.instance.club_id:
+            self.fields["tags"].queryset = ItemTag.objects.filter(club=self.instance.club)
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("is_stacked") and cleaned.get("is_container"):
+            raise forms.ValidationError("An item is a container or stacked, never both.")
+        if cleaned.get("is_stacked") and not cleaned.get("unit_name"):
+            self.add_error("unit_name", "A stacked item needs a unit name.")
+        if (
+            self.instance.pk
+            and not can_toggle_stacked(self.instance)
+            and "is_stacked" in self.changed_data
+        ):
+            convert_url = reverse("admin:items_item_convert", args=[self.instance.pk])
+            raise forms.ValidationError(
+                format_html(
+                    'This item is owned or in use, so "stacked" cannot be toggled here. '
+                    '<a href="{}">Convert to stacked&hellip;</a>',
+                    convert_url,
+                )
+            )
+        # Validate coin range
+        is_container = cleaned.get("is_container", False)
+        coins_min = cleaned.get("coins_min_cp")
+        coins_max = cleaned.get("coins_max_cp")
+        coins_round = cleaned.get("coins_round_cp")
+        # Skip if any of the three fields already has a field error
+        if not (
+            self.errors.get("coins_min_cp")
+            or self.errors.get("coins_max_cp")
+            or self.errors.get("coins_round_cp")
+        ):
+            # Refuse a range on a non-container
+            if not is_container and (
+                coins_min is not None or coins_max is not None or coins_round is not None
+            ):
+                if coins_round is not None and coins_min is None and coins_max is None:
+                    self.add_error("coins_round_cp", "Only a container can have a coin range.")
+                else:
+                    self.add_error("coins_max_cp", "Only a container can have a coin range.")
+            elif is_container:
+                try:
+                    validate_coin_range(coins_min, coins_max, coins_round)
+                except ValidationError as e:
+                    for key, messages in e.error_dict.items():
+                        for msg in messages:
+                            self.add_error(key, msg)
+        return cleaned
+
+
+class ConvertAdminForm(forms.Form):
+    unit_name = forms.CharField(max_length=40, label="Unit name")
+    factor = forms.IntegerField(min_value=1, initial=1, label="Factor")
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ItemTag)
+class ItemTagAdmin(admin.ModelAdmin):
+    list_display = ["name", "club", "retired", "created"]
+    list_filter = ["club", "retired"]
+    search_fields = ["name"]
+    autocomplete_fields = ["club"]
+    ordering = ["club", "name"]
+
+
+@admin.register(Item)
+class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
+    form = ItemAdminForm
+    list_display = ["name", "club", "rarity", "magic_type", "value_cp", "is_stacked"]
+    list_filter = ["club", "rarity", "magic_type", "is_stacked", "no_starting_equipment"]
+    search_fields = ["name", "description"]
+    autocomplete_fields = ["club"]
+    filter_horizontal = ["tags"]
+    date_hierarchy = "club__created"
+    ordering = ["-club__created"]
+
+    def delete_block_reason(self, obj):
+        if LedgerLine.objects.filter(item=obj).exists():
+            return "This item is used by ledger lines, so it cannot be deleted."
+        return ""
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom = [
+            path(
+                "<int:pk>/convert/",
+                self.admin_site.admin_view(self.convert_view),
+                name="items_item_convert",
+            ),
+        ]
+        return custom + urls
+
+    def convert_view(self, request, pk):
+        """Intermediate admin page: unit name and factor, then convert."""
+        item = get_object_or_404(Item, pk=pk)
+        if request.method == "POST":
+            form = ConvertAdminForm(request.POST)
+            if form.is_valid():
+                try:
+                    convert_to_stacked(
+                        item,
+                        form.cleaned_data["factor"],
+                        form.cleaned_data["unit_name"],
+                    )
+                    messages.success(request, f"Converted {item.name} to stacked.")
+                    return HttpResponseRedirect(reverse("admin:items_item_changelist"))
+                except StackedConversionError as exc:
+                    messages.error(request, str(exc))
+        form = ConvertAdminForm()
+        context = dict(
+            self.admin_site.each_context(request),
+            item=item,
+            form=form,
+            opts=self.model._meta,
+            action=False,
+        )
+        return TemplateResponse(request, "admin/items/convert_to_stacked.html", context)
+
+    @admin.action(description="Convert selected item to stacked")
+    def convert_selected(self, request, queryset):
+        if not (request.user.is_superuser or request.user.has_perm("items.change_item")):
+            self.message_user(
+                request,
+                "Only a superuser or a user with items.change_item can convert items.",
+                level=messages.ERROR,
+            )
+            return None
+        if queryset.count() != 1:
+            self.message_user(request, "Select exactly one item to convert.", level=messages.ERROR)
+            return None
+        item = queryset.first()
+        return HttpResponseRedirect(reverse("admin:items_item_convert", args=[item.pk]))
+
+
+@admin.register(ContainerSlot)
+class ContainerSlotAdmin(admin.ModelAdmin):
+    list_display = ["container", "position", "chance_pct", "unknown"]
+    list_filter = ["container__club"]
+    search_fields = ["container__name"]
+    autocomplete_fields = ["container"]
+    date_hierarchy = "container__club__created"
+    ordering = ["container", "position"]
+
+
+@admin.register(ContainerSlotOption)
+class ContainerSlotOptionAdmin(admin.ModelAdmin):
+    list_display = ["slot", "item", "qty_min", "qty_max", "weight"]
+    list_filter = ["slot__container__club"]
+    search_fields = ["item__name"]
+    autocomplete_fields = ["slot", "item"]
+    date_hierarchy = "slot__container__club__created"
+    ordering = ["slot", "id"]
+
+
+@admin.register(RecentItemPick)
+class RecentItemPickAdmin(ReadOnlyAdmin):
+    list_display = ["membership", "item", "used_at"]
+    list_filter = ["membership__club"]
+    search_fields = ["membership__user__email", "item__name"]
+    date_hierarchy = "used_at"
+    ordering = ["-used_at"]
+
+
+@admin.register(ClubWeightSettings)
+class ClubWeightSettingsAdmin(admin.ModelAdmin):
+    list_display = ["club", "count_coin_weight"]
+    search_fields = ["club__name"]
+    raw_id_fields = ["club"]
+    date_hierarchy = "club__created"
+    ordering = ["club__name"]
+
+
+@admin.register(ContainerOpening)
+class ContainerOpeningAdmin(ReadOnlyAdmin):
+    list_display = ["container", "character", "created"]
+    list_filter = ["character__club"]
+    search_fields = ["container__name", "character__name"]
+    date_hierarchy = "created"
+    ordering = ["-created"]

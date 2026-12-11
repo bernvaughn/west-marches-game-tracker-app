@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title>{% block title %}{{ subject|default:"Email from Downtime Market" }}{% endblock %}</title>
+    <style>
+      @media (max-width: 480px) {
+        .wm-email-inner { padding: 12px !important; }
+        .wm-email-card { padding: 16px !important; }
+        .wm-email-kicker { font-size: 11px !important; letter-spacing: 0.08em !important; }
+        .wm-email-heading { font-size: 20px !important; }
+        .wm-email-detail-label { font-size: 10px !important; }
+        .wm-email-detail-value { font-size: 13px !important; }
+        .wm-email-button { padding: 14px 18px !important; font-size: 14px !important; }
+        .wm-email-copy { font-size: 11px !important; padding: 8px !important; }
+        .wm-email-footer { font-size: 11px !important; padding: 12px 0 !important; }
+        .wm-email-notice { padding: 10px 12px !important; font-size: 12px !important; }
+      }
+      @media (prefers-color-scheme: dark) {
+        .wm-email-page { background: #1f1b18 !important; }
+        .wm-email-card { background: #2b2622 !important; border-color: #5a5047 !important; }
+        .wm-email-inner { background: #1f1b18 !important; }
+        .wm-email-kicker { color: #a8a096 !important; }
+        .wm-email-heading { color: #f1ebe2 !important; }
+        .wm-email-rule { border-color: #5a5047 !important; }
+        .wm-email-detail-label { color: #a8a096 !important; }
+        .wm-email-detail-value { color: #f1ebe2 !important; }
+        .wm-email-detail-row { border-color: #5a5047 !important; }
+        .wm-email-body { color: #e8e0d6 !important; }
+        .wm-email-body a { color: #e0605b !important; }
+        .wm-email-copy { background: #1f1b18 !important; border-color: #5a5047 !important; color: #e8e0d6 !important; }
+        .wm-email-button { background: #e0605b !important; color: #1f1b18 !important; }
+        .wm-email-button:hover { background: #c44e4a !important; }
+        .wm-email-notice { background: #2b2622 !important; border-color: #5a5047 !important; color: #e8e0d6 !important; }
+        .wm-email-notice--success { background: #1a3a26 !important; border-color: #1e7a3c !important; color: #b8e5c8 !important; }
+        .wm-email-notice--warning { background: #3d2f0a !important; border-color: #8a5a00 !important; color: #f5d78a !important; }
+        .wm-email-notice--danger { background: #3d1a1a !important; border-color: #9e1f1f !important; color: #f5b8b8 !important; }
+        .wm-email-footer { color: #a8a096 !important; }
+        .wm-email-footer a { color: #e0605b !important; }
+      }
+    </style>
+  </head>
+  <body class="wm-email-page" style="margin:0;padding:24px 12px;background:#f3ede3;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;line-height:1.6;color:#2b2622;">
+    <!--[if mso]>
+    <table width="100%" role="presentation" style="background:#f3ede3;">
+      <tr><td align="center">
+        <table width="600" role="presentation" style="background:#f3ede3;">
+    <![endif]-->
+    <table width="100%" role="presentation" style="max-width:600px;margin:0 auto;background:#f3ede3;" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td align="center" style="padding:0;">
+          <table class="wm-email-inner" width="100%" role="presentation" style="max-width:600px;background:#f3ede3;" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td style="padding:24px 16px;">
+                <!-- Kicker -->
+                <table width="100%" role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td class="wm-email-kicker" style="font-family:'Source Serif 4',Georgia,'Times New Roman',serif;font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;text-align:center;color:#6b625a;padding:0 0 16px 0;">
+                      ✦ Adventurer's Pass ✦
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- Card -->
+                <table class="wm-email-card" width="100%" role="presentation" style="background:#fbf8f3;border:1px solid #e2d9cc;border-radius:8px;" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="padding:24px;">
+                      <!-- Inner rule -->
+                      <table width="100%" role="presentation" cellpadding="0" cellspacing="0" border="0">
+                        <tr>
+                          <td style="border-top:1px solid #2b2622;padding-bottom:16px;">
+                            <!-- Heading -->
+                            {% block heading %}
+                            <h1 class="wm-email-heading" style="font-family:'Source Serif 4',Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;line-height:1.3;color:#2b2622;margin:0 0 16px 0;">
+                              {% if club %}{{ club.name }}{% else %}Downtime Market{% endif %}
+                            </h1>
+                            {% endblock %}
+
+                            <!-- Content -->
+                            <div class="wm-email-body" style="font-size:14px;line-height:1.6;color:#2b2622;">
+                              {% block content %}{% endblock %}
+                            </div>
+
+                            <!-- Extra HTML (RSVP card, etc.) -->
+                            {% if extra_html %}
+                            <div style="margin-top:24px;padding-top:16px;border-top:1px dashed #e2d9cc;">
+                              {{ extra_html|safe }}
+                            </div>
+                            {% endif %}
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- Footer -->
+                <table width="100%" role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td class="wm-email-footer" style="font-size:12px;line-height:1.5;color:#6b625a;padding-top:16px;text-align:center;">
+                      {% for line in footer_lines %}
+                        {{ line }}<br>
+                      {% endfor %}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <!--[if mso]>
+        </table>
+      </td></tr>
+    </table>
+    <![endif]-->
+  </body>
+</html>

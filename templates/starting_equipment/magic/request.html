@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load static accounts_tags life_tags %}
+{% block title %}Request a new magic item{% endblock %}
+
+{% block content %}
+{% url 'starting_equipment:magic_step' club.slug character.pk as step_url %}
+{% include "components/page_header.html" with title="Request a new magic item" back_url=step_url back_label="Back to magic items" %}
+<article class="wm-sheet wm-sheet--page">
+  <header class="wm-sheet-header">
+    <h1>Request a new magic item</h1>
+    <p>Request a new magic item for slot {{ slot.display_label }}.</p>
+  </header>
+  {% flash_messages %}
+  <form method="post" action="{{ request_url }}" class="wm-form">
+    {% csrf_token %}
+    <input type="hidden" name="club_slug" value="{{ club.slug }}">
+    <input type="hidden" name="character_pk" value="{{ character.pk }}">
+    <input type="hidden" name="slot_pk" value="{{ slot.pk }}">
+
+    <div class="wm-field mb-3">
+        <label for="id_name" class="form-label mb-1">Item name</label>
+        <input type="text" class="form-control" id="id_name" name="name" value="{{ form.name.value|default:'' }}" maxlength="200" required>
+        <div class="form-text">The name of the magic item you would like (max 200 characters).</div>
+        {% if form.name.errors %}
+        <div class="text-danger">{{ form.name.errors }}</div>
+        {% endif %}
+    </div>
+
+    <div class="wm-field mb-3">
+        <label for="id_description" class="form-label mb-1">Description</label>
+        <textarea class="form-control" id="id_description" name="description" rows="4" maxlength="5000" required>{{ form.description.value|default:'' }}</textarea>
+        <div class="form-text">Describe the item (max 5000 characters).</div>
+        {% if form.description.errors %}
+        <div class="text-danger">{{ form.description.errors }}</div>
+        {% endif %}
+    </div>
+
+    <div class="wm-form-actions">
+        <button type="submit" class="btn btn-primary">Send request</button>
+        <a href="{{ step_url }}" class="btn btn-outline-secondary">Back to magic items</a>
+    </div>
+  </form>
+</article>
+{% endblock %}

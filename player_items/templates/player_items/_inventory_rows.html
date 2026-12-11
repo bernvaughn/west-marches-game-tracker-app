@@ -1,0 +1,46 @@
+{% for entry in player_entries %}
+<tr class="no-print">
+  <td>
+    <span class="wm-sheet-item-name">{{ entry.name }}</span>
+    {% include "components/badge.html" with text="Player-written" status="neutral" %}
+    {% if entry.note %}
+    <div class="wm-sheet-note">{{ entry.note|linebreaksbr }}</div>
+    {% endif %}
+    <small class="wm-sheet-owned-inline">
+      {% if entry.quantity > 0 %}{{ entry.quantity }}{% else %}0{% endif %}
+    </small>
+  </td>
+  <td class="num wm-col-value">&mdash;</td>
+  <td class="num wm-col-weight">&mdash;</td>
+  <td class="num wm-col-optional">{{ entry.quantity }}</td>
+  <td class="num wm-col-optional">&mdash;</td>
+  <td class="no-print wm-row-actions-cell">
+    <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ entry.name }}">
+      <a
+        href="{% url 'player_items:edit' club.slug character.pk entry.pk %}"
+        hx-get="{% url 'player_items:edit' club.slug character.pk entry.pk %}"
+        hx-target="#app-modal .modal-content"
+        data-app-modal
+        class="btn btn-sm btn-outline-secondary"
+        data-wm-tooltip
+        title="Edit this item"
+        aria-label="Edit {{ entry.name }}"
+      >
+        {% include "components/icon.html" with name="pencil" label="Edit" %}
+      </a>
+      <a
+        href="{% url 'player_items:remove' club.slug character.pk entry.pk %}"
+        hx-get="{% url 'player_items:remove' club.slug character.pk entry.pk %}"
+        hx-target="#app-modal .modal-content"
+        data-app-modal
+        class="btn btn-sm btn-outline-danger"
+        data-wm-tooltip
+        title="Remove this item"
+        aria-label="Remove {{ entry.name }}"
+      >
+        {% include "components/icon.html" with name="trash" label="Remove" %}
+      </a>
+    </div>
+  </td>
+</tr>
+{% endfor %}

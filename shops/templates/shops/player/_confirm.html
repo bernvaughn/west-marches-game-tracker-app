@@ -1,0 +1,16 @@
+{% extends "components/modal_frame.html" %}
+{% load life_tags %}
+{% block content %}
+<form method="post" action="{% url 'shops:player_shop_buy' request.club.slug seller.pk item.pk %}" hx-post="{% url 'shops:player_shop_buy' request.club.slug seller.pk item.pk %}" hx-target="#app-modal .modal-content">
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% endblock %}
+{% block title %}Buy {{ item.name }}{% endblock %}
+{% block body %}{% include "shops/player/_confirm_body.html" with in_modal=True %}{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% with reason=buyer|buy_block_reason %}
+{% if buyer and can_buy and not reason %}<button class="btn btn-primary" type="submit">Buy as {{ buyer.name }}</button>{% endif %}
+{% endwith %}
+{% endblock %}

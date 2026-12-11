@@ -1,0 +1,229 @@
+/* Area styles: quest notice board (U48). Tokens only. */
+
+.wm-board { padding: var(--wm-space-5); background-color: var(--wm-board-cork); background-image: radial-gradient(var(--wm-board-cork-dot) 1px, transparent 1.5px); background-size: 7px 7px; border: 10px solid var(--wm-board-frame); border-radius: var(--wm-radius-md); box-shadow: var(--wm-shadow-2); }
+.wm-board-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--wm-space-5); }
+.wm-board-empty { margin: 0; padding: var(--wm-space-4); background: var(--wm-notice-paper); border-radius: var(--wm-radius-sm); text-align: center; }
+
+.wm-notice { position: relative; height: 100%; padding: var(--wm-space-5) var(--wm-space-4) var(--wm-space-4); background: var(--wm-notice-paper); color: var(--wm-text); border-radius: var(--wm-radius-sm); box-shadow: var(--wm-shadow-2); }
+.wm-notice-pin { position: absolute; top: var(--wm-space-2); left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--wm-notice-pin); box-shadow: var(--wm-shadow-1); }
+.wm-notice-title { margin: 0 0 var(--wm-space-2); font-family: var(--wm-font-heading); font-size: var(--wm-text-lg); }
+.wm-notice-title a { color: var(--wm-text); }
+.wm-notice-desc { margin: 0 0 var(--wm-space-3); }
+.wm-notice-info { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--wm-space-1) var(--wm-space-3); font-size: var(--wm-text-sm); }
+.wm-notice-info dt { font-weight: 600; }
+.wm-notice-info dd { margin: 0; }
+
+/* Keep item name + info icon on one line inside notices. */
+.wm-notice-item { display: inline-flex; align-items: center; max-width: 100%; }
+.wm-notice-info .wm-item-info { margin-block: calc(var(--wm-space-3) * -1); }
+
+/* Align dt/dd on same baseline inside the notice grid. */
+.wm-notice-info dt,
+.wm-notice-info dd { align-self: baseline; }
+.wm-notice-left, .wm-notice-label { margin: var(--wm-space-2) 0 0; font-size: var(--wm-text-sm); color: var(--wm-text-muted); }
+.wm-notice-label { margin: 0 0 var(--wm-space-2); }
+
+.wm-notice--tilt-0 { rotate: -2deg; }
+.wm-notice--tilt-1 { rotate: -1deg; }
+.wm-notice--tilt-2 { rotate: 0deg; }
+.wm-notice--tilt-3 { rotate: 1deg; }
+.wm-notice--tilt-4 { rotate: 2deg; }
+
+.wm-stamp { display: inline-block; margin: 0 0 var(--wm-space-2); padding: 0 var(--wm-space-2); border: 3px double currentColor; border-radius: var(--wm-radius-sm); font-weight: 700; font-size: var(--wm-text-sm); text-transform: uppercase; letter-spacing: .06em; rotate: 8deg; background: var(--wm-notice-paper); }
+.wm-stamp--ready { color: var(--wm-stamp-ready); }
+.wm-stamp--done { color: var(--wm-stamp-done); }
+
+.wm-notice--faded { opacity: .6; filter: grayscale(1); }
+.wm-notice--large { max-width: 40rem; margin-inline: auto; margin-bottom: var(--wm-space-5); padding: var(--wm-space-6) var(--wm-space-5) var(--wm-space-5); }
+
+/* U136: per-requirement progress under a board notice. */
+.wm-notice-progress { margin: var(--wm-space-3) 0 0; padding: 0; list-style: none; font-size: var(--wm-text-sm); }
+.wm-notice-progress li { display: flex; align-items: baseline; gap: var(--wm-space-2); margin: 0 0 var(--wm-space-1); flex-wrap: wrap; }
+.wm-notice-req { flex: 0 0 auto; }
+.wm-notice-have { flex: 0 0 auto; }
+.wm-notice-bar { flex: 1 0 100%; appearance: none; border: 1px solid var(--wm-border); border-radius: var(--wm-radius-sm); background: var(--wm-neutral-bg); height: 6px; overflow: hidden; }
+.wm-notice-bar::-webkit-progress-value { background: var(--wm-accent); }
+.wm-notice-bar::-moz-progress-bar { background: var(--wm-accent); }
+
+/* Met requirement row: success colour and check icon. */
+.wm-notice-row--met .wm-notice-bar::-webkit-progress-value { background: var(--wm-success); }
+.wm-notice-row--met .wm-notice-bar::-moz-progress-bar { background: var(--wm-success); }
+.wm-notice-row--met .wm-notice-have { color: var(--wm-success); }
+
+/* Extra note when player has more than needed. */
+.wm-notice-extra { color: var(--wm-text-muted); }
+
+/* Check icon for met rows. */
+.wm-notice-met { color: var(--wm-success); }
+
+.wm-notice-short { margin: var(--wm-space-2) 0 0; font-size: var(--wm-text-sm); color: var(--wm-danger); }
+
+@media print {
+  .wm-notice-bar { display: none; }
+  .wm-notice-turnin { display: none; }
+}
+.wm-notice-turnin { margin: var(--wm-space-3) 0 0; }
+.wm-notice-turnin button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.wm-notice--large .wm-notice-title { font-size: var(--wm-text-2xl); }
+.wm-notice--large .wm-notice-info { font-size: var(--wm-text-md); }
+
+.wm-taken-down { margin-top: var(--wm-space-5); padding: var(--wm-space-3) var(--wm-space-4); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-md); background: var(--wm-surface-sunken); }
+.wm-taken-down summary { cursor: pointer; font-weight: 600; min-height: var(--wm-size-touch); display: flex; align-items: center; }
+.wm-taken-down .wm-board-grid { margin-top: var(--wm-space-3); }
+
+@media (max-width: 575.98px) {
+  .wm-board { padding: var(--wm-space-3); border-width: 6px; }
+  .wm-board-grid { grid-template-columns: 1fr; }
+  }
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-notice, .wm-stamp { rotate: none; }
+}
+
+@media print {
+  .wm-board, .wm-taken-down { background: none; border: 0; box-shadow: none; padding: 0; }
+  .wm-notice { rotate: none; box-shadow: none; background: none; color: #000; border: 1px solid #000; break-inside: avoid; }
+  .wm-notice--faded { opacity: 1; filter: none; }
+  .wm-notice-pin { display: none; }
+  .wm-stamp { rotate: none; background: none; color: #000; }
+  }
+
+.wm-quest-turnin { max-width: 40rem; margin-inline: auto; margin-bottom: var(--wm-space-5); padding: var(--wm-space-4); }
+.wm-quest-turnin--modal { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.wm-quest-turnin--modal .wm-quest-rewards { border-top: 0; padding-top: 0; }
+.wm-quest-turnin-missing td { background: var(--wm-surface-muted, transparent); }
+.wm-quest-turnin .wm-table-scroll { align-self: stretch; width: 100%; }
+.wm-quest-turnin .wm-data-table { width: 100%; }
+
+.wm-quest-rewards {
+  margin-top: var(--wm-space-3);
+  padding-top: var(--wm-space-3);
+  border-top: 1px solid var(--wm-border);
+}
+.wm-quest-rewards h3 {
+  margin: 0 0 var(--wm-space-2);
+  color: var(--wm-text-muted);
+  font-weight: 600;
+}
+.wm-reward-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wm-space-2);
+}
+.wm-reward-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-1);
+  padding: var(--wm-space-1) var(--wm-space-2);
+  background: var(--wm-surface);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm);
+  font-size: var(--wm-text-sm);
+}
+
+@media print {
+  .wm-reward-list { display: none; }
+}
+
+/* Q6: quest turn-in celebration panel. The animation itself comes from the
+   loot fanfare (container_fanfare.js / container_fanfare.css, reused as-is);
+   these styles are tokens only and never fight prefers-reduced-motion. */
+.wm-quest-celebration {
+  margin: var(--wm-space-6) 0 var(--wm-space-4);
+  text-align: center;
+  /* Room for the absolutely-positioned reveal items during the animation. */
+  min-height: 22rem;
+}
+.wm-quest-celebration h2 {
+  margin: 0 0 var(--wm-space-2);
+  font-family: var(--wm-font-heading);
+  font-size: var(--wm-text-2xl);
+}
+.wm-quest-celebration p {
+  margin: 0 0 var(--wm-space-4);
+  color: var(--wm-text-muted);
+}
+
+/* Quest manage rows: one shared row layout for the manage page and the modal.
+   Tokens only; no inline styles (the CSP blocks them). */
+.wm-quest-row {
+  container-type: inline-size;
+}
+.wm-quest-row-grid {
+  display: grid;
+  gap: var(--wm-space-2) var(--wm-space-3);
+  align-items: end;
+  min-width: 0;
+}
+.wm-quest-row-item,
+.wm-quest-row-qty,
+.wm-quest-row-coins {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.wm-quest-row-footer {
+  margin-top: var(--wm-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wm-space-2);
+  align-items: baseline;
+}
+.wm-quest-row-value {
+  color: var(--wm-text-muted);
+  font-size: var(--wm-text-sm);
+}
+.wm-quest-row .wm-coin-input {
+  max-width: none;
+}
+.wm-quest-row-remove .form-check-input {
+  margin-top: 0;
+}
+.wm-quest-row.wm-quest-row--spare {
+  border-style: dashed;
+  background-color: var(--wm-surface-sunken);
+  opacity: 0.95;
+}
+
+/* Two-column layout (Quantity | Coins) when the row has enough width.
+   36rem ≈ 576px. Below that, stack Quantity and Coins full width. */
+@container (min-width: 36rem) {
+  .wm-quest-row-grid {
+    grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr);
+  }
+  .wm-quest-row-item {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  .wm-quest-row-qty {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .wm-quest-row-coins {
+    grid-row: 2;
+    grid-column: 2;
+  }
+}
+
+/* In a narrow row, make the coin widget wrap 2x2 so all four boxes
+   and their labels stay visible inside the modal body. */
+@container (max-width: 34rem) {
+  .wm-quest-row .wm-coin-input {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* "Add another" block: spare rows beyond the first one in each section
+   hide here until the GM opens them (or one of them has an error). */
+.wm-quest-more {
+  margin-top: var(--wm-space-2);
+}
+.wm-quest-more summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--wm-text-sm);
+  color: var(--wm-text);
+  padding: var(--wm-space-1) 0;
+}

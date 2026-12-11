@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Card: {{ row.item.name }}{% endblock %}
+{% block main_class %}wm-card-print{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/print.css' %}">
+{% url "characters:detail" club.slug character.pk as sheet_url %}<div class="no-print">{% include "components/back_link.html" with url=sheet_url label="Back to sheet" %}</div>
+<div class="wm-toolbar no-print" role="toolbar" aria-label="Item card actions">
+  <button class="btn btn-sm btn-primary wm-print-btn" type="button" data-wm-print>{% include "components/icon.html" with name="printer" %} Print</button>
+</div>
+<p class="no-print wm-print-hint text-muted">If your browser still prints a header or footer, turn off Headers and footers in the print dialog.</p>
+{% include "player_characters/characters/_copies_switch.html" with is_stacked=row.item.is_stacked %}
+{% if too_many %}{% include "player_characters/characters/_too_many.html" %}
+{% elif layout == "full" %}
+{% for card in cards %}<div class="wm-card-page">{% include "player_characters/characters/_item_card.html" with full=True %}</div>{% endfor %}
+{% else %}
+{% for sheet in sheets %}
+<section class="wm-card-sheet">
+{% for card in sheet %}{% include "player_characters/characters/_item_card.html" %}{% endfor %}
+{% if forloop.last %}{% for _ in empty_cells %}<div class="wm-card-cell" aria-hidden="true"></div>{% endfor %}{% endif %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

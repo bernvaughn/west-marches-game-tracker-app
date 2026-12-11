@@ -1,0 +1,5 @@
+<ul class="wm-street" aria-label="Shops">
+{% for lot in lots %}
+  {% include "shops/browse/_street_lot.html" with lot=lot recent_shop_ids=recent_shop_ids favorite_shop_ids=favorite_shop_ids favorite_stall_ids=favorite_stall_ids club=club character=character %}
+{% endfor %}
+</ul>

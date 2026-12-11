@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Change email address - {{ club.name }}{% endblock %}
+
+{% block content %}
+  {% url 'mail:preferences' club.slug as preferences_url %}
+  {% include "components/page_header.html" with title="Change email address" back_url=preferences_url back_label="Back to email settings" %}
+
+  {% include "components/card_open.html" %}
+    <p>Your current email address is <strong>{{ current_email }}</strong>.</p>
+
+    {% include "components/alert.html" with level="warning" text="Changing your email address also changes the email you use to sign in." %}
+
+    {% include "components/form_layout.html" with form=form submit_label="Send confirmation link" cancel_url=preferences_url %}
+
+    <p class="text-muted small">A confirmation link will be sent to the new address. Your current email address will remain active until you click the link.</p>
+  {% include "components/card_close.html" %}
+{% endblock %}

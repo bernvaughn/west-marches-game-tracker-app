@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Feature turned off · {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="card">
+        <div class="card-body text-center py-5">
+          {% include "components/icon.html" with name="lock" size="48" class="text-muted mb-3" %}
+          <h1 class="h3 mb-3">Feature turned off</h1>
+          <p class="lead mb-4">
+            The club turned off <strong>{{ feature.label }}</strong>.
+          </p>
+          <p class="text-muted mb-4">{{ feature.hides }}</p>
+
+          {% if is_admin and settings_url %}
+          <div class="alert alert-info d-inline-block text-start mb-4">
+            <strong>You are an admin.</strong> You can re-enable this feature in
+            <a href="{{ settings_url }}" class="alert-link">Club Settings &rarr; Features</a>.
+          </div>
+          {% endif %}
+
+          {% if club %}
+          <a href="{% url 'club_home' club.slug %}" class="btn btn-primary">
+            {% include "components/icon.html" with name="house" %} Back to club home
+          </a>
+          {% else %}
+          <a href="{% url 'home' %}" class="btn btn-primary">
+            {% include "components/icon.html" with name="house" %} Back to home
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

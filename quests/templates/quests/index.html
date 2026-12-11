@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Quests{% endblock %}
+{% block content %}
+{% url 'quests:manage' club.slug as manage_url %}
+{% if is_admin %}{% include "components/page_header.html" with title="Quests" subtitle="Bring the items on a notice to claim its reward." action_url=manage_url action_label="Manage quests" %}{% else %}{% include "components/page_header.html" with title="Quests" subtitle="Bring the items on a notice to claim its reward." %}{% endif %}
+{% if celebration %}
+<section class="wm-quest-celebration" aria-labelledby="quest-celebration-title">
+  <div data-fanfare data-container-icon="📜">
+    {% if celebration.quests %}
+    <h2 id="quest-celebration-title">Quests complete: {{ celebration.quests|join:", " }}</h2>
+    <p>{{ celebration.character }} turned them in.</p>
+    {% else %}
+    <h2 id="quest-celebration-title">Quest complete: {{ celebration.quest }}</h2>
+    <p>{{ celebration.character }} turned it in.</p>
+    {% endif %}
+    <span class="wm-fanfare-container-icon">📜</span>
+    <div data-wm-reveal>
+      <ul>
+        {% for row in celebration.rows %}
+        <li data-wm-reveal-item><span aria-hidden="true">{{ row.symbol }}</span>{{ row.label }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+</section>
+{% include "player_characters/characters/_fanfare_assets.html" %}
+{% endif %}
+<div class="wm-board" hx-get="{% url 'quests:index' club.slug %}" hx-trigger="questCompleted from:body" hx-target=".wm-board" hx-swap="outerHTML" hx-disinherit="hx-swap">
+  {% if turn_in_all_url %}
+  <form method="post" action="{{ turn_in_all_url }}" class="wm-board-turnin-all">
+    {% csrf_token %}
+    <button class="btn btn-primary">Turn in all ready quests ({{ ready_count }})</button>
+  </form>
+  {% endif %}
+  {% if board %}
+  <ul class="wm-board-grid">
+    {% for quest in board %}
+    <li>{% url 'quests:detail' club.slug quest.pk as detail_url %}{% include "quests/_notice.html" with link_url=detail_url stamp=quest.stamp heading="h2" progress=quest.progress turn_in_url=quest.turn_in_url character=character %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="wm-board-empty">No quests are posted right now.</p>
+  {% endif %}
+</div>
+{% if taken_down %}
+<details class="wm-taken-down">
+  <summary>Taken down ({{ taken_down|length }})</summary>
+  <ul class="wm-board-grid">
+    {% for quest in taken_down %}
+    <li>
+      {% include "quests/_notice.html" with link_url=quest.notice_url stamp=quest.stamp faded=True label=quest.notice_label heading="h3" %}
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+<script src="{% static 'js/quests.js' %}" defer></script>
+{% endblock %}

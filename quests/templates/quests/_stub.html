@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title=title %}
+{% include "components/empty_state.html" with text="Coming soon." icon="hourglass-split" %}
+{% endblock %}

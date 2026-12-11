@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load coins accounts_tags %}
+{% block title %}{{ item.name }}{% endblock %}
+{% block content %}
+{% url 'items:edit' club.slug item.pk as edit_url %}
+{% url "items:index" club.slug as list_url %}
+{% if is_admin %}{% include "components/page_header_open.html" with title=item.name back_url=list_url back_label="Back to items" %}
+{% if item.retired %}<form method="post" action="{% url 'items:restore' club.slug item.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-outline-secondary">Restore</button></form>
+{% else %}<form method="post" action="{% url 'items:retire' club.slug item.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-outline-secondary">Retire</button></form>{% endif %}
+<form method="post" action="{% url 'items:delete' club.slug item.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-outline-danger" title="Deletes only if unused; otherwise retires." data-wm-tooltip aria-label="Delete {{ item.name }}. Deletes only if unused; otherwise retires.">Delete</button></form>
+<a class="btn btn-primary" href="{{ edit_url }}">{% include "components/icon.html" with name="pencil" %} Edit</a>
+{% include "components/page_header_close.html" %}{% else %}{% include "components/page_header.html" with title=item.name back_url=list_url back_label="Back to items" %}{% endif %}
+{% include "items/_details_body.html" %}
+{% endblock %}

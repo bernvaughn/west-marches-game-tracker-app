@@ -1,0 +1,208 @@
+from django.db import transaction
+from django.db.models import Count
+from django.utils import timezone
+
+from items.services import StackedPricingService
+from items.unit_notes import with_unit_summary
+from ledger.services import InsufficientItems, Line, available_items, record_many
+from player_characters import life
+from player_characters.models import Character
+
+from .models import Quest, QuestCompletion
+
+
+class QuestError(Exception):
+    pass
+
+
+class QuestNotLive(QuestError):
+    pass
+
+
+class QuestLimitReached(QuestError):
+    pass
+
+
+class QuestNotAllowed(QuestError):
+    pass
+
+
+class CharacterBlocked(QuestError):
+    pass
+
+
+def completions_left(quest):
+    if quest.max_completions is None:
+        return None
+    return max(0, quest.max_completions - quest.completions.count())
+
+
+def character_completions_left(quest, character):
+    if quest.max_per_character is None:
+        return None
+    used = quest.completions.filter(character=character).count()
+    return max(0, quest.max_per_character - used)
+
+
+def missing_items(quest, character):
+    """Return [(item, n_missing)] for requirements the character cannot meet now."""
+    have = available_items(character)
+    missing = []
+    for req in quest.requirements.select_related("item"):
+        short = req.quantity - have.get(req.item_id, 0)
+        if short > 0:
+            missing.append((req.item, short))
+    return missing
+
+
+def turn_in(quest, character, actor, today=None):
+    today = today or timezone.localdate()
+    with transaction.atomic():
+        locked = Character.objects.select_for_update().get(pk=character.pk)
+        try:
+            life.require_can_buy(locked)
+        except life.LifeError as exc:
+            raise CharacterBlocked(str(exc)) from exc
+        if quest.club_id != character.club_id:
+            raise QuestNotAllowed("This character belongs to a different club.")
+        reqs = list(quest.requirements.select_related("item"))
+        if not reqs:
+            raise QuestNotAllowed("This quest has no requirements.")
+        if not quest.is_live_on(today):
+            raise QuestNotLive("This quest is not live.")
+        if completions_left(quest) == 0:
+            raise QuestLimitReached("This quest is full.")
+        if character_completions_left(quest, character) == 0:
+            raise QuestLimitReached(
+                f"{character} has completed this quest the maximum number of times."
+            )
+
+        turn_in_lines = [Line(item=r.item, quantity=-r.quantity) for r in reqs]
+        turn_in_note = with_unit_summary(f"Turned in for quest {quest.name}", turn_in_lines)
+        specs = [
+            dict(
+                character=character,
+                kind="quest_turn_in",
+                lines=turn_in_lines,
+                note=turn_in_note,
+                date=today,
+                actor=actor,
+            )
+        ]
+        reward_lines = []
+        coins = 0
+        for rw in quest.rewards.select_related("item"):
+            if rw.item_id and rw.quantity > 0:
+                reward_lines.append(Line(item=rw.item, quantity=rw.quantity))
+            coins += rw.coins
+        if coins > 0:
+            reward_lines.append(Line(coins=coins))
+        if reward_lines:
+            reward_note = with_unit_summary(f"Reward for quest {quest.name}", reward_lines)
+            specs.append(
+                dict(
+                    character=character,
+                    kind="quest_reward",
+                    lines=reward_lines,
+                    note=reward_note,
+                    date=today,
+                    actor=actor,
+                )
+            )
+        record_many(specs)
+        return QuestCompletion.objects.create(quest=quest, character=character, date=today)
+
+
+def _missing_text(missing):
+    return (
+        "Missing "
+        + ", ".join(StackedPricingService.unit_label(item, n) for item, n in missing)
+        + "."
+    )
+
+
+def ready_quests(character, today=None):
+    """List of quests the character can finish now, ordered by name, pk."""
+    today = today or timezone.localdate()
+    have = available_items(character)
+    quests = (
+        Quest.objects.for_club(character.club)
+        .live_on(today)
+        .annotate(done=Count("completions"))
+        .prefetch_related("requirements__item", "rewards__item")
+        .order_by("name", "pk")
+    )
+    ready = []
+    for quest in quests:
+        if completions_left(quest) == 0:
+            continue
+        if character_completions_left(quest, character) == 0:
+            continue
+        reqs = list(quest.requirements.all())
+        if not reqs:
+            continue
+        if any(have.get(r.item_id, 0) < r.quantity for r in reqs):
+            continue
+        ready.append(quest)
+    return ready
+
+
+def turn_in_all(character, actor, today=None):
+    """Turn in every ready quest for the character, one by one.
+
+    Returns (completed, failed): completed is a list of Quest objects,
+    failed is a list of (quest, reason) tuples.
+    """
+    today = today or timezone.localdate()
+    completed = []
+    failed = []
+    for quest in ready_quests(character, today=today):
+        try:
+            turn_in(quest, character, actor, today=today)
+            completed.append(quest)
+        except CharacterBlocked:
+            # Every later call would fail the same way; stop.
+            break
+        except QuestError as exc:
+            failed.append((quest, str(exc)))
+        except InsufficientItems:
+            missing = missing_items(quest, character)
+            failed.append((quest, _missing_text(missing)))
+    return completed, failed
+
+
+def needed_by_open_quests(character, today=None):
+    """Map item id to the open quests asking for it that this character can still complete.
+
+    Open means live today, under the club limit and under this character's limit.
+    """
+    from django.db.models import Count
+
+    from .models import Quest
+
+    today = today or timezone.localdate()
+    counts = {
+        row["quest"]: row["n"]
+        for row in QuestCompletion.objects.filter(character=character)
+        .values("quest")
+        .annotate(n=Count("id"))
+    }
+    quests = (
+        Quest.objects.for_club(character.club)
+        .live_on(today)
+        .annotate(done=Count("completions"))
+        .prefetch_related("requirements")
+        .order_by("name", "pk")
+    )
+    needed = {}
+    for quest in quests:
+        if quest.max_completions is not None and quest.done >= quest.max_completions:
+            continue
+        if (
+            quest.max_per_character is not None
+            and counts.get(quest.pk, 0) >= quest.max_per_character
+        ):
+            continue
+        for req in quest.requirements.all():
+            needed.setdefault(req.item_id, []).append(quest)
+    return needed

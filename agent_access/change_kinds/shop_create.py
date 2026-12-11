@@ -1,0 +1,358 @@
+"""The shop_create change kind."""
+
+from django.db import transaction
+
+from . import register
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, validate_name
+from .downtime_action import _date_iso, _parse_date
+
+# The 11 form fields that validate accepts and returns
+_SHOP_FIELDS = [
+    "name",
+    "description",
+    "keeper_name",
+    "keeper_description",
+    "color",
+    "silhouette",
+    "building",
+    "street_position",
+    "symbol",
+    "sell_percent",
+    "buy_percent",
+]
+
+# Optional date shorthand fields. Not Shop fields; never passed to Shop.objects.create.
+_DATE_FIELDS = ["start_date", "end_date"]
+
+
+def validate(club, raw: dict) -> dict:
+    """Validate raw input and return a cleaned dict.
+
+    - Rejects unknown keys (start_date/end_date are allowed)
+    - Fills omitted keys with Shop field defaults
+    - Enforces name required and unique per club (case-insensitive)
+    - Enforces text limits: name 200, description/keeper text 5000
+    - Uses ShopForm for field-level validation (choices, 0-1000 percents)
+    - Validates start_date/end_date: ISO format, end not before start,
+      end_date requires start_date
+    All collected errors are reported at once.
+    """
+    from shops.forms.manage import ShopForm
+    from shops.models import Shop
+
+    errors = {}
+
+    # Reject unknown keys (date fields are allowed)
+    known = set(_SHOP_FIELDS) | set(_DATE_FIELDS)
+    unknown = set(raw.keys()) - known
+    if unknown:
+        raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+
+    # Blank look values fall back to the model default (parchment / hooded_trader /
+    # general_store) so an explicit blank means "use the default".
+    data = dict(raw)
+    for field in ("color", "silhouette", "building"):
+        if data.get(field) in ("", None):
+            data.pop(field, None)
+
+    # Start with model defaults for optional fields
+    defaults = {}
+    for field in _SHOP_FIELDS:
+        model_field = Shop._meta.get_field(field)
+        if model_field.has_default() or model_field.blank:
+            defaults[field] = model_field.get_default() if model_field.has_default() else ""
+
+    # Merge raw over defaults
+    data = {**defaults, **data}
+
+    # Strip name
+    if "name" in data and isinstance(data["name"], str):
+        data["name"] = data["name"].strip()
+
+    # --- Date validation (start_date / end_date) ---
+    start_raw = raw.get("start_date")
+    end_raw = raw.get("end_date")
+    start_date = None
+    end_date = None
+    if start_raw is not None:
+        try:
+            start_date = _parse_date(start_raw)
+        except ValueError:
+            errors["start_date"] = "start_date must be an ISO date (YYYY-MM-DD)"
+            start_date = None
+    if end_raw is not None:
+        try:
+            end_date = _parse_date(end_raw)
+        except ValueError:
+            errors["end_date"] = "end_date must be an ISO date (YYYY-MM-DD)"
+            end_date = None
+    if end_raw is not None and start_raw is None:
+        errors["end_date"] = "end_date needs a start_date"
+    if start_date and end_date and start_date > end_date:
+        errors["end_date"] = "end_date must not be before start_date"
+
+    # Strip the date fields before ShopForm (they are not Shop fields)
+    for field in _DATE_FIELDS:
+        data.pop(field, None)
+
+    # Bind form and validate
+    form = ShopForm(data)
+    if not form.is_valid():
+        # Convert form errors to a flat dict. For the shop look fields, list the
+        # valid choices so a bad value's error names every allowed value.
+        valid_values = {
+            "color": list(Shop.Color.values),
+            "silhouette": list(Shop.Silhouette.values),
+            "building": list(Shop.Building.values),
+        }
+        for field, messages in form.errors.items():
+            message = messages[0] if messages else "Invalid"
+            if field in valid_values:
+                value = raw.get(field)
+                message = (
+                    f"'{value}' is not a valid {field}. "
+                    f"Valid values: {', '.join(valid_values[field])}."
+                )
+            errors[field] = message
+
+    cleaned = form.cleaned_data
+
+    # Enforce text limits (model has max_length=200 for name, TextField for others)
+    name = cleaned.get("name", "")
+    if name:
+        try:
+            validate_name(name, field_name="name")
+        except ChangeInvalid as exc:
+            errors["name"] = exc.errors["name"]
+    for field in ("description", "keeper_description"):
+        value = cleaned.get(field, "")
+        if len(value) > 5000:
+            errors[field] = f"{field} exceeds 5000 characters"
+
+    # Name clash check (case-insensitive)
+    if Shop.objects.for_club(club).filter(name__iexact=name).exists():
+        existing = Shop.objects.for_club(club).get(name__iexact=name)
+        errors["name"] = f"Shop name already exists (id={existing.pk})"
+
+    # Report every problem at once. Use the first error as the message so
+    # callers that read str(exc) still see a specific problem.
+    if errors:
+        first_field, first_msg = next(iter(errors.items()))
+        raise ChangeInvalid(f"{first_field}: {first_msg}", errors=errors)
+
+    # Return the 11 form fields plus start_date/end_date as ISO strings when given
+    result = {k: cleaned[k] for k in _SHOP_FIELDS if k in cleaned}
+    if start_date is not None:
+        result["start_date"] = _date_iso(start_date)
+    if end_date is not None:
+        result["end_date"] = _date_iso(end_date)
+    return result
+
+
+def snapshot(club, cleaned: dict) -> dict:
+    """Snapshot before state. Empty for a new shop."""
+    return {}
+
+
+def _shop_fields(shop) -> dict:
+    """Read the 11 shop fields back from the saved row (JSON safe)."""
+    return {field: getattr(shop, field) for field in _SHOP_FIELDS}
+
+
+def rotation_summary(payload) -> str:
+    """Return a date summary fragment for a shop_create payload, or ''.
+
+    Example: ", opens 2026-06-01, no close date"
+    """
+    start = payload.get("start_date")
+    if not start:
+        return ""
+    end = payload.get("end_date")
+    end_text = end if end else "no close date"
+    return f", opens {start}, {end_text}"
+
+
+def apply(change, actor):
+    """Create the Shop in the change's club, store `applied`, return the shop.
+
+    Re-checks the name clash (case-insensitive) in the club. A clash raises
+    ChangeInvalid and the service leaves the change pending.
+
+    When start_date is set, also creates a one-shop Rotation named after the
+    shop in the same transaction, and records rotation_id (plus its dates) in
+    applied. The date fields are never passed to Shop.objects.create.
+    """
+    from shops.models import Rotation, Shop
+
+    fields = {k: change.effective_payload[k] for k in _SHOP_FIELDS}
+
+    clash = Shop.objects.for_club(change.club).filter(name__iexact=fields["name"]).first()
+    if clash is not None:
+        raise ChangeInvalid(f"Shop name already exists (id={clash.pk})")
+
+    shop = Shop.objects.create(club=change.club, **fields)
+
+    applied = _shop_fields(shop)
+    start_raw = change.effective_payload.get("start_date")
+    if start_raw:
+        with transaction.atomic():
+            rotation = Rotation.objects.create(
+                club=change.club,
+                name=shop.name,
+                open_date=_parse_date(start_raw),
+                close_date=_parse_date(change.effective_payload.get("end_date")),
+            )
+            rotation.shops.add(shop)
+        applied["rotation_id"] = rotation.pk
+        applied["rotation_open_date"] = _date_iso(rotation.open_date)
+        applied["rotation_close_date"] = _date_iso(rotation.close_date)
+
+    change.applied = applied
+    return shop
+
+
+def undo(change, actor) -> None:
+    """Delete the shop if it is untouched; otherwise raise ChangeNotUndoable.
+
+    Checks, in order: approved status, shop exists, not edited after apply,
+    no stock, not in a rotation, not a favourite, no ledger history.
+
+    When the shop was created with a one-shop rotation (applied holds
+    rotation_id), undo removes that rotation first — but only if it is
+    unchanged and holds just this shop. Otherwise it refuses like any other
+    "shop is in a rotation" case. If the rotation is already gone, only the
+    shop is deleted.
+    """
+    from django.contrib.contenttypes.models import ContentType
+
+    from ledger.models import LedgerEntry
+    from shops.models import FavoriteShop, Rotation, Shop, ShopStock
+
+    from ..models import ProposedChange
+
+    # 1. Only approved changes can be undone (the service also guards this;
+    #    keep the check for direct calls to the kind).
+    if change.status != ProposedChange.Status.APPROVED:
+        raise ChangeNotUndoable("Only approved changes can be undone")
+
+    # 2. Lock the shop row; the service already holds a transaction.
+    shop = (
+        Shop.objects.for_club(change.club).select_for_update().filter(pk=change.target_id).first()
+    )
+    if shop is None:
+        raise ChangeNotUndoable("The shop no longer exists")
+
+    # 3. Refuse edits: live shop fields must match the shop fields apply stored.
+    #    Compare only the 11 shop fields; extra keys (rotation_id, ...) must not
+    #    trip "edited".
+    applied_shop_fields = {k: change.applied.get(k) for k in _SHOP_FIELDS}
+    if _shop_fields(shop) != applied_shop_fields:
+        raise ChangeNotUndoable("The shop was edited after it was created")
+
+    # 4. Refuse if the shop has stock.
+    if ShopStock.objects.filter(shop=shop).exists():
+        raise ChangeNotUndoable("The shop has stock")
+
+    # 5. Rotation handling.
+    own_id = change.applied.get("rotation_id")
+    if shop.rotations.exists():
+        if own_id is None:
+            # Shop was added to a rotation after creation (not via our shorthand).
+            raise ChangeNotUndoable("The shop is in a rotation")
+        # Refuse if another rotation uses this shop.
+        if shop.rotations.exclude(pk=own_id).exists():
+            raise ChangeNotUndoable("The shop is in a rotation")
+        # The own rotation, if it still exists, must be unchanged and hold just
+        # this shop.
+        own_rotation = Rotation.objects.for_club(change.club).filter(pk=own_id).first()
+        if own_rotation is not None:
+            if (
+                own_rotation.shops.count() != 1
+                or own_rotation.shops.first().pk != shop.pk
+                or own_rotation.name != shop.name
+                or _date_iso(own_rotation.open_date) != change.applied.get("rotation_open_date")
+                or _date_iso(own_rotation.close_date) != change.applied.get("rotation_close_date")
+            ):
+                raise ChangeNotUndoable("The shop is in a rotation")
+            own_rotation.delete()
+        # If the rotation is already gone, nothing to remove.
+
+    # 6. Refuse if the shop is a favourite.
+    shop_ct = ContentType.objects.get_for_model(Shop)
+    if FavoriteShop.objects.filter(content_type=shop_ct, object_id=shop.pk).exists():
+        raise ChangeNotUndoable("The shop is a favourite")
+
+    # 7. Refuse if the shop has ledger history (its FK is PROTECT; check first).
+    if LedgerEntry.objects.filter(shop=shop).exists():
+        raise ChangeNotUndoable("The shop has ledger history")
+
+    shop.delete()
+
+
+def diff(change) -> list[DiffRow]:
+    """Return one DiffRow per field in fixed order, with choice labels.
+
+    Appends rotation date rows when start_date is in the payload. With no dates
+    there is one row telling the admin the shop will not show until a rotation
+    holds it.
+    """
+    from shops.models import Shop
+
+    rows = []
+    payload = change.effective_payload or {}
+
+    # Build choice label maps
+    color_labels = dict(Shop.Color.choices)
+    silhouette_labels = dict(Shop.Silhouette.choices)
+    building_labels = dict(Shop.Building.choices)
+
+    field_order = [
+        ("name", "Name", lambda v: v),
+        ("description", "Description", lambda v: v),
+        ("keeper_name", "Keeper name", lambda v: v),
+        ("keeper_description", "Keeper description", lambda v: v),
+        ("color", "Color", lambda v: color_labels.get(v, v)),
+        ("silhouette", "Silhouette", lambda v: silhouette_labels.get(v, v)),
+        ("building", "Building", lambda v: building_labels.get(v, v)),
+        ("street_position", "Street position", lambda v: str(v)),
+        ("symbol", "Symbol", lambda v: v),
+        ("sell_percent", "Sell percent", lambda v: str(v)),
+        ("buy_percent", "Buy percent", lambda v: str(v)),
+    ]
+
+    for field_key, label, fmt in field_order:
+        after = payload.get(field_key, "")
+        rows.append(DiffRow(label=label, before="", after=fmt(after)))
+
+    # Rotation date rows
+    start = payload.get("start_date")
+    if start:
+        name = payload.get("name", "")
+        rows.append(DiffRow(label="Rotation name", before="", after=name))
+        rows.append(DiffRow(label="Opens", before="", after=start))
+        end = payload.get("end_date")
+        rows.append(DiffRow(label="Closes", before="", after=end if end else "no close date"))
+    else:
+        rows.append(
+            DiffRow(
+                label="Rotation",
+                before="",
+                after="None. The shop will not show until a rotation holds it.",
+            )
+        )
+
+    return rows
+
+
+shop_create = ChangeKind(
+    key="shop_create",
+    label="Create shop",
+    validate=validate,
+    snapshot=snapshot,
+    apply=apply,
+    undo=undo,
+    diff=diff,
+)
+
+# Register this kind
+register(shop_create)

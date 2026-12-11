@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Downtime point requests{% endblock %}
+{% block content %}
+{% url 'downtime:request_new' club.slug as new_url %}
+{% include "components/page_header.html" with title="Downtime point requests" action_url=new_url action_label="Request downtime points" action_icon="plus-lg" %}
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table align-middle wm-queue-table">
+<thead><tr><th class="d-sm-none">Request</th><th class="wm-col-optional">Characters</th><th class="wm-col-optional">Status</th><th class="wm-col-optional">Points</th><th class="wm-col-optional">Note</th><th class="wm-col-optional">Requested by</th><th class="wm-col-optional">Created</th><th class="wm-col-optional">Decided</th>{% if is_editor %}<th class="actions"><span class="visually-hidden">Actions</span></th>{% endif %}</tr></thead>
+<tbody>
+{% for req in requests %}
+<tr>
+<td class="d-sm-none wm-req-summary">
+  {% for c in req.characters.all %}{% include "components/request_character_chip.html" with character=c %}{% endfor %}
+  <div class="wm-badge-row">
+    {% include "components/status_badge.html" with value=req.status text=req.get_status_display %}
+    <span class="wm-badge wm-badge--neutral">{{ req.points }} pts</span>
+  </div>
+  {{ req.note|linebreaksbr }}
+</td>
+<td class="wm-col-optional">{% for c in req.characters.all %}{% include "components/request_character_chip.html" with character=c %}{% endfor %}</td>
+<td class="wm-col-optional">{% include "components/status_badge.html" with value=req.status text=req.get_status_display %}</td>
+<td class="wm-col-optional">{{ req.points }}</td>
+<td class="wm-col-optional">{{ req.note|linebreaksbr }}</td>
+<td class="wm-col-optional">{{ req.requested_by.user.display_name }}</td>
+<td class="wm-col-optional wm-date">{{ req.created|date }}</td>
+<td class="wm-col-optional">{% if req.decided_at %}{{ req.decided_by.user.display_name|default:"" }} <span class="wm-date">{{ req.decided_at|date:"DATETIME_FORMAT" }}</span>{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
+{% if is_editor %}<td class="actions wm-row-actions-cell">{% if req.status == "pending" %}
+<div class="wm-row-actions d-inline-flex gap-1" role="group" aria-label="Actions for this request">
+<form method="post" class="d-inline" action="{% url 'downtime:request_approve' club.slug req.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit" data-wm-tooltip title="Award the points to the listed characters" aria-label="Approve">{% include "components/icon.html" with name="check-lg" %}</button></form>
+<form method="post" class="d-inline" action="{% url 'downtime:request_decline' club.slug req.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit" data-wm-tooltip title="Decline without awarding points" aria-label="Decline">{% include "components/icon.html" with name="x-lg" %}</button></form>
+</div>
+{% endif %}</td>{% endif %}
+</tr>
+{% empty %}{% if is_editor %}{% include "components/data_table_empty.html" with cols=9 text="No requests." %}{% else %}{% include "components/data_table_empty.html" with cols=8 text="No requests." %}{% endif %}{% endfor %}
+</tbody>
+</table></div>
+{% endblock %}

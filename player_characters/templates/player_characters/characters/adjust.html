@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Adjust {{ character.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url "characters:detail" club_slug=request.club.slug pk=character.pk as sheet_url %}
+{% include "components/page_header.html" with title="Adjust "|add:character.name back_url=sheet_url back_label="Back to sheet" %}
+{% if character.is_archived %}
+{% include "components/alert.html" with level="warning" title="Archived character." text=character.name|add:" is archived. It cannot act or shop. Your adjustment still saves." %}
+{% endif %}
+{% include "ledger/_recent_changes.html" %}
+<form method="post" class="wm-form">
+  {% csrf_token %}
+  {{ form }}
+  <h2 class="h5">Items</h2>
+  {% if stacked_units %}
+  <div class="wm-form-hint mb-3">
+    <strong>Stacked items:</strong>
+    <ul class="mb-0">
+      {% for su in stacked_units %}
+      <li>{{ su.name }} (unit: {{ su.unit_name }})</li>
+      {% endfor %}
+    </ul>
+    <p class="mb-0 small text-muted">Quantity is in units for stacked items.</p>
+  </div>
+  {% endif %}
+  {% include "player_characters/characters/_item_rows.html" %}
+  <div class="wm-form-actions">
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-outline-secondary" href="{% url 'characters:detail' club_slug=request.club.slug pk=character.pk %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

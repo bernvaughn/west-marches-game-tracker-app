@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load coins %}
+{% block title %}Manage quests{% endblock %}
+{% block content %}
+{% url 'quests:create' club.slug as create_url %}
+{% include "components/page_header.html" with title="Manage quests" action_url=create_url action_label="New quest" action_icon="plus-lg" %}
+{% if rows %}
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table align-middle">
+  <thead><tr><th class="d-sm-none">Quest</th><th class="d-none d-sm-table-cell">Name</th><th class="wm-date wm-col-optional">Start</th><th class="wm-date wm-col-optional">End</th><th class="num wm-col-optional">Max total</th><th class="num wm-col-optional">Max per character</th><th class="wm-col-optional">Status</th><th class="num wm-col-optional">Completions</th><th class="actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td class="d-sm-none wm-req-summary">
+        <div>{{ row.quest.name }}</div>
+        <div>{% include "components/status_badge.html" with value=row.status text=row.status|capfirst %}</div>
+      </td>
+      <td class="d-none d-sm-table-cell">{{ row.quest.name }}</td>
+      <td class="wm-date wm-col-optional">{% if row.quest.start_date %}{{ row.quest.start_date|date }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
+      <td class="wm-date wm-col-optional">{% if row.quest.end_date %}{{ row.quest.end_date|date }}{% else %}<span class="text-muted">&mdash;</span>{% endif %}</td>
+      <td class="num wm-col-optional">{{ row.quest.max_completions|default:"No limit" }}</td>
+      <td class="num wm-col-optional">{{ row.quest.max_per_character|default:"No limit" }}</td>
+      <td class="wm-col-optional">{% include "components/status_badge.html" with value=row.status text=row.status|capfirst %}</td>
+      <td class="num wm-col-optional">{{ row.count }}</td>
+      <td class="actions">
+        <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ row.quest.name }}">
+          <a class="btn btn-sm btn-outline-secondary" href="{% url 'quests:edit' club.slug row.quest.pk %}" aria-label="Edit quest" title="Edit quest" data-wm-tooltip>{% include "components/icon.html" with name="pencil" %}</a>
+          {% if not row.count %}
+          <form method="post" action="{% url 'quests:delete' club.slug row.quest.pk %}" class="wm-inline-form">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Delete quest" title="Delete quest" data-wm-tooltip>{% include "components/icon.html" with name="trash" %}</button>
+          </form>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+{% include "components/empty_state.html" with text="No quests yet." icon="compass" %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load coins static life_tags %}
+{% block title %}Items of {{ character.name }}{% endblock %}
+{% block main_class %}wm-card-print{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/print.css' %}">
+{% url "characters:detail" club.slug character.pk as sheet_url %}<div class="no-print">{% with c=coins.owned|coins_text %}{% with coins_sub="Coins: "|add:c %}{% include "components/page_header.html" with title=character.name subtitle=coins_sub back_url=sheet_url back_label="Back to sheet" %}{% endwith %}{% endwith %}</div>
+<div class="wm-toolbar no-print" role="toolbar" aria-label="Item card actions">
+  <button class="btn btn-sm btn-primary wm-print-btn" type="button" data-wm-print>{% include "components/icon.html" with name="printer" %} Print</button>
+</div>
+<p class="no-print wm-print-hint text-muted">If your browser still prints a header or footer, turn off Headers and footers in the print dialog.</p>
+{% include "player_characters/characters/_copies_switch.html" %}
+{% if too_many %}{% include "player_characters/characters/_too_many.html" %}{% endif %}
+{% for sheet in sheets %}
+<section class="wm-card-sheet">
+{% for card in sheet %}{% include "player_characters/characters/_item_card.html" %}{% endfor %}
+</section>
+{% empty %}
+{% if not too_many %}{% include "components/empty_state.html" with text="No items." %}{% endif %}
+{% endfor %}
+{% include "player_characters/characters/_life_badge.html" with character=character %}
+{% endblock %}

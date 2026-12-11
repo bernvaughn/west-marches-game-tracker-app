@@ -1,0 +1,5 @@
+{% load coins static %}
+<div id="starting-coins-animation" class="wm-starting-coins-animation" data-coins="{{ starting_coins }}" aria-live="polite">
+  <span class="wm-sheet-note">Starting coins: <span id="starting-coins-display"></span></span>
+</div>
+<script src="{% static 'js/starting_coins_animation.js' %}" defer></script>

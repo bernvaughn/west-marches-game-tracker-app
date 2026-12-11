@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}{{ kind_label }}{% endblock %}
+{% block content %}
+{% url 'agent_access:changes' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to proposed changes" %}
+{% with who=change.connection.proposed_by_label|default:"unknown" when=change.created|date:"Y-m-d H:i" %}{% include "components/page_header.html" with title=kind_label subtitle="Proposed by "|add:who|add:" on "|add:when %}{% endwith %}
+<p>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</p>
+
+{% if show_agent_updated_notice %}
+{% include "components/alert.html" with level="warning" title="Updated by the agent after your edits" text="This proposal was updated by the agent after you saved edits. Your earlier edits have been set aside and are shown below." %}
+{% endif %}
+
+{% if change.note %}
+  <p class="mt-3"><strong>Note:</strong> {{ change.note|linebreaks }}</p>
+{% endif %}
+{% if change.decision_note %}
+  <p class="mt-3"><strong>Decision:</strong> {{ change.decision_note|linebreaks }}</p>
+{% endif %}
+
+{% if similar_warning %}
+{% include "components/alert.html" with level="warning" title="Similar item names" text=similar_warning %}
+{% endif %}
+
+{% if preview and preview.0 %}
+{% include "components/card_open.html" with title="Preview (as players will see it)" %}
+  {% include preview.0 with change=change preview=preview.1 %}
+{% include "components/card_close.html" %}
+{% endif %}
+
+{% if rows %}
+{% include "components/card_open.html" with title="Original, edits, approved" %}
+<table class="table table-sm table-striped wm-data-table wm-agent-table">
+  <thead><tr><th>Field</th><th>Before</th><th>Original</th>
+    {% if change.edited_payload is not None %}<th>Edits</th>{% endif %}
+    {% if change.status == "approved" %}<th>Approved</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.label }}</td>
+      <td>{{ r.before|default:"—" }}</td>
+      <td>{{ r.original|default:"—" }}</td>
+      {% if change.edited_payload is not None %}
+        <td class="{% if r.edits_changed %}wm-changed{% endif %}">{{ r.edits|default:"—" }}</td>
+      {% endif %}
+      {% if change.status == "approved" %}<td>{{ r.approved|default:"—" }}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  {% if change.edited_payload is None and change.status != "approved" %}
+    <tr><td colspan="3">No edits saved yet. Use the form below to edit the payload before approving.</td></tr>
+  {% endif %}
+  </tbody>
+</table>
+{% include "components/card_close.html" %}
+{% elif payload_json %}
+{% include "components/card_open.html" with title="Payload" %}
+<pre>{{ payload_json }}</pre>
+{% include "components/card_close.html" %}
+{% else %}
+{% include "components/card_open.html" with title="Payload" }
+<p>No diff available.</p>
+{% include "components/card_close.html" %}
+{% endif %}
+
+{% if change.replaced_edits %}
+<details class="wm-agent-line-edit">
+  <summary>
+    {% include "components/icon.html" with name="chevron-down" %}<span>Your earlier edits, replaced when the agent updated it</span>
+  </summary>
+  <div class="wm-table-scroll">
+  <table class="table table-sm table-striped wm-data-table wm-agent-table">
+    <thead><tr><th>Field</th><th>Your edit</th><th>Agent's current</th></tr></thead>
+    <tbody>
+    {% for r in replaced_rows %}
+      <tr>
+        <td>{{ r.label }}</td>
+        <td>{{ r.replaced|default:"—" }}</td>
+        <td>{{ r.current|default:"—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if replaced_at %}
+  <p class="text-muted small mt-2">Replaced: {{ replaced_at }}</p>
+  {% endif %}
+</details>
+{% endif %}
+
+{% if change.kind == "feature_request" %}
+{% include "components/card_open.html" with title="Site admins" %}
+  {% if change.site_feedback_sent_at %}
+    <p>Sent to the site admins on {{ change.site_feedback_sent_at|date:"Y-m-d H:i" }}.</p>
+  {% else %}
+    <p>Use this if the request needs the app's code to change.</p>
+    <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_send_to_site_admins' club.slug change.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-primary" type="submit">Send to site admins</button>
+    </form>
+  {% endif %}
+{% include "components/card_close.html" %}
+{% endif %}
+
+{% if change.status == "pending" %}
+{% include "components/card_open.html" with title="Edit" %}
+  {% if editable and fields is not None %}
+    {% if edit_errors %}
+      <div class="alert alert-danger wm-alert wm-alert--danger" role="alert">
+        {% for field, message in edit_errors.items %}
+          <div><strong>{{ field }}</strong>: {{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <form class="wm-form" method="post" action="{% url 'agent_access:change_edit' club.slug change.pk %}">
+      {% csrf_token %}
+      {% for f in fields %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ f.input_id }}">{{ f.label }}</label>
+          {% if f.help %}
+            <div class="form-text" id="help_{{ f.input_id }}">{{ f.help }}</div>
+          {% endif %}
+          {% if f.kind == "checkbox" %}
+            <div class="form-check"><input type="checkbox" class="form-check-input" name="field_{{ f.key }}" id="{{ f.input_id }}" {% if f.value %}checked{% endif %}></div>
+          {% elif f.kind == "number" %}
+            <input type="number" class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" value="{{ f.value }}" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>
+          {% elif f.kind == "textarea" %}
+            <textarea class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" rows="3" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>{{ f.value }}</textarea>
+          {% elif f.kind == "json" %}
+            <textarea class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" rows="6" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>{{ f.value_json }}</textarea>
+          {% elif f.kind == "weight" %}
+            <input type="text" class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" value="{{ f.value }}" inputmode="decimal" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>
+          {% else %}
+            <input type="text" class="form-control" name="field_{{ f.key }}" id="{{ f.input_id }}" value="{{ f.value }}" {% if f.help %}aria-describedby="help_{{ f.input_id }}"{% endif %}>
+          {% endif %}
+        </div>
+      {% endfor %}
+      <div class="wm-form-actions">
+        <button class="btn btn-primary" type="submit">Save edits</button>
+        <button class="btn btn-outline-success wm-agent-approve" type="submit" formaction="{% url 'agent_access:change_approve' club.slug change.pk %}">Save edits &amp; approve</button>
+      </div>
+    </form>
+    <form class="wm-form d-inline mt-2" method="post" action="{% url 'agent_access:change_reject' club.slug change.pk %}">
+      {% csrf_token %}
+      <label class="form-label me-2">Reject reason</label>
+      <textarea class="form-control" name="reason" rows="2" placeholder="Optional reason"></textarea>
+      <button class="btn btn-outline-danger ms-2" type="submit">Reject</button>
+    </form>
+  {% elif not editable and change.children.exists %}
+    <p>This change has child proposals. Bundle parents cannot be edited; edit each child on its own page.</p>
+    <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_approve' club.slug change.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-success wm-agent-approve" type="submit">Approve</button>
+    </form>
+    <form class="wm-form d-inline mt-2" method="post" action="{% url 'agent_access:change_reject' club.slug change.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-danger ms-2" type="submit">Reject</button>
+    </form>
+  {% else %}
+    <p class="text-muted">This kind cannot be edited from the review page.</p>
+    <form class="wm-form d-inline" method="post" action="{% url 'agent_access:change_approve' club.slug change.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-success wm-agent-approve" type="submit">Approve</button>
+    </form>
+    <form class="wm-form d-inline mt-2" method="post" action="{% url 'agent_access:change_reject' club.slug change.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-danger ms-2" type="submit">Reject</button>
+    </form>
+  {% endif %}
+{% include "components/card_close.html" %}
+{% endif %}
+
+{% if change.status == "approved" %}
+{% include "components/card_open.html" with title="Undo" %}
+  <form class="wm-form" method="post" action="{% url 'agent_access:change_undo' club.slug change.pk %}">
+    {% csrf_token %}
+    <button class="btn btn-outline-danger" type="submit">Undo</button>
+  </form>
+{% include "components/card_close.html" %}
+{% endif %}
+<p><strong>Created:</strong> {{ change.created|date:"Y-m-d H:i" }}</p>
+{% if change.approved_by and change.approved_at %}<p><strong>Approved by:</strong> {{ change.approved_by }} at {{ change.approved_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% if change.rejected_by and change.rejected_at %}<p><strong>Rejected by:</strong> {{ change.rejected_by }} at {{ change.rejected_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% if change.reversed_by and change.reversed_at %}<p><strong>Reversed by:</strong> {{ change.reversed_by }} at {{ change.reversed_at|date:"Y-m-d H:i" }}</p>{% endif %}
+{% endblock %}

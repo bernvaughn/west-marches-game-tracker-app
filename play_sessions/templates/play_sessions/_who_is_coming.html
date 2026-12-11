@@ -1,0 +1,56 @@
+{% load accounts_tags %}
+
+<h2>Who is coming</h2>
+
+{% if groups or unanswered %}
+  {% for answer_label, rows in groups %}
+    <div class="mb-3">
+      <h3 class="h6 text-muted mb-2">{{ answer_label }}</h3>
+      <ul class="list-unstyled">
+        {% for row in rows %}
+          <li class="mb-2">
+            <strong>{{ row.player_name }}</strong>
+            {% if row.character_names %}
+              <span class="text-muted ms-2">(
+                {% for char in row.characters %}
+                  {{ char.name }}
+                  {% if can_bring and char.owner_id == membership.id %}
+                    {% include "play_sessions/_bringing_button.html" with session=session character=char hinted_pks=hinted_pks %}
+                  {% endif %}
+                  {% if not forloop.last %}, {% endif %}
+                {% endfor %}
+              )</span>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endfor %}
+
+  {% if unanswered %}
+    <div class="mb-3">
+      <h3 class="h6 text-muted mb-2">Not answered yet</h3>
+      <ul class="list-unstyled">
+        {% for player in unanswered %}
+          <li class="mb-2">
+            <strong>{{ player.player_name }}</strong>
+            {% if player.character_names %}
+              <span class="text-muted ms-2">({{ player.character_names }})</span>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if attendance_confirmed %}
+    {% if played_names %}
+      <p class="text-muted small mt-2">Played: {{ played_names|join:", " }}</p>
+    {% else %}
+      <p class="text-muted small mt-2">Nobody played.</p>
+    {% endif %}
+  {% endif %}
+
+{% else %}
+  {% include "components/empty_state.html" with text="No active characters in this club." %}
+{% endif %}

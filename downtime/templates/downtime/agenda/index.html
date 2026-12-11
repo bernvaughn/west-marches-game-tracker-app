@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Agenda{% endblock %}
+{% block main_class %}wm-main--full{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/agenda.css' %}">
+{% include "components/page_header_open.html" with title="Agenda" subtitle="Rotations, quests, downtime actions and sessions by date" %}
+{% url 'downtime:agenda_add' club.slug as add_url %}<a class="btn btn-primary" href="{{ add_url }}" hx-get="{{ add_url }}" hx-target="#app-modal .modal-content" data-app-modal>{% include "components/icon.html" with name="plus-lg" %} Add</a>
+{% include "components/page_header_close.html" %}
+<ul class="agenda-legend list-inline">
+  <li class="list-inline-item"><span class="agenda-swatch agenda-bar--rotation"></span> Shop rotation</li>
+  <li class="list-inline-item"><span class="agenda-swatch agenda-bar--quest"></span> Quest</li>
+  <li class="list-inline-item"><span class="agenda-swatch agenda-bar--action"></span> Downtime action</li>
+  <li class="list-inline-item"><span class="agenda-swatch agenda-bar--session"></span> Session</li>
+</ul>
+{% include "downtime/agenda/_body.html" %}
+{% endblock %}

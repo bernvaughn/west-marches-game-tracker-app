@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Downtime result{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title=result.action.name subtitle="Downtime result" %}
+<section class="card mb-3" id="downtime-result">
+  <div class="card-body">{% include "downtime/play/_result_body.html" %}</div>
+</section>
+<a class="btn btn-outline-secondary" href="{% url 'downtime:play' club.slug %}">Back to Downtime</a>
+{% endblock %}

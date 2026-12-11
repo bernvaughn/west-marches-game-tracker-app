@@ -1,0 +1,92 @@
+import datetime
+
+from csp.decorators import csp_update
+from django import forms
+from django.shortcuts import render
+from django.template.loader import render_to_string
+from django.utils.safestring import mark_safe
+
+from ledger.coins import CoinsField
+
+from ..design_tokens import token_groups
+from ..permissions import site_admin_required
+
+
+class DemoForm(forms.Form):
+    name = forms.CharField(help_text="Shown on the character sheet.")
+    level = forms.IntegerField(min_value=1, max_value=20, initial=3, required=False)
+    notes = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), required=False)
+    roles = forms.MultipleChoiceField(
+        choices=[("fighter", "Fighter"), ("mage", "Mage"), ("thief", "Thief")],
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        help_text="Pick any that apply.",
+    )
+    agree = forms.BooleanField(label="I have read the house rules")
+
+
+class CoinDemoForm(forms.Form):
+    price = CoinsField(required=False, initial=5025)
+
+
+def _demoted_sample(template, context):
+    """Render a header sample without a request (no flash is consumed) and
+    demote its h1 to an h2 styled as h1, so the page keeps a single h1."""
+    html = render_to_string(template, context)
+    html = html.replace("<h1>", '<h2 class="h1 m-0">').replace("</h1>", "</h2>")
+    return mark_safe(html)
+
+
+@site_admin_required
+@csp_update({"style-src-attr": ["'unsafe-inline'"]})
+def design_reference(request):
+    form = DemoForm(
+        {"name": "", "level": 3, "agree": ""}
+    )  # bound with an empty required name: shows an error
+    context = {
+        "groups": token_groups(),
+        "coin_form": CoinDemoForm(),
+        "sample_date": datetime.date(2026, 11, 13),
+        "form": form,
+        "characters": ["Alice the Bold", "Bram Stonefoot", "Cinder"],
+        "coin_values": [5, 120, 1250, 25000],
+        "banner_colors": ["parchment", "forest", "ember", "ocean", "violet", "slate"],
+        "badge_statuses": ["success", "warning", "danger", "info", "neutral"],
+        "status_values": [
+            "pending",
+            "open",
+            "requested",
+            "accepted",
+            "full",
+            "approved",
+            "confirmed",
+            "completed",
+            "handled",
+            "live",
+            "declined",
+            "reversed",
+            "upcoming",
+            "discarded",
+        ],
+        "dl_items": [("Class", "Fighter"), ("Level", 3), ("Home", "Rivermouth")],
+        "breadcrumbs": [{"url": "/", "label": "Home"}, {"url": "", "label": "Design system"}],
+        "secondary": [{"url": "#", "label": "Export"}],
+        "page_header_sample": _demoted_sample(
+            "accounts/design/_sample_page_header.html",
+            {"secondary": [{"url": "#", "label": "Export"}]},
+        ),
+        "page_header_pair_sample": _demoted_sample(
+            "accounts/design/_sample_page_header_pair.html", {}
+        ),
+        "sprite_icons": [
+            "plus-lg",
+            "inbox",
+            "box-arrow-right",
+            "check-circle-fill",
+            "exclamation-triangle-fill",
+            "x-octagon-fill",
+            "info-circle-fill",
+            "palette",
+        ],
+    }
+    return render(request, "accounts/design/reference.html", context)

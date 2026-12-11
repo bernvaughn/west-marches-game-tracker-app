@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load units coins %}
+{% block title %}{% if quest %}Edit {{ quest.name }}{% else %}New quest{% endif %}{% endblock %}
+{% block content %}
+{% if quest %}{% include "components/page_header.html" with title="Edit "|add:quest.name %}{% else %}{% include "components/page_header.html" with title="New quest" %}{% endif %}
+{% include "components/form_error_summary.html" with error_summary=error_summary %}
+<form method="post" class="wm-form">{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    {{ field.as_field_group }}
+  {% endfor %}
+  <h2 id="req-section">Requirements</h2>
+  <p class="form-text">Quantity is the number of units. It matters for stacked items.</p>
+  {{ reqs.management_form }}
+  {% if reqs.non_form_errors %}
+    <div class="wm-field-error" role="alert">
+      {% for e in reqs.non_form_errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
+  {% for f in reqs_visible %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
+  {% if reqs_more %}
+  <details class="wm-quest-more"{% if reqs_more_open %} open{% endif %}>
+    <summary>Add another requirement</summary>
+    {% for f in reqs_more %}{% include "quests/manage/_row.html" with f=f kind="req" %}{% endfor %}
+  </details>
+  {% endif %}
+  <h2 id="rew-section">Rewards</h2>
+  <p class="form-text">Quantity is the number of units. It matters for stacked items.</p>
+  {{ rews.management_form }}
+  {% if rews.non_form_errors %}
+    <div class="wm-field-error" role="alert">
+      {% for e in rews.non_form_errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+  {% endif %}
+  {% for f in rews_visible %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
+  {% if rews_more %}
+  <details class="wm-quest-more"{% if rews_more_open %} open{% endif %}>
+    <summary>Add another reward</summary>
+    {% for f in rews_more %}{% include "quests/manage/_row.html" with f=f kind="rew" %}{% endfor %}
+  </details>
+  {% endif %}
+  {% if reward_total_cp > 0 %}
+  <div class="wm-reward-total mt-3">
+    <strong>Reward total:</strong> {{ reward_total_cp|coins }}
+  </div>
+  {% endif %}
+  <div class="wm-form-actions">
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-outline-secondary" href="{% url 'quests:manage' club.slug %}">Cancel</a>
+  </div>
+</form>
+{% if quest %}
+<form method="post" action="{% url 'quests:delete' club.slug quest.pk %}" class="mt-4">{% csrf_token %}
+  <button class="btn btn-outline-danger" type="submit">Delete quest</button>
+</form>
+{% endif %}
+{% endblock %}

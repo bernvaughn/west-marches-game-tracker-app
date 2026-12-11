@@ -1,0 +1,26 @@
+{% include "components/card_open.html" with title="Shop stock" %}
+<p>
+  Shop: {{ preview.shop_ref|default:preview.shop_id|default:"—" }}
+</p>
+{% if preview.lines %}
+<div class="wm-table-scroll">
+<table class="table table-sm table-striped wm-data-table wm-agent-table">
+  <thead><tr><th>Action</th><th>Item / stock</th><th>Bundle</th><th>Quantity</th><th>Sell %</th><th>Buy %</th></tr></thead>
+  <tbody>
+  {% for line in preview.lines %}
+    <tr>
+      <td>{{ line.action }}</td>
+      <td>{{ line.display_key }}</td>
+      <td>{{ line.bundle_units|default:1 }}</td>
+      <td>{{ line.quantity|default:"—" }}</td>
+      <td>{{ line.sell_percent|default:"—" }}</td>
+      <td>{{ line.buy_percent|default:"—" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-muted">No stock lines.</p>
+{% endif %}
+{% include "components/card_close.html" %}

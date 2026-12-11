@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load accounts_tags coins static %}
+{% block title %}Inbox{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Inbox" subtitle="Messages from players to the club admins." %}
+<nav class="wm-filter-pills" aria-label="Filter by status">
+  {% for f in filters %}<a class="btn btn-sm {% if f == status %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?status={{ f }}&kind={{ kind }}"{% if f == status %} aria-current="page"{% endif %}>{{ f|capfirst }}</a>{% endfor %}
+</nav>
+<nav class="wm-filter-pills" aria-label="Filter by kind">
+  {% for value, label in kind_filters %}<a class="btn btn-sm {% if value == kind %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="?status={{ status }}&kind={{ value }}"{% if value == kind %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+
+<form id="inbox-bulk-form"
+      hx-post="{% url 'accounts:message_bulk_status' request.club.slug %}"
+      hx-select="#inbox-list"
+      hx-swap="outerHTML"
+      hx-trigger="submit">
+  <div id="inbox-bulk-area">
+    <div id="inbox-bulk-bar" class="mb-2 d-flex flex-wrap align-items-center gap-2">
+      <select name="status" class="form-select form-select-sm w-auto" aria-label="Bulk status">
+        <option value="handled">Mark handled</option>
+        <option value="closed">Close</option>
+        <option value="open">Reopen</option>
+      </select>
+      <button class="btn btn-sm btn-outline-secondary" type="submit">Apply</button>
+      <input type="checkbox" class="form-check-input wm-check-sm" id="inbox-select-all"
+             data-wm-check-all data-wm-check-all-for="message_ids" hidden
+             title="Select all" aria-label="Select all messages">
+      <label class="form-check-label text-nowrap" for="inbox-select-all">Select all</label>
+    </div>
+
+    <div id="inbox-list" hx-get="{{ request.get_full_path }}" hx-trigger="inboxChanged from:body" hx-select="#inbox-list" hx-swap="outerHTML" hx-disinherit="*">
+    <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-queue-table">
+      <thead><tr>
+        <th scope="col" class="text-center wm-col-w-2rem"></th>
+        <th>From</th><th class="d-none d-sm-table-cell">Character</th><th class="wm-msg-col d-none d-sm-table-cell">Message</th><th class="d-none d-sm-table-cell">Date</th><th class="wm-col-optional">Status</th><th class="actions">Actions</th>
+      </tr></thead>
+  <tbody>
+  {% for m in messages_list %}
+  <tr>
+    <td class="text-center"><label class="d-inline-flex p-2"><input type="checkbox" name="message_ids" value="{{ m.pk }}" class="form-check-input wm-check-sm" aria-label="Select message from {{ m.sender.user.display_name }} #{{ m.pk }}"></label></td>
+    <td>{{ m.sender.user.display_name }}
+      <div class="wm-muted-line d-none d-sm-block">{% member_email m.sender.user %}</div>
+      <div class="d-sm-none">
+        {% if m.character %}{% include "components/request_character_chip.html" with character=m.character %}{% else %}-{% endif %}
+        {% include "accounts/inbox/_message_body.html" with message=m %}
+        {% include "components/status_badge.html" with value=m.status text=m.get_status_display %}
+      </div>
+    </td>
+    <td class="d-none d-sm-table-cell">{% if m.character %}{% include "components/request_character_chip.html" with character=m.character %}{% else %}-{% endif %}</td>
+    <td class="wm-msg-col d-none d-sm-table-cell">{% include "accounts/inbox/_message_body.html" with message=m %}</td>
+    <td class="wm-date d-none d-sm-table-cell">{{ m.created|date:"DATETIME_FORMAT" }}</td>
+    <td class="wm-col-optional">{% include "components/status_badge.html" with value=m.status text=m.get_status_display %}</td>
+    <td class="actions"><div class="wm-row-actions d-flex flex-column flex-sm-row align-items-start gap-2" role="group" aria-label="Actions for this message from {{ m.sender.user.display_name }}">
+      <div class="btn-group btn-group-sm" role="group" aria-label="Status">
+        {% if m.status == "open" %}
+        {% url 'accounts:message_status_confirm' request.club.slug m.pk "handled" as u %}<a class="btn btn-sm btn-outline-secondary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Mark handled" aria-label="Mark handled">{% include "components/icon.html" with name="check-lg" %}</a>
+        {% url 'accounts:message_status_confirm' request.club.slug m.pk "closed" as u %}<a class="btn btn-sm btn-outline-secondary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Close" aria-label="Close">{% include "components/icon.html" with name="x-lg" %}</a>
+        {% else %}
+        {% url 'accounts:message_status_confirm' request.club.slug m.pk "open" as u %}<a class="btn btn-sm btn-outline-secondary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Reopen" aria-label="Reopen">{% include "components/icon.html" with name="arrow-counterclockwise" %}</a>
+        {% endif %}
+      </div>
+      {% if m.kind == "starting_request" %}
+        {% if request.membership.is_club_admin or request.membership.is_game_master %}
+          {% with m.starting_request.first as sr %}
+          {% if sr %}
+          <div class="btn-group btn-group-sm" role="group" aria-label="Decision">
+          {% url 'starting_equipment:request_decide_confirm' request.club.slug sr.pk "approve" as u %}<a class="btn btn-sm btn-outline-success" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Grant starting equipment" aria-label="Grant">{% include "components/icon.html" with name="hand-thumbs-up" %}</a>
+          {% url 'starting_equipment:request_decide_confirm' request.club.slug sr.pk "decline" as u %}<a class="btn btn-sm btn-outline-danger" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Decline" aria-label="Decline">{% include "components/icon.html" with name="hand-thumbs-down" %}</a>
+          </div>
+          {% endif %}
+          {% endwith %}
+        {% endif %}
+      {% elif m.kind == "magic_item_request" %}
+        {% if request.membership.is_club_admin %}
+          {% with m.magic_request.first as mr %}
+          {% if mr and mr.status == "pending" %}
+          <div class="btn-group btn-group-sm" role="group" aria-label="Decision">
+          {% url 'starting_equipment:magic_request_decide_confirm' request.club.slug mr.pk "approve" as u %}<a class="btn btn-sm btn-outline-success" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Approve magic item request" aria-label="Approve">{% include "components/icon.html" with name="hand-thumbs-up" %}</a>
+          {% url 'starting_equipment:magic_request_decide_confirm' request.club.slug mr.pk "decline" as u %}<a class="btn btn-sm btn-outline-danger" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Decline magic item request" aria-label="Decline">{% include "components/icon.html" with name="hand-thumbs-down" %}</a>
+          </div>
+          {% endif %}
+          {% endwith %}
+        {% endif %}
+      {% elif m.kind != "stock_request" %}
+      <div class="btn-group btn-group-sm" role="group" aria-label="Give">
+      {% url 'accounts:message_give_coins' request.club.slug m.pk as u %}<a class="btn btn-sm btn-outline-primary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Give coins" aria-label="Give coins">{% include "components/icon.html" with name="coin" %}</a>
+      {% url 'accounts:message_give_items' request.club.slug m.pk as u %}<a class="btn btn-sm btn-outline-primary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Give items" aria-label="Give items">{% include "components/icon.html" with name="box-seam" %}</a>
+      {% url 'accounts:message_give_map' request.club.slug m.pk as u %}<a class="btn btn-sm btn-outline-primary" href="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-get="{{ u }}?filter={{ status }}&kind={{ kind }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Give map credit" aria-label="Give map credit">{% include "components/icon.html" with name="map" %}</a>
+      </div>
+      {% endif %}
+    </div></td>
+  </tr>
+  {% empty %}
+  {% include "components/data_table_empty.html" with cols=7 text="No messages." %}
+  {% endfor %}
+  </tbody>
+</table></div>
+    </div>
+  </div>
+</form>
+<script src="{% static 'js/check_all.js' %}" defer></script>
+{% endblock %}

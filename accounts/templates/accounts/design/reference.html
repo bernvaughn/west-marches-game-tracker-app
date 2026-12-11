@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Design system - {{ APP_NAME }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Design system" subtitle="Every token and component, with live examples. Site admins only." breadcrumbs=breadcrumbs %}
+
+<nav class="mb-4" aria-label="On this page"><ul class="list-inline">
+  {% for gid, title, rows in groups %}<li class="list-inline-item"><a href="#token-{{ gid }}">{{ title }}</a></li>{% endfor %}
+  <li class="list-inline-item"><a href="#component-page-header">Components</a></li>
+  <li class="list-inline-item"><a href="#component-toast-container">Toast container</a></li>
+  <li class="list-inline-item"><a href="#component-command-palette">Command Palette</a></li>
+</ul></nav>
+
+<h2 class="h2">Tokens</h2>
+{% for gid, title, rows in groups %}
+<section id="token-{{ gid }}" class="wm-section">
+  <h3>{{ title }}</h3>
+  <div class="wm-table-scroll"><table class="table table-sm wm-data-table">
+    <thead><tr><th>Token</th><th>Value</th><th>Preview</th></tr></thead>
+    <tbody>
+    {% for t in rows %}<tr>
+      <td><code>{{ t.name }}</code></td><td><code>{{ t.value }}</code></td>
+      <td>
+        {% if gid == "spacing" %}<span style="display:inline-block;height:12px;background:var(--wm-accent);width:var({{ t.name }})"></span>
+        {% elif gid == "colour" %}<span style="display:inline-block;width:3rem;height:1.5rem;border:1px solid var(--wm-border);border-radius:var(--wm-radius-sm);background:var({{ t.name }})"></span> {% if t.contrast %}<small class="text-muted">{{ t.contrast }}:1 on surface</small>{% endif %}
+        {% elif gid == "coins" %}<span style="color:var({{ t.name }})">1,234 coins</span>
+        {% elif gid == "radius" %}<span style="display:inline-block;width:3rem;height:1.5rem;border:2px solid var(--wm-text-muted);border-radius:var({{ t.name }})"></span>
+        {% elif gid == "shadow" %}<span style="display:inline-block;width:3rem;height:1.5rem;background:var(--wm-surface-raised);box-shadow:var({{ t.name }})"></span>
+        {% elif gid == "focus" %}{% if "ring" in t.name %}<input class="form-control form-control-sm" style="max-width:8rem;box-shadow:var({{ t.name }})" aria-label="Focus ring sample" value="Focused">{% endif %}
+        {% elif gid == "type" %}{% if "font-heading" in t.name %}<span style="font-family:var({{ t.name }});font-weight:700">Heading font</span>{% elif "font-body" in t.name %}<span style="font-family:var({{ t.name }})">Body font</span>{% elif "-text-" in t.name %}<span style="font-size:var({{ t.name }})">Aa Sample</span>{% endif %}
+        {% endif %}
+      </td>
+    </tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endfor %}
+
+<h2 class="h2">Components</h2>
+
+<section id="component-page-header" class="wm-section">
+  <h3>page_header</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/page_header.html" with title="Shops" subtitle="..." action_url=u action_label="New shop" action_icon="plus-lg" %}{% endverbatim %}</pre>
+  <div class="wm-card"><div class="wm-card-body">{{ page_header_sample }}</div></div>
+</section>
+
+<section id="component-card" class="wm-section">
+  <h3>card (card_open, card_footer, card_close)</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/card_open.html" with title="Inventory" %} ... {% include "components/card_footer.html" %} ... {% include "components/card_footer_close.html" %}{% endverbatim %}</pre>
+  {% include "components/card_open.html" with title="Inventory" subtitle="What Alice carries" %}
+  <p class="mb-0">Card body text.</p>
+  {% include "components/card_footer.html" %}<button class="btn btn-primary btn-sm">Save</button><button class="btn btn-outline-secondary btn-sm">Cancel</button>{% include "components/card_footer_close.html" %}
+</section>
+
+<section id="component-section" class="wm-section">
+  <h3>section (section_open, section_close)</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/section_open.html" with title="Quests" lead="Open work" %} ... {% include "components/section_close.html" %}{% endverbatim %}</pre>
+  {% include "components/section_open.html" with title="Quests" lead="Open work for the party." %}<p>Section content.</p>{% include "components/section_close.html" %}
+</section>
+
+<section id="component-data-table" class="wm-section">
+  <h3>data_table (CSS classes, plus data_table_empty)</h3>
+  <pre tabindex="0"><div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table"> ... <td class="num"> ... <td class="wm-date"> ... <td class="actions"><div class="wm-row-actions btn-group btn-group-sm">icon buttons</div>
+Low-value column: class="wm-col-optional" on the th and the td (hidden below 576 px).
+{% verbatim %}{% empty %}{% include "components/data_table_empty.html" with cols=3 text="No lines." %}{% endverbatim %}</pre>
+  <p>An actions cell with a <code>.wm-row-actions</code> icon group sticks to the right edge, so the row's buttons stay visible at 390 px. Use icon buttons with a label and tooltip; a cell of text buttons does not stick, so it never covers the row. Override <code>--wm-table-sticky-bg</code> on a themed table.</p>
+  <p class="wm-scroll-hint">Scroll for more &rarr;</p>
+  <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+    <thead><tr><th>Character</th><th class="num">Qty</th><th class="num">Price</th><th class="wm-col-optional">Notes</th><th>Updated</th><th>Region</th><th class="actions">Actions</th></tr></thead>
+    <tbody>
+    {% for c in characters %}<tr><td>{{ c }}</td><td class="num">{{ forloop.counter }}</td><td class="num">{% include "components/coins.html" with value=1250 %}</td><td class="wm-col-optional">Low-value detail</td><td class="wm-date">13 Nov 2026</td><td>Rivermouth lowlands</td><td class="actions wm-row-actions-cell"><div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ c }}"><a class="btn btn-sm btn-outline-secondary" href="#" title="Edit" aria-label="Edit" data-wm-tooltip>{% include "components/icon.html" with name="pencil" %}</a><a class="btn btn-sm btn-outline-secondary" href="#" title="Print" aria-label="Print" data-wm-tooltip>{% include "components/icon.html" with name="printer" %}</a></div></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <div class="wm-table-scroll"><table class="table table-sm wm-data-table"><tbody>{% include "components/data_table_empty.html" with cols=4 text="No lines yet." action_url="#" action_label="Add one" %}</tbody></table></div>
+</section>
+
+<section id="component-banner" class="wm-section">
+  <h3>banner (banner_open, banner_close)</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/banner_open.html" with color="forest" title=shop.name subtitle="Keeper: Mira" %}{% include "components/banner_close.html" %}{% endverbatim %}</pre>
+  <p class="text-muted">The band sits outside the card and bleeds to the page edges. Deep colour with light text, or <code>soft=1</code> for a light tint with dark text.</p>
+  <div class="row g-2">{% for c in banner_colors %}<div class="col-6 col-md-4"><div class="wm-banner wm-banner--{{ c }}" style="margin:0"><h4 class="mb-0 text-reset">{{ c|capfirst }}</h4></div><div class="wm-banner wm-banner--soft wm-banner--{{ c }}" style="margin:0"><h4 class="mb-0 text-reset">{{ c|capfirst }} soft</h4></div></div>{% endfor %}</div>
+</section>
+
+<section id="component-stat" class="wm-section">
+  <h3>stat</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/stat.html" with label="Level" value=5 %}{% endverbatim %}</pre>
+  <div class="d-flex flex-wrap gap-3">{% include "components/stat.html" with label="Level" value=5 %}{% include "components/stat.html" with label="Quests" value=12 %}</div>
+</section>
+
+<section id="component-definition-list" class="wm-section">
+  <h3>definition_list</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/definition_list.html" with items=pairs %}{% endverbatim %}</pre>
+  {% include "components/definition_list.html" with items=dl_items %}
+</section>
+
+<section id="component-badge" class="wm-section">
+  <h3>badge</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/badge.html" with status="warning" text="Pending" %}{% endverbatim %}</pre>
+  <div class="d-flex flex-wrap gap-2">{% for s in badge_statuses %}{% include "components/badge.html" with status=s text=s|capfirst %}{% endfor %}</div>
+</section>
+
+<section id="component-back-link" class="wm-section">
+  <h3>back_link</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/back_link.html" with url=list_url label="Back to batches" %}{% endverbatim %}</pre>
+  {% include "components/back_link.html" with url="#" label="Back to batches" %}
+  <p class="wm-muted-line">page_header takes <code>back_url</code> and <code>back_label</code> and renders this above the title.</p>
+</section>
+
+<section id="component-status-badge" class="wm-section">
+  <h3>status_badge</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/status_badge.html" with value=obj.status text=obj.get_status_display %}{% endverbatim %}</pre>
+  <div class="wm-toolbar">{% for s in status_values %}{% include "components/status_badge.html" with value=s text=s|capfirst %}{% endfor %}</div>
+  <p class="wm-muted-line">One status-to-tone map: warning (pending, open, requested, accepted, full), success (approved, confirmed, completed, handled, live), danger (declined), info (reversed, upcoming), neutral (the rest).</p>
+</section>
+
+<section id="component-page-header-pair" class="wm-section">
+  <h3>page_header_open and page_header_close</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/page_header_open.html" with title="History" back_url=u back_label="Back to sheet" %}<a class="btn btn-outline-secondary" href="#">Print</a>{% include "components/page_header_close.html" %}{% endverbatim %}</pre>
+  <div class="wm-card"><div class="wm-card-body">{{ page_header_pair_sample }}</div></div>
+</section>
+
+<section id="component-layout-classes" class="wm-section">
+  <h3>Shared layout classes</h3>
+  <p class="wm-muted-line">Promoted from the area sweeps. Use these; do not add an area copy.</p>
+  <dl class="wm-dl wm-dl--grid">
+    <div><dt><code>.wm-toolbar</code></dt><dd>A wrapping row of buttons and links.</dd></div>
+    <div><dt><code>.wm-inline-form</code></dt><dd>A form that sits in a row.</dd></div>
+    <div><dt><code>.wm-card-grid</code></dt><dd>An auto-fill grid of cards or links.</dd></div>
+    <div><dt><code>.wm-fieldset</code> and <code>.wm-form-row</code></dt><dd>A grouped set of fields; the row is one column on phones.</dd></div>
+    <div><dt><code>.wm-check-list</code></dt><dd>A list of checkboxes (<code>--inline</code> for a row).</dd></div>
+    <div><dt><code>.wm-filter-pills</code></dt><dd>A row of filter buttons or tabs.</dd></div>
+    <div><dt><code>.wm-section-bar</code></dt><dd>An h2 with an action at the right.</dd></div>
+    <div><dt><code>.wm-code-wrap</code></dt><dd>Code and tokens that wrap instead of overflow.</dd></div>
+    <div><dt><code>.wm-dl--grid</code></dt><dd>A definition list laid out as a grid of facts.</dd></div>
+  </dl>
+  <div class="wm-toolbar"><button class="btn btn-primary" type="button">Save</button><button class="btn btn-outline-secondary" type="button">Cancel</button></div>
+  <ul class="wm-card-grid"><li class="wm-card wm-card-body">One</li><li class="wm-card wm-card-body">Two</li><li class="wm-card wm-card-body">Three</li></ul>
+  <fieldset class="wm-fieldset"><legend>Fieldset</legend>
+    <div class="wm-form-row"><div><label for="sample-first">First</label><input class="form-control" id="sample-first"></div><div><label for="sample-second">Second</label><input class="form-control" id="sample-second"></div></div>
+  </fieldset>
+  <div class="wm-section-bar"><h2>Section bar</h2><a class="btn btn-sm btn-outline-secondary" href="#">Action</a></div>
+</section>
+
+<section id="component-coins" class="wm-section">
+  <h3>coins</h3>
+  <p>Coin input (the <code>CoinsField</code> widget): four cells in a row, a 2 x 2 grid below 576 px, and four plain labels (no dark platinum pill).</p>
+  <div class="wm-field mb-3"><span class="form-label">Coin input</span>{{ coin_form.price }}</div>
+  <pre tabindex="0">{% verbatim %}{% include "components/coins.html" with value=1250 %}{% endverbatim %}</pre>
+  <div class="d-flex flex-wrap gap-3">{% for v in coin_values %}{% include "components/coins.html" with value=v %}{% endfor %}</div>
+</section>
+
+<section id="component-character-chip" class="wm-section">
+  <h3>character_chip</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/character_chip.html" with name=c.name url=c.get_absolute_url %}{% endverbatim %}</pre>
+  <div class="d-flex flex-wrap gap-3">{% for c in characters %}{% include "components/character_chip.html" with name=c url="#" %}{% endfor %}</div>
+</section>
+
+<section id="component-empty-state" class="wm-section">
+  <h3>empty_state</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/empty_state.html" with text="No quests yet." action_url=u action_label="Add a quest" %}{% endverbatim %}</pre>
+  {% include "components/empty_state.html" with text="No quests yet." action_url="#" action_label="Add a quest" %}
+</section>
+
+<section id="component-alert" class="wm-section">
+  <h3>alert</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/alert.html" with level="danger" text="Could not save." %}{% endverbatim %}</pre>
+  {% include "components/alert.html" with level="success" text="Saved." %}
+  {% include "components/alert.html" with level="info" title="Heads up" text="Prices change on market day." %}
+  {% include "components/alert.html" with level="warning" text="Two items are out of stock." %}
+  {% include "components/alert.html" with level="danger" text="Could not save." %}
+</section>
+<section id="component-messages" class="wm-section">
+  <h3>messages (flash)</h3>
+  <p>Flash messages (Django <code>messages</code>) show below the page header, or at the top of <code>main</code> on a page with no header. They show once.</p>
+  <h3>Dates</h3>
+  <p>One format everywhere: <strong>{{ sample_date|date }}</strong> (<code>j M Y</code>). Use <code>{% verbatim %}{{ d|date }}{% endverbatim %}</code>, or <code>{% verbatim %}{{ dt|date:"DATETIME_FORMAT" }}{% endverbatim %}</code> for a date and time. Do not write inline formats. Put <code>.wm-date</code> on a table cell to stop it wrapping.</p>
+</section>
+
+<section id="component-toast-container" class="wm-section">
+  <h3>toast_container</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/toast_container.html" %}{% endverbatim %}</pre>
+  <p>Toast notifications appear bottom-right (bottom-center on mobile). Trigger via <code>HX-Trigger</code> header or Django messages with <code>toast-*</code> tag.</p>
+  <div class="wm-toolbar">
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-test-toast>Show success toast</button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-test-toast="warning">Show warning toast</button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-test-toast="danger">Show danger toast</button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-wm-test-toast="info">Show info toast</button>
+  </div>
+  {% include "components/toast_container.html" %}
+</section>
+
+<section id="component-command-palette" class="wm-section">
+  <h3>command_palette</h3>
+  <p>Press <kbd>⌘K</kbd> (or <kbd>Ctrl+K</kbd>) to open the command palette. It searches all navigation entries from the side menu.</p>
+  <pre tabindex="0">{% verbatim %}{% include "components/command_palette.html" %}{% endverbatim %}</pre>
+  <p class="text-muted">The palette is always present in the DOM but hidden with <code>x-show</code>. It indexes <code>.wm-menu-link</code> elements from the side menu.</p>
+</section>
+
+<section id="component-icon" class="wm-section">
+  <h3>icon</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/icon.html" with name="plus-lg" label="Add" %}{% endverbatim %}</pre>
+  <div class="d-flex flex-wrap gap-3 fs-4">{% for n in sprite_icons %}<span title="{{ n }}">{% include "components/icon.html" with name=n %}</span>{% endfor %}</div>
+</section>
+
+<section id="component-form-layout" class="wm-section">
+  <h3>form_layout</h3>
+  <pre tabindex="0">{% verbatim %}{% include "components/form_layout.html" with form=form submit_label="Create" cancel_url=back %}{% endverbatim %}</pre>
+  {% include "components/form_layout.html" with form=form submit_label="Create" cancel_url="#" %}
+</section>
+
+<section id="component-modal-frame" class="wm-section">
+  <h3>modal_frame</h3>
+  <pre tabindex="0">{% verbatim %}{% extends "components/modal_frame.html" %}{% block title %}Buy{% endblock %}{% block body %}...{% endblock %}{% endverbatim %}</pre>
+  <div class="modal-content" style="max-width:32rem">{% include "accounts/design/_modal_sample.html" %}</div>
+  <p>Tall modals scroll the body; the header and footer stay visible.</p>
+  <div class="modal-dialog modal-dialog-scrollable" style="height:18rem;margin:0;max-width:32rem" data-testid="modal-tall-sample"><div class="modal-content">{% include "accounts/design/_modal_tall_sample.html" %}</div></div>
+</section>
+<section id="quest-board" class="wm-section">
+  <h3>Quest board</h3>
+  <p>The quest list is a board of pinned notices. Stamps follow the selected character. Notices that are over sit under "Taken down", faded.</p>
+  <div class="wm-board">
+    <ul class="wm-board-grid">
+      <li><article class="wm-notice wm-notice--tilt-1"><span class="wm-notice-pin" aria-hidden="true"></span><span class="wm-stamp wm-stamp--ready">Ready to turn in</span><h4 class="wm-notice-title">Pelts for the Tanner</h4><p class="wm-notice-desc">Bring two wolf pelts to the tanner by the north gate.</p><dl class="wm-notice-info"><dt>Reward</dt><dd>10 gp</dd><dt>Bring</dt><dd>2 x Wolf pelt</dd><dt>Ends</dt><dd>Dec. 1, 2026</dd></dl></article></li>
+      <li><article class="wm-notice wm-notice--tilt-3"><span class="wm-notice-pin" aria-hidden="true"></span><span class="wm-stamp wm-stamp--done">Done</span><h4 class="wm-notice-title">Rope for the Bridge</h4><p class="wm-notice-desc">The bridge needs new rope.</p><dl class="wm-notice-info"><dt>Reward</dt><dd>5 gp</dd><dt>Bring</dt><dd>3 x Rope</dd></dl></article></li>
+      <li><article class="wm-notice wm-notice--tilt-0 wm-notice--faded"><span class="wm-notice-pin" aria-hidden="true"></span><p class="wm-notice-label"><span class="wm-badge wm-badge--neutral">Not posted yet</span></p><h4 class="wm-notice-title">Lanterns for the Fair</h4><dl class="wm-notice-info"><dt>Reward</dt><dd>2 gp</dd><dt>Bring</dt><dd>4 x Lantern</dd></dl></article></li>
+    </ul>
+  </div>
+</section>
+<section id="downtime-chalkboard" class="wm-section">
+  <h3>Chalkboard</h3>
+  <p>The Downtime page is a slate board in a wooden frame. Chalk text on slate keeps at least 4.5:1 contrast. Print is plain black on white.</p>
+  <link rel="stylesheet" href="{% static 'css/areas/downtime.css' %}">
+  <div class="wm-chalkboard">
+    <div class="wm-chalk-header"><span class="wm-chalk-hourglass" aria-hidden="true">{% include "components/icon.html" with name="hourglass-split" %}</span><h2>Jobs on the board</h2><p class="wm-chalk-balance">Alice has <strong>3</strong> downtime points.</p></div>
+    <ul class="wm-chalk-list">
+      <li class="wm-chalk-job"><h3>Work at a bakery</h3><p>Knead dough before dawn.</p><p>Cost: <strong>1</strong> point</p><h4>Possible rewards</h4><ul class="wm-downtime-rewards"><li>Fresh bread <span class="text-muted">(75.0%)</span></li><li>Nothing <span class="text-muted">(25.0%)</span></li></ul><button class="btn wm-chalk-button" type="button">Take the job</button></li>
+      <li class="wm-chalk-job"><h3>Guard the caravan</h3><p>Walk beside the wagons.</p><p>Cost: <strong>2</strong> points</p><h4>Possible rewards</h4><ul class="wm-downtime-rewards"><li>Wages <span class="text-muted">(100.0%)</span></li></ul><button class="btn wm-chalk-button" type="button" disabled>Take the job</button> <span class="text-muted">Not enough points.</span></li>
+    </ul>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}<script src="{% static 'js/design_reference.js' %}" defer></script>{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load accounts_tags coins %}
+
+{% block title %}{{ page_title }} - {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+{% url 'accounts:message_inbox' msg.club.slug as inbox_url %}
+{% url 'accounts:message_new' msg.club.slug as new_url %}
+{% if is_admin %}
+{% include "components/page_header.html" with title=page_title back_url=inbox_url back_label="Back to inbox" %}
+{% else %}
+{% include "components/page_header.html" with title=page_title back_url=new_url back_label="Back to messages" %}
+{% endif %}
+
+{% include "components/card_open.html" %}
+  <div class="mb-3">
+    {% include "components/status_badge.html" with value=msg.status text=msg.get_status_display %}
+  </div>
+
+  <dl class="wm-dl wm-dl--grid">
+    <div><dt>Sent</dt><dd>{{ msg.created|date:"M d, Y H:i" }}</dd></div>
+    <div><dt>From</dt><dd>{{ msg.sender.user.display_name|default:msg.sender.user.email }}{% if msg.character %} ({{ msg.character.name }}){% endif %}</dd></div>
+    <div><dt>Type</dt><dd>{{ msg.get_kind_display }}</dd></div>
+  </dl>
+
+  <h2>Your Message</h2>
+  <div class="p-3 bg-light rounded">
+    {{ msg.body|linebreaks }}
+  </div>
+
+  {% if msg.status in "handled closed" or msg.granted_entries.exists or msg.granted_visits.exists or msg.granted_credits.exists or msg.granted_found_marks.exists %}
+  {% include "components/section_open.html" with title="Admin Response" %}
+
+    {% if msg.granted_entries.exists %}
+      <h6 class="mt-3">Items & Coins Granted</h6>
+      <dl class="wm-dl mb-3">
+        {% for entry in msg.granted_entries.all %}
+          <dt>{{ entry.character.name }}</dt>
+          <dd>
+            {% for line in entry.lines.all %}
+              {% if line.coins %}<div class="text-success">{{ line.coins|coins_text }}</div>{% endif %}
+              {% if line.item %}<div>{{ line.item.name }} × {{ line.quantity }}</div>{% endif %}
+            {% endfor %}
+            {% if entry.note %}<div class="text-muted small mt-1">{{ entry.note }}</div>{% endif %}
+          </dd>
+        {% endfor %}
+      </dl>
+    {% endif %}
+
+    {% if msg.granted_visits.exists %}
+      <h6 class="mt-3">Map Visits Granted</h6>
+      <dl class="wm-dl mb-3">
+        {% for visit in msg.granted_visits.all %}
+          <dt>{{ visit.character.name }}</dt>
+          <dd>{{ visit.map.name }} ({{ visit.q }}, {{ visit.r }}){% if visit.date %} <small class="text-muted">on {{ visit.date }}</small>{% endif %}</dd>
+        {% endfor %}
+      </dl>
+    {% endif %}
+
+    {% if msg.granted_credits.exists %}
+      <h6 class="mt-3">Map Credits Granted</h6>
+      <dl class="wm-dl mb-3">
+        {% for credit in msg.granted_credits.all %}
+          <dt>{{ credit.character.name }}</dt>
+          <dd>{{ credit.credit.location.name }} ({{ credit.credit.get_kind_display }}){% if credit.date %} <small class="text-muted">on {{ credit.date }}</small>{% endif %}</dd>
+        {% endfor %}
+      </dl>
+    {% endif %}
+
+    {% if msg.granted_found_marks.exists %}
+      <h6 class="mt-3">Map Discoveries Granted</h6>
+      <dl class="wm-dl mb-3">
+        {% for mark in msg.granted_found_marks.all %}
+          <dt>{{ mark.character.name }}</dt>
+          <dd>{{ mark.location.name }} ({{ mark.location.tile.map.name }} {{ mark.location.tile.q }}, {{ mark.location.tile.r }}){% if mark.date %} <small class="text-muted">on {{ mark.date }}</small>{% endif %}</dd>
+        {% endfor %}
+      </dl>
+    {% endif %}
+
+    {% if not msg.granted_entries.exists and not msg.granted_visits.exists and not msg.granted_credits.exists and not msg.granted_found_marks.exists %}
+      <div class="text-muted fst-italic">
+        This message was marked as {{ msg.get_status_display|lower }} by an admin without additional grants.
+      </div>
+    {% endif %}
+  {% include "components/section_close.html" %}
+  {% endif %}
+{% include "components/card_close.html" %}
+{% endblock %}

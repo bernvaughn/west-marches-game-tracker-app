@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Proposed changes{% endblock %}
+{% block content %}
+{% url 'agent_access:index' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to agent access" %}
+{% include "components/page_header.html" with title="Proposed changes" subtitle="Review changes agents propose for club data." %}
+{% include "agent_access/changes/_bulk_result.html" %}
+<nav class="nav nav-pills wm-filter-pills" aria-label="Filter by status">
+{% for f in filters %}
+  <a class="nav-link{% if f == status %} active{% endif %}" href="?status={{ f }}"{% if f == status %} aria-current="page"{% endif %}>{{ f|capfirst }}</a>
+{% endfor %}
+</nav>
+<form class="wm-form d-inline mt-2" method="get" aria-label="Filter by kind">
+  <label class="form-label me-2">Kind</label>
+  <select name="kind" class="form-select form-select-sm wm-kind-filter" aria-label="Kind">
+    <option value="">All kinds</option>
+    {% for key, label in kinds %}
+      <option value="{{ key }}"{% if key == kind_filter %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-sm btn-outline-secondary ms-2" type="submit">Filter</button>
+  {% if kind_filter %}
+    <a class="btn btn-sm btn-outline-danger ms-2" href="{% url 'agent_access:changes' club.slug %}">Clear</a>
+  {% endif %}
+</form>
+
+{% if status == "pending" and changes %}
+<form id="wm-bulk-form" method="post" action="{% url 'agent_access:change_bulk_confirm' club.slug %}" data-wm-bulk-limit="{{ bulk_limit }}">
+  {% csrf_token %}
+  <div class="d-flex gap-2 mb-2">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-wm-check-all data-wm-check-all-for="change_ids" hidden>Select all</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-wm-check-none data-wm-check-all-for="change_ids" hidden>Clear</button>
+    <button type="button" class="btn btn-sm btn-primary" hx-post="{% url 'agent_access:change_bulk_confirm' club.slug %}" hx-include='#wm-bulk-form input[name="change_ids"]:checked' hx-target="#app-modal .modal-content" hx-swap="innerHTML" disabled>Approve selected</button>
+  </div>
+  <p class="wm-sheet-note text-danger" data-wm-bulk-limit-line role="alert" hidden>Tick at most {{ bulk_limit }} at a time.</p>
+  <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-agent-table">
+    <thead><tr><th></th><th>Kind</th><th>Summary</th><th>Status</th><th>Proposed by</th><th>Created</th><th></th></tr></thead>
+    <tbody>
+    {% for change in changes %}
+      <tr>
+        <td><input class="form-check-input" type="checkbox" name="change_ids" value="{{ change.pk }}" aria-label="Select {{ change.kind_label }}: {{ change.summary }}"></td>
+        <td>{{ change.kind_label }}</td>
+        <td>
+          {{ change.summary }}
+          {% if change.replaced_edits and change.status == "pending" and change.edited_payload is None %}
+          <span class="wm-badge wm-badge--warning ms-2">Updated after your edits</span>
+          {% endif %}
+        </td>
+        <td>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</td>
+        <td>{{ change.connection.proposed_by_label|default:"—" }}</td>
+        <td>{{ change.created|date:"Y-m-d H:i" }}</td>
+        <td class="actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'agent_access:change_detail' club.slug change.pk %}">Review</a></td>
+      </tr>
+    {% empty %}
+      {% include "components/data_table_empty.html" with cols=7 text="No proposed changes." %}
+    {% endfor %}
+    </tbody>
+  </table></div>
+</form>
+{% else %}
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-agent-table">
+  <thead><tr><th>Kind</th><th>Summary</th><th>Status</th><th>Proposed by</th><th>Created</th><th></th></tr></thead>
+  <tbody>
+  {% for change in changes %}
+    <tr>
+      <td>{{ change.kind_label }}</td>
+      <td>
+        {{ change.summary }}
+        {% if change.replaced_edits and change.status == "pending" and change.edited_payload is None %}
+        <span class="wm-badge wm-badge--warning ms-2">Updated after your edits</span>
+        {% endif %}
+      </td>
+      <td>{% include "components/status_badge.html" with value=change.status text=change.get_status_display %}</td>
+      <td>{{ change.connection.proposed_by_label|default:"—" }}</td>
+      <td>{{ change.created|date:"Y-m-d H:i" }}</td>
+      <td class="actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'agent_access:change_detail' club.slug change.pk %}">Review</a></td>
+    </tr>
+  {% empty %}
+    {% include "components/data_table_empty.html" with cols=6 text="No proposed changes." %}
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+
+{% if status == "pending" and changes %}
+<script src="{% static 'js/check_all.js' %}" defer></script>
+<script src="{% static 'js/bulk_approve.js' %}" defer></script>
+{% endif %}
+{% endblock %}

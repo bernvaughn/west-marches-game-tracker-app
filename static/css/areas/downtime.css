@@ -1,0 +1,172 @@
+/* Downtime wheel (D3) */
+.wm-wheel { max-width: 320px; margin: 0 auto 1rem; position: relative; }
+.wm-wheel svg { width: 100%; height: auto; display: block; }
+.wm-wheel-disc { transform-origin: 0 0; transform-box: view-box; }
+.wm-wheel-label { fill: #fff; pointer-events: none; }
+.wm-wheel-pointer { fill: var(--wm-text, #222); stroke: #fff; stroke-width: 1; }
+.wm-wheel-legend li { display: flex; gap: .4rem; align-items: center; }
+.wm-wheel-swatch { width: .9rem; height: .9rem; border-radius: 2px; flex: none; }
+/* Wheel swatch colours (one class per palette index, matches colour_index in
+   downtime/wheel.py). Indexes wrap into 0..8, so classes 0-8 cover every
+   swatch. A class keeps the swatch colour out of a style attribute, which
+   CSP style-src 'self' would block. */
+.wm-wheel-swatch--0 { background: var(--wm-shop-ocean-deep); }
+.wm-wheel-swatch--1 { background: var(--wm-shop-forest-deep); }
+.wm-wheel-swatch--2 { background: var(--wm-shop-ember-deep); }
+.wm-wheel-swatch--3 { background: var(--wm-shop-violet-deep); }
+.wm-wheel-swatch--4 { background: var(--wm-shop-parchment-deep); }
+.wm-wheel-swatch--5 { background: var(--wm-accent); }
+.wm-wheel-swatch--6 { background: var(--wm-info); }
+.wm-wheel-swatch--7 { background: var(--wm-success); }
+.wm-wheel-swatch--8 { background: var(--wm-warning); }
+.wm-wheel-result[hidden] { display: none; }
+/* Particle canvas overlay sitting on top of the wheel svg. */
+.wm-wheel-particles { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 1; pointer-events: none; z-index: 1; display: block; }
+/* Near-miss slices pulse with a glow once the wheel stops. */
+.wm-wheel-slice-near-miss { animation: wm-near-miss-pulse 500ms ease-in-out both; }
+@keyframes wm-near-miss-pulse {
+  0% { filter: brightness(1); }
+  50% { filter: brightness(1.5); }
+  100% { filter: brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-wheel-disc { transition: none !important; }
+  .wm-wheel-slice-near-miss { animation: none !important; }
+  .wm-wheel-particles { display: none !important; }
+}
+@media (max-width: 575.98px) {
+  .wm-wheel { max-width: 240px; }
+  .wm-wheel-legend {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: .25rem .5rem;
+    font-size: .75rem;
+  }
+  .wm-wheel-legend li { gap: .25rem; }
+  .wm-wheel-legend .text-muted { display: none; }
+  .wm-wheel-result { scroll-margin-bottom: 4rem; }
+}
+/* Replay and sound controls in the result modal footer. */
+.wm-spin-again { position: relative; }
+.wm-spin-again:disabled { opacity: .6; cursor: not-allowed; filter: grayscale(.6); }
+.wm-sound-toggle { width: 2.6rem; height: 2.6rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.25rem; line-height: 1; padding: 0; }
+
+/* Downtime chalkboard (D6) */
+.wm-chalkboard {
+  background: var(--wm-slate);
+  color: var(--wm-chalk);
+  border: 12px solid var(--wm-board-wood);
+  border-radius: var(--wm-radius-md, 6px);
+  box-shadow: inset 0 0 0 2px var(--wm-board-wood-dark), inset 0 0 40px var(--wm-slate-edge);
+  padding: 1.25rem;
+  font-family: var(--wm-font-heading);
+}
+.wm-chalk-header { display: flex; align-items: center; gap: .6rem; border-bottom: 2px dashed var(--wm-chalk-muted); padding-bottom: .75rem; margin-bottom: 1rem; }
+.wm-chalk-header h2 { margin: 0; font-size: 1.5rem; color: var(--wm-chalk); }
+.wm-chalk-hourglass { color: var(--wm-chalk-accent); font-size: 1.8rem; line-height: 1; }
+.wm-chalk-balance { margin: 0 0 0 auto; color: var(--wm-chalk-muted); }
+.wm-chalk-balance strong { color: var(--wm-chalk-accent); }
+.wm-chalk-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 992px) { .wm-chalk-list { grid-template-columns: 1fr 1fr; } }
+.wm-chalk-job { border: 2px dashed var(--wm-chalk-muted); border-radius: 6px; padding: .9rem 1rem; }
+.wm-chalk-job h3 { font-size: 1.25rem; color: var(--wm-chalk-accent); margin: 0 0 .4rem; }
+.wm-chalk-job h4 { font-size: .95rem; color: var(--wm-chalk); margin: .6rem 0 .25rem; }
+.wm-chalk-job p { margin: 0 0 .4rem; }
+.wm-chalk-muted, .wm-chalkboard .text-muted { color: var(--wm-chalk-muted) !important; }
+.wm-chalkboard a { color: var(--wm-chalk-accent); }
+/* Coin text in chalk; the coloured dot keeps the metal cue. .coin-pp keeps its own pill. */
+.wm-chalkboard .coin-cp, .wm-chalkboard .coin-sp, .wm-chalkboard .coin-gp { color: var(--wm-chalk); }
+.wm-chalk-button { background: transparent; color: var(--wm-chalk); border: 2px solid var(--wm-chalk); font-weight: 600; }
+.wm-chalk-button:hover, .wm-chalk-button:focus-visible { background: var(--wm-chalk); color: var(--wm-slate); border-color: var(--wm-chalk); }
+.wm-chalk-button:focus-visible { outline: 3px solid var(--wm-chalk-accent); outline-offset: 2px; }
+.wm-chalk-button:disabled { color: var(--wm-chalk-muted); border-color: var(--wm-chalk-muted); opacity: 1; }
+.wm-chalkboard .wm-empty-state, .wm-chalkboard .wm-empty-state * { color: var(--wm-chalk-muted); }
+@media (max-width: 575.98px) {
+  .wm-chalkboard { padding: .75rem; border-width: 8px; }
+  .wm-chalk-list { grid-template-columns: 1fr; }
+  .wm-chalk-header { flex-wrap: wrap; }
+  .wm-chalk-balance { margin-left: 0; width: 100%; }
+}
+@media print {
+  .wm-chalkboard { background: #fff; color: #000; border: 0; box-shadow: none; padding: 0; font-family: inherit; }
+  .wm-chalkboard * { color: #000 !important; }
+  .wm-chalk-job { border: 1px solid #000; break-inside: avoid; }
+  .wm-chalk-list { grid-template-columns: 1fr; }
+  .wm-chalk-button, .wm-chalk-hourglass { display: none; }
+}
+
+/* Reward entries (D8) */
+.wm-reward-entry { border: 1px solid var(--wm-border, #ccc); border-radius: var(--wm-radius-md, 6px); padding: var(--wm-space-3, 1rem); margin-bottom: var(--wm-space-3, 1rem); }
+.wm-reward-entry-head { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end; }
+.wm-reward-entry-head .wm-reward-label { flex: 1 1 14rem; }
+.wm-reward-entry-body { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--wm-border, #ccc); }
+.wm-reward-field { min-width: 0; }
+.wm-reward-field label { display: block; font-size: .85rem; }
+.wm-reward-field :is(.form-control, .form-select) { max-width: 100%; }
+@media (max-width: 575.98px) { .wm-reward-entry-head .wm-reward-label { flex: 1 1 100%; } }
+.wm-reward-item { margin-bottom: .5rem; }
+
+/* Reward table on the chalkboard (D10) */
+.wm-chalk-table { width: 100%; border-collapse: collapse; color: var(--wm-chalk); background: transparent; margin-bottom: .6rem; }
+.wm-chalk-table th, .wm-chalk-table td { padding: .3rem .5rem; text-align: left; background: transparent; color: var(--wm-chalk); border-bottom: 1px dashed var(--wm-chalk-muted); vertical-align: top; }
+.wm-chalk-table th { color: var(--wm-chalk-accent); font-weight: 600; }
+@media print {
+  .wm-chalk-table th, .wm-chalk-table td { border: 1px solid #000; }
+  .wm-chalk-table tr { break-inside: avoid; }
+}
+
+.wm-chalk-job:only-child { grid-column: 1 / -1; }
+.wm-chalk-job form { margin: 0 0 .5rem; }
+
+/* Filter chips on the Downtime chalkboard (D6). */
+.wm-downtime-filters { gap: .6rem; }
+.wm-filter-group { display: flex; flex-direction: column; gap: .35rem; }
+.wm-filter-group > span {
+  display: block;
+  margin-bottom: .15rem;
+  font-size: var(--wm-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--wm-text-muted);
+}
+.wm-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .2rem .65rem;
+  border: 1px solid var(--wm-border);
+  border-radius: 999px;
+  font-size: var(--wm-text-sm);
+  color: var(--wm-text);
+  background: var(--wm-surface);
+  cursor: pointer;
+  line-height: 1;
+  user-select: none;
+}
+.wm-filter-chip input { display: none; }
+.wm-filter-chip--active,
+.wm-filter-chip:has(input:checked) {
+  background: var(--wm-accent);
+  border-color: var(--wm-accent);
+  color: var(--wm-on-accent);
+}
+.wm-filter-chip:focus-within {
+  outline: var(--wm-focus-outline);
+  outline-offset: 2px;
+}
+
+/* Spend result modal on the chalkboard (B-47). The body marker re-themes the open modal; other modals stay white. */
+#app-modal .modal-content:has(.wm-chalk-modal), #app-modal .modal-content:has(.wm-chalk-modal) > form {
+  background: var(--wm-slate); color: var(--wm-chalk); font-family: var(--wm-font-heading);
+}
+#app-modal .modal-content:has(.wm-chalk-modal) { border: 8px solid var(--wm-board-wood); box-shadow: inset 0 0 40px var(--wm-slate-edge); }
+#app-modal .modal-content:has(.wm-chalk-modal) .modal-header { border-bottom: 2px dashed var(--wm-chalk-muted); }
+#app-modal .modal-content:has(.wm-chalk-modal) .modal-footer { border-top: 2px dashed var(--wm-chalk-muted); background: transparent; }
+#app-modal .modal-content:has(.wm-chalk-modal) .modal-title { color: var(--wm-chalk-accent); }
+#app-modal .modal-content:has(.wm-chalk-modal) .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+#app-modal .modal-content:has(.wm-chalk-modal) .text-muted { color: var(--wm-chalk-muted) !important; }
+#app-modal .modal-content:has(.wm-chalk-modal) a:not(.btn) { color: var(--wm-chalk-accent); }
+#app-modal .modal-content:has(.wm-chalk-modal) :is(.coin-cp, .coin-sp, .coin-gp) { color: var(--wm-chalk); }
+.wm-chalk-modal .wm-wheel-pointer { fill: var(--wm-chalk); stroke: var(--wm-slate); }
+.wm-chalk-modal :is(h2, h3, h4) { color: var(--wm-chalk); }

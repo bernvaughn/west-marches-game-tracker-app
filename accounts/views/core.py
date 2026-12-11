@@ -1,0 +1,168 @@
+import hashlib
+
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView
+from django.core.cache import cache
+from django.db.models import Count
+from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
+
+from player_characters.models import Character
+
+from ..context_processors import clubs as clubs_context
+from ..forms.login import CaseInsensitiveEmailAuthenticationForm
+from ..models import Membership
+from ..permissions import club_member_required, is_club_admin, is_game_master
+from ..ratelimit import RateLimitMixin, _build_429_response, get_client_ip
+from ..session_desk import build_session_desk
+
+
+class RateLimitedLoginView(RateLimitMixin, LoginView):
+    """Login view with rate limiting.
+
+    Only POST attempts count (ratelimit_count_methods = ("POST",)): repeatedly
+    viewing the login form can no longer burn the per-IP allowance. On top of
+    the per-IP limit, failed logins are counted per lower-cased email whatever
+    the IP, so a guesser cannot spread attempts across IPs against one account.
+    GET requests never touch either counter.
+    """
+
+    ratelimit_prefix = "login"
+    ratelimit_limit = settings.RATELIMIT_LOGIN_ATTEMPTS
+    ratelimit_window = settings.RATELIMIT_LOGIN_WINDOW
+    ratelimit_count_methods = ("POST",)
+    ratelimit_key_func = staticmethod(get_client_ip)
+    ratelimit_html_429 = True
+    template_name = "registration/login.html"
+    authentication_form = CaseInsensitiveEmailAuthenticationForm
+
+    # Per-account failed-login limit, keyed on a hash of the lower-cased email.
+    _account_prefix = "login_account"
+
+    def _account_key(self, email):
+        """Cache key for an account's failed-login counter (no raw email stored)."""
+        digest = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+        return f"ratelimit:{self._account_prefix}:{digest}"
+
+    def _account_attempts(self):
+        return settings.RATELIMIT_LOGIN_ACCOUNT_ATTEMPTS
+
+    def _account_window(self):
+        return settings.RATELIMIT_LOGIN_ACCOUNT_WINDOW
+
+    def post(self, request, *args, **kwargs):
+        email = request.POST.get("username", "").strip().lower()
+        if email:
+            key = self._account_key(email)
+            # Check before authentication: the reply does not depend on whether
+            # the email exists, so it never reveals accounts.
+            if cache.get(key, 0) >= self._account_attempts():
+                return _build_429_response(
+                    request,
+                    self._account_attempts(),
+                    0,
+                    self._account_window(),
+                    html_429=True,
+                )
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        # Count one failure for the email (wrong password, unknown email and
+        # inactive users all fail form validation the same way).
+        email = self.request.POST.get("username", "").strip().lower()
+        if email:
+            key = self._account_key(email)
+            cache.add(key, 0, self._account_window())
+            try:
+                cache.incr(key)
+            except ValueError:
+                # DummyCache has no incr: fall back to setting the counter.
+                cache.set(key, 1, self._account_window())
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        # A correct login clears the account's failure counter.
+        email = self.request.POST.get("username", "").strip().lower()
+        if email:
+            cache.delete(self._account_key(email))
+        return super().form_valid(form)
+
+
+rate_limited_login = RateLimitedLoginView.as_view()
+
+
+@login_required
+def home(request):
+    ctx = clubs_context(request)
+    clubs = list(ctx["user_clubs"])
+    ids = [c.id for c in clubs]
+    mine, gms, players, chars = {}, {}, {}, {}
+    if ids:
+        for m in Membership.objects.filter(user=request.user, club_id__in=ids):
+            mine[m.club_id] = m
+        gm_qs = (
+            Membership.objects.filter(club_id__in=ids, is_game_master=True)
+            .select_related("user")
+            .order_by("user__display_name")
+        )
+        for m in gm_qs:
+            gms.setdefault(m.club.id, []).append(m.user.display_name or "Unnamed game master")
+        counts = (
+            Membership.objects.filter(club_id__in=ids, is_game_master=False, is_club_admin=False)
+            .values("club_id")
+            .annotate(n=Count("id"))
+        )
+        players = {r["club_id"]: r["n"] for r in counts}
+        char_qs = (
+            Character.objects.filter(owner__user=request.user, club_id__in=ids)
+            .only("id", "name", "club_id")
+            .order_by("name")
+        )
+        for ch in char_qs:
+            chars.setdefault(ch.club_id, []).append(ch.name)
+    cards = []
+    for club in clubs:
+        m = mine.get(club.id)
+        roles = []
+        if m:
+            if m.is_club_admin:
+                roles.append("Club admin")
+            if m.is_game_master:
+                roles.append("Game master")
+            if not roles:
+                roles.append("Player")
+        cards.append(
+            {
+                "club": club,
+                "roles": roles,
+                "gms": gms.get(club.id, []),
+                "players": players.get(club.id, 0),
+                "characters": chars.get(club.id, []),
+            }
+        )
+    ctx["cards"] = cards
+    return render(request, "home.html", ctx)
+
+
+@login_required
+def donate(request):
+    """Redirect to the configured donate URL if it's same-site."""
+    from ..models import SiteSettings
+
+    donate_url = SiteSettings.load().donate_url
+    if donate_url and url_has_allowed_host_and_scheme(
+        donate_url, allowed_hosts=settings.ALLOWED_HOSTS, require_https=True
+    ):
+        return redirect(donate_url)
+    return redirect("home")
+
+
+@club_member_required
+def club_home(request, club_slug):
+    club = request.club
+    # Players go to dashboard, GMs/admins see navigation cards
+    if not is_game_master(request.user, club) and not is_club_admin(request.user, club):
+        return redirect("accounts:player_dashboard", club_slug=club.slug)
+    session_desk = build_session_desk(request)
+    return render(request, "club_home.html", {"session_desk": session_desk})

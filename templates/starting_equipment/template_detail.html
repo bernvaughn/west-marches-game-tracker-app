@@ -1,0 +1,210 @@
+{% extends "starting_equipment/base.html" %}
+{% load coins loot_tags %}
+
+{% block title %}{{ template.name }} - {{ club.name }}{% endblock %}
+
+{% block body %}
+{% url 'starting_equipment:templates' club.slug as list_url %}
+{% url 'starting_equipment:template_edit' club.slug template.pk as edit_url %}
+{% url 'starting_equipment:template_delete' club.slug template.pk as delete_url %}
+{% include "components/page_header.html" with title=template.name subtitle="Starting equipment template" back_url=list_url back_label="Back to templates" secondary='[{"url": edit_url, "label": "Edit"}, {"url": delete_url, "label": "Delete"}]' %}
+
+<div class="row">
+  <div class="col-md-6">
+    <div class="card mb-4">
+      <div class="card-header">Basic Information</div>
+      <div class="card-body">
+        <dl class="row">
+          <dt class="col-sm-3">Name</dt>
+          <dd class="col-sm-9">{{ template.name }}</dd>
+          <dt class="col-sm-3">Active</dt>
+          <dd class="col-sm-9">
+            {% if template.is_active %}
+            <span class="badge bg-success">Yes</span>
+            {% else %}
+            <span class="badge bg-secondary">No</span>
+            {% endif %}
+          </dd>
+          <dt class="col-sm-3">Description</dt>
+          <dd class="col-sm-9">{{ template.description|default:"—"|linebreaksbr }}</dd>
+          <dt class="col-sm-3">Created</dt>
+          <dd class="col-sm-9">{{ template.created|date:"M d, Y H:i" }}</dd>
+          <dt class="col-sm-3">Updated</dt>
+          <dd class="col-sm-9">{{ template.updated|date:"M d, Y H:i" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if missing_class_options or missing_background_options %}
+<div class="alert alert-warning" role="status">
+  <h4 class="alert-heading">Missing starting equipment entries</h4>
+  <p>The following active classes and backgrounds have no entry in template "<strong>{{ template.name }}</strong>". Characters with those options will not get matching gear until you add entries.</p>
+  <ul class="mb-0 small">
+    {% for cls in missing_class_options %}
+    <li>Class "{{ cls.name }}" has no entry in this template. <a href="{% url 'starting_equipment:class_entry_list' club.slug template.pk %}">Add a class entry</a>.</li>
+    {% endfor %}
+    {% for bg in missing_background_options %}
+    <li>Background "{{ bg.name }}" has no entry in this template. <a href="{% url 'starting_equipment:background_entry_list' club.slug template.pk %}">Add a background entry</a>.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if class_entries or background_entries or level_coins or magic_entitlements %}
+<div class="row">
+  {% if class_entries %}
+  <div class="col-md-6">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        Class Entries
+        {% url 'starting_equipment:class_entries' club.slug template.pk as class_entries_url %}
+        <a href="{{ class_entries_url }}" class="btn btn-sm btn-outline-primary">Manage</a>
+      </div>
+      <div class="card-body">
+        {% for entry in class_entries %}
+        <div class="mb-3 pb-3 border-bottom">
+          <div class="d-flex justify-content-between align-items-start">
+            <strong>{{ entry.class_option.name }}</strong>
+            <span class="badge bg-info text-dark">L{{ entry.min_level }}–{{ entry.max_level }}</span>
+          </div>
+          {% if entry.coins_cp %}
+          <div class="text-muted small">Base coins: {{ entry.coins_cp|coins }}</div>
+          {% endif %}
+          {% if entry.lines.all %}
+          <ul class="list-unstyled small mt-2">
+            {% for line in entry.lines.all %}
+            <li class="mb-1">
+              {% if line.is_choice %}
+              <span class="text-muted">[Choice: {{ line.choice_group }}] </span>
+              {% endif %}
+              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}
+              {% loot_preview line.item as loot_rows %}
+              {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if background_entries %}
+  <div class="col-md-6">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        Background Entries
+        {% url 'starting_equipment:background_entries' club.slug template.pk as bg_entries_url %}
+        <a href="{{ bg_entries_url }}" class="btn btn-sm btn-outline-primary">Manage</a>
+      </div>
+      <div class="card-body">
+        {% for entry in background_entries %}
+        <div class="mb-3 pb-3 border-bottom">
+          <strong>{{ entry.background_option.name }}</strong>
+          {% if entry.coins_cp %}
+          <div class="text-muted small">Coins: {{ entry.coins_cp|coins }}</div>
+          {% endif %}
+          {% if entry.lines.all %}
+          <ul class="list-unstyled small mt-2">
+            {% for line in entry.lines.all %}
+            <li class="mb-1">
+              {% if line.is_choice %}
+              <span class="text-muted">[Choice: {{ line.choice_group }}] </span>
+              {% endif %}
+              {{ line.quantity }}× {% include "items/_item_name.html" with item=line.item %}
+              {% loot_preview line.item as loot_rows %}
+              {% if loot_rows %}{% include "components/loot_rows.html" with rows=loot_rows %}{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if level_coins %}
+  <div class="col-md-6">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        Level Coins
+        {% url 'starting_equipment:level_coins' club.slug template.pk as level_coins_url %}
+        <a href="{{ level_coins_url }}" class="btn btn-sm btn-outline-primary">Manage</a>
+      </div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <thead>
+            <tr>
+              <th>Level</th>
+              <th>Coins</th>
+              <th>Coin bag</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for lc in level_coins %}
+            <tr>
+              <td>{{ lc.level }}</td>
+              <td>{% if lc.coins_cp %}{{ lc.coins_cp|coins }}{% else %}&mdash;{% endif %}</td>
+              <td>
+                {% if lc.coin_bag %}{{ lc.coin_bag.name }} ({{ lc.coin_bag|coin_range }}){% else %}&mdash;{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="alert alert-info">
+  This template has no entries configured yet. Use the links above to add class entries, background entries, level coins, or magic entitlements.
+</div>
+{% endif %}
+
+<!-- Magic entitlements card - always shown so admin can reach Manage link -->
+<div class="row">
+  <div class="col-md-6">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        Magic item entitlements
+        {% url 'starting_equipment:magic_entitlement_list' club.slug template.pk as magic_entitlements_url %}
+        <a href="{{ magic_entitlements_url }}" class="btn btn-sm btn-outline-primary">Manage</a>
+      </div>
+      <div class="card-body">
+        {% if magic_entitlements %}
+        <table class="table table-sm mb-0">
+          <thead>
+            <tr>
+              <th>Levels</th>
+              <th>Rarity</th>
+              <th class="text-center">Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ent in magic_entitlements %}
+            <tr>
+              <td>{{ ent.min_level }}–{{ ent.max_level }}</td>
+              <td>{{ ent.rarity|title }}</td>
+              <td class="text-center">{{ ent.count }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted small mb-0">No entitlements configured.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}{% endblock %}

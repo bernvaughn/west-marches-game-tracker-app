@@ -1,0 +1,31 @@
+{% extends "components/modal_frame.html" %}
+{% block content %}
+<form method="post" action="{{ give_url }}" hx-post="{{ give_url }}" hx-target="#app-modal .modal-content" class="wm-form">
+{{ block.super }}
+</form>
+{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+{{ form.non_field_errors }}
+{% if batch %}
+<h5>Batch Grant Summary</h5>
+{% if batch_summary %}
+<ul class="list-group mb-3">
+{% for item in batch_summary %}
+<li class="list-group-item">{{ item }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+<p class="text-muted small">{{ batch|length }} grant{{ batch|length|pluralize }} from this message.</p>
+{% else %}
+{% include "accounts/inbox/_give_summary.html" %}
+{% endif %}
+{% endblock %}
+{% block footer %}
+{% if batch %}
+<button type="submit" name="action" value="edit" class="btn btn-outline-secondary" formnovalidate>Back</button>
+{% else %}
+<button type="submit" name="edit" value="1" class="btn btn-outline-secondary" formnovalidate>Back</button>
+{% endif %}
+<button class="btn btn-primary" type="submit" name="confirmed" value="1">Give</button>
+{% endblock %}

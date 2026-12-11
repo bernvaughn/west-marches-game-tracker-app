@@ -1,0 +1,186 @@
+"""The seed_item_weights catch-up command (story U154 seeding)."""
+
+from io import StringIO
+
+import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
+
+from accounts.club_seeding import seed_new_club
+from items.models import Item
+from shops.gear import GENERAL_STORE_GEAR
+from starting_equipment.seeding import STARTING_EQUIPMENT_WEIGHTS
+
+pytestmark = [pytest.mark.django_db]
+
+
+def run(club, apply=False, all_clubs=False):
+    out = StringIO()
+    args = ["seed_item_weights"]
+    if all_clubs:
+        args.append("--all")
+    else:
+        args += ["--club", club.slug]
+    if apply:
+        args.append("--apply")
+    call_command(*args, stdout=out)
+    return out.getvalue()
+
+
+def weights(club):
+    """{name: weight_hundredth_lb} for every item in the club."""
+    return {
+        row["name"]: row["weight_hundredth_lb"]
+        for row in Item.objects.filter(club=club)
+        .order_by("name")
+        .values("name", "weight_hundredth_lb")
+    }
+
+
+def seeded_names_with_weights():
+    """All seeded names that carry a weight (gear + starting equipment)."""
+    names = {gear.name for gear in GENERAL_STORE_GEAR if gear.weight_lb is not None}
+    names |= {name for name, lb in STARTING_EQUIPMENT_WEIGHTS.items() if lb is not None}
+    return names
+
+
+def test_dry_run_writes_nothing(club):
+    """A dry run reports what it would do but writes nothing to the DB."""
+    Item.objects.create(club=club, name="Rope", value_cp=100)
+    Item.objects.create(club=club, name="Leather Armor", value_cp=1000)
+    Item.objects.create(club=club, name="Odd Thing", value_cp=100)
+
+    before = weights(club)
+    out = run(club)
+
+    assert "DRY RUN" in out
+    assert weights(club) == before
+    assert "not in club, skipping" in out
+
+
+def test_apply_fills_blanks_only_for_seeded_names(club):
+    """Apply fills blank weights for seeded names and leaves everything else."""
+    Item.objects.create(club=club, name="Rope", value_cp=100)
+    Item.objects.create(club=club, name="Leather Armor", value_cp=1000)
+    Item.objects.create(club=club, name="Odd Thing", value_cp=100)
+
+    out = run(club, apply=True)
+
+    assert weights(club) == {"Rope": 500, "Leather Armor": 1000, "Odd Thing": None}
+    assert "weight set to 10.00 lb" in out
+    assert "Odd Thing" not in out
+
+
+def test_never_overwrites_admin_weight(club):
+    """A weight an admin set is never overwritten, even by the SRD value."""
+    Item.objects.create(club=club, name="Rope", value_cp=100, weight_hundredth_lb=999)
+    Item.objects.create(club=club, name="Torch", value_cp=1, weight_hundredth_lb=123)
+
+    before = weights(club)
+    out = run(club, apply=True)
+
+    assert weights(club) == before
+    assert "not overwritten" in out
+    assert "weight set to" not in out
+
+
+def test_second_run_does_nothing(club):
+    """A second apply run fills nothing (idempotent)."""
+    Item.objects.create(club=club, name="Rope", value_cp=100)
+
+    run(club, apply=True)
+    before = weights(club)
+    out = run(club, apply=True)
+
+    assert weights(club) == before
+    assert "Weights filled: 0" in out
+
+
+def test_retired_item_is_never_touched(club):
+    """A retired item with a blank weight is skipped and left blank."""
+    Item.objects.create(
+        club=club, name="Leather Armor", value_cp=1000, retired=True, weight_hundredth_lb=None
+    )
+
+    out = run(club, apply=True)
+
+    assert weights(club) == {"Leather Armor": None}
+    assert "retired, skipping" in out
+
+
+def test_other_club_untouched(club, other_club):
+    """Backfilling one club does not affect another club."""
+    Item.objects.create(club=club, name="Leather Armor", value_cp=1000)
+    Item.objects.create(club=other_club, name="Leather Armor", value_cp=1000)
+
+    run(club, apply=True)
+
+    assert weights(club) == {"Leather Armor": 1000}
+    assert weights(other_club) == {"Leather Armor": None}
+
+
+def test_all_backfills_every_club(club, other_club):
+    """--all backfills blank weights in every club."""
+    Item.objects.create(club=club, name="Leather Armor", value_cp=1000)
+    Item.objects.create(club=other_club, name="Leather Armor", value_cp=1000)
+
+    out = run(club, apply=True, all_clubs=True)
+
+    assert weights(club) == {"Leather Armor": 1000}
+    assert weights(other_club) == {"Leather Armor": 1000}
+    assert "club-a" in out or "club-b" in out or "All clubs done" in out
+
+
+def test_club_and_all_required(club):
+    """Neither --club nor --all is an error."""
+    with pytest.raises(CommandError):
+        call_command("seed_item_weights", stdout=StringIO())
+
+
+def test_club_and_all_mutually_exclusive(club):
+    """--club and --all together is an error."""
+    with pytest.raises(CommandError):
+        call_command("seed_item_weights", "--club", club.slug, "--all", stdout=StringIO())
+
+
+def test_new_clubs_seed_with_weights(club):
+    """New clubs seed General Store and starting-equipment items with weights.
+
+    Pack-content items are created by pack seeding (which runs during club
+    seeding) and now carry their SRD weight on creation.
+    """
+    seed_new_club(club)
+
+    w = weights(club)
+    assert w["Rope"] == 500  # general-store-only, 5 lb
+    assert w["Sack"] == 50  # 0.5 lb, general-store-only
+    assert w["Acid"] == 100  # 1 lb, general-store-only
+    assert w["Chain"] == 1000  # 10 lb, general-store-only
+    assert w["Arrows"] == 5  # 0.05 lb per arrow (stacked)
+    assert w["Leather Armor"] == 1000  # starting equipment, 10 lb
+    assert w["Longsword"] == 300  # starting equipment, 3 lb
+    assert w["Backpack"] == 500  # pack content / starting equipment, 5 lb
+    assert w["Torch"] == 100  # pack content, 1 lb
+    assert w["Mirror"] == 50  # pack content, 1/2 lb
+    assert w["Thieves' Tools"] == 100  # starting equipment, 1 lb
+    assert w["Brewer's Supplies (Artisan's Tools)"] == 900  # artisan's tools, 9 lb
+    assert w["Carpenter's Tools (Artisan's Tools)"] == 600  # artisan's tools, 6 lb
+    assert w["Disguise Kit"] == 300  # other tools, 3 lb
+    assert w["Herbalism Kit"] == 300  # other tools, 3 lb
+    assert w["Navigator's Tools"] == 200  # other tools, 2 lb
+    assert w["Drum (Musical Instrument)"] == 300  # instrument, 3 lb
+    assert w["Flute (Musical Instrument)"] == 100  # instrument, 1 lb
+    assert w["Mess kit"] == 100  # SRD 5.1 fallback, 1 lb
+    assert w["Hammer"] == 300  # SRD 5.1 fallback, 3 lb
+    assert w["Piton"] == 25  # SRD 5.1 fallback, 1/4 lb
+    assert w["Spellbook"] == 300  # SRD 5.1 fallback, 3 lb
+    # Items with no listed SRD weight stay blank
+    assert w["Antitoxin"] is None
+
+
+def test_all_seeded_weight_names_are_known(club):
+    """Sanity check: every name the command would touch is a seeded name."""
+    names = seeded_names_with_weights()
+    gear_names = {gear.name for gear in GENERAL_STORE_GEAR}
+    se_names = set(STARTING_EQUIPMENT_WEIGHTS)
+    assert names <= gear_names | se_names

@@ -1,0 +1,48 @@
+{% comment %}_open_result_body: the stored result of opening a container.
+   Used by the result modal and the full result page.
+   Context: container, rows, error, coins_cp.
+   Slice C adds the .wm-chest stage and the aria-live region; container_open.js
+   drives the chest-shake reveal. Inside [data-fanfare] (this modal and the
+   full result page) the fanfare Replay button owns the Replay control and
+   re-runs both animations; container_open.js skips its own button there.
+   S1 adds data-fanfare container with container icon for S2 animation.
+   S1 adds the coin block inside [data-fanfare], next to [data-wm-reveal].
+{% endcomment %}
+{% load coins %}
+<div data-wm-open-result>
+{% if error %}
+  {% include "components/alert.html" with level="danger" title="Could not open" text=error %}
+{% else %}
+  <h2>You opened {{ container.name }}</h2>
+
+  {% comment %}Data-fanfare container for S2 animation. aria-hidden stays on the
+  decorative chest/icon/wheels below, not on the whole fanfare: the live region
+  and coin text inside it must reach assistive technology.{% endcomment %}
+  <div data-fanfare data-container-icon="{{ container.symbol|default:'📦' }}">
+    <span class="wm-fanfare-container-icon" aria-hidden="true">{{ container.symbol|default:'📦' }}</span>
+    <div class="wm-chest" aria-hidden="true">
+      <div class="wm-chest__base"></div>
+      <div class="wm-chest__lid"></div>
+    </div>
+    <div data-wm-reveal>
+      {% if rows %}
+        <ul>
+        {% for row in rows %}
+          <li data-wm-reveal-item>+{{ row.qty }} {% include "items/_item_name.html" with item=row.item %}</li>
+        {% endfor %}
+        </ul>
+      {% elif not coins_cp %}
+        <p class="wm-sheet-note">Nothing was inside.</p>
+      {% endif %}
+    </div>
+    {% if coins_cp %}
+    <div data-wm-coins data-wm-coins-cp="{{ coins_cp }}" data-wm-coin-parts='{{ coins_cp|coin_parts_json }}' data-wm-coins-announce="You received {{ coins_cp|coins_text }}.">
+      <p data-wm-coins-text>+{{ coins_cp|coins_text }}</p>
+      <div data-wm-coin-wheels aria-hidden="true"></div>
+    </div>
+    {% endif %}
+    <p class="visually-hidden" role="status" aria-live="polite" data-wm-live></p>
+  </div>
+{% endif %}
+</div>
+{% include "player_characters/characters/_fanfare_assets.html" %}

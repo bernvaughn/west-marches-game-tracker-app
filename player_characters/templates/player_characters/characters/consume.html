@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load coins %}
+{% block title %}Consume items: {{ character.name }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% url "characters:detail" club_slug=request.club.slug pk=character.pk as back_url %}
+{% include "components/page_header.html" with title="Consume items: "|add:character.name back_url=back_url back_label="Back to sheet" %}
+<p>Available coins: {{ coins_available|coins }}</p>
+{% include "player_characters/characters/_available_items.html" with empty_text="No items available to consume." %}
+{% include "ledger/_recent_changes.html" %}
+<form method="post" class="wm-form">
+  {% csrf_token %}
+  {{ form }}
+  <h2 class="h5">Items</h2>
+  {% include "player_characters/characters/_item_rows.html" %}
+  <div class="wm-form-actions">
+    <button class="btn btn-primary" type="submit">Consume</button>
+    <a class="btn btn-outline-secondary" href="{% url 'characters:detail' club_slug=request.club.slug pk=character.pk %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

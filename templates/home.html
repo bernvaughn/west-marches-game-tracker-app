@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Your clubs - {{ APP_NAME }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Your clubs" subtitle="Pick a club to open it." %}
+{% if user.is_superuser %}<p class="wm-toolbar no-print"><a class="btn btn-outline-secondary" href="{% url 'site_clubs' %}">Clubs</a> <a class="btn btn-outline-secondary" href="{% url 'site_settings' %}">Site settings</a></p>{% endif %}
+{% if cards %}
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+  {% for card in cards %}
+  <div class="col">
+    <div class="wm-card wm-club-card"><div class="wm-card-body">
+      <h2><a class="stretched-link" href="{% url 'club_home' card.club.slug %}">{{ card.club.name }}</a></h2>
+      <div class="wm-club-roles">{% for role in card.roles %}{% if role == "Club admin" %}{% include "components/badge.html" with status="danger" text=role %}{% elif role == "Game master" %}{% include "components/badge.html" with status="warning" text=role %}{% else %}{% include "components/badge.html" with status="success" text=role %}{% endif %}{% endfor %}</div>
+      <dl class="wm-club-stats">
+        <div><dt>Game masters</dt><dd>{% if card.gms %}{{ card.gms|join:", " }}{% else %}None yet{% endif %}</dd></div>
+        <div><dt>Players</dt><dd class="wm-stat-num">{{ card.players }} player{{ card.players|pluralize }}</dd></div>
+        <div><dt>My characters</dt><dd>{% if card.characters %}{{ card.characters|join:", " }}{% else %}None{% endif %}</dd></div>
+      </dl>
+      <p class="wm-club-open">Open club {% include "components/icon.html" with name="arrow-right" %}</p>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+{% include "components/empty_state.html" with text="You are not in any club yet." icon="people" %}
+{% endif %}
+{% endblock %}

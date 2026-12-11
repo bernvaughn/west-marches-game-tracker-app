@@ -1,0 +1,9 @@
+{% extends "mail/base.html" %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">This is a test email from <strong>{{ club_name }}</strong>.</p>
+
+<p style="margin:0 0 16px 0;">Sent by: {{ sender_name }} ({{ sender_email }})</p>
+
+{% include "mail/email/_notice.html" with variant="info" message="This is a test. No action is required." strong=True %}
+{% endblock %}

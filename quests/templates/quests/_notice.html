@@ -1,0 +1,48 @@
+{% load coins loot_tags units %}{% comment %}
+  Quest notice. Context: quest, character (optional), stamp ("ready"/"done"/None), progress (rows + missing_total, board only),
+  heading ("h1" or "h2"), large (bool), hide_title (bool: the page header shows the name), faded (bool), link_url (optional),
+  label (optional faded badge text), turn_in_url (optional board-only POST URL for ready quests).
+{% endcomment %}
+<article class="wm-notice wm-notice--tilt-{{ quest.tilt|add:2 }}{% if large %} wm-notice--large{% endif %}{% if faded %} wm-notice--faded{% endif %}">
+  <span class="wm-notice-pin" aria-hidden="true"></span>
+  {% if stamp %}<span class="wm-stamp wm-stamp--{{ stamp }}"><span class="visually-hidden">Status for {{ character.name }}: </span>{% if stamp == "done" %}Done{% else %}Ready to turn in{% endif %}</span>{% endif %}
+  {% if label %}<p class="wm-notice-label">{% include "components/badge.html" with status="neutral" text=label %}</p>{% endif %}
+  {% if not hide_title %}<{{ heading|default:"h2" }} class="wm-notice-title">{% if link_url %}<a href="{{ link_url }}">{{ quest.name }}</a>{% else %}{{ quest.name }}{% endif %}</{{ heading|default:"h2" }}>{% endif %}
+  {% if quest.description %}<p class="wm-notice-desc">{% if large %}{{ quest.description|linebreaksbr }}{% else %}{{ quest.description|truncatechars:140 }}{% endif %}</p>{% endif %}
+  <dl class="wm-notice-info">
+    <dt>Reward</dt>
+    <dd>{% for rw in quest.rewards.all %}{% if rw.item %}{{ rw.quantity }}{% if rw.item.is_stacked %} {{ rw.item.unit_name }}{% else %} x{% endif %} <span class="wm-notice-item">{% include "items/_item_name.html" with item=rw.item info=True %}</span>{% loot_preview rw.item as loot_rows %}{% if loot_rows %}<details class="wm-loot-stock-preview"><summary>Preview contents</summary>{% include "components/loot_rows.html" with rows=loot_rows %}</details>{% endif %}{% endif %}{% if rw.coins %}{{ rw.coins|coins }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+    {% if progress %}
+    <dt>Bring</dt>
+    <dd>
+      <ul class="wm-notice-progress">
+        {% for row in progress.rows %}
+        <li class="wm-notice-row{% if not row.short %} wm-notice-row--met{% endif %}">
+          <span class="wm-notice-req">{% include "items/_item_name.html" with item=row.item info=True %}</span>
+          <span class="wm-notice-have">{{ row.shown }} of {{ row.need }}{% if row.unit_name %} {{ row.unit_name }}{% endif %}{% if row.have > row.need %} <span class="wm-notice-extra">(you have {{ row.have }})</span>{% endif %}{% if not row.short %} <span class="wm-notice-met" aria-hidden="true">{% include "components/icon.html" with name="check-circle-fill" %}</span><span class="visually-hidden">Enough</span>{% endif %}</span>
+<progress
+  class="wm-notice-bar"
+  role="progressbar"
+  aria-valuemin="0"
+  aria-valuemax="{{ row.need }}"
+  aria-valuenow="{{ row.shown }}"
+  aria-label="{{ row.item.name }}: {{ row.shown }} of {{ row.need }}"
+  value="{{ row.shown }}"
+  max="{{ row.need }}"
+></progress>
+        </li>
+        {% endfor %}
+      </ul>
+    </dd>
+    {% else %}
+    <dt>Bring</dt>
+    <dd>{% for r in quest.requirements.all %}{{ r.quantity }}{% if r.item.is_stacked %} {{ r.item.unit_name }}{% else %} x{% endif %} <span class="wm-notice-item">{% include "items/_item_name.html" with item=r.item info=True %}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+    {% endif %}
+    {% if quest.end_date %}<dt>Ends</dt><dd>{{ quest.end_date }}</dd>{% endif %}
+  </dl>
+  {% if progress %}
+  {% if progress.missing_total %}<p class="wm-notice-short">{{ progress.missing_total }} more</p>{% endif %}
+  {% endif %}
+  {% if quest.left is not None %}<p class="wm-notice-left">{{ quest.left }} left</p>{% elif club_left is not None %}<p class="wm-notice-left">{{ club_left }} left</p>{% endif %}
+  {% if turn_in_url and character %}<form method="post" action="{{ turn_in_url }}" class="wm-notice-turnin">{% csrf_token %}<button type="submit" class="btn btn-primary btn-sm">Turn in as {{ character.name }}</button></form>{% endif %}
+</article>

@@ -1,0 +1,88 @@
+{% comment %}_coming_up: shared upcoming-sessions list (P18).
+   Context:
+     coming_up        - list of session dicts from play_sessions.upcoming.upcoming_sessions
+     first_month      - (year, month) of the first upcoming session, or None
+     club             - Club
+     membership       - Membership or None
+     can_manage_sessions - bool, True when the member may add sessions
+     hide_heading     - optional; true when the host card already shows the heading
+     show_rsvp        - optional; true when the host card offers inline RSVP buttons
+     rsvp_next        - optional; URL to redirect to after saving an RSVP
+   Each session dict: id, title, local_start (aware, club zone), zone_label,
+   yes_count, my_answer (yes/maybe/no/none, None when cancelled),
+   can_rsvp (true when the member may answer), cancelled, detail_url, is_next,
+   when_text.
+{% endcomment %}
+{% load play_sessions_tags %}
+<section class="coming-up" {% if not hide_heading %}aria-label="Upcoming sessions"{% endif %}>
+  {% if not hide_heading %}<h2 class="coming-up-heading">Upcoming sessions</h2>{% endif %}
+  {% if coming_up %}
+  <ul class="coming-up-list">
+    {% for session in coming_up %}
+    <li class="coming-up-row{% if session.cancelled %} coming-up-row--cancelled{% endif %}{% if session.is_next %} coming-up-row--next{% endif %}">
+      <a class="coming-up-title" href="{{ session.detail_url }}">{{ session.title }}</a>
+      <time class="coming-up-when" datetime="{{ session.local_start|date:"c" }}">
+        {{ session.local_start|date:"l, j M Y" }} at {{ session.local_start|session_time:club }}
+        {% if session.is_next %}
+          <span class="coming-up-badge coming-up-badge--next">Next</span>
+          <span class="coming-up-when-text">{{ session.when_text }}</span>
+        {% endif %}
+      </time>
+      <span class="coming-up-yes">{{ session.yes_count }} yes</span>
+      {% if not session.cancelled %}
+        {% if show_rsvp and session.can_rsvp %}
+        <form
+          method="post"
+          action="{% url 'play_sessions:rsvp_set' club.slug session.id %}"
+          class="d-flex flex-wrap gap-1"
+        >
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ rsvp_next }}">
+          <button
+            type="submit"
+            name="answer"
+            value="yes"
+            class="btn btn-sm {% if session.my_answer == 'yes' %}btn-success{% else %}btn-outline-success{% endif %}"
+            aria-pressed="{% if session.my_answer == 'yes' %}true{% else %}false{% endif %}"
+          >
+            Yes
+          </button>
+          <button
+            type="submit"
+            name="answer"
+            value="maybe"
+            class="btn btn-sm {% if session.my_answer == 'maybe' %}btn-success{% else %}btn-outline-success{% endif %}"
+            aria-pressed="{% if session.my_answer == 'maybe' %}true{% else %}false{% endif %}"
+          >
+            Maybe
+          </button>
+          <button
+            type="submit"
+            name="answer"
+            value="no"
+            class="btn btn-sm {% if session.my_answer == 'no' %}btn-success{% else %}btn-outline-success{% endif %}"
+            aria-pressed="{% if session.my_answer == 'no' %}true{% else %}false{% endif %}"
+          >
+            No
+          </button>
+        </form>
+        {% endif %}
+        {% if session.my_answer == 'none' %}
+        <span class="coming-up-answer">Not answered</span>
+        {% elif session.my_answer %}
+        <span class="coming-up-answer">You: {{ session.my_answer|title }}</span>
+        {% endif %}
+      {% endif %}
+      {% if session.cancelled %}
+      {% include "components/badge.html" with status="danger" text="Cancelled" %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-muted small">No sessions are scheduled yet.</p>
+  {% if can_manage_sessions %}
+  <a href="{% url 'play_sessions:session_create' club.slug %}" class="btn btn-sm btn-outline-primary">Add a session</a>
+  {% endif %}
+  {% endif %}
+</section>

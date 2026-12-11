@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load accounts_tags play_sessions_tags static tz %}
+{% block title %}Sessions - {{ club.name }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Sessions" subtitle="Club calendar" %}
+<div class="sessions-nav">
+  <a class="sessions-nav-link" href="?month={{ grid.prev_month }}" aria-label="Previous month">&lsaquo;</a>
+  <span class="sessions-month">{{ month_name }} {{ year }}</span>
+  <a class="sessions-nav-link" href="?month={{ grid.next_month }}" aria-label="Next month">&rsaquo;</a>
+</div>
+{% include "play_sessions/_coming_up.html" with coming_up=coming_up first_month=first_month club=club membership=membership can_manage_sessions=can_manage %}
+{% if show_month_link %}
+<p class="coming-up-show-month">
+  <a href="?month={{ month_link }}" class="coming-up-show-month-link">Show {{ month_link_label }}</a>
+</p>
+{% endif %}
+<div class="mb-3">
+  {% include "play_sessions/_month_grid.html" with grid=grid today=today club=club zone_name=zone_name class="d-none d-md-block" %}
+  {% include "play_sessions/_upcoming_list.html" with upcoming=upcoming today=today club=club zone_name=zone_name class="d-md-none" %}
+</div>
+{% include "components/card_open.html" with title="Calendar feed" %}
+  <p class="text-muted small">
+    Subscribe to this club's sessions in your calendar app. Times are UTC.
+  </p>
+  <input type="text" class="form-control form-control-sm mb-2" value="{{ feed_url }}" readonly aria-label="Calendar feed link" data-select-on-focus>
+  <a href="{{ webcal_url }}" class="btn btn-sm btn-outline-secondary">
+    {% include "components/icon.html" with name="calendar" %} Add to calendar
+  </a>
+  {% if can_manage %}
+  <form
+    method="post"
+    action="{% url 'play_sessions:feed_reset' club.slug %}"
+    class="d-inline mt-2"
+    data-confirm="Reset the feed token? This invalidates the old public link."
+  >
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-outline-danger">
+      {% include "components/icon.html" with name="arrow-repeat" %} Reset feed token
+    </button>
+  </form>
+  {% endif %}
+{% include "components/card_close.html" %}
+{% endblock %}

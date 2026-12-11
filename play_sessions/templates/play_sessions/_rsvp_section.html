@@ -1,0 +1,156 @@
+{% comment %}RSVP section for session detail page. Root element has id="rsvp-section".{% endcomment %}
+{% load character_tags %}
+<div id="rsvp-section">
+  {% if cancelled %}
+  <div class="alert alert-warning mb-3" role="alert">
+    {% include "components/icon.html" with name="exclamation-triangle" label="Warning" %}
+    This session has been cancelled.
+  </div>
+  {% endif %}
+
+  {% if locked %}
+  {% if not can_manage %}
+  <div class="alert alert-info mb-3" role="alert">
+    {% include "components/icon.html" with name="clock" label="Locked" %}
+    Answers are closed. A game master can still change them.
+  </div>
+  {% endif %}
+  {% endif %}
+
+  {% if can_manage %}
+  {# Manager view: the single Answers card #}
+  <h5>Answers</h5>
+
+  <ul class="list-group mb-3">
+    {% for answer_label, answer_value in answer_groups %}
+    {% with members=all_answers|get_item:answer_value %}
+    {% if members %}
+    <li class="list-group-item">
+      <strong>{% if answer_value %}{{ answer_label }}{% else %}Not answered{% endif %}</strong>
+      <ul class="list-unstyled mb-0 mt-1">
+        {% for member in members %}
+        <li class="d-flex align-items-center gap-2">
+          {{ member.user.display_name|default:member.user.email }}
+          {% with active_chars=member.active_characters %}
+          {% if active_chars %}
+          <small class="text-muted">({% for c in active_chars %}{{ c.name }}{% if can_bring and c.owner_id == membership.id %}{% include "play_sessions/_bringing_button.html" with session=session character=c hinted_pks=hinted_pks %}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %})</small>
+          {% endif %}
+          {% endwith %}
+        </li>
+        {% endfor %}
+      </ul>
+    </li>
+    {% endif %}
+    {% endwith %}
+    {% endfor %}
+  </ul>
+
+  <h6>Answer for someone</h6>
+
+  <form
+    method="post"
+    action="{% url 'play_sessions:rsvp_set' club.slug session.pk %}"
+    hx-post="{% url 'play_sessions:rsvp_set' club.slug session.pk %}"
+    hx-target="#rsvp-section"
+    hx-swap="outerHTML"
+    class="mb-3"
+  >
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+
+    <div class="mb-3">
+      <label for="id_member" class="form-label">Member</label>
+      <select name="member" id="id_member" class="form-select" required>
+        <option value="">-- Select member --</option>
+        {% for member in members %}
+        <option value="{{ member.pk }}">{{ member.user.display_name|default:member.user.email }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <button type="submit" name="answer" value="yes" class="btn btn-success">
+        {% include "components/icon.html" with name="check-lg" %} Yes
+      </button>
+      <button type="submit" name="answer" value="maybe" class="btn btn-warning">
+        {% include "components/icon.html" with name="question-lg" %} Maybe
+      </button>
+      <button type="submit" name="answer" value="no" class="btn btn-danger">
+        {% include "components/icon.html" with name="x-lg" %} No
+      </button>
+    </div>
+
+    <noscript>
+      <div class="mt-2"><button type="submit" class="btn btn-secondary">Save</button></div>
+    </noscript>
+  </form>
+
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <a
+      href="{{ attendance_url }}"
+      class="btn btn-primary btn-sm"
+    >
+      Take attendance
+    </a>
+  </div>
+
+  {% if attendance_confirmed %}
+    {% if played_names %}
+      <p class="text-muted small mt-2">Played: {{ played_names|join:", " }}</p>
+    {% else %}
+      <p class="text-muted small mt-2">Nobody played.</p>
+    {% endif %}
+  {% endif %}
+  {% else %}
+  {# Player view: just their own answer #}
+  <h5>Current answers</h5>
+
+  <ul class="list-group mb-3">
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      You
+      <span>
+        {% if my_answer == "yes" %}
+          {% include "components/badge.html" with text=my_answer|title status="success" %}
+        {% elif my_answer == "maybe" %}
+          {% include "components/badge.html" with text=my_answer|title status="warning" %}
+        {% elif my_answer == "no" %}
+          {% include "components/badge.html" with text=my_answer|title status="danger" %}
+        {% else %}
+          <span class="text-muted">Not answered</span>
+        {% endif %}
+      </span>
+    </li>
+  </ul>
+  {% endif %}
+
+  {# Player form: only if not locked and not cancelled #}
+  {% if not can_manage and not locked and not cancelled %}
+  <form
+    method="post"
+    action="{% url 'play_sessions:rsvp_set' club.slug session.pk %}"
+    hx-post="{% url 'play_sessions:rsvp_set' club.slug session.pk %}"
+    hx-target="#rsvp-section"
+    hx-swap="outerHTML"
+    class="mb-3"
+  >
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+
+    <div class="d-flex flex-wrap gap-2">
+      <button type="submit" name="answer" value="yes" class="btn {% if my_answer == 'yes' %}btn-success{% else %}btn-outline-success{% endif %}" aria-pressed="{% if my_answer == 'yes' %}true{% else %}false{% endif %}">
+        {% include "components/icon.html" with name="check-lg" %} Yes
+      </button>
+      <button type="submit" name="answer" value="maybe" class="btn {% if my_answer == 'maybe' %}btn-warning{% else %}btn-outline-warning{% endif %}" aria-pressed="{% if my_answer == 'maybe' %}true{% else %}false{% endif %}">
+        {% include "components/icon.html" with name="question-lg" %} Maybe
+      </button>
+      <button type="submit" name="answer" value="no" class="btn {% if my_answer == 'no' %}btn-danger{% else %}btn-outline-danger{% endif %}" aria-pressed="{% if my_answer == 'no' %}true{% else %}false{% endif %}">
+        {% include "components/icon.html" with name="x-lg" %} No
+      </button>
+    </div>
+
+    <noscript>
+      <div class="mt-2"><button type="submit" class="btn btn-secondary">Save</button></div>
+    </noscript>
+  </form>
+  {% endif %}
+</div>

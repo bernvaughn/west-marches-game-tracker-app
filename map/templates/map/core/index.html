@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Maps{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'map/map.css' %}">
+{% include "components/page_header_open.html" with title="Maps" %}
+{% include "map/xp/_index_actions.html" %}
+{% include "map/requests/_index_actions.html" %}
+{% if is_editor %}<a class="btn btn-primary" href="{% url 'map:map_create' club.slug %}">{% include "components/icon.html" with name="plus-lg" %} New map</a>{% endif %}
+{% include "components/page_header_close.html" %}
+{% if maps %}
+<ul class="wm-card-grid map-grid">
+{% for m in maps %}<li><a href="{% url 'map:detail' club.slug m.pk %}">{% include "components/icon.html" with name="map" %} {{ m.name }}</a></li>{% endfor %}
+</ul>
+{% elif is_editor %}{% url 'map:map_create' club.slug as new_url %}{% include "components/empty_state.html" with text="No maps yet." icon="map" action_url=new_url action_label="New map" %}
+{% else %}{% include "components/empty_state.html" with text="No maps yet." icon="map" %}{% endif %}
+{% if is_editor %}
+{% include "components/section_open.html" with title="Archived maps" %}
+{% if archived %}
+<ul class="wm-card-grid map-grid map-grid--muted">
+{% for m in archived %}<li><a href="{% url 'map:detail' club.slug m.pk %}">{% include "components/icon.html" with name="map" %} {{ m.name }}</a></li>{% endfor %}
+</ul>
+{% else %}{% include "components/empty_state.html" with text="No archived maps." icon="archive" %}{% endif %}
+{% include "components/section_close.html" %}
+{% endif %}
+{% endblock %}

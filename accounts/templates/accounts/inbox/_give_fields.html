@@ -1,0 +1,39 @@
+{% csrf_token %}
+<input type="hidden" name="filter" value="{{ filter }}">
+{{ form.non_field_errors }}
+<fieldset class="wm-fieldset"><legend>Who</legend>
+  {% include "forms/field.html" with field=form.character %}
+</fieldset>
+{% if kind == "coins" %}
+<fieldset class="wm-fieldset"><legend>Coins</legend>
+  {% include "forms/field.html" with field=form.coins %}
+</fieldset>
+{% elif kind == "items" %}
+<fieldset class="wm-fieldset"><legend>Items</legend>
+  {{ formset.management_form }}
+  {{ formset.non_form_errors }}
+  {% for row in formset %}
+  {{ row.non_field_errors }}
+  <div class="wm-form-row wm-form-row--wide-first">
+    {% include "forms/field.html" with field=row.item %}
+    {% include "forms/field.html" with field=row.quantity %}
+  </div>
+  {% endfor %}
+</fieldset>
+{% else %}
+<fieldset class="wm-fieldset"><legend>Map credit</legend>
+  {% include "accounts/inbox/_map_kind.html" %}
+  {% include "forms/field.html" with field=form.location %}
+  <p class="form-text">Or a visit to a tile with no location:</p>
+  <div class="wm-form-row wm-form-row--wide-first wm-form-row--3">
+    {% include "forms/field.html" with field=form.hex_map %}
+    <div class="wm-field"><label class="form-label mb-1" for="{{ form.q.id_for_label }}">Column (q)</label>{{ form.q }}{{ form.q.errors }}</div>
+    <div class="wm-field"><label class="form-label mb-1" for="{{ form.r.id_for_label }}">Row (r)</label>{{ form.r }}{{ form.r.errors }}</div>
+  </div>
+</fieldset>
+{% endif %}
+<fieldset class="wm-fieldset"><legend>Record</legend>
+  {% include "forms/field.html" with field=form.note %}
+  {% include "forms/field.html" with field=form.date %}
+  {% include "forms/field.html" with field=form.mark_handled %}
+</fieldset>

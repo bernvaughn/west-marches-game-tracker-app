@@ -1,0 +1,70 @@
+{% comment %}Ready-for-the-next-session card (U173): a short to-do list with a
+progress meter and a small celebration when every row is done.{% endcomment %}
+<div
+  id="dashboard-card-ready"
+  class="wm-dashboard-section wm-ready card wm-card-raised h-100 no-print"
+  data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'ready' %}"
+>
+  <div class="card-header d-flex align-items-center justify-content-between py-2">
+    <h3 class="h6 mb-0 d-flex align-items-center gap-2">
+      {% include "components/icon.html" with name="check2-square" %}
+      Ready for the next session
+    </h3>
+  </div>
+  <div class="card-body p-0">
+    {% if provider_context.total > 0 %}
+    <div class="wm-ready-meter-row d-flex align-items-center gap-2 px-3 py-2">
+      <progress
+        class="wm-ready-meter"
+        value="{{ provider_context.done_count }}"
+        max="{{ provider_context.total }}"
+        aria-label="{{ provider_context.done_count }} of {{ provider_context.total }} done"
+      ></progress>
+      <span class="wm-ready-meter-text">{{ provider_context.done_count }} of {{ provider_context.total }} done</span>
+    </div>
+    {% endif %}
+    <ul class="list-group list-group-flush">
+      {% for row in provider_context.rows %}
+      <li class="list-group-item wm-ready-row d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
+        <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1 min-width-0">
+          {% if row.done %}
+            {% include "components/icon.html" with name="check-circle-fill" class="text-success" %}
+            <span class="wm-ready-state text-success">Done</span>
+          {% else %}
+            {% include "components/icon.html" with name="circle" %}
+            <span class="wm-ready-state">To do</span>
+          {% endif %}
+          <div class="d-flex flex-column">
+            {% if row.done %}
+            <span class="wm-ready-done text-decoration-none d-flex flex-column align-items-start">
+              <span>{{ row.label }}</span>
+              {% if row.detail %}<small class="text-muted">{{ row.detail }}</small>{% endif %}
+            </span>
+            {% else %}
+            <a
+              href="{{ row.url }}"
+              class="text-decoration-none stretched-link d-flex flex-column align-items-start"
+            >
+              <span>{{ row.label }}</span>
+              {% if row.detail %}<small class="text-muted">{{ row.detail }}</small>{% endif %}
+            </a>
+            {% endif %}
+          </div>
+        </div>
+      </li>
+      {% empty %}
+      <li class="list-group-item text-center py-4 text-muted small">
+        Nothing to do right now.
+      </li>
+      {% endfor %}
+    </ul>
+    {% if provider_context.celebrate %}
+    <div class="wm-ready-banner" role="status">
+      Ready for {% if provider_context.session_title %}{{ provider_context.session_title }}{% else %}the next session{% endif %}
+      <span class="wm-ready-spark" aria-hidden="true"></span>
+      <span class="wm-ready-spark" aria-hidden="true"></span>
+      <span class="wm-ready-spark" aria-hidden="true"></span>
+    </div>
+    {% endif %}
+  </div>
+</div>

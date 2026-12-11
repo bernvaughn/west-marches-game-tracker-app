@@ -1,0 +1,4 @@
+{% comment %}Toast container - HTMX triggered via HX-Trigger header.
+Usage: response["HX-Trigger"] = json.dumps({"toast": {"message": "Saved", "type": "success"}})
+Supported types: success, warning, danger, info{% endcomment %}
+<div id="wm-toast-container" class="wm-toast-container" aria-live="polite" aria-atomic="true"></div>

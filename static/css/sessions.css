@@ -1,0 +1,197 @@
+/* Sessions calendar (P3): month grid and phone list. Colours come from tokens only. */
+.sessions-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--wm-space-2); }
+.sessions-month { margin: 0; font-size: 1.125rem; font-weight: 600; }
+.sessions-nav-link { text-decoration: none; color: var(--wm-text); padding: var(--wm-space-1) var(--wm-space-2); border: 1px solid var(--wm-border); border-radius: var(--wm-radius-md); display: inline-flex; align-items: center; justify-content: center; }
+.sessions-nav-link:hover, .sessions-nav-link:focus { background: var(--wm-neutral-bg); }
+.sessions-week { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--wm-border); }
+.sessions-cell { min-height: 1.75rem; padding: .125rem .375rem; border-left: 1px solid var(--wm-border); border-bottom: 1px solid var(--wm-border); display: flex; flex-direction: column; gap: 2px; }
+.sessions-cell:last-child { border-right: 1px solid var(--wm-border); }
+.sessions-cell--head { background: var(--wm-surface-sunken); font-weight: 600; font-size: var(--wm-text-xs); color: var(--wm-text-muted); text-align: center; padding: .25rem .375rem; border-bottom: 1px solid var(--wm-border); }
+.sessions-day--other { opacity: .45; }
+.sessions-day--today .sessions-daynum { font-weight: 700; text-decoration: underline; color: var(--wm-accent); }
+.sessions-daynum { font-size: var(--wm-text-xs); line-height: 1; margin-bottom: 2px; }
+.sessions-session { font-size: var(--wm-text-xs); line-height: 1.25; text-decoration: none; color: var(--wm-text); }
+.sessions-session--cancelled { opacity: .6; }
+.sessions-session--cancelled .sessions-title { text-decoration: line-through; }
+.sessions-title { font-weight: 600; }
+.sessions-title:hover { text-decoration: underline; }
+.sessions-time, .sessions-gm, .sessions-yes { display: block; }
+.sessions-time { color: var(--wm-text-muted); }
+.sessions-gm { color: var(--wm-text-muted); }
+.sessions-yes { color: var(--wm-text-muted); }
+.sessions-list { display: flex; flex-direction: column; gap: .5rem; }
+.sessions-list-day { margin-bottom: .25rem; }
+.sessions-list-daynum { font-weight: 600; font-size: var(--wm-text-sm); color: var(--wm-text); margin-bottom: .25rem; }
+.sessions-today { font-weight: 400; font-size: var(--wm-text-xs); color: var(--wm-accent); }
+.sessions-list-row { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; padding: .625rem 0; border-bottom: 1px solid var(--wm-border); text-decoration: none; color: var(--wm-text); }
+.sessions-list-row--cancelled { opacity: .6; }
+.sessions-list-row--cancelled .sessions-title { text-decoration: line-through; }
+.sessions-title { font-weight: 600; }
+
+/* Coming up list (P18): shared upcoming-sessions partial. Colours come from tokens only. */
+.coming-up { margin-bottom: 1rem; }
+.coming-up-heading { font-size: 1rem; font-weight: 600; margin: 0 0 .5rem; }
+.coming-up-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
+.coming-up-row { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; padding: .625rem 0; border-bottom: 1px solid var(--wm-border); text-decoration: none; color: var(--wm-text); }
+.coming-up-row--cancelled { opacity: .6; }
+.coming-up-row--cancelled .coming-up-title { text-decoration: line-through; }
+.coming-up-row--next { border-color: var(--wm-accent); background: var(--wm-neutral-bg); border-radius: var(--wm-radius-md); }
+.coming-up-title { font-weight: 600; }
+.coming-up-title:hover { text-decoration: underline; }
+.coming-up-when { color: var(--wm-text-muted); font-size: var(--wm-text-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.coming-up-when-text { color: var(--wm-text-muted); }
+.coming-up-gm, .coming-up-yes, .coming-up-answer { font-size: var(--wm-text-sm); color: var(--wm-text-muted); }
+.coming-up-badge { font-size: var(--wm-text-xs); font-weight: 700; padding: var(--wm-space-1); border-radius: var(--wm-radius-md); background: var(--wm-accent); color: #fff; }
+.coming-up-badge--next { background: var(--wm-accent); color: #fff; }
+@media (max-width: 575.98px) {
+  .sessions-nav-link {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .coming-up-show-month-link {
+    min-height: 44px;
+  }
+}
+
+@media print { .coming-up { display: none !important; } }
+
+/* ============================================================================
+   Ready card (U173): progress meter and celebration. Colours from tokens only.
+   ============================================================================ */
+
+/* The ready card is the first card in the grid; give it the full grid width. */
+.wm-ready {
+  grid-column: 1 / -1;
+}
+
+.wm-ready-meter {
+  width: 100%;
+  height: var(--wm-space-3);
+  accent-color: var(--wm-accent);
+  vertical-align: middle;
+}
+
+.wm-ready-meter-row {
+  gap: var(--wm-space-2);
+}
+
+.wm-ready-meter-text {
+  font-size: var(--wm-text-sm);
+  font-weight: 600;
+  color: var(--wm-text);
+  white-space: nowrap;
+}
+
+.wm-ready-count {
+  font-size: var(--wm-text-sm);
+  font-weight: 600;
+}
+
+.wm-ready-row {
+  min-height: var(--wm-size-touch);
+  padding-top: var(--wm-space-2);
+  padding-bottom: var(--wm-space-2);
+}
+
+.wm-ready-done {
+  color: var(--wm-text-muted);
+}
+
+.wm-ready-state {
+  font-size: var(--wm-text-xs);
+  font-weight: 600;
+}
+
+/* Celebration banner shown when every row is done (or nothing is due). */
+.wm-ready-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-2);
+  padding: var(--wm-space-3) var(--wm-space-4);
+  margin: var(--wm-space-3);
+  border-radius: var(--wm-radius-md);
+  background: var(--wm-success-bg);
+  color: var(--wm-success);
+  font-weight: 600;
+  font-size: var(--wm-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.wm-ready-spark {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--wm-success);
+  border-radius: 50%;
+  animation: wm-ready-pop 600ms ease-out both;
+}
+
+.wm-ready-spark:nth-child(2) {
+  animation-delay: 100ms;
+}
+.wm-ready-spark:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+@keyframes wm-ready-pop {
+  0% {
+    transform: scale(0.6) translateY(0.25rem);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.1) translateY(-0.125rem);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-ready-banner,
+  .wm-ready-spark {
+    animation: none;
+  }
+  .wm-ready-spark {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .wm-ready {
+    grid-column: 1 / -1;
+  }
+  .wm-ready-meter {
+    height: var(--wm-space-2);
+  }
+  .wm-ready-banner {
+    font-size: var(--wm-text-xs);
+    padding: var(--wm-space-2) var(--wm-space-3);
+    margin: var(--wm-space-2);
+  }
+}
+
+/* Show that month link below the coming-up list */
+.coming-up-show-month { margin: var(--wm-space-3) 0; }
+.coming-up-show-month-link { font-size: var(--wm-text-sm); color: var(--wm-accent); text-decoration: none; display: inline-flex; align-items: center; }
+.coming-up-show-month-link:hover, .coming-up-show-month-link:focus { text-decoration: underline; }
+
+/* Last session card (P22): milestone badges and print hiding. Colours from tokens only. */
+.last-session { }
+.last-session-title { font-weight: 600; color: var(--wm-text); }
+.last-session-title:hover { text-decoration: underline; }
+.last-session-date { font-size: var(--wm-text-sm); }
+.last-session-recap { line-height: 1.6; }
+.last-session-played { font-size: var(--wm-text-sm); }
+.last-session-tally { font-size: var(--wm-text-sm); font-weight: 500; }
+.last-session-milestones { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.last-session-milestone { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .5rem; border-radius: .375rem; font-size: var(--wm-text-xs); font-weight: 600; }
+.last-session-milestone.earned { background: var(--wm-accent-bg); color: var(--wm-accent); }
+.last-session-milestone.locked { background: var(--wm-surface-sunken); color: var(--wm-text-muted); opacity: .6; }
+.last-session-milestone-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; border-radius: .25rem; background: currentColor; color: var(--wm-surface); font-size: var(--wm-text-xxs); }
+.last-session-milestone.earned .last-session-milestone-badge { background: var(--wm-accent); color: #fff; }
+.last-session-milestone.locked .last-session-milestone-badge { background: var(--wm-border); color: var(--wm-text-muted); }
+.last-session-new-badge { font-size: var(--wm-text-xxs); font-weight: 700; padding: .125rem .375rem; border-radius: .25rem; background: var(--wm-warning); color: #fff; text-transform: uppercase; letter-spacing: .025em; }
+.last-session-next-milestone { font-size: var(--wm-text-xs); }
+@media print { .last-session { display: none !important; } }

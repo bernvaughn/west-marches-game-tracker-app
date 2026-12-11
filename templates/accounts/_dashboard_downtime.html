@@ -1,0 +1,49 @@
+{% comment %}Downtime dashboard section{% endcomment %}
+<div
+  id="dashboard-card-downtime"
+  data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'downtime' %}"
+  class="wm-dashboard-section card wm-card-raised h-100"
+>
+  <div class="card-header d-flex align-items-center justify-content-between py-2">
+    <h3 class="h6 mb-0 d-flex align-items-center gap-2">
+      {% include "components/icon.html" with name="clock" %}
+      Downtime
+    </h3>
+    {% if provider_context.actions|length > 0 %}
+    <span class="badge text-bg-info badge-pill">{{ provider_context.downtime_balance }}</span>
+    {% endif %}
+  </div>
+  <div class="card-body p-0">
+    <ul class="list-group list-group-flush">
+      {% for action_data in provider_context.actions %}
+      <li class="list-group-item d-flex align-items-center justify-content-between px-3 py-2">
+        <div class="d-flex align-items-center gap-2 flex-grow-1">
+          {% include "components/icon.html" with name="clock" class="text-muted" %}
+          <div>
+            <span class="fw-medium">{{ action_data.action.name }}</span>
+            {% if action_data.reason %}
+            <br><small class="text-muted">{{ action_data.cost }} point{{ action_data.cost|pluralize }} &mdash; {{ action_data.reason }}</small>
+            {% else %}
+            <br><small class="text-muted">{{ action_data.cost }} point{{ action_data.cost|pluralize }}</small>
+            {% endif %}
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-secondary text-nowrap"
+          hx-get="{{ action_data.spend_url }}"
+          hx-target="#app-modal .modal-content"
+          data-app-modal
+          {% if not action_data.affordable %}disabled{% endif %}
+          {% if action_data.reason %}title="{{ action_data.reason }}"{% endif %}>
+          Spend
+        </button>
+      </li>
+      {% empty %}
+      <li class="list-group-item text-center py-4 text-muted small">
+        No downtime actions available.
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>

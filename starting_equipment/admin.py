@@ -1,0 +1,258 @@
+from django.contrib import admin
+
+from .models import (
+    MagicEntitlement,
+    MagicItemRequest,
+    MagicItemStartingOption,
+    MagicStartingSlot,
+    StartingEquipmentBackgroundEntry,
+    StartingEquipmentBackgroundLine,
+    StartingEquipmentClassEntry,
+    StartingEquipmentClassLine,
+    StartingEquipmentLevelCoins,
+    StartingEquipmentRequest,
+    StartingEquipmentTemplate,
+)
+
+
+class StartingEquipmentClassLineInline(admin.TabularInline):
+    model = StartingEquipmentClassLine
+    extra = 0
+    fields = ["item", "quantity", "is_choice", "choice_group"]
+    autocomplete_fields = ["item"]
+    search_fields = ["item__name"]
+
+
+class StartingEquipmentClassEntryInline(admin.StackedInline):
+    model = StartingEquipmentClassEntry
+    extra = 0
+    fields = ["class_option", "min_level", "max_level", "coins_cp"]
+    inlines = [StartingEquipmentClassLineInline]
+
+
+class StartingEquipmentBackgroundLineInline(admin.TabularInline):
+    model = StartingEquipmentBackgroundLine
+    extra = 0
+    fields = ["item", "quantity", "is_choice", "choice_group"]
+    autocomplete_fields = ["item"]
+    search_fields = ["item__name"]
+
+
+class StartingEquipmentBackgroundEntryInline(admin.StackedInline):
+    model = StartingEquipmentBackgroundEntry
+    extra = 0
+    fields = ["background_option", "coins_cp"]
+    inlines = [StartingEquipmentBackgroundLineInline]
+
+
+class StartingEquipmentLevelCoinsInline(admin.StackedInline):
+    model = StartingEquipmentLevelCoins
+    extra = 0
+    fields = ["level", "coins_cp", "coin_bag"]
+    autocomplete_fields = ["coin_bag"]
+
+
+class StartingEquipmentRequestInline(admin.StackedInline):
+    model = StartingEquipmentRequest
+    extra = 0
+    fields = [
+        "character",
+        "item",
+        "quantity",
+        "note",
+        "status",
+        "decided_by",
+        "decided_at",
+        "decision_note",
+    ]
+    readonly_fields = ["created", "decided_by", "decided_at"]
+    autocomplete_fields = ["character", "item"]
+    search_fields = ["character__name", "item__name"]
+    can_delete = False
+
+    GUARDED = ("status", "decided_by", "decided_at", "decision_note")
+
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            base += [f for f in self.GUARDED if f not in base]
+        return base
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(StartingEquipmentTemplate)
+class StartingEquipmentTemplateAdmin(admin.ModelAdmin):
+    list_display = ["name", "club", "is_active", "created"]
+    list_filter = ["club", "is_active"]
+    search_fields = ["name", "description"]
+    autocomplete_fields = ["club"]
+    list_select_related = ["club"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
+    inlines = [
+        StartingEquipmentClassEntryInline,
+        StartingEquipmentBackgroundEntryInline,
+        StartingEquipmentLevelCoinsInline,
+    ]
+
+
+@admin.register(StartingEquipmentClassEntry)
+class StartingEquipmentClassEntryAdmin(admin.ModelAdmin):
+    list_display = ["template", "class_option", "min_level", "max_level", "coins_cp"]
+    list_filter = ["template__club", "template"]
+    search_fields = ["class_option__name"]
+    autocomplete_fields = ["template", "class_option"]
+    list_select_related = ["template", "class_option"]
+    ordering = ["template", "class_option"]
+    inlines = [StartingEquipmentClassLineInline]
+
+
+@admin.register(StartingEquipmentClassLine)
+class StartingEquipmentClassLineAdmin(admin.ModelAdmin):
+    list_display = ["class_entry", "item", "quantity", "is_choice", "choice_group"]
+    list_filter = ["class_entry__template__club", "class_entry__template"]
+    autocomplete_fields = ["class_entry", "item"]
+    list_select_related = ["class_entry__template", "class_entry__class_option", "item"]
+    ordering = ["class_entry", "item"]
+    search_fields = ["item__name"]
+
+
+@admin.register(StartingEquipmentBackgroundEntry)
+class StartingEquipmentBackgroundEntryAdmin(admin.ModelAdmin):
+    list_display = ["template", "background_option", "coins_cp"]
+    list_filter = ["template__club", "template"]
+    search_fields = ["background_option__name"]
+    autocomplete_fields = ["template", "background_option"]
+    list_select_related = ["template", "background_option"]
+    ordering = ["template", "background_option"]
+    inlines = [StartingEquipmentBackgroundLineInline]
+
+
+@admin.register(StartingEquipmentBackgroundLine)
+class StartingEquipmentBackgroundLineAdmin(admin.ModelAdmin):
+    list_display = ["background_entry", "item", "quantity", "is_choice", "choice_group"]
+    list_filter = ["background_entry__template__club", "background_entry__template"]
+    autocomplete_fields = ["background_entry", "item"]
+    list_select_related = [
+        "background_entry__template",
+        "background_entry__background_option",
+        "item",
+    ]
+    ordering = ["background_entry", "item"]
+    search_fields = ["item__name"]
+
+
+@admin.register(StartingEquipmentLevelCoins)
+class StartingEquipmentLevelCoinsAdmin(admin.ModelAdmin):
+    list_display = ["template", "level", "coins_cp", "coin_bag"]
+    list_filter = ["template__club", "template"]
+    search_fields = ["level"]
+    autocomplete_fields = ["template", "coin_bag"]
+    list_select_related = ["template", "coin_bag"]
+    ordering = ["template", "level"]
+
+
+@admin.register(MagicItemStartingOption)
+class MagicItemStartingOptionAdmin(admin.ModelAdmin):
+    list_display = ["template", "item", "max_per_character"]
+    list_filter = ["template__club", "template"]
+    autocomplete_fields = ["template", "item"]
+    list_select_related = ["template", "item"]
+    ordering = ["template", "item"]
+    search_fields = ["item__name"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MagicEntitlement)
+class MagicEntitlementAdmin(admin.ModelAdmin):
+    list_display = ["template", "min_level", "max_level", "rarity", "count"]
+    list_filter = ["template__club", "template", "rarity"]
+    autocomplete_fields = ["template"]
+    list_select_related = ["template"]
+    ordering = ["template", "min_level", "rarity"]
+    search_fields = ["template__name"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(StartingEquipmentRequest)
+class StartingEquipmentRequestAdmin(admin.ModelAdmin):
+    list_display = ["character", "item", "quantity", "status", "created", "decided_by"]
+    list_filter = ["club", "status"]
+    search_fields = ["character__name", "item__name", "note"]
+    autocomplete_fields = ["club", "character", "item"]
+    raw_id_fields = ["message"]
+    list_select_related = ["character", "item", "decided_by"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
+    readonly_fields = ["created", "decided_by", "decided_at"]
+
+    GUARDED = ("status", "decided_by", "decided_at", "decision_note")
+
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            base += [f for f in self.GUARDED if f not in base]
+        return base
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is None:
+            return super().has_delete_permission(request, obj)
+        return (
+            obj.status == StartingEquipmentRequest.Status.PENDING
+            and super().has_delete_permission(request, obj)
+        )
+
+
+@admin.register(MagicStartingSlot)
+class MagicStartingSlotAdmin(admin.ModelAdmin):
+    list_display = ["character", "rarity", "position", "state", "item", "request"]
+    list_filter = ["state", "rarity", "character__club"]
+    search_fields = ["character__name", "item__name"]
+    list_select_related = ["character", "item", "request"]
+    ordering = ["character", "rarity", "position"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MagicItemRequest)
+class MagicItemRequestAdmin(admin.ModelAdmin):
+    list_display = ["name", "character", "club", "status", "decided_by", "created"]
+    list_filter = ["status", "club"]
+    search_fields = ["name", "character__name", "description"]
+    list_select_related = ["character", "club", "decided_by"]
+    date_hierarchy = "created"
+    ordering = ["-created"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

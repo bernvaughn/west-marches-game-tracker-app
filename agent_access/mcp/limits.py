@@ -1,0 +1,120 @@
+"""Shared MCP limits and allowed values.
+
+Values equal today's behaviour across the propose tools. Centralising them here
+keeps limits from drifting between tools as new stories land.
+"""
+
+from items.magic_types import MagicType
+from items.rarity import GROUPS
+from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
+from shops.models import Shop
+
+MAX_NAME = 200
+MAX_DESCRIPTION = 5000
+MAX_TEXT = MAX_DESCRIPTION
+MAX_NOTE = 2000
+MAX_IDEMPOTENCY_KEY = 200
+MAX_PENDING_PER_CONNECTION = 20
+MAX_STOCK_LINES = 50
+MAX_LIMIT = 100
+DEFAULT_LIST_LIMIT = 25
+MAX_SYMBOL = 8
+MAX_UNIT_NAME = 40
+MAX_INT = 2147483647
+MAX_SLOTS = 50
+MAX_SLOT_OPTIONS = 20
+MAX_BUNDLE_CHILDREN = 25
+
+MIN_COST = 1
+
+# Cost is a whole number of downtime points, 1 or more. There is no cost unit:
+# no "days" unit, no coin cost, no item cost. Points are spent at downtime
+# actions; items and coins are spent elsewhere (quests, shops).
+
+# Reward table limits for downtime action entries.
+MAX_ENTRIES = 25
+MAX_ENTRY_ITEMS = 20
+MAX_INT = 2_147_483_647
+
+STATUSES = ("pending", "approved", "rejected")
+CHANGE_STATUSES = ("pending", "approved", "rejected", "reversed")
+LIST_STATUS_ALL = "all"
+
+MAGIC_TYPES = tuple(MagicType.values)
+
+# GROUPS is [(label, [(value, label), ...]), ...]
+RARITIES = tuple(value for _label, choices in GROUPS for value, _label in choices)
+
+# Shop look choices, read from the shop model (never copied).
+SHOP_COLORS = tuple({"value": value, "label": label} for value, label in Shop.Color.choices)
+SHOP_SILHOUETTES = tuple(
+    {"value": value, "label": label} for value, label in Shop.Silhouette.choices
+)
+SHOP_BUILDINGS = tuple({"value": value, "label": label} for value, label in Shop.Building.choices)
+
+# Coin unit. Amounts are stored in copper: 1 pp = 10 gp = 100 sp = 1000 cp.
+COIN_UNITS = {
+    "unit": "copper",
+    "conversion": {
+        "sp": CP_PER_SP,
+        "gp": CP_PER_GP,
+        "pp": CP_PER_PP,
+    },
+}
+
+COIN_UNIT_SENTENCE = (
+    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
+)
+
+# Starting equipment rule for magic starting items by level
+STARTING_EQUIPMENT_RULE = (
+    "Items flagged with no_starting_equipment=true cannot be picked as magic "
+    "starting items. The flag is off by default. Admins can set it on any item."
+)
+
+COIN_RANGE_SENTENCE = "Coin range amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp."
+
+LIMITS = {
+    "max_name": MAX_NAME,
+    "max_description": MAX_DESCRIPTION,
+    "max_text": MAX_TEXT,
+    "max_note": MAX_NOTE,
+    "max_idempotency_key": MAX_IDEMPOTENCY_KEY,
+    "max_pending_per_connection": MAX_PENDING_PER_CONNECTION,
+    "max_stock_lines": MAX_STOCK_LINES,
+    "max_limit": MAX_LIMIT,
+    "default_list_limit": DEFAULT_LIST_LIMIT,
+    "min_cost": MIN_COST,
+    "max_entries": MAX_ENTRIES,
+    "max_entry_items": MAX_ENTRY_ITEMS,
+    "statuses": STATUSES,
+    "change_statuses": CHANGE_STATUSES,
+    "list_status_all": LIST_STATUS_ALL,
+    "magic_types": MAGIC_TYPES,
+    "rarities": RARITIES,
+    "max_symbol": MAX_SYMBOL,
+    "max_unit_name": MAX_UNIT_NAME,
+    "max_int": MAX_INT,
+    "max_slots": MAX_SLOTS,
+    "max_slot_options": MAX_SLOT_OPTIONS,
+    "max_bundle_children": MAX_BUNDLE_CHILDREN,
+    "shop_colors": SHOP_COLORS,
+    "shop_silhouettes": SHOP_SILHOUETTES,
+    "shop_buildings": SHOP_BUILDINGS,
+    "coin_units": COIN_UNITS,
+}
+
+# Maps a field name (as it appears in payloads) to the LIMITS key that governs it.
+# Used by validate() for shared field checks and by describe_mcp to annotate fields.
+FIELD_LIMITS = {
+    "name": "max_name",
+    "description": "max_text",
+    "traits": "max_text",
+    "details": "max_text",
+    "gm_details": "max_text",
+    "keeper_description": "max_text",
+    "note": "max_note",
+    "idempotency_key": "max_idempotency_key",
+    "cost": "min_cost",
+    "limit": "max_limit",
+}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<div class="wm-auth-card">
+  <p class="wm-auth-brand wm-wordmark">{{ APP_NAME }}</p>
+  <p class="wm-auth-tagline">{{ APP_TAGLINE }}</p>
+  {% include "components/page_header.html" with title="Log in" subtitle="Sign in to see your clubs and characters." %}
+  <form method="post" class="wm-form">
+    {% csrf_token %}
+    <!-- NOTE: The form field rendered by {{ form }} uses name="username" (Django default).
+         Because User.USERNAME_FIELD = "email", this field expects an EMAIL ADDRESS.
+         Do not change the field name; Django handles the mapping automatically. -->
+    {{ form }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="wm-form-actions"><button type="submit" class="btn btn-primary w-100">Log in</button></div>
+  </form>
+  <p class="wm-auth-links"><a href="{% url 'mail_public:forgot_password' %}">Forgot password?</a> · <a href="{% url 'about' %}">About</a> · <a href="{% url 'plans' %}">Plans</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% load coins units weights %}<article class="wm-item-card wm-pass{% if full %} wm-item-card--full{% endif %}">
+  <div class="wm-item-card-body">
+  <p class="wm-item-card-brand wm-wordmark">✦ downtime market ✦</p>
+  {% if card.item.symbol %}<p class="wm-item-card-icon" aria-hidden="true">{{ card.item.symbol }}</p>{% endif %}
+  <h2 class="wm-wordmark wm-item-card-name{% if card.item.name|length > 20 %} wm-item-card-name--xlong{% elif card.item.name|length > 13 %} wm-item-card-name--long{% endif %}">{{ card.item.name }}{% if card.item.retired %} (Retired){% endif %}</h2>
+  <ul class="wm-item-card-pills">
+    {% if card.item.rarity %}<li class="wm-pill"><span class="wm-pill-label">Rarity</span> <span class="wm-pill-value">{{ card.item.get_rarity_display }}</span></li>{% endif %}
+    <li class="wm-pill"><span class="wm-pill-label">Value</span> <span class="wm-pill-value">{{ card.item.value_cp|coins_text }}{% if card.item.is_stacked and card.item.value_units > 1 %} per {{ card.item.value_units }} {{ card.item.unit_name }}{% endif %}</span></li>
+    {% if card.item.is_stacked %}
+    <li class="wm-pill"><span class="wm-pill-label">Held</span> <span class="wm-pill-value">{{ card.item|with_units:card.qty }}</span></li>
+    {% else %}
+    <li class="wm-pill"><span class="wm-pill-label">Qty</span> <span class="wm-pill-value">{{ card.qty }}</span></li>
+    {% endif %}
+    {% if card.item.magic_type %}<li class="wm-pill"><span class="wm-pill-label">Type</span> <span class="wm-pill-value">{{ card.item.get_magic_type_display }}</span></li>{% endif %}
+    {% if card.item.weight_hundredth_lb is not None %}
+      {% if card.item.is_stacked %}
+      <li class="wm-pill"><span class="wm-pill-label">Weight</span> <span class="wm-pill-value">{{ card.item.weight_hundredth_lb|weight_display }} per {{ card.item.unit_name }}, {{ card.item|weight_total:card.qty|weight_display:2 }} total</span></li>
+      {% else %}
+      <li class="wm-pill"><span class="wm-pill-label">Weight</span> <span class="wm-pill-value">{{ card.item.weight_hundredth_lb|weight_display }}</span></li>
+      {% endif %}
+    {% endif %}
+  </ul>
+  <hr class="wm-pass-rule">
+  {% if card.item.description %}<div><strong>Description</strong>{{ card.item.description|linebreaks }}</div>{% endif %}
+  {% if card.item.traits %}<div><strong>Traits</strong>{{ card.item.traits|linebreaks }}</div>{% endif %}
+  {% if card.item.details %}<div><strong>Details</strong>{{ card.item.details|linebreaks }}</div>{% endif %}
+  {% if card.use_circles %}{% if card.item.description or card.item.traits or card.item.details %}<hr class="wm-pass-rule">{% endif %}<div class="wm-item-card-uses"><strong>Used</strong> <span class="visually-hidden">{{ card.qty }} boxes to tick</span>{% for _ in card.use_circles %}<span class="wm-use-circle" aria-hidden="true"></span>{% endfor %}{% if card.use_overflow %} <span class="wm-use-more">+{{ card.use_overflow }}</span>{% endif %}</div>{% endif %}
+  </div>
+  <footer class="wm-item-card-footer">{% if owner %}{{ owner }}{% else %}Loot{% endif %} · printed {{ printed_on|date:"Y-m-d" }}</footer>
+</article>

@@ -1,0 +1,15 @@
+{% autoescape off %}
+{% load play_sessions_tags %}
+Session cancelled: {{ session.title }}
+
+The following session has been cancelled:
+
+Date: {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}{% if local_end %} - {{ local_end|session_time:club }}{% endif %}
+
+Location: {{ location }}
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}

@@ -1,0 +1,13 @@
+{% if open_shops %}
+<div class="dropdown no-print shop-switcher" data-wm-tooltip title="Switch shop">
+  <a class="btn btn-sm btn-outline-secondary dropdown-toggle" href="#" role="button"
+     data-bs-toggle="dropdown" aria-expanded="false" aria-label="Switch shop">
+    {% include "components/icon.html" with name="shop" %}
+  </a>
+  <ul class="dropdown-menu dropdown-menu-end">
+    {% for shop in open_shops %}
+    <li><a class="dropdown-item{% if shop == current %} active{% endif %}" href="{% url 'shops:detail' club.slug shop.pk %}" hx-get="{% url 'shops:detail' club.slug shop.pk %}" hx-target="#main" hx-swap="innerHTML" hx-push-url="true"{% if shop == current %} aria-current="page"{% endif %}>{{ shop.name }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}

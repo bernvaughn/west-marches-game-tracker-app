@@ -1,0 +1,22 @@
+{% include "components/card_open.html" with title="Shop" %}
+<dl class="wm-dl wm-item-detail">
+  {% if preview.name %}<dt>Name</dt><dd>{{ preview.name }}</dd>{% endif %}
+  {% if preview.description %}<dt>Description</dt><dd>{{ preview.description|linebreaks }}</dd>{% endif %}
+  {% if preview.keeper_name %}<dt>Keeper name</dt><dd>{{ preview.keeper_name }}</dd>{% endif %}
+  {% if preview.keeper_description %}<dt>Keeper description</dt><dd>{{ preview.keeper_description|linebreaks }}</dd>{% endif %}
+  {% if preview.color %}<dt>Color</dt><dd>{{ preview.color }}</dd>{% endif %}
+  {% if preview.silhouette %}<dt>Silhouette</dt><dd>{{ preview.silhouette }}</dd>{% endif %}
+  {% if preview.building %}<dt>Building</dt><dd>{{ preview.building }}</dd>{% endif %}
+  {% if preview.street_position != 0 %}<dt>Street position</dt><dd>{{ preview.street_position }}</dd>{% endif %}
+  {% if preview.symbol %}<dt>Symbol</dt><dd>{{ preview.symbol }}</dd>{% endif %}
+  <dt>Sell percent</dt><dd>{{ preview.sell_percent }}</dd>
+  <dt>Buy percent</dt><dd>{{ preview.buy_percent }}</dd>
+  {% if preview.open_date %}
+  <dt>Rotation</dt><dd>{{ preview.rotation_name }}</dd>
+  <dt>Opens</dt><dd>{{ preview.open_date }}</dd>
+  <dt>Closes</dt><dd>{{ preview.close_date|default:"no close date" }}</dd>
+  {% else %}
+  <dt>Rotation</dt><dd>None. The shop will not show until a rotation holds it.</dd>
+  {% endif %}
+</dl>
+{% include "components/card_close.html" %}

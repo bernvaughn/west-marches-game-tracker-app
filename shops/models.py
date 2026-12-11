@@ -1,0 +1,148 @@
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
+from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
+
+from accounts.scoping import ClubScopedManager
+
+
+class Shop(models.Model):
+    class Color(models.TextChoices):
+        PARCHMENT = "parchment", "Parchment"
+        FOREST = "forest", "Forest"
+        EMBER = "ember", "Ember"
+        OCEAN = "ocean", "Ocean"
+        VIOLET = "violet", "Violet"
+        SLATE = "slate", "Slate"
+
+    class Silhouette(models.TextChoices):
+        HOODED_TRADER = "hooded_trader", "Hooded trader"
+        DWARF_SMITH = "dwarf_smith", "Dwarf smith"
+        ROBED_MAGE = "robed_mage", "Robed mage"
+        HALFLING_GROCER = "halfling_grocer", "Halfling grocer"
+        ELF_FLETCHER = "elf_fletcher", "Elf fletcher"
+        BURLY_INNKEEPER = "burly_innkeeper", "Burly innkeeper"
+        OLD_ALCHEMIST = "old_alchemist", "Old alchemist"
+        GOBLIN_PEDDLER = "goblin_peddler", "Goblin peddler"
+        WANDERING_BARD = "wandering_bard", "Wandering bard"
+        VEILED_MERCHANT = "veiled_merchant", "Veiled merchant"
+
+    class Building(models.TextChoices):
+        INN = "inn", "Timber inn"
+        SMITHY = "smithy", "Smithy"
+        TOWER = "tower", "Mage's tower"
+        STALL = "stall", "Market stall"
+        TENT = "tent", "Tent"
+        APOTHECARY = "apothecary", "Apothecary"
+        GENERAL_STORE = "general_store", "General store"
+        GUILD_HALL = "guild_hall", "Guild hall"
+        CHAPEL = "chapel", "Chapel"
+        STABLE = "stable", "Stable"
+
+    club_path = "club"
+
+    club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="shops")
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    keeper_name = models.CharField(max_length=200, blank=True)
+    keeper_description = models.TextField(blank=True)
+    sell_percent = models.PositiveIntegerField(default=100)
+    buy_percent = models.PositiveIntegerField(default=50)
+    color = models.CharField(max_length=16, choices=Color.choices, default=Color.PARCHMENT)
+    silhouette = models.CharField(
+        max_length=24, choices=Silhouette.choices, default=Silhouette.HOODED_TRADER
+    )
+    building = models.CharField(
+        max_length=24, choices=Building.choices, default=Building.GENERAL_STORE
+    )
+    street_position = models.PositiveSmallIntegerField(
+        default=0, help_text="Lower numbers stand first on the street."
+    )
+    symbol = models.CharField(max_length=8, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = [Lower("name"), Lower("keeper_name"), "id"]
+
+    def __str__(self):
+        return self.name
+
+
+class ShopStock(models.Model):
+    club_path = "shop__club"
+
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="stock")
+    item = models.ForeignKey("items.Item", on_delete=models.PROTECT, related_name="stock_entries")
+    bundle_units = models.PositiveIntegerField(default=1)
+    quantity = models.PositiveIntegerField(null=True, blank=True)
+    sell_percent = models.PositiveIntegerField(null=True, blank=True)
+    buy_percent = models.PositiveIntegerField(null=True, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        verbose_name_plural = "shop stock"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "item", "bundle_units"], name="unique_shop_item_bundle"
+            ),
+            models.CheckConstraint(
+                condition=Q(bundle_units__gte=1), name="shop_stock_bundle_units_ge_1"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.item} in {self.shop}"
+
+
+class Rotation(models.Model):
+    club_path = "club"
+
+    club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="rotations")
+    name = models.CharField(max_length=200)
+    open_date = models.DateField()
+    close_date = models.DateField(null=True, blank=True)
+    shops = models.ManyToManyField(Shop, blank=True, related_name="rotations")
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-open_date"]
+
+    def __str__(self):
+        return self.name
+
+
+class FavoriteShop(models.Model):
+    """Character's favorite shop or player stall.
+
+    Uses GenericForeignKey to support both Shop (club shops) and Character (player stalls).
+    """
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character",
+        on_delete=models.CASCADE,
+        related_name="favorites",
+    )
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveIntegerField()
+    content_object = GenericForeignKey("content_type", "object_id")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["character", "content_type", "object_id"],
+                name="unique_favorite_per_character_shop",
+            )
+        ]
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.character} -> {self.content_object}"

@@ -1,0 +1,13 @@
+<button
+    type="button"
+    class="btn btn-sm btn-outline-secondary"
+    hx-get="{% url 'starting_equipment:magic_request' club.slug character.pk slot.pk %}"
+    hx-target="#app-modal .modal-content"
+    hx-swap="innerHTML"
+    data-app-modal
+    data-wm-tooltip
+    title="Request a new {{ slot.get_rarity_display|lower }} magic item for this slot"
+    aria-label="Request a new {{ slot.get_rarity_display|lower }} magic item"
+>
+    {% include "components/icon.html" with name="gift" label="Request item" %} Request a new item
+</button>

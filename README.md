@@ -1,0 +1,87 @@
+# Downtime Market
+
+Downtime Market is a game tracker for West Marches style D&D clubs. Game masters give characters coins, items and XP. Players spend their loot between sessions.
+
+What it does:
+
+- **Clubs.** Each club has its own members, item catalogue, shops, characters and data. One club never sees another's.
+- **Characters and the ledger.** Players keep several characters. Every gain or loss of coins or items is a ledger entry with a note and a date.
+- **Shops and selling.** Game masters run shops with stock and buy and sell percentages. Players can also list their junk in their own stall.
+- **Quests and downtime.** Players turn items in for quest rewards and spend downtime points on actions.
+- **Starting equipment.** Clubs set up templates by class and background, with choice groups, packs and starting coins.
+- **Maps and sessions.** Hex maps, session scheduling with RSVPs, and a "ready for the next session" checklist.
+- **AI agent access.** A game master's AI agent can connect over MCP and propose awards, items and shops. A person reviews and approves every proposal on the site.
+
+It is a Django site with server-rendered pages and small htmx fragments, stored in SQLite. See [docs/USER_STORIES.md](docs/USER_STORIES.md) for the stories and [docs/DATA_MODEL.md](docs/DATA_MODEL.md) for a plain-language outline of the records.
+
+## Local development
+
+You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+export DJANGO_DEBUG=1
+uv run python manage.py migrate
+uv run python manage.py seed_demo
+uv run python manage.py runserver
+```
+
+`DJANGO_DEBUG=1` is required. Without it the app refuses to start, because it wants a real `DJANGO_SECRET_KEY` outside debug mode. The tests set it for you.
+
+Open http://127.0.0.1:8000/ and sign in with a demo login. `seed_demo` prints one password for all of them at the end of its output (look for `Password for all:`). It is safe to run again.
+
+| Email | Role |
+| --- | --- |
+| `admin@example.com` | Site admin |
+| `gm@example.com` | Club admin and game master |
+| `alice@example.com` | Player (Aria Windrunner) |
+| `bob@example.com` | Player (Borin Stonefist) |
+
+The data lives in `db.sqlite3` in the project folder. Delete it and run `migrate` and `seed_demo` again for a fresh start. Set `DATABASE_PATH` to keep it somewhere else.
+
+Edited CSS and JS show up without a hard refresh, and local development needs no `collectstatic`.
+
+### Where things are
+
+Each folder at the top level is a Django app: `accounts`, `player_characters`, `items`, `shops`, `ledger`, `quests`, `downtime`, `map`, `play_sessions`, `starting_equipment`, `agent_access` and a few more. `config/` holds the settings and URLs. `scripts/` holds the browser check scripts. Start with each app's `models.py` and `urls.py`.
+
+### Tests and checks
+
+```bash
+uv run pytest                  # the full suite, in parallel
+uv run pytest path/to/test_file.py -k keyword
+uv run ruff check
+uv run ruff format --check
+```
+
+Browser tests and the console sweep need Chromium and are skipped by default:
+
+```bash
+mkdir -p pw-browsers
+PLAYWRIGHT_BROWSERS_PATH=./pw-browsers uv run playwright install chromium
+PLAYWRIGHT_BROWSERS_PATH=./pw-browsers uv run pytest -m browser
+PLAYWRIGHT_BROWSERS_PATH=./pw-browsers uv run python scripts/console_sweep.py
+```
+
+### New clubs and demo data
+
+The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue, a default starting equipment template and a General Store. It seeds no characters, quests or maps. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
+
+The seven standard starting packs are containers with their PHB contents, so a character can open them. Coin bags are containers with a coin range (min, max, optional round-to step) instead of slots; opening one rolls an amount and adds a coin line to the ledger.
+
+`seed_demo` fills a demo club with characters, shops, quests and sessions so every page has something to show. Clubs that already exist do not get seed data added later. [docs/EXISTING_CLUBS.md](docs/EXISTING_CLUBS.md) lists the catch-up commands that bring them up to date.
+
+Additional demo data:
+- **Coin bag**: Coin purse (5 gp to 50 gp, rounded to 5 gp) is a container with a coin range.
+
+### Trying the MCP endpoint
+
+`seed_demo` also creates a local agent token and a pending batch. To try it with the MCP Inspector:
+
+1. Run `npx @modelcontextprotocol/inspector`.
+2. Set the transport to **Streamable HTTP** and the connection type to **Via Proxy**.
+3. Set the URL to `http://localhost:8000/mcp`.
+4. Add the header `Authorization: Bearer wm_demo_local_token_change_me`.
+5. Connect and call the `whoami` tool.
+
+The demo token is for local use only and must never exist on a hosted site. OAuth sign-in also works: pick **OAuth** in the Inspector, add no header, then sign in and approve a club where you are a game master.

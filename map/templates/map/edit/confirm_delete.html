@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Confirm delete{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'map/map.css' %}">
+{% with t="Delete "|add:object_name|add:"?" %}{% include "components/page_header.html" with title=t %}{% endwith %}
+{% include "components/alert.html" with level="warning" text="This cannot be undone." %}
+<form method="post" class="wm-form">
+{% csrf_token %}
+<div class="wm-form-actions">
+<button class="btn btn-danger" type="submit">Yes, delete</button>
+<a class="btn btn-outline-secondary" href="{{ back }}">Cancel</a>
+</div>
+</form>
+{% endblock %}

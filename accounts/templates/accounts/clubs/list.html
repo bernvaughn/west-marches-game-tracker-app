@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Clubs{% endblock %}
+{% block content %}
+{% url 'site_club_new' as new_url %}
+{% include "components/page_header.html" with title="Clubs" subtitle="Every club on this site." action_url=new_url action_label="New club" action_icon="plus-lg" %}
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+  <thead><tr><th>Name</th><th class="num">Members</th></tr></thead>
+  <tbody>
+  {% for c in clubs %}
+    <tr><td><a class="wm-row-link" href="{% url 'club_home' c.slug %}">{{ c.name }}</a></td><td class="num">{{ c.member_count }} member{{ c.member_count|pluralize }}</td></tr>
+  {% empty %}
+    {% include "components/data_table_empty.html" with cols=2 text="No clubs yet." %}
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

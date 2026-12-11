@@ -1,0 +1,21 @@
+{% extends "components/modal_frame.html" %}
+{% block content %}
+<form method="post" action="{{ give_url }}" hx-post="{{ give_url }}" hx-target="#app-modal .modal-content" class="wm-form">
+{{ block.super }}
+</form>
+{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block subtitle %}<p class="wm-page-subtitle">From {{ msg.sender.user.display_name }}: {{ msg.body|truncatechars:80 }}</p>{% endblock %}
+{% block body %}{% include "accounts/inbox/_give_fields.html" %}{% endblock %}
+{% block footer %}
+{% if batch %}
+<p class="text-muted small">Batch: {{ batch|length }} grant{{ batch|length|pluralize }}</p>
+{% endif %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% if batch %}
+<button type="submit" name="action" value="review" class="btn btn-outline-info" formnovalidate>Review Batch</button>
+{% else %}
+<button type="submit" name="action" value="review" class="btn btn-outline-secondary">Review</button>
+{% endif %}
+<button type="submit" name="action" value="add" class="btn btn-primary">Add another item/coin</button>
+{% endblock %}

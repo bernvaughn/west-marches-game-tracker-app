@@ -1,0 +1,1413 @@
+"""Tests for the validate and describe_mcp MCP tools (A24, A30)."""
+
+from datetime import date
+
+import pytest
+from asgiref.sync import async_to_sync
+
+from accounts.models import Membership, User
+from agent_access.change_kinds import _KINDS, ChangeKind, all_kinds
+from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
+from agent_access.mcp.server import server
+from agent_access.mcp.tools_describe import describe_mcp
+from agent_access.mcp.tools_validate import validate
+from agent_access.models import ProposedChange
+from downtime.models import DowntimeAction
+from items.models import Item
+from player_characters.models import Character
+from quests.models import Quest
+from shops.models import Rotation, Shop
+
+pytestmark = [pytest.mark.django_db]
+
+
+# --- Fixtures for sample payloads per kind ---
+
+VALID_PAYLOADS = {
+    "downtime_action_create": {
+        "name": "Test Action",
+        "description": "A test action",
+        "cost": 5,
+        "start_date": "2026-01-01",
+        "end_date": "2026-12-31",
+    },
+    "downtime_action_update": {
+        "name": "Existing Action",
+        "description": "Updated description",
+    },
+    "downtime_action_retire": {
+        "name": "Existing Action",
+        "end_date": "2026-06-01",
+    },
+    "shop_create": {
+        "name": "Test Shop",
+        "description": "A test shop",
+        "keeper_name": "Keeper",
+        "keeper_description": "A keeper",
+        "color": "parchment",
+        "silhouette": "hooded_trader",
+        "building": "general_store",
+        "street_position": 0,
+        "symbol": "",
+        "sell_percent": 100,
+        "buy_percent": 50,
+    },
+    "shop_stock_update": {
+        "shop_id": 1,
+        "lines": [{"action": "add", "item_id": 1, "quantity": 10}],
+    },
+    "quest_create": {
+        "name": "Test Quest",
+        "description": "A test quest",
+        "requirements": [{"item_id": 1, "quantity": 1}],
+        "rewards": [{"coins": 100}],
+    },
+    "quest_update": {
+        "name": "Existing Quest",
+        "description": "Updated description",
+    },
+    "quest_retire": {
+        "name": "Existing Quest",
+        "end_date": "2026-06-01",
+    },
+}
+
+
+def _make_context(gm_connection):
+    """Create a mock context for tool calls."""
+    connection = gm_connection[0]
+
+    class MockContext:
+        def __init__(self, connection):
+            self.connection = connection
+            self.club = connection.club
+            self.user = connection.user
+
+    return MockContext(connection)
+
+
+# --- Test: bad date format ---
+
+
+def test_validate_bad_start_date_format(gm_connection, club):
+    """Invalid start_date format reports a clear error, does not crash."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "Test Action",
+        "cost": 1,
+        "start_date": "garbage",
+    }
+    result = validate(ctx, kind="downtime_action_create", payload=payload)
+
+    assert result["valid"] is False
+    assert any("start_date must be an ISO date" in e for e in result["errors"])
+
+
+def test_validate_bad_end_date_format(gm_connection, club):
+    """Invalid end_date format reports a clear error, does not crash."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "Test Action",
+        "cost": 1,
+        "end_date": "not-a-date",
+    }
+    result = validate(ctx, kind="downtime_action_create", payload=payload)
+
+    assert result["valid"] is False
+    assert any("end_date must be an ISO date" in e for e in result["errors"])
+
+
+# --- Test: every error at once ---
+
+
+def test_validate_reports_all_errors_at_once(gm_connection, club):
+    """One payload with multiple violations reports all errors."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "x" * (LIMITS["max_name"] + 1),
+        "description": "x" * (LIMITS["max_text"] + 1),
+        "cost": 0,
+        "start_date": "2026-12-31",
+        "end_date": "2026-01-01",
+    }
+    note = "x" * (LIMITS["max_note"] + 1)
+
+    result = validate(ctx, kind="downtime_action_create", payload=payload, note=note)
+
+    assert result["valid"] is False
+    error_text = "; ".join(result["errors"])
+    assert "name must be at most" in error_text
+    assert "description must be at most" in error_text
+    assert "cost must be at least" in error_text
+    assert "end_date must not be before start_date" in error_text
+    assert "note must be at most" in error_text
+
+
+def test_validate_shop_bad_colour_and_percent(gm_connection, club):
+    """Shop payload with bad colour and bad percent gives both field errors via kind.validate."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "Test Shop",
+        "color": "not-a-valid-color",
+        "sell_percent": 2000,
+    }
+    result = validate(ctx, kind="shop_create", payload=payload)
+
+    assert result["valid"] is False
+    assert any("color" in e.lower() for e in result["errors"])
+    assert any("sell_percent" in e.lower() or "percent" in e.lower() for e in result["errors"])
+
+
+def test_validate_reports_shared_and_kind_errors_together(gm_connection, club):
+    """Shared field error and kind error both reported in one call."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "x" * (LIMITS["max_name"] + 1),
+        "color": "not-a-valid-color",
+    }
+    result = validate(ctx, kind="shop_create", payload=payload)
+
+    assert result["valid"] is False
+    error_text = "; ".join(result["errors"])
+    assert "name must be at most" in error_text
+    assert any("color" in e.lower() for e in result["errors"])
+
+
+# --- Test: no duplicate errors per field ---
+
+
+def test_validate_no_duplicate_errors_shop(gm_connection, club):
+    """Shop with too-long name and bad colour reports one error per field."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "x" * (LIMITS["max_name"] + 1),
+        "color": "not-a-valid-color",
+    }
+    result = validate(ctx, kind="shop_create", payload=payload)
+
+    assert result["valid"] is False
+    name_errors = [e for e in result["errors"] if "name" in e and "at most" in e]
+    color_errors = [e for e in result["errors"] if "color" in e.lower()]
+    assert len(name_errors) == 1, f"Expected 1 name error, got {len(name_errors)}"
+    assert len(color_errors) >= 1, f"Expected at least 1 color error, got {len(color_errors)}"
+
+
+def test_validate_no_duplicate_errors_bad_date(gm_connection, club):
+    """Bad date format reports one error per date field."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "Test Action",
+        "cost": 1,
+        "start_date": "garbage",
+        "end_date": "not-a-date",
+    }
+    result = validate(ctx, kind="downtime_action_create", payload=payload)
+
+    assert result["valid"] is False
+    start_errors = [e for e in result["errors"] if "start_date" in e and "ISO date" in e]
+    end_errors = [e for e in result["errors"] if "end_date" in e and "ISO date" in e]
+    assert len(start_errors) == 1, f"Expected 1 start_date error, got {len(start_errors)}"
+    assert len(end_errors) == 1, f"Expected 1 end_date error, got {len(end_errors)}"
+
+
+# --- Test: duplicate name, unknown item id, bad date, pending cap ---
+
+
+def test_validate_duplicate_name_warning(gm_connection, club):
+    """Pending same-name proposal warns and still returns valid: true."""
+    ctx = _make_context(gm_connection)
+    connection = gm_connection[0]
+
+    ProposedChange.objects.create(
+        club=club,
+        connection=connection,
+        kind="downtime_action_create",
+        payload={"name": "Duplicate Action", "cost": 1},
+        status=ProposedChange.Status.PENDING,
+    )
+
+    result = validate(
+        ctx,
+        kind="downtime_action_create",
+        payload={"name": "Duplicate Action", "cost": 2},
+    )
+
+    assert result["valid"] is True
+    assert any("pending" in w.lower() and "name" in w.lower() for w in result["warnings"])
+
+
+def test_validate_idempotency_key_reuse_warning(gm_connection, club):
+    """Reused idempotency key warns and still returns valid: true."""
+    ctx = _make_context(gm_connection)
+    connection = gm_connection[0]
+
+    existing = ProposedChange.objects.create(
+        club=club,
+        connection=connection,
+        kind="downtime_action_create",
+        payload={"name": "Existing", "cost": 1},
+        idempotency_key="reuse-key",
+        status=ProposedChange.Status.PENDING,
+    )
+
+    result = validate(
+        ctx,
+        kind="downtime_action_create",
+        payload={"name": "New Action", "cost": 2},
+        idempotency_key="reuse-key",
+    )
+
+    assert result["valid"] is True
+    assert any("idempotency" in w.lower() for w in result["warnings"])
+    assert str(existing.pk) in result["warnings"][0]
+
+
+def test_validate_unknown_item_id_shop_stock(gm_connection, club, game_master):
+    """Unknown item id in shop_stock_update is reported."""
+    shop = Shop.objects.create(
+        club=club,
+        name="Test Shop",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+    )
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "shop_id": shop.pk,
+        "lines": [{"action": "add", "item_id": 99999, "quantity": 1}],
+    }
+    result = validate(ctx, kind="shop_stock_update", payload=payload)
+
+    assert result["valid"] is False
+    assert any("unknown" in e.lower() or "item" in e.lower() for e in result["errors"])
+
+
+def test_validate_bad_date_order(gm_connection, club):
+    """end_date before start_date is reported."""
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "name": "Test Action",
+        "cost": 1,
+        "start_date": "2026-12-31",
+        "end_date": "2026-01-01",
+    }
+    result = validate(ctx, kind="downtime_action_create", payload=payload)
+
+    assert result["valid"] is False
+    assert any("end_date" in e and "before" in e for e in result["errors"])
+
+
+def test_validate_pending_cap(gm_connection, club):
+    """Pending cap is reported when at limit."""
+    ctx = _make_context(gm_connection)
+    connection = gm_connection[0]
+
+    cap = LIMITS["max_pending_per_connection"]
+    for i in range(cap):
+        ProposedChange.objects.create(
+            club=club,
+            connection=connection,
+            kind="downtime_action_create",
+            payload={"name": f"Action {i}", "cost": 1},
+            status=ProposedChange.Status.PENDING,
+        )
+
+    result = validate(
+        ctx,
+        kind="downtime_action_create",
+        payload={"name": "New Action", "cost": 1},
+    )
+
+    assert result["valid"] is False
+    assert any(
+        "pending" in e.lower() and ("cap" in e.lower() or "at most" in e.lower())
+        for e in result["errors"]
+    )
+    assert result["pending"]["count"] == cap
+    assert result["pending"]["cap"] == cap
+
+
+# --- Test: covers every registered kind ---
+
+
+@pytest.mark.parametrize("kind_obj", all_kinds(), ids=lambda k: k.key)
+def test_validate_covers_every_kind(gm_connection, club, kind_obj):
+    """Every registered kind can be validated with empty payload (returns structured error)."""
+    ctx = _make_context(gm_connection)
+
+    result = validate(ctx, kind=kind_obj.key, payload={})
+
+    assert "valid" in result
+    assert "errors" in result
+    assert "warnings" in result
+    assert "cleaned" in result
+    assert "diff" in result
+    assert "pending" in result
+    assert result["valid"] is False
+    assert isinstance(result["errors"], list)
+    assert len(result["errors"]) > 0
+
+
+# Guard test: every kind must have a valid sample payload
+VALID_SAMPLES = {
+    "downtime_action_create": VALID_PAYLOADS["downtime_action_create"],
+    "downtime_action_update": VALID_PAYLOADS["downtime_action_update"],
+    "downtime_action_retire": VALID_PAYLOADS["downtime_action_retire"],
+    "shop_create": VALID_PAYLOADS["shop_create"],
+    "shop_stock_update": {
+        "shop_id": 1,
+        "lines": [{"action": "add", "item_id": 1, "quantity": 10}],
+    },
+    "item_create": {
+        "name": "Test Item",
+        "description": "A test item",
+        "symbol": "TI",
+        "value_cp": 100,
+    },
+    "item_update": {
+        "name": "Existing Item",
+        "description": "Updated description",
+    },
+    "item_retire": {
+        "name": "Existing Item",
+    },
+    "feature_request": {
+        "text": "Add a new feature",
+    },
+    "bundle": {
+        "name": "Test Bundle",
+        "children": [
+            {
+                "temp_id": "$item1",
+                "kind": "item_create",
+                "payload": {
+                    "name": "Test Item",
+                    "description": "A test item",
+                    "symbol": "TI",
+                    "value_cp": 100,
+                },
+            },
+        ],
+    },
+    "quest_create": VALID_PAYLOADS["quest_create"],
+    "quest_update": VALID_PAYLOADS["quest_update"],
+    "quest_retire": VALID_PAYLOADS["quest_retire"],
+    "rotation_create": {
+        "name": "Test Rotation",
+        "start_date": "2026-01-01",
+        "end_date": "2026-12-31",
+        "shops": [{"shop_id": 1}],
+    },
+    "rotation_update": {"rotation_id": 1, "name": "Updated Rotation"},
+    "rotation_retire": {"rotation_id": 1, "end_date": "2026-06-01"},
+}
+
+
+def test_every_kind_has_valid_sample():
+    """Guard: every registered kind must have a valid sample payload in VALID_SAMPLES."""
+    # Test-only kinds registered dynamically in other tests (e.g., test_changes_model.py)
+    # are not production kinds and don't need samples in this guard test.
+    test_only_kinds = {"audit_kind", "meta_kind"}
+    registered_keys = {k.key for k in all_kinds() if k.key not in test_only_kinds}
+    sample_keys = set(VALID_SAMPLES.keys())
+    missing = registered_keys - sample_keys
+    assert not missing, f"Kinds missing valid sample payloads: {missing}"
+
+
+def _setup_for_kind(club, kind_key):
+    """Set up prerequisite objects for a kind's valid sample."""
+    if kind_key == "downtime_action_update":
+        DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
+    elif kind_key == "downtime_action_retire":
+        DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
+    elif kind_key == "shop_stock_update":
+        Shop.objects.create(
+            club=club,
+            name="Test Shop",
+            color="parchment",
+            silhouette="hooded_trader",
+            building="general_store",
+        )
+        Item.objects.create(club=club, name="Test Item")
+    elif kind_key in ("item_update", "item_retire"):
+        Item.objects.create(club=club, name="Existing Item", description="Original")
+    elif kind_key in ("quest_update", "quest_retire"):
+        Quest.objects.create(club=club, name="Existing Quest", description="Original")
+    elif kind_key == "quest_create":
+        # Create an item first so item_id=1 exists for the requirement
+        Item.objects.create(club=club, name="Test Item", value_cp=100)
+    elif kind_key == "rotation_create":
+        Shop.objects.create(club=club, name="Test Shop")
+    elif kind_key in ("rotation_update", "rotation_retire"):
+        Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
+
+
+@pytest.mark.parametrize("kind_key,payload", VALID_SAMPLES.items())
+def test_validate_valid_sample(gm_connection, club, kind_key, payload):
+    """Valid sample payload returns valid: true and non-empty diff."""
+    _setup_for_kind(club, kind_key)
+    ctx = _make_context(gm_connection)
+
+    result = validate(ctx, kind=kind_key, payload=payload)
+
+    assert result["valid"] is True, f"Errors: {result['errors']}"
+    assert result["errors"] == []
+    assert result["cleaned"] != {}
+    assert len(result["diff"]) > 0
+
+
+# --- Test: club scoping ---
+
+
+def test_validate_club_scoping_shop_stock(
+    gm_connection, other_club_gm_connection, club, other_club, game_master
+):
+    """Another club's shop id is 'unknown' to this connection."""
+    other_shop = Shop.objects.create(
+        club=other_club,
+        name="Other Shop",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+    )
+    ctx = _make_context(gm_connection)
+
+    payload = {
+        "shop_id": other_shop.pk,
+        "lines": [{"action": "add", "item_id": 1, "quantity": 1}],
+    }
+    result = validate(ctx, kind="shop_stock_update", payload=payload)
+
+    assert result["valid"] is False
+    assert any("shop" in e.lower() and "in this club" in e.lower() for e in result["errors"])
+
+
+# --- Test: describe_mcp ---
+
+
+def test_describe_mcp_structure(gm_connection):
+    """describe_mcp returns the expected structure."""
+    ctx = _make_context(gm_connection)
+    result = describe_mcp(ctx)
+
+    assert "tools" in result
+    assert "kinds" in result
+    assert "limits" in result
+    assert "allowed_values" in result
+    assert "cost_rule" in result
+
+    assert isinstance(result["tools"], list)
+    assert len(result["tools"]) > 0
+    tool_names = {t["name"] for t in result["tools"]}
+    assert "validate" in tool_names
+    assert "describe_mcp" in tool_names
+    assert "whoami" in tool_names
+
+    assert isinstance(result["kinds"], list)
+    kind_keys = {k["key"] for k in result["kinds"]}
+    registered_keys = {k.key for k in all_kinds()}
+    assert kind_keys == registered_keys
+
+    assert isinstance(result["limits"], dict)
+    for key, value in LIMITS.items():
+        if isinstance(value, int) and not isinstance(value, bool):
+            assert key in result["limits"]
+            assert result["limits"][key] == value
+
+    assert isinstance(result["allowed_values"], dict)
+    for key, value in LIMITS.items():
+        if not (isinstance(value, int) and not isinstance(value, bool)):
+            assert key in result["allowed_values"]
+
+
+def test_describe_mcp_limits_plus_allowed_equals_LIMITS(gm_connection):
+    """limits + allowed_values together equal LIMITS (JSON-normalised)."""
+    ctx = _make_context(gm_connection)
+    result = describe_mcp(ctx)
+
+    combined = {}
+    combined.update(result["limits"])
+    combined.update(result["allowed_values"])
+
+    normalized_limits = {}
+    for key, value in LIMITS.items():
+        if isinstance(value, (tuple, set)):
+            normalized_limits[key] = list(value)
+        elif isinstance(value, dict):
+            normalized_limits[key] = {
+                k: (list(v) if isinstance(v, (tuple, set)) else v) for k, v in value.items()
+            }
+        else:
+            normalized_limits[key] = value
+
+    assert combined == normalized_limits
+
+
+def test_describe_mcp_tools_have_fields_with_limits(gm_connection):
+    """Tool fields carry the right limit from FIELD_LIMITS."""
+    ctx = _make_context(gm_connection)
+    result = describe_mcp(ctx)
+
+    validate_tool = next((t for t in result["tools"] if t["name"] == "validate"), None)
+    assert validate_tool is not None
+
+    field_names = {f["name"] for f in validate_tool["fields"]}
+    assert "kind" in field_names
+    assert "payload" in field_names
+    assert "note" in field_names
+    assert "idempotency_key" in field_names
+
+    note_field = next((f for f in validate_tool["fields"] if f["name"] == "note"), None)
+    assert note_field is not None
+    assert "limit" in note_field
+    assert note_field["limit"]["key"] == "max_note"
+    assert note_field["limit"]["value"] == LIMITS["max_note"]
+
+
+def test_describe_mcp_propose_tools_have_idempotency_key(gm_connection):
+    """propose_* and validate tools have accepts_idempotency_key=true."""
+    ctx = _make_context(gm_connection)
+    result = describe_mcp(ctx)
+
+    excluded_tools = {"propose_item"}
+    for tool in result["tools"]:
+        if tool["name"] in excluded_tools:
+            continue
+        if tool["name"].startswith("propose_") or tool["name"] == "validate":
+            assert tool["accepts_idempotency_key"] is True, (
+                f"{tool['name']} should accept idempotency_key"
+            )
+
+
+def test_describe_mcp_read_only_flag(gm_connection):
+    """
+    read_only flag is false for propose_*, update_*, and
+    report_to_site_admins; true for read tools.
+    """
+    ctx = _make_context(gm_connection)
+    result = describe_mcp(ctx)
+
+    for tool in result["tools"]:
+        is_write = (
+            tool["name"].startswith("propose_")
+            or tool["name"].startswith("update_")
+            or tool["name"] == "report_to_site_admins"
+        )
+        if is_write:
+            assert tool["read_only"] is False, f"{tool['name']} should not be read_only"
+        else:
+            # validate, describe_mcp, and all lookup/list/get tools are read_only
+            assert tool["read_only"] is True, f"{tool['name']} should be read_only"
+
+
+# --- Key test: same limits as propose tools ---
+
+PROPOSE_TOOL_LIMITS = [
+    (
+        "propose_downtime_action",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_downtime_action_update",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_downtime_action_retire",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_shop", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_shop_stock",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_awards",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_update",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_retire",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_downtime_action",
+        "description",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_shop", "description", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_shop",
+        "keeper_description",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_downtime_action",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_downtime_action", "cost", "min_cost", lambda lim: lim, lambda lim: lim - 1),
+    ("propose_downtime_action_update", "cost", "min_cost", lambda lim: lim, lambda lim: lim - 1),
+    # propose_item fields
+    ("propose_item", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item", "description", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item", "traits", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item", "details", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item", "gm_details", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    # note fields for tools that accept note
+    (
+        "propose_downtime_action",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_downtime_action_update",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_downtime_action_retire",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_shop", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    # propose_quest fields
+    (
+        "propose_quest",
+        "description",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_quest", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_quest",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_update",
+        "description",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_update",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_update",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_retire",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_quest_retire",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_update",
+        "name",
+        "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_update",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_update",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_retire",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_rotation_retire",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_shop_stock", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    # propose_item fields
+    ("propose_item", "symbol", "max_symbol", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item",
+        "unit_name",
+        "max_unit_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_item", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    # propose_item_update fields
+    ("propose_item_update", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item_update",
+        "description",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_item_update",
+        "symbol",
+        "max_symbol",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_item_update",
+        "unit_name",
+        "max_unit_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    ("propose_item_update", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item_update",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    # propose_item_retire fields
+    ("propose_item_retire", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    ("propose_item_retire", "note", "max_note", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
+    (
+        "propose_item_retire",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    # propose_feature_request fields
+    (
+        "propose_feature_request",
+        "text",
+        "max_text",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_feature_request",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_feature_request",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    # propose_bundle fields (propose_bundle enforces note and idempotency_key;
+    # name length is enforced by the shared-field check in validate_proposal)
+    (
+        "propose_bundle",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_bundle",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+]
+
+
+def _base_payload_for_tool(tool_name: str, club) -> dict:
+    """Return a base valid payload for a propose tool's kind."""
+    if tool_name == "propose_downtime_action":
+        return {"name": "Test Action", "cost": 1}
+    elif tool_name == "propose_downtime_action_update":
+        DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
+        return {"name": "Existing Action", "description": "Updated"}
+    elif tool_name == "propose_downtime_action_retire":
+        DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
+        return {"name": "Existing Action"}
+    elif tool_name == "propose_shop":
+        return {"name": "Test Shop"}
+    elif tool_name == "propose_shop_stock":
+        shop = Shop.objects.create(
+            club=club,
+            name="Test Shop",
+            color="parchment",
+            silhouette="hooded_trader",
+            building="general_store",
+        )
+        item = Item.objects.create(club=club, name="Test Item")
+        return {
+            "shop_id": shop.pk,
+            "lines": [{"action": "add", "item_id": item.pk, "quantity": 1}],
+        }
+    elif tool_name == "propose_item":
+        return {"name": "Test Item", "description": "A test item"}
+    elif tool_name == "propose_item_update":
+        Item.objects.create(club=club, name="Existing Item", description="Original")
+        return {"name": "Existing Item", "description": "Updated description"}
+    elif tool_name == "propose_item_retire":
+        Item.objects.create(club=club, name="Existing Item", description="Original")
+        return {"name": "Existing Item"}
+    elif tool_name == "propose_feature_request":
+        return {"text": "Add a new feature"}
+    elif tool_name == "propose_quest":
+        Item.objects.create(club=club, name="Test Item", value_cp=100)
+        return {
+            "name": "Test Quest",
+            "requirements": [{"item_id": 1, "quantity": 1}],
+            "rewards": [{"coins": 100}],
+        }
+    elif tool_name == "propose_quest_update":
+        Quest.objects.create(club=club, name="Existing Quest", description="Original")
+        return {"name": "Existing Quest", "description": "Updated"}
+    elif tool_name == "propose_quest_retire":
+        Quest.objects.create(club=club, name="Existing Quest", description="Original")
+        return {"name": "Existing Quest"}
+    elif tool_name == "propose_rotation":
+        Shop.objects.create(club=club, name="Test Shop")
+        return {"name": "Test Rotation", "shops": [{"shop_id": 1}]}
+    elif tool_name == "propose_rotation_update":
+        Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
+        return {"rotation_id": 1, "name": "Updated Rotation"}
+    elif tool_name == "propose_rotation_retire":
+        Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
+        return {"rotation_id": 1, "end_date": "2026-06-01"}
+    elif tool_name == "propose_awards":
+        user = User.objects.create_user(
+            "awards@example.com", password="pw", display_name="Awards User"
+        )
+        membership = Membership.objects.create(user=user, club=club, is_game_master=True)
+        character = Character.objects.create(club=club, owner=membership, name="Test Character")
+        return {
+            "lines": [{"character_id": character.pk, "coins_cp": 5}],
+        }
+    elif tool_name == "propose_bundle":
+        return {"items": [{"temp_id": "$rope", "name": "Test Item"}]}
+    return {}
+
+
+def _create_resource_for_tool(tool_name: str, club, name: str) -> None:
+    """Create a resource with the given name for tools that require existing resources."""
+    if tool_name in ("propose_downtime_action_update", "propose_downtime_action_retire"):
+        DowntimeAction.objects.create(club=club, name=name, cost=1)
+    elif tool_name in ("propose_item_update", "propose_item_retire"):
+        Item.objects.create(club=club, name=name, description="Original")
+    elif tool_name in ("propose_quest_update", "propose_quest_retire"):
+        Quest.objects.create(club=club, name=name, description="Original")
+    elif tool_name in ("propose_rotation_update", "propose_rotation_retire"):
+        Rotation.objects.create(club=club, name=name, open_date=date(2026, 1, 1))
+
+
+def _kind_for_tool(tool_name: str) -> str:
+    """Map propose tool name to change kind key."""
+    mapping = {
+        "propose_downtime_action": "downtime_action_create",
+        "propose_downtime_action_update": "downtime_action_update",
+        "propose_downtime_action_retire": "downtime_action_retire",
+        "propose_shop": "shop_create",
+        "propose_shop_stock": "shop_stock_update",
+        "propose_item": "item_create",
+        "propose_item_update": "item_update",
+        "propose_item_retire": "item_retire",
+        "propose_feature_request": "feature_request",
+        "propose_bundle": "bundle",
+        "propose_quest": "quest_create",
+        "propose_quest_update": "quest_update",
+        "propose_quest_retire": "quest_retire",
+        "propose_rotation": "rotation_create",
+        "propose_rotation_update": "rotation_update",
+        "propose_rotation_retire": "rotation_retire",
+    }
+    return mapping.get(tool_name, tool_name.replace("propose_", ""))
+
+
+@pytest.mark.parametrize(
+    "tool_name,field_name,limit_key,valid_factory,invalid_factory", PROPOSE_TOOL_LIMITS
+)
+def test_validate_agrees_with_propose_tool_limits(
+    mcp, gm_connection, club, tool_name, field_name, limit_key, valid_factory, invalid_factory
+):
+    """validate agrees with each propose tool on field limits.
+
+    Reads the limit from describe_mcp and from the tool's own field entry,
+    then drives propose at-limit (accepted) and limit+1 (refused).
+    Validates that validate agrees.
+    """
+    _, secret = gm_connection
+
+    # Get limits from describe_mcp (via mcp fixture, so real endpoint)
+    describe_result = mcp(secret, "describe_mcp")
+    assert describe_result[0] == 200
+    describe = describe_result[1].get("structuredContent", describe_result[1])
+    limit_value = describe["limits"][limit_key]
+
+    # Also get limit from the tool's own field entry
+    tool_info = next((t for t in describe["tools"] if t["name"] == tool_name), None)
+    assert tool_info is not None, f"Tool {tool_name} not in describe_mcp"
+    field_info = next((f for f in tool_info["fields"] if f["name"] == field_name), None)
+    if field_info and "limit" in field_info:
+        field_limit = field_info["limit"]["value"]
+        assert field_limit == limit_value, (
+            f"Tool field limit {field_limit} != describe_mcp limit {limit_value}"
+        )
+
+    base_payload = _base_payload_for_tool(tool_name, club)
+
+    # Test valid value (at limit) - call propose tool
+    valid_payload = {**base_payload, field_name: valid_factory(limit_value)}
+    if field_name == "cost":
+        valid_payload[field_name] = limit_value
+    if field_name == "name" and tool_name in (
+        "propose_downtime_action_update",
+        "propose_downtime_action_retire",
+        "propose_item_update",
+        "propose_item_retire",
+        "propose_quest_update",
+        "propose_quest_retire",
+    ):
+        _create_resource_for_tool(tool_name, club, valid_payload["name"])
+    if tool_name == "propose_downtime_action_update" and field_name == "name":
+        valid_payload["description"] = "Updated description"
+    if field_name == "unit_name" and tool_name in ("propose_item", "propose_item_update"):
+        valid_payload["is_stacked"] = True
+
+    # Separate idempotency_key from payload for propose tool call
+    idempotency_key = valid_payload.pop("idempotency_key", None)
+    propose_args = {**valid_payload}
+    if idempotency_key:
+        propose_args["idempotency_key"] = idempotency_key
+
+    propose_result = mcp(secret, tool_name, **propose_args)
+    assert propose_result[0] == 200, f"Propose tool {tool_name} rejected valid payload at limit"
+    assert not propose_result[1].get("isError", False), (
+        f"Propose tool {tool_name} returned error for valid payload: {propose_result[1]}"
+    )
+
+    # Now run validate with same input (without idempotency_key) - must be valid
+    # propose_awards has no registered change kind, so validate() cannot be used.
+    if tool_name != "propose_awards":
+        kind_key = _kind_for_tool(tool_name)
+        ctx = _make_context(gm_connection)
+        # Extract note and idempotency_key from payload for validate call
+        validate_note = valid_payload.pop("note", "")
+        validate_idempotency_key = valid_payload.pop("idempotency_key", "")
+        validate_result = validate(
+            ctx,
+            kind=kind_key,
+            payload=valid_payload,
+            note=validate_note,
+            idempotency_key=validate_idempotency_key,
+        )
+        assert validate_result["valid"] is True, (
+            f"Validate rejected valid {field_name} at limit: {validate_result['errors']}"
+        )
+
+    # Test invalid value (over limit) - call propose tool
+    invalid_payload = {**base_payload, field_name: invalid_factory(limit_value)}
+    if field_name == "cost":
+        invalid_payload[field_name] = limit_value - 1
+
+    invalid_idempotency_key = None
+    # For cost/idempotency_key field tests on propose_downtime_action/_update,
+    # modify name to avoid duplicate-name short-circuit before cost/idempotency_key checks
+    if field_name in ("cost", "idempotency_key") and tool_name in (
+        "propose_downtime_action",
+        "propose_downtime_action_update",
+    ):
+        invalid_payload["name"] = invalid_payload.get("name", "Test Action") + "-invalid"
+    # Use a unique idempotency key to avoid collision with the valid test
+    if "idempotency_key" in invalid_payload:
+        invalid_payload["idempotency_key"] = invalid_payload["idempotency_key"] + "-invalid"
+        invalid_idempotency_key = invalid_payload["idempotency_key"]
+
+    # For name field tests, modify name to be unique
+    if field_name == "name" and tool_name in (
+        "propose_downtime_action",
+        "propose_downtime_action_update",
+        "propose_downtime_action_retire",
+        "propose_shop",
+    ):
+        invalid_payload["name"] = invalid_payload["name"] + "-invalid"
+    # For non-name field tests on tools that check pending name,
+    # use a unique name to avoid finding the valid-case pending change
+    if field_name != "name" and tool_name in (
+        "propose_item",
+        "propose_item_update",
+        "propose_item_retire",
+    ):
+        invalid_payload["name"] = invalid_payload.get("name", "Test Item") + "-invalid"
+    # For update/retire tools, ensure resource exists with (possibly modified) name
+    if tool_name in (
+        "propose_downtime_action_update",
+        "propose_downtime_action_retire",
+        "propose_item_update",
+        "propose_item_retire",
+        "propose_quest_update",
+        "propose_quest_retire",
+    ):
+        _create_resource_for_tool(tool_name, club, invalid_payload["name"])
+
+    if field_name == "unit_name" and tool_name in ("propose_item", "propose_item_update"):
+        invalid_payload["is_stacked"] = True
+
+    # Copy idempotency_key for propose call (needed for validate)
+    propose_args_invalid = {**invalid_payload}
+    if invalid_idempotency_key:
+        propose_args_invalid["idempotency_key"] = invalid_idempotency_key
+
+    propose_result_invalid = mcp(secret, tool_name, **propose_args_invalid)
+    assert propose_result_invalid[0] == 200
+    assert propose_result_invalid[1].get("isError", False), (
+        f"Propose tool {tool_name} accepted invalid {field_name}"
+    )
+    # Assert refusal message names the field
+    error_text = str(propose_result_invalid[1])
+    if field_name == "cost":
+        assert "cost" in error_text and "at least" in error_text
+    elif field_name in (
+        "name",
+        "description",
+        "keeper_description",
+        "note",
+        "idempotency_key",
+        "symbol",
+        "unit_name",
+    ):
+        assert field_name in error_text
+        assert "at most" in error_text or "exceeds" in error_text
+
+    # Now run validate with same invalid input
+    # propose_awards has no registered change kind, so validate() cannot be used.
+    if tool_name != "propose_awards":
+        validate_note = invalid_payload.pop("note", "")
+        validate_idempotency_key = invalid_idempotency_key or ""
+        validate_result_invalid = validate(
+            ctx,
+            kind=kind_key,
+            payload=invalid_payload,
+            note=validate_note,
+            idempotency_key=validate_idempotency_key,
+        )
+        assert validate_result_invalid["valid"] is False
+        if field_name == "cost":
+            assert any("cost" in e and "at least" in e for e in validate_result_invalid["errors"])
+        elif field_name in (
+            "name",
+            "description",
+            "keeper_description",
+            "note",
+            "idempotency_key",
+            "symbol",
+            "unit_name",
+        ):
+            assert any(
+                field_name in e and ("at most" in e or "exceeds" in e)
+                for e in validate_result_invalid["errors"]
+            )
+
+
+def test_validate_pending_cap_agrees_with_propose(mcp, gm_connection, club):
+    """validate and propose tools agree on pending cap."""
+    _, secret = gm_connection
+    ctx = _make_context(gm_connection)
+    connection = gm_connection[0]
+
+    cap = LIMITS["max_pending_per_connection"]
+
+    for i in range(cap):
+        ProposedChange.objects.create(
+            club=club,
+            connection=connection,
+            kind="downtime_action_create",
+            payload={"name": f"Action {i}", "cost": 1},
+            status=ProposedChange.Status.PENDING,
+        )
+
+    result = validate(
+        ctx,
+        kind="downtime_action_create",
+        payload={"name": "New Action", "cost": 1},
+    )
+
+    assert result["valid"] is False
+    assert any(
+        "pending" in e.lower() and ("cap" in e.lower() or "at most" in e.lower())
+        for e in result["errors"]
+    )
+
+    # Now call propose tool - should also refuse
+    propose_result = mcp(secret, "propose_downtime_action", name="Another Action", cost=1)
+    assert propose_result[0] == 200
+    assert propose_result[1].get("isError", False), "Propose tool accepted over pending cap"
+
+
+def test_propose_tool_completeness(gm_connection):
+    """Guard: every registered propose_* tool is in PROPOSE_TOOL_LIMITS table."""
+    _make_context(gm_connection)
+    tools = async_to_sync(server.list_tools)()
+    propose_tools = {t.name for t in tools if t.name.startswith("propose_")}
+    table_tools = {entry[0] for entry in PROPOSE_TOOL_LIMITS}
+    missing = propose_tools - table_tools
+    assert not missing, f"Propose tools missing from PROPOSE_TOOL_LIMITS: {missing}"
+
+
+def test_describe_mcp_limits_match_propose_enforcement(gm_connection):
+    """describe_mcp limits match what propose tools enforce."""
+    ctx = _make_context(gm_connection)
+    result = describe_mcp(ctx)
+
+    assert "max_name" in result["limits"]
+    assert result["limits"]["max_name"] == LIMITS["max_name"]
+    assert "max_text" in result["limits"]
+    assert result["limits"]["max_text"] == LIMITS["max_text"]
+    assert "max_note" in result["limits"]
+    assert result["limits"]["max_note"] == LIMITS["max_note"]
+    assert "max_idempotency_key" in result["limits"]
+    assert result["limits"]["max_idempotency_key"] == LIMITS["max_idempotency_key"]
+    assert "min_cost" in result["limits"]
+    assert result["limits"]["min_cost"] == LIMITS["min_cost"]
+    assert "max_pending_per_connection" in result["limits"]
+    assert result["limits"]["max_pending_per_connection"] == LIMITS["max_pending_per_connection"]
+
+
+# --- Auth test ---
+
+
+def test_validate_unauthenticated(mcp_raw):
+    """Unauthenticated call to validate returns 401."""
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "validate",
+            "arguments": {"kind": "downtime_action_create", "payload": {}},
+        },
+    }
+    response = mcp_raw(None, body)
+    assert response.status_code == 401
+
+
+def test_describe_mcp_unauthenticated(mcp_raw):
+    """Unauthenticated call to describe_mcp returns 401."""
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "describe_mcp", "arguments": {}},
+    }
+    response = mcp_raw(None, body)
+    assert response.status_code == 401
+
+
+# --- Tests through mcp fixture ---
+
+
+def test_validate_via_mcp_fixture(mcp, gm_connection):
+    """validate tool works through the mcp fixture."""
+    _, secret = gm_connection
+
+    result = mcp(
+        secret,
+        "validate",
+        kind="downtime_action_create",
+        payload={"name": "Test Action", "cost": 1},
+    )
+    assert result[0] == 200
+    structured = result[1].get("structuredContent", result[1])
+    assert structured["valid"] is True
+    assert structured["errors"] == []
+
+
+def test_describe_mcp_via_mcp_fixture(mcp, gm_connection):
+    """describe_mcp tool works through the mcp fixture."""
+    _, secret = gm_connection
+
+    result = mcp(secret, "describe_mcp")
+    assert result[0] == 200
+    structured = result[1].get("structuredContent", result[1])
+    assert "tools" in structured
+    assert "kinds" in structured
+    assert "limits" in structured
+    assert "allowed_values" in structured
+    assert "cost_rule" in structured
+
+
+# --- Test: validate returns cleaned payload and diff ---
+
+
+def test_validate_returns_cleaned_and_diff(gm_connection, club):
+    """Valid payload returns cleaned dict and non-empty diff."""
+    ctx = _make_context(gm_connection)
+
+    result = validate(
+        ctx,
+        kind="downtime_action_create",
+        payload=VALID_PAYLOADS["downtime_action_create"],
+    )
+
+    assert result["valid"] is True
+    assert result["cleaned"] != {}
+    assert "name" in result["cleaned"]
+    assert "cost" in result["cleaned"]
+    assert len(result["diff"]) > 0
+    for row in result["diff"]:
+        assert "label" in row
+        assert "before" in row
+        assert "after" in row
+
+
+def test_validate_diff_exception_becomes_warning(gm_connection, club, monkeypatch):
+    """Diff exception becomes a warning, not an error."""
+    ctx = _make_context(gm_connection)
+
+    original_kind = _KINDS["downtime_action_create"]
+
+    def failing_diff(change):
+        raise RuntimeError("diff boom")
+
+    failing_kind = ChangeKind(
+        key=original_kind.key,
+        label=original_kind.label,
+        validate=original_kind.validate,
+        snapshot=original_kind.snapshot,
+        apply=original_kind.apply,
+        undo=original_kind.undo,
+        diff=failing_diff,
+    )
+    monkeypatch.setitem(_KINDS, "downtime_action_create", failing_kind)
+
+    try:
+        result = validate(
+            ctx,
+            kind="downtime_action_create",
+            payload=VALID_PAYLOADS["downtime_action_create"],
+        )
+        assert result["valid"] is True
+        assert any("diff" in w.lower() and "fail" in w.lower() for w in result["warnings"])
+    finally:
+        monkeypatch.setitem(_KINDS, "downtime_action_create", original_kind)
+
+
+# --- Test: FIELD_LIMITS keys are all in LIMITS ---
+
+
+def test_field_limits_keys_exist_in_limits():
+    """Every FIELD_LIMITS value is a key in LIMITS."""
+    for field, limit_key in FIELD_LIMITS.items():
+        assert limit_key in LIMITS, f"FIELD_LIMITS[{field}] = '{limit_key}' not in LIMITS"

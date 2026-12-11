@@ -1,0 +1,184 @@
+from django.contrib import admin
+
+from core.admin_safety import DeleteBlockedByHistoryMixin
+from starting_equipment.models import MagicStartingSlot
+
+from .models import (
+    ABILITY_GROUPS,
+    Character,
+    CharacterStatusChange,
+    FavoriteItem,
+    ItemNote,
+    JunkMark,
+    SelectedCharacter,
+)
+
+
+class MagicStartingSlotInline(admin.TabularInline):
+    """Read-only view of a character's magic starting item slots."""
+
+    model = MagicStartingSlot
+    extra = 0
+    can_delete = False
+    fields = ["rarity", "position", "state", "item", "request"]
+    readonly_fields = ["rarity", "position", "state", "item", "request"]
+    show_change_link = True
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Character)
+class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
+    list_display = ["name", "club", "owner", "level", "char_class", "died_on", "archived_at"]
+    list_filter = ["club", "level", "died_on", "archived_at"]
+    search_fields = ["name", "char_class"]
+    autocomplete_fields = ["club", "owner", "species_option", "class_option", "background_option"]
+    list_select_related = [
+        "club",
+        "owner__user",
+        "species_option",
+        "class_option",
+        "background_option",
+    ]
+    readonly_fields = ["last_printed_at", "created", "magic_slots_summary", "magic_claim_done"]
+    inlines = [MagicStartingSlotInline]
+    date_hierarchy = "created"
+    ordering = ["-created"]
+
+    def delete_block_reason(self, obj):
+        if obj.ledger_entries.exists() or obj.status_changes.exists():
+            return "This character has ledger entries or status changes, so it cannot be deleted."
+        return ""
+
+    def _ability_fieldsets():
+        """Physical and Mental fieldsets built from the one ABILITY_GROUPS source."""
+        return [(name, {"fields": list(fields)}) for name, fields in ABILITY_GROUPS]
+
+    fieldsets = [
+        ("Identity", {"fields": ["club", "owner", "name", "pronouns", "alignment", "description"]}),
+        (
+            "Build",
+            {
+                "fields": [
+                    "species_option",
+                    "species",
+                    "class_option",
+                    "char_class",
+                    "background_option",
+                    "background",
+                    "level",
+                    "xp",
+                    "armor_class",
+                    "max_hp",
+                    "carrying_capacity_lb",
+                    "perception_bonus",
+                ]
+            },
+        ),
+        *_ability_fieldsets(),
+        (
+            "Status",
+            {
+                "fields": [
+                    "shop_open",
+                    "starting_equipment_claimed",
+                    "magic_slots_summary",
+                    "magic_claim_done",
+                    "died_on",
+                    "death_note",
+                    "archived_at",
+                    "last_printed_at",
+                    "created",
+                ]
+            },
+        ),
+    ]
+
+    def magic_slots_summary(self, obj):
+        """Return a short summary of the character's magic starting slots."""
+        slots = obj.magic_slots.all()
+        if not slots:
+            return "No slots"
+        total = slots.count()
+        picked = slots.filter(state=MagicStartingSlot.State.PICKED).count()
+        open_count = slots.filter(state=MagicStartingSlot.State.OPEN).count()
+        requested = slots.filter(state=MagicStartingSlot.State.REQUESTED).count()
+        return f"{picked}/{total} picked, {open_count} open, {requested} requested"
+
+    magic_slots_summary.short_description = "Magic slots"
+
+    def magic_claim_done(self, obj):
+        """Whether the magic starting step is done for this character."""
+        from starting_equipment.magic import magic_claim_done
+
+        return magic_claim_done(obj)
+
+    magic_claim_done.boolean = True
+    magic_claim_done.short_description = "Magic claim done"
+
+
+@admin.register(CharacterStatusChange)
+class CharacterStatusChangeAdmin(admin.ModelAdmin):
+    list_display = ["character", "kind", "by", "at", "date"]
+    list_filter = ["kind", "at"]
+    search_fields = ["character__name", "by__user__display_name"]
+    readonly_fields = ["character", "kind", "by", "at", "note", "date"]
+    date_hierarchy = "at"
+    ordering = ["-at"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SelectedCharacter)
+class SelectedCharacterAdmin(admin.ModelAdmin):
+    list_display = ["membership", "character"]
+    list_filter = ["membership__club"]
+    search_fields = ["membership__user__email", "membership__user__display_name", "character__name"]
+    date_hierarchy = "membership__created"
+    ordering = ["membership__user__display_name"]
+    autocomplete_fields = ["membership", "character"]
+
+
+@admin.register(JunkMark)
+class JunkMarkAdmin(admin.ModelAdmin):
+    list_display = ["character", "item", "quantity"]
+    list_filter = ["character__club"]
+    search_fields = ["character__name", "item__name"]
+    ordering = ["character__name", "item__name"]
+    autocomplete_fields = ["character", "item"]
+
+
+@admin.register(ItemNote)
+class ItemNoteAdmin(admin.ModelAdmin):
+    list_display = ["character", "item", "truncated_text"]
+    list_filter = ["character__club"]
+    search_fields = ["character__name", "item__name", "text"]
+    ordering = ["character__name", "item__name"]
+    autocomplete_fields = ["character", "item"]
+    readonly_fields = ["text"]
+
+    def truncated_text(self, obj):
+        """Return truncated text for list display."""
+        if len(obj.text) > 50:
+            return obj.text[:47] + "..."
+        return obj.text
+
+    truncated_text.short_description = "Text"
+
+
+@admin.register(FavoriteItem)
+class FavoriteItemAdmin(admin.ModelAdmin):
+    list_display = ["character", "item", "created_at"]
+    list_filter = ["character__club"]
+    search_fields = ["character__name", "item__name"]
+    ordering = ["character__name", "item__name"]
+    autocomplete_fields = ["character", "item"]
+    readonly_fields = ["created_at"]
