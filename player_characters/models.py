@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -151,6 +152,19 @@ class Character(models.Model):
     description = models.TextField(blank=True)
     shop_open = models.BooleanField(default=False)
     starting_equipment_claimed = models.BooleanField(default=False)
+    starting_items_marked_done_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text="User who marked starting items as done (admin override).",
+    )
+    starting_items_marked_done_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When starting items were marked as done (admin override).",
+    )
     created = models.DateTimeField(auto_now_add=True)
     last_printed_at = models.DateTimeField(null=True, blank=True)
     # Death and archive

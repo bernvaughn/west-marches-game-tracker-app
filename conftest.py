@@ -341,3 +341,42 @@ def _csp_guard(request, monkeypatch):
     if bad:
         joined = "\n  ".join(bad)
         pytest.fail(f"CSP violation detected:\n  {joined}")
+
+
+@pytest.fixture
+def locked_character(club, player):
+    """A locked character: regular starting equipment step is open.
+
+    Builds a club with an active template, a Fighter class entry (levels 1-20,
+    100 cp), and a level-1 character with that class option and starting
+    equipment not yet claimed. `would_grant` is true and no magic entitlement
+    exists at level 1, so the regular step is open and the character is locked.
+    """
+    from character_options.models import CharacterClass
+    from starting_equipment.models import (
+        StartingEquipmentClassEntry,
+        StartingEquipmentTemplate,
+    )
+
+    owner = Membership.objects.get(user=player, club=club)
+
+    template = StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
+
+    fighter, _ = CharacterClass.objects.get_or_create(club=club, name="Fighter")
+
+    StartingEquipmentClassEntry.objects.create(
+        template=template,
+        class_option=fighter,
+        min_level=1,
+        max_level=20,
+        coins_cp=100,
+    )
+
+    return Character.objects.create(
+        club=club,
+        owner=owner,
+        name="Locked",
+        level=1,
+        class_option=fighter,
+        starting_equipment_claimed=False,
+    )
