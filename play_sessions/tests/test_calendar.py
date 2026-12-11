@@ -159,6 +159,7 @@ def test_next_session_is_club_scoped(club, game_master):
     assert next_session(club, now)["title"] == "Club A"
 
 
+@pytest.mark.usefixtures("mid_month_now")
 def test_yes_count_counts_only_yes(club, game_master, player, other_player):
     club.timezone = "America/New_York"
     club.save()
@@ -1077,6 +1078,7 @@ def test_club_home_loads_sessions_css(client, club, game_master):
     assert "coming-up-row" in html
 
 
+@pytest.mark.usefixtures("mid_month_now")
 def test_calendar_month_list_excludes_coming_up(client, club, game_master):
     """Sessions in the "Upcoming" block do not repeat in the phone month list."""
     club.timezone = "UTC"
@@ -1111,6 +1113,7 @@ def test_calendar_month_list_excludes_coming_up(client, club, game_master):
     assert "The Whispering Caves" in grid_section
 
 
+@pytest.mark.usefixtures("mid_month_now")
 def test_calendar_month_list_shows_6th_session(client, club, game_master):
     """A session beyond the coming-up limit of 5 still appears in the month list."""
     club.timezone = "UTC"
@@ -1156,6 +1159,7 @@ def test_calendar_month_list_shows_past_session_in_other_month(client, club, gam
     assert "Old session" in list_section
 
 
+@pytest.mark.usefixtures("mid_month_now")
 def test_calendar_month_list_empty_when_all_in_coming_up(client, club, game_master):
     """When all sessions of the month are in coming_up, list says 'No other sessions this month.'"""
     club.timezone = "UTC"
@@ -1177,6 +1181,7 @@ def test_calendar_month_list_empty_when_all_in_coming_up(client, club, game_mast
     assert "No other sessions this month." in list_section
 
 
+@pytest.mark.usefixtures("mid_month_now")
 def test_upcoming_list_exclude_ids_unit(club, game_master):
     """Unit test: upcoming_list drops sessions whose pks are in exclude_ids."""
     club.timezone = "UTC"
