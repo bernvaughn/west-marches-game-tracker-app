@@ -242,11 +242,22 @@ def test_ledger_error_rolls_back(club, club_admin, character, msg, location, log
 
 
 def test_service_source_message(location, character, msg):
-    created = apply_credit("found", [character], datetime.date.today(), location=location, source_message=msg)
+    created = apply_credit(
+        "found", [character], datetime.date.today(), location=location, source_message=msg
+    )
     assert created[0].source_message == msg
-    assert apply_credit("found", [character], datetime.date.today(), location=location, source_message=msg) == []
-    apply_credit("explored", [character], datetime.date.today(), location=location, source_message=msg)
-    apply_credit("explored", [character], datetime.date.today(), location=location, source_message=msg)
+    assert (
+        apply_credit(
+            "found", [character], datetime.date.today(), location=location, source_message=msg
+        )
+        == []
+    )
+    apply_credit(
+        "explored", [character], datetime.date.today(), location=location, source_message=msg
+    )
+    apply_credit(
+        "explored", [character], datetime.date.today(), location=location, source_message=msg
+    )
     assert CreditGrant.objects.count() == 1
     assert TileVisit.objects.get().source_message == msg
 
