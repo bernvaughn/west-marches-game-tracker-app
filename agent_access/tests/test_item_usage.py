@@ -71,6 +71,7 @@ def test_get_item_usage_unknown_slot_hidden_for_non_gm(gm_connection, club, item
     add_slot(container, [(item, 1, 1, 1)], chance_pct=100, unknown=True)
 
     from agent_access.mcp.tools_lookup import get_item_usage
+
     data = get_item_usage(ctx, item.pk)
     # Non-GM total should EXCLUDE unknown slots (fixed leak)
     assert data["container_slots_total"] == 0
@@ -245,6 +246,7 @@ def test_validate_no_warnings_for_plain_update(call, gm_connection, club, item):
 
     assert data["valid"] is True
     assert data.get("warnings") is None or data.get("warnings") == []
+
 
 # ---- describe_mcp lists get_item_usage ----
 
@@ -437,7 +439,7 @@ def test_item_usage_query_count_stays_flat(club, item):
 
     # 5 references
     for i in range(1, 5):
-        container = make_container(club, name=f"Crate {i+1}")
+        container = make_container(club, name=f"Crate {i + 1}")
         add_slot(container, [(item, 1, 1, 1)], chance_pct=100, position=i)
 
     with CaptureQueriesContext(connection) as ctx2:
@@ -448,4 +450,3 @@ def test_item_usage_query_count_stays_flat(club, item):
     # Query count should stay flat (bounded, not scaling with rows)
     assert count_1 < 25, f"Query count too high for 1 reference: {count_1}"
     assert count_2 < 25, f"Query count too high for 5 references: {count_2}"
-
