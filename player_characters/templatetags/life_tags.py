@@ -1,8 +1,14 @@
-"""Template filters for character life state."""
+"""Template filters and tags for character life state and the inventory lock."""
 
 from django import template
+from django.utils.html import format_html
 
-from player_characters.life import act_block_reason, buy_block_reason
+from player_characters.life import (
+    act_block_reason,
+    buy_block_reason,
+    inventory_lock_reason,
+    sell_block_reason,
+)
 
 register = template.Library()
 
@@ -29,3 +35,26 @@ def is_dead(character):
     if character is None:
         return False
     return character.is_dead
+
+
+@register.simple_tag
+def lock_link(character, reason):
+    """Render a claim link when the reason matches the inventory lock reason.
+
+    Only renders when ``reason`` is non-empty and equals
+    ``inventory_lock_reason(character)``, so a dead or archived character never
+    shows a claim link. Works for both buy and sell block reasons.
+    """
+    if not character or not reason:
+        return ""
+    if reason != inventory_lock_reason(character):
+        return ""
+    url = ""
+    from player_characters.life import inventory_lock_url
+
+    url = inventory_lock_url(character)
+    if not url:
+        return ""
+    return format_html(
+        '<a class="wm-lock-link" href="{}">Claim your starting items</a>', url
+    )

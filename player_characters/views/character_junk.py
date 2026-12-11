@@ -11,7 +11,8 @@ from ledger.services import item_quantities
 from ..access import require_inventory_access
 from ..forms_junk import JunkForm
 from ..junk import JunkError, set_junk
-from ..life import LifeError, sell_block_reason
+from ..life import InventoryLocked, LifeError, sell_block_reason, inventory_lock_reason, inventory_lock_url
+from ..lock_ui import flash_lock
 from ..models import Character, JunkMark
 
 
@@ -33,13 +34,21 @@ def junk(request, club_slug, pk, item_pk):
             except JunkError as exc:
                 form.add_error(None, str(exc))
             except LifeError as exc:
+                if isinstance(exc, InventoryLocked):
+                    flash_lock(request, exc)
+                    return htmx_or_redirect(request, sheet_url)
                 form.add_error(None, str(exc))
             else:
                 messages.success(request, f"Saved junk marks for {character.name}.")
                 return htmx_or_redirect(request, sheet_url)
     else:
-        if character.is_archived:
-            messages.error(request, sell_block_reason(character))
+        reason = sell_block_reason(character)
+        if reason:
+            lock_reason = inventory_lock_reason(character)
+            if lock_reason and reason == lock_reason:
+                flash_lock(request, InventoryLocked(reason, inventory_lock_url(character)))
+                return htmx_or_redirect(request, sheet_url)
+            messages.error(request, reason)
             return htmx_or_redirect(request, sheet_url)
         mark = JunkMark.objects.filter(character=character, item=item).first()
         form = JunkForm(initial={"quantity": min(mark.quantity, owned) if mark else 0}, owned=owned)

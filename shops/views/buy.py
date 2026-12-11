@@ -14,6 +14,7 @@ from ledger.services import InsufficientFunds, available_coins
 from player_characters.inventory import coin_summary
 from player_characters.junk import junk_value
 from player_characters.life import LifeError, buy_block_reason
+from player_characters.lock_ui import flash_lock
 from player_characters.selection import selected_character
 from shops.buying import buy as buy_service
 from shops.forms.buy import BuyForm

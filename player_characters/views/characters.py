@@ -281,7 +281,10 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             "can_adjust": admin or gm,
             "can_request_points": owns_character(request.user, character) and not (admin or gm),
             "is_owner": owns_character(request.user, character),
-            "can_sell_junk": is_owner and selected is not None and character.pk == selected.pk,
+            "can_sell_junk": is_owner
+            and selected is not None
+            and character.pk == selected.pk
+            and not sell_block_reason(character),
             "can_handover": admin,
             "show_starting_animation": request.GET.get("starting_equipment") == "1",
             "can_request_starting_equipment": owns_character(request.user, character)
