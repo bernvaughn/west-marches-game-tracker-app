@@ -13,6 +13,7 @@ from player_items.models import PlayerItem, PlayerNotice
 from player_items.notices import (
     award_text,
     decision_text,
+    join_names,
     notify_award,
     notify_decision,
     points_text,
@@ -197,6 +198,29 @@ def test_decision_text_with_note(club, player):
 def test_decision_text_no_names(club, player):
     text = decision_text("1 downtime point", [], "declined")
     assert text == "Your request for 1 downtime point was declined."
+
+
+# --- join_names ------------------------------------------------------------
+
+
+def test_join_names_empty():
+    assert join_names([]) == ""
+
+
+def test_join_names_one():
+    assert join_names(["Aria"]) == "Aria"
+
+
+def test_join_names_two():
+    assert join_names(["Aria", "Borin"]) == "Aria and Borin"
+
+
+def test_join_names_three():
+    assert join_names(["Aria", "Borin", "Pip"]) == "Aria, Borin and Pip"
+
+
+def test_join_names_four():
+    assert join_names(["Aria", "Borin", "Pip", "Tym"]) == "Aria, Borin, Pip and Tym"
 
 
 # --- notify_decision ----------------------------------------------------------

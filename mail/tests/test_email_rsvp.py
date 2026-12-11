@@ -371,18 +371,21 @@ def test_extra_adds_three_buttons_per_member(rsvp_setup):
 
     text, html = build_rsvp_extra(context)
 
-    # Member name appears
-    assert player_user.display_name in text or player_user.email in text
-    assert player_user.display_name in html or player_user.email in html
+    # Member name no longer appears in the card (single card, no repetition)
+    # But check the text has the expected structure
+    assert "Will you come?" in text
+    # One set of three links
+    assert text.count("Yes") == 1
+    assert text.count("Maybe") == 1
+    assert text.count("No") == 1
 
-    # One set of three links/buttons per member (not per character)
-    assert text.count("Yes:") == 1
-    assert text.count("Maybe:") == 1
-    assert text.count("No:") == 1
-
-    assert html.count(">Yes<") == 1
-    assert html.count(">Maybe<") == 1
-    assert html.count(">No<") == 1
+    # HTML has one card with three buttons
+    assert html.count("Will you come?") == 1
+    assert html.count("Yes") == 1
+    assert html.count("Maybe") == 1
+    assert html.count("No") == 1
+    # Only one card (table)
+    assert html.count('<table role="presentation"') == 1
 
 
 def test_token_with_nonexistent_session(client, rsvp_setup):

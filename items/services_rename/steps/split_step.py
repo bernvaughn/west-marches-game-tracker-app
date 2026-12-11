@@ -62,6 +62,11 @@ def _split_map_case_step(club: Club, log: Callable[[str], None]) -> list[str]:
         )
         splits.append(f"Created {SCROLL_CASE}")
         log(f'  Created "{SCROLL_CASE}" (pk={scroll_case.pk})')
+        # Copy the survivor's tags (the union after the merge) onto the new Scroll Case.
+        survivor_tags = list(survivor.tags.filter(club=club))
+        if survivor_tags:
+            scroll_case.tags.set(survivor_tags)
+            log(f'    Copied {len(survivor_tags)} tag(s) from "{survivor.name}" to "{SCROLL_CASE}"')
     else:
         log(f'  "{SCROLL_CASE}" already exists (pk={scroll_case.pk})')
 

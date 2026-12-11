@@ -16,6 +16,10 @@
   <p class="mt-3"><strong>Decision:</strong> {{ change.decision_note|linebreaks }}</p>
 {% endif %}
 
+{% if similar_warning %}
+{% include "components/alert.html" with level="warning" title="Similar item names" text=similar_warning %}
+{% endif %}
+
 {% if preview and preview.0 %}
 {% include "components/card_open.html" with title="Preview (as players will see it)" %}
   {% include preview.0 with change=change preview=preview.1 %}

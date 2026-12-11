@@ -1,3 +1,4 @@
+{% autoescape off %}
 Your account security was upgraded
 
 Your account security was upgraded when you logged in. Your password is the
@@ -9,3 +10,4 @@ If you did not log in recently, please contact your club administrators immediat
 {% for line in footer_lines %}
 {{ line }}
 {% endfor %}
+{% endautoescape %}

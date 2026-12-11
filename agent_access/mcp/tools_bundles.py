@@ -20,6 +20,7 @@ from agent_access.mcp.limits import (
 )
 from agent_access.models import ProposedChange
 from agent_access.services.pending import PendingCapExceeded
+from agent_access.similar_names import find_similar_item_names, format_similar_warning
 
 from ._common import (
     absolute_url,
@@ -123,6 +124,8 @@ def propose_bundle(
     Each item accepts coins_min_cp, coins_max_cp, coins_round_cp (all in copper)
     for an optional coin range on a container.
 
+    A similar item name only warns: it does not block proposing.
+
     Each shop also accepts optional start_date and end_date (ISO YYYY-MM-DD).
     When approved, a shop with a start_date gets a one-shop rotation named after
     it, open from start_date through end_date (inclusive). end_date requires
@@ -180,10 +183,35 @@ def propose_bundle(
     except ChangeInvalid as exc:
         raise change_invalid_to_tool_error(exc) from exc
 
-    return _serialize(change, mcp_ctx, created=created)
+    # Similar item names warnings for item_create children (never blocks)
+    warnings = []
+    similar_items = []
+    club = connection.club
+    exclude_ids = [child.pk for child in change.children.all()]
+    for child_raw in children_raw:
+        if child_raw.get("kind") != "item_create":
+            continue
+        child_name = child_raw.get("payload", {}).get("name", "")
+        temp_id = child_raw.get("temp_id", "")
+        if not child_name:
+            continue
+        matches = find_similar_item_names(club, child_name, exclude_change_ids=exclude_ids)
+        if matches:
+            warnings.append(f"{temp_id}: {format_similar_warning(matches)}")
+            similar_items.append({"temp_id": temp_id, "name": child_name, "matches": matches})
+
+    return _serialize(
+        change, mcp_ctx, created=created, warnings=warnings, similar_items=similar_items
+    )
 
 
-def _serialize(change: ProposedChange, mcp_ctx: Context, created: bool) -> dict[str, Any]:
+def _serialize(
+    change: ProposedChange,
+    mcp_ctx: Context,
+    created: bool,
+    warnings=None,
+    similar_items=None,
+) -> dict[str, Any]:
     return {
         "proposed_change_id": change.pk,
         "kind": change.kind,
@@ -191,4 +219,6 @@ def _serialize(change: ProposedChange, mcp_ctx: Context, created: bool) -> dict[
         "created": created,
         "review_url": absolute_url(mcp_ctx, "agent_access:bundle_detail", change.club, change.pk),
         "children": _serialize_children(change),
+        "warnings": warnings or [],
+        "similar_items": similar_items or [],
     }
