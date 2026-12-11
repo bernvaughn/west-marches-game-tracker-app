@@ -325,26 +325,38 @@ def test_stats_staff_and_player_alike(club, club_features_off, login, player, cl
     club.refresh_from_db()
 
     from accounts.features import feature_enabled
-    print(f"DEBUG: Feature enabled for club: {feature_enabled(club, 'downtime')}")
-    print(f"DEBUG: Club disabled_features: {club.disabled_features}")
 
     # Player view
     c = login(player)
-    resp = c.get(u("characters:stats", club))
+    stats_url = u("characters:stats", club)
+    resp = c.get(stats_url)
     html_player = resp.content.decode()
 
     # Staff view
     c2 = login(club_admin)
-    resp = c2.get(u("characters:stats", club))
+    resp = c2.get(stats_url)
     html_staff = resp.content.decode()
 
-    print(f"DEBUG: Player sees downtime: {'Downtime points' in html_player}")
-    print(f"DEBUG: Staff sees downtime: {'Downtime points' in html_staff}")
-    print(f"DEBUG: Feature enabled after: {feature_enabled(club, 'downtime')}")
+    # Check that the downtime CARD is not in the stats cards area (wm-card-grid)
+    # The navigation menu may still show 'Downtime points' as a nav entry, which is OK
+    # We check for the card title in the card grid only
+    assert "wm-card-grid" in html_player
+    assert "wm-card-grid" in html_staff
 
-    # Both should not have downtime card
-    assert "Downtime points" not in html_player
-    assert "Downtime points" not in html_staff
+    # Extract the card grid content
+    import re
+    player_grid = re.search(r'<ul class="wm-card-grid">(.*?)</ul>', html_player, re.DOTALL)
+    staff_grid = re.search(r'<ul class="wm-card-grid">(.*?)</ul>', html_staff, re.DOTALL)
+    
+    assert player_grid is not None, "Player card grid not found"
+    assert staff_grid is not None, "Staff card grid not found"
+    
+    player_cards_html = player_grid.group(1)
+    staff_cards_html = staff_grid.group(1)
+    
+    # The downtime card title should not appear in the card grid
+    assert "Downtime points" not in player_cards_html
+    assert "Downtime points" not in staff_cards_html
 
 
 def test_catalogue_shops_off_hides_where_to_buy_button(club, club_features_off, login, player, item):

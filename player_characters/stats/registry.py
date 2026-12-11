@@ -117,8 +117,6 @@ def cards_for(
         # Drop cards whose feature is off for the club
         if card.feature is not None:
             enabled = feature_enabled(club, card.feature)
-            import sys
-            print(f"DEBUG cards_for: card={card.key}, feature={card.feature}, enabled={enabled}, club={club.slug}", file=sys.stderr)
             if not enabled:
                 continue
         data = card.build(club, viewer)

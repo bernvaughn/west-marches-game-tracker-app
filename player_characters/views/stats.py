@@ -12,8 +12,6 @@ def stats(request, club_slug):
     """Character stats page: a grid of cards built from discovered plugins."""
     with stats_cache():
         cards = cards_for(request.club, request_viewer(request))
-    import sys
-    print(f"DEBUG stats view: club={request.club.slug}, cards={[c['card'].key for c in cards]}", file=sys.stderr)
     return render(
         request,
         "player_characters/stats/page.html",
