@@ -2,13 +2,15 @@
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.sessions.models import Session
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
-from accounts.passwords import ComplexityValidator, PasswordHistoryValidator, save_password_history
+from accounts.passwords import save_password_history
 from accounts.ratelimit import check_rate_limit, get_client_ip, get_rate_limit_key
 from mail.builders import render_email
 from mail.service import queue_email
@@ -147,22 +149,13 @@ def reset_password(request, token):
         add_never_cache_headers(response)
         return response
 
-    # Validate complexity
-    validator = ComplexityValidator()
+    # Validate password using all configured validators
     try:
-        validator.validate(password)
-    except Exception as e:
-        ctx = {"valid": True, "token": token, "error": str(e)}
-        response = render(request, "mail/reset_password.html", ctx)
-        add_never_cache_headers(response)
-        return response
-
-    # Validate password history
-    history_validator = PasswordHistoryValidator()
-    try:
-        history_validator.validate(password, peeked.user)
-    except Exception as e:
-        ctx = {"valid": True, "token": token, "error": str(e)}
+        validate_password(password, peeked.user)
+    except ValidationError as e:
+        # Deduplicate messages while preserving order
+        error = " ".join(dict.fromkeys(e.messages))
+        ctx = {"valid": True, "token": token, "error": error}
         response = render(request, "mail/reset_password.html", ctx)
         add_never_cache_headers(response)
         return response
