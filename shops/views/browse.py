@@ -346,7 +346,7 @@ def _inventory_context(character, shop):
             "price": percent_price(r.item.value_cp, overrides.get(r.item.pk, shop.buy_percent)),
             "weight_text": v["weight_text"],
             "weight_hundredths": v["weight_hundredths"],
-            "weight_per_unit_text": v["weight_per_unit_text"],
+            "weight_rate_text": v["weight_rate_text"],
         }
         for r, v in zip(rows, row_values, strict=False)
     ]

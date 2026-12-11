@@ -3,6 +3,7 @@
 import pytest
 from django.urls import reverse
 
+from items.forms import ItemForm
 from items.models import Item
 from items.services import item_is_referenced
 from ledger.models import LedgerLine
@@ -174,6 +175,35 @@ def test_non_stacked_save_resets_unit_and_units(login, club_admin, club):
     assert not item.is_stacked
     assert item.unit_name == ""
     assert item.value_units == 1
+
+
+def test_non_stacked_save_resets_weight_units_to_one(login, club_admin, club):
+    """A non-stacked item always gets weight_units = 1 on save."""
+    c = login(club_admin)
+    item = Item.objects.create(club=club, name="Rope", value_cp=100, weight_units=20)
+    r = c.post(
+        url("edit", club, item.pk),
+        form(name="Rope"),
+    )
+    assert r.status_code == 302
+    item.refresh_from_db()
+    assert not item.is_stacked
+    assert item.weight_units == 1
+
+
+def test_form_refuses_weight_units_zero(club):
+    """ItemForm refuses weight_units < 1."""
+    form = ItemForm(
+        data={
+            "name": "Test Item",
+            "value": "100",
+            "weight": "100",
+            "weight_units": 0,
+        },
+        club=club,
+    )
+    assert not form.is_valid()
+    assert "weight_units" in form.errors
 
 
 def test_edit_shows_stacked_fields(login, club_admin, club):

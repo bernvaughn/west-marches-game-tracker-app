@@ -326,7 +326,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                     "value_per_unit_text": v["value_per_unit_text"],
                     "weight_text": v["weight_text"],
                     "weight_hundredths": v["weight_hundredths"],
-                    "weight_per_unit_text": v["weight_per_unit_text"],
+                    "weight_rate_text": v["weight_rate_text"],
                     "is_favorite": r.item.pk in favorite_ids,
                 }
                 rows_with_fav.append(row_dict)
