@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
+from items.models import Item
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
@@ -271,7 +272,28 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         else:
             sim_name = payload.get("new_name", "")
         if sim_name:
-            matches = find_similar_item_names(change.club, sim_name)
+            # Exclude the change itself so an admin-edited name doesn't flag its
+            # own proposal. For item_update, also exclude the item being renamed.
+            # target_id is only set at approval time, so fall back to name lookup.
+            exclude_item_pk = None
+            if change.kind == "item_update":
+                if change.target_id:
+                    exclude_item_pk = change.target_id
+                else:
+                    current_name = (change.effective_payload or {}).get("name", "")
+                    if current_name:
+                        item = (
+                            Item.objects.for_club(change.club)
+                            .filter(name__iexact=current_name, retired=False)
+                            .first()
+                        )
+                        exclude_item_pk = item.pk if item else None
+            matches = find_similar_item_names(
+                change.club,
+                sim_name,
+                exclude_item_pk=exclude_item_pk,
+                exclude_change_ids=[change.pk],
+            )
             similar_items = matches
             if matches:
                 parts = []

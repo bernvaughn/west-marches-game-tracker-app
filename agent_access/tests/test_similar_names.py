@@ -42,7 +42,14 @@ def make_connection(club, user):
 
 
 def make_proposed_change(
-    club, connection, kind, payload, status=ProposedChange.Status.PENDING, parent=None, temp_id=""
+    club,
+    connection,
+    kind,
+    payload,
+    status=ProposedChange.Status.PENDING,
+    parent=None,
+    temp_id="",
+    target_id=None,
 ):
     """Helper to create a ProposedChange in a club."""
     return ProposedChange.objects.create(
@@ -53,6 +60,7 @@ def make_proposed_change(
         status=status,
         parent=parent,
         temp_id=temp_id,
+        target_id=target_id,
     )
 
 
@@ -379,3 +387,46 @@ class AdminPageSimilarTests(TestCase):
         url = reverse("agent_access:bundle_detail", args=[self.club.slug, parent.pk])
         response = self.client.get(url)
         self.assertContains(response, "Similar item names")
+
+    def test_change_detail_item_update_does_not_flag_self(self):
+        """An item_update rename must not warn about the item being renamed."""
+        make_item(self.club, "Lantern, Hooded")
+        item = make_item(self.club, "Old Lantern")
+        change = make_proposed_change(
+            self.club,
+            self.connection,
+            "item_update",
+            {"name": "Old Lantern", "new_name": "Hooded lantern"},
+            target_id=item.pk,
+        )
+        url = reverse("agent_access:change_detail", args=[self.club.slug, change.pk])
+        response = self.client.get(url)
+        self.assertContains(response, "Similar item names")
+        # The renamed item itself should not appear as a match
+        self.assertNotContains(response, '"Old Lantern" (item #')
+        self.assertNotContains(response, '"Old Lantern" (proposal #')
+
+    def test_change_detail_item_create_edited_name_does_not_flag_self(self):
+        """An item_create with an admin-edited name must not warn about itself.
+
+        Raw payload name "Hooded lantern" is edited to "Hooded lantern (Large)".
+        Without the exclude, the change's own raw name is a subset match of the
+        edited name and would flag itself.
+        """
+        make_item(self.club, "Lantern, Hooded")
+        change = make_proposed_change(
+            self.club,
+            self.connection,
+            "item_create",
+            {"name": "Hooded lantern"},
+        )
+        change.edited_payload = {"name": "Hooded lantern (Large)"}
+        change.save()
+        url = reverse("agent_access:change_detail", args=[self.club.slug, change.pk])
+        response = self.client.get(url)
+        # Should warn about "Lantern, Hooded" item but not flag the renamed item itself
+        self.assertContains(response, "Similar item names")
+        self.assertContains(response, "Lantern, Hooded")
+        # The renamed item should not appear in the similar-items warning format
+        self.assertNotContains(response, '"Old Lantern" (item #')
+        self.assertNotContains(response, '"Old Lantern" (proposal #')
