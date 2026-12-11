@@ -2,7 +2,6 @@
 
 import pytest
 
-from agent_access.mcp.tools_lookup import get_item_usage
 
 pytestmark = [pytest.mark.django_db]
 
@@ -72,6 +71,7 @@ def test_get_item_usage_unknown_slot_hidden_for_non_gm(gm_connection, club, item
     container = make_container(club, name="Mystery Box")
     add_slot(container, [(item, 1, 1, 1)], chance_pct=100, unknown=True)
 
+    from agent_access.mcp.tools_lookup import get_item_usage
     data = get_item_usage(ctx, item.pk)
     # Non-GM total should EXCLUDE unknown slots (fixed leak)
     assert data["container_slots_total"] == 0
@@ -246,3 +246,195 @@ def test_validate_no_warnings_for_plain_update(call, gm_connection, club, item):
 
     assert data["valid"] is True
     assert data.get("warnings") is None or data.get("warnings") == []
+
+# ---- describe_mcp lists get_item_usage ----
+
+
+def test_describe_mcp_lists_get_item_usage(gm_connection):
+    """describe_mcp lists get_item_usage with read_only and item_usage_rule."""
+    from agent_access.mcp.server import AgentContext
+    from agent_access.mcp.tools_describe import describe_mcp
+
+    conn, _ = gm_connection
+    ctx = AgentContext(connection=conn, user=conn.user, club=conn.club)
+
+    result = describe_mcp(ctx)
+    tools = result["tools"]
+
+    usage_tool = next((t for t in tools if t["name"] == "get_item_usage"), None)
+    assert usage_tool is not None, "get_item_usage not found in describe_mcp tools"
+    assert usage_tool["read_only"] is True, "get_item_usage should be read_only"
+    assert "item_usage_rule" in result, "describe_mcp should include item_usage_rule"
+
+
+# ---- idempotent repeat of propose_item_retire returns warnings ----
+
+
+def test_propose_item_retire_idempotent_repeat_returns_warnings(call, gm_connection, club, item):
+    """Idempotent repeat of propose_item_retire also returns warnings."""
+    from shops.models import Shop, ShopStock
+
+    _, secret = gm_connection
+    shop = Shop.objects.create(
+        club=club,
+        name="Test Shop",
+        keeper_name="K",
+        keeper_description="",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+        street_position=0,
+        symbol="",
+        sell_percent=100,
+        buy_percent=50,
+    )
+    ShopStock.objects.create(shop=shop, item=item, quantity=1)
+
+    # First call
+    _, res1 = call(secret, "propose_item_retire", name=item.name)
+    data1 = res1["structuredContent"]
+    assert data1.get("warnings") is not None
+    assert len(data1["warnings"]) >= 1
+
+    # Idempotent repeat (same name, no idempotency key - dedupe by name)
+    _, res2 = call(secret, "propose_item_retire", name=item.name)
+    data2 = res2["structuredContent"]
+    assert data2.get("warnings") is not None
+    assert len(data2["warnings"]) >= 1
+    assert "Retiring" in data2["warnings"][0]
+
+
+# ---- admin review page: "Still used by" card ----
+
+
+def test_admin_review_page_shows_usage_card_for_retire(
+    login, club_admin, gm_connection, club, item
+):
+    """Club admin sees 'Still used by' card on change detail page for item_retire."""
+    from django.urls import reverse
+    from agent_access.services.changes import propose
+
+    _, secret = gm_connection
+    conn = gm_connection[0]
+
+    # Propose item_retire on an item with references
+    from shops.models import Shop, ShopStock
+
+    shop = Shop.objects.create(
+        club=club,
+        name="Test Shop",
+        keeper_name="K",
+        keeper_description="",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+        street_position=0,
+        symbol="",
+        sell_percent=100,
+        buy_percent=50,
+    )
+    ShopStock.objects.create(shop=shop, item=item, quantity=1)
+
+    change, _ = propose(conn, "item_retire", {"name": item.name})
+
+    # Club admin GETs the detail page
+    client = login(club_admin)
+    url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "Still used by" in html
+    assert "shop stock" in html.lower() or "Test Shop" in html
+
+
+def test_admin_review_page_no_usage_card_for_unused_item(
+    login, club_admin, gm_connection, club, item
+):
+    """Club admin sees no usage card on change detail page for unused item."""
+    from django.urls import reverse
+    from agent_access.services.changes import propose
+
+    _, secret = gm_connection
+    conn = gm_connection[0]
+
+    # Propose item_retire on an unused item
+    change, _ = propose(conn, "item_retire", {"name": item.name})
+
+    # Club admin GETs the detail page
+    client = login(club_admin)
+    url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "Still used by" not in html
+
+
+def test_admin_review_page_approve_succeeds_with_usage(
+    login, club_admin, gm_connection, club, item
+):
+    """Club admin can still approve a proposal that has usage warnings."""
+    from django.urls import reverse
+    from agent_access.models import ProposedChange
+    from agent_access.services.changes import propose
+
+    _, secret = gm_connection
+    conn = gm_connection[0]
+
+    # Propose item_retire on an item with references
+    from shops.models import Shop, ShopStock
+
+    shop = Shop.objects.create(
+        club=club,
+        name="Test Shop",
+        keeper_name="K",
+        keeper_description="",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+        street_position=0,
+        symbol="",
+        sell_percent=100,
+        buy_percent=50,
+    )
+    ShopStock.objects.create(shop=shop, item=item, quantity=1)
+
+    change, _ = propose(conn, "item_retire", {"name": item.name})
+
+    # Club admin approves
+    client = login(club_admin)
+    url = reverse("agent_access:change_approve", args=[club.slug, change.pk])
+    response = client.post(url, follow=True)
+    assert response.status_code == 200
+
+    # Change should be approved
+    change.refresh_from_db()
+    assert change.status == ProposedChange.Status.APPROVED
+    item.refresh_from_db()
+    assert item.retired is True
+
+
+# ---- query count stays flat ----
+
+
+def test_item_usage_query_count_stays_flat(club, item, django_assert_num_queries):
+    """Query count stays flat as references grow (1 vs 5 rows)."""
+    from items.tests.factories import add_slot, make_container
+    from items.where_used import item_usage
+
+    # 1 reference
+    container = make_container(club, name="Crate 1")
+    add_slot(container, [(item, 1, 1, 1)], chance_pct=100)
+
+    with django_assert_num_queries(7):  # baseline query count for 1 reference
+        report = item_usage(club, item, can_see_gm=True)
+    assert report["container_slots_total"] == 1
+
+    # 5 references
+    for i in range(1, 5):
+        container = make_container(club, name=f"Crate {i+1}")
+        add_slot(container, [(item, 1, 1, 1)], chance_pct=100, position=i)
+
+    with django_assert_num_queries(7):  # same query count for 5 references
+        report = item_usage(club, item, can_see_gm=True)
+    assert report["container_slots_total"] == 5
+
