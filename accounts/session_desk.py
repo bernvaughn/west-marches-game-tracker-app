@@ -68,6 +68,8 @@ def build_session_desk(request):
     wrapup_title = wrapup_session_obj.title if wrapup_session_obj else None
     # When sessions are off, hide the coming-up block, the wrap-up and the
     # before block.
+    from play_sessions.upcoming import upcoming_sessions
+
     sessions_on = feature_enabled(club, "sessions")
     if not sessions_on:
         coming_up = []

@@ -133,7 +133,7 @@ def feature_for_url_name(url_name: str) -> str | None:
     if ":" in url_name:
         ns, name = url_name.split(":", 1)
     else:
-        ns, name = "", url_name
+        ns, _name = "", url_name
 
     # Check exact url_name (ns:name)
     for feature in FEATURES:

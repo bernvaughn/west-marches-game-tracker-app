@@ -185,9 +185,7 @@ def test_side_menu_no_href_under_off_feature(
     club_features_off(club, feature_key)
     body = page(login, player, club)
     prefix = f"/c/{club.slug}{FEATURE_PREFIX[feature_key]}"
-    assert not hrefs_in(body, prefix), (
-        f"href under {prefix} still present with {feature_key} off"
-    )
+    assert not hrefs_in(body, prefix), f"href under {prefix} still present with {feature_key} off"
 
 
 # ---------------------------------------------------------------------------
@@ -281,16 +279,24 @@ def test_menu_search_no_off_feature_link(
 # ---------------------------------------------------------------------------
 
 
+def _page_for(url_name, user):
+    """Pick a user that can reach the page."""
+    if url_name in ("club_home", "characters:index"):
+        return "game_master"
+    return "player"
+
+
 @pytest.mark.parametrize(
     "url_name",
     ["club_home", "characters:index", "items:index", "ledger:index"],
 )
 def test_all_nine_off_core_pages_load(
-    login, club, player, club_features_off, url_name
+    login, club, player, game_master, club_features_off, url_name
 ):
     """Club home, character directory, items and ledger load with status 200 when all nine off."""
     club_features_off(club, *FEATURE_KEYS)
-    client = login(player)
+    user = game_master if url_name in ("club_home", "characters:index") else player
+    client = login(user)
     url = reverse(url_name, args=[club.slug])
     response = client.get(url)
     assert response.status_code == 200, f"{url_name} returned {response.status_code}"
@@ -315,17 +321,19 @@ def test_registry_driven_fake_entry_hidden_without_registration(
     assert "shops:index" not in url_names
 
 
-def test_registry_driven_unknown_namespace_kept(
-    registry_empty, rf, club, player
-):
-    """An unknown namespace is kept (no feature maps to it)."""
-    navigation.register("account", "Odd", "custom_weird:index", None, 1)
+def test_registry_driven_unknown_namespace_kept(registry_empty, rf, club, player):
+    """An unknown namespace is kept (no feature maps to it).
+
+    accounts:index is a real URL whose namespace is not in any feature's
+    namespaces and whose name is not in any feature's url_names.
+    """
+    navigation.register("account", "Odd", "accounts:index", None, 1)
     request = rf.get("/")
     request.user = player
     request.club = club
     nav = navigation.entries_for(request)
     url_names = [link.url_name for links in nav.values() for link in links]
-    assert "custom_weird:index" in url_names
+    assert "accounts:index" in url_names
 
 
 # ---------------------------------------------------------------------------
@@ -334,19 +342,18 @@ def test_registry_driven_unknown_namespace_kept(
 
 
 def _off_prefixes(club):
-    """Derive off-feature URL prefixes by reversing each namespace index."""
+    """Derive off-feature URL prefixes by reversing each namespace index.
+
+    Uses the full reversed URL as the prefix so that always-on sibling URLs
+    (e.g. /c/<slug>/characters/mine/) are not wrongly flagged.
+    """
     prefixes = []
     for feature_key, url_name in FEATURE_CASES:
         try:
             url = reverse(url_name, args=[club.slug])
         except Exception:
             continue
-        parts = url.rstrip("/").split("/")
-        if len(parts) >= 4:
-            prefix = "/".join(parts[:4]) + "/"
-        else:
-            prefix = url
-        prefixes.append((feature_key, prefix))
+        prefixes.append((feature_key, url))
     return prefixes
 
 
@@ -354,16 +361,27 @@ def _collect_hrefs(body):
     return set(re.findall(r'href="([^"]+)"', body))
 
 
+def _sweep_user(url_name):
+    """Pick a user that can reach the page."""
+    if url_name == "accounts:club_settings":
+        return "club_admin"
+    if url_name == "club_home":
+        return "game_master"
+    return "player"
+
+
 @pytest.mark.parametrize(
     "url_name",
     ["club_home", "ledger:index", "items:index", "accounts:club_settings", "accounts:index"],
 )
 def test_link_sweep_all_features_off(
-    login, club, player, club_features_off, url_name
+    login, club, player, club_admin, game_master, club_features_off, url_name
 ):
     """With every feature off, no rendered href starts with an off namespace prefix."""
     club_features_off(club, *FEATURE_KEYS)
-    client = login(player)
+    user = _sweep_user(url_name)
+    user_obj = {"club_admin": club_admin, "game_master": game_master, "player": player}[user]
+    client = login(user_obj)
     url = reverse(url_name, args=[club.slug])
     response = client.get(url)
     assert response.status_code == 200, f"{url_name} returned {response.status_code}"
