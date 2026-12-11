@@ -1,7 +1,6 @@
 """Tests for the item tag management pages (U204)."""
 
 import pytest
-from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from items.models import Item, ItemTag
@@ -151,8 +150,8 @@ def test_tag_rename_name_too_long_refused(client, club_admin, club):
 
 def test_tag_list_shows_all_tags_with_counts(client, club_admin, club):
     tag1 = ItemTagFactory.create(club, name="Weapon")
-    tag2 = ItemTagFactory.create(club, name="Armor")
-    tag3 = ItemTagFactory.create(club, name="RetiredTag", retired=True)
+    ItemTagFactory.create(club, name="Armor")
+    ItemTagFactory.create(club, name="RetiredTag", retired=True)
     item = Item.objects.create(club=club, name="Longsword")
     item.tags.add(tag1)
 
@@ -169,9 +168,9 @@ def test_tag_list_shows_all_tags_with_counts(client, club_admin, club):
 
 def test_tag_list_retired_tags_show_last(client, club_admin, club):
     """Retired tags should appear after active tags."""
-    tag_active = ItemTagFactory.create(club, name="ActiveTag")
-    tag_retired = ItemTagFactory.create(club, name="RetiredTag", retired=True)
-    tag_active2 = ItemTagFactory.create(club, name="ActiveZebra")
+    ItemTagFactory.create(club, name="ActiveTag")
+    ItemTagFactory.create(club, name="RetiredTag", retired=True)
+    ItemTagFactory.create(club, name="ActiveZebra")
 
     url = reverse("items:tags", args=[club.slug])
     resp = get(client, url, club_admin)
@@ -269,7 +268,7 @@ def test_tag_delete_post_removes_tag_and_links(client, club_admin, club):
     tag = ItemTagFactory.create(club, name="ToDelete")
     item = Item.objects.create(club=club, name="Item")
     item.tags.add(tag)
-    item_count = tag.items.count()
+    tag.items.count()
 
     url = reverse("items:tag_delete", args=[club.slug, tag.pk])
     resp = htmx_post(client, url, {}, club_admin)
@@ -409,8 +408,8 @@ def test_admin_item_change_shows_tags_field(admin_client, club):
 
 def test_admin_itemtag_choices_limited_to_items_club(admin_client, club, other_club):
     """The tags M2M widget should only show tags from the item's club."""
-    tag1 = ItemTagFactory.create(club, name="MyTag")
-    tag2 = ItemTagFactory.create(other_club, name="OtherTag")
+    ItemTagFactory.create(club, name="MyTag")
+    ItemTagFactory.create(other_club, name="OtherTag")
     item = Item.objects.create(club=club, name="Test Item")
 
     url = reverse("admin:items_item_change", args=[item.pk])
@@ -434,3 +433,4 @@ def test_tag_create_race_condition(client, club_admin, club):
     assert resp2.status_code == 400
     assert "already exists" in resp2.content.decode()
     assert ItemTag.objects.filter(club=club, name="RaceTag").count() == 1
+

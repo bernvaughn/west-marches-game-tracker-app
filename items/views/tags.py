@@ -1,8 +1,7 @@
 """Views for managing item tags (club admin only)."""
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.db.models import Count
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404, redirect, render
@@ -11,7 +10,6 @@ from django.views.decorators.http import require_POST
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
-
 from items.models import ItemTag
 from items.tag_forms import ItemTagForm
 
@@ -101,7 +99,7 @@ def tag_retire(request, pk, club_slug=None):
     messages.success(request, "Tag retired.")
     if is_htmx(request):
         return hx_response(trigger={"tagsChanged": True})
-    return redirect("items:tags", club_slug=club_slug)
+    return redirect("items:tags", club_slug=request.club.slug)
 
 
 @club_admin_required
@@ -114,7 +112,7 @@ def tag_restore(request, pk, club_slug=None):
     messages.success(request, "Tag restored.")
     if is_htmx(request):
         return hx_response(trigger={"tagsChanged": True})
-    return redirect("items:tags", club_slug=club_slug)
+    return redirect("items:tags", club_slug=request.club.slug)
 
 
 @club_admin_required

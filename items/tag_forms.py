@@ -1,7 +1,6 @@
 """Forms for managing item tags."""
 
 from django import forms
-from django.db import IntegrityError
 
 from .models import ItemTag
 
