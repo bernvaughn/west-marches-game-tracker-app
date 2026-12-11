@@ -112,6 +112,16 @@ class Item(models.Model):
 
         return self.is_container and self.coins_max_cp is not None
 
+    @property
+    def sorted_tags(self):
+        """Tags sorted by name, ignoring case.
+
+        Uses the prefetch cache when the queryset was prefetched with
+        ``prefetch_related("tags")``.
+        """
+
+        return sorted(self.tags.all(), key=lambda tag: tag.name.lower())
+
 
 class ContainerSlot(models.Model):
     club_path = "container__club"
