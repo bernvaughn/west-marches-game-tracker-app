@@ -15,30 +15,25 @@ Example propose_feature_request:
 "Ask the club admins to add a Cloak of Elvenkind to the loot table."
 """
 
+from functools import partial
 from typing import Any
 
-from django.db import transaction
-from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
-from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
     DEFAULT_LIST_LIMIT,
     MAX_IDEMPOTENCY_KEY,
     MAX_NOTE,
-    MAX_PENDING_PER_CONNECTION,
     MAX_TEXT,
 )
-from agent_access.models import ProposedChange, TokenAuditLog
-from agent_access.services import changes as changes_service
+from agent_access.models import TokenAuditLog
 from agent_access.services.audit import write_audit
-from agent_access.services.pending import (
-    PendingCapExceeded,
-    check_pending_cap,
-    find_by_idempotency_key,
-)
 from agent_access.site_features import search_all as search_site_features_impl
 
+from ._common import (
+    serialize_change,
+    submit_proposal,
+)
 from .paging import paginate_list
 from .server import ToolError, agent_tool
 
@@ -50,35 +45,8 @@ ROUTING_RULE = (
     "with the app as it is (loot, rulings, content)."
 )
 
-
-def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
-    """Return the review URL for a proposed change, or empty string if not found."""
-    try:
-        path = reverse(
-            "agent_access:change_detail", kwargs={"club_slug": club.slug, "pk": change.pk}
-        )
-    except NoReverseMatch:
-        return ""
-    try:
-        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
-    except AttributeError:
-        return path
-    return base + path
-
-
-def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
-    """Serialize a ProposedChange for MCP responses."""
-    return {
-        "proposed_change_id": change.pk,
-        "kind": change.kind,
-        "status": change.status,
-        "payload": change.payload,
-        "before": change.before,
-        "applied": change.applied,
-        "note": change.note,
-        "review_url": _review_url(mcp_ctx, change.club, change),
-        "created": change.created.isoformat() if change.created else None,
-    }
+# Serializer: note_created + before_applied for note, created, before, applied
+_serialize_change = partial(serialize_change, note_created=True, before_applied=True)
 
 
 @agent_tool(read_only=True)
@@ -178,57 +146,11 @@ def propose_feature_request(
     if related_change_id is not None:
         raw["related_change_id"] = related_change_id
 
-    club = ctx.club
-    connection = ctx.connection
+    def _on_created(change):
 
-    with transaction.atomic():
-        # 1. Idempotency key: repeating the same key returns the existing row.
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        # 2. Same pending text from this connection returns that request.
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="feature_request",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("text", "").strip().casefold() == text.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        # 3. Cap: at most MAX_PENDING_PER_CONNECTION pending feature requests.
-        try:
-            check_pending_cap(
-                connection,
-                "feature_request",
-                "feature request",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        # 4. Propose the change.
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "feature_request",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{key}: {value}" for key, value in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    # 5. Audit the request itself (propose() already wrote PROPOSE).
-    if created:
         write_audit(
             change,
-            connection.user,
+            ctx.connection.user,
             TokenAuditLog.Action.FEATURE_REQUEST,
             extra={
                 "related_change_id": change.payload.get("related_change_id"),
@@ -236,4 +158,15 @@ def propose_feature_request(
             },
         )
 
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "feature_request",
+        "feature request",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("text", text),
+        on_created=_on_created,
+    )

@@ -374,6 +374,21 @@ def _empty():
     }
 
 
+def todo_count(request, club, character, membership, now=None):
+    """Return the number of not-done rows on the character's Ready card.
+
+    Returns 0 when ``character`` is None or the character cannot act
+    (dead or archived). Otherwise returns the count of rows where
+    ``done`` is False from the cached ``build_ready`` result.
+    """
+    if character is None or not life.can_act(character):
+        return 0
+    if now is None:
+        now = timezone.now()
+    ready = _get_cached(request, club, character, membership, now)
+    return sum(1 for r in ready["rows"] if not r["done"])
+
+
 def _get_cached(request, club, character, membership, now):
     cache = getattr(request, _CACHE_ATTR, None)
     if cache is None:

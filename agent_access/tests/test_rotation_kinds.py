@@ -25,23 +25,6 @@ CREATE_KIND = "rotation_create"
 UPDATE_KIND = "rotation_update"
 RETIRE_KIND = "rotation_retire"
 
-H = {"HTTP_HOST": "testserver"}
-
-
-@pytest.fixture
-def call(mcp_raw):
-    def _call(secret, tool, **arguments):
-        body = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": arguments},
-        }
-        result = mcp_raw(secret, body, headers=H).json()["result"]
-        return result.get("isError", False), result
-
-    return _call
-
 
 def _make_shop(club, name="Lantern"):
     return Shop.objects.create(club=club, name=name)

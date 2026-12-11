@@ -56,7 +56,7 @@ class TemplateDetailView(StartingEquipmentBaseView):
         context["background_entries"] = template.background_entries.select_related(
             "template", "background_option"
         ).prefetch_related("lines__item")
-        context["level_coins"] = template.level_coins.all()
+        context["level_coins"] = template.level_coins.select_related("coin_bag")
         # Order magic entitlements by band then rarity rank
         from items.rarity import Rarity
 

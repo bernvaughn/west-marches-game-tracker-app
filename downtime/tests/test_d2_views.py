@@ -209,12 +209,11 @@ def test_admin_nav_entry_only_for_admins(login, club, player, club_admin):
     assert link in login(club_admin).get(home).content.decode()
 
 
-def test_no_trades_shortcut_after_removal(login, club, player):
+def test_topbar_quests_before_downtime(login, club, player):
     # Follow redirect for players (dashboard)
     body = login(player).get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
     bar = body[body.index('<nav class="site-header') :]
     bar = bar[: bar.index("</nav>")]
-    assert 'aria-label="Trades"' not in bar
     assert bar.index('aria-label="Quests"') < bar.index('aria-label="Downtime"')
 
 

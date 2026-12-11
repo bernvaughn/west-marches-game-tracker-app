@@ -15,13 +15,12 @@ from agent_access.mcp.limits import DEFAULT_LIST_LIMIT
 from agent_access.models import ProposedChange, ProposedItem, TokenAuditLog
 from agent_access.services.changes import approve as approve_change
 from agent_access.services.pending import pending_count
+from agent_access.tests.conftest import H
 from downtime.models import DowntimeAction
 from items.models import Item
 from shops.models import Shop
 
 pytestmark = [pytest.mark.django_db]
-
-H = {"HTTP_HOST": "testserver"}
 
 
 def propose(mcp_raw, secret, **arguments):
