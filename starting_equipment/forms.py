@@ -130,14 +130,42 @@ BackgroundLineFormSet = inlineformset_factory(
 
 
 class LevelCoinsForm(forms.ModelForm):
+    coin_bag = forms.ModelChoiceField(
+        queryset=Item.objects.none(),
+        required=False,
+        label="Coin bag",
+        help_text="Optional coin bag for this level. Leave blank to grant flat coins only.",
+    )
+
     def __init__(self, *args, club=None, template=None, **kwargs):
         # ``template`` is accepted (and ignored) so the shared entry view can
         # pass the same form_kwargs to every entry form.
         super().__init__(*args, **kwargs)
+        # A bag-only row is valid: blank coins clean to 0.
+        self.fields["coins_cp"].required = False
+        if club is not None:
+            # Limit choices to the club's non-retired coin bags. A retired bag
+            # already on the row stays a valid choice when editing.
+            qs = Item.objects.filter(
+                club=club,
+                is_container=True,
+                coins_max_cp__isnull=False,
+                retired=False,
+            )
+            if self.instance and self.instance.pk and self.instance.coin_bag_id:
+                qs = qs | Item.objects.filter(pk=self.instance.coin_bag_id)
+            self.fields["coin_bag"].queryset = qs
+            self.fields["coin_bag"].widget = ItemPickerWidget(club=club)
+
+    def clean_coins_cp(self):
+        value = self.cleaned_data.get("coins_cp")
+        if value is None:
+            return 0
+        return value
 
     class Meta:
         model = StartingEquipmentLevelCoins
-        fields = ["level", "coins_cp"]
+        fields = ["level", "coins_cp", "coin_bag"]
 
 
 class MagicEntitlementForm(forms.ModelForm):
