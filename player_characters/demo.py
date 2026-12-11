@@ -184,6 +184,7 @@ def seed(club):
     _open_demo_stall(club)
     _seed_borin_capacity(club)
     _seed_dead_and_archived(club)
+    _mark_aria_starting_items_done(club)
 
 
 def _give_gear(club):
@@ -292,3 +293,20 @@ def _seed_dead_and_archived(club):
     pip = Character.objects.filter(club=club, name="Pip Quickfoot").first()
     if pip is not None and not pip.is_archived:
         archive(pip, by=gm, note="Player moved away.")
+
+
+def _mark_aria_starting_items_done(club):
+    """Mark Aria's starting items as done so she can trade in the demo.
+
+    Uses the admin mark (overrides both claims) so the demo character is not
+    locked by the inventory lock contract. Aria needs to buy from shops and
+    turn in quests in demo walk-throughs.
+    """
+    from django.utils import timezone
+
+    aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
+    if aria is not None and not aria.starting_items_marked_done_at:
+        gm = User.objects.get(email="gm@example.com")
+        aria.starting_items_marked_done_by = gm
+        aria.starting_items_marked_done_at = timezone.now()
+        aria.save(update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"])
