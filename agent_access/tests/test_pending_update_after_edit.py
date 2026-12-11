@@ -7,7 +7,7 @@ from agent_access.services.pending_update import PendingUpdateError, update_pend
 
 pytestmark = [pytest.mark.django_db]
 
-H = {"HTTP_HOST": "testserver"}
+from agent_access.tests.conftest import H
 
 # Full shop payload with all defaults (what validate returns)
 FULL_SHOP_PAYLOAD = {
@@ -23,21 +23,6 @@ FULL_SHOP_PAYLOAD = {
     "sell_percent": 100,
     "buy_percent": 50,
 }
-
-
-@pytest.fixture
-def call(mcp_raw):
-    def _call(secret, tool, **arguments):
-        body = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": arguments},
-        }
-        result = mcp_raw(secret, body, headers=H).json()["result"]
-        return result.get("isError", False), result
-
-    return _call
 
 
 # --- Service layer tests ---
@@ -587,28 +572,3 @@ def test_detail_after_new_admin_edit_hides_notice_keeps_block(
     # Replaced-edits block should still be visible
     assert b"Your earlier edits, replaced when the agent updated it" in response.content
     assert b"Shop 1 Admin Edit" in response.content
-
-
-# --- Helper to use mcp_raw fixture in tests ---
-@pytest.fixture
-def mcp_raw():
-    """Raw MCP call for testing tool registration."""
-    import json
-
-    from django.test import Client
-
-    MCP_HEADERS = {
-        "HTTP_ACCEPT": "application/json, text/event-stream",
-        "HTTP_MCP_PROTOCOL_VERSION": "2025-11-25",
-    }
-
-    def call(secret, body, headers=None):
-        extra = dict(MCP_HEADERS)
-        if secret is not None:
-            extra["HTTP_AUTHORIZATION"] = f"Bearer {secret}"
-        extra.update(headers or {})
-        return Client().post(
-            "/mcp", data=json.dumps(body), content_type="application/json", **extra
-        )
-
-    return call

@@ -28,13 +28,6 @@ def club_admin_client(club_admin, login):
     return login(club_admin)
 
 
-@pytest.fixture
-def gm_connection(game_master, club):
-    """Create an agent connection for the game master."""
-    from agent_access.tokens import create_token
-
-    return create_token(game_master, club, "Test Agent")
-
 
 @pytest.fixture
 def make_pending_change(club, gm_connection):

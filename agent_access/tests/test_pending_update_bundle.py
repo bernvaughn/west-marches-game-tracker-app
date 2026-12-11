@@ -20,22 +20,7 @@ _NOW = timezone.now()
 
 pytestmark = [pytest.mark.django_db]
 
-H = {"HTTP_HOST": "testserver"}
-
-
-@pytest.fixture
-def call(mcp_raw):
-    def _call(secret, tool, **arguments):
-        body = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": arguments},
-        }
-        result = mcp_raw(secret, body, headers=H).json()["result"]
-        return result.get("isError", False), result
-
-    return _call
+from agent_access.tests.conftest import H
 
 
 # --- Bundle payload helpers ---
@@ -1278,28 +1263,3 @@ def test_change_audit_row_has_added_changed_dropped(gm_connection, club):
         metadata__proposed_change_id=parent.pk,
     ).count()
     assert count == 1
-
-
-# --- Helper to use mcp_raw fixture in tests ---
-@pytest.fixture
-def mcp_raw():
-    """Raw MCP call for testing tool registration."""
-    import json
-
-    from django.test import Client
-
-    MCP_HEADERS = {
-        "HTTP_ACCEPT": "application/json, text/event-stream",
-        "HTTP_MCP_PROTOCOL_VERSION": "2025-11-25",
-    }
-
-    def call(secret, body, headers=None):
-        extra = dict(MCP_HEADERS)
-        if secret is not None:
-            extra["HTTP_AUTHORIZATION"] = f"Bearer {secret}"
-        extra.update(headers or {})
-        return Client().post(
-            "/mcp", data=json.dumps(body), content_type="application/json", **extra
-        )
-
-    return call

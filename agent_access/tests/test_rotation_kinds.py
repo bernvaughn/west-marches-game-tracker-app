@@ -12,6 +12,7 @@ from django.utils import timezone
 from agent_access.change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from agent_access.models import ProposedChange
 from agent_access.services.changes import approve, propose, reject, undo
+from agent_access.tests.conftest import H
 from shops.models import Rotation, Shop
 
 pytestmark = [pytest.mark.django_db]
@@ -24,23 +25,6 @@ def _today():
 CREATE_KIND = "rotation_create"
 UPDATE_KIND = "rotation_update"
 RETIRE_KIND = "rotation_retire"
-
-H = {"HTTP_HOST": "testserver"}
-
-
-@pytest.fixture
-def call(mcp_raw):
-    def _call(secret, tool, **arguments):
-        body = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": arguments},
-        }
-        result = mcp_raw(secret, body, headers=H).json()["result"]
-        return result.get("isError", False), result
-
-    return _call
 
 
 def _make_shop(club, name="Lantern"):

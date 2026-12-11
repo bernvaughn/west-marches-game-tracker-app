@@ -16,21 +16,6 @@ pytestmark = [pytest.mark.story("A3"), pytest.mark.django_db]
 
 
 @pytest.fixture
-def call(mcp_raw):
-    def _call(secret, tool, **arguments):
-        body = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": arguments},
-        }
-        result = mcp_raw(secret, body, headers={"HTTP_HOST": "testserver"}).json()["result"]
-        return result.get("isError", False), result
-
-    return _call
-
-
-@pytest.fixture
 def world(club, other_club, character, item, other_player):
     owner = Membership.objects.get(user=other_player, club=club)
     other_owner = Membership.objects.create(

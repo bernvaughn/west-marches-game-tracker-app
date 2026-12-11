@@ -17,6 +17,8 @@ from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
 
 pytestmark = [pytest.mark.django_db]
 
+from agent_access.tests.conftest import H
+
 
 def _today():
     return timezone.localdate()
@@ -25,23 +27,6 @@ def _today():
 CREATE_KIND = "quest_create"
 UPDATE_KIND = "quest_update"
 RETIRE_KIND = "quest_retire"
-
-H = {"HTTP_HOST": "testserver"}
-
-
-@pytest.fixture
-def call(mcp_raw):
-    def _call(secret, tool, **arguments):
-        body = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": arguments},
-        }
-        result = mcp_raw(secret, body, headers=H).json()["result"]
-        return result.get("isError", False), result
-
-    return _call
 
 
 def _make_quest(club, name="Gather herbs", **kw):

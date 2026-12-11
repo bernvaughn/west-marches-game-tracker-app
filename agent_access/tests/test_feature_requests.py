@@ -21,7 +21,7 @@ from shops.models import Shop
 
 pytestmark = [pytest.mark.django_db]
 
-H = {"HTTP_HOST": "testserver"}
+from agent_access.tests.conftest import H
 
 
 def propose(mcp_raw, secret, **arguments):

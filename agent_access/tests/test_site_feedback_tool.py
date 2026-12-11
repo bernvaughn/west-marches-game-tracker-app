@@ -13,7 +13,7 @@ from agent_access.models import TokenAuditLog
 
 pytestmark = [pytest.mark.django_db]
 
-H = {"HTTP_HOST": "testserver"}
+from agent_access.tests.conftest import H
 
 
 def call_tool(mcp_raw, secret, **arguments):

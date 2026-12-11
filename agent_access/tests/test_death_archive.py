@@ -64,11 +64,6 @@ def living_character(club, player):
     return Character.objects.create(club=club, owner=owner, name="Living Hero")
 
 
-@pytest.fixture
-def gm_connection(game_master, club):
-    return create_token(game_master, club, "Test agent")
-
-
 def sc(mcp, secret, tool, **arguments):
     status, result = mcp(secret, tool, **arguments)
     assert status == 200 and not result.get("isError")

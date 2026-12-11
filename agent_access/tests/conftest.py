@@ -1,21 +1,8 @@
-import json
-
 import pytest
-from django.test import Client
 
 from accounts.models import Membership, User
 from agent_access.models import ProposedChange
 from agent_access.tokens import create_token
-
-MCP_HEADERS = {
-    "HTTP_ACCEPT": "application/json, text/event-stream",
-    "HTTP_MCP_PROTOCOL_VERSION": "2025-11-25",
-}
-
-
-@pytest.fixture
-def gm_connection(game_master, club):
-    return create_token(game_master, club, "Test agent")
 
 
 @pytest.fixture
@@ -25,34 +12,23 @@ def other_club_gm_connection(other_club):
     return create_token(user, other_club, "Other agent")
 
 
-@pytest.fixture
-def mcp_raw():
-    def call(secret, body, headers=None):
-        extra = dict(MCP_HEADERS)
-        if secret is not None:
-            extra["HTTP_AUTHORIZATION"] = f"Bearer {secret}"
-        extra.update(headers or {})
-        return Client().post(
-            "/mcp", data=json.dumps(body), content_type="application/json", **extra
-        )
-
-    return call
+H = {"HTTP_HOST": "testserver"}
 
 
 @pytest.fixture
-def mcp(mcp_raw):
-    def call(secret, tool, **arguments):
+def call(mcp_raw):
+    """Shared fixture to call MCP tools via mcp_raw with testserver host."""
+    def _call(secret, tool, **arguments):
         body = {
             "jsonrpc": "2.0",
             "id": 1,
             "method": "tools/call",
             "params": {"name": tool, "arguments": arguments},
         }
-        response = mcp_raw(secret, body)
-        data = response.json()
-        return response.status_code, data.get("result", data)
+        result = mcp_raw(secret, body, headers=H).json()["result"]
+        return result.get("isError", False), result
 
-    return call
+    return _call
 
 
 @pytest.fixture
