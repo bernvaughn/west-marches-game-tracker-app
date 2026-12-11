@@ -50,30 +50,6 @@ class ClubWeightSettingsForm(forms.ModelForm):
         )
 
 
-class FeatureSwitchWidget(forms.CheckboxInput):
-    """Checkbox widget styled as a Bootstrap form-switch."""
-
-    template_name = "django/forms/widgets/checkbox.html"
-
-    def __init__(self, **kwargs):
-        attrs = {"class": "form-check-input", "role": "switch"}
-        attrs.update(kwargs.get("attrs", {}))
-        kwargs["attrs"] = attrs
-        super().__init__(**kwargs)
-
-    def value_from_datadict(self, data, files, name):
-        """Return the raw string value so BooleanField.to_python can parse it.
-
-        The template renders the checkbox before its hidden input, so when
-        checked the browser sends "on" first; when unchecked only "0" is sent.
-        BooleanField.to_python converts "on"->True and "0"->False.
-        """
-        value = data.get(name)
-        if isinstance(value, str):
-            return value
-        return super().value_from_datadict(data, files, name)
-
-
 class FeaturesForm(forms.Form):
     """Form for editing per-club feature toggles (U226, U227)."""
 
@@ -89,11 +65,14 @@ class FeaturesForm(forms.Form):
                 label=feature.label,
                 help_text=feature.hides,
                 initial=feature_enabled(club, feature.key),
-                widget=FeatureSwitchWidget(),
+                widget=forms.CheckboxInput(attrs={"class": "form-check-input", "role": "switch"}),
             )
 
     def changes(self):
         """Return (turn_on, turn_off) key lists compared with current state.
+
+        A feature is "on" if its checkbox key is present in POST data (value "on").
+        A feature is "off" if its checkbox key is absent from POST data.
 
         Returns:
             Tuple of (keys to turn on, keys to turn off).
@@ -104,7 +83,7 @@ class FeaturesForm(forms.Form):
         turn_off = []
         for feature in FEATURES:
             field_name = f"feature_{feature.key}"
-            posted_value = self.cleaned_data.get(field_name, False)
+            posted_value = field_name in self.data
             current_value = feature_enabled(self.club, feature.key)
             if posted_value and not current_value:
                 turn_on.append(feature.key)

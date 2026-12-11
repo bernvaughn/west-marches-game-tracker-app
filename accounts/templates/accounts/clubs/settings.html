@@ -14,7 +14,11 @@
   <input type="hidden" name="form" value="features">
   <input type="hidden" name="confirm" value="1">
   {% for field in features_form %}
-    <input type="hidden" name="{{ field.name }}" value="{{ field.value|yesno:'1,0' }}">
+    {% with feature_key=field.name|cut:"feature_" %}
+      {% if feature_key not in features_confirm %}
+        <input type="hidden" name="{{ field.name }}" value="on">
+      {% endif %}
+    {% endwith %}
   {% endfor %}
   <dl class="wm-feature-counts">
     {% for feature_key, counts in features_confirm.items %}
@@ -42,7 +46,6 @@
       <div class="wm-feature-item">
         <div class="form-check form-switch">
           {{ field }}
-          <input type="hidden" name="{{ field.name }}" value="0">
           <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
         </div>
         {% if field.help_text %}

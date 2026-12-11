@@ -66,9 +66,6 @@ def club_settings(request, club_slug):
                     messages.info(request, "No feature changes.")
 
                 return redirect("accounts:club_settings", club_slug=club.slug)
-            else:
-                print(f"DEBUG: form errors = {features_form.errors}")
-                print(f"DEBUG: cleaned_data = {features_form.cleaned_data}")
 
         elif form_key == "weight" or "count_coin_weight" in request.POST:
             # Weight tracking card ("Save weight settings"). An unchecked

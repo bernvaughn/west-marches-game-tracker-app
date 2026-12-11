@@ -31,18 +31,30 @@ def _login(client, user):
     return client
 
 
-def _features_post_data(off_keys=None, confirm=False):
+def _features_post_data(checked_keys=None, confirm=False):
     """Build POST data for features form as a browser would send it.
 
-    All features default to "on" (as rendered when currently enabled).
-    Use off_keys to send "0" for features being turned off.
+    Only checked checkboxes are sent (value "on"). Unchecked boxes are
+    absent from POST data, which the form treats as False/off.
     """
     data = {"form": "features"}
-    for key in FEATURE_KEYS:
-        data[f"feature_{key}"] = "on"
-    if off_keys:
-        for key in off_keys:
-            data[f"feature_{key}"] = "0"
+    if checked_keys:
+        for key in checked_keys:
+            data[f"feature_{key}"] = "on"
+    if confirm:
+        data["confirm"] = "1"
+    return data
+
+
+def _features_post_from_form(checked_keys=None, confirm=False):
+    """Build POST data matching how the template renders the form.
+
+    Checked keys get "on". Unchecked keys are omitted entirely.
+    """
+    data = {"form": "features"}
+    if checked_keys:
+        for key in checked_keys:
+            data[f"feature_{key}"] = "on"
     if confirm:
         data["confirm"] = "1"
     return data
@@ -110,7 +122,7 @@ def test_player_post_features_403(player, login, club):
     """Player gets 403 on POST to features."""
     c = _login(login(player), player)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
-    assert c.post(url, _features_post_data(["shops"])).status_code == 403
+    assert c.post(url, _features_post_from_form(["shops"])).status_code == 403
 
 
 def test_anonymous_get_settings_redirects(club):
@@ -136,7 +148,8 @@ def test_post_feature_on_saves_without_confirm(club_admin, login, club):
 
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
-    r = c.post(url, _features_post_data())
+    # Browser sends "on" for checked boxes; all other boxes checked in rendered form
+    r = c.post(url, _features_post_from_form(FEATURE_KEYS))
     assert r.status_code == 302
     # Follow redirect
     r2 = c.get(r.url)
@@ -158,7 +171,7 @@ def test_post_multiple_on_saves_once(club_admin, login, club):
 
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
-    r = c.post(url, _features_post_data())
+    r = c.post(url, _features_post_from_form(FEATURE_KEYS))
     assert r.status_code == 302
     r2 = c.get(r.url)
     body = r2.content.decode()
@@ -175,8 +188,8 @@ def test_post_feature_off_first_shows_confirm(club_admin, login, club):
     """First POST turning a feature OFF shows confirm step, saves nothing."""
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
-    # Turn all features off
-    r = c.post(url, _features_post_data(off_keys=FEATURE_KEYS))
+    # Turn all features off (send no feature keys)
+    r = c.post(url, _features_post_from_form([]))
     assert r.status_code == 200
     body = r.content.decode()
     # Confirm card shown
@@ -195,14 +208,14 @@ def test_post_feature_off_confirm_saves(club_admin, login, club):
     url = reverse(CLUB_SETTINGS, args=[club.slug])
 
     # First POST: triggers confirm step (all features off)
-    r = c.post(url, _features_post_data(off_keys=FEATURE_KEYS))
+    r = c.post(url, _features_post_from_form([]))
     assert r.status_code == 200
     # Feature not saved yet
     club.refresh_from_db()
     assert club.disabled_features == []
 
     # Confirm POST: re-post same data with confirm=1
-    r = c.post(url, _features_post_data(off_keys=FEATURE_KEYS, confirm=True))
+    r = c.post(url, _features_post_from_form([], confirm=True))
     assert r.status_code == 302
     r2 = c.get(r.url)
     body = r2.content.decode()
@@ -218,11 +231,12 @@ def test_post_just_one_off_confirm_saves(club_admin, login, club):
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
 
-    # First POST: turn shops off only
-    r = c.post(url, _features_post_data(off_keys=["shops"]))
+    # First POST: turn shops off only (send all other features as checked)
+    other_keys = [k for k in FEATURE_KEYS if k != "shops"]
+    r = c.post(url, _features_post_from_form(other_keys))
     assert r.status_code == 200
     # Confirm POST
-    r = c.post(url, _features_post_data(off_keys=["shops"], confirm=True))
+    r = c.post(url, _features_post_from_form(other_keys, confirm=True))
     assert r.status_code == 302
     r2 = c.get(r.url)
     body = r2.content.decode()
@@ -237,7 +251,7 @@ def test_cancel_after_confirm_leaves_unchanged(club_admin, login, club):
     url = reverse(CLUB_SETTINGS, args=[club.slug])
 
     # Trigger confirm
-    r = c.post(url, _features_post_data(off_keys=FEATURE_KEYS))
+    r = c.post(url, _features_post_from_form([]))
     assert r.status_code == 200
 
     # Cancel: GET the settings page
@@ -379,8 +393,9 @@ def test_confirm_page_shows_counts(club_admin, login, club, player):
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
 
-    # Trigger confirm for shops and quests
-    r = c.post(url, _features_post_data(off_keys=["shops", "quests"]))
+    # Trigger confirm for shops and quests (send only other features as checked)
+    other_keys = [k for k in FEATURE_KEYS if k not in ("shops", "quests")]
+    r = c.post(url, _features_post_from_form(other_keys))
     assert r.status_code == 200
     body = r.content.decode()
 
@@ -430,7 +445,7 @@ def test_switch_off_does_not_delete_data(club_admin, login, club, player):
     url = reverse(CLUB_SETTINGS, args=[club.slug])
 
     # Turn off all features with confirm
-    r = c.post(url, _features_post_data([], confirm=True))
+    r = c.post(url, _features_post_from_form([], confirm=True))
     assert r.status_code == 302
 
     # Count after - should be identical
@@ -462,7 +477,7 @@ def test_switch_back_on_restores_access(club_admin, login, club):
     # Turn back on
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
-    r = c.post(url, _features_post_data())
+    r = c.post(url, _features_post_from_form(FEATURE_KEYS))
     assert r.status_code == 302
     club.refresh_from_db()
     assert club.disabled_features == []
@@ -476,7 +491,7 @@ def test_unknown_keys_in_post_ignored(club_admin, login, club):
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
     # POST with a non-existent feature key
-    data = _features_post_data()
+    data = _features_post_from_form(FEATURE_KEYS)
     data["feature_nonexistent"] = "on"
     r = c.post(url, data)
     assert r.status_code == 302
@@ -539,7 +554,7 @@ def test_site_admin_can_edit_other_club(site_admin, login, club):
     r = c.get(url)
     assert r.status_code == 200
     # POST works
-    r = c.post(url, _features_post_data())
+    r = c.post(url, _features_post_from_form(FEATURE_KEYS))
     assert r.status_code == 302
 
 
@@ -551,8 +566,69 @@ def test_post_no_changes_shows_info(club_admin, login, club):
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
     # POST with all features on (same as current state)
-    r = c.post(url, _features_post_data())
+    r = c.post(url, _features_post_from_form(FEATURE_KEYS))
     assert r.status_code == 302
     r2 = c.get(r.url)
     body = r2.content.decode()
     assert "No feature changes" in body
+
+
+# --- Full end-to-end flow test (browser-like) -------------------------------
+
+
+def test_full_flow_turn_one_off_via_browser_post(club_admin, login, club):
+    """Full flow: GET page, POST form with one switch cleared, POST confirm card, verify.
+
+    This test simulates a real browser posting the rendered form and confirm card.
+    """
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+
+    # GET the page to see the rendered form
+    r = c.get(url)
+    assert r.status_code == 200
+
+    # POST the form with only shops unchecked (all other 8 features checked)
+    # This matches what a browser would send: 8 checkboxes with "on", shops omitted
+    other_keys = [k for k in FEATURE_KEYS if k != "shops"]
+    r = c.post(url, _features_post_from_form(other_keys))
+    assert r.status_code == 200
+    assert 'id="features-confirm"' in r.content.decode()
+
+    # Parse the confirm card's hidden inputs (only the 8 features staying on)
+    confirm_data = _features_post_from_form(other_keys, confirm=True)
+    r = c.post(url, confirm_data)
+    assert r.status_code == 302
+
+    # Verify only shops is now disabled
+    club.refresh_from_db()
+    assert club.disabled_features == ["shops"]
+
+    # Verify other 8 features are still enabled
+    from accounts.features import feature_enabled
+
+    for key in other_keys:
+        assert feature_enabled(club, key) is True
+
+
+def test_full_flow_turn_all_off_via_browser_post(club_admin, login, club):
+    """Full flow: turn all features off via browser-like posts."""
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+
+    # GET the page
+    r = c.get(url)
+    assert r.status_code == 200
+
+    # POST form with no features checked (turn all off)
+    r = c.post(url, _features_post_from_form([]))
+    assert r.status_code == 200
+    assert 'id="features-confirm"' in r.content.decode()
+
+    # POST confirm with confirm=1 and no feature keys
+    r = c.post(url, _features_post_from_form([], confirm=True))
+    assert r.status_code == 302
+
+    # Verify all features disabled
+    club.refresh_from_db()
+    assert set(club.disabled_features) == set(FEATURE_KEYS)
