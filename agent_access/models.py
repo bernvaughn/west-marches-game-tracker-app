@@ -244,6 +244,14 @@ class ProposedChange(models.Model):
     edited_payload = models.JSONField(null=True, blank=True, default=None)
     replaced_edits = models.JSONField(null=True, blank=True, default=None)
     decision_note = models.TextField(blank=True, max_length=2000)
+    site_feedback = models.ForeignKey(
+        "accounts.SiteFeedback",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    site_feedback_sent_at = models.DateTimeField(null=True, blank=True)
     parent = models.ForeignKey(
         "self",
         null=True,

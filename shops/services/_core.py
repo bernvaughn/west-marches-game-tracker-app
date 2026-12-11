@@ -1,5 +1,6 @@
 from collections import defaultdict
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.db.models import Q
@@ -260,6 +261,47 @@ def closing_soon_on(leaves_on, today=None):
     if today <= leaves_on <= today + timedelta(days=CLOSING_SOON_DAYS):
         return leaves_on
     return None
+
+
+@dataclass(frozen=True)
+class LeaveNotice:
+    """What to show for a shop's leave date."""
+
+    date: date
+    date_text: str
+    days_left: int
+    closing_soon: bool
+    label: str
+
+
+def leave_notice(leaves_on, today=None):
+    """Return a LeaveNotice for a shop leaving on `leaves_on`, or None.
+
+    Returns None when `leaves_on` is None or before today. The leave date
+    counts as an open day, so days_left = (leaves_on - today).days + 1.
+    `closing_soon` reuses closing_soon_on (the 3-day rule) and is not
+    copied here. The year is shown only when it differs from today's.
+    """
+    if today is None:
+        today = timezone.localdate()
+    if leaves_on is None or leaves_on < today:
+        return None
+    days_left = (leaves_on - today).days + 1
+    closing_soon = closing_soon_on(leaves_on, today) is not None
+    date_text = f"{leaves_on.day} {leaves_on:%b}"
+    if leaves_on.year != today.year:
+        date_text = f"{date_text} {leaves_on.year}"
+    if closing_soon:
+        label = "Last day" if days_left == 1 else f"{days_left} days left"
+    else:
+        label = f"Open until {date_text}"
+    return LeaveNotice(
+        date=leaves_on,
+        date_text=date_text,
+        days_left=days_left,
+        closing_soon=closing_soon,
+        label=label,
+    )
 
 
 def is_sold_out(quantities):

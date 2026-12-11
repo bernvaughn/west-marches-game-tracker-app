@@ -381,7 +381,7 @@ def test_report_is_write_tool(mcp_raw, gm_connection):
 
 
 def test_propose_feature_request_description_routes_to_club_admins(mcp_raw, gm_connection):
-    """propose_feature_request says it goes to this club's admins."""
+    """propose_feature_request says it goes to this club's admins with new routing rule."""
     _, secret = gm_connection
     body = {
         "jsonrpc": "2.0",
@@ -392,13 +392,18 @@ def test_propose_feature_request_description_routes_to_club_admins(mcp_raw, gm_c
     result = mcp_raw(secret, body, headers=H).json()["result"]
     tools = result["structuredContent"]["tools"]
     propose_tool = next(t for t in tools if t["name"] == "propose_feature_request")
-    assert "this club's admins" in propose_tool["description"]
-    assert "site admins" in propose_tool["description"]
-    assert "report_to_site_admins" in propose_tool["description"]
+    desc = propose_tool["description"]
+    # Old phrasing "club features" should be gone
+    assert "club features" not in desc.lower()
+    # New routing rule phrases should be present
+    assert "code to change" in desc
+    assert "report_to_site_admins" in desc
+    assert "loot, rulings, content" in desc
+    assert "Cloak of Elvenkind" in desc
 
 
 def test_search_site_features_description_routes(mcp_raw, gm_connection):
-    """search_site_features docstring mentions routing."""
+    """search_site_features docstring mentions routing with new rule."""
     _, secret = gm_connection
     body = {
         "jsonrpc": "2.0",
@@ -409,24 +414,36 @@ def test_search_site_features_description_routes(mcp_raw, gm_connection):
     result = mcp_raw(secret, body, headers=H).json()["result"]
     tools = result["structuredContent"]["tools"]
     search_tool = next(t for t in tools if t["name"] == "search_site_features")
-    assert "club's admins" in search_tool["description"]
-    assert "site admins" in search_tool["description"]
+    desc = search_tool["description"]
+    # Old phrasing "club features" should be gone
+    assert "club features" not in desc.lower()
+    # New routing rule phrases should be present
+    assert "code to change" in desc
+    assert "report_to_site_admins" in desc
+    assert "loot, rulings, content" in desc
 
 
 def test_search_site_features_result_includes_routing(mcp_raw, gm_connection):
-    """search_site_features result has a routing key with the sentence."""
+    """search_site_features result has a routing key with the new sentence and examples."""
     _, secret = gm_connection
     result = search(mcp_raw, secret, query="feature")
     assert not result.get("isError"), result
     data = result["structuredContent"]
     assert "routing" in data
-    assert "club's admins" in data["routing"]
-    assert "site admins" in data["routing"]
-    assert "report_to_site_admins" in data["routing"]
+    routing = data["routing"]
+    # Old phrasing "club features" should be gone
+    assert "club features" not in routing.lower()
+    # New routing rule phrases should be present
+    assert "code to change" in routing
+    assert "report_to_site_admins" in routing
+    assert "loot, rulings, content" in routing
+    # Examples should be present
+    assert "per-option hidden flag" in routing
+    assert "Cloak of Elvenkind" in routing
 
 
 def test_report_to_site_admins_description_routes(mcp_raw, gm_connection):
-    """report_to_site_admins docstring says not for club requests."""
+    """report_to_site_admins docstring says not for club requests with new routing rule."""
     _, secret = gm_connection
     body = {
         "jsonrpc": "2.0",
@@ -437,7 +454,37 @@ def test_report_to_site_admins_description_routes(mcp_raw, gm_connection):
     result = mcp_raw(secret, body, headers=H).json()["result"]
     tools = result["structuredContent"]["tools"]
     report_tool = next(t for t in tools if t["name"] == "report_to_site_admins")
-    assert "club" in report_tool["description"].lower()
-    assert "site admins" in report_tool["description"]
-    desc = report_tool["description"].lower()
-    assert "not" in desc or "go to" in desc
+    desc = report_tool["description"]
+    # Old phrasing "club features" should be gone
+    assert "club features" not in desc.lower()
+    # New routing rule phrases should be present
+    assert "code to change" in desc
+    assert "report_to_site_admins" in desc
+    assert "loot, rulings, content" in desc
+    # Example should be present
+    assert "per-option hidden flag" in desc
+
+
+def test_describe_mcp_includes_routing_rule(mcp_raw, gm_connection):
+    """describe_mcp returns a routing_rule key with the rule and examples."""
+    _, secret = gm_connection
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "describe_mcp", "arguments": {}},
+    }
+    result = mcp_raw(secret, body, headers=H).json()["result"]
+    assert not result.get("isError"), result
+    data = result["structuredContent"]
+    assert "routing_rule" in data
+    routing = data["routing_rule"]
+    # Old phrasing "club features" should be gone
+    assert "club features" not in routing.lower()
+    # New routing rule phrases should be present
+    assert "code to change" in routing
+    assert "report_to_site_admins" in routing
+    assert "loot, rulings, content" in routing
+    # Examples should be present
+    assert "per-option hidden flag" in routing
+    assert "Cloak of Elvenkind" in routing

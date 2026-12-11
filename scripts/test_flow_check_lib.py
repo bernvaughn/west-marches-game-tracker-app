@@ -139,6 +139,30 @@ def test_recorder_collects_problems():
     assert clean_rec.summary()["controls_tried"] == 5
 
 
+def test_recorder_known_bug_is_reported_but_not_a_problem():
+    """A check that fails on a known, filed bug stays out of the problems list."""
+    rec = flow_check_lib.Recorder()
+    rec.check(
+        "f",
+        "/u",
+        "legend overflow",
+        "scrollWidth <= innerWidth",
+        ok=False,
+        known_bug="cancelled bug 01a22af1-329f-7258-8070-d868fb8805bc",
+    )
+    assert rec.clean
+    assert rec.problems() == []
+    assert rec.known_issues == [
+        "known bug cancelled bug 01a22af1-329f-7258-8070-d868fb8805bc: "
+        "check failed [f] legend overflow: expected 'scrollWidth <= innerWidth', got None"
+    ]
+
+    # A plain failure is still a problem.
+    rec.check("f", "/u", "real failure", "x", ok=False)
+    assert not rec.clean
+    assert len(rec.problems()) == 1
+
+
 def test_server_env_defaults_and_resend_key():
     base = {
         "DATABASE_PATH": "/tmp/x.sqlite3",
