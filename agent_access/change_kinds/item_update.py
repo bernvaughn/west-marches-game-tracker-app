@@ -4,7 +4,7 @@ from items.weights import format_weight
 
 from ..field_help import field_label
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .item import (
     ITEM_FIELDS,
     active_name_clash,
@@ -494,8 +494,8 @@ def diff(change) -> list[DiffRow]:
             else:
                 after_str = "—"
         else:
-            before_str = str(before_val) if before_val not in (None, "") else "—"
-            after_str = str(after_val) if after_val not in (None, "") else "—"
+            before_str = fmt_value(before_val)
+            after_str = fmt_value(after_val)
         rows.append(DiffRow(label=field_label(field), before=before_str, after=after_str))
 
     # new_name row if present

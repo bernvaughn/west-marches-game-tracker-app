@@ -260,7 +260,7 @@ def _shop_date_clash_errors(cleaned_children) -> dict:
     return errors
 
 
-def _waiting_names(child, parent, approved_temp_ids):
+def waiting_names(child, parent, approved_temp_ids):
     """Names of siblings this pending child waits for (not yet approved)."""
     names = []
     for temp_id, _family in _collect_refs(child.payload or {}, child.kind):
@@ -655,7 +655,7 @@ def approve_child(child, actor):
         approved_temp_ids = {
             c.temp_id for c in parent.children.filter(status=ProposedChange.Status.APPROVED)
         }
-        waiting = _waiting_names(child, parent, approved_temp_ids)
+        waiting = waiting_names(child, parent, approved_temp_ids)
         if waiting:
             raise ChangeNotApplicable("Waiting for: " + ", ".join(waiting))
         ids = _temp_to_id_map(parent)
