@@ -56,10 +56,6 @@ def _parse_date(value, where):
         raise ToolError(f"{where}: date must be ISO YYYY-MM-DD.") from None
 
 
-def _review_url(mcp_ctx, club, batch):
-    return absolute_url(mcp_ctx, "agent_access:batch_detail", club, batch.pk)
-
-
 def _serialize(batch, mcp_ctx):
     lines = batch.lines.select_related("character", "item", "proposed_item").order_by("pk")
     warnings = []
@@ -96,7 +92,7 @@ def _serialize(batch, mcp_ctx):
         "batch_id": batch.pk,
         "status": batch.status,
         "date": batch.date.isoformat(),
-        "review_url": _review_url(mcp_ctx, batch.club, batch),
+        "review_url": absolute_url(mcp_ctx, "agent_access:batch_detail", batch.club, batch.pk),
         "warnings": warnings,
         "lines": lines_data,
     }

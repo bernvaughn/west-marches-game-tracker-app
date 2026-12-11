@@ -29,11 +29,6 @@ from ._common import (
 from .server import ToolError, agent_tool
 
 
-def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
-    """Return the review URL for a bundle, or empty string if not found."""
-    return absolute_url(mcp_ctx, "agent_access:bundle_detail", club, change.pk)
-
-
 def _serialize_children(change: ProposedChange) -> list[dict[str, Any]]:
     children = []
     for child in change.children.order_by("id"):
@@ -194,6 +189,6 @@ def _serialize(change: ProposedChange, mcp_ctx: Context, created: bool) -> dict[
         "kind": change.kind,
         "status": change.status,
         "created": created,
-        "review_url": _review_url(mcp_ctx, change.club, change),
+        "review_url": absolute_url(mcp_ctx, "agent_access:bundle_detail", change.club, change.pk),
         "children": _serialize_children(change),
     }

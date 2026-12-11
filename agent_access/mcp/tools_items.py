@@ -36,10 +36,6 @@ def _reject_bool(v):
 CoinValue = Annotated[int | str | None, BeforeValidator(_reject_bool)]
 
 
-def _review_url(mcp_ctx, club, proposal):
-    return absolute_url(mcp_ctx, "agent_access:proposed_item_detail", club, proposal.pk)
-
-
 def _serialize(p, mcp_ctx):
     return {
         "proposed_item_id": p.pk,
@@ -52,7 +48,7 @@ def _serialize(p, mcp_ctx):
         "value": format_coins(p.value_cp) if p.value_cp else "",
         "status": p.status,
         "approved_item_id": p.approved_item_id,
-        "review_url": _review_url(mcp_ctx, p.club, p),
+        "review_url": absolute_url(mcp_ctx, "agent_access:proposed_item_detail", p.club, p.pk),
     }
 
 
