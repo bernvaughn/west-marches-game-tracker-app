@@ -261,9 +261,9 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
     # Similar item names warning for pending item_create / item_update changes
     similar_items = []
     similar_warning = ""
-    if (
-        change.status == ProposedChange.Status.PENDING
-        and change.kind in ("item_create", "item_update")
+    if change.status == ProposedChange.Status.PENDING and change.kind in (
+        "item_create",
+        "item_update",
     ):
         payload = change.effective_payload or {}
         if change.kind == "item_create":

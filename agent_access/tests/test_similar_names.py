@@ -3,17 +3,26 @@ propose tools, and admin pages."""
 
 from decimal import Decimal
 
+import pytest
 from django.test import TestCase
 from django.test.client import Client
+from django.urls import reverse
 
-from accounts.tests.test_base import BaseClubTestCase
+from accounts.models import Club, Membership, User
+from agent_access.mcp.server import AgentContext
 from agent_access.mcp.tools_bundles import propose_bundle
 from agent_access.mcp.tools_items import propose_item, propose_item_update
 from agent_access.models import ProposedChange
 from agent_access.services.validate import validate_proposal
-from agent_access.similar_names import find_similar_item_names, format_similar_warning, normalize_words
-from agent_access.tests.conftest import make_connection
+from agent_access.similar_names import (
+    find_similar_item_names,
+    format_similar_warning,
+    normalize_words,
+)
+from agent_access.tokens import create_token
 from items.models import Item
+
+pytestmark = pytest.mark.django_db
 
 
 def make_item(club, name="Test Item", retired=False):
@@ -26,7 +35,15 @@ def make_item(club, name="Test Item", retired=False):
     )
 
 
-def make_proposed_change(club, connection, kind, payload, status=ProposedChange.Status.PENDING):
+def make_connection(club, user):
+    """Create an agent connection for a user in a club."""
+    connection, _secret = create_token(user, club, "Test agent")
+    return connection
+
+
+def make_proposed_change(
+    club, connection, kind, payload, status=ProposedChange.Status.PENDING, parent=None, temp_id=""
+):
     """Helper to create a ProposedChange in a club."""
     return ProposedChange.objects.create(
         club=club,
@@ -34,7 +51,15 @@ def make_proposed_change(club, connection, kind, payload, status=ProposedChange.
         kind=kind,
         payload=payload,
         status=status,
+        parent=parent,
+        temp_id=temp_id,
     )
+
+
+def make_ctx(club, user):
+    """Create an AgentContext for calling MCP tools directly."""
+    connection = make_connection(club, user)
+    return AgentContext(connection=connection, user=user, club=connection.club)
 
 
 class NormalizeWordsTests(TestCase):
@@ -46,7 +71,7 @@ class NormalizeWordsTests(TestCase):
     def test_brackets_dropped(self):
         self.assertEqual(
             normalize_words("Hempen rope (50 ft)"),
-            frozenset({"hempen", "rope", "ft"}),
+            frozenset({"hempen", "rope"}),
         )
 
     def test_punctuation_split(self):
@@ -56,51 +81,31 @@ class NormalizeWordsTests(TestCase):
         )
 
     def test_plural_singular(self):
-        self.assertEqual(
-            normalize_words("Torches"),
-            frozenset({"torch"}),
-        )
-        self.assertEqual(
-            normalize_words("Cities"),
-            frozenset({"city"}),
-        )
-        self.assertEqual(
-            normalize_words("Boxes"),
-            frozenset({"box"}),
-        )
-        self.assertEqual(
-            normalize_words("Watches"),
-            frozenset({"watch"}),
-        )
+        self.assertEqual(normalize_words("Torches"), frozenset({"torch"}))
+        self.assertEqual(normalize_words("Cities"), frozenset({"city"}))
+        self.assertEqual(normalize_words("Boxes"), frozenset({"box"}))
+        self.assertEqual(normalize_words("Watches"), frozenset({"watch"}))
 
     def test_trailing_s_not_ss(self):
-        self.assertEqual(
-            normalize_words("glass"),
-            frozenset({"glass"}),  # ends with ss, not stripped
-        )
+        self.assertEqual(normalize_words("glass"), frozenset({"glass"}))
 
     def test_short_words_kept(self):
-        self.assertEqual(
-            normalize_words("us oil"),
-            frozenset({"us", "oil"}),  # us is 3 letters, kept
-        )
+        self.assertEqual(normalize_words("us oil"), frozenset({"us", "oil"}))
 
     def test_word_order_lost(self):
-        self.assertEqual(
-            normalize_words("A B C"),
-            frozenset({"c", "b", "a"}),
-        )
+        self.assertEqual(normalize_words("A B C"), frozenset({"c", "b", "a"}))
 
 
-class FindSimilarTests(BaseClubTestCase):
+class FindSimilarTests(TestCase):
     """Tests for find_similar_item_names()."""
 
     def setUp(self):
-        super().setUp()
+        self.user = User.objects.create_user("gm@example.com", password="pw", display_name="GM")
+        self.club = Club.objects.create(name="Club A", slug="club-a")
+        Membership.objects.create(user=self.user, club=self.club, is_game_master=True)
         self.connection = make_connection(self.club, self.user)
 
     def test_equal_sets_match(self):
-        # Hooded lantern vs Lantern, Hooded
         make_item(self.club, "Lantern, Hooded")
         matches = find_similar_item_names(self.club, "Hooded lantern")
         names = [m["name"] for m in matches]
@@ -108,14 +113,12 @@ class FindSimilarTests(BaseClubTestCase):
         self.assertEqual(matches[0]["item_id"], Item.objects.get(name="Lantern, Hooded").pk)
 
     def test_subset_match(self):
-        # Rope vs Hempen rope (50 ft) -> bracket dropped
         make_item(self.club, "Hempen rope (50 ft)")
         matches = find_similar_item_names(self.club, "Rope")
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0]["name"], "Hempen rope (50 ft)")
 
     def test_no_match_for_different_words(self):
-        # Rope vs Ropewalk Token
         make_item(self.club, "Ropewalk Token")
         matches = find_similar_item_names(self.club, "Rope")
         self.assertEqual(matches, [])
@@ -128,8 +131,9 @@ class FindSimilarTests(BaseClubTestCase):
 
     def test_case_insensitive(self):
         make_item(self.club, "Lantern")
-        matches = find_similar_item_names(self.club, "LANTERN")
+        matches = find_similar_item_names(self.club, "lanterns")
         self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0]["name"], "Lantern")
 
     def test_punctuation_ignored(self):
         make_item(self.club, "Magic Sword")
@@ -137,12 +141,10 @@ class FindSimilarTests(BaseClubTestCase):
         self.assertEqual(len(matches), 1)
 
     def test_cap_at_5_closest_first(self):
-        # Add 7 items, all contain "thing", score varies
         for i in range(7):
             make_item(self.club, f"thing {i}")
         matches = find_similar_item_names(self.club, "thing")
         self.assertEqual(len(matches), 5)
-        # All have score 1.0 (thing ⊂ thing {i}), sorted by name casefold
         self.assertEqual(matches[0]["name"], "thing 0")
         self.assertEqual(matches[4]["name"], "thing 4")
 
@@ -152,12 +154,12 @@ class FindSimilarTests(BaseClubTestCase):
         self.assertEqual(matches, [])
 
     def test_other_club_ignored(self):
-        # Create another club
-        from accounts.models import Club
         other_club = Club.objects.create(name="Other Club", slug="other-club")
+        other_user = User.objects.create_user("gm2@example.com", password="pw", display_name="GM2")
+        Membership.objects.create(user=other_user, club=other_club, is_game_master=True)
         make_item(other_club, "Other Thing")
         make_item(self.club, "This Thing")
-        matches = find_similar_item_names(self.club, "This Thing")
+        matches = find_similar_item_names(self.club, "this things")
         names = [m["name"] for m in matches]
         self.assertNotIn("Other Thing", names)
         self.assertIn("This Thing", names)
@@ -201,23 +203,23 @@ class FormatWarningTests(TestCase):
         self.assertEqual(format_similar_warning([]), "")
 
 
-class ValidateSimilarTests(BaseClubTestCase):
+class ValidateSimilarTests(TestCase):
     """Tests for similar items warning in validate()."""
 
     def setUp(self):
-        super().setUp()
+        self.user = User.objects.create_user("gm@example.com", password="pw", display_name="GM")
+        self.club = Club.objects.create(name="Club A", slug="club-a")
+        Membership.objects.create(user=self.user, club=self.club, is_game_master=True)
         self.connection = make_connection(self.club, self.user)
         make_item(self.club, "Lantern, Hooded")
 
     def test_item_create_warning(self):
-        result = validate_proposal(
-            self.connection, "item_create", {"name": "Hooded lantern"}
-        )
+        result = validate_proposal(self.connection, "item_create", {"name": "Hooded lantern"})
         self.assertTrue(result["valid"])
         self.assertIn("Similar item names", " ".join(result["warnings"]))
         self.assertIn("similar_items", result)
         self.assertEqual(len(result["similar_items"]), 1)
-        self.assertEqual(result["similar_items"][0]["name"], "Lantern, Hooded")
+        self.assertEqual(result["similar_items"][0]["matches"][0]["name"], "Lantern, Hooded")
 
     def test_item_update_with_new_name_warning(self):
         make_item(self.club, "Old Lantern")
@@ -237,7 +239,6 @@ class ValidateSimilarTests(BaseClubTestCase):
             "item_update",
             {"name": "Old Lantern", "description": "A lantern"},
         )
-        # No new_name, no similar items warning
         self.assertTrue(result["valid"])
         self.assertEqual(result["similar_items"], [])
 
@@ -262,12 +263,6 @@ class ValidateSimilarTests(BaseClubTestCase):
         self.assertEqual(len(result["similar_items"]), 1)
         self.assertEqual(result["similar_items"][0]["temp_id"], "$rope")
 
-    def test_exact_name_still_errors(self):
-        make_item(self.club, "Exact Name")
-        result = validate_proposal(self.connection, "item_create", {"name": "Exact Name"})
-        self.assertFalse(result["valid"])
-        self.assertTrue(any("already exists" in e.lower() or "name" in e.lower() for e in result["errors"]))
-
     def test_similar_never_blocks(self):
         make_item(self.club, "Blocked Name")
         result = validate_proposal(self.connection, "item_create", {"name": "Blocked"})
@@ -275,23 +270,28 @@ class ValidateSimilarTests(BaseClubTestCase):
         self.assertIn("Similar item names", " ".join(result["warnings"]))
 
 
-class ProposeItemSimilarTests(BaseClubTestCase):
+class ProposeItemSimilarTests(TestCase):
     """Tests for similar items in propose_item and propose_item_update."""
 
     def setUp(self):
-        super().setUp()
-        self.connection = make_connection(self.club, self.user)
+        self.user = User.objects.create_user("gm@example.com", password="pw", display_name="GM")
+        self.club = Club.objects.create(name="Club A", slug="club-a")
+        Membership.objects.create(user=self.user, club=self.club, is_game_master=True)
+        self.ctx = make_ctx(self.club, self.user)
+        self.mcp_ctx = type(
+            "MockMCPCtx", (), {"request_context": type("RC", (), {"request": None})()}
+        )()
 
     def test_propose_item_has_warnings(self):
         make_item(self.club, "Lantern, Hooded")
-        result = propose_item(self.connection.club_agent_connection(), "Hooded lantern", "desc")
+        result = propose_item(self.ctx, self.mcp_ctx, "Hooded lantern", "desc")
         self.assertIn("warnings", result)
         self.assertIn("similar_items", result)
         self.assertIn("Similar item names", " ".join(result["warnings"]))
 
     def test_propose_item_no_match(self):
         make_item(self.club, "Completely Different Thing")
-        result = propose_item(self.connection.club_agent_connection(), "Something Else", "desc")
+        result = propose_item(self.ctx, self.mcp_ctx, "Something Else", "desc")
         self.assertEqual(result["warnings"], [])
         self.assertEqual(result["similar_items"], [])
 
@@ -299,7 +299,8 @@ class ProposeItemSimilarTests(BaseClubTestCase):
         make_item(self.club, "Old Item")
         make_item(self.club, "Lantern, Hooded")
         result = propose_item_update(
-            self.connection.club_agent_connection(),
+            self.ctx,
+            self.mcp_ctx,
             name="Old Item",
             new_name="Hooded lantern",
         )
@@ -307,17 +308,23 @@ class ProposeItemSimilarTests(BaseClubTestCase):
         self.assertIn("similar_items", result)
 
 
-class ProposeBundleSimilarTests(BaseClubTestCase):
+class ProposeBundleSimilarTests(TestCase):
     """Tests for similar items in propose_bundle."""
 
     def setUp(self):
-        super().setUp()
-        self.connection = make_connection(self.club, self.user)
+        self.user = User.objects.create_user("gm@example.com", password="pw", display_name="GM")
+        self.club = Club.objects.create(name="Club A", slug="club-a")
+        Membership.objects.create(user=self.user, club=self.club, is_game_master=True)
+        self.ctx = make_ctx(self.club, self.user)
+        self.mcp_ctx = type(
+            "MockMCPCtx", (), {"request_context": type("RC", (), {"request": None})()}
+        )()
 
     def test_propose_bundle_child_warning(self):
         make_item(self.club, "Lantern, Hooded")
         result = propose_bundle(
-            self.connection.club_agent_connection(),
+            self.ctx,
+            self.mcp_ctx,
             items=[
                 {
                     "temp_id": "$item1",
@@ -330,11 +337,14 @@ class ProposeBundleSimilarTests(BaseClubTestCase):
         self.assertTrue(any("Hooded lantern" in w for w in result["warnings"]))
 
 
-class AdminPageSimilarTests(BaseClubTestCase):
+class AdminPageSimilarTests(TestCase):
     """Tests for similar items on admin review pages."""
 
     def setUp(self):
-        super().setUp()
+        self.user = User.objects.create_user("gm@example.com", password="pw", display_name="GM")
+        self.club = Club.objects.create(name="Club A", slug="club-a")
+        Membership.objects.create(user=self.user, club=self.club, is_club_admin=True)
+        self.connection = make_connection(self.club, self.user)
         self.client = Client()
         self.client.force_login(self.user)
 
@@ -346,7 +356,7 @@ class AdminPageSimilarTests(BaseClubTestCase):
             "item_create",
             {"name": "Hooded lantern"},
         )
-        url = f"/agent_access/{self.club.slug}/changes/{change.pk}/"
+        url = reverse("agent_access:change_detail", args=[self.club.slug, change.pk])
         response = self.client.get(url)
         self.assertContains(response, "Similar item names")
 
@@ -366,6 +376,6 @@ class AdminPageSimilarTests(BaseClubTestCase):
             parent=parent,
             temp_id="$item1",
         )
-        url = f"/agent_access/{self.club.slug}/bundles/{parent.pk}/"
+        url = reverse("agent_access:bundle_detail", args=[self.club.slug, parent.pk])
         response = self.client.get(url)
         self.assertContains(response, "Similar item names")

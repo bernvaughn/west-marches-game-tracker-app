@@ -18,7 +18,7 @@ from agent_access.mcp.limits import (
     MAX_NOTE,
     MAX_PENDING_PER_CONNECTION,
 )
-from agent_access.models import Item, ProposedChange, ProposedItem
+from agent_access.models import ProposedChange, ProposedItem
 from agent_access.services import changes as changes_service
 from agent_access.services.pending import (
     PendingCapExceeded,
@@ -26,6 +26,7 @@ from agent_access.services.pending import (
     find_by_idempotency_key,
 )
 from agent_access.similar_names import find_similar_item_names, format_similar_warning
+from items.models import Item
 from ledger.coins import format_coins
 
 from .server import ToolError, agent_tool
@@ -436,9 +437,9 @@ def propose_item_update(
     similar_items = []
     if new_name:
         # Exclude the item being renamed (match by current name, case-insensitive, active)
-        item_to_rename = Item.objects.for_club(club).filter(
-            name__iexact=name, retired=False
-        ).first()
+        item_to_rename = (
+            Item.objects.for_club(club).filter(name__iexact=name, retired=False).first()
+        )
         exclude_item_pk = item_to_rename.pk if item_to_rename else None
         matches = find_similar_item_names(
             club, new_name, exclude_item_pk=exclude_item_pk, exclude_change_ids=[change.pk]

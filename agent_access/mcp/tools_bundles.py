@@ -211,14 +211,10 @@ def propose_bundle(
         temp_id = child_raw.get("temp_id", "")
         if not child_name:
             continue
-        matches = find_similar_item_names(
-            club, child_name, exclude_change_ids=exclude_ids
-        )
+        matches = find_similar_item_names(club, child_name, exclude_change_ids=exclude_ids)
         if matches:
             warnings.append(f"{temp_id}: {format_similar_warning(matches)}")
-            similar_items.append(
-                {"temp_id": temp_id, "name": child_name, "matches": matches}
-            )
+            similar_items.append({"temp_id": temp_id, "name": child_name, "matches": matches})
 
     return _serialize(
         change, mcp_ctx, created=created, warnings=warnings, similar_items=similar_items

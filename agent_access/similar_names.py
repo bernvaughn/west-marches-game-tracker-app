@@ -11,8 +11,8 @@ of the other (both non-empty). This catches cases like "Hooded lantern" vs
 
 import re
 
-from agent_access.models import Item, ProposedChange
-
+from agent_access.models import ProposedChange
+from items.models import Item
 
 MAX_SIMILAR = 5
 

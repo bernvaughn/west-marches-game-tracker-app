@@ -12,9 +12,10 @@ from django.db import transaction
 from agent_access.change_kinds import ChangeInvalid, all_kinds
 from agent_access.change_kinds import get as get_kind
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
-from agent_access.models import Item, ProposedChange
+from agent_access.models import ProposedChange
 from agent_access.services.pending import PendingCapExceeded, check_pending_cap
 from agent_access.similar_names import find_similar_item_names, format_similar_warning
+from items.models import Item
 
 
 def validate_proposal(
@@ -160,26 +161,24 @@ def validate_proposal(
                     matches = find_similar_item_names(club, sim_name)
                     if matches:
                         warnings.append(format_similar_warning(matches))
-                        similar_items_out.append(
-                            {"name": sim_name, "matches": matches}
-                        )
+                        similar_items_out.append({"name": sim_name, "matches": matches})
             elif kind_key == "item_update":
                 new_name = cleaned.get("new_name")
                 if new_name:
                     # Exclude the item being renamed (match by current name,
                     # case-insensitive, active)
-                    item_to_rename = Item.objects.for_club(club).filter(
-                        name__iexact=cleaned.get("name", ""), retired=False
-                    ).first()
+                    item_to_rename = (
+                        Item.objects.for_club(club)
+                        .filter(name__iexact=cleaned.get("name", ""), retired=False)
+                        .first()
+                    )
                     exclude_item_pk = item_to_rename.pk if item_to_rename else None
                     matches = find_similar_item_names(
                         club, new_name, exclude_item_pk=exclude_item_pk
                     )
                     if matches:
                         warnings.append(format_similar_warning(matches))
-                        similar_items_out.append(
-                            {"name": new_name, "matches": matches}
-                        )
+                        similar_items_out.append({"name": new_name, "matches": matches})
             elif kind_key == "bundle":
                 children = cleaned.get("children") or []
                 for child in children:
@@ -188,17 +187,10 @@ def validate_proposal(
                         payload = child.get("payload") or {}
                         child_name = payload.get("name", "")
                         if child_name:
-                            # Exclude all children of this bundle (their own temp ids/pks)
-                            exclude_ids = [
-                                c.get("temp_id") for c in children if c.get("temp_id")
-                            ]
-                            matches = find_similar_item_names(
-                                club, child_name, exclude_change_ids=exclude_ids
-                            )
+                            # Children are not saved yet at validate time, so no pks to exclude.
+                            matches = find_similar_item_names(club, child_name)
                             if matches:
-                                warnings.append(
-                                    f"{temp_id}: {format_similar_warning(matches)}"
-                                )
+                                warnings.append(f"{temp_id}: {format_similar_warning(matches)}")
                                 similar_items_out.append(
                                     {
                                         "temp_id": temp_id,
