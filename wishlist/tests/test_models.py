@@ -1,7 +1,7 @@
 """Tests for WishlistEntry model and queryset."""
 
 import pytest
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.story("WISHLIST")]
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
@@ -10,8 +10,6 @@ from items.models import Item
 from player_characters.models import Character
 from wishlist.models import WishlistEntry
 from wishlist.services import WishError, set_wish, wished_item_ids
-
-pytestmark = pytest.mark.story("WISHLIST")
 
 
 def test_unique_wish_per_character_item(character, item):

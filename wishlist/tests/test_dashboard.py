@@ -1,7 +1,7 @@
 """Tests for WishlistDashboardProvider and dashboard integration."""
 
 import pytest
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.story("WISHLIST")]
 from datetime import date
 from django.urls import reverse
 from django.utils import timezone
@@ -16,8 +16,6 @@ from shops.models import Shop, ShopStock
 from shops.services import open_shops
 from wishlist.models import WishlistEntry
 from wishlist.providers import WishlistDashboardProvider
-
-pytestmark = pytest.mark.story("WISHLIST")
 
 
 def test_dashboard_hidden_with_no_wishes(client, club, character):
@@ -98,16 +96,24 @@ def test_dashboard_cheapest_of_two_shops(player, club, character, item):
     item.value_cp = 10000
     item.save()
 
+    from shops.models import Rotation
+    from django.utils import timezone
+    today = timezone.localdate()
+
     # Shop 1: sell_percent = 60 (6000 cp)
     shop1 = Shop.objects.create(
         club=club, name="Shop A", keeper_name="Keeper A", sell_percent=60, street_position=0
     )
+    rotation1 = Rotation.objects.create(club=club, name="Test Rotation 1", open_date=today, close_date=None)
+    rotation1.shops.add(shop1)
     ShopStock.objects.create(shop=shop1, item=item, quantity=10)
 
     # Shop 2: sell_percent = 50 (5000 cp) - cheaper
     shop2 = Shop.objects.create(
         club=club, name="Shop B", keeper_name="Keeper B", sell_percent=50, street_position=1
     )
+    rotation2 = Rotation.objects.create(club=club, name="Test Rotation 2", open_date=today, close_date=None)
+    rotation2.shops.add(shop2)
     ShopStock.objects.create(shop=shop2, item=item, quantity=10)
 
     # Award enough to buy
@@ -142,9 +148,10 @@ def test_dashboard_ignores_closed_rotation(client, club, character, item):
 
     # Shop with past rotation (closed)
     shop = Shop.objects.create(club=club, name="Closed Shop", keeper_name="Keeper", sell_percent=50)
-    from shops.models import ShopRotation
+    from shops.models import Rotation
     past_date = date(2020, 1, 1)
-    ShopRotation.objects.create(shop=shop, open_date=past_date, close_date=past_date)
+    rotation = Rotation.objects.create(club=club, name="Closed Rotation", open_date=past_date, close_date=past_date)
+    rotation.shops.add(shop)
     ShopStock.objects.create(shop=shop, item=item, quantity=10)
 
     # Award enough to buy
@@ -178,7 +185,13 @@ def test_dashboard_ignores_sold_out_stock(player, club, character, item):
     item.value_cp = 10000
     item.save()
 
+    from shops.models import Rotation
+    from django.utils import timezone
+    today = timezone.localdate()
+
     shop = Shop.objects.create(club=club, name="Test Shop", keeper_name="Keeper", sell_percent=50)
+    rotation = Rotation.objects.create(club=club, name="Test Rotation", open_date=today, close_date=None)
+    rotation.shops.add(shop)
     ShopStock.objects.create(shop=shop, item=item, quantity=0)
 
     ledger_record(
@@ -245,6 +258,11 @@ def test_dashboard_buy_link_when_affordable(player, club, character, item):
     item.save()
 
     shop = Shop.objects.create(club=club, name="Test Shop", keeper_name="Keeper", sell_percent=50)
+    from shops.models import Rotation
+    from django.utils import timezone
+    today = timezone.localdate()
+    rotation = Rotation.objects.create(club=club, name="Test Rotation", open_date=today, close_date=None)
+    rotation.shops.add(shop)
     ShopStock.objects.create(shop=shop, item=item, quantity=10)
 
     # Award exactly 5000 cp
@@ -276,7 +294,13 @@ def test_dashboard_no_buy_link_when_not_affordable(player, club, character, item
     item.value_cp = 10000
     item.save()
 
+    from shops.models import Rotation
+    from django.utils import timezone
+    today = timezone.localdate()
+
     shop = Shop.objects.create(club=club, name="Test Shop", keeper_name="Keeper", sell_percent=50)
+    rotation = Rotation.objects.create(club=club, name="Test Rotation", open_date=today, close_date=None)
+    rotation.shops.add(shop)
     ShopStock.objects.create(shop=shop, item=item, quantity=10)
 
     # Award only 1000 cp
@@ -302,12 +326,18 @@ def test_dashboard_no_buy_link_when_not_affordable(player, club, character, item
     assert row["buy_url"] is None
 
 
-def test_dashboard_no_buy_link_for_dead_character(client, club, character, item, game_master):
+def test_dashboard_no_buy_link_for_dead_character(player, club, character, item, game_master):
     """No Buy link for a dead character."""
     item.value_cp = 10000
     item.save()
 
+    from shops.models import Rotation
+    from django.utils import timezone
+    today = timezone.localdate()
+
     shop = Shop.objects.create(club=club, name="Test Shop", keeper_name="Keeper", sell_percent=50)
+    rotation = Rotation.objects.create(club=club, name="Test Rotation", open_date=today, close_date=None)
+    rotation.shops.add(shop)
     ShopStock.objects.create(shop=shop, item=item, quantity=10)
 
     ledger_record(
@@ -324,21 +354,18 @@ def test_dashboard_no_buy_link_for_dead_character(client, club, character, item,
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test10@example.com", password="pw", display_name="Test10")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     row = ctx["rows"][0]
     assert row["buy_url"] is None
 
 
-def test_dashboard_fallback_to_base_value(client, club, character, item):
+def test_dashboard_fallback_to_base_value(player, club, character, item):
     """Fallback to base value with 'No open shop' note when no shop sells it."""
     item.value_cp = 5000  # 50 gp
     item.save()
@@ -354,14 +381,16 @@ def test_dashboard_fallback_to_base_value(client, club, character, item):
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test11@example.com", password="pw", display_name="Test11")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
+    factory = RequestFactory()
+    request = factory.get("/")
+    request.user = player
+    request.club = club
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     row = ctx["rows"][0]
@@ -371,7 +400,7 @@ def test_dashboard_fallback_to_base_value(client, club, character, item):
     assert row["text"] == "20 of 50 gp"
 
 
-def test_dashboard_retired_items_skipped(client, club, character, item):
+def test_dashboard_retired_items_skipped(player, club, character, item):
     """Retired items are skipped in dashboard."""
     item.value_cp = 5000
     item.save()
@@ -382,14 +411,11 @@ def test_dashboard_retired_items_skipped(client, club, character, item):
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test12@example.com", password="pw", display_name="Test12")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     # Retired items should be filtered out
@@ -397,12 +423,18 @@ def test_dashboard_retired_items_skipped(client, club, character, item):
     assert ctx["empty"] is True
 
 
-def test_dashboard_held_coins_uses_available(client, club, character, item):
+def test_dashboard_held_coins_uses_available(player, club, character, item):
     """Meter uses available coins (owned minus held), not owned."""
     item.value_cp = 10000
     item.save()
 
+    from shops.models import Rotation
+    from django.utils import timezone
+    today = timezone.localdate()
+
     shop = Shop.objects.create(club=club, name="Test Shop", keeper_name="Keeper", sell_percent=50)
+    rotation = Rotation.objects.create(club=club, name="Test Rotation", open_date=today, close_date=None)
+    rotation.shops.add(shop)
     ShopStock.objects.create(shop=shop, item=item, quantity=10)
 
     # Award 10000 cp, then hold 5000 cp
@@ -424,14 +456,11 @@ def test_dashboard_held_coins_uses_available(client, club, character, item):
 
     provider = WishlistDashboardProvider()
     from django.test import RequestFactory
-    from accounts.models import User
-    user = User.objects.create_user("test13@example.com", password="pw", display_name="Test13")
-    Membership.objects.create(user=user, club=club)
     factory = RequestFactory()
     request = factory.get("/")
-    request.user = user
+    request.user = player
     request.club = club
-    request.membership = Membership.objects.get(user=user, club=club)
+    request.membership = character.owner
 
     ctx = provider.get_context(request, club, character, request.membership)
     row = ctx["rows"][0]

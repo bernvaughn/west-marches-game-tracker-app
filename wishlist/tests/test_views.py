@@ -1,7 +1,7 @@
 """Tests for WishToggleView."""
 
 import pytest
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.story("WISHLIST")]
 from django.http import Http404
 from django.urls import reverse
 
@@ -11,8 +11,6 @@ from player_characters.models import Character
 from player_characters.life import mark_dead, archive
 from wishlist.models import WishlistEntry
 from wishlist.services import set_wish
-
-pytestmark = pytest.mark.story("WISHLIST")
 
 
 def test_toggle_add_removes_wish(login, club, character, item):
