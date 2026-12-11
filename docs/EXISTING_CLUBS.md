@@ -19,7 +19,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Clearer "Variant (Kind)" item names | 2026-11-22 ([#488](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/488)) | `rename_seeded_items` |
 | SRD weights on 15 gear items only | 2026-11-24 ([#550](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/550)) | `seed_item_weights` |
 | SRD weights on every seeded item that has one | 2026-12-06 ([#852](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/852)) | `seed_item_weights` |
-| Coin bags for starting equipment level rows | 2026-12-10 ([#NNN](#)) | `seed_coin_bags` |
+| Coin bags for starting equipment level rows | 2026-12-10 ([#953](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/953)) | `seed_coin_bags` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
