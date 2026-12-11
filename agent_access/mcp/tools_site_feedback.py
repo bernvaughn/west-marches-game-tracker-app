@@ -3,6 +3,16 @@
 Writes a SiteFeedback record (the same model the footer form uses) with
 source="agent". Shares the form's 2000-character limit and its rate limit
 of 10 per hour per user (same accounts.ratelimit prefix and key).
+
+Routing rule (shared with all tools):
+Needs the app's code to change (a bug, a new field, a new option, a change to
+a screen or an MCP tool) -> report_to_site_admins.
+propose_feature_request is only for what this club's admins can decide or do
+with the app as it is (loot, rulings, content).
+Example report_to_site_admins:
+"Add a per-option hidden flag to container slots."
+Example propose_feature_request:
+"Ask the club admins to add a Cloak of Elvenkind to the loot table."
 """
 
 from typing import Any
@@ -29,8 +39,12 @@ def report_to_site_admins(
 ) -> dict[str, Any]:
     """Report an app bug or idea to the site admins.
 
-    This goes to the site admins, not to your club's admins. Club feature
-    requests (loot, rulings, club features) should use propose_feature_request.
+    This goes to the site admins, not to your club's admins. Anything that needs
+    the app's code to change (a bug, a new field, a new option, a change to a
+    screen or an MCP tool) goes to report_to_site_admins.
+    propose_feature_request is only for what this club's admins can decide or
+    do with the app as it is (loot, rulings, content).
+    Example: "Add a per-option hidden flag to container slots."
 
     `kind`: required, "bug" or "feature".
     `text`: required, the report body (max 2000 characters).

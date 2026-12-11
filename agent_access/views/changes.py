@@ -18,6 +18,12 @@ from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.bulk import BULK_APPROVE_LIMIT, SESSION_KEY, BulkResult
 from ..services.changes import approve, edit, reject, undo
+from ..services.site_feedback import (
+    AlreadySent,
+    NotForwardable,
+    RateLimited,
+    forward_to_site_admins,
+)
 from ..summary import change_summary  # noqa: F401
 
 FILTERS = ["pending", "approved", "rejected", "reversed"]
@@ -445,4 +451,23 @@ def change_undo(request, club_slug, pk):
         messages.error(request, str(exc))
     except (ChangeInvalid, NotImplementedError) as exc:
         messages.error(request, str(exc))
+    return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)
+
+
+@club_admin_required
+@require_POST
+def change_forward_to_site_admins(request, club_slug, pk):
+    """Forward a feature_request proposal to site admins."""
+    change = club_get_object_or_404(request, ProposedChange, pk=pk)
+
+    try:
+        forward_to_site_admins(change, request.user)
+        messages.success(request, "Sent to the site admins.")
+    except NotForwardable:
+        messages.error(request, "Only feature requests can be forwarded.")
+    except AlreadySent as exc:
+        messages.info(request, f"Already sent to site admins on {exc.sent_at}.")
+    except RateLimited as exc:
+        messages.error(request, str(exc))
+
     return redirect("agent_access:change_detail", club_slug=club_slug, pk=pk)

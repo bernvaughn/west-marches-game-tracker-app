@@ -9,11 +9,12 @@ server or seed the database itself.
 Prerequisites:
   - A dev server running at --base-url (default http://127.0.0.1:8765)
   - A seeded demo database (DATABASE_PATH) with the demo club "demo"
-  - Demo user alice@example.com / demo-password able to log in
+  - The seeded password: use the password `seed_demo` prints on "Password for all:",
+    pass it as DEMO_PASSWORD env var or --password
   - Playwright Chromium installed (uv run playwright install chromium)
 
 Usage:
-    uv run python scripts/flow_check.py [--base-url http://127.0.0.1:8765]
+    uv run python scripts/flow_check.py [--base-url http://127.0.0.1:8765] [--password <password>]
 
 Browser setup (no root): see the wiki page `testing/browser-checks-without-root`.
 """
@@ -37,7 +38,6 @@ django.setup()
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8765"
-DEMO_PASSWORD = "demo-password"
 
 # Test results
 results = {
@@ -102,23 +102,23 @@ def close_modals(page):
     page.wait_for_timeout(200)
 
 
-def login(page, base_url):
+def login(page, base_url, password):
     """Login as alice."""
     page.goto(f"{base_url}/accounts/login/")
     wait_for_network_idle(page)
     page.fill("input[name=username]", "alice@example.com")
-    page.fill("input[name=password]", DEMO_PASSWORD)
+    page.fill("input[name=password]", password)
     page.click("form button[type=submit]")
     wait_for_network_idle(page)
 
 
-def test_flow_1_new_character(page, base_url):
+def test_flow_1_new_character(page, base_url, password):
     """Flow 1: new character, choices, gear reveal, sheet"""
     print("\n=== Flow 1: New character, choices, gear reveal, sheet ===")
     flow = "Flow 1: New character"
 
     # Login as alice
-    login(page, base_url)
+    login(page, base_url, password)
 
     # Go to club home - this redirects to dashboard
     page.goto(f"{base_url}/c/demo/")
@@ -213,7 +213,7 @@ def test_flow_1_new_character(page, base_url):
         )
 
 
-def test_flow_9_switch_character(page, base_url):
+def test_flow_9_switch_character(page, base_url, password):
     """Flow 9: switch character from the top bar, then use the dashboard"""
     print("\n=== Flow 9: Switch character from top bar, use dashboard ===")
     flow = "Flow 9: Switch character"
@@ -402,7 +402,7 @@ def test_flow_9_switch_character(page, base_url):
         log_control(flow, page.url, "Hamburger menu", "find", "menu exists", "not found", "fail")
 
 
-def test_flow_2_shop(page, base_url):
+def test_flow_2_shop(page, base_url, password):
     """Flow 2: buy at a shop, then sell junk"""
     print("\n=== Flow 2: Buy at a shop, then sell junk ===")
     flow = "Flow 2: Shop buy and sell"
@@ -608,8 +608,18 @@ def main():
         default=DEFAULT_BASE_URL,
         help=f"Base URL of the running dev server (default {DEFAULT_BASE_URL})",
     )
+    parser.add_argument(
+        "--password",
+        default=os.environ.get("DEMO_PASSWORD"),
+        help="Seeded demo password. Defaults to DEMO_PASSWORD env var.",
+    )
     args = parser.parse_args()
     base_url = args.base_url
+    password = args.password
+    if not password:
+        print("Error: no password provided. Set DEMO_PASSWORD env var or pass --password.")
+        print('Get the password from `seed_demo` output: "Password for all: <password>"')
+        sys.exit(2)
 
     print("Starting flow tests...")
     print(f"Base URL: {base_url}")
@@ -635,9 +645,9 @@ def main():
 
         try:
             # Run flows - pick 3 flows as specified
-            test_flow_1_new_character(page, base_url)
-            test_flow_9_switch_character(page, base_url)
-            test_flow_2_shop(page, base_url)
+            test_flow_1_new_character(page, base_url, password)
+            test_flow_9_switch_character(page, base_url, password)
+            test_flow_2_shop(page, base_url, password)
 
             # Test mobile width
             test_mobile_width(page, base_url)
