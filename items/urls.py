@@ -1,12 +1,20 @@
 from django.urls import path
 
 from . import views
+from .views import tags as tag_views
 
 app_name = "items"
 urlpatterns = [
     path("", views.IndexView.as_view(), name="index"),
     path("new/", views.CreateView.as_view(), name="create"),
     path("references/", views.ReferencesView.as_view(), name="references"),
+    # Tag management (club admin only)
+    path("tags/", tag_views.tag_list, name="tags"),
+    path("tags/new/", tag_views.tag_create, name="tag_create"),
+    path("tags/<int:pk>/rename/", tag_views.tag_rename, name="tag_rename"),
+    path("tags/<int:pk>/retire/", tag_views.tag_retire, name="tag_retire"),
+    path("tags/<int:pk>/restore/", tag_views.tag_restore, name="tag_restore"),
+    path("tags/<int:pk>/delete/", tag_views.tag_delete, name="tag_delete"),
     path("<int:pk>/", views.DetailView.as_view(), name="detail"),
     path("<int:pk>/details-modal/", views.DetailsModalView.as_view(), name="details_modal"),
     path("<int:pk>/where-to-buy/", views.WhereToBuyView.as_view(), name="where_to_buy"),
