@@ -116,6 +116,7 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 
 A player's email is shown only to club admins (U17). Email is optional and never carries passwords; it only delivers one-time links.
 - **Club** adds `timezone` (IANA string, default from settings).
+- **Feature flags**: one per-club on/off toggle for each of the nine togglable features — shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen). All default on, so existing clubs do not change. Characters, inventory, and the item catalogue are always on and have no toggle. Data for an off feature is kept and restored when the flag is switched back on. The stored shape is the build story's choice. See Round 45 in docs/USER_STORIES.md.
 
 ### items
 
