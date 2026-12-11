@@ -126,20 +126,9 @@ def test_every_page_extends_base_html():
 
 def test_no_django_admin_header(client, login, site_admin):
     """No page shows the Django admin header (B-02)."""
-    # Check the four password reset pages specifically
-    for url_name in (
-        "password_reset",
-        "password_reset_done",
-        "password_reset_confirm",
-        "password_reset_complete",
-    ):
-        try:
-            if url_name == "password_reset_confirm":
-                url = reverse(url_name, args=["x", "bad"])
-            else:
-                url = reverse(url_name)
-        except Exception:
-            url = reverse(url_name)
+    # Check pages that still exist after removing built-in password reset URLs.
+    for url_name in ("password_change_done", "login"):
+        url = reverse(url_name)
         resp = client.get(url)
         assert resp.status_code in (200, 302), f"{url_name} failed"
         html = resp.content.decode()

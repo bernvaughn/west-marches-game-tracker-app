@@ -666,14 +666,6 @@ def _build_pages() -> list[Page]:
         # --- Added for the U84 audit: every other GET page, and role variants ---
         # auth
         P("password-change-done", "alice", lambda d: reverse("password_change_done")),
-        P("password-reset", "anon", lambda d: reverse("password_reset")),
-        P("password-reset-done", "anon", lambda d: reverse("password_reset_done")),
-        P("password-reset-complete", "anon", lambda d: reverse("password_reset_complete")),
-        P(
-            "password-reset-confirm-invalid",
-            "anon",
-            lambda d: reverse("password_reset_confirm", args=["x", "bad"]),
-        ),
         # characters. Alice has characters, so `mine` redirects for her.
         P("characters-mine-empty", "gm_only", _c("characters:mine")),
         P("characters-slips-print", "alice", _c("characters:slips_print")),
