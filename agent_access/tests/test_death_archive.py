@@ -8,7 +8,6 @@ from django.urls import reverse
 from accounts.models import Membership
 from agent_access.models import ProposedBatch, ProposedLine
 from agent_access.services.confirm import ConfirmError, confirm_batch
-from agent_access.tokens import create_token
 from ledger.models import LedgerEntry
 from ledger.services import coin_balance
 from player_characters.models import Character
@@ -62,11 +61,6 @@ def archived_character(club, player):
 def living_character(club, player):
     owner = Membership.objects.get(user=player, club=club)
     return Character.objects.create(club=club, owner=owner, name="Living Hero")
-
-
-@pytest.fixture
-def gm_connection(game_master, club):
-    return create_token(game_master, club, "Test agent")
 
 
 def sc(mcp, secret, tool, **arguments):

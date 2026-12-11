@@ -8,7 +8,6 @@ Nothing changes until a club admin approves it.
 
 from typing import Any
 
-from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import ChangeInvalid
@@ -23,23 +22,12 @@ from agent_access.models import ProposedChange
 from agent_access.services.pending import PendingCapExceeded
 from agent_access.similar_names import find_similar_item_names, format_similar_warning
 
+from ._common import (
+    absolute_url,
+    change_invalid_to_tool_error,
+    with_coins_formatted,
+)
 from .server import ToolError, agent_tool
-from .tools_downtime import _with_coins_formatted
-
-
-def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
-    """Return the review URL for a bundle, or empty string if not found."""
-    try:
-        path = reverse(
-            "agent_access:bundle_detail", kwargs={"club_slug": club.slug, "pk": change.pk}
-        )
-    except NoReverseMatch:
-        return ""
-    try:
-        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
-    except AttributeError:
-        return path
-    return base + path
 
 
 def _serialize_children(change: ProposedChange) -> list[dict[str, Any]]:
@@ -55,7 +43,7 @@ def _serialize_children(change: ProposedChange) -> list[dict[str, Any]]:
         # Downtime action children carry reward entries; show coins_formatted beside coins.
         entries = payload.get("entries")
         if isinstance(entries, list):
-            serialized["entries"] = _with_coins_formatted({"entries": entries})["entries"]
+            serialized["entries"] = with_coins_formatted({"entries": entries})["entries"]
         # Quest children carry rewards; show coins_formatted beside coins.
         rewards = payload.get("rewards")
         if isinstance(rewards, list):
@@ -193,11 +181,7 @@ def propose_bundle(
     except PendingCapExceeded as exc:
         raise ToolError(exc.message) from exc
     except ChangeInvalid as exc:
-        errors = getattr(exc, "errors", {})
-        if errors:
-            msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-            raise ToolError(f"{exc}: {msg}") from exc
-        raise ToolError(str(exc)) from exc
+        raise change_invalid_to_tool_error(exc) from exc
 
     # Similar item names warnings for item_create children (never blocks)
     warnings = []
@@ -233,7 +217,7 @@ def _serialize(
         "kind": change.kind,
         "status": change.status,
         "created": created,
-        "review_url": _review_url(mcp_ctx, change.club, change),
+        "review_url": absolute_url(mcp_ctx, "agent_access:bundle_detail", change.club, change.pk),
         "children": _serialize_children(change),
         "warnings": warnings or [],
         "similar_items": similar_items or [],

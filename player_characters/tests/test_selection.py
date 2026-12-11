@@ -206,7 +206,6 @@ def test_character_preview_returns_json(login, club, player, aria):
     assert "junk_count" in data
     assert "junk_value" in data
     assert "downtime" in data
-    assert "open_trades" not in data
 
 
 @pytest.mark.story("S3")

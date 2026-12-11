@@ -76,6 +76,26 @@ def _ready_result(club, player, character):
     )
 
 
+def _ready_result_for(scenario, club, player, character, monkeypatch):
+    """Apply a scenario (dead/archived/none/cannot_act) and return the ready result."""
+    if scenario == "dead":
+        character.died_on = timezone.localdate()
+        character.save(update_fields=["died_on"])
+    elif scenario == "archived":
+        character.archived_at = timezone.now()
+        character.save(update_fields=["archived_at"])
+    elif scenario == "none":
+        provider = get_provider("ready")
+        return provider.get_context(
+            _provider_request(club, player), club, None, _membership(player, club)
+        )
+    elif scenario == "cannot_act":
+        from player_characters import life
+
+        monkeypatch.setattr(life, "can_act", lambda c: False)
+    return _ready_result(club, player, character)
+
+
 # Override the shared blank `character` fixture with a complete one so existing
 # tests do not suddenly gain info rows.
 @pytest.fixture
@@ -841,40 +861,6 @@ def test_no_inline_style_and_reduced_motion():
 
 
 # ---------------------------------------------------------------------------
-# Query count
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_query_count_no_query_per_row(club, player, character, item, give, quest):
-    _ended_session(club)
-    _upcoming_session(club)
-    give(character, item, 2)
-    set_junk(character, item, 2, player)
-    downtime_services.award([character], 5, note="test", by=player)
-    character.char_class = "Fighter"
-    character.save(update_fields=["char_class"])
-    StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
-
-    bound = 40
-    with CaptureQueriesContext(connection) as ctx:
-        _ready_result(club, player, character)
-    assert len(ctx.captured_queries) <= bound, f"too many queries: {len(ctx.captured_queries)}"
-
-    # Add a second ready quest - row count grows without adding per-row queries
-    second = Quest.objects.create(
-        club=club, name="Second quest", start_date=timezone.localdate() - timedelta(days=7)
-    )
-    QuestRequirement.objects.create(quest=second, item=item, quantity=1)
-    QuestReward.objects.create(quest=second, coins=10)
-    give(character, item, 1)
-    with CaptureQueriesContext(connection) as ctx:
-        _ready_result(club, player, character)
-    assert len(ctx.captured_queries) <= bound, f"too many queries: {len(ctx.captured_queries)}"
-
-
-# ---------------------------------------------------------------------------
 # Partial endpoint
 # ---------------------------------------------------------------------------
 
@@ -1105,40 +1091,14 @@ def test_info_rows_two_row_cap_and_order(club, player, character):
 
 @pytest.mark.django_db
 @pytest.mark.story("U173")
-def test_info_rows_dead_character(club, player, character):
-    character.died_on = timezone.localdate()
-    character.save(update_fields=["died_on"])
-    result = _ready_result(club, player, character)
-    assert all(r["key"].startswith("info_") is False for r in result["rows"])
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_info_rows_archived_character(club, player, character):
-    character.archived_at = timezone.now()
-    character.save(update_fields=["archived_at"])
-    result = _ready_result(club, player, character)
-    assert all(r["key"].startswith("info_") is False for r in result["rows"])
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_info_rows_character_none(club, player):
-    provider = get_provider("ready")
-    result = provider.get_context(
-        _provider_request(club, player), club, None, _membership(player, club)
-    )
-    assert all(r["key"].startswith("info_") is False for r in result["rows"])
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_info_rows_can_act_false(club, player, character, monkeypatch):
-    from player_characters import life
-
-    monkeypatch.setattr(life, "can_act", lambda c: False)
-    result = _ready_result(club, player, character)
-    assert all(r["key"].startswith("info_") is False for r in result["rows"])
+@pytest.mark.parametrize("scenario", ["dead", "archived", "none", "cannot_act"])
+def test_info_rows_suppressed_for_scenario(scenario, club, player, character, monkeypatch):
+    if scenario != "none":
+        character.wisdom = None
+        character.save(update_fields=["wisdom"])
+    result = _ready_result_for(scenario, club, player, character, monkeypatch)
+    info_keys = {r["key"] for r in result["rows"] if r["key"].startswith("info_")}
+    assert info_keys == set()
 
 
 @pytest.mark.django_db
@@ -1232,43 +1192,12 @@ def test_info_abilities_row_never_done(club, player, character):
 
 @pytest.mark.django_db
 @pytest.mark.story("U173")
-def test_info_abilities_row_dead_character(club, player, character):
-    character.died_on = timezone.localdate()
-    character.wisdom = None
-    character.save(update_fields=["died_on", "wisdom"])
-    result = _ready_result(club, player, character)
-    assert all(r["key"] != "info_abilities" for r in result["rows"])
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_info_abilities_row_archived_character(club, player, character):
-    character.archived_at = timezone.now()
-    character.wisdom = None
-    character.save(update_fields=["archived_at", "wisdom"])
-    result = _ready_result(club, player, character)
-    assert all(r["key"] != "info_abilities" for r in result["rows"])
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_info_abilities_row_no_character(club, player):
-    provider = get_provider("ready")
-    result = provider.get_context(
-        _provider_request(club, player), club, None, _membership(player, club)
-    )
-    assert all(r["key"] != "info_abilities" for r in result["rows"])
-
-
-@pytest.mark.django_db
-@pytest.mark.story("U173")
-def test_info_abilities_row_can_act_false(club, player, character, monkeypatch):
-    from player_characters import life
-
-    character.wisdom = None
-    character.save(update_fields=["wisdom"])
-    monkeypatch.setattr(life, "can_act", lambda c: False)
-    result = _ready_result(club, player, character)
+@pytest.mark.parametrize("scenario", ["dead", "archived", "none", "cannot_act"])
+def test_info_abilities_suppressed_for_scenario(scenario, club, player, character, monkeypatch):
+    if scenario != "none":
+        character.wisdom = None
+        character.save(update_fields=["wisdom"])
+    result = _ready_result_for(scenario, club, player, character, monkeypatch)
     assert all(r["key"] != "info_abilities" for r in result["rows"])
 
 

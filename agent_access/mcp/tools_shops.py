@@ -3,61 +3,28 @@
 A proposal never creates a Shop. A club admin must approve it first.
 """
 
+from functools import partial
 from typing import Any
 
-from django.db import transaction
-from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
-from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
     MAX_IDEMPOTENCY_KEY,
     MAX_NAME,
     MAX_NOTE,
-    MAX_PENDING_PER_CONNECTION,
     MAX_STOCK_LINES,
     MAX_TEXT,
 )
-from agent_access.models import ProposedChange
-from agent_access.services import changes as changes_service
-from agent_access.services.pending import (
-    PendingCapExceeded,
-    check_pending_cap,
-    find_by_idempotency_key,
-)
 from shops.models import Shop
 
+from ._common import (
+    serialize_change,
+    submit_proposal,
+)
 from .server import ToolError, agent_tool
 
-
-def _review_url(mcp_ctx: Context, club, change: ProposedChange) -> str:
-    """Return the review URL for a proposed change, or empty string if not found.
-
-    The URL name 'agent_access:change_detail' is added by T3 and does not exist yet.
-    Catch NoReverseMatch and return "" so T2 works before T3 lands.
-    """
-    try:
-        path = reverse(
-            "agent_access:change_detail", kwargs={"club_slug": club.slug, "pk": change.pk}
-        )
-    except NoReverseMatch:
-        return ""
-    try:
-        base = str(mcp_ctx.request_context.request.base_url).rstrip("/")
-    except AttributeError:
-        return path
-    return base + path
-
-
-def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
-    """Serialize a ProposedChange for MCP responses."""
-    return {
-        "proposed_change_id": change.pk,
-        "kind": change.kind,
-        "status": change.status,
-        "payload": change.payload,
-        "review_url": _review_url(mcp_ctx, change.club, change),
-    }
+# Serializer: minimal key set (no before_applied, no note_created, no format_coins)
+_serialize_change = partial(serialize_change)
 
 
 @agent_tool(read_only=True)
@@ -219,46 +186,17 @@ def propose_shop(
     if end_date:
         raw["end_date"] = end_date
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        # 1. Idempotency key lookup
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        # 2. Pending-name check (case-insensitive)
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection, kind="shop_create", status=ProposedChange.Status.PENDING
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        # 3. Limit: at most MAX_PENDING_PER_CONNECTION pending shop_create proposals
-        try:
-            check_pending_cap(connection, "shop_create", "shop", MAX_PENDING_PER_CONNECTION)
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        # 4. Propose the change
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "shop_create",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "shop_create",
+        "shop",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )
 
 
 @agent_tool
@@ -357,39 +295,15 @@ def propose_shop_stock(
         raise ToolError(f"No shop with id {shop_id} in this club.")
 
     raw = {"shop_id": shop_id, "lines": lines}
-    connection = ctx.connection
 
-    with transaction.atomic():
-        # 1. Idempotency key lookup
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        # 2. Limit: at most MAX_PENDING_PER_CONNECTION pending shop_stock_update proposals
-        try:
-            check_pending_cap(
-                connection,
-                "shop_stock_update",
-                "shop stock",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        # 3. Propose the change
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "shop_stock_update",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "shop_stock_update",
+        "shop stock",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=None,
+    )
