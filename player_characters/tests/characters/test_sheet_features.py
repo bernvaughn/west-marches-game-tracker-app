@@ -94,11 +94,13 @@ def test_quests_off_hides_quest_needed_note(club, club_features_off, login, play
 
 
 def test_quests_on_shows_quest_needed_note(club, login, player, character, item):
-    """Quests feature on shows 'Needed for quest' note on inventory rows."""
+    """Quests feature on shows 'Needed for quest' note on inventory rows (only for junk items)."""
     from ledger.services import Line, record
+    from player_characters.models import JunkMark
     from django.utils import timezone
-    # Give character the item first
+    # Give character the item first and mark as junk
     record(character, "award", [Line(item=item, quantity=1)])
+    JunkMark.objects.create(character=character, item=item, quantity=1)
     
     c = login(player)
 
@@ -108,13 +110,7 @@ def test_quests_on_shows_quest_needed_note(club, login, player, character, item)
     QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
     QuestReward.objects.create(quest=quest, coins=100)
 
-    # Debug: check needed_by_open_quests
-    from quests.services import needed_by_open_quests
-    needs = needed_by_open_quests(character)
-    print(f"DEBUG: needs = {needs}")
-    
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
-    print(f"DEBUG: quest_needs in context = {html.count('Needed for quest')}")
     assert "Needed for quest" in html
     assert "Test Quest" in html
 
