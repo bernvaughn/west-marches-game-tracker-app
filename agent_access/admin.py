@@ -10,6 +10,21 @@ from .models import (
 )
 
 
+class PendingOnlyDeleteMixin:
+    """Allow delete only when the object is pending (or obj is None for changelist)."""
+
+    def has_delete_permission(self, request, obj=None):
+        perm = super().has_delete_permission(request, obj)
+        if obj is None:
+            return perm
+        # Each model has its own Status enum; subclasses will override or we check dynamically
+        return perm and obj.status in (
+            ProposedBatch.Status.PENDING,
+            ProposedItem.Status.PENDING,
+            ProposedChange.Status.PENDING,
+        )
+
+
 @admin.register(TokenAuditLog)
 class TokenAuditLogAdmin(admin.ModelAdmin):
     list_display = ["action", "user", "club", "connection", "timestamp"]
@@ -41,9 +56,21 @@ class ProposedLineInline(admin.TabularInline):
     show_change_link = True
     autocomplete_fields = ["item", "character", "proposed_item"]
 
+    def _batch_pending(self, request, obj=None):
+        return obj is None or obj.status == ProposedBatch.Status.PENDING
+
+    def has_add_permission(self, request, obj=None):
+        return self._batch_pending(request, obj) and super().has_add_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return self._batch_pending(request, obj) and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._batch_pending(request, obj) and super().has_delete_permission(request, obj)
+
 
 @admin.register(ProposedBatch)
-class ProposedBatchAdmin(admin.ModelAdmin):
+class ProposedBatchAdmin(PendingOnlyDeleteMixin, admin.ModelAdmin):
     list_display = ["id", "club", "connection", "user", "date", "status", "created"]
     list_filter = ["club", "status"]
     search_fields = ["connection__label", "user__email", "idempotency_key"]
@@ -54,9 +81,21 @@ class ProposedBatchAdmin(admin.ModelAdmin):
     inlines = [ProposedLineInline]
     list_select_related = ["club", "connection", "user"]
 
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            return base + ["status", "confirmed_by", "reversed_by"]
+        return base
+
+    def has_delete_permission(self, request, obj=None):
+        perm = super().has_delete_permission(request, obj)
+        if obj is None:
+            return perm
+        return perm and obj.status == ProposedBatch.Status.PENDING
+
 
 @admin.register(ProposedItem)
-class ProposedItemAdmin(admin.ModelAdmin):
+class ProposedItemAdmin(PendingOnlyDeleteMixin, admin.ModelAdmin):
     list_display = ["name", "club", "status", "batch", "created"]
     list_filter = ["club", "status"]
     search_fields = ["name"]
@@ -65,6 +104,18 @@ class ProposedItemAdmin(admin.ModelAdmin):
     autocomplete_fields = ["club", "approved_item", "batch", "connection"]
     readonly_fields = ["created"]
     list_select_related = ["club", "batch"]
+
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            return base + ["status", "approved_item"]
+        return base
+
+    def has_delete_permission(self, request, obj=None):
+        perm = super().has_delete_permission(request, obj)
+        if obj is None:
+            return perm
+        return perm and obj.status == ProposedItem.Status.PENDING
 
 
 @admin.register(ProposedLine)
@@ -78,7 +129,7 @@ class ProposedLineAdmin(admin.ModelAdmin):
 
 
 @admin.register(ProposedChange)
-class ProposedChangeAdmin(admin.ModelAdmin):
+class ProposedChangeAdmin(PendingOnlyDeleteMixin, admin.ModelAdmin):
     list_display = ["id", "club", "connection", "kind", "status", "created"]
     list_filter = ["club", "kind", "status"]
     search_fields = ["connection__label", "idempotency_key", "note"]
@@ -95,3 +146,15 @@ class ProposedChangeAdmin(admin.ModelAdmin):
         "applied",
     ]
     list_select_related = ["club", "connection"]
+
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            return base + ["status", "approved_by", "rejected_by", "reversed_by"]
+        return base
+
+    def has_delete_permission(self, request, obj=None):
+        perm = super().has_delete_permission(request, obj)
+        if obj is None:
+            return perm
+        return perm and obj.status == ProposedChange.Status.PENDING

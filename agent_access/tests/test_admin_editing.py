@@ -280,7 +280,9 @@ class TestAdminEditing:
         assert connection.label == "Updated Label"
 
     def test_post_proposed_batch_change(self, site_admin, login, batch):
-        """POST a valid change to ProposedBatch (with inline management form)."""
+        """POST a valid change to ProposedBatch (with inline management form).
+        Status and decision fields are read-only on existing rows, so status stays pending.
+        """
         client = login(site_admin)
         url = reverse("admin:agent_access_proposedbatch_change", args=[batch.pk])
         response = client.post(
@@ -292,7 +294,7 @@ class TestAdminEditing:
                 "date": "2024-01-15",
                 "idempotency_key": "test-key-123",
                 "status": "confirmed",
-                "source_notes": "",
+                "source_notes": "Updated notes",
                 "confirmed_by": "",
                 "reversed_by": "",
                 # Inline management form
@@ -304,10 +306,13 @@ class TestAdminEditing:
         )
         assert response.status_code == 302
         batch.refresh_from_db()
-        assert batch.status == "confirmed"
+        assert batch.status == "pending"
+        assert batch.source_notes == "Updated notes"
 
     def test_post_proposed_item_change(self, site_admin, login, proposed_item, approved_item):
-        """POST a valid change to ProposedItem."""
+        """POST a valid change to ProposedItem.
+        Status and approved_item are read-only on existing rows.
+        """
         client = login(site_admin)
         url = reverse("admin:agent_access_proposeditem_change", args=[proposed_item.pk])
         response = client.post(
@@ -329,7 +334,8 @@ class TestAdminEditing:
         assert response.status_code == 302
         proposed_item.refresh_from_db()
         assert proposed_item.name == "Updated Item"
-        assert proposed_item.status == "approved"
+        assert proposed_item.status == "pending"
+        assert proposed_item.approved_item is None
 
     def test_post_proposed_line_change(self, site_admin, login, line):
         """POST a valid change to ProposedLine."""
