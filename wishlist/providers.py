@@ -5,7 +5,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.dashboard_providers import BaseDashboardProvider
-from ledger.services import available_items as ledger_available_items
 from player_characters.life import buy_block_reason, can_buy
 from player_characters.sheet import coin_summary
 from shops.models import ShopStock
@@ -22,9 +21,9 @@ def format_meter_text(have_cp, price_cp):
     - Price < 10 cp: cp
     """
     if price_cp >= 100:
-        return f"{have_cp/100:g} of {price_cp/100:g} gp"
+        return f"{have_cp / 100:g} of {price_cp / 100:g} gp"
     elif price_cp >= 10:
-        return f"{have_cp/10:g} of {price_cp/10:g} sp"
+        return f"{have_cp / 10:g} of {price_cp / 10:g} sp"
     else:
         return f"{have_cp} of {price_cp} cp"
 
@@ -40,9 +39,12 @@ class WishlistDashboardProvider(BaseDashboardProvider):
         """Show when character exists, is not archived, and has at least one wish."""
         if character is None or character.is_archived:
             return False
-        return WishlistEntry.objects.for_club(club).filter(character=character).exclude(
-            item__retired=True
-        ).exists()
+        return (
+            WishlistEntry.objects.for_club(club)
+            .filter(character=character)
+            .exclude(item__retired=True)
+            .exists()
+        )
 
     def get_context(self, request, club, character, membership):
         today = timezone.localdate()
@@ -77,11 +79,14 @@ class WishlistDashboardProvider(BaseDashboardProvider):
                 )
                 .filter(models.Q(quantity__isnull=True) | models.Q(quantity__gt=0))
                 .select_related("shop", "item")
-                .order_by("shop__street_position", "shop__name", "item__name")
             )
+            # Compute price for each stock and sort by price, then street order
+            for stock in shop_stocks:
+                stock.computed_price = sell_price(stock)
+            shop_stocks.sort(key=lambda s: (s.computed_price, s.shop.street_position, s.shop.name))
 
         # Build cheapest price per item
-        # Tie-breaker: shop street order (already ordered by street_position)
+        # Cheapest price first, tie-breaker: shop street order
         cheapest = {}
         for stock in shop_stocks:
             item_id = stock.item_id

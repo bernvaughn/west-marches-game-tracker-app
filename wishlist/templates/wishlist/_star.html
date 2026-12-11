@@ -1,4 +1,5 @@
 {% load coins %}
+{% if show_form %}
 <form
   method="post"
   action="{% url 'wishlist:toggle' club.slug item.pk %}"
@@ -26,3 +27,4 @@
     {% endif %}
   </button>
 </form>
+{% endif %}

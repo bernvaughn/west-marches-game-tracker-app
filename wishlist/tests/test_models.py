@@ -1,15 +1,15 @@
 """Tests for WishlistEntry model and queryset."""
 
 import pytest
-pytestmark = [pytest.mark.django_db, pytest.mark.story("WISHLIST")]
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
-from accounts.models import Membership
+from accounts.models import Membership, User
 from items.models import Item
 from player_characters.models import Character
 from wishlist.models import WishlistEntry
 from wishlist.services import WishError, set_wish, wished_item_ids
+
+pytestmark = [pytest.mark.django_db, pytest.mark.story("WISHLIST")]
 
 
 def test_unique_wish_per_character_item(character, item):
@@ -40,7 +40,7 @@ def test_for_club_works(character, item, other_club, other_player):
 def test_for_viewer_owner_sees_own_wishes(character, item, player, login):
     """Owner sees their own character's wishes."""
     WishlistEntry.objects.create(character=character, item=item)
-    client = login(player)
+    login(player)
     # The provider uses for_viewer with request.user and club
     qs = WishlistEntry.objects.for_viewer(player, character.club)
     assert qs.count() == 1
@@ -76,8 +76,9 @@ def test_for_viewer_superuser_sees_all(character, item, site_admin):
 
 def test_for_viewer_no_membership_sees_none(character, item):
     """User with no membership in club sees none."""
-    from accounts.models import User
-    outsider = User.objects.create_user("outsider@example.com", password="pw", display_name="Outsider")
+    outsider = User.objects.create_user(
+        "outsider@example.com", password="pw", display_name="Outsider"
+    )
     WishlistEntry.objects.create(character=character, item=item)
     qs = WishlistEntry.objects.for_viewer(outsider, character.club)
     assert qs.count() == 0
@@ -85,8 +86,9 @@ def test_for_viewer_no_membership_sees_none(character, item):
 
 def test_for_viewer_other_club_gm_sees_none(character, item, other_club):
     """GM of another club sees none."""
-    from accounts.models import User, Membership
-    other_gm = User.objects.create_user("othergm@example.com", password="pw", display_name="Other GM")
+    other_gm = User.objects.create_user(
+        "othergm@example.com", password="pw", display_name="Other GM"
+    )
     Membership.objects.create(user=other_gm, club=other_club, is_game_master=True)
     WishlistEntry.objects.create(character=character, item=item)
     qs = WishlistEntry.objects.for_viewer(other_gm, character.club)
@@ -139,7 +141,6 @@ def test_ordering(character, item):
 
 def test_item_fk_related_name_plus():
     """Item FK uses related_name='+' so no reverse accessor."""
-    from items.models import Item
     # This should not have a 'wishes' or 'wishlistentry_set' accessor
     item = Item.objects.first()
     if item:

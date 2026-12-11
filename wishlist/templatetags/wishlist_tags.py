@@ -1,7 +1,6 @@
 """Template tags for wishlist star rendering."""
 
 from django import template
-from django.urls import reverse
 
 from player_characters.selection import selected_character
 from wishlist.services import wished_item_ids
@@ -21,7 +20,7 @@ def wishlist_star(context, item, next_url=None, label=False):
     """
     request = context.get("request")
     if not request:
-        return {}
+        return {"show_form": False}
 
     character = context.get("selected_character")
     if character is None:
@@ -29,8 +28,9 @@ def wishlist_star(context, item, next_url=None, label=False):
 
     # Check if character can buy (alive, not archived)
     from player_characters.life import can_buy
+
     if not character or not can_buy(character):
-        return {}
+        return {"show_form": False}
 
     # Cache wished item IDs on the request to avoid N+1 queries
     if not hasattr(request, "_wish_ids"):
@@ -43,6 +43,7 @@ def wishlist_star(context, item, next_url=None, label=False):
         next_url = request.get_full_path()
 
     return {
+        "show_form": True,
         "item": item,
         "is_wished": is_wished,
         "next_url": next_url,

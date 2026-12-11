@@ -1,16 +1,14 @@
 """Wishlist toggle view."""
 
 from django.contrib import messages
-from django.http import Http404, HttpResponse, HttpResponseForbidden, HttpResponseRedirect
-from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse
+from django.http import HttpResponse, HttpResponseForbidden, HttpResponseRedirect
+from django.shortcuts import redirect
+from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
-from django.views.decorators.http import require_POST
-from django.utils.decorators import method_decorator
 
 from accounts.htmx import is_htmx, set_hx_headers
-from accounts.mixins import ClubScopedMixin, CharacterContextMixin, ClubContextMixin
+from accounts.mixins import CharacterContextMixin, ClubContextMixin, ClubScopedMixin
 from accounts.permissions import club_member_required
 from items.models import Item
 from player_characters.life import can_buy
@@ -44,7 +42,9 @@ class WishToggleView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, V
             messages.error(request, str(exc))
             return redirect("items:detail", club_slug=club_slug, pk=item_pk)
 
-        message = f"Added {item.name} to wish list." if wanted else f"Removed {item.name} from wish list."
+        message = (
+            f"Added {item.name} to wish list." if wanted else f"Removed {item.name} from wish list."
+        )
 
         # Handle HTMX request
         if is_htmx(request):
@@ -76,6 +76,4 @@ def render(request, template_name, context=None, status=200):
     """Render template with request context."""
     from django.template.loader import render_to_string
 
-    return HttpResponse(
-        render_to_string(template_name, context, request=request), status=status
-    )
+    return HttpResponse(render_to_string(template_name, context, request=request), status=status)

@@ -9,9 +9,7 @@ class WishError(Exception):
 
 def wished_item_ids(character):
     """Return a set of item_pks that are wishes for the character."""
-    return set(
-        WishlistEntry.objects.filter(character=character).values_list("item_id", flat=True)
-    )
+    return set(WishlistEntry.objects.filter(character=character).values_list("item_id", flat=True))
 
 
 def set_wish(character, item, wished: bool):

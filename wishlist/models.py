@@ -52,9 +52,7 @@ class WishlistEntry(models.Model):
 
     club_path = "character__club"
 
-    character = models.ForeignKey(
-        Character, on_delete=models.CASCADE, related_name="wishes"
-    )
+    character = models.ForeignKey(Character, on_delete=models.CASCADE, related_name="wishes")
     item = models.ForeignKey("items.Item", on_delete=models.CASCADE, related_name="+")
     created = models.DateTimeField(auto_now_add=True)
 
