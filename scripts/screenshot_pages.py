@@ -343,6 +343,7 @@ EXCLUDED = {
     "agent_access:change_edit": "POST only.",
     "agent_access:change_bulk_approve": "POST only.",
     "agent_access:change_bulk_confirm": "POST only.",
+    "agent_access:change_send_to_site_admins": "POST only; forwards proposal to site admins.",
     "agent_access:bundle_approve": "POST only.",
     "agent_access:bundle_reject": "POST only.",
     "agent_access:bundle_undo": "POST only.",

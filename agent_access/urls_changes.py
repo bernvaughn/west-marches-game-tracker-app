@@ -13,4 +13,9 @@ urlpatterns = [
     path("<int:pk>/reject/", changes.change_reject, name="change_reject"),
     path("<int:pk>/edit/", changes.change_edit, name="change_edit"),
     path("<int:pk>/undo/", changes.change_undo, name="change_undo"),
+    path(
+        "<int:pk>/send-to-site-admins/",
+        changes.change_forward_to_site_admins,
+        name="change_send_to_site_admins",
+    ),
 ]
