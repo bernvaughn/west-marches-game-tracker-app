@@ -69,6 +69,14 @@ class StartingEquipmentRequestInline(admin.StackedInline):
     search_fields = ["character__name", "item__name"]
     can_delete = False
 
+    GUARDED = ("status", "decided_by", "decided_at", "decision_note")
+
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            base += [f for f in self.GUARDED if f not in base]
+        return base
+
     def has_add_permission(self, request, obj=None):
         return False
 
@@ -194,26 +202,21 @@ class StartingEquipmentRequestAdmin(admin.ModelAdmin):
     date_hierarchy = "created"
     ordering = ["-created"]
     readonly_fields = ["created", "decided_by", "decided_at"]
-    actions = ["approve_requests", "decline_requests"]
 
-    @admin.action(description="Approve selected requests")
-    def approve_requests(self, request, queryset):
-        from django.utils import timezone
+    GUARDED = ("status", "decided_by", "decided_at", "decision_note")
 
-        queryset.filter(status=StartingEquipmentRequest.Status.PENDING).update(
-            status=StartingEquipmentRequest.Status.APPROVED,
-            decided_by=request.user,
-            decided_at=timezone.now(),
-        )
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            base += [f for f in self.GUARDED if f not in base]
+        return base
 
-    @admin.action(description="Decline selected requests")
-    def decline_requests(self, request, queryset):
-        from django.utils import timezone
-
-        queryset.filter(status=StartingEquipmentRequest.Status.PENDING).update(
-            status=StartingEquipmentRequest.Status.DECLINED,
-            decided_by=request.user,
-            decided_at=timezone.now(),
+    def has_delete_permission(self, request, obj=None):
+        if obj is None:
+            return super().has_delete_permission(request, obj)
+        return (
+            obj.status == StartingEquipmentRequest.Status.PENDING
+            and super().has_delete_permission(request, obj)
         )
 
 
