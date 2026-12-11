@@ -3,7 +3,7 @@
 from django.utils import timezone
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .downtime_action import (
     FIELDS,
     _date_iso,
@@ -116,17 +116,11 @@ def diff(change) -> list[DiffRow]:
     rows.append(
         DiffRow(
             label=FIELD_LABELS["end_date"],
-            before=_fmt(before.get("end_date")),
-            after=_fmt(payload.get("end_date", before.get("end_date"))),
+            before=fmt_value(before.get("end_date")),
+            after=fmt_value(payload.get("end_date", before.get("end_date"))),
         )
     )
     return rows
-
-
-def _fmt(value):
-    if value is None or value == "":
-        return "—"
-    return str(value)
 
 
 downtime_action_retire = ChangeKind(

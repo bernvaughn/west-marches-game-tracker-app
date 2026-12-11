@@ -378,11 +378,6 @@ class MapDashboardProvider(BaseDashboardProvider):
         return result.total_uncredited > 0
 
 
-# =============================================================================
-# Providers migrated from dashboard_messages.py
-# =============================================================================
-
-
 class MyMessagesDashboardProvider(BaseDashboardProvider):
     """Dashboard widget showing player's sent messages with status."""
 

@@ -636,26 +636,6 @@ def _resolve_item_ref_for_display(line, change):
     return "?"
 
 
-def _resolve_shop_ref_for_display(payload, change):
-    """Return a display string for shop_ref or shop_id."""
-    if "shop_ref" in payload:
-        temp_id = payload["shop_ref"]
-        if change.parent_id:
-            sibling = change.parent.children.filter(temp_id=temp_id).first()
-            if sibling:
-                return (sibling.payload or {}).get("name", temp_id)
-        return temp_id
-    shop_id = payload.get("shop_id")
-    if shop_id:
-        from shops.models import Shop
-
-        shop = Shop.objects.for_club(change.club).filter(pk=shop_id).first()
-        if shop:
-            return shop.name
-        return f"shop {shop_id}"
-    return "?"
-
-
 def diff(change) -> list[DiffRow]:
     """Return a DiffRow per line change, showing before and after."""
 

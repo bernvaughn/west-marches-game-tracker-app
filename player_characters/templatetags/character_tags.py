@@ -47,12 +47,6 @@ def get_item(dictionary, key):
         return None
 
 
-@register.filter
-def get_coins(dictionary, pk):
-    """Get coins value for a character from request.POST."""
-    return get_item(dictionary, f"coins_{pk}")
-
-
 @register.simple_tag(takes_context=True)
 def sheet_sections(context):
     """Render all registered sheet sections for the current character.

@@ -3,7 +3,7 @@
 from django.db import transaction
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, validate_name
 from .downtime_action import _date_iso, _parse_date
 
 # The 11 form fields that validate accepts and returns
@@ -119,8 +119,11 @@ def validate(club, raw: dict) -> dict:
 
     # Enforce text limits (model has max_length=200 for name, TextField for others)
     name = cleaned.get("name", "")
-    if len(name) > 200:
-        errors["name"] = "Name exceeds 200 characters"
+    if name:
+        try:
+            validate_name(name, field_name="name")
+        except ChangeInvalid as exc:
+            errors["name"] = exc.errors["name"]
     for field in ("description", "keeper_description"):
         value = cleaned.get(field, "")
         if len(value) > 5000:
