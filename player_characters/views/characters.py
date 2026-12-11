@@ -360,6 +360,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                 }
             ctx["notes"] = notes
             from accounts.features import feature_enabled
+
             if feature_enabled(request.club, "quests"):
                 needs = needed_by_open_quests(character) if junk_summary["rows"] else {}
                 ctx["quest_needs"] = {pk: needs[pk] for pk in ctx["junk"] if pk in needs}

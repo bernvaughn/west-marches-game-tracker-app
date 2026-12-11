@@ -16,13 +16,12 @@ Covers:
 import pytest
 from django.urls import reverse
 
+from accounts.features import feature_enabled
 from player_characters.sheet_sections import (
+    _clear_sections,
     register_sheet_section,
     restore_app_defaults,
-    _clear_sections,
 )
-from accounts.features import feature_enabled
-
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U232")]
 
@@ -32,13 +31,16 @@ def u(viewname, club, *args, **kwargs):
     return reverse(viewname, args=[club.slug, *args], **kwargs)
 
 
-def test_downtime_off_hides_downtime_points_on_sheet(club, club_features_off, login, player, character, game_master):
+def test_downtime_off_hides_downtime_points_on_sheet(
+    club, club_features_off, login, player, character, game_master
+):
     """Downtime feature off hides Downtime points from the Combat box."""
     club_features_off(club, "downtime")
     c = login(player)
 
     # Award some points first
     from downtime import services
+
     services.award(character, 5, "Test session", by=game_master, club=club)
 
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
@@ -50,6 +52,7 @@ def test_downtime_on_shows_downtime_points_on_sheet(club, login, player, charact
     c = login(player)
 
     from downtime import services
+
     services.award(character, 3, "Test session", by=game_master, club=club)
 
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
@@ -78,13 +81,16 @@ def test_shops_on_shows_shop_block(club, login, player, character):
     assert "wm-sheet-shop" in html
 
 
-def test_quests_off_hides_quest_needed_note(club, club_features_off, login, player, character, item):
+def test_quests_off_hides_quest_needed_note(
+    club, club_features_off, login, player, character, item
+):
     """Quests feature off hides 'Needed for quest' note on inventory rows."""
     club_features_off(club, "quests")
     c = login(player)
 
     # Need an open quest that needs this item
     from quests.models import Quest, QuestRequirement, QuestReward
+
     quest = Quest.objects.create(club=club, name="Test Quest")
     QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
     QuestReward.objects.create(quest=quest, coins=100)
@@ -95,16 +101,18 @@ def test_quests_off_hides_quest_needed_note(club, club_features_off, login, play
 
 def test_quests_on_shows_quest_needed_note(club, login, player, character, item):
     """Quests feature on shows 'Needed for quest' note on inventory rows (only for junk items)."""
+
     from ledger.services import Line, record
     from player_characters.models import JunkMark
-    from django.utils import timezone
+
     # Give character the item first and mark as junk
     record(character, "award", [Line(item=item, quantity=1)])
     JunkMark.objects.create(character=character, item=item, quantity=1)
-    
+
     c = login(player)
 
     from quests.models import Quest, QuestRequirement, QuestReward
+
     # Create an open quest (no start/end dates means always open)
     quest = Quest.objects.create(club=club, name="Test Quest")
     QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
@@ -159,9 +167,10 @@ def test_sheet_section_registry_feature_aware(club, login, player, character):
     finally:
         restore_app_defaults()
 
-    from player_characters.sheet_sections import get_sheet_sections
-    from accounts.features import set_feature
     from django.test import RequestFactory
+
+    from accounts.features import set_feature
+    from player_characters.sheet_sections import get_sheet_sections
 
     # Create a proper request with club attribute
     factory = RequestFactory()
@@ -229,11 +238,13 @@ def test_attendance_section_follows_sessions_feature(club, login, player, charac
     # The attendance section is registered in play_sessions/hooks_report.py
     # with feature="sessions"
     from play_sessions.hooks_report import register
+
     register()  # Re-register to pick up the feature
 
-    from player_characters.sheet_sections import get_sheet_sections
-    from accounts.features import set_feature
     from django.test import RequestFactory
+
+    from accounts.features import set_feature
+    from player_characters.sheet_sections import get_sheet_sections
 
     # Create a proper request with club attribute
     factory = RequestFactory()
@@ -276,10 +287,13 @@ def test_map_off_level_xp_header_still_show(club, club_features_off, login, play
     assert "wm-xp-bar" in html or "wm-xp" in html
 
 
-def test_all_nine_off_sheet_inventory_catalogue_200(club, club_features_off, login, player, character, item):
+def test_all_nine_off_sheet_inventory_catalogue_200(
+    club, club_features_off, login, player, character, item
+):
     """All nine features off: sheet, inventory and item catalogue return 200 and show items."""
-    from ledger.services import Line, record
     from accounts.features import FEATURE_KEYS
+    from ledger.services import Line, record
+
     # Give character the item first
     record(character, "award", [Line(item=item, quantity=1)])
     club_features_off(club, *FEATURE_KEYS)
@@ -312,7 +326,9 @@ def test_stats_off_gives_404_page(club, club_features_off, login, player):
     assert "turned off" in resp.content.decode().lower() or "stats" in resp.content.decode().lower()
 
 
-def test_stats_downtime_card_hidden_when_downtime_off(club, club_features_off, login, player, character):
+def test_stats_downtime_card_hidden_when_downtime_off(
+    club, club_features_off, login, player, character
+):
     """Downtime stat card hidden when downtime feature is off."""
     club_features_off(club, "downtime")
     c = login(player)
@@ -332,7 +348,9 @@ def test_stats_junk_card_hidden_when_shops_off(club, club_features_off, login, p
     assert "Most junk for sale" not in html
 
 
-def test_stats_other_cards_stay_when_downtime_off(club, club_features_off, login, player, character):
+def test_stats_other_cards_stay_when_downtime_off(
+    club, club_features_off, login, player, character
+):
     """Other stat cards still show when downtime is off."""
     club_features_off(club, "downtime")
     c = login(player)
@@ -347,8 +365,6 @@ def test_stats_staff_and_player_alike(club, club_features_off, login, player, cl
     """Staff and player alike see the same card filtering."""
     club_features_off(club, "downtime")
     club.refresh_from_db()
-
-    from accounts.features import feature_enabled
 
     # Player view
     c = login(player)
@@ -369,21 +385,24 @@ def test_stats_staff_and_player_alike(club, club_features_off, login, player, cl
 
     # Extract the card grid content
     import re
+
     player_grid = re.search(r'<ul class="wm-card-grid">(.*?)</ul>', html_player, re.DOTALL)
     staff_grid = re.search(r'<ul class="wm-card-grid">(.*?)</ul>', html_staff, re.DOTALL)
-    
+
     assert player_grid is not None, "Player card grid not found"
     assert staff_grid is not None, "Staff card grid not found"
-    
+
     player_cards_html = player_grid.group(1)
     staff_cards_html = staff_grid.group(1)
-    
+
     # The downtime card title should not appear in the card grid
     assert "Downtime points" not in player_cards_html
     assert "Downtime points" not in staff_cards_html
 
 
-def test_catalogue_shops_off_hides_where_to_buy_button(club, club_features_off, login, player, item):
+def test_catalogue_shops_off_hides_where_to_buy_button(
+    club, club_features_off, login, player, item
+):
     """Shops feature off hides the where-to-buy button on catalogue."""
     club_features_off(club, "shops")
     club.refresh_from_db()
@@ -395,17 +414,18 @@ def test_catalogue_shops_off_hides_where_to_buy_button(club, club_features_off, 
 
     resp = c.get(u("items:index", club))
     html = resp.content.decode()
-    
+
     # Debug: check if feature_on is working
-    from accounts.features import feature_enabled
     print(f"DEBUG: shops enabled: {feature_enabled(club, 'shops')}")
     print(f"DEBUG: club disabled_features: {club.disabled_features}")
-    
+
     assert "Where to buy" not in html
     assert "items:where_to_buy" not in html
 
 
-def test_catalogue_items_where_to_buy_refused_when_shops_off(club, club_features_off, login, player, item):
+def test_catalogue_items_where_to_buy_refused_when_shops_off(
+    club, club_features_off, login, player, item
+):
     """items:where_to_buy URL is refused when shops feature is off."""
     club_features_off(club, "shops")
     c = login(player)
@@ -427,7 +447,9 @@ def test_catalogue_items_still_listed_when_shops_off(club, club_features_off, lo
     assert item.name in html
 
 
-def test_session_pack_modal_hides_quests_map_when_off(club, club_features_off, login, player, character):
+def test_session_pack_modal_hides_quests_map_when_off(
+    club, club_features_off, login, player, character
+):
     """Session pack modal hides Quests and Map options when features are off."""
     club_features_off(club, "quests", "map")
     c = login(player)
@@ -441,7 +463,9 @@ def test_session_pack_modal_hides_quests_map_when_off(club, club_features_off, l
     assert "opt-map" not in html
 
 
-def test_session_pack_print_forces_include_false_when_off(club, club_features_off, login, player, character):
+def test_session_pack_print_forces_include_false_when_off(
+    club, club_features_off, login, player, character
+):
     """character_print.print_session_pack forces include_quests/include_map false when feature is off."""
     club_features_off(club, "quests", "map")
     c = login(player)
@@ -468,9 +492,12 @@ def test_session_pack_modal_shows_quests_map_when_on(club, login, player, charac
     assert "opt-map" in html
 
 
-def test_selector_dt_badge_hidden_with_downtime_off(club, club_features_off, login, player, character):
+def test_selector_dt_badge_hidden_with_downtime_off(
+    club, club_features_off, login, player, character
+):
     """Selector DT badge hidden when downtime feature is off."""
     from downtime.models import DowntimePointEntry
+
     DowntimePointEntry.objects.create(character=character, delta=5, kind="award")
 
     club_features_off(club, "downtime")
@@ -487,6 +514,7 @@ def test_selector_dt_badge_hidden_with_downtime_off(club, club_features_off, log
 def test_selector_dt_badge_shows_with_downtime_on(club, login, player, character):
     """Selector DT badge shows when downtime feature is on."""
     from downtime.models import DowntimePointEntry
+
     DowntimePointEntry.objects.create(character=character, delta=5, kind="award")
 
     c = login(player)
@@ -507,10 +535,13 @@ def test_stats_page_works_with_all_features_on(club, login, player, character):
     assert "Stats" in html
 
 
-def test_junk_badge_stays_in_selector_when_shops_off(club, club_features_off, login, player, character, item):
+def test_junk_badge_stays_in_selector_when_shops_off(
+    club, club_features_off, login, player, character, item
+):
     """Junk badge in selector stays when shops is off (it's inventory data)."""
     from ledger.services import Line, record
     from player_characters.models import JunkMark
+
     # Give character the item first
     record(character, "award", [Line(item=item, quantity=5)])
     JunkMark.objects.create(character=character, item=item, quantity=2)
@@ -525,12 +556,15 @@ def test_junk_badge_stays_in_selector_when_shops_off(club, club_features_off, lo
     assert "Junk 2" in html
 
 
-def test_mark_as_junk_button_stays_on_sheet_when_shops_off(club, club_features_off, login, player, character, item):
+def test_mark_as_junk_button_stays_on_sheet_when_shops_off(
+    club, club_features_off, login, player, character, item
+):
     """Mark as junk button on sheet stays when shops is off (it's inventory data)."""
     from ledger.services import Line, record
+
     # Give character the item first
     record(character, "award", [Line(item=item, quantity=1)])
-    
+
     club_features_off(club, "shops")
     c = login(player)
 
