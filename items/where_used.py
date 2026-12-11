@@ -223,8 +223,7 @@ def usage_warnings(club, kind_key: str, payload: dict, *, can_see_gm: bool) -> l
 
     if counts["stalls"]:
         sections.append(
-            f"{counts['stalls']} player stall"
-            f"{'s' if counts['stalls'] != 1 else ''} offering it"
+            f"{counts['stalls']} player stall{'s' if counts['stalls'] != 1 else ''} offering it"
         )
 
     if counts["starting_requests"]:

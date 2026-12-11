@@ -270,15 +270,15 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
             name = payload.get("name", "").strip()
             if new_name and new_name.casefold() != name.casefold():
                 can_see_gm = True  # Admin always sees GM details
-                usage = item_usage(
-                    change.club, get_item_from_payload(change.club, payload), can_see_gm=can_see_gm
-                )
+                item = get_item_from_payload(change.club, payload)
+                if item:
+                    usage = item_usage(change.club, item, can_see_gm=can_see_gm)
         else:
             # item_retire
             can_see_gm = True  # Admin always sees GM details
-            usage = item_usage(
-                change.club, get_item_from_payload(change.club, payload), can_see_gm=can_see_gm
-            )
+            item = get_item_from_payload(change.club, payload, include_retired=True)
+            if item:
+                usage = item_usage(change.club, item, can_see_gm=can_see_gm)
 
     preview = preview_for(change)
     ctx = {
@@ -300,12 +300,15 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
     return ctx
 
 
-def get_item_from_payload(club, payload):
+def get_item_from_payload(club, payload, include_retired=False):
     """Get the Item from a proposal payload by name (case-insensitive)."""
     name = payload.get("name", "").strip()
     if not name:
         return None
-    return Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
+    qs = Item.objects.for_club(club)
+    if not include_retired:
+        qs = qs.filter(retired=False)
+    return qs.filter(name__iexact=name).first()
 
 
 @club_admin_required
