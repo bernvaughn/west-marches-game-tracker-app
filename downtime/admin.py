@@ -77,22 +77,16 @@ class DowntimePointRequestAdmin(admin.ModelAdmin):
     date_hierarchy = "created"
     ordering = ["-created"]
     autocomplete_fields = ["club", "requested_by", "decided_by"]
-    actions = ["approve_requests", "decline_requests"]
 
-    @admin.action(description="Approve selected requests")
-    def approve_requests(self, request, queryset):
-        from django.utils import timezone
+    def get_readonly_fields(self, request, obj=None):
+        base = list(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            base += ["status", "decided_by", "decided_at"]
+        return base
 
-        queryset.filter(status=DowntimePointRequest.Status.PENDING).update(
-            status=DowntimePointRequest.Status.APPROVED,
-            decided_at=timezone.now(),
-        )
-
-    @admin.action(description="Decline selected requests")
-    def decline_requests(self, request, queryset):
-        from django.utils import timezone
-
-        queryset.filter(status=DowntimePointRequest.Status.PENDING).update(
-            status=DowntimePointRequest.Status.DECLINED,
-            decided_at=timezone.now(),
+    def has_delete_permission(self, request, obj=None):
+        if obj is None:
+            return super().has_delete_permission(request, obj)
+        return obj.status == DowntimePointRequest.Status.PENDING and super().has_delete_permission(
+            request, obj
         )
