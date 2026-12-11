@@ -8,7 +8,7 @@ import pytest
 from django.core.cache import cache
 from django.test import Client, override_settings
 
-from agent_access.tests.conftest import MCP_HEADERS
+from conftest import MCP_HEADERS
 
 pytestmark = pytest.mark.django_db
 

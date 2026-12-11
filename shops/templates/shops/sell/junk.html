@@ -4,13 +4,13 @@
 {% url "shops:detail" request.club.slug shop.pk as back_url %}{% include "components/page_header.html" with title="Sell junk to "|add:shop.name back_url=back_url back_label="Back to "|add:shop.name %}
 {% if character and rows %}
 {% include "components/card_open.html" %}
-<form method="post" class="wm-form">
+<form method="post" action="{{ form_url }}" class="wm-form">
   {% csrf_token %}
-  {% include "shops/sell/_junk_body.html" %}
+  {% include "shops/sell/_junk_body.html" with form_url=form_url %}
   <div class="wm-form-actions"><button class="btn btn-primary" type="submit">Sell ticked items</button></div>
 </form>
 {% include "components/card_close.html" %}
 {% else %}
-{% include "shops/sell/_junk_body.html" %}
+{% include "shops/sell/_junk_body.html" with form_url=form_url %}
 {% endif %}
 {% endblock %}

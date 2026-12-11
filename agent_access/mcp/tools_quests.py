@@ -3,33 +3,30 @@
 A proposal never changes a Quest. A club admin must approve it first.
 """
 
+from functools import partial
 from typing import Any
 
-from django.db import transaction
 from mcp.server.mcpserver import Context
 
-from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
     MAX_IDEMPOTENCY_KEY,
     MAX_NAME,
     MAX_NOTE,
-    MAX_PENDING_PER_CONNECTION,
-)
-from agent_access.models import ProposedChange
-from agent_access.services import changes as changes_service
-from agent_access.services.pending import (
-    PendingCapExceeded,
-    check_pending_cap,
-    find_by_idempotency_key,
 )
 
+from ._common import (
+    serialize_change,
+    submit_proposal,
+)
 from .server import ToolError, agent_tool
-from .tools_downtime import _serialize_change
 
 COIN_UNIT_SENTENCE = (
     "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
 )
+
+# Serializer: before_applied for before, applied fields (no coin formatting for rewards)
+_serialize_change = partial(serialize_change, before_applied=True)
 
 
 @agent_tool
@@ -109,53 +106,17 @@ def propose_quest(
     if rewards is not None:
         raw["rewards"] = rewards
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        # 1. Idempotency key lookup
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        # 2. Pending-name check (case-insensitive)
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="quest_create",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        # 3. Limit: at most MAX_PENDING_PER_CONNECTION pending quest_create proposals
-        try:
-            check_pending_cap(
-                connection,
-                "quest_create",
-                "quest",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        # 4. Propose the change
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "quest_create",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "quest_create",
+        "quest",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )
 
 
 @agent_tool
@@ -244,49 +205,17 @@ def propose_quest_update(
             "must be provided."
         )
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="quest_update",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        try:
-            check_pending_cap(
-                connection,
-                "quest_update",
-                "quest update",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "quest_update",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "quest_update",
+        "quest update",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )
 
 
 @agent_tool
@@ -325,46 +254,14 @@ def propose_quest_retire(
     if end_date is not None:
         raw["end_date"] = end_date
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="quest_retire",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        try:
-            check_pending_cap(
-                connection,
-                "quest_retire",
-                "quest retire",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "quest_retire",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    return submit_proposal(
+        ctx,
+        mcp_ctx,
+        "quest_retire",
+        "quest retire",
+        raw,
+        note,
+        idempotency_key,
+        _serialize_change,
+        dedupe=("name", name),
+    )

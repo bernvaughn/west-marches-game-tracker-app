@@ -14,6 +14,8 @@ from agent_access.change_kinds import get as get_kind
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.models import ProposedChange
 from agent_access.services.pending import PendingCapExceeded, check_pending_cap
+from agent_access.similar_names import find_similar_item_names, format_similar_warning
+from items.models import Item
 
 
 def validate_proposal(
@@ -149,7 +151,55 @@ def validate_proposal(
                     "Propose would return it with created: false."
                 )
 
-        # --- 6. Snapshot + diff on an unsaved ProposedChange ---
+        # --- 6. Similar item names warning ---
+        similar_items_out: list[dict] = []
+        if not errors and kind is not None and kind_key in ("item_create", "item_update", "bundle"):
+            club = connection.club
+            if kind_key == "item_create":
+                sim_name = cleaned.get("name")
+                if sim_name:
+                    matches = find_similar_item_names(club, sim_name)
+                    if matches:
+                        warnings.append(format_similar_warning(matches))
+                        similar_items_out.append({"name": sim_name, "matches": matches})
+            elif kind_key == "item_update":
+                new_name = cleaned.get("new_name")
+                if new_name:
+                    # Exclude the item being renamed (match by current name,
+                    # case-insensitive, active)
+                    item_to_rename = (
+                        Item.objects.for_club(club)
+                        .filter(name__iexact=cleaned.get("name", ""), retired=False)
+                        .first()
+                    )
+                    exclude_item_pk = item_to_rename.pk if item_to_rename else None
+                    matches = find_similar_item_names(
+                        club, new_name, exclude_item_pk=exclude_item_pk
+                    )
+                    if matches:
+                        warnings.append(format_similar_warning(matches))
+                        similar_items_out.append({"name": new_name, "matches": matches})
+            elif kind_key == "bundle":
+                children = cleaned.get("children") or []
+                for child in children:
+                    if child.get("kind") == "item_create":
+                        temp_id = child.get("temp_id", "")
+                        payload = child.get("payload") or {}
+                        child_name = payload.get("name", "")
+                        if child_name:
+                            # Children are not saved yet at validate time, so no pks to exclude.
+                            matches = find_similar_item_names(club, child_name)
+                            if matches:
+                                warnings.append(f"{temp_id}: {format_similar_warning(matches)}")
+                                similar_items_out.append(
+                                    {
+                                        "temp_id": temp_id,
+                                        "name": child_name,
+                                        "matches": matches,
+                                    }
+                                )
+
+        # --- 7. Snapshot + diff on an unsaved ProposedChange ---
         if not errors and kind is not None:
             try:
                 before = kind.snapshot(connection.club, cleaned)
@@ -171,7 +221,15 @@ def validate_proposal(
     finally:
         transaction.savepoint_rollback(sid)
 
-    return _result(len(errors) == 0, errors, warnings, cleaned, diff_rows, pending_info)
+    return _result(
+        len(errors) == 0,
+        errors,
+        warnings,
+        cleaned,
+        diff_rows,
+        pending_info,
+        similar_items=similar_items_out,
+    )
 
 
 def _check_shared_fields(payload: dict, errors: list[str]) -> set[str]:
@@ -255,7 +313,7 @@ def _parse_date(value, field_name: str, errors: list[str], shared_error_fields: 
         return None
 
 
-def _result(valid, errors, warnings, cleaned, diff, pending):
+def _result(valid, errors, warnings, cleaned, diff, pending, similar_items=None):
     return {
         "valid": valid,
         "errors": errors,
@@ -263,4 +321,5 @@ def _result(valid, errors, warnings, cleaned, diff, pending):
         "cleaned": cleaned,
         "diff": diff,
         "pending": pending,
+        "similar_items": similar_items or [],
     }

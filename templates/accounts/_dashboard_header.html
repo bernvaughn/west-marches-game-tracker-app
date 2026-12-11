@@ -31,10 +31,12 @@
                 {% csrf_token %}
                 <input type="hidden" name="character" value="{{ c.pk }}">
                 <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                <button type="submit" class="dropdown-item d-flex align-items-center gap-2 w-100 text-start" role="menuitem">
+                <button type="submit" class="dropdown-item d-flex align-items-center gap-2 flex-wrap w-100 text-start" role="menuitem">
                   <span class="wm-avatar wm-avatar-sm" aria-hidden="true">{{ c.name|first|upper }}</span>
                   <span class="flex-grow-1">{{ c.name }}</span>
                   {% include "player_characters/characters/_life_badge.html" with character=c %}
+                  {% if ctx.coins %}<span class="small text-muted">{{ ctx.coins }}</span>{% endif %}
+                  {% if ctx.todo > 0 %}<span class="wm-badge wm-badge--warning">{{ ctx.todo }} to do</span>{% endif %}
                 </button>
               </form>
             </li>

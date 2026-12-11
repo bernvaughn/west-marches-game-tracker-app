@@ -93,7 +93,8 @@ def test_query_count_flat(login, player, club, open_shop, character, django_asse
     for n in range(6):
         it = Item.objects.create(club=club, name=f"Thing{n}", value_cp=10 + n)
         record(character, "award", [Line(item=it, quantity=1)])
-    with django_assert_max_num_queries(46):
+    # Base ~46 + ~10 per living character for todo_count → build_ready (S1 Switch menu)
+    with django_assert_max_num_queries(58):
         card(client, club, open_shop)
 
 

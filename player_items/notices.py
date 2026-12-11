@@ -18,7 +18,7 @@ def notify_decision(membership, character, text):
     )
 
 
-def _join_names(names):
+def join_names(names):
     """Join character names with ', ' and ' and '."""
     if not names:
         return ""
@@ -38,7 +38,7 @@ def decision_text(subject, names, outcome, note=""):
     note: optional GM note appended as " GM note: <note>"
     """
     if names:
-        name_str = _join_names(names)
+        name_str = join_names(names)
         text = f"Your request for {subject} for {name_str} was {outcome}."
     else:
         text = f"Your request for {subject} was {outcome}."

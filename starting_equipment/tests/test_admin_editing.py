@@ -93,7 +93,7 @@ def test_starting_equipment_admin_changelist_and_forms(
         (StartingEquipmentClassLine, ("class_entry", "item"), ()),
         (StartingEquipmentBackgroundEntry, ("template", "background_option"), ()),
         (StartingEquipmentBackgroundLine, ("background_entry", "item"), ()),
-        (StartingEquipmentLevelCoins, ("template",), ()),
+        (StartingEquipmentLevelCoins, ("template", "coin_bag"), ()),
         (StartingEquipmentRequest, ("club", "character", "item"), ("message",)),
     ],
 )
@@ -114,7 +114,7 @@ def test_starting_equipment_admin_fk_widgets(model_class, expected_autocomplete,
         (StartingEquipmentClassLine, "class_line", ("class_entry", "item"), ()),
         (StartingEquipmentBackgroundEntry, "bg_entry", ("template", "background_option"), ()),
         (StartingEquipmentBackgroundLine, "bg_line", ("background_entry", "item"), ()),
-        (StartingEquipmentLevelCoins, "level_coins", ("template",), ()),
+        (StartingEquipmentLevelCoins, "level_coins", ("template", "coin_bag"), ()),
         (StartingEquipmentRequest, "pending_request", ("club", "character", "item"), ("message",)),
     ],
 )
