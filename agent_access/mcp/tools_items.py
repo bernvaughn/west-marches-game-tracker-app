@@ -291,32 +291,6 @@ def propose_item_update(
 
     club = ctx.club
 
-    # Compute similar names warning for rename (before submit to cover idempotent repeat)
-    new_name = raw.get("new_name")
-    warnings = []
-    similar_items = []
-    if new_name:
-        # Exclude the item being renamed (match by current name, case-insensitive, active)
-        item_to_rename = (
-            Item.objects.for_club(club).filter(name__iexact=name, retired=False).first()
-        )
-        exclude_item_pk = item_to_rename.pk if item_to_rename else None
-        # For idempotent repeat, we don't have the result yet, so we can't
-        # exclude by proposed_change_id. This is fine because the existing
-        # proposal will be returned by submit_proposal
-        matches = find_similar_item_names(
-            club,
-            new_name,
-            exclude_item_pk=exclude_item_pk,
-            exclude_change_ids=[],  # Will be excluded by submit_proposal's dedupe
-        )
-        warnings = [format_similar_warning(matches)] if matches else []
-        similar_items = matches if matches else []
-        # Item usage warnings for rename
-        can_see_gm = can_see_gm_details(ctx.user, club)
-        usage_warns = usage_warnings(club, "item_update", raw, can_see_gm=can_see_gm)
-        warnings.extend(usage_warns)
-
     result = submit_proposal(
         ctx,
         mcp_ctx,
@@ -328,6 +302,29 @@ def propose_item_update(
         serialize_change,
         dedupe=("name", name),
     )
+    # Compute similar names warning for rename (after submit so we can
+    # exclude the existing proposal on idempotent repeat)
+    new_name = raw.get("new_name")
+    warnings = []
+    similar_items = []
+    if new_name:
+        item_to_rename = (
+            Item.objects.for_club(club).filter(name__iexact=name, retired=False).first()
+        )
+        exclude_item_pk = item_to_rename.pk if item_to_rename else None
+        matches = find_similar_item_names(
+            club,
+            new_name,
+            exclude_item_pk=exclude_item_pk,
+            exclude_change_ids=[result["proposed_change_id"]],
+        )
+        warnings = [format_similar_warning(matches)] if matches else []
+        similar_items = matches if matches else []
+        # Item usage warnings for rename
+        can_see_gm = can_see_gm_details(ctx.user, club)
+        usage_warns = usage_warnings(club, "item_update", raw, can_see_gm=can_see_gm)
+        warnings.extend(usage_warns)
+
     return result | {"warnings": warnings, "similar_items": similar_items}
 
 

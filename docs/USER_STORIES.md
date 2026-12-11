@@ -1877,17 +1877,6 @@ Settled: the junk card ranks by total value and shows the item count beside it (
 
 A game master at Vassalboro Public Library used the MCP to draft a whole seasonal set (items, a downtime action, a shop) and sent four reports about gaps. These stories answer them. Quest proposals (A32) come from the first report, the shop choices (A33) from the second, the site admin route (A34) from the third, and the coin unit (A35) from the fourth. Everything agents propose still needs a club admin to approve it, except A34, which sends a report and changes nothing on the site.
 
-**A32 Agents propose quests.** As a game master's agent, I want to propose a quest, a change to a quest, or the retirement of a quest, so a whole themed set can be drafted without entering the quest by hand. *(agent_access, quests, items)*
-- Add `propose_quest`, `propose_quest_update` and `propose_quest_retire`. They work like the downtime action ones (A16, A17). A club admin approves them (A18). Nothing exists or changes until then.
-- A quest has a name, a description, a start and end date (Q2), a completion limit for the club and one per character (Q3), a list of required items with quantities, and a list of rewards (coins, items with quantities, or both) (Q1). Coins cannot be required, since quests take items only.
-- A required item or a reward item names a catalogue item by `item_id`, or an item in the same bundle by `item_ref` (A20).
-- Update and retire name the quest the way downtime actions are named. They refuse with a clear reason if the quest changed since the proposal (the same stale check as A17 and A18). Quests are never deleted. Retiring sets an end date.
-- A bundle (A20, A31) can hold one quest alongside its items, shops, stock and downtime action. Approval creates everything together and rejection creates nothing. The quest waits for its items.
-- `validate` (A24) checks the new kinds. It returns the admin's diff, every problem at once, and the pending-proposal cap.
-- The same limits apply as for other proposals: an idempotency key, and at most 20 pending proposals per connection.
-- Undo works as in A13 and A18. It is refused with a reason if the quest was changed or turned in since.
-- This changes A20.
-
 **A33 Agents can see the shop look choices.** As a game master's agent, I want to know which colours, silhouettes and buildings a shop can have, so I choose a themed look instead of guessing or getting a plain default. *(agent_access, shops)*
 - `describe_mcp` (A30) lists the allowed values for `color`, `silhouette` and `building` under its allowed values, each with its short label (for example `ember`, "Ember").
 - When `validate` or a propose tool refuses one of these values, the message lists the valid choices.

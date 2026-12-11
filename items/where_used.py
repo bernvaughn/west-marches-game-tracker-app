@@ -104,8 +104,7 @@ def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
         + downtime_data["total"]
         + starting_eq_data["total"]
     )
-    counts_total = sum(counts_data.values())
-    total_references = list_totals + counts_total
+    total_references = list_totals
 
     return {
         "container_slots": container_slots_data["rows"],
@@ -201,7 +200,7 @@ def usage_warnings(club, kind_key: str, payload: dict, *, can_see_gm: bool) -> l
     if usage["downtime_rewards_total"]:
         action_names = _format_names(usage["downtime_rewards"], "action_name")
         sections.append(
-            f"{usage['downtime_rewards_total']} downtime reward entry"
+            f"{usage['downtime_rewards_total']} downtime reward entr"
             f"{'ies' if usage['downtime_rewards_total'] != 1 else 'y'} "
             f"({action_names})"
         )
@@ -517,17 +516,12 @@ def _get_starting_equipment(club, item: Item) -> dict[str, Any]:
 
 def _get_counts(club, item: Item) -> dict[str, int]:
     """Get aggregate counts for the item."""
-    # Characters holding the item (from LedgerLine)
-    from ledger.models import LedgerLine
+    # Characters holding the item (from LedgerLine via ownership_counts)
+    from items.usage import ownership_counts
 
-    holding_rows = (
-        LedgerLine.objects.filter(entry__character__club=club, item=item)
-        .values("entry__character_id")
-        .annotate(total=Sum("quantity"))
-        .filter(total__gt=0)
-    )
-    characters_holding = holding_rows.count()
-    units_held = sum(row["total"] for row in holding_rows)
+    ownership = ownership_counts(club).get(item.pk)
+    characters_holding = ownership.characters if ownership else 0
+    units_held = ownership.held if ownership else 0
 
     # Stalls (JunkMark)
     stalls = JunkMark.objects.for_club(club).filter(item=item).count()
