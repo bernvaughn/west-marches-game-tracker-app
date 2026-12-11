@@ -1,5 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.db.models.functions import Lower
 from django.forms import BaseInlineFormSet, inlineformset_factory
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
@@ -9,7 +11,7 @@ from ledger.coins import CoinsField
 from . import rarity
 from .coin_range import validate_coin_range
 from .magic_types import NONE_LABEL, MagicType
-from .models import ContainerSlot, ContainerSlotOption, Item
+from .models import ContainerSlot, ContainerSlotOption, Item, ItemTag
 from .services import can_toggle_stacked
 from .widgets import ItemPickerWidget
 
@@ -93,6 +95,7 @@ class ItemForm(forms.ModelForm):
             "gm_details",
             "rarity",
             "magic_type",
+            "tags",
             "value",
             "is_stacked",
             "unit_name",
@@ -111,6 +114,7 @@ class ItemForm(forms.ModelForm):
             "gm_details",
             "rarity",
             "magic_type",
+            "tags",
             "value",
             "is_stacked",
             "unit_name",
@@ -120,11 +124,32 @@ class ItemForm(forms.ModelForm):
             "coins_max",
             "coins_round",
         ]
-        widgets = {"rarity": forms.Select(attrs={"data-rarity-select": ""})}
+        widgets = {
+            "rarity": forms.Select(attrs={"data-rarity-select": ""}),
+            "tags": forms.CheckboxSelectMultiple,
+        }
 
     def __init__(self, *args, club, locked_rarity=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
+        # Tags: the club's active tags, plus any retired tag already on the item
+        # (so saving does not drop it silently). A foreign-club id is rejected
+        # by the club-filtered queryset ("Select a valid choice").
+        tag_qs = ItemTag.objects.for_club(club)
+        if self.instance.pk:
+            tag_qs = tag_qs.filter(Q(retired=False) | Q(pk__in=self.instance.tags.values("pk")))
+        else:
+            tag_qs = tag_qs.filter(retired=False)
+        self.fields["tags"].queryset = tag_qs.order_by(Lower("name"))
+        self.fields["tags"].label = "Tags"
+        if self.fields["tags"].queryset.exists():
+            self.fields["tags"].help_text = "Pick any tags that describe this item."
+        else:
+            self.fields[
+                "tags"
+            ].help_text = (
+                "This club has no tags yet. A club admin can add them on the manage tags page."
+            )
         self.fields["rarity"].choices = [("", "—"), *rarity.GROUPS]
         if locked_rarity:
             self.fields["rarity"].initial = locked_rarity

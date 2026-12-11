@@ -17,6 +17,7 @@ from .models import (
     ContainerSlot,
     ContainerSlotOption,
     Item,
+    ItemTag,
     RecentItemPick,
 )
 from .services import (
@@ -48,7 +49,14 @@ class ItemAdminForm(forms.ModelForm):
             "coins_min_cp",
             "coins_max_cp",
             "coins_round_cp",
+            "tags",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Limit tag choices to the item's club
+        if self.instance and self.instance.club_id:
+            self.fields["tags"].queryset = ItemTag.objects.filter(club=self.instance.club)
 
     def clean(self):
         cleaned = super().clean()
@@ -114,6 +122,15 @@ class ReadOnlyAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(ItemTag)
+class ItemTagAdmin(admin.ModelAdmin):
+    list_display = ["name", "club", "retired", "created"]
+    list_filter = ["club", "retired"]
+    search_fields = ["name"]
+    autocomplete_fields = ["club"]
+    ordering = ["club", "name"]
+
+
 @admin.register(Item)
 class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     form = ItemAdminForm
@@ -121,6 +138,7 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     list_filter = ["club", "rarity", "magic_type", "is_stacked", "no_starting_equipment"]
     search_fields = ["name", "description"]
     autocomplete_fields = ["club"]
+    filter_horizontal = ["tags"]
     date_hierarchy = "club__created"
     ordering = ["-club__created"]
 

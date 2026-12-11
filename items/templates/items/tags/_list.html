@@ -1,0 +1,85 @@
+{% load accounts_tags %}
+
+<div class="wm-table-scroll">
+  <table class="table table-striped align-middle wm-data-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th class="text-center">Items</th>
+        <th class="actions"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for tag in tags %}
+      <tr>
+        <td>
+          {{ tag.name }}
+          {% if tag.retired %}
+          {% include "components/badge.html" with status="neutral" text="Retired" %}
+          {% endif %}
+        </td>
+        <td class="text-center">{{ tag.item_count }}</td>
+        <td class="actions wm-row-actions-cell">
+          <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ tag }}">
+            <a href="{% url 'items:tag_rename' club.slug tag.pk %}"
+               hx-get="{% url 'items:tag_rename' club.slug tag.pk %}"
+               hx-target="#app-modal .modal-content"
+               hx-swap="innerHTML"
+               data-app-modal
+               class="btn btn-sm btn-outline-secondary"
+               data-wm-tooltip
+               title="Rename {{ tag }}"
+               aria-label="Rename {{ tag }}">
+              {% include "components/icon.html" with name="pencil" %}
+            </a>
+
+            {% if tag.retired %}
+            <form method="post" action="{% url 'items:tag_restore' club.slug tag.pk %}"
+                  class="d-inline-flex">
+              {% csrf_token %}
+              <button type="submit"
+                      class="btn btn-sm btn-outline-success"
+                      data-wm-tooltip
+                      title="Restore {{ tag }}"
+                      aria-label="Restore {{ tag }}">
+                {% include "components/icon.html" with name="archive" %}
+              </button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'items:tag_retire' club.slug tag.pk %}"
+                  class="d-inline-flex">
+              {% csrf_token %}
+              <button type="submit"
+                      class="btn btn-sm btn-outline-secondary"
+                      data-wm-tooltip
+                      title="Retire {{ tag }}"
+                      aria-label="Retire {{ tag }}">
+                {% include "components/icon.html" with name="archive" %}
+              </button>
+            </form>
+            {% endif %}
+
+            <a href="{% url 'items:tag_delete' club.slug tag.pk %}"
+               hx-get="{% url 'items:tag_delete' club.slug tag.pk %}"
+               hx-target="#app-modal .modal-content"
+               hx-swap="innerHTML"
+               data-app-modal
+               class="btn btn-sm btn-outline-danger"
+               data-wm-tooltip
+               title="Delete {{ tag }}"
+               aria-label="Delete {{ tag }}">
+              {% include "components/icon.html" with name="trash" %}
+            </a>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="3" class="text-center text-muted py-4">
+          No tags yet.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
