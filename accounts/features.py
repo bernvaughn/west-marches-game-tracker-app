@@ -1,0 +1,307 @@
+"""Feature registry for per-club feature toggles.
+
+This module defines the nine togglable features, their metadata, and URL mappings.
+It also provides helper functions and a signal for feature toggle changes.
+"""
+
+from dataclasses import dataclass
+from django.dispatch import Signal
+from django.urls import ResolverMatch
+
+
+@dataclass(frozen=True)
+class Feature:
+    """A togglable feature in the app.
+
+    Attributes:
+        key: Machine-readable key (e.g., "shops").
+        label: Human-readable label (e.g., "Shops").
+        hides: Plain one-line description of what the feature hides.
+        namespaces: Tuple of URL namespaces this feature owns (e.g., ("shops",)).
+        url_names: Tuple of exact "ns:name" URL names this feature owns
+            (e.g., ("accounts:stock_request_new",)).
+        depends_on: Human-readable note about dependencies on other features.
+    """
+
+    key: str
+    label: str
+    hides: str
+    namespaces: tuple[str, ...]
+    url_names: tuple[str, ...]
+    depends_on: str
+
+
+# Ordered tuple of all nine features. Order is the display order in settings.
+FEATURES: tuple[Feature, ...] = (
+    Feature(
+        key="shops",
+        label="Shops",
+        hides="All shop pages, player stalls, stock requests, and buy/sell actions",
+        namespaces=("shops",),
+        url_names=("accounts:stock_request_new",),
+        depends_on="Stalls and stock requests follow this toggle",
+    ),
+    Feature(
+        key="quests",
+        label="Quests",
+        hides="Quest list, detail, turn-in, and quest management",
+        namespaces=("quests",),
+        url_names=(),
+        depends_on="Quest-needed warnings vanish when off",
+    ),
+    Feature(
+        key="downtime",
+        label="Downtime",
+        hides="Downtime actions, points, agenda, and requests",
+        namespaces=("downtime",),
+        url_names=(),
+        depends_on="Attendance records kept; points paid when back on",
+    ),
+    Feature(
+        key="map",
+        label="Map",
+        hides="Hex map, locations, visits, credit, requests, and XP table",
+        namespaces=("map",),
+        url_names=(),
+        depends_on="Level and XP still show on character sheet",
+    ),
+    Feature(
+        key="sessions",
+        label="Sessions",
+        hides="Session calendar, RSVP, attendance, recap, wrap-up, and public feed",
+        namespaces=("play_sessions", "play_sessions_public"),
+        url_names=("mail_public:email_rsvp", "mail:reminder_settings"),
+        depends_on="RSVP and calendar feed follow this toggle; reminders follow sessions",
+    ),
+    Feature(
+        key="stats",
+        label="Stats",
+        hides="Character stats page and stat cards on dashboard/sheet",
+        namespaces=(),
+        url_names=("characters:stats",),
+        depends_on="Header level/stat numbers still show",
+    ),
+    Feature(
+        key="newsletter",
+        label="Newsletter",
+        hides="Newsletter features (not yet shipped)",
+        namespaces=(),
+        url_names=(),
+        depends_on="Toggle applies when newsletter ships",
+    ),
+    Feature(
+        key="pets",
+        label="Pets",
+        hides="Pet features (not yet shipped)",
+        namespaces=(),
+        url_names=(),
+        depends_on="Toggle applies when pets ships",
+    ),
+    Feature(
+        key="graveyard",
+        label="The Fallen",
+        hides="Fallen characters page",
+        namespaces=(),
+        url_names=("characters:fallen",),
+        depends_on="Dead characters remain in ledger and history",
+    ),
+)
+
+# Convenience lookups
+FEATURE_KEYS: tuple[str, ...] = tuple(f.key for f in FEATURES)
+FEATURES_BY_KEY: dict[str, Feature] = {f.key: f for f in FEATURES}
+
+
+def feature_for_match(resolver_match: ResolverMatch | None) -> str | None:
+    """Return the feature key for a resolver match, or None if not a toggled feature.
+
+    Checks exact ``ns:name`` first, then falls back to namespace.
+    """
+    if resolver_match is None:
+        return None
+
+    # Check exact url_name (ns:name)
+    url_name = resolver_match.url_name
+    if url_name:
+        full_name = f"{resolver_match.namespace}:{url_name}" if resolver_match.namespace else url_name
+        for feature in FEATURES:
+            if full_name in feature.url_names:
+                return feature.key
+
+    # Check namespace
+    namespace = resolver_match.namespace
+    if namespace:
+        for feature in FEATURES:
+            if namespace in feature.namespaces:
+                return feature.key
+
+    return None
+
+
+def _disabled_keys(club) -> frozenset[str]:
+    """Return the set of disabled feature keys for a club."""
+    if club is None:
+        return frozenset()
+    disabled = getattr(club, "disabled_features", None)
+    if not isinstance(disabled, list):
+        return frozenset()
+    # Filter out unknown keys (future-proofing)
+    return frozenset(k for k in disabled if k in FEATURES_BY_KEY)
+
+
+def feature_enabled(club, key: str) -> bool:
+    """Return True if a feature is enabled for a club.
+
+    Args:
+        club: Club instance, or None (treated as all on).
+        key: Feature key (must be in FEATURES_BY_KEY).
+
+    Returns:
+        True if enabled, False if disabled.
+
+    Raises:
+        KeyError: If key is not a known feature (always-on areas are a programmer error).
+    """
+    if key not in FEATURES_BY_KEY:
+        raise KeyError(f"Unknown feature key: {key}. Always-on areas have no toggle.")
+    if club is None:
+        return True
+    disabled = _disabled_keys(club)
+    return key not in disabled
+
+
+def enabled_features(club) -> list[str]:
+    """Return the ordered list of enabled feature keys for a club.
+
+    Args:
+        club: Club instance, or None (returns all nine keys).
+
+    Returns:
+        List of feature keys in display order.
+    """
+    if club is None:
+        return list(FEATURE_KEYS)
+    disabled = _disabled_keys(club)
+    return [f.key for f in FEATURES if f.key not in disabled]
+
+
+def set_feature(club, key: str, on: bool) -> bool:
+    """Enable or disable a feature for a club.
+
+    Args:
+        club: Club instance.
+        key: Feature key.
+        on: True to enable, False to disable.
+
+    Returns:
+        True if the value changed, False if it was already set.
+
+    Raises:
+        KeyError: If key is not a known feature.
+    """
+    if key not in FEATURES_BY_KEY:
+        raise KeyError(f"Unknown feature key: {key}")
+
+    if club is None:
+        return False
+
+    disabled = list(getattr(club, "disabled_features", None) or [])
+    currently_disabled = key in disabled
+
+    if on and currently_disabled:
+        disabled.remove(key)
+        club.disabled_features = disabled
+        club.save(update_fields=["disabled_features"])
+        feature_toggled.send(sender=None, club=club, key=key, enabled=True)
+        return True
+    elif not on and not currently_disabled:
+        disabled.append(key)
+        club.disabled_features = disabled
+        club.save(update_fields=["disabled_features"])
+        feature_toggled.send(sender=None, club=club, key=key, enabled=False)
+        return True
+
+    return False
+
+
+# Signal sent when a feature is toggled for a club.
+# Provides: club, key, enabled
+feature_toggled = Signal()
+
+
+def feature_required(key: str):
+    """Decorator for views that require a feature to be enabled.
+
+    If the feature is off, returns the feature-off page (HTTP 404).
+    Intended for views and for public-URL club resolvers.
+    """
+    from functools import wraps
+
+    from django.shortcuts import render
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped_view(request, *args, **kwargs):
+            club = getattr(request, "club", None)
+            if club is None:
+                # Public URLs: resolve club from the request path
+                # This is a fallback; the middleware handles most cases.
+                from accounts.models import Club
+
+                slug = kwargs.get("club_slug")
+                if slug:
+                    club = Club.objects.filter(slug=slug).first()
+
+            if club is not None and not feature_enabled(club, key):
+                # Feature is off for this club
+                feature = FEATURES_BY_KEY[key]
+                return render(
+                    request,
+                    "accounts/feature_off.html",
+                    {"feature": feature, "club": club},
+                    status=404,
+                )
+            return view_func(request, *args, **kwargs)
+
+        return _wrapped_view
+
+    return decorator
+
+
+def _club_for_public_resolver(resolver_match: ResolverMatch, request) -> "Club | None":
+    """Resolve the club for public URLs that have no club_slug.
+
+    Handles:
+    - play_sessions_public:feed -> SessionSettings.feed_token
+    - mail_public:email_rsvp -> OneTimeToken peek "rsvp" -> PlaySession
+    """
+    if resolver_match is None:
+        return None
+
+    url_name = resolver_match.url_name
+    namespace = resolver_match.namespace
+
+    # play_sessions_public:feed -> token in path
+    if namespace == "play_sessions_public" and url_name == "feed":
+        token = resolver_match.kwargs.get("token")
+        if token:
+            from play_sessions.models import SessionSettings
+
+            settings = SessionSettings.objects.filter(feed_token=token).first()
+            if settings:
+                return settings.club
+
+    # mail_public:email_rsvp -> token in path -> OneTimeToken -> PlaySession
+    if namespace == "mail_public" and url_name == "email_rsvp":
+        token = resolver_match.kwargs.get("token")
+        if token:
+            from mail.tokens import peek
+            from play_sessions.models import PlaySession
+
+            extra = peek(token, "rsvp")
+            if extra and "session_id" in extra:
+                session = PlaySession.objects.filter(pk=extra["session_id"]).first()
+                if session:
+                    return session.club
+
+    return None
