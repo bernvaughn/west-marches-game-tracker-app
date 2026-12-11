@@ -23,8 +23,11 @@ from accounts.permissions import (
 )
 from items.models import ClubWeightSettings
 from ledger.models import LedgerEntry, LedgerLine
+from player_characters.life import (
+    inventory_lock_reason,
+    inventory_lock_url,
+)
 from quests.services import needed_by_open_quests
-from starting_equipment.lock import starting_items_done
 from starting_equipment.magic import MAGIC, magic_claim_done, magic_step_open
 from starting_equipment.models import (
     MagicItemRequest,
@@ -35,10 +38,6 @@ from starting_equipment.services import (
     claim_starting_equipment,
     explain_starting_equipment,
     get_choice_groups,
-)
-from player_characters.life import (
-    inventory_lock_reason,
-    inventory_lock_url,
 )
 
 from ..access import can_edit_character, owns_character
@@ -294,10 +293,13 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                         if step_url:
                             lock_url = step_url
                         else:
-                            lock_url = reverse(
-                                "characters:detail",
-                                args=[self.club.slug, character.pk],
-                            ) + "#sheet-notice-starting-equipment"
+                            lock_url = (
+                                reverse(
+                                    "characters:detail",
+                                    args=[self.club.slug, character.pk],
+                                )
+                                + "#sheet-notice-starting-equipment"
+                            )
             can_mark_starting_items = is_club_admin(request.user, self.club)
             starting_items_marked = character.starting_items_marked_done_at is not None
 

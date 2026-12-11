@@ -71,6 +71,7 @@ def open_step(character) -> str | None:
 
 class StartingItemsMarkError(Exception):
     """Raised when marking or undoing starting items fails due to state."""
+
     pass
 
 
@@ -94,7 +95,9 @@ def mark_starting_items_done(character, *, by):
             raise StartingItemsMarkError("Starting items are already marked done.")
         locked.starting_items_marked_done_by = by
         locked.starting_items_marked_done_at = timezone.now()
-        locked.save(update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"])
+        locked.save(
+            update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"]
+        )
 
     # Update the passed instance
     character.starting_items_marked_done_by = by
@@ -121,7 +124,9 @@ def undo_starting_items_done(character, *, by):
             raise StartingItemsMarkError("Starting items are not marked done.")
         locked.starting_items_marked_done_by = None
         locked.starting_items_marked_done_at = None
-        locked.save(update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"])
+        locked.save(
+            update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"]
+        )
 
     # Update the passed instance
     character.starting_items_marked_done_by = None

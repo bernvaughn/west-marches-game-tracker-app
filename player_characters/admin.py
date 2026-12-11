@@ -1,7 +1,5 @@
-from django.contrib import admin
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
 
 from accounts.permissions import is_club_admin
 from core.admin_safety import DeleteBlockedByHistoryMixin

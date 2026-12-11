@@ -2148,6 +2148,7 @@ Decisions (from the epic defaults):
 - A club admin can mark a character's starting items as done, with who and when recorded.
 - One mark covers both claims. It overrides them and does not rewrite them. Undo removes the mark.
 - Admin and GM adjustments, awards, and the claim steps still work.
+- The character sheet shows an "Inventory locked" notice with a claim link while locked; a club admin sees a "Mark starting items done" button in the notice and in the More dropdown. When marked, the sheet shows a "Starting items marked done by {name} on {date}" line and an admin-only "Undo" button.
 
 Decisions:
 - Storage: `starting_items_marked_done_by` and `starting_items_marked_done_at` on `Character`. Both null means no mark.

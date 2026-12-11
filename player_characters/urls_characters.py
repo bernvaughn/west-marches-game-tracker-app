@@ -69,11 +69,13 @@ urlpatterns = [
         name="starting_reveal",
     ),
     # Starting items mark done / undo
-    path("<int:pk>/starting-items/mark-done/",
+    path(
+        "<int:pk>/starting-items/mark-done/",
         character_starting_items.starting_items_mark_done,
         name="starting_items_mark_done",
     ),
-    path("<int:pk>/starting-items/undo/",
+    path(
+        "<int:pk>/starting-items/undo/",
         character_starting_items.starting_items_undo,
         name="starting_items_undo",
     ),

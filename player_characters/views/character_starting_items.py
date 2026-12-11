@@ -8,7 +8,6 @@ from django.views.decorators.http import require_POST
 from accounts.htmx import htmx_or_redirect
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-
 from starting_equipment.lock import (
     StartingItemsMarkError,
     mark_starting_items_done,
