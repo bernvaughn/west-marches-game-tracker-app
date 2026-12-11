@@ -24,6 +24,7 @@ from ..services.site_feedback import (
     RateLimited,
     forward_to_site_admins,
 )
+from ..similar_names import find_similar_item_names
 from ..summary import change_summary  # noqa: F401
 
 FILTERS = ["pending", "approved", "rejected", "reversed"]
@@ -256,6 +257,31 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         show_agent_updated_notice = True
 
     preview = preview_for(change)
+
+    # Similar item names warning for pending item_create / item_update changes
+    similar_items = []
+    similar_warning = ""
+    if (
+        change.status == ProposedChange.Status.PENDING
+        and change.kind in ("item_create", "item_update")
+    ):
+        payload = change.effective_payload or {}
+        if change.kind == "item_create":
+            sim_name = payload.get("name", "")
+        else:
+            sim_name = payload.get("new_name", "")
+        if sim_name:
+            matches = find_similar_item_names(change.club, sim_name)
+            similar_items = matches
+            if matches:
+                parts = []
+                for m in matches:
+                    if m["item_id"] is not None:
+                        parts.append(f'"{m["name"]}" (item #{m["item_id"]})')
+                    else:
+                        parts.append(f'"{m["name"]}" (proposal #{m["proposed_change_id"]})')
+                similar_warning = ", ".join(parts)
+
     return {
         "change": change,
         "kind_label": kind_label,
@@ -269,6 +295,8 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         "replaced_rows": replaced_rows,
         "show_agent_updated_notice": show_agent_updated_notice,
         "replaced_at": replaced_at,
+        "similar_items": similar_items,
+        "similar_warning": similar_warning,
     }
 
 

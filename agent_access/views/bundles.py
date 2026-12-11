@@ -18,6 +18,7 @@ from ..change_kinds.bundle import _child_name, approve_child, ordered_children, 
 from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.changes import approve, reject, undo
+from ..similar_names import find_similar_item_names
 
 
 def _child_cards(parent):
@@ -43,6 +44,28 @@ def _child_cards(parent):
         waiting = None
         if child.status == ProposedChange.Status.PENDING:
             waiting = waiting_names(child, parent, approved_temp_ids)
+
+        # Similar item names warning for pending item_create children
+        similar = []
+        similar_warning = ""
+        if child.status == ProposedChange.Status.PENDING and child.kind == "item_create":
+            child_name = (child.effective_payload or {}).get("name", "")
+            if child_name:
+                # Exclude all children of this bundle
+                exclude_ids = [c.pk for c in children]
+                matches = find_similar_item_names(
+                    parent.club, child_name, exclude_change_ids=exclude_ids
+                )
+                similar = matches
+                if matches:
+                    parts = []
+                    for m in matches:
+                        if m["item_id"] is not None:
+                            parts.append(f'"{m["name"]}" (item #{m["item_id"]})')
+                        else:
+                            parts.append(f'"{m["name"]}" (proposal #{m["proposed_change_id"]})')
+                    similar_warning = ", ".join(parts)
+
         created_url = None
         if child.target_id:
             if child.kind == "item_create":
@@ -66,6 +89,8 @@ def _child_cards(parent):
                 "status_display": child.get_status_display(),
                 "preview": preview,
                 "waiting": waiting,
+                "similar": similar,
+                "similar_warning": similar_warning,
                 "created_url": created_url,
                 "replaced_edits": replaced,
             }

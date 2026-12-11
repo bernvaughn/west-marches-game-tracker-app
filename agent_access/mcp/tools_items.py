@@ -18,13 +18,14 @@ from agent_access.mcp.limits import (
     MAX_NOTE,
     MAX_PENDING_PER_CONNECTION,
 )
-from agent_access.models import ProposedChange, ProposedItem
+from agent_access.models import Item, ProposedChange, ProposedItem
 from agent_access.services import changes as changes_service
 from agent_access.services.pending import (
     PendingCapExceeded,
     check_pending_cap,
     find_by_idempotency_key,
 )
+from agent_access.similar_names import find_similar_item_names, format_similar_warning
 from ledger.coins import format_coins
 
 from .server import ToolError, agent_tool
@@ -140,6 +141,8 @@ def propose_item(
     returned with created: false. The same applies if you repeat the same
     idempotency key.
 
+    A similar name only warns: it does not block proposing.
+
     Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
     value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
     At most 20 pending item_create proposals per connection.
@@ -216,7 +219,11 @@ def propose_item(
         # 1. Idempotency key lookup
         existing = find_by_idempotency_key(connection, idempotency_key)
         if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
+            return _serialize_change(existing, mcp_ctx) | {
+                "created": False,
+                "warnings": [],
+                "similar_items": [],
+            }
 
         # 2. Pending-name check (case-insensitive)
         pending_changes = ProposedChange.objects.for_club(club).filter(
@@ -226,7 +233,11 @@ def propose_item(
         )
         for pending in pending_changes:
             if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
+                return _serialize_change(pending, mcp_ctx) | {
+                    "created": False,
+                    "warnings": [],
+                    "similar_items": [],
+                }
 
         # 3. Limit: at most MAX_PENDING_PER_CONNECTION pending item_create proposals
         try:
@@ -255,7 +266,16 @@ def propose_item(
                 raise ToolError(f"{exc}: {msg}") from exc
             raise ToolError(str(exc)) from exc
 
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    # Similar item names warning (never blocks)
+    matches = find_similar_item_names(club, name, exclude_change_ids=[change.pk])
+    warnings = [format_similar_warning(matches)] if matches else []
+    similar_items = matches if matches else []
+
+    return _serialize_change(change, mcp_ctx) | {
+        "created": created,
+        "warnings": warnings,
+        "similar_items": similar_items,
+    }
 
 
 @agent_tool
@@ -292,6 +312,8 @@ def propose_item_update(
     Nothing changes until a club admin approves it.
 
     Refused if the item changed since the proposal (stale) at approval time.
+
+    A similar name only warns: it does not block proposing.
 
     Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
     value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
@@ -364,7 +386,11 @@ def propose_item_update(
     with transaction.atomic():
         existing = find_by_idempotency_key(connection, idempotency_key)
         if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
+            return _serialize_change(existing, mcp_ctx) | {
+                "created": False,
+                "warnings": [],
+                "similar_items": [],
+            }
 
         pending_changes = ProposedChange.objects.for_club(club).filter(
             connection=connection,
@@ -373,7 +399,11 @@ def propose_item_update(
         )
         for pending in pending_changes:
             if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
+                return _serialize_change(pending, mcp_ctx) | {
+                    "created": False,
+                    "warnings": [],
+                    "similar_items": [],
+                }
 
         try:
             check_pending_cap(
@@ -400,7 +430,27 @@ def propose_item_update(
                 raise ToolError(f"{exc}: {msg}") from exc
             raise ToolError(str(exc)) from exc
 
-    return _serialize_change(change, mcp_ctx) | {"created": created}
+    # Similar item names warning (never blocks) — only when renaming
+    new_name = raw.get("new_name")
+    warnings = []
+    similar_items = []
+    if new_name:
+        # Exclude the item being renamed (match by current name, case-insensitive, active)
+        item_to_rename = Item.objects.for_club(club).filter(
+            name__iexact=name, retired=False
+        ).first()
+        exclude_item_pk = item_to_rename.pk if item_to_rename else None
+        matches = find_similar_item_names(
+            club, new_name, exclude_item_pk=exclude_item_pk, exclude_change_ids=[change.pk]
+        )
+        warnings = [format_similar_warning(matches)] if matches else []
+        similar_items = matches if matches else []
+
+    return _serialize_change(change, mcp_ctx) | {
+        "created": created,
+        "warnings": warnings,
+        "similar_items": similar_items,
+    }
 
 
 @agent_tool
