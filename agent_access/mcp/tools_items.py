@@ -52,9 +52,9 @@ def _serialize(p, mcp_ctx):
     }
 
 
-# Serializer for ProposedChange: note_created + decided timestamp
+# Serializer for ProposedChange: before_applied + note_created + decided timestamp
 def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
-    base = serialize_change(change, mcp_ctx, note_created=True)
+    base = serialize_change(change, mcp_ctx, before_applied=True, note_created=True)
     base["decided"] = decided_at(change)
     return base
 

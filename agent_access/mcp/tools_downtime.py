@@ -17,16 +17,11 @@ from agent_access.mcp.limits import (
 from downtime.models import DowntimeAction
 
 from ._common import (
-    absolute_url,
     serialize_change,
     submit_proposal,
-    with_coins_formatted,
 )
 from .server import ToolError, agent_tool
 
-# Aliases for backward compatibility with tools_quests (which imports from here)
-_review_url = absolute_url
-_with_coins_formatted = with_coins_formatted
 _serialize_change = partial(serialize_change, before_applied=True, format_coins_flag=True)
 
 

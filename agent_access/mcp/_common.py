@@ -40,7 +40,7 @@ def absolute_url(mcp_ctx: Context, route: str, club, pk: int) -> str:
 
 
 def with_coins_formatted(payload: Any) -> Any:
-    """Return a copy of `payload` with `coins_formatted` added to each reward entry.
+    """Return a copy of `payload` with `coins_formatted` added to each entry.
 
     Never mutates the input. Only entries that are dicts with an int `coins`
     get the new key; everything else is copied as-is.
@@ -50,15 +50,6 @@ def with_coins_formatted(payload: Any) -> Any:
     result = {}
     for key, value in payload.items():
         if key == "entries" and isinstance(value, list):
-            result[key] = [
-                {**entry, "coins_formatted": format_coins(entry["coins"])}
-                if isinstance(entry, dict)
-                and isinstance(entry.get("coins"), int)
-                and not isinstance(entry.get("coins"), bool)
-                else entry
-                for entry in value
-            ]
-        elif key == "rewards" and isinstance(value, list):
             result[key] = [
                 {**entry, "coins_formatted": format_coins(entry["coins"])}
                 if isinstance(entry, dict)

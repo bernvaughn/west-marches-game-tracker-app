@@ -24,8 +24,8 @@ from ._common import (
 )
 from .server import ToolError, agent_tool
 
-# Serializer: note_created=True for note + created timestamp, no coin formatting
-_serialize_change = partial(serialize_change, note_created=True)
+# Serializer: before_applied + note_created for before, applied, note, created timestamp
+_serialize_change = partial(serialize_change, before_applied=True, note_created=True)
 
 
 @agent_tool(read_only=True)

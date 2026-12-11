@@ -25,8 +25,8 @@ COIN_UNIT_SENTENCE = (
     "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
 )
 
-# Serializer: note_created=True for note + created timestamp, no coin formatting
-_serialize_change = partial(serialize_change, note_created=True)
+# Serializer: before_applied for before, applied fields (no coin formatting for rewards)
+_serialize_change = partial(serialize_change, before_applied=True)
 
 
 @agent_tool
