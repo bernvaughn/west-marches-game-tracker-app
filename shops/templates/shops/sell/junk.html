@@ -2,7 +2,7 @@
 {% block title %}Sell junk to {{ shop.name }}{% endblock %}
 {% block content %}
 {% url "shops:detail" request.club.slug shop.pk as back_url %}{% include "components/page_header.html" with title="Sell junk to "|add:shop.name back_url=back_url back_label="Back to "|add:shop.name %}
-{% if character and rows %}
+{% if character and rows and not locked %}
 {% include "components/card_open.html" %}
 <form method="post" action="{{ form_url }}" class="wm-form">
   {% csrf_token %}

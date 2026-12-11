@@ -8,13 +8,13 @@
   <dt>Price</dt><dd>{{ price|coins }}</dd>
   <dt>Remaining</dt><dd>{{ listed }} listed</dd>
 </dl>
-{% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div></div>{% endif %}
+{% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div>{% lock_link buyer error %}</div>{% endif %}
 {% if not buyer %}
 <p>You have no character in this club.</p>
 {% elif can_buy %}
 {% with reason=buyer|buy_block_reason %}
 {% if reason %}
-<p class="wm-sheet-note" role="status">{{ reason }}</p>
+<p class="wm-sheet-note" role="status">{{ reason }}{% lock_link buyer reason %}</p>
 {% else %}
 <p>Buying as <strong>{{ buyer.name }}</strong></p>
 {% if form.errors %}<p class="error text-danger" role="alert">{{ form.quantity.errors|join:" " }}</p>{% endif %}

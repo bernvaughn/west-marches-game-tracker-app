@@ -232,5 +232,9 @@ def test_seed_demo_twice_has_borin_stall_not_aria():
     call_command("seed_demo")
     call_command("seed_demo")
     club = Club.objects.get(characters__name="Borin Stonefist")
+    borin = Character.objects.get(club=club, name="Borin Stonefist")
+    # Borin must claim starting items before his stall appears on the street.
+    borin.starting_equipment_claimed = True
+    borin.save(update_fields=["starting_equipment_claimed"])
     names = [c.name for c in street_stalls(club)]
     assert names == ["Borin Stonefist"]
