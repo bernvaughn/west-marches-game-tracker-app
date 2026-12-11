@@ -161,22 +161,29 @@ def test_can_sell_living_not_archived(character):
     assert can_sell(character) is True
 
 
-def test_can_act_alias(character):
-    """can_act has same behavior as can_buy."""
+def test_can_act_life_only(character, locked_character):
+    """can_act is life-only: ignores the inventory lock, unlike can_buy."""
     from player_characters.life import can_buy
 
-    # can_act should have same behavior as can_buy
-    assert can_act(character) == can_buy(character)
-    # Test with dead character
+    # For an unlocked character they agree
+    assert can_act(character) == can_buy(character) is True
+
+    # can_act ignores the lock; can_buy does not
+    assert can_act(locked_character) is True
+    assert can_buy(locked_character) is False
+
+    # Dead: both False
     character.died_on = timezone.localdate()
     character.save()
     assert can_act(character) == can_buy(character) is False
-    # Test with archived character
+
+    # Archived: both False
     character.died_on = None
     character.archived_at = timezone.now()
     character.save()
     assert can_act(character) == can_buy(character) is False
-    # Test with living, not archived
+
+    # Living, not archived: both True (no template → not locked)
     character.archived_at = None
     character.save()
     assert can_act(character) == can_buy(character) is True

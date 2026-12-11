@@ -2,7 +2,7 @@
 
 from django import template
 
-from player_characters.life import buy_block_reason
+from player_characters.life import act_block_reason, buy_block_reason
 
 register = template.Library()
 
@@ -13,6 +13,14 @@ def buy_block_reason_filter(character):
     if character is None:
         return ""
     return buy_block_reason(character)
+
+
+@register.filter(name="act_block_reason")
+def act_block_reason_filter(character):
+    """Return the act block reason text, or empty string for None character."""
+    if character is None:
+        return ""
+    return act_block_reason(character)
 
 
 @register.filter
