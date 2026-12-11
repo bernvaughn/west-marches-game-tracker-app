@@ -168,8 +168,11 @@ class Command(BaseCommand):
                         )
                     else:
                         item.weight_hundredth_lb = weight_hundredths
-                        item.weight_units = weight_units
-                        item.save(update_fields=["weight_hundredth_lb", "weight_units"])
+                        if item.is_stacked:
+                            item.weight_units = weight_units
+                            item.save(update_fields=["weight_hundredth_lb", "weight_units"])
+                        else:
+                            item.save(update_fields=["weight_hundredth_lb"])
                         filled += 1
                         self.stdout.write(
                             f'  "{name}": weight set to '

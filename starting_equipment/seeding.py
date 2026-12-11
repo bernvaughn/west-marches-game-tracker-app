@@ -536,13 +536,6 @@ def _create_items(club: Club) -> int:
                         weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
                         specs["weight_hundredth_lb"] = round(weight_lb * 100)
                         specs["weight_units"] = weight_units
-                elif name in STACKED_SEED_WEIGHTS:
-                    # Other stacked gear (Caltrops, Ball Bearings, Spikes, Iron, Needles, etc.)
-                    specs["is_stacked"] = True
-                    # unit_name and value_units come from shops/gear.py
-                    weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
-                    specs["weight_hundredth_lb"] = round(weight_lb * 100)
-                    specs["weight_units"] = weight_units
                 else:
                     weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
                     if weight_lb is not None:
@@ -574,11 +567,6 @@ def _create_items(club: Club) -> int:
                         weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
                         specs["weight_hundredth_lb"] = round(weight_lb * 100)
                         specs["weight_units"] = weight_units
-                elif name in STACKED_SEED_WEIGHTS:
-                    specs["is_stacked"] = True
-                    weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
-                    specs["weight_hundredth_lb"] = round(weight_lb * 100)
-                    specs["weight_units"] = weight_units
                 else:
                     weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
                     if weight_lb is not None:
