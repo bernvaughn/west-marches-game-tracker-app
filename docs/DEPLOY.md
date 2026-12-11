@@ -161,6 +161,18 @@ To backfill every club at once, use `--all` instead of `--club <slug>`:
 ssh dm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py seed_item_weights --all --apply'"
 ```
 
+After deploying the coin bag release, run this once per existing club on the server (it is a dry run until you add `--apply`, and safe to run twice):
+```bash
+ssh dm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py seed_coin_bags --club <slug>'"
+```
+```bash
+ssh dm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py seed_coin_bags --club <slug> --apply'"
+```
+To backfill every club at once, use `--all` instead of `--club <slug>`:
+```bash
+ssh dm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py seed_coin_bags --all --apply'"
+```
+
 ## 5. Rollback
 
 Re-run the deploy command with the previous tag:

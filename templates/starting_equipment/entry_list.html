@@ -15,7 +15,7 @@
       {% elif entry_type == "background" %}
       <th>Background</th><th class="text-end">Coins (cp)</th><th>Items</th>
       {% elif entry_type == "level-coins" %}
-      <th class="text-center">Level</th><th class="text-end">Coins (cp)</th>
+      <th class="text-center">Level</th><th class="text-end">Coins (cp)</th><th>Coin bag</th>
       {% elif entry_type == "magic-entitlements" %}
       <th class="text-center">Levels</th><th>Rarity</th><th class="text-center">Count</th>
       {% endif %}
@@ -55,6 +55,9 @@
       {% elif entry_type == "level-coins" %}
       <td class="text-center">{{ entry.level }}</td>
       <td class="text-end">{{ entry.coins_cp }}</td>
+      <td>
+        {% if entry.coin_bag %}{{ entry.coin_bag.name }} ({{ entry.coin_bag|coin_range }}){% else %}&mdash;{% endif %}
+      </td>
       {% elif entry_type == "magic-entitlements" %}
       <td class="text-center">{{ entry.min_level }}&ndash;{{ entry.max_level }}</td>
       <td>{{ entry.rarity|title }}</td>

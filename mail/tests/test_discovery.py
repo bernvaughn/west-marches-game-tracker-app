@@ -130,8 +130,10 @@ def register():
                 modules = discover_hooks("hooks_")
 
                 # Find our probe module and call register
+                # Only call register on the probe module to avoid
+                # re-registering real hooks (which would double-extras)
                 for module in modules:
-                    if hasattr(module, "register"):
+                    if module.__name__ == "mail.hooks_zz_probe" and hasattr(module, "register"):
                         module.register()
                     if hasattr(module, "register_called"):
                         assert module.register_called is True

@@ -419,24 +419,20 @@ def test_cross_club_404(login, club_admin, club, other_club):
 class TestEntryListSelectRelated:
     """Test that select_related is called correctly based on the view's tuple."""
 
-    def test_empty_select_related_emits_no_warning(self, login, club_admin, club, template):
-        """A view with empty select_related must not call select_related() with no args."""
+    def test_level_coins_list_select_related_no_warning(self, login, club_admin, club, template):
+        """level_coins_list must select_related('coin_bag') with no warning."""
         import warnings
 
         c = login(club_admin)
-        # level_coins_list is the only view left with an empty select_related tuple
         with warnings.catch_warnings(record=True):
             warnings.simplefilter("error")
             r = c.get(url("level_coins_list", club, template.pk))
         assert r.status_code == 200
-        # On Django 6.1 this would raise a RemovedInDjango2028Warning if
-        # select_related() were called with no arguments. On 5.2 the warning
-        # does not exist, so we also check the call signature below.
 
-    def test_empty_select_related_does_not_call_select_related(
+    def test_level_coins_list_selects_related_coin_bag(
         self, login, club_admin, club, template, monkeypatch
     ):
-        """select_related() must not be called when the tuple is empty."""
+        """level_coins_list must call select_related('coin_bag')."""
         from django.db.models import QuerySet
 
         calls = []
@@ -449,12 +445,9 @@ class TestEntryListSelectRelated:
         monkeypatch.setattr(QuerySet, "select_related", wrapper)
 
         c = login(club_admin)
-        # View with empty tuple: must not call select_related at all
         c.get(url("level_coins_list", club, template.pk))
-        empty_calls = [a for a in calls if len(a) == 0]
-        assert not empty_calls, f"select_related() called with empty args: {empty_calls}"
+        assert ("coin_bag",) in calls, f"select_related('coin_bag') not called, got {calls}"
 
-        # View with non-empty tuple: must be called with the expected args
         calls.clear()
         c.get(url("class_entry_list", club, template.pk))
         found = any(a == ("class_option",) for a in calls)
