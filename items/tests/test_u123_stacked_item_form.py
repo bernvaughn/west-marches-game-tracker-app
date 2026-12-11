@@ -3,9 +3,9 @@
 import pytest
 from django.urls import reverse
 
+from items.forms import ItemForm
 from items.models import Item
 from items.services import item_is_referenced
-from items.forms import ItemForm
 from ledger.models import LedgerLine
 from ledger.services import Line, record
 from player_characters.models import JunkMark

@@ -669,7 +669,7 @@ def test_one_ball_bearing_sheet_cell_shows_lt_01_lb(club):
         weight_hundredth_lb=200,  # 2 lb per 1,000
         weight_units=1000,
     )
-    from items.weights import item_weight_total, item_weight_exact, format_weight
+    from items.weights import format_weight, item_weight_exact, item_weight_total
 
     # exact > 0 but rounds to 0
     exact = item_weight_exact(item, 1)

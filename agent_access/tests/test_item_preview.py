@@ -287,7 +287,7 @@ def test_item_update_approved_preview_shows_snapshot_weight_units(
 ):
     """Decided-update preview builds the item from the snapshot (_item_from_fields),
     so the snapshot's weight_units drives the displayed weight."""
-    item = _make_item(
+    _make_item(
         club,
         name="Grandfather Clock",
         is_stacked=True,

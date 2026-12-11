@@ -5,6 +5,7 @@ from django.contrib.admin.widgets import ForeignKeyRawIdWidget
 from django.urls import reverse
 
 from accounts.models import Club
+from items.admin import ItemAdminForm
 from items.models import (
     ClubWeightSettings,
     ContainerOpening,
@@ -13,7 +14,6 @@ from items.models import (
     Item,
     RecentItemPick,
 )
-from items.admin import ItemAdminForm
 
 
 @pytest.mark.django_db

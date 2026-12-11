@@ -254,9 +254,9 @@ def test_convert_preserves_holder_total_weight(club, club_admin):
 
     from items.weights import item_weight_total
 
-    # Before conversion: total weight = 200 hundredths * 1000 = 200000 hundredths = 2000 lb
-    assert item_weight_total(item, 1000) == 200000
-    assert item_weight_total(item, 500) == 100000
+    # Before conversion (non-stacked): weight cell shows per-item weight, units ignored
+    assert item_weight_total(item, 1000) == 200  # 2 lb per item, not 2000 lb
+    assert item_weight_total(item, 500) == 200  # same per-item weight
 
     # Convert to stacked: 2 lb per 1000 ball bearings
     convert_to_stacked(item, 1000, "ball bearing")
@@ -267,13 +267,8 @@ def test_convert_preserves_holder_total_weight(club, club_admin):
     assert item.weight_hundredth_lb == 200  # unchanged
 
     # After conversion: per-unit weight = 200 / 1000 = 0.02 lb
-    # Aria: 1000 units * 0.02 lb = 20 lb (was 1000 * 2 lb = 2000 lb, but now 1000 units)
-    # Wait - the quantity is multiplied by factor, so Aria now has 1000 * 1000 = 1,000,000 units
-    # Total weight = 1,000,000 * 0.02 lb = 20,000 lb... that doesn't seem right.
-    #
-    # Actually, the quantity IS multiplied by factor. So:
-    # Before: Aria has 1000 ball bearings at 2 lb each = 2000 lb
-    # After: Aria has 1,000,000 units at 0.002 lb each = 2000 lb (same total!)
+    # The quantity is multiplied by the factor, so Aria now has
+    # 1000 * 1000 = 1,000,000 units at 0.002 lb each = 2000 lb (same total!)
     assert item_quantities(c1)[item.pk] == 1000 * 1000  # 1000 * 1000 = 1,000,000 units
     assert item_quantities(c2)[item.pk] == 500 * 1000  # 500 * 1000 = 500,000 units
 

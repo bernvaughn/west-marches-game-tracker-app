@@ -2053,7 +2053,9 @@ def test_comparable_fields_skips_flag_for_old_snapshot():
     }
 
 
-def test_item_update_undo_old_snapshot_without_weight_units(call, call_view, gm_connection, club, club_admin):
+def test_item_update_undo_old_snapshot_no_weight_units(
+    call, call_view, gm_connection, club, club_admin
+):
     """Undo with an old snapshot (no weight_units key) keeps the current weight_units value."""
     item = Item.objects.create(
         club=club, name="Weighted Item", value_cp=100, weight_hundredth_lb=200
@@ -2095,7 +2097,9 @@ def test_item_update_undo_old_snapshot_without_weight_units(call, call_view, gm_
     assert item.weight_hundredth_lb == 200
 
 
-def test_item_create_undo_old_applied_without_weight_units(call, call_view, gm_connection, club, club_admin):
+def test_item_create_undo_old_applied_no_weight_units(
+    call, call_view, gm_connection, club, club_admin
+):
     """Undo of item_create with old applied snapshot (no weight_units key) still works."""
     _, secret = gm_connection
     err, res = call(
@@ -2272,7 +2276,7 @@ def test_item_update_refuses_weight_units_zero(call, call_view, gm_connection, c
     assert "weight_units" in str(res["content"][0]["text"]).lower()
 
 
-def test_item_update_refuses_non_stacked_weight_units_20(call, call_view, gm_connection, club, club_admin):
+def test_item_update_refuses_non_stacked_wu_20(call, call_view, gm_connection, club, club_admin):
     """propose_item_update refuses a non-stacked item with weight_units other than 1."""
     item = Item.objects.create(
         club=club,
