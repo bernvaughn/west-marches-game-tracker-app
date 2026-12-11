@@ -46,9 +46,9 @@ from ..carrying import (
 from ..character_forms import CharacterForm, HandoverForm
 from ..favorites import favorite_item_ids
 from ..junk import get_junk_summary
+from ..life import sell_block_reason
 from ..models import Character
 from ..notes import item_notes
-from ..life import sell_block_reason
 from ..player_shop import listed_quantity
 from ..selection import selected_character
 from ..sheet import (

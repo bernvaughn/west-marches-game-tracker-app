@@ -75,7 +75,7 @@ def buy_from(buyer, seller, item, quantity, actor=None):
         except InventoryLocked:
             raise PlayerShopError(
                 f"{seller.name}'s shop is closed until the seller claims their starting items."
-            )
+            ) from None
         if buyer.club_id != seller.club_id or item.club_id != seller.club_id:
             raise PlayerShopError("This shop is not in your club.")
         if buyer.owner_id == seller.owner_id:

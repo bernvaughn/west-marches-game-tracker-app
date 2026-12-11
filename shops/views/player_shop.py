@@ -17,7 +17,6 @@ from player_characters.life import (
     LifeError,
     buy_block_reason,
     inventory_lock_reason,
-    inventory_lock_url,
 )
 from player_characters.lock_ui import flash_lock
 from player_characters.models import Character

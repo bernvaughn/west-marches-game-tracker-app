@@ -11,7 +11,13 @@ from ledger.services import item_quantities
 from ..access import require_inventory_access
 from ..forms_junk import JunkForm
 from ..junk import JunkError, set_junk
-from ..life import InventoryLocked, LifeError, sell_block_reason, inventory_lock_reason, inventory_lock_url
+from ..life import (
+    InventoryLocked,
+    LifeError,
+    inventory_lock_reason,
+    inventory_lock_url,
+    sell_block_reason,
+)
 from ..lock_ui import flash_lock
 from ..models import Character, JunkMark
 

@@ -5,7 +5,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Membership
-from items.models import Item
 from ledger.services import Line, record
 from player_characters.junk import set_junk as set_junk_service
 from player_characters.life import (
@@ -20,7 +19,6 @@ from player_characters.life import (
 from player_characters.models import Character, JunkMark
 from player_characters.player_shop import PlayerShopError, buy_from, has_listing, listed_rows
 from shops.buying import buy as buy_service
-from shops.models import Rotation, Shop, ShopStock
 from shops.selling import sell, sell_many
 from shops.services.junk_selling import sell_junk_post
 
@@ -61,7 +59,9 @@ def test_service_set_junk_blocked_for_locked(locked_character, item, player):
         set_junk_service(locked_character, item, 1, player)
 
 
-def test_service_buy_from_blocked_for_locked_buyer(locked_character, shop, always_open, item, player, other_player):
+def test_service_buy_from_blocked_for_locked_buyer(
+    locked_character, shop, always_open, item, player, other_player
+):
     """buy_from() raises InventoryLocked for a locked buyer."""
     seller_owner = Membership.objects.get(user=other_player, club=locked_character.club)
     seller = Character.objects.create(
@@ -168,7 +168,11 @@ def test_service_set_junk_works_for_unlocked(character, item, player):
 
 def test_lock_reason_magic_step_open(locked_character, club, player):
     """When regular claim done but magic step open, lock text names magic."""
-    from starting_equipment.models import MagicEntitlement, MagicStartingSlot, StartingEquipmentTemplate
+    from starting_equipment.models import (
+        MagicEntitlement,
+        MagicStartingSlot,
+        StartingEquipmentTemplate,
+    )
 
     locked_character.starting_equipment_claimed = True
     locked_character.level = 3
@@ -209,7 +213,9 @@ def test_archived_wins_over_lock_for_sell(locked_character, player):
 # ---------------------------------------------------------------------------
 
 
-def test_admin_mark_lifts_lock_for_buy(locked_character, shop, always_open, stock, site_admin, player):
+def test_admin_mark_lifts_lock_for_buy(
+    locked_character, shop, always_open, stock, site_admin, player
+):
     """Admin mark done lifts the lock, buy works."""
     locked_character.starting_items_marked_done_by = site_admin
     locked_character.starting_items_marked_done_at = timezone.now()

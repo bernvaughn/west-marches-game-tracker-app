@@ -7,9 +7,9 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from player_characters.life import (
     InventoryLocked,
-    sell_block_reason,
     inventory_lock_reason,
     inventory_lock_url,
+    sell_block_reason,
 )
 from player_characters.lock_ui import flash_lock
 from player_characters.selection import selected_character

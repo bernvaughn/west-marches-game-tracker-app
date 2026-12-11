@@ -231,10 +231,16 @@ def test_banner_is_stall_look(login, club, player, other_player, item):
 def test_seed_demo_twice_has_borin_stall_not_aria():
     call_command("seed_demo")
     call_command("seed_demo")
+    from django.utils import timezone
+
+    from accounts.models import User
+
     club = Club.objects.get(characters__name="Borin Stonefist")
     borin = Character.objects.get(club=club, name="Borin Stonefist")
-    # Borin must claim starting items before his stall appears on the street.
-    borin.starting_equipment_claimed = True
-    borin.save(update_fields=["starting_equipment_claimed"])
+    # Borin must have starting items marked done before his stall appears on the street.
+    gm = User.objects.get(email="gm@example.com")
+    borin.starting_items_marked_done_by = gm
+    borin.starting_items_marked_done_at = timezone.now()
+    borin.save(update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"])
     names = [c.name for c in street_stalls(club)]
     assert names == ["Borin Stonefist"]

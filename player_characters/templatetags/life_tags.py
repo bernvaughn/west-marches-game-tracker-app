@@ -7,7 +7,6 @@ from player_characters.life import (
     act_block_reason,
     buy_block_reason,
     inventory_lock_reason,
-    sell_block_reason,
 )
 
 register = template.Library()
@@ -55,6 +54,4 @@ def lock_link(character, reason):
     url = inventory_lock_url(character)
     if not url:
         return ""
-    return format_html(
-        '<a class="wm-lock-link" href="{}">Claim your starting items</a>', url
-    )
+    return format_html('<a class="wm-lock-link" href="{}">Claim your starting items</a>', url)
