@@ -10,10 +10,9 @@ from django.urls import reverse
 
 from accounts.models import SiteFeedback
 from agent_access.models import TokenAuditLog
+from agent_access.tests.conftest import H
 
 pytestmark = [pytest.mark.django_db]
-
-from agent_access.tests.conftest import H
 
 
 def call_tool(mcp_raw, secret, **arguments):

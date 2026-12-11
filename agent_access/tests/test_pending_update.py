@@ -4,10 +4,9 @@ import pytest
 
 from agent_access.models import ProposedChange, TokenAuditLog
 from agent_access.services.pending_update import PendingUpdateError, update_pending
+from agent_access.tests.conftest import H
 
 pytestmark = [pytest.mark.django_db]
-
-from agent_access.tests.conftest import H
 
 
 # Full shop payload with all defaults (what validate returns)

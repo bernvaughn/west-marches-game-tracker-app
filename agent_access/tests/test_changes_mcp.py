@@ -1,12 +1,11 @@
 import pytest
 
 from agent_access.models import ProposedChange
+from agent_access.tests.conftest import H
 from items.models import Item
 from shops.models import Shop, ShopStock
 
 pytestmark = [pytest.mark.django_db]
-
-from agent_access.tests.conftest import H
 
 
 # --- list_shops / get_shop ---
