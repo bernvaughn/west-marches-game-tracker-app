@@ -55,7 +55,7 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
     # Remove demo-created shops so we start with exactly 3 shops.
     Shop.objects.filter(club=club).delete()
 
-    # Create 3 shops with non-uniform gaps: A=1, B=0, C=2 (mid-range for focus test).
+    # Create 3 shops with non-uniform gaps: A=0, B=1, C=1 (positions 0, 2, 4).
     a = Shop.objects.create(club=club, name="Alpha", street_position=0)
     b = Shop.objects.create(club=club, name="Bravo", street_position=2)
     c = Shop.objects.create(club=club, name="Charlie", street_position=4)
@@ -64,6 +64,10 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
 
     rot = Rotation.objects.create(club=club, name="Always", open_date="2000-01-01")
     rot.shops.add(a, b, c)
+
+    # Set max_gap=3 so plus on a gap-1 row stays enabled and keeps focus.
+    club.street_max_gap = 3
+    club.save()
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -89,24 +93,32 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
                 f"Plus icon href should use bootstrap-icons sprite: {plus_href}"
             )
 
-            # Test focus with mid-range gap (Bravo starts at gap 1).
+            # Test focus with mid-range gap (Bravo starts at gap 1, max_gap=3).
             # Select the Bravo row's plus button.
             bravo_row = page.locator(".wm-gap-row:has-text('Bravo')")
             bravo_plus = bravo_row.locator(".wm-gap-plus")
             bravo_minus = bravo_row.locator(".wm-gap-minus")
             bravo_count = bravo_row.locator(".wm-gap-count")
 
-            # Click plus on Bravo (gap 1 -> 2). Focus should stay on plus.
+            # Click plus on Bravo (gap 1 -> 2). Plus stays enabled (max is 3).
             bravo_plus.click()
             page.wait_for_timeout(200)
             assert bravo_count.text_content() == "2"
+            assert not bravo_plus.is_disabled()
             _wait_for(page, "document.activeElement.classList.contains('wm-gap-plus')")
 
-            # Click minus on Bravo (gap 2 -> 1). Focus should stay on minus.
+            # Click minus on Bravo (gap 2 -> 1). Minus stays enabled.
             bravo_minus.click()
             page.wait_for_timeout(200)
             assert bravo_count.text_content() == "1"
+            assert not bravo_minus.is_disabled()
+            assert not bravo_plus.is_disabled()
             _wait_for(page, "document.activeElement.classList.contains('wm-gap-minus')")
+
+            # Click plus again (gap 1 -> 2) to set gap to 2 before saving.
+            bravo_plus.click()
+            page.wait_for_timeout(200)
+            assert bravo_count.text_content() == "2"
 
             # Icons should use the real bootstrap-icons sprite.
             minus_href = minus.locator("svg use").get_attribute("href")
@@ -125,57 +137,68 @@ def test_street_editor_gap_controls(transactional_db, live_server, width):
             # Reload and check the grid still shows the saved gaps.
             page.reload()
             page.wait_for_load_state("networkidle")
-            assert bravo_count.text_content() == "1"
+            assert bravo_count.text_content() == "2"
 
-            # Compare editor grid with player street at 390px.
-            # Extract blank counts before each open shop from the editor grid.
-            editor_blanks = page.evaluate(
+            # Common function: blank counts before each open shop lot.
+            # Works on both editor grid and player street (class names only).
+            blank_counts = page.evaluate(
                 """() => {
                     const grid = document.querySelector("#street-editor-grid");
                     const lots = Array.from(grid.querySelectorAll(".wm-street-lot"));
-                    const shops = lots.filter(
-                        l => l.dataset.lot === 'shop' && l.dataset.open === '1'
-                    );
                     const blanks = [];
-                    for (const shop of shops) {
-                        let count = 0;
-                        for (let i = lots.indexOf(shop) - 1; i >= 0; i--) {
-                            if (lots[i].dataset.lot === 'shop') break;
+                    let count = 0;
+                    let inShopRun = false;
+                    for (const lot of lots) {
+                        const isShop = lot.dataset.lot === 'shop'
+                            || lot.querySelector(".wm-street-name");
+                        const isFiller = lot.classList.contains("wm-street-lot--filler");
+                        const isStall = lot.classList.contains("wm-street-lot--stall");
+                        if (isShop) {
+                            blanks.push(count);
+                            count = 0;
+                            inShopRun = true;
+                        } else if (isStall) {
+                            break;
+                        } else if (isFiller && inShopRun) {
                             count++;
                         }
-                        blanks.push(count);
                     }
                     return blanks;
                 }"""
             )
 
-            # Navigate to the player street.
-            page.goto(f"{live_server.url}/c/demo/")
+            # Navigate to the player street (not the demo landing page).
+            page.goto(f"{live_server.url}/c/demo/shops/")
             page.wait_for_load_state("networkidle")
 
-            # Extract blank counts before each open shop from the player street.
             player_blanks = page.evaluate(
                 """() => {
                     const lots = Array.from(document.querySelectorAll(".wm-street-lot"));
-                    const shops = lots.filter(
-                        l => l.dataset.lot === 'shop' && l.dataset.open === '1'
-                    );
                     const blanks = [];
-                    for (const shop of shops) {
-                        let count = 0;
-                        for (let i = lots.indexOf(shop) - 1; i >= 0; i--) {
-                            if (lots[i].dataset.lot === 'shop') break;
+                    let count = 0;
+                    let inShopRun = false;
+                    for (const lot of lots) {
+                        const isShop = lot.querySelector(".wm-street-name");
+                        const isFiller = lot.classList.contains("wm-street-lot--filler");
+                        const isStall = lot.classList.contains("wm-street-lot--stall");
+                        if (isShop) {
+                            blanks.push(count);
+                            count = 0;
+                            inShopRun = true;
+                        } else if (isStall) {
+                            break;
+                        } else if (isFiller && inShopRun) {
                             count++;
                         }
-                        blanks.push(count);
                     }
                     return blanks;
                 }"""
             )
 
-            # Compare blank counts before each open shop.
-            assert editor_blanks == player_blanks, (
-                f"Editor blanks {editor_blanks} != player blanks {player_blanks}"
+            # After save: Alpha gap=0, Bravo gap=2, Charlie gap=1.
+            assert blank_counts == [0, 2, 1], f"Editor blanks should be [0, 2, 1]: {blank_counts}"
+            assert player_blanks == [0, 2, 1], (
+                f"Player street blanks should be [0, 2, 1]: {player_blanks}"
             )
         finally:
             browser.close()
