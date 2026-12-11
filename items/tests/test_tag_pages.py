@@ -11,6 +11,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U204")]
 
 # --- Helpers ---
 
+
 def get(client, url, user=None, follow=True):
     if user:
         client.force_login(user)
@@ -36,6 +37,7 @@ def htmx_post(client, url, data, user=None, **extra):
 
 
 # --- Create ---
+
 
 def test_tag_create_get_modal(client, club_admin, club):
     url = reverse("items:tag_create", args=[club.slug])
@@ -91,6 +93,7 @@ def test_tag_create_name_too_long_refused(client, club_admin, club):
 
 
 # --- Rename ---
+
 
 def test_tag_rename_get_modal(client, club_admin, club):
     tag = ItemTagFactory.create(club, name="OldName")
@@ -148,6 +151,7 @@ def test_tag_rename_name_too_long_refused(client, club_admin, club):
 
 # --- List ---
 
+
 def test_tag_list_shows_all_tags_with_counts(client, club_admin, club):
     tag1 = ItemTagFactory.create(club, name="Weapon")
     ItemTagFactory.create(club, name="Armor")
@@ -197,6 +201,7 @@ def test_tag_list_only_shows_request_club_tags(client, club_admin, club, other_c
 
 # --- Retire / Restore ---
 
+
 def test_tag_retire_htmx(client, club_admin, club):
     tag = ItemTagFactory.create(club, name="ToRetire")
     url = reverse("items:tag_retire", args=[club.slug, tag.pk])
@@ -241,6 +246,7 @@ def test_tag_retire_keeps_item_links(client, club_admin, club):
 
 
 # --- Delete ---
+
 
 def test_tag_delete_get_shows_confirm_with_count(client, club_admin, club):
     tag = ItemTagFactory.create(club, name="ToDelete")
@@ -302,14 +308,18 @@ VIEWS_NEEDING_PK = {
     "items:tag_delete",
 }
 
-@pytest.mark.parametrize("view_name", [
-    "items:tags",
-    "items:tag_create",
-    "items:tag_rename",
-    "items:tag_retire",
-    "items:tag_restore",
-    "items:tag_delete",
-])
+
+@pytest.mark.parametrize(
+    "view_name",
+    [
+        "items:tags",
+        "items:tag_create",
+        "items:tag_rename",
+        "items:tag_retire",
+        "items:tag_restore",
+        "items:tag_delete",
+    ],
+)
 def test_non_admin_player_get_403(client, player, club, view_name):
     args = [club.slug]
     if view_name in VIEWS_NEEDING_PK:
@@ -319,14 +329,17 @@ def test_non_admin_player_get_403(client, player, club, view_name):
     assert resp.status_code == 403
 
 
-@pytest.mark.parametrize("view_name", [
-    "items:tags",
-    "items:tag_create",
-    "items:tag_rename",
-    "items:tag_retire",
-    "items:tag_restore",
-    "items:tag_delete",
-])
+@pytest.mark.parametrize(
+    "view_name",
+    [
+        "items:tags",
+        "items:tag_create",
+        "items:tag_rename",
+        "items:tag_retire",
+        "items:tag_restore",
+        "items:tag_delete",
+    ],
+)
 def test_non_admin_gm_get_403(client, game_master, club, view_name):
     args = [club.slug]
     if view_name in VIEWS_NEEDING_PK:
@@ -345,12 +358,16 @@ def test_anonymous_redirected_to_login(client, club):
 
 # --- Cross-club access ---
 
-@pytest.mark.parametrize("view_name", [
-    "items:tag_rename",
-    "items:tag_retire",
-    "items:tag_restore",
-    "items:tag_delete",
-])
+
+@pytest.mark.parametrize(
+    "view_name",
+    [
+        "items:tag_rename",
+        "items:tag_retire",
+        "items:tag_restore",
+        "items:tag_delete",
+    ],
+)
 def test_other_club_tag_returns_404(client, club_admin, club, other_club, view_name):
     tag = ItemTagFactory.create(other_club, name="OtherClubTag")
     url = reverse(view_name, args=[club.slug, tag.pk])
@@ -363,6 +380,7 @@ def test_other_club_tag_returns_404(client, club_admin, club, other_club, view_n
 
 
 # --- Nav link ---
+
 
 def test_nav_link_visible_to_admin(client, club_admin, club):
     url = reverse("club_home", args=[club.slug])
@@ -387,10 +405,11 @@ def test_nav_search_markup_present(client, club_admin, club):
     resp = get(client, url, club_admin)
     content = resp.content.decode()
     assert 'id="site-menu-search"' in content
-    assert 'wm-menu-link' in content
+    assert "wm-menu-link" in content
 
 
 # --- Django Admin ---
+
 
 def test_admin_itemtag_changelist_loads(admin_client, club):
     url = reverse("admin:items_itemtag_changelist")
@@ -422,6 +441,7 @@ def test_admin_itemtag_choices_limited_to_items_club(admin_client, club, other_c
 
 # --- Race condition ---
 
+
 def test_tag_create_race_condition(client, club_admin, club):
     """Simulate race: two concurrent creates of same name."""
     url = reverse("items:tag_create", args=[club.slug])
@@ -433,4 +453,3 @@ def test_tag_create_race_condition(client, club_admin, club):
     assert resp2.status_code == 400
     assert "already exists" in resp2.content.decode()
     assert ItemTag.objects.filter(club=club, name="RaceTag").count() == 1
-

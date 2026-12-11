@@ -1,7 +1,7 @@
 """Views for managing item tags (club admin only)."""
 
 from django.contrib import messages
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404, redirect, render
@@ -58,19 +58,16 @@ def _tag_form_view(request, instance=None, club_slug=None):
     form = ItemTagForm(club, request.POST, instance=instance)
     if form.is_valid():
         try:
-            form.save()
+            with transaction.atomic():
+                form.save()
         except IntegrityError:
-            # Race condition: another request created the same name.
-            # The transaction is now broken; we can't recover here.
-            # Re-raise to let Django handle it (will show 500 in production,
-            # but form validation catches 99% of duplicates).
-            raise
-        else:
-            verb = "created" if is_create else "renamed"
-            messages.success(request, f"Tag {verb}.")
-            if is_htmx(request):
-                return hx_response(trigger={"tagsChanged": True, "appModalClose": True})
-            return redirect("items:tags", club_slug=request.club.slug)
+            form.add_error("name", "A tag with this name already exists.")
+            return render_form(form, status=400 if is_htmx(request) else 200)
+        verb = "created" if is_create else "renamed"
+        messages.success(request, f"Tag {verb}.")
+        if is_htmx(request):
+            return hx_response(trigger={"tagsChanged": True, "appModalClose": True})
+        return redirect("items:tags", club_slug=request.club.slug)
 
     # Invalid form
     return render_form(form, status=400 if is_htmx(request) else 200)
