@@ -144,6 +144,36 @@ def test_open_shop_has_no_closed_class(admin_client, club, street_shops):
     assert "wm-street-lot--closed" not in html
 
 
+def test_shop_name_with_apostrophe_renders_correctly(admin_client, club):
+    """A shop name with an apostrophe/quote renders correctly in aria-labels
+    and grid signs (escapejs must not be used for HTML attributes)."""
+    from datetime import date
+
+    from shops.models import Rotation, Shop
+
+    club.street_min_gap = 0
+    club.street_max_gap = 2
+    club.save()
+
+    shop = Shop.objects.create(club=club, name='Bob\'s "Wares" <b>Shop</b>', street_position=0)
+
+    rot = Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1))
+    rot.shops.add(shop)
+
+    page = admin_client.get(u(club))
+    html = page.content.decode()
+
+    # Django HTML-escapes the name in attributes (e.g. &#x27; for ', &quot; for ").
+    # The browser decodes it back when reading via DOM - that's correct.
+    # The key point: escapejs must NOT be used (it would emit \' in HTML attrs).
+    assert "Bob&#x27;s" in html
+    assert "&quot;Wares&quot;" in html
+    assert "&lt;b&gt;Shop&lt;/b&gt;" in html
+    # The shop name should appear as text in the grid sign (HTML-escaped there too)
+    assert "Bob&#x27;s" in html
+    assert "&quot;Wares&quot;" in html
+
+
 def test_save_without_changes_keeps_player_street_min_gap_closed_shop(admin_client, club):
     """With min_gap=1 and a closed shop, posting the editor's own order/gaps
     leaves positions and player street unchanged (no-op save).
@@ -226,14 +256,23 @@ def test_save_without_changes_keeps_player_street_min_gap_closed_shop(admin_clie
 
 def test_post_reorders_shops_and_writes_positions(admin_client, club, street_shops):
     a, b, c = street_shops
-    r = admin_client.post(u(club), {"shop_order": [str(c.pk), str(a.pk), str(b.pk)]})
+    # Post with non-uniform gaps so a gap reset would be visible
+    r = admin_client.post(
+        u(club),
+        {
+            "shop_order": [str(c.pk), str(a.pk), str(b.pk)],
+            f"gap_{c.pk}": "0",
+            f"gap_{a.pk}": "2",
+            f"gap_{b.pk}": "1",
+        },
+    )
     assert r.status_code == 302
     assert r["Location"].endswith(u(club))
     a.refresh_from_db()
     b.refresh_from_db()
     c.refresh_from_db()
-    # With all gaps=0 (default), positions are sequential
-    assert (a.street_position, b.street_position, c.street_position) == (1, 2, 0)
+    # pos0(c)=0, pos1(a)=0+1+2=3, pos2(b)=3+1+1=5
+    assert (a.street_position, b.street_position, c.street_position) == (3, 5, 0)
 
 
 def test_post_redirects_with_success_message(admin_client, club, street_shops):
@@ -245,11 +284,20 @@ def test_post_redirects_with_success_message(admin_client, club, street_shops):
 def test_post_comma_joined_order_reorders_shops(admin_client, club, street_shops):
     # Mimics the JS submitting a single comma-separated shop_order value.
     a, b, c = street_shops
-    admin_client.post(u(club), {"shop_order": f"{c.pk},{a.pk},{b.pk}"})
+    admin_client.post(
+        u(club),
+        {
+            "shop_order": f"{c.pk},{a.pk},{b.pk}",
+            f"gap_{c.pk}": "1",
+            f"gap_{a.pk}": "0",
+            f"gap_{b.pk}": "2",
+        },
+    )
     a.refresh_from_db()
     b.refresh_from_db()
     c.refresh_from_db()
-    assert (a.street_position, b.street_position, c.street_position) == (1, 2, 0)
+    # pos0(c)=1, pos1(a)=1+1+0=2, pos2(b)=2+1+2=5
+    assert (a.street_position, b.street_position, c.street_position) == (2, 5, 1)
 
 
 def test_post_saves_in_visual_order(admin_client, club, street_shops):
@@ -284,12 +332,20 @@ def test_post_with_gaps_writes_positions(admin_client, club, street_shops):
 def test_post_ignores_unknown_shop_ids(admin_client, club, street_shops, other_shop):
     a, b, c = street_shops
     admin_client.post(
-        u(club), {"shop_order": [str(c.pk), str(a.pk), str(other_shop.pk), str(b.pk)]}
+        u(club),
+        {
+            "shop_order": [str(c.pk), str(a.pk), str(other_shop.pk), str(b.pk)],
+            f"gap_{c.pk}": "0",
+            f"gap_{a.pk}": "1",
+            f"gap_{b.pk}": "2",
+        },
     )
     a.refresh_from_db()
     b.refresh_from_db()
     c.refresh_from_db()
-    assert (a.street_position, b.street_position, c.street_position) == (1, 2, 0)
+    # other_shop ignored: order is C, A, B with gaps 0, 1, 2
+    # pos0(c)=0, pos1(a)=0+1+1=2, pos2(b)=2+1+2=5
+    assert (a.street_position, b.street_position, c.street_position) == (2, 5, 0)
     other_shop.refresh_from_db()
     assert other_shop.street_position == 0
 

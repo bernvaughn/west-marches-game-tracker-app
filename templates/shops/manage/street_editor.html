@@ -32,7 +32,7 @@
       {% for row in gap_rows %}
         <li class="wm-gap-row d-flex align-items-center flex-wrap gap-2 mb-2"
             data-shop-id="{{ row.shop.pk }}"
-            data-shop-name="{{ row.shop.name|escapejs }}"
+            data-shop-name="{{ row.shop.name }}"
             data-is-open="{{ row.is_open|yesno:'1,0' }}">
           <span class="wm-gap-name fw-medium flex-grow-1 min-width-150">{{ row.shop.name }}
             {% if not row.is_open %}<span class="badge bg-secondary ms-2">Closed</span>{% endif %}

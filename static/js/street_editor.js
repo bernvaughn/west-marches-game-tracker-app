@@ -71,7 +71,10 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
       var shopId = row.dataset.shopId;
       var gapVal = parseInt(row.querySelector(".wm-gap-count").textContent, 10);
       var isOpen = row.dataset.isOpen === "1";
-      var name = row.dataset.shopName;
+      // Read the name from the visible text node so escaped HTML attributes
+      // (e.g. apostrophes) round-trip correctly.
+      var nameEl = row.querySelector(".wm-gap-name");
+      var name = nameEl ? nameEl.textContent.trim() : "";
 
       order.push(shopId);
       gaps.push(isNaN(gapVal) ? 0 : gapVal);
@@ -215,69 +218,19 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     grid.appendChild(docFrag);
   }
 
-  // Render gap panel from state
-  function renderGapPanel() {
-    gapPanel.innerHTML = "";
-    order.forEach(function (shopId, idx) {
-      var gap = gaps[idx];
-      var isOpen = openFlags[idx];
-      var name = shopNames[shopId];
-
-      var li = document.createElement("li");
-      li.className = "wm-gap-row d-flex align-items-center flex-wrap gap-2 mb-2";
-      li.dataset.shopId = shopId;
-      li.dataset.shopName = name;
-      li.dataset.isOpen = isOpen ? "1" : "0";
-
-      var span = document.createElement("span");
-      span.className = "wm-gap-name fw-medium flex-grow-1 min-width-150";
-      span.textContent = name;
-      if (!isOpen) {
-        var badge = document.createElement("span");
-        badge.className = "badge bg-secondary ms-2";
-        badge.textContent = "Closed";
-        span.appendChild(badge);
-      }
-      li.appendChild(span);
-
-      var minusBtn = document.createElement("button");
-      minusBtn.type = "button";
-      minusBtn.className = "btn btn-outline-secondary wm-gap-btn wm-gap-minus";
-      minusBtn.dataset.action = "decrease";
-      minusBtn.setAttribute("aria-label", "Remove a blank lot before " + name);
-      minusBtn.innerHTML = '<svg class="bi" aria-hidden="true"><use xlink:href="#dash-lg"></use></svg>';
-      if (controlsDisabled || gap <= (idx === 0 ? 0 : minGap)) {
-        minusBtn.disabled = true;
-      }
-      li.appendChild(minusBtn);
-
-      var output = document.createElement("output");
-      output.className = "wm-gap-count text-center fw-bold";
-      output.style.minWidth = "3rem";
-      output.setAttribute("aria-live", "polite");
-      output.textContent = gap;
-      li.appendChild(output);
-
-      var plusBtn = document.createElement("button");
-      plusBtn.type = "button";
-      plusBtn.className = "btn btn-outline-secondary wm-gap-btn wm-gap-plus";
-      plusBtn.dataset.action = "increase";
-      plusBtn.setAttribute("aria-label", "Add a blank lot before " + name);
-      plusBtn.innerHTML = '<svg class="bi" aria-hidden="true"><use xlink:href="#plus-lg"></use></svg>';
-      if (controlsDisabled || gap >= maxGap) {
-        plusBtn.disabled = true;
-      }
-      li.appendChild(plusBtn);
-
-      gapPanel.appendChild(li);
-    });
-
-    if (order.length === 0) {
-      var li = document.createElement("li");
-      li.className = "text-muted text-center py-3";
-      li.textContent = "No club shops yet.";
-      gapPanel.appendChild(li);
-    }
+  // Update a single gap row's count and disabled states in place.
+  // Keeps icons (from server-rendered template) and keyboard focus intact.
+  function updateGapRow(idx) {
+    var rows = gapPanel.querySelectorAll(".wm-gap-row");
+    var row = rows[idx];
+    if (!row) return;
+    var gap = gaps[idx];
+    var output = row.querySelector(".wm-gap-count");
+    if (output) output.textContent = gap;
+    var minusBtn = row.querySelector(".wm-gap-minus");
+    var plusBtn = row.querySelector(".wm-gap-plus");
+    if (minusBtn) minusBtn.disabled = controlsDisabled || gap <= (idx === 0 ? 0 : minGap);
+    if (plusBtn) plusBtn.disabled = controlsDisabled || gap >= maxGap;
   }
 
   // Sync hidden inputs for form submit
@@ -290,18 +243,6 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
       input.name = "gap_" + shopId;
       input.value = gaps[idx];
       gapInputs.appendChild(input);
-    });
-  }
-
-  // Update button states
-  function updateButtonStates() {
-    var rows = gapPanel.querySelectorAll(".wm-gap-row");
-    rows.forEach(function (row, idx) {
-      var gap = gaps[idx];
-      var minusBtn = row.querySelector(".wm-gap-minus");
-      var plusBtn = row.querySelector(".wm-gap-plus");
-      if (minusBtn) minusBtn.disabled = controlsDisabled || gap <= (idx === 0 ? 0 : minGap);
-      if (plusBtn) plusBtn.disabled = controlsDisabled || gap >= maxGap;
     });
   }
 
@@ -333,11 +274,12 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     if (newGap !== currentGap) {
       gaps[idx] = newGap;
       renderGrid();
-      renderGapPanel();
+      updateGapRow(idx);
       syncHiddenInputs();
-      updateButtonStates();
       announce(nameForShop(shopId) + " now has " + newGap + " blank lot" + (newGap !== 1 ? "s" : "") + " before it");
     }
+    // Keep focus on the pressed button for keyboard users
+    btn.focus();
   });
 
   function nameForShop(shopId) {
@@ -347,6 +289,7 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
   // Drag and drop (only reorders shops, keeps gaps with their slots)
   var dragged = null;
   var draggedIdx = -1;
+  var dropped = false;
 
   grid.addEventListener("dragstart", function (evt) {
     var lot = evt.target.closest("[data-lot='shop']");
@@ -356,6 +299,7 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     }
     dragged = lot;
     draggedIdx = Array.from(grid.querySelectorAll("[data-lot='shop']")).indexOf(lot);
+    dropped = false;
     lot.classList.add("wm-dragging");
     evt.dataTransfer.effectAllowed = "move";
     evt.dataTransfer.setData("text/plain", lot.dataset.shopId);
@@ -365,8 +309,14 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     if (dragged) {
       dragged.classList.remove("wm-dragging");
     }
+    // If the drag was cancelled (no drop), re-render the grid from state so
+    // the DOM order matches the state order.
+    if (!dropped) {
+      renderGrid();
+    }
     dragged = null;
     draggedIdx = -1;
+    dropped = false;
   });
 
   grid.addEventListener("dragover", function (evt) {
@@ -383,6 +333,7 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
   grid.addEventListener("drop", function (evt) {
     evt.preventDefault();
     if (!dragged) return;
+    dropped = true;
 
     // Determine new index
     var shopLots = Array.from(grid.querySelectorAll("[data-lot='shop']"));
@@ -399,9 +350,7 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     // gaps array stays the same (gaps belong to slots, not shops)
 
     renderGrid();
-    renderGapPanel();
     syncHiddenInputs();
-    updateButtonStates();
     announce(movedName + " moved to position " + (newIdx + 1));
   });
 
@@ -413,7 +362,5 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
   // Initialize
   readStateFromDOM();
   renderGrid(); // Re-render to ensure consistency
-  renderGapPanel();
   syncHiddenInputs();
-  updateButtonStates();
 })();
