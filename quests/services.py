@@ -1,12 +1,14 @@
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 
+from items.services import StackedPricingService
 from items.unit_notes import with_unit_summary
-from ledger.services import Line, available_items, record_many
+from ledger.services import InsufficientItems, Line, available_items, record_many
 from player_characters import life
 from player_characters.models import Character
 
-from .models import QuestCompletion
+from .models import Quest, QuestCompletion
 
 
 class QuestError(Exception):
@@ -109,6 +111,64 @@ def turn_in(quest, character, actor, today=None):
             )
         record_many(specs)
         return QuestCompletion.objects.create(quest=quest, character=character, date=today)
+
+
+def _missing_text(missing):
+    return (
+        "Missing "
+        + ", ".join(StackedPricingService.unit_label(item, n) for item, n in missing)
+        + "."
+    )
+
+
+def ready_quests(character, today=None):
+    """List of quests the character can finish now, ordered by name, pk."""
+    today = today or timezone.localdate()
+    have = available_items(character)
+    quests = (
+        Quest.objects.for_club(character.club)
+        .live_on(today)
+        .annotate(done=Count("completions"))
+        .prefetch_related("requirements__item", "rewards__item")
+        .order_by("name", "pk")
+    )
+    ready = []
+    for quest in quests:
+        if completions_left(quest) == 0:
+            continue
+        if character_completions_left(quest, character) == 0:
+            continue
+        reqs = list(quest.requirements.all())
+        if not reqs:
+            continue
+        if any(have.get(r.item_id, 0) < r.quantity for r in reqs):
+            continue
+        ready.append(quest)
+    return ready
+
+
+def turn_in_all(character, actor, today=None):
+    """Turn in every ready quest for the character, one by one.
+
+    Returns (completed, failed): completed is a list of Quest objects,
+    failed is a list of (quest, reason) tuples.
+    """
+    today = today or timezone.localdate()
+    completed = []
+    failed = []
+    for quest in ready_quests(character, today=today):
+        try:
+            turn_in(quest, character, actor, today=today)
+            completed.append(quest)
+        except CharacterBlocked:
+            # Every later call would fail the same way; stop.
+            break
+        except QuestError as exc:
+            failed.append((quest, str(exc)))
+        except InsufficientItems:
+            missing = missing_items(quest, character)
+            failed.append((quest, _missing_text(missing)))
+    return completed, failed
 
 
 def needed_by_open_quests(character, today=None):

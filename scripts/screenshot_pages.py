@@ -325,6 +325,7 @@ EXCLUDED = {
         "HTMX modal endpoint requiring `?requests=` IDs; opened from `map-requests`."
     ),
     "quests:turn_in": "POST only; turn-in is an inline form on `quests-detail`.",
+    "quests:turn_in_all": "POST only; turn-in-all is a button on `quests-index`.",
     "quests:delete": "POST only.",
     "downtime:spend": "POST only.",
     "downtime:request_approve": "POST only.",
