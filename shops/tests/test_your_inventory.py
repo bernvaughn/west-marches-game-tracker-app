@@ -93,7 +93,9 @@ def test_query_count_flat(login, player, club, open_shop, character, django_asse
     for n in range(6):
         it = Item.objects.create(club=club, name=f"Thing{n}", value_cp=10 + n)
         record(character, "award", [Line(item=it, quantity=1)])
-    with django_assert_max_num_queries(46):
+    # 49 queries: can_buy now calls inventory_lock_reason which adds would_grant
+    # and magic_claim_done DB lookups (the inventory lock contract).
+    with django_assert_max_num_queries(49):
         card(client, club, open_shop)
 
 
