@@ -1,14 +1,13 @@
 import pytest
-from datetime import date
-from django.urls import reverse
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 
 from accounts import approvals
 from accounts.models import Membership
+from player_characters import life
 from player_characters.models import Character, SelectedCharacter
 from player_characters.selection import selected_character
-from player_characters import life
 from player_characters.selector_context import character_selector_context
 
 pytestmark = pytest.mark.django_db
@@ -279,8 +278,9 @@ def dead_char(club, player):
         char_class="Ranger",
         species="Human",
     )
-    from player_characters.life import mark_dead
     from django.utils import timezone
+
+    from player_characters.life import mark_dead
 
     mark_dead(c, by=membership, died_on=timezone.localdate())
     return c
@@ -436,7 +436,9 @@ def test_topbar_selector_shows_coins_and_todo(login, club, player, incomplete_ch
     """Top-bar selector HTML shows coin total and 'N to do' for incomplete character."""
     # Need a second character to make the dropdown appear
     membership = Membership.objects.get(user=player, club=club)
-    Character.objects.create(club=club, owner=membership, name="Other", char_class="Fighter", species="Human")
+    Character.objects.create(
+        club=club, owner=membership, name="Other", char_class="Fighter", species="Human"
+    )
     client = login(player)
     html = client.get(f"/c/{club.slug}/characters/directory/").content.decode()
     # Incomplete character has todo > 0 (missing class/species + stats)
@@ -478,13 +480,14 @@ def test_topbar_selector_no_badge_when_todo_zero(login, club, player, complete_c
 def test_topbar_selector_dead_no_todo_badge(login, club, player, dead_char):
     """Dead character shows no 'to do' badge (but shows life badge)."""
     membership = Membership.objects.get(user=player, club=club)
-    Character.objects.create(club=club, owner=membership, name="Other", char_class="Fighter", species="Human")
+    Character.objects.create(
+        club=club, owner=membership, name="Other", char_class="Fighter", species="Human"
+    )
     client = login(player)
     html = client.get(f"/c/{club.slug}/characters/directory/").content.decode()
     assert "Died" in html  # life badge
     # The dead character should have todo=0, so no 'to do' badge
     # Find the dead character's row - it should not contain 'to do'
-    import re
 
     # Check that the dead character's row doesn't have 'to do'
     # The row contains the name and life badge but not 'to do'
@@ -495,8 +498,9 @@ def test_topbar_selector_dead_no_todo_badge(login, club, player, dead_char):
 @pytest.mark.story("S1")
 def test_todo_equals_not_done_rows(rf, club, player, incomplete_char):
     """N equals not-done rows from build_ready."""
-    from accounts.dashboard_ready import build_ready
     from django.utils import timezone
+
+    from accounts.dashboard_ready import build_ready
 
     request = rf.get("/")
     request.club = club
