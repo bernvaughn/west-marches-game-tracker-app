@@ -200,7 +200,10 @@ def needed_by_open_quests(character, today=None):
     """Map item id to the open quests asking for it that this character can still complete.
 
     Open means live today, under the club limit and under this character's limit.
+    Returns {} when quests are off for the character's club.
     """
+    if not feature_enabled(character.club, "quests"):
+        return {}
     from django.db.models import Count
 
     from .models import Quest

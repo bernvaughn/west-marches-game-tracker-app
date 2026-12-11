@@ -16,6 +16,7 @@ from shops.services import (
     sell_price,
     set_street_layout,
 )
+from shops.street_kinds import street_kind_enabled
 from shops.views.browse import STREET_ROW, effective_gaps, street_lots, street_stalls
 
 
@@ -106,6 +107,13 @@ def street_editor(request, club_slug):
         return redirect("shops:street_editor", club_slug=club_slug)
 
     shops = ordered_shops(club_queryset(request, Shop))
+
+    # Belt and braces: if the shop building kind is off, show no shops.
+    # The URL middleware already 404s the shops namespace when shops are
+    # off, but this also covers direct calls.
+    if not street_kind_enabled(club, "shop"):
+        shops = shops.none()
+
     stalls = street_stalls(club)
 
     # Build gap_rows for template: (shop, gap, is_open, min_gap_for_slot)

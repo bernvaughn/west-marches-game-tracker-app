@@ -197,6 +197,8 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **Downtime result**: a character, the action they spent points on, and the entry that came up.
 - **Downtime point request**: a club, the member who asked, the characters, the points (at least 1), a note, a status (pending, approved, declined), and who decided and when.
 
+**Adventure extension (Round 48)**: a downtime action may have an optional adventure. An **adventure prompt** has text and a list of **adventure choices**. A choice has a label, an optional hint, an optional gate (kind: item, tag, or ability; value: item id, tag name, or ability name and minimum score), and a target (another prompt or an outcome table). Limits: at most 4 prompts on any path, at most 6 choices per prompt. Every prompt needs at least one ungated choice; every path ends in an outcome with at least one entry. An **outcome table** reuses the entry/item models (label, weight, coins, items, order) plus a "Show to players" flag per entry. An **adventure run** records the character, the action, the current prompt, the choices made, and the finished result. The stored shape is the build story's choice, as Round 46 did.
+
 ### agent_access
 
 - **Agent connection**: a user, a club, an agent label, when it was approved, last used, and revoked. Created when a game master signs in and approves an agent (A1). It holds the sign-in grant the agent uses and can be limited to one club where that person is a game master. A fixed personal token for agent software that cannot sign in is the same record with a hashed secret shown once.
