@@ -340,6 +340,7 @@ EXPECTED_URLS = {
         "accounts:club_settings",  # Club settings
         "mail:log",  # Email log
         "mail:reminder_settings",  # Reminders
+        "items:tags",  # Item tags
         # Note: agent_access:connections and agent_access:batches are GM-only
     ],
     "site_admin": [
