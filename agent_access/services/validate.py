@@ -9,6 +9,7 @@ from datetime import date
 
 from django.db import transaction
 
+from accounts.permissions import can_see_gm_details
 from agent_access.change_kinds import ChangeInvalid, all_kinds
 from agent_access.change_kinds import get as get_kind
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
@@ -16,6 +17,7 @@ from agent_access.models import ProposedChange
 from agent_access.services.pending import PendingCapExceeded, check_pending_cap
 from agent_access.similar_names import find_similar_item_names, format_similar_warning
 from items.models import Item
+from items.where_used import usage_warnings
 
 
 def validate_proposal(
@@ -199,7 +201,24 @@ def validate_proposal(
                                     }
                                 )
 
-        # --- 7. Snapshot + diff on an unsaved ProposedChange ---
+        # --- 7. Item usage warnings for retire and rename ---
+        if not errors and kind is not None and kind_key in ("item_retire", "item_update"):
+            # For item_update, only warn if new_name differs (case-insensitive)
+            if kind_key == "item_update":
+                new_name = payload.get("new_name", "").strip()
+                if new_name and new_name.casefold() != name.casefold():
+                    can_see_gm = can_see_gm_details(connection.user, connection.club)
+                    warnings.extend(
+                        usage_warnings(connection.club, kind_key, payload, can_see_gm=can_see_gm)
+                    )
+            else:
+                # item_retire always warns if references exist
+                can_see_gm = can_see_gm_details(connection.user, connection.club)
+                warnings.extend(
+                    usage_warnings(connection.club, kind_key, payload, can_see_gm=can_see_gm)
+                )
+
+        # --- 8. Snapshot + diff on an unsaved ProposedChange ---
         if not errors and kind is not None:
             try:
                 before = kind.snapshot(connection.club, cleaned)

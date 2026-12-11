@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from mcp.server.mcpserver import Context
 from pydantic import BeforeValidator
 
+from accounts.permissions import can_see_gm_details
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
     MAX_IDEMPOTENCY_KEY,
@@ -17,6 +18,7 @@ from agent_access.mcp.limits import (
 from agent_access.models import ProposedChange, ProposedItem
 from agent_access.similar_names import find_similar_item_names, format_similar_warning
 from items.models import Item
+from items.where_used import usage_warnings
 from ledger.coins import format_coins
 
 from ._common import (
@@ -318,6 +320,10 @@ def propose_item_update(
         )
         warnings = [format_similar_warning(matches)] if matches else []
         similar_items = matches if matches else []
+        # Item usage warnings for rename
+        can_see_gm = can_see_gm_details(ctx.user, club)
+        usage_warns = usage_warnings(club, "item_update", raw, can_see_gm=can_see_gm)
+        warnings.extend(usage_warns)
     return result | {"warnings": warnings, "similar_items": similar_items}
 
 
@@ -351,7 +357,9 @@ def propose_item_retire(
 
     raw = {"name": name}
 
-    return submit_proposal(
+    club = ctx.club
+
+    result = submit_proposal(
         ctx,
         mcp_ctx,
         "item_retire",
@@ -362,6 +370,10 @@ def propose_item_retire(
         _serialize_change,
         dedupe=("name", name),
     )
+    # Item usage warnings for retire
+    can_see_gm = can_see_gm_details(ctx.user, club)
+    usage_warns = usage_warnings(club, "item_retire", raw, can_see_gm=can_see_gm)
+    return result | {"warnings": usage_warns}
 
 
 @agent_tool(read_only=True)

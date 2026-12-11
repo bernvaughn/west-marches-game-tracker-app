@@ -1739,7 +1739,14 @@ So a downtime action costs downtime points and nothing else. There is no coin co
 - The same limits are used by `validate` (A24) and by every propose tool, so they cannot drift apart.
 - Every propose tool accepts an idempotency key and enforces the same pending cap. `propose_item` does not do either today.
 
-**A31 Shops can stock items that are still proposed.** As a game master's agent, I want to propose a shop, or stock for a shop, that includes new items in the same bundle, so an admin approves the items and the shop's stock in one step. *(agent_access, shops, items)*
+**A31 Agent sees where an item is used.** As a game master's agent, I want to call `get_item_usage(item_id)` to see everywhere an item is referenced, so I can warn the club before retiring or renaming it. *(agent_access, items)*
+- Returns a structured report with lists (capped at 25 rows each) and totals for: container loot slots, shop stock, quest requirements, quest rewards, downtime rewards, starting equipment lines.
+- Also returns aggregate counts only: characters holding the item (and total units), player stalls offering it, pending starting equipment requests, magic starting slots referencing it, pending batch lines naming it.
+- GM-only unknown container slots are hidden from callers who cannot see GM details.
+- The same data powers warnings in `propose_item_retire`, `propose_item_update` (when renaming), `validate`, and the admin review page.
+- Warn only: approval is never blocked, and no reference is changed automatically.
+
+**A32 Shops can stock items that are still proposed.** As a game master's agent, I want to propose a shop, or stock for a shop, that includes new items in the same bundle, so an admin approves the items and the shop's stock in one step. *(agent_access, shops, items)*
 - Added at the owner's request on 2026-12-03. Today a stock line can only name an item that already exists (`item_id`), and `propose_shop_stock` needs a shop that already exists.
 - A bundle (A20) can hold new items, a new shop (A10), and stock lines for that shop or for an existing shop (A9, `propose_shop_stock`).
 - A stock line can name an item by catalogue id or by a bundle temp id. A stock line can name its shop by shop id or by a bundle temp id.

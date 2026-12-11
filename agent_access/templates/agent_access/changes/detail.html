@@ -26,6 +26,98 @@
 {% include "components/card_close.html" %}
 {% endif %}
 
+{% if usage and usage.total_references > 0 %}
+{% include "components/card_open.html" with title="Where this item is used" %}
+{% include "components/alert.html" with level="warning" title="Still used by" text="This item is still referenced elsewhere. Retiring or renaming it will not update these references." %}
+<div class="wm-usage-sections">
+  {% if usage.container_slots_total > 0 %}
+    <div class="mb-2"><strong>Container loot slots:</strong> {{ usage.container_slots_total }} (showing up to 25)
+      <ul class="mb-0 mt-1">
+      {% for slot in usage.container_slots %}
+        <li><a href="{% url 'items:detail' club.slug slot.container_id %}">{{ slot.container_name }}</a> — slot {{ slot.slot_position }}, {{ slot.chance_pct }}%{% if slot.unknown %} (unknown){% endif %}
+          {% if slot.options %}
+            <ul class="mb-0">
+            {% for opt in slot.options %}
+              <li><a href="{% url 'items:detail' club.slug opt.item_id %}">{{ opt.item_name }}</a> x{{ opt.qty_min }}{% if opt.qty_max != opt.qty_min %}-{{ opt.qty_max }}{% endif %} (weight {{ opt.weight }})</li>
+            {% endfor %}
+            </ul>
+          {% endif %}
+        </li>
+      {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if usage.shop_stock_total > 0 %}
+    <div class="mb-2"><strong>Shop stock:</strong> {{ usage.shop_stock_total }} (showing up to 25)
+      <ul class="mb-0 mt-1">
+      {% for stock in usage.shop_stock %}
+        <li><a href="{% url 'shops:detail' club.slug stock.shop_id %}">{{ stock.shop_name }}</a> — qty {{ stock.quantity }}{% if stock.bundle_units != 1 %}, bundle {{ stock.bundle_units }}{% endif %}</li>
+      {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if usage.quest_requirements_total > 0 %}
+    <div class="mb-2"><strong>Quest requirements:</strong> {{ usage.quest_requirements_total }} (showing up to 25)
+      <ul class="mb-0 mt-1">
+      {% for req in usage.quest_requirements %}
+        <li><a href="{% url 'quests:edit' club.slug req.quest_id %}">{{ req.quest_name }}</a> — {{ req.quantity }} required</li>
+      {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if usage.quest_rewards_total > 0 %}
+    <div class="mb-2"><strong>Quest rewards:</strong> {{ usage.quest_rewards_total }} (showing up to 25)
+      <ul class="mb-0 mt-1">
+      {% for reward in usage.quest_rewards %}
+        <li><a href="{% url 'quests:edit' club.slug reward.quest_id %}">{{ reward.quest_name }}</a> — {{ reward.quantity }}{% if reward.coins %}, {{ reward.coins }} coins{% endif %}</li>
+      {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if usage.downtime_rewards_total > 0 %}
+    <div class="mb-2"><strong>Downtime rewards:</strong> {{ usage.downtime_rewards_total }} (showing up to 25)
+      <ul class="mb-0 mt-1">
+      {% for dr in usage.downtime_rewards %}
+        <li><a href="{% url 'downtime:action_edit' club.slug dr.action_id %}">{{ dr.action_name }}</a> / {{ dr.entry_label }} — {{ dr.quantity }}</li>
+      {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if usage.starting_equipment_total > 0 %}
+    <div class="mb-2"><strong>Starting equipment:</strong> {{ usage.starting_equipment_total }} (showing up to 25)
+      <ul class="mb-0 mt-1">
+      {% for se in usage.starting_equipment %}
+        <li><a href="{% url 'starting_equipment:template_edit' club.slug se.template_id %}">{{ se.template_name }}</a> — {{ se.type|capfirst }}{% if se.class_or_background_name %}: {{ se.class_or_background_name }}{% endif %} — {{ se.quantity }}{% if se.is_choice %} (choice{% if se.choice_group %}: {{ se.choice_group }}{% endif %}){% endif %}</li>
+      {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if usage.counts.characters_holding > 0 or usage.counts.stalls > 0 or usage.counts.starting_requests > 0 or usage.counts.magic_slots > 0 or usage.counts.pending_batch_lines > 0 %}
+    <div class="mb-2"><strong>Counts only:</strong>
+      <ul class="mb-0 mt-1">
+      {% if usage.counts.characters_holding > 0 %}
+        <li>{{ usage.counts.characters_holding }} character{{ usage.counts.characters_holding|pluralize }} holding it ({{ usage.counts.units_held }} unit{{ usage.counts.units_held|pluralize }})</li>
+      {% endif %}
+      {% if usage.counts.stalls > 0 %}
+        <li>{{ usage.counts.stalls }} player stall{{ usage.counts.stalls|pluralize }} offering it</li>
+      {% endif %}
+      {% if usage.counts.starting_requests > 0 %}
+        <li>{{ usage.counts.starting_requests }} pending starting equipment request{{ usage.counts.starting_requests|pluralize }}</li>
+      {% endif %}
+      {% if usage.counts.magic_slots > 0 %}
+        <li>{{ usage.counts.magic_slots }} magic starting slot{{ usage.counts.magic_slots|pluralize }} referencing it</li>
+      {% endif %}
+      {% if usage.counts.pending_batch_lines > 0 %}
+        <li>{{ usage.counts.pending_batch_lines }} pending batch line{{ usage.counts.pending_batch_lines|pluralize }}</li>
+      {% endif %}
+      </ul>
+    </div>
+  {% endif %}
+  <p class="text-muted small mt-2">Total references: {{ usage.total_references }}</p>
+</div>
+{% include "components/card_close.html" %}
+{% endif %}
+
 {% if rows %}
 {% include "components/card_open.html" with title="Original, edits, approved" %}
 <table class="table table-sm table-striped wm-data-table wm-agent-table">
