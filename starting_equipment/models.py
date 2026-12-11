@@ -198,6 +198,13 @@ class StartingEquipmentLevelCoins(models.Model):
         validators=[MinValueValidator(2), MaxValueValidator(20)]
     )
     coins_cp = models.PositiveIntegerField()  # Total starting coins at this level
+    coin_bag = models.ForeignKey(
+        "items.Item",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
 
     objects = ClubScopedManager()
 

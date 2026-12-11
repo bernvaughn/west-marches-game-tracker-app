@@ -7,7 +7,6 @@ import secrets
 from datetime import timedelta
 
 from django.db import IntegrityError
-from django.utils import timezone
 
 from .models import PlaySession, SessionSettings
 
@@ -120,8 +119,3 @@ def build_ics(club, now):
         lines.extend(parts)
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines) + "\r\n"
-
-
-def feed_text(club, now=None):
-    """Convenience: build the .ics text for the club (now defaults to now)."""
-    return build_ics(club, now or timezone.now())

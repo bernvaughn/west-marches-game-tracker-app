@@ -227,6 +227,12 @@ if not DEBUG:
 # Rate limiting configuration (configurable via environment variables)
 RATELIMIT_LOGIN_ATTEMPTS = int(os.environ.get("RATELIMIT_LOGIN_ATTEMPTS", "5"))
 RATELIMIT_LOGIN_WINDOW = int(os.environ.get("RATELIMIT_LOGIN_WINDOW", "60"))  # seconds
+# Per-account cap on FAILED logins, keyed on lower-cased email whatever the IP.
+# A guesser who spreads attempts across many IPs against one email still hits it.
+RATELIMIT_LOGIN_ACCOUNT_ATTEMPTS = int(os.environ.get("RATELIMIT_LOGIN_ACCOUNT_ATTEMPTS", "10"))
+RATELIMIT_LOGIN_ACCOUNT_WINDOW = int(
+    os.environ.get("RATELIMIT_LOGIN_ACCOUNT_WINDOW", "900")
+)  # seconds
 RATELIMIT_PASSWORD_ATTEMPTS = int(os.environ.get("RATELIMIT_PASSWORD_ATTEMPTS", "3"))
 RATELIMIT_PASSWORD_WINDOW = int(os.environ.get("RATELIMIT_PASSWORD_WINDOW", "3600"))  # seconds
 RATELIMIT_EMAIL_CHANGE_ATTEMPTS = int(os.environ.get("RATELIMIT_EMAIL_CHANGE_ATTEMPTS", "3"))

@@ -327,9 +327,30 @@ def replace_rewards(quest, rows):
             )
 
 
-def requirement_diff_rows(club, before, after):
-    """Diff rows for requirements, showing item name and quantity.
-    Tolerates item_ref (bundle) by showing the ref.
+def _indexed_diff(
+    club,
+    before,
+    after,
+    *,
+    label,
+    plural_label,
+    empty_after,
+    missing_name,
+    render_row,
+):
+    """Shared diff logic for requirements and rewards.
+
+    Args:
+        club: Club to resolve item names.
+        before: List of before rows.
+        after: List of after rows.
+        label: Single row label (e.g., "Requirements" for no-after case).
+        plural_label: Per-index label prefix (e.g., "Requirement"
+            -> "Requirement N").
+        empty_after: Text when after is empty.
+        missing_name: Name to use when item_id is None/missing
+            (e.g., "—" for requirements, None for rewards).
+        render_row: Function(row, name) -> string for a row.
     """
     from items.models import Item
 
@@ -339,109 +360,90 @@ def requirement_diff_rows(club, before, after):
     item_ids = {r.get("item_id") for r in before + after if r.get("item_id") is not None}
     names = {item.pk: item.name for item in Item.objects.for_club(club).filter(pk__in=item_ids)}
 
-    def _row_string(row):
+    def _name(row):
         item_id = row.get("item_id")
         item_ref = row.get("item_ref")
         if item_ref:
-            name = f"{item_ref} (in this bundle)"
-        else:
-            name = names.get(item_id, f"item {item_id}") if item_id else "—"
-        return f"{row['quantity']} x {name}"
+            return f"{item_ref} (in this bundle)"
+        if item_id is not None:
+            return names.get(item_id, f"item {item_id}")
+        return missing_name
 
     if not after:
         return [
             DiffRow(
-                label="Requirements",
-                before=_row_string(before[0]) if before else "—",
-                after="None yet. Players cannot start this quest until it has requirements.",
+                label=label,
+                before=render_row(before[0], _name(before[0])) if before else "—",
+                after=empty_after,
             )
         ]
 
     rows = []
     for index in range(max(len(before), len(after))):
-        label = f"Requirement {index + 1}"
+        row_label = f"{plural_label} {index + 1}"
         if index >= len(before):
             rows.append(
                 DiffRow(
-                    label=label,
+                    label=row_label,
                     before="—",
-                    after=_row_string(after[index]),
+                    after=render_row(after[index], _name(after[index])),
                 )
             )
         elif index >= len(after):
             rows.append(
                 DiffRow(
-                    label=label,
-                    before=_row_string(before[index]),
+                    label=row_label,
+                    before=render_row(before[index], _name(before[index])),
                     after="—",
                 )
             )
         else:
-            b_string = _row_string(before[index])
-            a_string = _row_string(after[index])
+            b_string = render_row(before[index], _name(before[index]))
+            a_string = render_row(after[index], _name(after[index]))
             if b_string != a_string:
-                rows.append(DiffRow(label=label, before=b_string, after=a_string))
+                rows.append(DiffRow(label=row_label, before=b_string, after=a_string))
     return rows
+
+
+def requirement_diff_rows(club, before, after):
+    """Diff rows for requirements, showing item name and quantity.
+    Tolerates item_ref (bundle) by showing the ref.
+    """
+    return _indexed_diff(
+        club,
+        before,
+        after,
+        label="Requirements",
+        plural_label="Requirement",
+        empty_after=("None yet. Players cannot start this quest until it has requirements."),
+        missing_name="—",
+        render_row=lambda row, name: f"{row['quantity']} x {name}",
+    )
 
 
 def reward_diff_rows(club, before, after):
     """Diff rows for rewards, showing item name, quantity, and coins.
     Tolerates item_ref (bundle) by showing the ref.
     """
-    from items.models import Item
     from ledger.coins import format_coins
 
-    before = list(before or [])
-    after = list(after or [])
-
-    item_ids = {r.get("item_id") for r in before + after if r.get("item_id") is not None}
-    names = {item.pk: item.name for item in Item.objects.for_club(club).filter(pk__in=item_ids)}
-
-    def _row_string(row):
+    def _render_reward_row(row, name):
         parts = []
-        item_id = row.get("item_id")
-        item_ref = row.get("item_ref")
-        if item_ref:
-            name = f"{item_ref} (in this bundle)"
-        else:
-            name = names.get(item_id, f"item {item_id}") if item_id else None
-        if name and row.get("quantity", 0):
-            parts.append(f"{row['quantity']} x {name}")
-        if row.get("coins", 0):
-            parts.append(f"{format_coins(row['coins'])} ({row['coins']} cp)")
+        qty = row.get("quantity", 0)
+        if name and qty:
+            parts.append(f"{qty} x {name}")
+        coins = row.get("coins", 0)
+        if coins:
+            parts.append(f"{format_coins(coins)} ({coins} cp)")
         return ", ".join(parts) if parts else "—"
 
-    if not after:
-        return [
-            DiffRow(
-                label="Rewards",
-                before=_row_string(before[0]) if before else "—",
-                after="None yet. Players cannot complete this quest until it has rewards.",
-            )
-        ]
-
-    rows = []
-    for index in range(max(len(before), len(after))):
-        label = f"Reward {index + 1}"
-        if index >= len(before):
-            rows.append(
-                DiffRow(
-                    label=label,
-                    before="—",
-                    after=_row_string(after[index]),
-                )
-            )
-        elif index >= len(after):
-            rows.append(
-                DiffRow(
-                    label=label,
-                    before=_row_string(before[index]),
-                    after="—",
-                )
-            )
-        else:
-            b_string = _row_string(before[index])
-            a_string = _row_string(after[index])
-            if b_string != a_string:
-                rows.append(DiffRow(label=label, before=b_string, after=a_string))
-    return rows
+    return _indexed_diff(
+        club,
+        before,
+        after,
+        label="Rewards",
+        plural_label="Reward",
+        empty_after=("None yet. Players cannot complete this quest until it has rewards."),
+        missing_name=None,
+        render_row=_render_reward_row,
+    )

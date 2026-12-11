@@ -1,10 +1,8 @@
 from django import forms
 from django.utils import timezone
 
-from items.widgets import ItemPickerWidget
 from ledger.coins import CoinsField
-from ledger.services import Line
-from player_characters.forms import BaseItemLineFormSet, ItemLineForm, item_line_formset
+from player_characters.forms import BaseItemLineFormSet, ItemLineForm
 
 # Safety cap for item rows per character in bulk award.
 # The UI has no limit via the "Add item" button; this prevents
@@ -36,86 +34,6 @@ class _DateNoteMixin(forms.Form):
     date = forms.DateField(
         initial=timezone.localdate, widget=forms.DateInput(attrs={"type": "date"})
     )
-
-
-class BulkAwardItemLineForm(forms.Form):
-    """Form for a single item line in the bulk award."""
-
-    item = forms.ModelChoiceField(queryset=None, required=False)
-    quantity = forms.IntegerField(min_value=1, required=False)
-    value_override = forms.IntegerField(
-        required=False,
-        min_value=0,
-        label="Value (cp)",
-        help_text="Override item value in cp (optional)",
-    )
-
-    def __init__(self, *args, items, club=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["item"].queryset = items
-        if club is not None:
-            self.fields["item"].widget = ItemPickerWidget(club=club)
-
-    def clean(self):
-        data = super().clean()
-        item, qty = data.get("item"), data.get("quantity")
-        if "item" in self.errors or "quantity" in self.errors:
-            return data
-        if (item is None) != (qty is None):
-            raise forms.ValidationError("Pick an item and a quantity, or leave the row blank.")
-        return data
-
-
-class BaseBulkAwardItemLineFormSet(forms.BaseFormSet):
-    def clean(self):
-        super().clean()
-        seen = set()
-        for form in self.forms:
-            item = getattr(form, "cleaned_data", {}).get("item")
-            if item is None:
-                continue
-            if item.pk in seen:
-                raise forms.ValidationError("Pick each item once.")
-            seen.add(item.pk)
-
-
-class BulkAwardCharacterForm(forms.Form):
-    """Form for a single character's coins and items in the bulk award."""
-
-    character = forms.ModelChoiceField(queryset=None, widget=forms.HiddenInput)
-    coins = CoinsField(required=False, label="Coins")
-    note = forms.CharField(max_length=500, required=False)
-
-    def __init__(self, *args, items, club=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        char = self.initial.get("character")
-        char_pk = char.pk if char else "new"
-        self.item_formset = item_line_formset(
-            items,
-            data=self.data if self.is_bound else None,
-            prefix=f"items-{char_pk}",
-            club=club,
-        )
-
-    def clean(self):
-        data = super().clean()
-        if not self.item_formset.is_valid():
-            raise forms.ValidationError("Invalid item lines.")
-        return data
-
-    def get_lines(self, sign):
-        """Return list of Line objects for this character."""
-        lines = []
-        coins = self.cleaned_data.get("coins") or 0
-        if coins:
-            lines.append(Line(coins=sign * coins))
-        for form in self.item_formset.forms:
-            cd = form.cleaned_data
-            item = cd.get("item")
-            qty = cd.get("quantity")
-            if item and qty:
-                lines.append(Line(item=item, quantity=sign * qty))
-        return lines
 
 
 class BulkAwardForm(forms.Form):
