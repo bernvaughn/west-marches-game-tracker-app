@@ -1,5 +1,10 @@
-"""Inventory lock helpers: starting_items_done, open_step."""
+"""Inventory lock helpers: starting_items_done, open_step, mark/undo starting items done."""
 
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.utils import timezone
+
+from accounts.permissions import is_club_admin
 from starting_equipment.magic import active_template, magic_claim_done
 from starting_equipment.services import would_grant
 
@@ -62,3 +67,62 @@ def open_step(character) -> str | None:
         return "magic"
 
     return None
+
+
+class StartingItemsMarkError(Exception):
+    """Raised when marking or undoing starting items fails due to state."""
+    pass
+
+
+def mark_starting_items_done(character, *, by):
+    """Mark starting items as done by a club admin.
+
+    Args:
+        character: The character to mark.
+        by: The User who is marking (must be a club admin for this character's club).
+
+    Raises:
+        PermissionDenied: If the user is not a club admin for this club.
+        StartingItemsMarkError: If already marked.
+    """
+    if not is_club_admin(by, character.club):
+        raise PermissionDenied
+
+    with transaction.atomic():
+        locked = character.__class__.objects.select_for_update().get(pk=character.pk)
+        if locked.starting_items_marked_done_at:
+            raise StartingItemsMarkError("Starting items are already marked done.")
+        locked.starting_items_marked_done_by = by
+        locked.starting_items_marked_done_at = timezone.now()
+        locked.save(update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"])
+
+    # Update the passed instance
+    character.starting_items_marked_done_by = by
+    character.starting_items_marked_done_at = timezone.now()
+
+
+def undo_starting_items_done(character, *, by):
+    """Undo a previous mark of starting items done by a club admin.
+
+    Args:
+        character: The character to unmark.
+        by: The User who is unmarking (must be a club admin for this character's club).
+
+    Raises:
+        PermissionDenied: If the user is not a club admin for this club.
+        StartingItemsMarkError: If not marked done.
+    """
+    if not is_club_admin(by, character.club):
+        raise PermissionDenied
+
+    with transaction.atomic():
+        locked = character.__class__.objects.select_for_update().get(pk=character.pk)
+        if not locked.starting_items_marked_done_at:
+            raise StartingItemsMarkError("Starting items are not marked done.")
+        locked.starting_items_marked_done_by = None
+        locked.starting_items_marked_done_at = None
+        locked.save(update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"])
+
+    # Update the passed instance
+    character.starting_items_marked_done_by = None
+    character.starting_items_marked_done_at = None
