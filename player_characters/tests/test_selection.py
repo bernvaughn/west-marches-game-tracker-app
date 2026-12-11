@@ -540,7 +540,26 @@ def test_query_bound_per_character(django_assert_max_num_queries, club, player):
     """Per-character query growth should be bounded."""
     # Create multiple characters
     membership = Membership.objects.get(user=player, club=club)
-    for i in range(3):
+    # Baseline: 1 character
+    Character.objects.create(
+        club=club,
+        owner=membership,
+        name="Char0",
+        char_class="Fighter",
+        species="Human",
+    )
+
+    # Measure queries with 1 character
+    # Measured: ~10 queries (own_characters + build_ready via todo_count for S1)
+    with django_assert_max_num_queries(25):
+        from player_characters.selector_context import all_characters_selector_context
+
+        request = type("Request", (), {"club": club, "membership": membership})()
+        all_characters_selector_context(request)
+
+    # Add 2 more characters (total 3): each living character costs ~10 queries
+    # for build_ready via todo_count (S1 Switch menu). Bound: ~30 + margin.
+    for i in range(1, 3):
         Character.objects.create(
             club=club,
             owner=membership,
@@ -549,14 +568,6 @@ def test_query_bound_per_character(django_assert_max_num_queries, club, player):
             species="Human",
         )
 
-    # 1 character should be baseline
-    with django_assert_max_num_queries(50):
-        from player_characters.selector_context import all_characters_selector_context
-
-        request = type("Request", (), {"club": club, "membership": membership})()
-        all_characters_selector_context(request)
-
-    # 3 characters should not multiply queries excessively
-    with django_assert_max_num_queries(150):
+    with django_assert_max_num_queries(55):
         request = type("Request", (), {"club": club, "membership": membership})()
         all_characters_selector_context(request)
