@@ -5,29 +5,16 @@ A proposal never creates an items.Item. A game master or club admin must approve
 
 from typing import Annotated, Any
 
-from django.db import transaction
 from mcp.server.mcpserver import Context
 from pydantic import BeforeValidator
 
-from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
     MAX_IDEMPOTENCY_KEY,
     MAX_NAME,
     MAX_NOTE,
-    MAX_PENDING_PER_CONNECTION,
 )
 from agent_access.models import ProposedChange, ProposedItem
-from agent_access.services import changes as changes_service
-from agent_access.services.pending import (
-    PendingCapExceeded,
-    check_pending_cap,
-    find_by_idempotency_key,
-)
-from items.where_used import usage_warnings
-from ledger.coins import format_coins
-
-from ._common import absolute_url, submit_proposal
 from .server import ToolError, agent_tool
 
 
@@ -57,35 +44,6 @@ def _serialize(p, mcp_ctx):
     }
 
 
-def _serialize_change(change: ProposedChange, mcp_ctx: Context) -> dict[str, Any]:
-    """Serialize a ProposedChange for MCP responses.
-
-    Includes warnings if they were computed and stored on the change object
-    by the caller (via change.item_usage_warnings).
-    """
-    base = {
-        "proposed_change_id": change.pk,
-        "kind": change.kind,
-        "status": change.status,
-        "payload": change.payload,
-        "before": change.before,
-        "applied": change.applied,
-        "note": change.note,
-        "review_url": absolute_url(mcp_ctx, "agent_access:change_detail", change.club, change.pk),
-        "created": change.created.isoformat() if change.created else None,
-        "decided": (
-            change.approved_at.isoformat()
-            if change.approved_at
-            else change.rejected_at.isoformat()
-            if change.rejected_at
-            else change.reversed_at.isoformat()
-            if change.reversed_at
-            else None
-        ),
-    }
-    warnings = getattr(change, "item_usage_warnings", None)
-    if warnings:
-        base["warnings"] = warnings
     return base
 
 
@@ -305,61 +263,6 @@ def propose_item_update(
     if len(raw) == 1:
         raise ToolError("At least one field to change must be provided.")
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="item_update",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        try:
-            check_pending_cap(
-                connection,
-                "item_update",
-                "item update",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "item_update",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    # Compute warnings for rename
-    warnings = []
-    new_name = raw.get("new_name", "").strip()
-    if new_name and new_name.casefold() != name.casefold():
-        from accounts.permissions import can_see_gm_details
-
-        can_see_gm = can_see_gm_details(ctx.user, ctx.club)
-        warnings = usage_warnings(ctx.club, "item_update", raw, can_see_gm=can_see_gm)
-
-    return _serialize_change(change, mcp_ctx) | {
-        "created": created,
-        "warnings": warnings if warnings else None,
-    }
 
 
 @agent_tool
@@ -392,58 +295,6 @@ def propose_item_retire(
 
     raw = {"name": name}
 
-    club = ctx.club
-    connection = ctx.connection
-
-    with transaction.atomic():
-        existing = find_by_idempotency_key(connection, idempotency_key)
-        if existing:
-            return _serialize_change(existing, mcp_ctx) | {"created": False}
-
-        pending_changes = ProposedChange.objects.for_club(club).filter(
-            connection=connection,
-            kind="item_retire",
-            status=ProposedChange.Status.PENDING,
-        )
-        for pending in pending_changes:
-            if pending.payload.get("name", "").strip().casefold() == name.casefold():
-                return _serialize_change(pending, mcp_ctx) | {"created": False}
-
-        try:
-            check_pending_cap(
-                connection,
-                "item_retire",
-                "item retire",
-                MAX_PENDING_PER_CONNECTION,
-            )
-        except PendingCapExceeded as exc:
-            raise ToolError(exc.message) from exc
-
-        try:
-            change, created = changes_service.propose(
-                connection,
-                "item_retire",
-                raw,
-                note=note,
-                idempotency_key=idempotency_key,
-            )
-        except ChangeInvalid as exc:
-            errors = getattr(exc, "errors", {})
-            if errors:
-                msg = "; ".join(f"{k}: {v}" for k, v in errors.items())
-                raise ToolError(f"{exc}: {msg}") from exc
-            raise ToolError(str(exc)) from exc
-
-    # Compute warnings for retire
-    from accounts.permissions import can_see_gm_details
-
-    can_see_gm = can_see_gm_details(ctx.user, ctx.club)
-    warnings = usage_warnings(ctx.club, "item_retire", raw, can_see_gm=can_see_gm)
-
-    return _serialize_change(change, mcp_ctx) | {
-        "created": created,
-        "warnings": warnings if warnings else None,
-    }
 
 
 @agent_tool(read_only=True)
