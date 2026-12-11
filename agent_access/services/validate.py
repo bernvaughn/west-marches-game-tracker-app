@@ -203,20 +203,10 @@ def validate_proposal(
 
         # --- 7. Item usage warnings for retire and rename ---
         if not errors and kind is not None and kind_key in ("item_retire", "item_update"):
-            # For item_update, only warn if new_name differs (case-insensitive)
-            if kind_key == "item_update":
-                new_name = payload.get("new_name", "").strip()
-                if new_name and new_name.casefold() != name.casefold():
-                    can_see_gm = can_see_gm_details(connection.user, connection.club)
-                    warnings.extend(
-                        usage_warnings(connection.club, kind_key, payload, can_see_gm=can_see_gm)
-                    )
-            else:
-                # item_retire always warns if references exist
-                can_see_gm = can_see_gm_details(connection.user, connection.club)
-                warnings.extend(
-                    usage_warnings(connection.club, kind_key, payload, can_see_gm=can_see_gm)
-                )
+            can_see_gm = can_see_gm_details(connection.user, connection.club)
+            warnings.extend(
+                usage_warnings(connection.club, kind_key, payload, can_see_gm=can_see_gm)
+            )
 
         # --- 8. Snapshot + diff on an unsaved ProposedChange ---
         if not errors and kind is not None:

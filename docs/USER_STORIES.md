@@ -1739,14 +1739,7 @@ So a downtime action costs downtime points and nothing else. There is no coin co
 - The same limits are used by `validate` (A24) and by every propose tool, so they cannot drift apart.
 - Every propose tool accepts an idempotency key and enforces the same pending cap. `propose_item` does not do either today.
 
-**A31 Agent sees where an item is used.** As a game master's agent, I want to call `get_item_usage(item_id)` to see everywhere an item is referenced, so I can warn the club before retiring or renaming it. *(agent_access, items)*
-- Returns a structured report with lists (capped at 25 rows each) and totals for: container loot slots, shop stock, quest requirements, quest rewards, downtime rewards, starting equipment lines.
-- Also returns aggregate counts only: characters holding the item (and total units), player stalls offering it, pending starting equipment requests, magic starting slots referencing it, pending batch lines naming it.
-- GM-only unknown container slots are hidden from callers who cannot see GM details.
-- The same data powers warnings in `propose_item_retire`, `propose_item_update` (when renaming), `validate`, and the admin review page.
-- Warn only: approval is never blocked, and no reference is changed automatically.
-
-**A32 Shops can stock items that are still proposed.** As a game master's agent, I want to propose a shop, or stock for a shop, that includes new items in the same bundle, so an admin approves the items and the shop's stock in one step. *(agent_access, shops, items)*
+**A31 Shops can stock items that are still proposed.** As a game master's agent, I want to propose a shop, or stock for a shop, that includes new items in the same bundle, so an admin approves the items and the shop's stock in one step. *(agent_access, shops, items)*
 - Added at the owner's request on 2026-12-03. Today a stock line can only name an item that already exists (`item_id`), and `propose_shop_stock` needs a shop that already exists.
 - A bundle (A20) can hold new items, a new shop (A10), and stock lines for that shop or for an existing shop (A9, `propose_shop_stock`).
 - A stock line can name an item by catalogue id or by a bundle temp id. A stock line can name its shop by shop id or by a bundle temp id.
@@ -1754,6 +1747,13 @@ So a downtime action costs downtime points and nothing else. There is no coin co
 - Approval creates the items, then the shop, then its stock, all together. Rejection creates nothing. An admin can still approve one item alone. The shop's stock then waits for its items.
 - Undo works as in A20 and A13: it is refused with a reason if the shop or an item was changed or used since.
 - This changes A10 and A20.
+
+**A32 Agents propose quests.** As a game master's agent, I want to propose a quest, a change to a quest, or the retirement of a quest, so a whole themed set can be drafted without entering the quest by hand. *(agent_access, quests, items)*
+- Add `propose_quest`, `propose_quest_update` and `propose_quest_retire`. They work like the downtime action ones (A16, A17). A club admin approves them (A18). Nothing exists or changes until then.
+- A quest has a name, a description, a start and end date (Q2), a completion limit for the club and one per character (Q3), a list of required items with quantities, and a list of rewards (coins, items with quantities, or both) (Q1). Coins cannot be required, since quests take items only.
+- A required item or a reward item names a catalogue item by `item_id`, or an item in the same bundle by `item_ref` (A20).
+- Update and retire name the quest the way downtime actions are named. They refuse with a clear reason if the quest changed since the proposal (the same stale check as A17 and A18). Quests are never deleted. Retiring sets an end date.
+- A bundle (A20, A31) can hold one quest alongside its items, shops, stock and downtime action. Approval creates everything together and rejection creates nothing. The quest waits for its items.
 
 Settled: roll outcomes (A19) are dropped, the loot table (A21) is the existing container slots, and downtime actions cost only downtime points with no limits besides their dates (A22). Nothing is open.
 
@@ -3308,6 +3308,13 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - **Player-written items (U159-U163).** A free-text inventory entry with a name and quantity, no value, and no sale. Admins review, promote, merge, or match them to catalogue items, and the player gets a note.
 - **Where things are spent.** Items are spent at quests, coins at shops, and downtime points at downtime actions. A downtime action costs downtime points only, and only its start and end dates limit it. Points are loosely about days, but the site does not tie them to days (A22).
 - **Left for later.** Lore and the donate service.
+
+**A63 Agent sees where an item is used.** As a game master's agent, I want to call `get_item_usage(item_id)` to see everywhere an item is referenced, so I can warn the club before retiring or renaming it. *(agent_access, items)*
+- Returns a structured report with lists (capped at 25 rows each) and totals for: container loot slots, shop stock, quest requirements, quest rewards, downtime rewards, starting equipment lines.
+- Also returns aggregate counts only: characters holding the item (and total units), player stalls offering it, pending starting equipment requests, magic starting slots referencing it, pending batch lines naming it.
+- GM-only unknown container slots are hidden from callers who cannot see GM details.
+- The same data powers warnings in `propose_item_retire`, `propose_item_update` (when renaming), `validate`, and the admin review page.
+- Warn only: approval is never blocked, and no reference is changed automatically.
 
 ## Database and feature notes
 

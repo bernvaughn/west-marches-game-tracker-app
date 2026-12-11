@@ -73,7 +73,8 @@ def test_get_item_usage_unknown_slot_hidden_for_non_gm(gm_connection, club, item
     add_slot(container, [(item, 1, 1, 1)], chance_pct=100, unknown=True)
 
     data = get_item_usage(ctx, item.pk)
-    assert data["container_slots_total"] == 1
+    # Non-GM total should EXCLUDE unknown slots (fixed leak)
+    assert data["container_slots_total"] == 0
     assert data["container_slots"] == []
 
 

@@ -95,12 +95,31 @@ def test_item_usage_unknown_slot_hidden_for_non_gm(club, item):
     add_slot(container, [(item, 1, 1, 1)], chance_pct=100, unknown=True)
 
     report_non_gm = item_usage(club, item, can_see_gm=False)
-    assert report_non_gm["container_slots_total"] == 1  # total counts all
-    assert report_non_gm["container_slots"] == []  # but rows are empty
+    # Non-GM total should EXCLUDE unknown slots (fixed leak)
+    assert report_non_gm["container_slots_total"] == 0
+    assert report_non_gm["container_slots"] == []
 
     report_gm = item_usage(club, item, can_see_gm=True)
+    # GM total should INCLUDE unknown slots
     assert report_gm["container_slots_total"] == 1
     assert len(report_gm["container_slots"]) == 1
+
+
+def test_item_usage_unknown_slot_no_warning_for_non_gm(club, item):
+    """usage_warnings returns [] when only unknown slots exist for non-GM."""
+    from items.where_used import usage_warnings
+
+    container = make_container(club, name="Mystery Box")
+    add_slot(container, [(item, 1, 1, 1)], chance_pct=100, unknown=True)
+
+    # Non-GM should get no warnings (unknown slots filtered out)
+    warnings = usage_warnings(club, "item_retire", {"name": item.name}, can_see_gm=False)
+    assert warnings == []
+
+    # GM should get warnings (unknown slots visible)
+    warnings_gm = usage_warnings(club, "item_retire", {"name": item.name}, can_see_gm=True)
+    assert len(warnings_gm) == 1
+    assert "container loot slot" in warnings_gm[0]
 
 
 def test_item_usage_shop_stock(club, item):

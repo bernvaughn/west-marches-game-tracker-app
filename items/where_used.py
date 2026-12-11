@@ -291,6 +291,10 @@ def _get_container_slots(club, item: Item, can_see_gm: bool) -> dict[str, Any]:
         .order_by("slot__container__name", "slot__position", "id")
     )
 
+    # Filter unknown slots for non-GM before counting to avoid leaking info
+    if not can_see_gm:
+        qs = qs.filter(slot__unknown=False)
+
     rows = []
     total = 0
     for opt in qs:
@@ -299,9 +303,6 @@ def _get_container_slots(club, item: Item, can_see_gm: bool) -> dict[str, Any]:
             continue
         slot = opt.slot
         container = slot.container
-        if slot.unknown and not can_see_gm:
-            # GM-only: skip unknown slots for non-GM
-            continue
         rows.append(
             {
                 "container_id": container.pk,
