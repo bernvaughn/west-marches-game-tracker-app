@@ -35,7 +35,6 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
         return "", ""
 
     user = membership.user
-    member_name = membership.user.display_name or membership.user.email
 
     # Check for existing answer at send time
     existing = PlayerRSVP.objects.filter(
@@ -89,7 +88,8 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
     html_parts = []
 
     card_style = (
-        "margin: 16px 0; padding: 0; border: 1px solid #e1e4e8; border-radius: 6px; overflow: hidden;"
+        "margin: 16px 0; padding: 0; border: 1px solid #e1e4e8; "
+        "border-radius: 6px; overflow: hidden;"
     )
     html_parts.append(f'<div style="{card_style}">')
 
@@ -122,7 +122,9 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
     )
     cell_style = "padding: 8px; width: 33.3333%;"
 
-    html_parts.append('<table role="presentation" style="width: 100%; border-collapse: collapse;">')
+    html_parts.append(
+        '<table role="presentation" style="width: 100%; border-collapse: collapse;">'
+    )
     html_parts.append('<tr>')
 
     for answer in answers_to_offer:
@@ -149,6 +151,3 @@ def _ttl_until_session_start(session) -> timedelta:
         # Session already started, minimum TTL
         return timedelta(minutes=1)
     return session.starts_at - now
-
-    # Note: Member name is no longer repeated in the card, so no escaping needed there.
-    # If the card title ever shows the member name, use escape(member_name).

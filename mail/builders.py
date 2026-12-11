@@ -27,7 +27,7 @@ def render_extras(kind: str, context: dict) -> tuple[str, str]:
     """Render all extras for a kind, concatenating their output in order."""
     text_parts = []
     html_parts = []
-    for order, fn in sorted(_extras_registry.get(kind, []), key=lambda x: x[0]):
+    for _order, fn in sorted(_extras_registry.get(kind, []), key=lambda x: x[0]):
         t, h = fn(context)
         text_parts.append(t)
         html_parts.append(h)
