@@ -18,7 +18,9 @@ console errors or warnings.
 The test script is preserved in this repository at `scripts/flow_check.py`. It
 can be re-run for future regression checks against a running dev server.
 
-See the script header for prerequisites and usage.
+See the script header for prerequisites and usage. The script takes the demo
+password from the `DEMO_PASSWORD` env var or `--password`; `seed_demo` prints
+it as "Password for all:".
 
 ## Flows tested
 
