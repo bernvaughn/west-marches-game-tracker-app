@@ -1,0 +1,9 @@
+{% comment %}_inventory_lock_notice: shown when a character's inventory is locked.
+   Context: reason (str), url (str, optional).
+   Uses alert-warning styling with a "Claim starting items" link when url is set.{% endcomment %}
+{% if reason %}
+  {% include "components/alert.html" with level="warning" title="Inventory locked" text=reason %}
+  {% if url %}
+    <p class="wm-lock-action"><a href="{{ url }}" class="btn btn-outline-warning btn-sm">Claim starting items</a></p>
+  {% endif %}
+{% endif %}
