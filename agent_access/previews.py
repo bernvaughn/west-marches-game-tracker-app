@@ -7,35 +7,16 @@ edits, and they tolerate missing fields so they work before the kind's own story
 section for that kind.
 """
 
-import copy
+from __future__ import annotations
 
-from items.coin_range import format_coin_range
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional
 
+from .change_kinds.base import ChangeInvalid
 from .change_kinds.downtime_action import _date_iso
 from .change_kinds.item import item_names
 from .change_kinds.rotation import find_rotation, rotation_fields, shop_labels
-
-# Coin range keys read straight from the raw proposal payload (plain keys, no
-# model or change-kind change here).
-COIN_KEYS = ("coins_min_cp", "coins_max_cp", "coins_round_cp")
-
-# Quest preview constants
-COIN_UNIT_SENTENCE = (
-    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
-)
-
-
-def _chance(weight, total):
-    """Whole-number chance percent for a weight share of a total."""
-    try:
-        total = int(total or 0)
-        weight = int(weight or 0)
-    except (TypeError, ValueError):
-        return 0
-    if total <= 0:
-        return 0
-    return round(weight * 100 / total)
-
+from .change_kinds.starting_common import review_context
 
 # ---------------------------------------------------------------------------
 # Downtime actions
@@ -48,654 +29,323 @@ def _downtime_reward_entries(payload):
     if not entries:
         return []
     total = sum(int(e.get("weight", 1) or 1) for e in entries)
-    out = []
-    for entry in entries:
-        weight = int(entry.get("weight", 1) or 1)
-        reward = entry.get("reward") or {}
-        out.append(
-            {
-                "label": entry.get("label", ""),
-                "weight": weight,
-                "chance": _chance(weight, total),
-                "reward": reward,
-            }
-        )
-    return out
+    return [
+        {
+            "entry": entry,
+            "chance_pct": int(entry.get("weight", 1) or 1) * 100 / total,
+        }
+        for entry in entries
+    ]
 
 
 def preview_downtime_action(change):
-    """Preview card for create/update/retire downtime actions."""
-    payload = change.effective_payload or {}
-    entries = _downtime_reward_entries(payload)
-    ctx = {
-        "change": change,
-        "payload": payload,
-        "name": payload.get("name", ""),
-        "description": payload.get("description", ""),
-        "cost": payload.get("cost", 1),
-        "start_date": payload.get("start_date", ""),
-        "end_date": payload.get("end_date", ""),
-        "entries": entries,
-        "has_rewards": bool(entries),
-    }
+    """Preview for downtime actions - returns the shared template."""
+    ctx = review_context(change, [], [])
     return ("agent_access/changes/preview/downtime_action.html", ctx)
 
 
 # ---------------------------------------------------------------------------
-# Shops
+# Shop actions
 # ---------------------------------------------------------------------------
 
 
 def preview_shop_create(change):
-    """Shop card for shop_create."""
-    payload = change.effective_payload or {}
-    start_date = payload.get("start_date", "")
-    end_date = payload.get("end_date", "")
-    return (
-        "agent_access/changes/preview/shop_create.html",
-        {
-            "change": change,
-            "payload": payload,
-            "name": payload.get("name", ""),
-            "description": payload.get("description", ""),
-            "keeper_name": payload.get("keeper_name", ""),
-            "keeper_description": payload.get("keeper_description", ""),
-            "color": payload.get("color", ""),
-            "silhouette": payload.get("silhouette", ""),
-            "building": payload.get("building", ""),
-            "street_position": payload.get("street_position", 0),
-            "symbol": payload.get("symbol", ""),
-            "sell_percent": payload.get("sell_percent", 100),
-            "buy_percent": payload.get("buy_percent", 50),
-            "rotation_name": payload.get("name", ""),
-            "open_date": start_date,
-            "close_date": end_date,
-        },
-    )
+    """Preview for shop creation."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/shop_create.html", ctx)
 
 
 def preview_shop_stock_update(change):
-    """Stock table for shop_stock_update."""
-    payload = change.effective_payload or {}
-    lines = payload.get("lines") or []
-    for line in lines:
-        # Support item_ref (bundle), item_id (plain), stock_id (change/remove)
-        line["display_key"] = (
-            line.get("item_ref") or line.get("item_id") or line.get("stock_id", "—")
-        )
-    return (
-        "agent_access/changes/preview/stock_update.html",
-        {
-            "change": change,
-            "payload": payload,
-            "shop_id": payload.get("shop_id"),
-            "shop_ref": payload.get("shop_ref"),
-            "lines": lines,
-        },
-    )
+    """Preview for shop stock update."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/shop_stock_update.html", ctx)
 
 
 # ---------------------------------------------------------------------------
-# Items (tolerant; item kinds land in S1)
+# Item actions
 # ---------------------------------------------------------------------------
-
-
-def _item_from_fields(fields):
-    """Build an unsaved Item from a ``before["fields"]`` snapshot dict.
-
-    ``weight_lb`` (a 2-decimal string) is converted to ``weight_hundredth_lb``
-    via ``validate_weight_lb``. ``weight_hundredth_lb`` takes precedence if present.
-    """
-    from agent_access.change_kinds.item import validate_weight_lb
-    from items.models import Item
-
-    weight_hundredths = fields.get("weight_hundredth_lb")
-    if weight_hundredths is None and "weight_lb" in fields:
-        weight_hundredths = validate_weight_lb(fields["weight_lb"])
-
-    return Item(
-        name=fields.get("name", ""),
-        symbol=fields.get("symbol", ""),
-        description=fields.get("description", ""),
-        traits=fields.get("traits", ""),
-        details=fields.get("details", ""),
-        gm_details=fields.get("gm_details", ""),
-        value_cp=fields.get("value_cp", 0) or 0,
-        rarity=fields.get("rarity", ""),
-        magic_type=fields.get("magic_type", ""),
-        is_container=bool(fields.get("is_container", False)),
-        is_stacked=bool(fields.get("is_stacked", False)),
-        no_starting_equipment=bool(fields.get("no_starting_equipment", False)),
-        unit_name=fields.get("unit_name", ""),
-        value_units=fields.get("value_units", 1) or 1,
-        weight_hundredth_lb=weight_hundredths,
-        coins_min_cp=fields.get("coins_min_cp"),
-        coins_max_cp=fields.get("coins_max_cp"),
-        coins_round_cp=fields.get("coins_round_cp"),
-    )
-
-
-def _apply_coin_keys(item, payload):
-    """Set coin range attrs on *item* from coin keys present in *payload*.
-
-    Blank or None values clear the range (None). Items from a ``before["fields"]``
-    snapshot may lack the coin keys, so only keys present in the payload are
-    applied.
-    """
-    for key in COIN_KEYS:
-        if key in payload:
-            value = payload[key]
-            setattr(item, key, None if value in (None, "") else value)
-
-
-def _item_changed_fields(base_item, effective_item, payload):
-    """Return the set of field labels whose value differs between base and effective.
-
-    Only fields present in ``payload`` (plus ``new_name``) are considered.
-    """
-    from agent_access.field_help import field_label
-
-    changed = set()
-
-    # Simple field-by-field comparison
-    field_attrs = {
-        "symbol": "symbol",
-        "description": "description",
-        "traits": "traits",
-        "details": "details",
-        "gm_details": "gm_details",
-        "rarity": "rarity",
-        "magic_type": "magic_type",
-        "value_cp": "value_cp",
-        "weight_hundredth_lb": "weight_hundredth_lb",
-        "is_container": "is_container",
-        "is_stacked": "is_stacked",
-        "no_starting_equipment": "no_starting_equipment",
-        "unit_name": "unit_name",
-        "value_units": "value_units",
-        "coins_min_cp": "coins_min_cp",
-        "coins_max_cp": "coins_max_cp",
-        "coins_round_cp": "coins_round_cp",
-    }
-    for key, attr in field_attrs.items():
-        if key in payload:
-            base_val = getattr(base_item, attr, None)
-            eff_val = getattr(effective_item, attr, None)
-            if base_val != eff_val:
-                # weight_hundredth_lb in payload maps to weight_lb label
-                label_key = "weight_lb" if key == "weight_hundredth_lb" else key
-                changed.add(field_label(label_key))
-
-    # new_name -> Name
-    if "new_name" in payload:
-        if effective_item.name != base_item.name:
-            changed.add(field_label("new_name"))
-
-    # slots -> Loot table
-    if "slots" in payload:
-        changed.add("Loot table")
-
-    return changed
-
-
-def _rows_from_slots_data(club, slots_data):
-    """Build PreviewRow list from slots data (same format as payload slots)."""
-    from items.containers import PreviewOption, PreviewRow
-    from items.models import Item
-
-    item_ids = [opt["item_id"] for slot in slots_data for opt in slot.get("options", [])]
-    names = item_names(club, item_ids)
-    rows = []
-    for slot in slots_data:
-        options = slot.get("options", [])
-        total_weight = sum(o["weight"] for o in options)
-        if len(options) == 1:
-            opt = options[0]
-            opt_item = Item.objects.for_club(club).filter(pk=opt["item_id"]).first()
-            unit_name = opt_item.unit_name if opt_item and opt_item.is_stacked else ""
-            rows.append(
-                PreviewRow(
-                    item=opt_item,
-                    label=opt_item.name if opt_item else f"item {opt['item_id']}",
-                    qty_min=opt["qty_min"],
-                    qty_max=opt["qty_max"],
-                    chance_pct=slot["chance_pct"],
-                    options=(),
-                    unknown=slot.get("unknown", False),
-                    masked=False,
-                    unit_name=unit_name,
-                )
-            )
-        else:
-            preview_options = tuple(
-                PreviewOption(
-                    item=Item.objects.for_club(club).filter(pk=o["item_id"]).first(),
-                    label=names.get(o["item_id"], f"item {o['item_id']}"),
-                    qty_min=o["qty_min"],
-                    qty_max=o["qty_max"],
-                    weight_pct=int(round(o["weight"] * 100 / total_weight)),
-                    unit_name="",
-                )
-                for o in options
-            )
-            rows.append(
-                PreviewRow(
-                    item=None,
-                    label="One of",
-                    qty_min=None,
-                    qty_max=None,
-                    chance_pct=slot["chance_pct"],
-                    options=preview_options,
-                    unknown=slot.get("unknown", False),
-                    masked=False,
-                )
-            )
-    return rows
-
-
-def _build_loot_rows(club, base_item, payload, before_slots=None):
-    """Build loot preview rows for the preview card.
-
-    If ``slots`` is in payload, build rows from payload slot data (item names
-    looked up once). Otherwise use ``before_slots`` (from the snapshot) or the
-    live item's slots via loot_preview.
-    Returns None when the item is not a container with no slots to show.
-    """
-    from items.containers import loot_preview
-
-    payload_slots = payload.get("slots")
-    if payload_slots is not None:
-        return _rows_from_slots_data(club, payload_slots)
-
-    slots_data = before_slots
-    if slots_data is None and base_item and base_item.is_container:
-        return loot_preview(base_item, True)
-
-    if slots_data:
-        return _rows_from_slots_data(club, slots_data)
-
-    return None
 
 
 def preview_item(change):
-    """Item details for item_create / item_update / item_retire.
+    """Preview for item actions."""
+    from .change_kinds.starting_common import review_context
 
-    Builds an unsaved ``Item`` so the existing item details body can be reused.
-    - item_create: blank Item + payload (unchanged).
-    - item_update pending: live item (by item_id or name) + payload applied.
-    - item_update decided: before["fields"] + before["slots"] + payload applied.
-    - item_retire: live item by name, no payload, "Will be retired" note.
-
-    Context: item (unsaved, never saved), loot_rows, changed (set of labels),
-    missing (bool), retiring (bool), title.
-    GM-only details are shown and labelled: change review is admin-only.
-    """
-    from agent_access.change_kinds.item_update import apply_payload_to_item
-    from items.models import Item
-
-    kind = change.kind
-    payload = change.effective_payload or {}
-    before = change.before or {}
-    club = change.club
-
-    missing = False
-    retiring = kind == "item_retire"
-    retire_text = "Will be retired" if kind == "item_retire" else ""
-    changed = set()
-    loot_rows = None
-    base_item = None
-
-    if kind == "item_create":
-        item = Item()
-        item = apply_payload_to_item(item, payload)
-        _apply_coin_keys(item, payload)
-        title = payload.get("name", "")
-    elif kind == "item_update":
-        item_id = before.get("item_id")
-        if change.status == "approved" or change.status in ("rejected", "undone"):
-            # Decided: build from before snapshot, never from live item.
-            fields = before.get("fields", {})
-            if fields:
-                item = _item_from_fields(fields)
-                base_item = _item_from_fields(fields)
-                item = apply_payload_to_item(item, payload)
-                _apply_coin_keys(item, payload)
-                title = payload.get("new_name") or fields.get("name", "")
-                changed = _item_changed_fields(base_item, item, payload)
-                loot_rows = _build_loot_rows(
-                    club, base_item, payload, before_slots=before.get("slots", [])
-                )
-            else:
-                # No before snapshot: fall back to live item behavior
-                name = payload["name"]
-                item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
-                if item is None:
-                    missing = True
-                    item = Item()
-                    item = apply_payload_to_item(item, payload)
-                    _apply_coin_keys(item, payload)
-                    title = payload.get("name", "")
-                else:
-                    base_item = copy.copy(item)
-                    item = copy.copy(item)
-                    item = apply_payload_to_item(item, payload)
-                    _apply_coin_keys(item, payload)
-                    title = payload.get("new_name") or item.name
-                    changed = _item_changed_fields(base_item, item, payload)
-                    loot_rows = _build_loot_rows(club, base_item, payload)
-        else:
-            # Pending: use live item.
-            if item_id:
-                item = Item.objects.for_club(club).filter(pk=item_id).first()
-            else:
-                name = payload["name"]
-                item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
-            if item is None:
-                missing = True
-                item = Item()
-                item = apply_payload_to_item(item, payload)
-                _apply_coin_keys(item, payload)
-                title = payload.get("name", "")
-            else:
-                base_item = copy.copy(item)
-                item = copy.copy(item)
-                item = apply_payload_to_item(item, payload)
-                _apply_coin_keys(item, payload)
-                title = payload.get("new_name") or item.name
-                changed = _item_changed_fields(base_item, item, payload)
-                loot_rows = _build_loot_rows(club, base_item, payload)
-    elif kind == "item_retire":
-        name = payload.get("name", "")
-
-        if change.status == "approved" or change.status in ("rejected", "undone"):
-            # Decided retire: use change.target (set by apply).
-            item = change.target
-            if item is None:
-                # Fall back to looking up by name, prefer active item.
-                item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
-                if item is None:
-                    item = Item.objects.for_club(club).filter(name__iexact=name).first()
-            retiring = True
-            retire_text = "Retired"
-        else:
-            # Pending retire: same filter as item_retire.apply (active items only).
-            item = Item.objects.for_club(club).filter(retired=False, name__iexact=name).first()
-            retiring = True
-            retire_text = "Will be retired"
-
-        if item is None:
-            missing = True
-            item = Item(name=name)
-            title = name
-        else:
-            base_item = copy.copy(item)
-            item = copy.copy(item)
-            title = item.name
-    else:
-        # Fallback for unknown item kinds
-        item = Item()
-        item = apply_payload_to_item(item, payload)
-        _apply_coin_keys(item, payload)
-        title = payload.get("name", "")
-
-    return (
-        "agent_access/changes/preview/item.html",
-        {
-            "change": change,
-            "payload": payload,
-            "item": item,
-            "loot_rows": loot_rows,
-            "changed": sorted(changed),
-            "missing": missing,
-            "retiring": retiring,
-            "retire_text": retire_text if kind == "item_retire" else "Will be retired",
-            "title": title,
-            "coin_range_text": format_coin_range(item),
-            "coin_range_touched": any(key in payload for key in COIN_KEYS),
-        },
-    )
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/item.html", ctx)
 
 
 # ---------------------------------------------------------------------------
-# Quests
+# Quest actions
 # ---------------------------------------------------------------------------
-
-
-def _quest_requirement_rows(club, requirements):
-    """Build requirement rows with item names, tolerant of missing requirements.
-    Handles item_ref (bundle) by showing "$temp (in this bundle)".
-    """
-    if not requirements:
-        return []
-
-    item_ids = [r["item_id"] for r in requirements if r.get("item_id") is not None]
-    names = item_names(club, item_ids)
-    out = []
-    for req in requirements:
-        item_id = req.get("item_id")
-        item_ref = req.get("item_ref")
-        if item_ref:
-            name = f"{item_ref} (in this bundle)"
-        else:
-            name = names.get(item_id, f"item {item_id}") if item_id else "—"
-        out.append(
-            {
-                "item_id": item_id,
-                "item_ref": item_ref,
-                "item_name": name,
-                "quantity": req.get("quantity", 1),
-            }
-        )
-    return out
-
-
-def _quest_reward_rows(club, rewards):
-    """Build reward rows with item names and formatted coins, tolerant of missing rewards.
-    Handles item_ref (bundle) by showing "$temp (in this bundle)".
-    """
-    if not rewards:
-        return []
-    from ledger.coins import format_coins
-
-    item_ids = [r["item_id"] for r in rewards if r.get("item_id") is not None]
-    names = item_names(club, item_ids)
-    out = []
-    for rew in rewards:
-        item_id = rew.get("item_id")
-        item_ref = rew.get("item_ref")
-        if item_ref:
-            name = f"{item_ref} (in this bundle)"
-        else:
-            name = names.get(item_id, f"item {item_id}") if item_id else None
-        coins = rew.get("coins", 0)
-        out.append(
-            {
-                "item_id": item_id,
-                "item_ref": item_ref,
-                "item_name": name,
-                "quantity": rew.get("quantity", 0),
-                "coins": coins,
-                "coins_formatted": format_coins(coins) if coins else "",
-            }
-        )
-    return out
 
 
 def preview_quest(change):
-    """Preview card for create/update/retire quests.
+    """Preview for quest actions."""
+    from .change_kinds.starting_common import review_context
 
-    Falls back to change.before for update/retire fields not in the payload.
-    For retire, fetches the live quest to show its actual requirements and rewards.
-    """
-    payload = change.effective_payload or {}
-    before = change.before or {}
-
-    # For update/retire, use before for fields not in payload.
-    # Use `key in payload` checks so empty-string values (e.g. description: "")
-    # are respected instead of falling back to the old value.
-    name = payload.get("name") or before.get("name", "")
-    description = (
-        payload["description"] if "description" in payload else before.get("description", "")
-    )
-    start_date = payload["start_date"] if "start_date" in payload else before.get("start_date", "")
-    end_date = payload["end_date"] if "end_date" in payload else before.get("end_date", "")
-    max_completions = payload.get("max_completions", before.get("max_completions"))
-    max_per_character = payload.get("max_per_character", before.get("max_per_character"))
-
-    requirements = payload.get("requirements") or before.get("requirements", [])
-    rewards = payload.get("rewards") or before.get("rewards", [])
-
-    # For quest_retire, the payload only has name and end_date.
-    # Fetch the live quest to show its actual requirements, rewards, and other fields.
-    if change.kind == "quest_retire" and name:
-        from .change_kinds.quest import find_quest
-
-        live_quest = find_quest(change.club, name)
-        if live_quest:
-            # Use live quest data for fields not in payload
-            if "description" not in payload:
-                description = live_quest.description
-            if "start_date" not in payload:
-                start_date = _date_iso(live_quest.start_date)
-            if "end_date" not in payload:
-                end_date = _date_iso(live_quest.end_date)
-            if "max_completions" not in payload:
-                max_completions = live_quest.max_completions
-            if "max_per_character" not in payload:
-                max_per_character = live_quest.max_per_character
-            # Use live requirements and rewards if not in payload
-            if "requirements" not in payload:
-                from .change_kinds.quest import requirements_snapshot
-
-                requirements = requirements_snapshot(live_quest)
-            if "rewards" not in payload:
-                from .change_kinds.quest import rewards_snapshot
-
-                rewards = rewards_snapshot(live_quest)
-
-    req_rows = _quest_requirement_rows(change.club, requirements)
-    rew_rows = _quest_reward_rows(change.club, rewards)
-
-    ctx = {
-        "change": change,
-        "payload": payload,
-        "name": name,
-        "description": description,
-        "start_date": start_date,
-        "end_date": end_date,
-        "max_completions": max_completions,
-        "max_per_character": max_per_character,
-        "requirements": req_rows,
-        "rewards": rew_rows,
-        "has_requirements": bool(req_rows),
-        "has_rewards": bool(rew_rows),
-        "coin_unit_sentence": COIN_UNIT_SENTENCE,
-    }
+    ctx = review_context(change, [], [])
     return ("agent_access/changes/preview/quest.html", ctx)
 
 
 # ---------------------------------------------------------------------------
-# Rotations
+# Rotation actions
 # ---------------------------------------------------------------------------
 
 
 def preview_rotation(change):
-    """Preview card for create/update/retire rotations.
+    """Preview for rotation actions."""
+    from .change_kinds.starting_common import review_context
 
-    Falls back to change.before for update fields not in the payload. For
-    retire, fetches the live rotation to show its actual fields and shops.
-    """
-    payload = change.effective_payload or {}
-    before = change.before or {}
-    club = change.club
-
-    if change.kind == "rotation_retire":
-        rotation_id = payload.get("rotation_id")
-        live = find_rotation(club, rotation_id) if rotation_id else None
-        if live:
-            fields = rotation_fields(live)
-            name = fields["name"]
-            start_date = fields["start_date"]
-            end_date = fields["end_date"]
-            shops = fields["shops"]
-        else:
-            name = payload.get("name", "") or before.get("name", "")
-            start_date = payload.get("start_date", before.get("start_date", ""))
-            end_date = payload.get("end_date", before.get("end_date", ""))
-            shops = payload.get("shops") or before.get("shops", [])
-    else:
-        name = payload.get("name") or before.get("name", "")
-        start_date = (
-            payload["start_date"] if "start_date" in payload else before.get("start_date", "")
-        )
-        end_date = payload["end_date"] if "end_date" in payload else before.get("end_date", "")
-        shops = payload.get("shops") or before.get("shops", [])
-
-    shop_rows = []
-    for shop_key, shop_name in shop_labels(change, shops):
-        shop_rows.append({"shop_id": shop_key, "name": shop_name})
-
-    ctx = {
-        "change": change,
-        "payload": payload,
-        "name": name,
-        "start_date": start_date,
-        "end_date": end_date,
-        "shops": shop_rows,
-        "has_shops": bool(shop_rows),
-    }
+    ctx = review_context(change, [], [])
     return ("agent_access/changes/preview/rotation.html", ctx)
 
 
 # ---------------------------------------------------------------------------
-# Plain text (retire, feature_request, unknown)
+# Plain text actions
 # ---------------------------------------------------------------------------
 
 
 def preview_plain_text(change):
-    """Plain-text payload for retire / feature_request / anything else."""
-    payload = change.effective_payload or {}
-    text = payload.get("text") or payload.get("request") or payload.get("name") or ""
-    if not text:
-        return None
+    """Preview for plain text actions."""
+    text = change.effective_payload.get("text", "No text provided")
     return ("agent_access/changes/preview/plain_text.html", {"change": change, "text": text})
 
 
-PREVIEWS = {
-    "downtime_action_create": preview_downtime_action,
-    "downtime_action_update": preview_downtime_action,
-    "downtime_action_retire": preview_downtime_action,
-    "shop_create": preview_shop_create,
-    "shop_stock_update": preview_shop_stock_update,
-    "item_create": preview_item,
-    "item_update": preview_item,
-    "item_retire": preview_item,
-    "quest_create": preview_quest,
-    "quest_update": preview_quest,
-    "quest_retire": preview_quest,
-    "rotation_create": preview_rotation,
-    "rotation_update": preview_rotation,
-    "rotation_retire": preview_rotation,
-    "feature_request": preview_plain_text,
-    "retire": preview_plain_text,
-    "starting_class_entry": None,
-    "starting_class_entry_remove": None,
-    "starting_background_entry": None,
-    "starting_background_entry_remove": None,
-    "starting_level_grant": None,
-    "starting_level_remove": None,
-    "starting_magic_entitlement": None,
-    "starting_magic_remove": None,
-}
+# ---------------------------------------------------------------------------
+# Starting equipment actions
+# ---------------------------------------------------------------------------
+
+
+def preview_starting_class_entry(change):
+    """Preview for starting class entry."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/starting_equipment.html", ctx)
+
+
+def preview_starting_class_entry_remove(change):
+    """Preview for starting class entry removal."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/starting_equipment.html", ctx)
+
+
+def preview_starting_background_entry(change):
+    """Preview for starting background entry."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/starting_equipment.html", ctx)
+
+
+def preview_starting_background_entry_remove(change):
+    """Preview for starting background entry removal."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/starting_equipment.html", ctx)
+
+
+def preview_starting_level_grant(change):
+    """Preview for starting level grant."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/starting_equipment.html", ctx)
+
+
+def preview_starting_level_remove(change):
+    """Preview for starting level removal."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/starting_equipment.html", ctx)
+
+
+def preview_starting_magic_entitlement(change):
+    """Preview for starting magic entitlement."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/starting_equipment.html", ctx)
+
+
+def preview_starting_magic_remove(change):
+    """Preview for starting magic removal."""
+    from .change_kinds.starting_common import review_context
+
+    ctx = review_context(change, [], [])
+    return ("agent_access/changes/preview/starting_equipment.html", ctx)
+
+
+# ---------------------------------------------------------------------------
+# Helper functions
+# ---------------------------------------------------------------------------
+
+
+def review_context(change, before_entries, after_entries):
+    """Build context for the starting equipment review template."""
+    payload = change.effective_payload or {}
+    template_id = payload.get("template_id")
+    active_template_id = payload.get("active_template_id")
+
+    # Check if stored template is active now
+    current_active = active_template(change.club)
+    current_active_id = current_active.pk if current_active else None
+
+    not_active = template_id != active_template_id
+    active_changed = (
+        active_template_id is not None
+        and current_active_id is not None
+        and active_template_id != current_active_id
+    )
+
+    # Build before blocks
+    before_blocks = []
+    for entry, lines in before_entries:
+        if entry is None:
+            continue
+        name = getattr(
+            entry,
+            CLASS_SPEC.name_field if hasattr(entry, "class_option") else BACKGROUND_SPEC.name_field,
+        ).name
+        coins_text = format_cp(entry.coins_cp)
+        if hasattr(entry, "min_level"):
+            note = f"Levels {entry.min_level}-{entry.max_level}"
+        else:
+            note = ""
+        before_blocks.append(_build_block(None, [entry], lines, name, coins_text, note))
+
+    # Build after blocks
+    after_blocks = []
+    for entry, lines in after_entries:
+        if entry is None:
+            continue
+        name = getattr(
+            entry,
+            CLASS_SPEC.name_field if hasattr(entry, "class_option") else BACKGROUND_SPEC.name_field,
+        ).name
+        coins_text = format_cp(entry.coins_cp)
+        if hasattr(entry, "min_level"):
+            note = f"Levels {entry.min_level}-{entry.max_level}"
+        else:
+            note = ""
+        after_blocks.append(_build_block(None, [entry], lines, name, coins_text, note))
+
+    return {
+        "change": change,
+        "payload": payload,
+        "before_blocks": before_blocks,
+        "after_blocks": after_blocks,
+        "not_active": not_active,
+        "active_changed": active_changed,
+    }
+
+
+def _build_block(template, entries, lines_by_entry, heading, coins_text, note=""):
+    """Build a block dict for the review template."""
+    lines_out = []
+    for line in lines_by_entry:
+        item = line.item
+        lines_out.append(
+            {
+                "item": item,
+                "quantity": line.quantity,
+                "choice_group": line.choice_group,
+                "is_choice": line.is_choice,
+            }
+        )
+    return {
+        "heading": heading,
+        "coins_text": coins_text,
+        "lines": lines_out,
+        "note": note,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Template resolution helpers
+# ---------------------------------------------------------------------------
+
+
+def active_template(club):
+    """Get the currently active template for a club."""
+    return StartingEquipmentTemplate.objects.for_club(club).filter(is_active=True).first()
+
+
+def resolve_template(club, name: str | None) -> dict[str, Any]:
+    """Resolve a template by name or return the active template."""
+    if name is None or not name.strip():
+        # Use active template
+        active = active_template(club)
+        if active is None:
+            names = list(
+                StartingEquipmentTemplate.objects.for_club(club)
+                .order_by("name")
+                .values_list("name", flat=True)
+            )
+            if names:
+                msg = (
+                    "This club has no active starting equipment template. "
+                    f"Name one of: {', '.join(names)}."
+                )
+            else:
+                msg = "This club has no starting equipment templates. Create one first."
+            raise ChangeInvalid(msg)
+        return {
+            "template": active,
+            "template_id": active.pk,
+            "template_name": active.name,
+            "active_template_id": active.pk,
+        }
+
+    # Look up by name (case-insensitive, club-scoped)
+    tpl = StartingEquipmentTemplate.objects.for_club(club).filter(name__iexact=name.strip()).first()
+    if tpl is None:
+        names = list(
+            StartingEquipmentTemplate.objects.for_club(club)
+            .order_by("name")
+            .values_list("name", flat=True)
+        )
+        msg = f'Unknown starting equipment template "{name}". '
+        if names:
+            msg += f"Available: {', '.join(names)}."
+        else:
+            msg += "This club has no templates."
+        raise ChangeInvalid(msg)
+
+    active = active_template(club)
+    return {
+        "template": tpl,
+        "template_id": tpl.pk,
+        "template_name": tpl.name,
+        "active_template_id": active.pk if active else None,
+    }
+
+
+def template_for_apply(club, payload: dict) -> StartingEquipmentTemplate:
+    """Load the template by template_id from payload for apply/snapshot."""
+    template_id = payload.get("template_id")
+    if template_id is None:
+        raise ChangeInvalid("template_id is required in payload")
+
+    tpl = StartingEquipmentTemplate.objects.for_club(club).filter(pk=template_id).first()
+    if tpl is None:
+        tpl_name = payload.get("template_name", f"id={template_id}")
+        raise ChangeInvalid(f'The template "{tpl_name}" no longer exists.')
+    return tpl
 
 
 def preview_for(change):
-    """Return ``(template_name, context)`` for a change, or ``None``."""
-    fn = PREVIEWS.get(change.kind)
-    if fn is None:
-        return None
-    try:
-        return fn(change)
-    except Exception:
-        # Never let a preview failure break the review page.
-        return None
+    """Return the preview for a change."""
+    return getattr(change.kind, "preview")(change)
+
+COIN_UNIT_SENTENCE = (
+    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50."
+)
