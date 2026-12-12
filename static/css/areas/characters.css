@@ -281,30 +281,22 @@
 .wm-item-card-uses { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25em; margin: 0 0 0.4em; }
 .wm-use-circle { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid currentColor; border-radius: 50%; background: transparent; }
 .wm-inline-number { display: inline-block; width: 5em !important; vertical-align: baseline; }
-/* Phone inventory: actions drop below the name instead of sticking right */
-/* Phone inventory: actions drop below the name instead of sticking right */
-@media (max-width: 575.98px) {
-  .wm-table-scroll .wm-sheet-inventory .wm-row-actions-cell,
-  .wm-sheet-inventory .wm-sheet-item-name {
-    display: block;
-    width: auto;
+/* Phone inventory: each row is the item on one line and its actions on the next, so the
+   buttons never squeeze the name. Only the Item column shows here besides the actions. */
+@media screen and (max-width: 575.98px) {
+  .wm-sheet-inventory .wm-sheet-table,
+  .wm-sheet-inventory .wm-sheet-table :is(thead, tbody, tr) { display: block; width: 100%; }
+  .wm-sheet-inventory .wm-sheet-table thead th:not(:first-child),
+  .wm-sheet-inventory .wm-sheet-table tbody td:not(:first-child, .wm-row-actions-cell) { display: none; }
+  .wm-sheet-inventory .wm-sheet-table thead th:first-child,
+  .wm-sheet-inventory .wm-sheet-table tbody td:first-child { display: block; width: 100%; }
+  .wm-sheet-inventory .wm-sheet-table tbody td:first-child { border-bottom: 0; }
+  .wm-table-scroll.wm-sheet-inventory .wm-sheet-table tbody td.wm-row-actions-cell {
+    display: block; position: static; width: 100%; white-space: normal; border-left: 0; padding-top: 0;
   }
-  .wm-sheet-inventory .wm-row-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wm-space-1);
+  .wm-sheet-inventory .wm-row-actions { display: flex; flex-wrap: wrap; white-space: normal; gap: var(--wm-space-1); }
+  .wm-sheet-inventory .wm-row-actions :is(.btn, .wm-favorite-btn) {
+    min-width: var(--wm-size-touch); min-height: var(--wm-size-touch);
   }
-  .wm-sheet-inventory .wm-row-actions .btn {
-    min-width: var(--wm-size-touch);
-  }
-  .wm-sheet-inventory .wm-row-actions-cell {
-    position: static;
-    border-left: 0;
-    white-space: normal;
-    padding-top: 0;
-  }
-  .wm-sheet-inventory .wm-sheet-item-name {
-    overflow-wrap: break-word;
-  }
-}
+  .wm-sheet-inventory .wm-sheet-item-name { overflow-wrap: break-word; }
 }

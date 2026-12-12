@@ -1,6 +1,5 @@
 import pytest
 
-from django.test import Client
 from accounts.models import Membership, User
 from items.models import Item
 from ledger.services import Line, record
@@ -10,13 +9,6 @@ from player_characters.models import Character
 def _character(club, user, name):
     owner = Membership.objects.get(user=user, club=club)
     return Character.objects.create(club=club, owner=owner, name=name)
-
-
-def _session_id(user):
-    # Log in before Playwright starts: its event loop blocks sync ORM calls.
-    client = Client()
-    client.force_login(user)
-    return client.cookies["sessionid"].value
 
 
 @pytest.fixture
