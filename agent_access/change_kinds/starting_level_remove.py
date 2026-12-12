@@ -35,8 +35,7 @@ def existing_bands_text(template) -> str:
     if not bands:
         return ""
     return ", ".join(
-        f"levels {band.min_level}-{band.max_level} ({format_cp(band.coins_cp)})"
-        for band in bands
+        f"levels {band.min_level}-{band.max_level} ({format_cp(band.coins_cp)})" for band in bands
     )
 
 
@@ -82,18 +81,14 @@ def apply(change, actor):
         # Re-match the band against current rows (covers an admin edit that
         # changed the range).
         bands = group_level_bands(template_rows(template))
-        if not any(
-            band.min_level == min_level and band.max_level == max_level for band in bands
-        ):
+        if not any(band.min_level == min_level and band.max_level == max_level for band in bands):
             listing = existing_bands_text(template)
             if listing:
                 raise ChangeInvalid(
                     f"No level band {min_level}-{max_level} in {template.name}. "
                     f"Existing bands: {listing}."
                 )
-            raise ChangeInvalid(
-                f"{template.name} has no level coin rows. Nothing to remove."
-            )
+            raise ChangeInvalid(f"{template.name} has no level coin rows. Nothing to remove.")
         removed_rows = row_dicts(rows_in_range(template, min_level, max_level, for_update=True))
         rows_in_range(template, min_level, max_level).delete()
         change.applied = {

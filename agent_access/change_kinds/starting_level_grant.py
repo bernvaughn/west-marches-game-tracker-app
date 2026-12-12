@@ -370,14 +370,16 @@ def diff(change) -> list[DiffRow]:
     before_rows = (change.before or {}).get("rows", [])
     before_bands = group_level_bands(before_rows)
     after = after_band(payload)
-    items_by_id = _items_by_id(
-        change.club, before_rows + ([after] if after else [])
-    )
+    items_by_id = _items_by_id(change.club, before_rows + ([after] if after else []))
     label = band_label(payload.get("min_level"), payload.get("max_level"))
 
     rows: list[DiffRow] = []
     for band in before_bands:
-        covered = after is not None and after.min_level <= band.min_level and after.max_level >= band.max_level
+        covered = (
+            after is not None
+            and after.min_level <= band.min_level
+            and after.max_level >= band.max_level
+        )
         rows.append(
             DiffRow(
                 label=band_label(band.min_level, band.max_level),
@@ -411,9 +413,7 @@ def _band_block(band: Band, items_by_id: dict, template_name: str) -> dict:
     if band.coin_bag_id:
         item = items_by_id.get(band.coin_bag_id)
         if item is not None:
-            lines.append(
-                {"item": item, "quantity": 1, "choice_group": "", "is_choice": False}
-            )
+            lines.append({"item": item, "quantity": 1, "choice_group": "", "is_choice": False})
     return {
         "heading": band_label(band.min_level, band.max_level),
         "coins_text": format_cp(band.coins_cp),
@@ -431,8 +431,7 @@ def preview_for_kind(change, after: Band | None):
     before_rows = (change.before or {}).get("rows", [])
     items_by_id = _items_by_id(change.club, before_rows + ([after] if after else []))
     ctx["before_blocks"] = [
-        _band_block(band, items_by_id, template_name)
-        for band in group_level_bands(before_rows)
+        _band_block(band, items_by_id, template_name) for band in group_level_bands(before_rows)
     ]
     ctx["after_blocks"] = (
         [_band_block(after, items_by_id, template_name)] if after is not None else []
