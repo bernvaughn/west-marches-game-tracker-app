@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
+from accounts.features import pref_blocked_feature
 from accounts.permissions import club_member_required
 from mail.models import EmailPreference
 from mail.suppression import is_suppressed
@@ -61,6 +62,9 @@ def preferences(request, club_slug):
     if request.method == "POST" and not suppressed:
         # Handle toggle for exactly one kind
         kind = request.POST.get("kind")
+        # Ignore POST for a kind hidden by feature toggle
+        if pref_blocked_feature(kind, club) is not None:
+            return redirect("mail:preferences", club_slug=club.slug)
         if kind in KIND_CONFIG and not KIND_CONFIG[kind]["always_on"]:
             enabled = request.POST.get("enabled") == "on"
             EmailPreference.objects.update_or_create(
@@ -76,6 +80,10 @@ def preferences(request, club_slug):
     kinds = []
     for kind_key in KIND_ORDER:
         config = KIND_CONFIG[kind_key]
+
+        # Hide options for off features
+        if pref_blocked_feature(kind_key, club) is not None:
+            continue
 
         if config["always_on"]:
             enabled = True

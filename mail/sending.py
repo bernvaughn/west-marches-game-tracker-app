@@ -14,9 +14,40 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from .feature_gate import blocked_feature
 from .models import EmailMessage, EmailPayload
 
 logger = logging.getLogger(__name__)
+
+
+def _drop_if_feature_off(message: EmailMessage) -> bool:
+    """Drop a queued message whose feature is off.
+
+    Sets status FAILED, last_error="feature_off: <key>", next_attempt_at=None,
+    deletes the payload, and logs an INFO line. Returns True if dropped.
+    """
+    off_feature = blocked_feature(message.kind, message.club)
+    if off_feature is None:
+        return False
+
+    logger.info(
+        "mail dropped: feature off kind=%s club=%s feature=%s",
+        message.kind,
+        message.club.slug if message.club else None,
+        off_feature,
+    )
+
+    message.status = EmailMessage.Status.FAILED
+    message.last_error = f"feature_off: {off_feature}"
+    message.next_attempt_at = None
+    message.save(update_fields=["status", "last_error", "next_attempt_at"])
+    try:
+        message.payload.delete()
+    except EmailPayload.DoesNotExist:
+        pass
+
+    return True
+
 
 # Backoff schedule in minutes: 1, 5, 30
 BACKOFF_MINUTES = [1, 5, 30]
@@ -52,6 +83,12 @@ def send_now(message: EmailMessage) -> SendResult:
     """
     # Refresh from DB to get latest state
     message.refresh_from_db()
+
+    # Drop if feature is off
+    off_feature = blocked_feature(message.kind, message.club)
+    if off_feature is not None:
+        _drop_if_feature_off(message)
+        return SendResult(ok=False, provider_id="", error=f"feature_off: {off_feature}")
 
     if message.status == EmailMessage.Status.SENT:
         return SendResult(ok=True, provider_id=message.provider_id, error="")
@@ -151,6 +188,12 @@ def send_message(message: EmailMessage) -> None:
     """
     # Refresh from DB to get latest state
     message.refresh_from_db()
+
+    # Drop if feature is off
+    off_feature = blocked_feature(message.kind, message.club)
+    if off_feature is not None:
+        _drop_if_feature_off(message)
+        return
 
     if message.status == EmailMessage.Status.SENT:
         return
