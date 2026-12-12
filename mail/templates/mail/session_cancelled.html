@@ -1,14 +1,14 @@
 {% extends "mail/base.html" %}
-{% load play_sessions_tags %}
+{% load i18n %}
 
 {% block content %}
-<h2>Session cancelled: {{ session.title }}</h2>
+<p style="margin:0 0 16px 0;">This session has been cancelled.</p>
 
-<p>The following session has been cancelled:</p>
+<p style="margin:0 0 16px 0;"><strong>{{ session.title }}</strong></p>
 
-<p>
-  <strong>Date:</strong> {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}
-  {% if local_end %} - {{ local_end|session_time:club }}{% endif %}<br>
-  <strong>Location:</strong> {{ location }}
-</p>
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
+
+<p style="margin:16px 0 0 0;">The session is no longer active.</p>
+
+{% include "mail/email/_notice.html" with variant="danger" message="Session cancelled." strong=True %}
 {% endblock %}

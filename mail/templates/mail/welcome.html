@@ -1,18 +1,24 @@
 {% extends "mail/base.html" %}
+{% load i18n %}
 
 {% block content %}
-<p>Welcome to <strong>{{ club.name }}</strong>!</p>
+<p style="margin:0 0 16px 0;">Welcome to the club!</p>
 
-<p>You've been invited to join <strong>{{ club.name }}</strong> on Downtime Market.</p>
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
-<p>Click the button below to set your password and sign in:</p>
+<p style="margin:16px 0 0 0;">Set your password and sign in</p>
 
-<p style="text-align: center; margin: 32px 0;">
-  <a href="{{ welcome_link }}" class="button">Set your password and sign in</a>
-</p>
+<table width="100%" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0;">
+  <tr>
+    <td style="padding:16px;text-align:center;">
+      <a class="wm-email-button" href="{{ welcome_link }}" style="display:inline-block;padding:12px 24px;background:#2b2622;color:#fbf8f3;text-decoration:none;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;font-weight:600;border-radius:6px;">Set your password and sign in</a>
+    </td>
+  </tr>
+</table>
 
-<p>Or copy this link into your browser:</p>
-<p style="word-break: break-all; font-family: monospace; font-size: 13px; color: #586069;">{{ welcome_link }}</p>
+<p style="margin:16px 0 0 0;">You can now participate in all club activities.</p>
 
-<p>This link will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.</p>
+{% include "mail/email/_copy_box.html" with label="Welcome link" value=welcome_link %}
+
+{% include "mail/email/_notice.html" with variant="success" message="Welcome to the club!" strong=True %}
 {% endblock %}

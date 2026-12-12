@@ -1,16 +1,9 @@
-{% autoescape off %}
-Welcome to {{ club.name }}!
+Welcome to {{ club.name|safe }}!
 
-You've been invited to join {{ club.name }} on Downtime Market.
+{% include "mail/email/_details.txt" with rows=detail_rows %}
 
-Click the link below to set your password and sign in:
+You can now participate in all club activities.
 
-{{ welcome_link }}
+Welcome to the club!
 
-This link will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.
-
----
-{% for line in footer_lines %}
-{{ line }}
-{% endfor %}
-{% endautoescape %}
+{{ extra_text }}

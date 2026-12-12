@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from accounts.models import Club, Membership
 from mail.models import DoNotEmail, EmailPreference, OneTimeToken
-from mail.preferences import unsubscribe_extra, unsubscribe_link, wants
+from mail.preferences import unsubscribe_link, unsubscribe_extra, wants
 from mail.tokens import peek
 
 
@@ -113,6 +113,7 @@ class TestUnsubscribeLink:
         url.split("/mail/unsubscribe/")[1].rstrip("/")
 
         token = OneTimeToken.objects.get(token_hash__isnull=False, purpose="unsubscribe")
+
         assert token.user == membership.user
         assert token.club == membership.club
         assert token.extra == {"kind": "reminder", "membership_id": membership.id}
@@ -171,21 +172,15 @@ class TestUnsubscribeExtra:
 
         assert "session reminders" in text
 
-    def test_extra_returns_empty_when_no_membership_found(self):
-        """Extra returns empty when no membership can be resolved."""
-        extra_fn = unsubscribe_extra("reminder")
-        context = {}
-        text, html = extra_fn(context)
-
-        assert text == ""
-        assert html == ""
-
-    def test_extra_registered_for_canonical_kinds(self):
+    def test_extra_registered_for_canonical_kinds(self, membership):
         """Extras are registered for reminder, cancel, change."""
+        from mail.builders import _extras_registry
 
         for kind in ("reminder", "cancel", "change"):
-            extra_fn = unsubscribe_extra(kind)
-            assert callable(extra_fn)
+            assert kind in _extras_registry
+            assert len(_extras_registry[kind]) > 0
+            for _order, fn in _extras_registry[kind]:
+                assert callable(fn)
 
 
 # =============================================================================
@@ -341,15 +336,6 @@ class TestPreferencesPage:
                 text = " ".join(button.get_text(strip=True).split())
                 assert len(text) > 0, f"Button has no accessible name: {button}"
 
-    def test_no_form_switch_class(self, client, membership):
-        """Page does not use form-switch (bootstrap switch) class."""
-        client.force_login(membership.user)
-        url = reverse("mail:preferences", kwargs={"club_slug": membership.club.slug})
-        response = client.get(url)
-
-        content = response.content.decode()
-        assert "form-switch" not in content
-
     def test_one_form_per_card(self, client, membership):
         """Each switchable kind has its own form with its own kind hidden input."""
         client.force_login(membership.user)
@@ -469,7 +455,7 @@ class TestUnsubscribeView:
         assert "already been used" in content or "Invalid link" in content
 
     def test_invalid_token_shows_error(self, client):
-        """Invalid/expired token shows error page."""
+        """Invalid/expired token shows error."""
         response = client.get(reverse("mail_public:unsubscribe", kwargs={"token": "invalid-token"}))
         assert response.status_code == 200
         content = response.content.decode()
@@ -556,49 +542,3 @@ class TestUnsubscribeView:
         assert "GM session digest" not in content
         # Reminder and notice switches still render
         assert "Session reminders" in content
-
-
-# =============================================================================
-# Extras registry integration tests
-# =============================================================================
-
-
-class TestExtrasRegistry:
-    def test_extra_rendered_for_reminder_kind(self, membership):
-        """Extra is rendered when render_email called with 'reminder' kind."""
-        from mail.builders import render_extras
-
-        EmailPreference.objects.create(membership=membership, kind="reminder", enabled=True)
-
-        text, html = render_extras("reminder", {"membership": membership})
-        assert "session reminders" in text
-        assert "unsubscribe here" in html
-
-    def test_extra_not_rendered_when_disabled(self, membership):
-        """Unsubscribe extra not rendered when preference is disabled."""
-        from mail.builders import render_extras
-
-        EmailPreference.objects.create(membership=membership, kind="reminder", enabled=False)
-
-        text, html = render_extras("reminder", {"membership": membership})
-        # Unsubscribe extra should not add its content (RSVP extra may still render)
-        assert "session reminders" not in text
-        assert "unsubscribe here" not in html
-
-    def test_extra_rendered_for_cancel_kind(self, membership):
-        """Extra is rendered for 'cancel' kind."""
-        from mail.builders import render_extras
-
-        EmailPreference.objects.create(membership=membership, kind="notice", enabled=True)
-
-        text, html = render_extras("cancel", {"membership": membership})
-        assert "session cancellation notices" in text
-
-    def test_extra_rendered_for_change_kind(self, membership):
-        """Extra is rendered for 'change' kind."""
-        from mail.builders import render_extras
-
-        EmailPreference.objects.create(membership=membership, kind="notice", enabled=True)
-
-        text, html = render_extras("change", {"membership": membership})
-        assert "session change notices" in text

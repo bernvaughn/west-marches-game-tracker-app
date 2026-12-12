@@ -1,17 +1,15 @@
 {% extends "mail/base.html" %}
-{% load play_sessions_tags %}
+{% load i18n %}
 
+<!-- SESSION_CHANGED_TEMPLATE_MARKER -->
 {% block content %}
-<h2>Session changed: {{ session.title }}</h2>
+<p style="margin:0 0 16px 0;">This session has been changed.</p>
 
-<p>The following session has been rescheduled:</p>
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
-<p>
-  <strong>Old date:</strong> {{ local_old_start|date:"l, F j, Y" }} at {{ local_old_start|session_time:club }}<br>
-  <strong>New date:</strong> {{ local_new_start|date:"l, F j, Y" }} at {{ local_new_start|session_time:club }}
-  {% if local_new_end %} - {{ local_new_end|session_time:club }}{% endif %}<br>
-  <strong>Location:</strong> {{ location }}
-</p>
+<p style="margin:16px 0 0 0;">The session details have been updated.</p>
 
-<p>If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.</p>
+<p style="margin:16px 0 0 0;">If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.</p>
+
+{% include "mail/email/_notice.html" with variant="info" message="Session details changed." strong=True %}
 {% endblock %}

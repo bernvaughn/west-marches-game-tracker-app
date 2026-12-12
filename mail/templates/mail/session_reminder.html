@@ -1,14 +1,16 @@
 {% extends "mail/base.html" %}
-{% load play_sessions_tags %}
+{% load i18n %}
 
 {% block content %}
-<h2>Reminder: {{ session.title }}</h2>
+<p style="margin:0 0 16px 0;">Reminder: This session is coming up in {{ days }} day{{ days|pluralize }}.</p>
 
-<p>
-  <strong>Date:</strong> {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}
-  {% if local_end %} - {{ local_end|session_time:club }}{% endif %}<br>
-  <strong>Location:</strong> {{ location }}
-</p>
+<p style="margin:0 0 16px 0;"><strong>{{ session.title }}</strong></p>
 
-<p>This reminder was sent {{ days }} day{{ days|pluralize }} before the session.</p>
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
+
+<p style="margin:16px 0 0 0;">This reminder was sent {{ days }} day{{ days|pluralize }} before the session.</p>
+
+<p style="margin:16px 0 0 0;">Please make sure you can attend.</p>
+
+{% include "mail/email/_notice.html" with variant="warning" message="Reminder: Session approaching." strong=True %}
 {% endblock %}
