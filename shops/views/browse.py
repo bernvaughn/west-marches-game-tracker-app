@@ -36,6 +36,7 @@ from shops.services import (
     sold_out_shop_ids,
 )
 from shops.street_kinds import street_kind_enabled
+from shops.view_mode import COOKIE_NAME, SHELVES, TABLE
 
 MAX_RECENT_SHOPS = 10
 
