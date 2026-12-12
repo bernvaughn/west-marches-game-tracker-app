@@ -37,12 +37,8 @@ def _child_cards(parent, club):
         except ChangeInvalid:
             kind_label = child.kind
             kind = None
-        payload = child.effective_payload or {}
-        # Use _child_name for stock children which don't have a "name" field
-        if child.kind == "shop_stock_update":
-            name = _child_name(child)
-        else:
-            name = payload.get("name", child.temp_id)
+        # _child_name also renders stock children and renames (old -> new)
+        name = _child_name(child)
         preview = preview_for(child)
         waiting = None
         if child.status == ProposedChange.Status.PENDING:
@@ -71,7 +67,7 @@ def _child_cards(parent, club):
 
         created_url = None
         if child.target_id:
-            if child.kind == "item_create":
+            if child.kind in ("item_create", "item_update", "item_retire"):
                 created_url = reverse("items:detail", args=[club_slug, child.target_id])
             elif child.kind == "downtime_action_create":
                 created_url = reverse("downtime:action_edit", args=[club_slug, child.target_id])
@@ -151,7 +147,7 @@ def bundle_child_approve(request, club_slug, pk, child_pk):
     try:
         approve_child(child, request.user)
         kind_label = get_kind(child.kind).label
-        name = child.payload.get("name", child.temp_id)
+        name = _child_name(child)
         messages.success(request, f"{kind_label} approved: {name}.")
     except ChangeNotApplicable as exc:
         messages.info(request, str(exc))

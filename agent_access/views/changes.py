@@ -11,6 +11,7 @@ from accounts.features import FEATURES_BY_KEY, feature_enabled
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.models import Item
+from items.where_used import item_usage
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
@@ -268,6 +269,29 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
     ):
         show_agent_updated_notice = True
 
+    # Item usage warnings for item_retire and item_update (rename)
+    usage = None
+    if change.status == ProposedChange.Status.PENDING and change.kind in (
+        "item_retire",
+        "item_update",
+    ):
+        payload = change.effective_payload or {}
+        # For item_update, only show if new_name differs
+        if change.kind == "item_update":
+            new_name = payload.get("new_name", "").strip()
+            name = payload.get("name", "").strip()
+            if new_name and new_name.casefold() != name.casefold():
+                can_see_gm = True  # Admin always sees GM details
+                item = get_item_from_payload(change.club, payload)
+                if item:
+                    usage = item_usage(change.club, item, can_see_gm=can_see_gm)
+        else:
+            # item_retire
+            can_see_gm = True  # Admin always sees GM details
+            item = get_item_from_payload(change.club, payload, include_retired=True)
+            if item:
+                usage = item_usage(change.club, item, can_see_gm=can_see_gm)
+
     preview = preview_for(change)
 
     # Similar item names warning for pending item_create / item_update changes
@@ -315,7 +339,7 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
                         parts.append(f'"{m["name"]}" (proposal #{m["proposed_change_id"]})')
                 similar_warning = ", ".join(parts)
 
-    return {
+    ctx = {
         "change": change,
         "kind_label": kind_label,
         "rows": rows,
@@ -331,6 +355,20 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         "similar_items": similar_items,
         "similar_warning": similar_warning,
     }
+    if usage is not None:
+        ctx["usage"] = usage
+    return ctx
+
+
+def get_item_from_payload(club, payload, include_retired=False):
+    """Get the Item from a proposal payload by name (case-insensitive)."""
+    name = payload.get("name", "").strip()
+    if not name:
+        return None
+    qs = Item.objects.for_club(club)
+    if not include_retired:
+        qs = qs.filter(retired=False)
+    return qs.filter(name__iexact=name).first()
 
 
 @club_admin_required

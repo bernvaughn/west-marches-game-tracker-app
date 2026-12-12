@@ -37,6 +37,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
       to open_date/close_date; no end date means never closes; at least one shop;
       update replaces the shop list; retire sets the end date and never deletes;
       stale refusal at approval; past dates allowed)
+    - bundle_rule: human-readable rule for bundles (child kinds, order, name reuse,
+      dependency refusal, 25-child limit)
     - paging_rule: how to page through the read lists that support it
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     """
@@ -248,13 +250,42 @@ def describe_mcp(ctx) -> dict[str, Any]:
     # 10. Starting equipment rule
     starting_equipment_rule = STARTING_EQUIPMENT_RULE
 
-    # 11. Routing rule for site feedback vs club proposals
+    # 11. Item usage rule
+    item_usage_rule = (
+        "get_item_usage(item_id) returns a full report of where an item is used: "
+        "container loot slots, shop stock, quest requirements/rewards, downtime rewards, "
+        "starting equipment lines, plus aggregate counts (characters holding, stalls, "
+        "starting requests, magic slots, pending batch lines). Each list is capped at "
+        "25 rows with a total count. GM-only unknown slots are hidden for non-GM callers. "
+        "Warn-only: propose_item_retire and propose_item_update (when renaming) include "
+        "a 'warnings' list summarizing references. validate also returns warnings for "
+        "these kinds. Admin review page shows a 'Where this item is used' card. "
+        "Approval is never blocked; references are not changed automatically."
+    )
+
+    # 12. Routing rule for site feedback vs club proposals
     routing_rule = (
         f"{ROUTING_RULE} "
         "Example report_to_site_admins: "
         '"Add a per-option hidden flag to container slots." '
         "Example propose_feature_request: "
         '"Ask the club admins to add a Cloak of Elvenkind to the loot table."'
+    )
+
+    # 13. Bundle rule in words
+    bundle_rule = (
+        "propose_bundle takes one child list of at most 25 children: item_retires, "
+        "item_updates, items (new items), shops, stock, at most one rotation, at most "
+        "one downtime action, at most one quest. Children apply in the order listed: "
+        "item retires, then item updates, then new items, then shops, stock, the "
+        "rotation, the action, the quest. Validation runs in the same order, so a name "
+        "freed by an earlier retire or rename can be reused by a later update or new "
+        'item: retiring "Rope" and renaming "Hempen rope (50 ft)" to "Rope" in one '
+        "bundle validates and approves in one step. Only one update or retire child "
+        "may target the same item name. Approving one child alone is refused while a "
+        "child it depends on is still pending, and the refusal names that child. "
+        "Approval applies all pending children in one transaction; undo reverses them "
+        "in reverse order."
     )
 
     return {
@@ -273,5 +304,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "units": units,
         "shop_dates_rule": shop_dates_rule,
         "starting_equipment_rule": starting_equipment_rule,
+        "item_usage_rule": item_usage_rule,
         "routing_rule": routing_rule,
+        "bundle_rule": bundle_rule,
     }
