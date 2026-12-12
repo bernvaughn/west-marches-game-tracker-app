@@ -7,22 +7,17 @@
 """
 
 import ast
-import inspect
-import os
-import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 import pytest
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Membership, Message
-from character_options.models import Background, CharacterClass, Species
+from accounts.models import Membership
+from character_options.models import CharacterClass
 from items.models import Item
-from items.tests.factories import make_container
 from ledger.models import LedgerEntry
 from ledger.services import Line, record
 from player_characters.life import InventoryLocked, inventory_lock_reason, inventory_lock_url
@@ -31,13 +26,12 @@ from player_characters.player_shop import buy_from as player_shop_buy_from
 from quests.models import Quest, QuestRequirement, QuestReward
 from quests.services import turn_in
 from shops.buying import buy as shop_buy
-from shops.models import Shop, ShopStock, Rotation
-from shops.services import execute_sell_junk
+from shops.models import Rotation, Shop, ShopStock
 from shops.selling import sell as shop_sell
+from shops.services import execute_sell_junk
 from starting_equipment.lock import mark_starting_items_done
 from starting_equipment.magic import (
     ensure_slots,
-    magic_claim_done,
     pick_item_for_slot,
     request_item_for_slot,
 )
@@ -47,7 +41,6 @@ from starting_equipment.models import (
     StartingEquipmentTemplate,
 )
 from starting_equipment.services import claim_starting_equipment
-from starting_equipment.views.requests import request_decide
 
 pytestmark = [pytest.mark.story("U195-U196"), pytest.mark.django_db]
 
@@ -75,7 +68,9 @@ def _lock_url(c: Character) -> str:
 def _make_open_shop(club, name="Test Shop"):
     """Create a shop with an open rotation for today."""
     shop = Shop.objects.create(club=club, name=name)
-    rotation = Rotation.objects.create(club=club, name=f"{name} Rotation", open_date=timezone.localdate())
+    rotation = Rotation.objects.create(
+        club=club, name=f"{name} Rotation", open_date=timezone.localdate()
+    )
     shop.rotations.add(rotation)
     return shop
 
@@ -88,16 +83,17 @@ def _make_open_shop(club, name="Test Shop"):
 @pytest.fixture
 def lock_world_claim(locked_character, club, player):
     """Regular claim route: locked_character (level 1, regular step open)."""
+
     def unlock():
         template = StartingEquipmentTemplate.objects.get(club=club, name="Default")
         claim_starting_equipment(locked_character, template, player)
+
     return locked_character, unlock
 
 
 @pytest.fixture
 def lock_world_magic_pick(club, player):
     """Magic pick route: level 3, claimed regular, open magic slot."""
-    from character_options.models import CharacterClass
     from items.rarity import Rarity
 
     owner = Membership.objects.get(user=player, club=club)
@@ -125,7 +121,9 @@ def lock_world_magic_pick(club, player):
     assert slots[0].rarity == "common"
 
     # Create a common item for the magic pick
-    common_item = Item.objects.create(club=club, name="Common Sword", value_cp=500, rarity=Rarity.COMMON)
+    common_item = Item.objects.create(
+        club=club, name="Common Sword", value_cp=500, rarity=Rarity.COMMON
+    )
 
     def unlock():
         pick_item_for_slot(slots[0], common_item, player)
@@ -136,8 +134,6 @@ def lock_world_magic_pick(club, player):
 @pytest.fixture
 def lock_world_magic_request(club, player):
     """Magic request route: level 3, claimed regular, open magic slot."""
-    from character_options.models import CharacterClass
-    from starting_equipment.magic import active_template
 
     owner = Membership.objects.get(user=player, club=club)
     fighter, _ = CharacterClass.objects.get_or_create(club=club, name="Fighter")
@@ -172,8 +168,10 @@ def lock_world_magic_request(club, player):
 @pytest.fixture
 def lock_world_admin_mark(locked_character, club_admin):
     """Admin mark route: locked_character."""
+
     def unlock():
         mark_starting_items_done(locked_character, by=club_admin)
+
     return locked_character, unlock
 
 
@@ -200,10 +198,23 @@ def _prep_while_locked(character, actor, item):
     record(character, "award", [Line(item=item, quantity=10)], note="Test prep items", actor=actor)
     # 2 coin bags (containers with coin range)
     from items.tests.factories import make_coin_bag
+
     container1 = make_coin_bag(club=character.club, name="Coin Bag 1")
     container2 = make_coin_bag(club=character.club, name="Coin Bag 2")
-    record(character, "award", [Line(item=container1, quantity=1)], note="Test prep container", actor=actor)
-    record(character, "award", [Line(item=container2, quantity=1)], note="Test prep container", actor=actor)
+    record(
+        character,
+        "award",
+        [Line(item=container1, quantity=1)],
+        note="Test prep container",
+        actor=actor,
+    )
+    record(
+        character,
+        "award",
+        [Line(item=container2, quantity=1)],
+        note="Test prep container",
+        actor=actor,
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -214,7 +225,9 @@ def _prep_while_locked(character, actor, item):
 def _do_shop_buy(character, actor, item):
     """Shop buy via shops.buying.buy."""
     shop = _make_open_shop(character.club)
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50)
+    stock = ShopStock.objects.create(
+        shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50
+    )
     try:
         shop_buy(character, stock, 1, actor=actor)
         return Outcome(ok=True)
@@ -243,6 +256,7 @@ def _do_sell_junk(character, actor, item):
     # Character already has 10x item from _prep_while_locked
     # Use direct DB insert to bypass lock check in set_junk
     from player_characters.models import JunkMark
+
     JunkMark.objects.get_or_create(character=character, item=item, defaults={"quantity": 5})
     try:
         execute_sell_junk(character, shop, [(item, 1)], actor)
@@ -256,8 +270,8 @@ def _do_sell_junk(character, actor, item):
 def _do_player_shop_buy(character, actor, item):
     """Player shop buy via player_characters.player_shop.buy_from (locked buyer)."""
     from accounts.models import User
-    from player_characters.models import Character as CharModel
     from player_characters.junk import set_junk
+    from player_characters.models import Character as CharModel
 
     # Create or get an unlocked seller (unique email per character)
     suffix = character.pk
@@ -297,7 +311,6 @@ def _do_player_shop_sell(character, actor, item):
     """Player shop sell via player_characters.player_shop.buy_from (locked seller)."""
     from accounts.models import User
     from player_characters.models import Character as CharModel
-    from player_characters.junk import set_junk
 
     # Create or get an unlocked buyer (unique email per character)
     suffix = character.pk
@@ -321,11 +334,13 @@ def _do_player_shop_sell(character, actor, item):
     )
     # Give buyer enough coins to buy the item (base value = item.value_cp)
     from ledger.services import Line, record
+
     record(buyer, "award", [Line(coins=item.value_cp + 100)], actor=actor)
     # Locked character has the item and shop open
     # Character already has 10x item from _prep_while_locked
     # Use direct DB insert to bypass lock check in set_junk
     from player_characters.models import JunkMark
+
     JunkMark.objects.get_or_create(character=character, item=item, defaults={"quantity": 5})
     character.shop_open = True
     character.save()
@@ -343,6 +358,7 @@ def _do_player_shop_sell(character, actor, item):
 def _do_quest_turn_in(character, actor, item):
     """Quest turn-in via quests.services.turn_in."""
     from django.utils import timezone
+
     # Create a quest requiring the item (live today)
     today = timezone.localdate()
     quest = Quest.objects.create(
@@ -360,6 +376,7 @@ def _do_quest_turn_in(character, actor, item):
     except Exception as exc:
         # CharacterBlocked is raised with url
         from quests.services import CharacterBlocked
+
         if isinstance(exc, CharacterBlocked):
             return Outcome(ok=False, text=str(exc), url=exc.url)
         return Outcome(ok=False, text=f"Unexpected error: {exc}")
@@ -367,8 +384,8 @@ def _do_quest_turn_in(character, actor, item):
 
 def _do_open_container(character, actor, item):
     """Open container via items.opening.open_container."""
-    from items.opening import open_container
     from items.models import Item
+    from items.opening import open_container
 
     # Character already has 2 coin bags from _prep_while_locked
     # Use the first coin bag (Coin Bag 1)
@@ -380,6 +397,7 @@ def _do_open_container(character, actor, item):
         return Outcome(ok=True)
     except Exception as exc:
         from items.opening import OpenError
+
         if isinstance(exc, OpenError):
             return Outcome(ok=False, text=str(exc), url=exc.url)
         return Outcome(ok=False, text=f"Unexpected error: {exc}")
@@ -533,14 +551,22 @@ def test_inventory_lock_blocks_and_unblocks(request, route, action_name, club, p
 
 
 @pytest.mark.parametrize("who_fixture", ["club_admin", "game_master"])
-def test_admin_gm_adjust_works_while_locked(request, who_fixture, locked_character, club, player, item):
+def test_admin_gm_adjust_works_while_locked(
+    request, who_fixture, locked_character, club, player, item
+):
     """Admin/GM adjust (give/take coins and items) works while locked."""
     admin_user = request.getfixturevalue(who_fixture)
     client = Client()
     client.force_login(admin_user)
 
     # Give the locked character an item to take
-    record(locked_character, "award", [Line(item=item, quantity=2)], note="Setup for take", actor=player)
+    record(
+        locked_character,
+        "award",
+        [Line(item=item, quantity=2)],
+        note="Setup for take",
+        actor=player,
+    )
     locked_character.refresh_from_db()
 
     # POST to characters:adjust with direction=give (coins + item)
@@ -572,15 +598,20 @@ def test_admin_gm_adjust_works_while_locked(request, who_fixture, locked_charact
 
     # Owner still cannot buy
     shop = _make_open_shop(club)
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50)
+    stock = ShopStock.objects.create(
+        shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50
+    )
     from player_characters.life import InventoryLocked
     from shops.buying import buy
+
     with pytest.raises(InventoryLocked):
         buy(locked_character, stock, 1, actor=player)
 
 
 @pytest.mark.parametrize("who_fixture", ["club_admin", "game_master"])
-def test_admin_gm_bulk_award_works_while_locked(request, who_fixture, locked_character, club, player, item):
+def test_admin_gm_bulk_award_works_while_locked(
+    request, who_fixture, locked_character, club, player, item
+):
     """Admin bulk award works while locked."""
     admin_user = request.getfixturevalue(who_fixture)
     client = Client()
@@ -610,7 +641,13 @@ def test_admin_gm_bulk_award_works_while_locked(request, who_fixture, locked_cha
 
 def test_direct_award_works_while_locked(locked_character, player, item):
     """Direct ledger.record award works while locked (MCP-style)."""
-    record(locked_character, "award", [Line(coins=2000), Line(item=item, quantity=1)], note="Direct award", actor=player)
+    record(
+        locked_character,
+        "award",
+        [Line(coins=2000), Line(item=item, quantity=1)],
+        note="Direct award",
+        actor=player,
+    )
 
     entries = LedgerEntry.objects.filter(character=locked_character, kind="award").order_by("-id")
     assert entries.exists(), "No award entry for direct award"
@@ -622,6 +659,7 @@ def test_direct_award_works_while_locked(locked_character, player, item):
 def test_admin_consume_works_while_locked(club_admin, locked_character, club, player, item):
     """Admin consume via characters:consume works while locked."""
     from datetime import date
+
     client = Client()
     client.force_login(club_admin)
 
@@ -642,7 +680,9 @@ def test_admin_consume_works_while_locked(club_admin, locked_character, club, pl
     assert response.status_code == 302, f"Admin consume failed: {response.content.decode()}"
 
     # Verify consumed entry
-    entries = LedgerEntry.objects.filter(character=locked_character, kind="consumed").order_by("-id")
+    entries = LedgerEntry.objects.filter(character=locked_character, kind="consumed").order_by(
+        "-id"
+    )
     assert entries.exists(), "No consumed entry for admin consume"
 
     # Lock still active
@@ -674,7 +714,6 @@ SITES: dict[str, str] = {
     "items/services::convert_to_stacked": "exempt:admin item conversion",
     "items/services_rename/merge_items::_merge_items": "exempt:admin merge items",
     "player_items/resolve::resolve": "exempt:player item resolve",
-
     "player_characters/views/character_adjust::_handle": "exempt:admin/GM adjust",
     "player_characters/views/character_adjust::bulk_award": "exempt:admin/GM bulk award",
     "starting_equipment/magic::pick_item_for_slot": "exempt:magic claim step",
@@ -682,8 +721,6 @@ SITES: dict[str, str] = {
     "starting_equipment/services::apply_starting_equipment": "exempt:starting equipment claim step",
     "starting_equipment/views/requests::request_decide": "exempt:magic request decide (admin)",
     "ledger/demo::seed": "exempt:demo seeder",
-
-
     "player_characters/demo::_give_borin_spare_pelt": "exempt:demo seeder",
     "player_characters/demo::_give_gear": "exempt:demo seeder",
     "player_characters/demo::_give_stacked_gear": "exempt:demo seeder",
@@ -762,7 +799,8 @@ def test_every_record_caller_is_listed():
 
 
 def test_blocked_sites_match_actions():
-    """Every action in ACTIONS appears in some blocked: value, and every blocked: value names an action."""
+    """Every action in ACTIONS appears in some blocked: value,
+    and every blocked: value names an action."""
     action_names = set(ACTIONS.keys())
     # Extract blocked action names (may be comma-separated for shared functions)
     blocked_values = set()
@@ -839,7 +877,7 @@ def test_blocked_sites_call_the_lock():
 def test_scanner_self_test():
     """The AST scanner reports an unlisted function in a test source string."""
     # This test verifies the scanner logic by running it on a known source
-    test_source = '''
+    test_source = """
 from ledger.services import record
 
 def listed_func():
@@ -851,7 +889,7 @@ def unlisted_func():
 def also_unlisted():
     from ledger.services import record as r
     r(None, "award", [])
-'''
+"""
 
     # We can't easily run the real scanner on a string, so we test the logic inline
     # The real scanner tracks imports to handle aliases. For this self-test,

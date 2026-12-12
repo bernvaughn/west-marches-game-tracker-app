@@ -1,29 +1,25 @@
 """Full flow test: create character → see it locked → claim → see it unlocked."""
 
 import pytest
-from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from character_options.models import CharacterClass
-from ledger.models import LedgerEntry
+from items.models import Item
+from items.rarity import Rarity
 from ledger.services import Line, record
 from player_characters.life import inventory_lock_reason, inventory_lock_url
 from player_characters.models import Character
 from shops.models import Rotation, Shop
+from starting_equipment.lock import mark_starting_items_done
+from starting_equipment.magic import (
+    magic_claim_done,
+)
 from starting_equipment.models import (
     MagicEntitlement,
     MagicStartingSlot,
     StartingEquipmentTemplate,
 )
-from starting_equipment.magic import (
-    ensure_slots,
-    magic_claim_done,
-    pick_item_for_slot,
-    request_item_for_slot,
-)
-from starting_equipment.services import claim_starting_equipment
-from starting_equipment.lock import mark_starting_items_done
 
 pytestmark = [pytest.mark.story("U195-U196"), pytest.mark.django_db]
 
@@ -31,7 +27,9 @@ pytestmark = [pytest.mark.story("U195-U196"), pytest.mark.django_db]
 def _make_open_shop(club, name="Test Shop"):
     """Create a shop with an open rotation for today."""
     shop = Shop.objects.create(club=club, name=name)
-    rotation = Rotation.objects.create(club=club, name=f"{name} Rotation", open_date=timezone.localdate())
+    rotation = Rotation.objects.create(
+        club=club, name=f"{name} Rotation", open_date=timezone.localdate()
+    )
     shop.rotations.add(rotation)
     return shop
 
@@ -59,6 +57,7 @@ def test_create_locked_claim_unlocked(club, player, item, login):
     fighter = CharacterClass.objects.create(club=club, name="Fighter")
     template = StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
     from starting_equipment.models import StartingEquipmentClassEntry
+
     StartingEquipmentClassEntry.objects.create(
         template=template,
         class_option=fighter,
@@ -83,16 +82,22 @@ def test_create_locked_claim_unlocked(club, player, item, login):
     assert "Claim now" in content or "claim" in content.lower()
 
     # Verify lock reason and URL
-    assert inventory_lock_reason(character) == "Test Hero cannot trade yet. Claim your starting equipment first."
+    assert (
+        inventory_lock_reason(character)
+        == "Test Hero cannot trade yet. Claim your starting equipment first."
+    )
     assert inventory_lock_url(character) == detail_url
 
     # Buying should raise InventoryLocked
     from shops.buying import buy
-    from shops.models import Shop, ShopStock
+    from shops.models import ShopStock
 
     shop = _make_open_shop(club)
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50)
+    stock = ShopStock.objects.create(
+        shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50
+    )
     from player_characters.life import InventoryLocked
+
     with pytest.raises(InventoryLocked):
         buy(character, stock, 1, actor=player)
 
@@ -122,7 +127,8 @@ def test_create_locked_claim_unlocked(club, player, item, login):
 
 
 def test_create_locked_magic_claim_unlocked(club, player, item, login):
-    """Create character with magic template: auto-claims regular, locked on magic step → pick → unlocked."""
+    """Create character with magic template: auto-claims regular,
+    locked on magic step → pick → unlocked."""
     client = login(player)
 
     # Create character (no template yet)
@@ -138,6 +144,7 @@ def test_create_locked_magic_claim_unlocked(club, player, item, login):
     fighter = CharacterClass.objects.create(club=club, name="Fighter")
     template = StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
     from starting_equipment.models import StartingEquipmentClassEntry
+
     StartingEquipmentClassEntry.objects.create(
         template=template,
         class_option=fighter,
@@ -155,8 +162,10 @@ def test_create_locked_magic_claim_unlocked(club, player, item, login):
     character.save()
 
     # Create a common item for the magic pick (since item fixture is just Rope with no rarity)
-    from items.rarity import Rarity
-    common_item = Item.objects.create(club=club, name="Common Sword", value_cp=500, rarity=Rarity.COMMON)
+
+    common_item = Item.objects.create(
+        club=club, name="Common Sword", value_cp=500, rarity=Rarity.COMMON
+    )
 
     # GET detail: regular step is auto-claimed (nothing to grant or would_grant false),
     # sheet shows magic step lock
@@ -170,7 +179,10 @@ def test_create_locked_magic_claim_unlocked(club, player, item, login):
     magic_url = reverse("starting_equipment:magic_step", args=[club.slug, character.pk])
     assert magic_url in content
 
-    assert inventory_lock_reason(character) == "Magic Hero cannot trade yet. Claim your magic starting items first."
+    assert (
+        inventory_lock_reason(character)
+        == "Magic Hero cannot trade yet. Claim your magic starting items first."
+    )
     assert inventory_lock_url(character) == magic_url
 
     # 2. GET magic_step: creates slots
@@ -185,9 +197,9 @@ def test_create_locked_magic_claim_unlocked(club, player, item, login):
     assert slots[0].rarity == "common"
 
     # 3. POST magic_pick with a common item
-    from items.models import Item
-    from items.rarity import Rarity
-    common_item = Item.objects.create(club=club, name="Common Sword", value_cp=500, rarity=Rarity.COMMON)
+    common_item = Item.objects.create(
+        club=club, name="Common Sword", value_cp=500, rarity=Rarity.COMMON
+    )
     pick_url = reverse("starting_equipment:magic_pick", args=[club.slug, character.pk, slots[0].pk])
     response = client.post(pick_url, {"item": str(common_item.pk)}, HTTP_HX_REQUEST="true")
     assert response.status_code == 204
@@ -203,12 +215,17 @@ def test_create_locked_magic_claim_unlocked(club, player, item, login):
     assert inventory_lock_reason(character) == ""
     assert inventory_lock_url(character) == ""
 
+    # Give character coins to buy
+    record(character, "award", [Line(coins=100)], actor=player)
+
     # Buy should succeed
     from shops.buying import buy
-    from shops.models import Shop, ShopStock
+    from shops.models import ShopStock
 
     shop = _make_open_shop(club)
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50)
+    stock = ShopStock.objects.create(
+        shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50
+    )
     entry = buy(character, stock, 1, actor=player)
     assert entry.kind == "purchase"
 
@@ -230,6 +247,7 @@ def test_magic_request_flow(club, player, item, login):
     fighter = CharacterClass.objects.create(club=club, name="Fighter")
     template = StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
     from starting_equipment.models import StartingEquipmentClassEntry
+
     StartingEquipmentClassEntry.objects.create(
         template=template,
         class_option=fighter,
@@ -256,8 +274,12 @@ def test_magic_request_flow(club, player, item, login):
     assert slots[0].state == MagicStartingSlot.State.OPEN
 
     # POST magic_request
-    request_url = reverse("starting_equipment:magic_request", args=[club.slug, character.pk, slots[0].pk])
-    response = client.post(request_url, {"name": "Magic Sword", "description": "A shiny sword"}, HTTP_HX_REQUEST="true")
+    request_url = reverse(
+        "starting_equipment:magic_request", args=[club.slug, character.pk, slots[0].pk]
+    )
+    response = client.post(
+        request_url, {"name": "Magic Sword", "description": "A shiny sword"}, HTTP_HX_REQUEST="true"
+    )
     assert response.status_code == 204
 
     # Slot is now REQUESTED - this counts as done (no OPEN slots)
@@ -271,25 +293,28 @@ def test_magic_request_flow(club, player, item, login):
 
     # Admin approve (optional, but slot should already be done)
     from django.contrib.auth import get_user_model
-    User = get_user_model()
-    admin_user = User.objects.create_superuser("admin@example.com", password="pw", display_name="Admin")
-    from accounts.models import Membership
-    Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
 
-    admin_client = Client()
-    admin_client.force_login(admin_user)
+    User = get_user_model()
+    admin_user = User.objects.create_superuser(
+        "admin@example.com", password="pw", display_name="Admin"
+    )
+    from accounts.models import Membership
+
+    Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
 
     # Find the request
     from starting_equipment.models import MagicItemRequest
+
     request_obj = MagicItemRequest.objects.get(slot=slots[0])
 
-    # Approve via magic_request_decide
-    decide_url = reverse(
-        "starting_equipment:magic_request_decide",
-        args=[club.slug, request_obj.pk, "approve"],
+    # Approve via decide_request (requires an item)
+
+    approve_item = Item.objects.create(
+        club=club, name="Approved Sword", value_cp=1000, rarity=Rarity.COMMON
     )
-    response = admin_client.post(decide_url)
-    assert response.status_code in (200, 302)
+    from starting_equipment.magic import decide_request
+
+    decide_request(request_obj, admin_user, approve=True, item=approve_item)
 
     # Slot is now PICKED
     character.refresh_from_db()
@@ -300,12 +325,17 @@ def test_magic_request_flow(club, player, item, login):
     assert inventory_lock_reason(character) == ""
     assert inventory_lock_url(character) == ""
 
+    # Give character coins to buy
+    record(character, "award", [Line(coins=100)], actor=player)
+
     # Buy should succeed
     from shops.buying import buy
-    from shops.models import Shop, ShopStock
+    from shops.models import ShopStock
 
     shop = _make_open_shop(club)
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50)
+    stock = ShopStock.objects.create(
+        shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50
+    )
     entry = buy(character, stock, 1, actor=player)
     assert entry.kind == "purchase"
 
@@ -326,6 +356,7 @@ def test_admin_mark_done_flow(club, player, club_admin, item, login):
     fighter = CharacterClass.objects.create(club=club, name="Fighter")
     template = StartingEquipmentTemplate.objects.create(club=club, name="Default", is_active=True)
     from starting_equipment.models import StartingEquipmentClassEntry
+
     StartingEquipmentClassEntry.objects.create(
         template=template,
         class_option=fighter,
@@ -343,7 +374,6 @@ def test_admin_mark_done_flow(club, player, club_admin, item, login):
     assert inventory_lock_url(character) == detail_url
 
     # Admin mark done via function (admin action in Django admin)
-    from starting_equipment.lock import mark_starting_items_done
 
     mark_starting_items_done(character, by=club_admin)
 
@@ -357,10 +387,12 @@ def test_admin_mark_done_flow(club, player, club_admin, item, login):
 
     # Buy should succeed
     from shops.buying import buy
-    from shops.models import Shop, ShopStock
+    from shops.models import ShopStock
 
     shop = _make_open_shop(club)
-    stock = ShopStock.objects.create(shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50)
+    stock = ShopStock.objects.create(
+        shop=shop, item=item, bundle_units=1, quantity=10, buy_percent=50
+    )
     entry = buy(character, stock, 1, actor=player)
     assert entry.kind == "purchase"
 
@@ -368,6 +400,8 @@ def test_admin_mark_done_flow(club, player, club_admin, item, login):
 def _make_open_shop(club, name="Test Shop"):
     """Create a shop with an open rotation for today."""
     shop = Shop.objects.create(club=club, name=name)
-    rotation = Rotation.objects.create(club=club, name=f"{name} Rotation", open_date=timezone.localdate())
+    rotation = Rotation.objects.create(
+        club=club, name=f"{name} Rotation", open_date=timezone.localdate()
+    )
     shop.rotations.add(rotation)
     return shop
