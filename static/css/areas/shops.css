@@ -277,21 +277,69 @@
   /* Phone: fold "Amount in stock" under the item name; hide the column.
      Child 4 is Amount because Weight's th stays in the DOM at this breakpoint. */
   .wm-shop-stock .wm-stock-qty, .wm-shop-stock thead th:nth-child(4) { display: none; }
-  /* Compact stock row: the star form stays in line with the name instead of
-     stacking under it, and the stock note becomes small muted text beneath it. */
-  .wm-shop-stock .wm-wish-form {
-    display: inline-block;
-    vertical-align: middle;
-    margin-left: var(--wm-space-1);
+  /* Compact stock row on phones: name + info icon on line 1, stock note as small
+     muted text on line 2, wish star in a fixed right-hand slot beside the price.
+     Desktop rules are untouched; every control keeps a 44 px tap target. */
+  .wm-shop-stock td:first-child {
+    display: grid;
+    grid-template-columns: 1fr var(--wm-size-touch);
+    gap: var(--wm-space-1);
+    padding: 0.25rem var(--wm-space-1);
+  }
+  .wm-shop-stock .wm-stock-main { grid-column: 1; }
+  .wm-shop-stock .wm-stock-name {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--wm-space-1);
+    min-width: 0;
+  }
+  /* Keep the info icon on line 1 with the name and give it a 44 px hit area. */
+  .wm-shop-stock .wm-stock-name .wm-item-info {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: calc((var(--wm-size-touch) - 1.75rem) / 2);
   }
   .wm-shop-stock .wm-stock-qty-inline {
     display: block;
     font-size: var(--wm-text-xs);
     color: var(--wm-text-muted);
     line-height: 1.2;
+    margin: 0;
+  }
+  /* Star: fixed right slot. Visible box shrinks to 28 px; the ::after overlay
+     keeps a 44 px hit area without overlapping the name cell. */
+  .wm-shop-stock .wm-wish-form {
+    grid-column: 2;
+    margin: 0;
+    width: var(--wm-size-touch);
+    height: var(--wm-size-touch);
+  }
+  .wm-shop-stock .wm-wish-form .wm-favorite-btn {
+    position: relative;
+    width: 1.75rem;
+    height: 1.75rem;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+  }
+  .wm-shop-stock .wm-wish-form .wm-favorite-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: var(--wm-size-touch);
+    height: var(--wm-size-touch);
+    transform: translate(-50%, -50%);
   }
   /* Align the price and Buy button with the top of the item name, not the row middle. */
   .wm-shop-stock td { vertical-align: top; }
+  /* Keep the "Need N more" note small so it does not add a line. */
+  .wm-shop-stock .wm-shop-need {
+    font-size: var(--wm-text-xs);
+    line-height: 1.2;
+    margin: 0;
+    max-width: 6rem;
+  }
 }
 @media (min-width: 576px) {
   .wm-stock-qty-inline { display: none; }
