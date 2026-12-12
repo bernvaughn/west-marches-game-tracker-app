@@ -1,5 +1,6 @@
 import pytest
 
+from django.test import Client
 from accounts.models import Membership, User
 from items.models import Item
 from ledger.services import Line, record
