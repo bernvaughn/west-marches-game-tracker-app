@@ -1,5 +1,9 @@
 import pytest
-from items.enchantment_seed import EXAMPLE_ENCHANTMENTS, EnchantmentSeedResult, seed_club_enchantments
+from items.enchantment_seed import (
+    EXAMPLE_ENCHANTMENTS,
+    EnchantmentSeedResult,
+    seed_club_enchantments,
+)
 from items.models import Enchantment, ItemTag
 
 
@@ -25,6 +29,7 @@ def test_seed_club_enchantments_creates_missing_enchantments():
     club = None  # We'll create a club in the test
     # Create a club for testing
     from accounts.models import Club
+
     club = Club.objects.create(slug="testclub", name="Test Club")
 
     result: EnchantmentSeedResult = seed_club_enchantments(club)
@@ -42,6 +47,7 @@ def test_seed_club_enchantments_creates_missing_enchantments():
 def test_seed_club_enchantments_idempotent():
     """Running the seeder twice should create nothing new."""
     from accounts.models import Club
+
     club1 = Club.objects.create(slug="testclub1", name="Test Club 1")
     club2 = Club.objects.create(slug="testclub2", name="Test Club 2")
 
@@ -64,16 +70,34 @@ def test_seed_club_enchantments_idempotent():
 def test_seed_club_enchantments_tags_creation():
     """Missing tags should be created when enchantments are seeded."""
     from accounts.models import Club
+
     club = Club.objects.create(slug="testclub", name="Test Club")
 
     result = seed_club_enchantments(club)
 
     # Check that tags like "+1", "mithral", "flame_tongue", etc. are created
     expected_tags = {
-        "+1", "mithral", "adamantine", "warning", "flame_tongue",
-        "wounding", "vicious", "giant_slayer", "dragon_slayer",
-        "cursed", "resistance", "acid", "cold", "fire", "force",
-        "lightning", "necrotic", "poison", "psychic", "radiant", "thunder"
+        "+1",
+        "mithral",
+        "adamantine",
+        "warning",
+        "flame_tongue",
+        "wounding",
+        "vicious",
+        "giant_slayer",
+        "dragon_slayer",
+        "cursed",
+        "resistance",
+        "acid",
+        "cold",
+        "fire",
+        "force",
+        "lightning",
+        "necrotic",
+        "poison",
+        "psychic",
+        "radiant",
+        "thunder",
     }
 
     created_tags = set(result.tags_created)
