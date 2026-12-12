@@ -34,11 +34,19 @@
    style attribute, so CSP style-src 'self' does not block it). Relative to this
    CSS file: static/css/areas/ -> static/shops/buildings/. */
 .wm-building--apothecary { --wm-building-src: url('../../shops/buildings/apothecary.svg'); }
+.wm-building--building_site { --wm-building-src: url('../../shops/buildings/building_site.svg'); }
+.wm-building--caravan { --wm-building-src: url('../../shops/buildings/caravan.svg'); }
 .wm-building--chapel { --wm-building-src: url('../../shops/buildings/chapel.svg'); }
+.wm-building--cottage_raising { --wm-building-src: url('../../shops/buildings/cottage_raising.svg'); }
+.wm-building--crossroads { --wm-building-src: url('../../shops/buildings/crossroads.svg'); }
+.wm-building--drover { --wm-building-src: url('../../shops/buildings/drover.svg'); }
 .wm-building--general_store { --wm-building-src: url('../../shops/buildings/general_store.svg'); }
 .wm-building--guild_hall { --wm-building-src: url('../../shops/buildings/guild_hall.svg'); }
 .wm-building--inn { --wm-building-src: url('../../shops/buildings/inn.svg'); }
+.wm-building--pack_train { --wm-building-src: url('../../shops/buildings/pack_train.svg'); }
 .wm-building--player_stall { --wm-building-src: url('../../shops/buildings/player_stall.svg'); }
+.wm-building--road_out { --wm-building-src: url('../../shops/buildings/road_out.svg'); }
+.wm-building--shepherd { --wm-building-src: url('../../shops/buildings/shepherd.svg'); }
 .wm-building--smithy { --wm-building-src: url('../../shops/buildings/smithy.svg'); }
 .wm-building--stable { --wm-building-src: url('../../shops/buildings/stable.svg'); }
 .wm-building--stall { --wm-building-src: url('../../shops/buildings/stall.svg'); }
