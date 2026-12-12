@@ -27,13 +27,13 @@ class ItemFactory:
     _counter = 0
 
     @classmethod
-    def create(cls, club, name=None, **kw):
+    def create(cls, name=None, club=None, **kw):
         if name is None:
             cls._counter += 1
             name = f"item-{cls._counter}"
-        defaults = {"club": club, "value_cp": 0, "retired": False, "is_container": False}
+        defaults = {"value_cp": 0, "retired": False, "is_container": False}
         defaults.update(kw)
-        return Item.objects.create(club=club, name=name, **defaults)
+        return Item.objects.create(name=name, club=club, **defaults)
 
 
 class EnchantmentFactory:

@@ -33,5 +33,5 @@ urlpatterns = [
     path("enchantments/<int:pk>/retire/", views.EnchantmentRetireView.as_view(), name="enchantment_retire"),
     path("enchantments/<int:pk>/restore/", views.EnchantmentRestoreView.as_view(), name="enchantment_restore"),
     path("enchantments/<int:pk>/delete/", views.EnchantmentDeleteView.as_view(), name="enchantment_delete"),
-    path("preview/", views.enchantment_preview, name="enchantment_preview"),
+    path("enchantments/preview/", views.enchantment_preview, name="enchantment_preview"),
 ]

@@ -50,7 +50,11 @@ class EnchantmentCreateView(CreateView):
         return kwargs
 
     def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
+        # Don't call super().get_context_data() in CreateView as it tries to access self.object
+        context = {
+            'view': self,
+            'form': kwargs.get('form', self.get_form()),
+        }
         context["club"] = self.request.club
         context["enchantments_url"] = reverse("items:enchantments", kwargs={"club_slug": self.request.club.slug})
         # Eligible bases for preview: items that can be enchanted
