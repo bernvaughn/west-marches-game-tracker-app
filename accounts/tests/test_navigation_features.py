@@ -416,10 +416,10 @@ def test_ledger_shop_entry_plain_text_when_shops_off(
     login, club, player, game_master, club_features_off
 ):
     """Ledger renders shop name as plain text (no link) when shops off."""
-    from ledger.models import LedgerEntry
-    from shops.models import Shop
-    from player_characters.models import Character
     from accounts.models import Membership
+    from ledger.models import LedgerEntry
+    from player_characters.models import Character
+    from shops.models import Shop
 
     # Create a shop and a ledger entry referencing it
     shop = Shop.objects.create(club=club, name="Test Shop", keeper_name="Bob")
@@ -441,11 +441,12 @@ def test_ledger_shop_entry_plain_text_when_shops_off(
     body = response.content.decode()
     # Shop name should be plain text, not a link
     assert "Test Shop" in body
-    assert f'/c/{club.slug}/shops/{shop.pk}/' not in body
+    assert f"/c/{club.slug}/shops/{shop.pk}/" not in body
     assert f'href="/c/{club.slug}/shops/{shop.pk}/"' not in body
 
     # With shops on, it should be a link
     from accounts.features import set_feature
+
     set_feature(club, "shops", True)
     response = client.get(url)
     assert response.status_code == 200
@@ -458,6 +459,8 @@ def test_downtime_agenda_add_choices_hides_shops_quests_when_off(
     login, club, club_admin, club_features_off
 ):
     """Downtime agenda _add_choices fragment hides shops/quests buttons when off."""
+    from accounts.features import set_feature
+
     client = login(club_admin)
 
     def get_fragment(**params):
@@ -467,7 +470,12 @@ def test_downtime_agenda_add_choices_hides_shops_quests_when_off(
             url += "?" + query
         return client.get(url, HTTP_HX_REQUEST="true")
 
+    def reset_features():
+        set_feature(club, "shops", True)
+        set_feature(club, "quests", True)
+
     # Test with shops off
+    reset_features()
     club_features_off(club, "shops")
     response = get_fragment(date="2030-03-04")
     assert response.status_code == 200
@@ -477,6 +485,7 @@ def test_downtime_agenda_add_choices_hides_shops_quests_when_off(
     assert "Downtime action" in body
 
     # Test with quests off
+    reset_features()
     club_features_off(club, "quests")
     response = get_fragment(date="2030-03-04")
     assert response.status_code == 200
@@ -495,9 +504,7 @@ def test_downtime_agenda_add_choices_hides_shops_quests_when_off(
     assert "Downtime action" in body
 
     # Test with both on (default)
-    from accounts.features import set_feature
-    set_feature(club, "shops", True)
-    set_feature(club, "quests", True)
+    reset_features()
     response = get_fragment(date="2030-03-04")
     assert response.status_code == 200
     body = response.content.decode()
@@ -511,23 +518,26 @@ def test_downtime_agenda_add_choices_hides_shops_quests_when_off(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "url_name",
-    ["downtime:agenda_add"],
-)
-def test_link_sweep_downtime_agenda_add_choices(
-    login, club, club_admin, club_features_off, url_name
-):
-    """Link sweep for downtime agenda add-choices fragment."""
-    club_features_off(club, *FEATURE_KEYS)
+def test_link_sweep_downtime_agenda_add_choices(login, club, club_admin, club_features_off):
+    """Link sweep for downtime agenda add-choices fragment.
+
+    Tests with all features off EXCEPT downtime (which must be on for the
+    agenda_add view to be accessible).
+    """
+    # Disable all features except downtime
+    off_keys = [k for k in FEATURE_KEYS if k != "downtime"]
+    for key in off_keys:
+        club_features_off(club, key)
+
     client = login(club_admin)
-    url = reverse(url_name, args=[club.slug]) + "?date=2030-03-04"
+    url = reverse("downtime:agenda_add", args=[club.slug]) + "?date=2030-03-04"
     response = client.get(url, HTTP_HX_REQUEST="true")
-    assert response.status_code == 200, f"{url_name} returned {response.status_code}"
+    assert response.status_code == 200, f"agenda_add returned {response.status_code}"
 
     body = response.content.decode()
     hrefs = _collect_hrefs(body)
-    prefixes = _off_prefixes(club)
+    # Only check prefixes for features that are actually off
+    prefixes = [(fk, p) for fk, p in _off_prefixes(club) if fk in off_keys]
 
     offending = []
     for href in hrefs:

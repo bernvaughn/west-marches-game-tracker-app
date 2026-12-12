@@ -693,9 +693,7 @@ def test_build_session_desk_sessions_off_hides_all(rf, club, game_master, club_f
 
 
 @pytest.mark.story("U228")
-def test_build_session_desk_sessions_on_no_upcoming_shows_empty_state(
-    rf, club, game_master
-):
+def test_build_session_desk_sessions_on_no_upcoming_shows_empty_state(rf, club, game_master):
     """With sessions on and no upcoming sessions, coming_up is empty list (not None),
     wrapup/before are None, and the template will render the empty state."""
     # Don't disable sessions, and don't create any sessions
@@ -710,7 +708,9 @@ def test_build_session_desk_sessions_on_no_upcoming_shows_empty_state(
 
 
 @pytest.mark.story("U228")
-def test_build_session_desk_downtime_off_hides_downtime_points(rf, club, game_master, club_features_off):
+def test_build_session_desk_downtime_off_hides_downtime_points(
+    rf, club, game_master, club_features_off
+):
     """With downtime off, Downtime points is not in after."""
     club_features_off(club, "downtime")
     req = _req(rf, game_master, club)
