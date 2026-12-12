@@ -1,14 +1,10 @@
-# Working in this repo
-Django app, run commands from repo root.
-
-## Before you push
-1. `uv run ruff format`
-2. `uv run ruff check`
-3. `DJANGO_DEBUG=1 uv run pytest -q`
-Fix all output. Do not push on failure. Run app tests; full suite before review. CI runs `ruff check`, `ruff format --check`, `pytest -q`; red CI means rework. Read failure: `gh pr checks <n>` then `gh run view <id> --log-failed`.
+- [ ] `uv run ruff format`
+- [ ] `uv run ruff check`
+- [ ] `DJANGO_DEBUG=1 uv run pytest -q`
+Fix all output. Do not push on failure. Run app tests; full suite before review. CI runs `ruff check`, `ruff format --check`, `pytest -q`; red CI means rework cycle. Read a failure: `gh pr checks <n>` then `gh run view <id> --log-failed`.
 
 ## Lint facts
-Line length 100; files end with newline; ruff skips migrations, HTML, CSS, JS; never pass those to ruff.
+Line length 100; files end with a newline; ruff skips migrations, HTML, CSS, JS; never pass those to ruff.
 
 ## Tests
 Tag tests with `@pytest.mark.story("<id>")` (id from `docs/USER_STORIES.md`). Browser tests: `-m browser`, need Chromium (README). Run when templates, JS, CSS change; note if not possible. No "Yes"/"No" counting tests.
