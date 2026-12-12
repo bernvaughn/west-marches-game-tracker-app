@@ -1,13 +1,16 @@
-Reminder: This session is coming up in {{ days }} day{{ days|pluralize }} for {{ club.name|safe }}.
+{% autoescape off %}
+{% load play_sessions_tags %}
+Reminder: {{ session.title }}
 
-{{ session.title|safe }}
+Date: {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}{% if local_end %} - {{ local_end|session_time:club }}{% endif %}
 
-{% include "mail/email/_details.txt" with rows=detail_rows %}
+Location: {{ location }}
 
 This reminder was sent {{ days }} day{{ days|pluralize }} before the session.
 
-Please make sure you can attend.
-
-Reminder: Session approaching.
-
 {{ extra_text }}
+
+---
+This email was sent by {{ club.name }}.
+{% if club.mail_settings.contact_email %}Replies go to {{ club.mail_settings.contact_email }}.{% else %}Replies to this email are not read.{% endif %}
+{% endautoescape %}

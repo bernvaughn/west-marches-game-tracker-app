@@ -2,23 +2,17 @@
 {% load i18n %}
 
 {% block content %}
-<p style="margin:0 0 16px 0;">Welcome to the club!</p>
+<p>Welcome to <strong>{{ club.name }}</strong>!</p>
 
-{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
+<p>You've been invited to join <strong>{{ club.name }}</strong> on Downtime Market.</p>
 
-<p style="margin:16px 0 0 0;">Set your password and sign in</p>
+<p>Click the button below to set your password and sign in:</p>
 
-<table width="100%" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0;">
-  <tr>
-    <td style="padding:16px;text-align:center;">
-      <a class="wm-email-button" href="{{ welcome_link }}" style="display:inline-block;padding:12px 24px;background:#2b2622;color:#fbf8f3;text-decoration:none;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;font-weight:600;border-radius:6px;">Set your password and sign in</a>
-    </td>
-  </tr>
-</table>
+{% include "mail/email/_button.html" with href=welcome_link label="Set your password and sign in" %}
 
-<p style="margin:16px 0 0 0;">You can now participate in all club activities.</p>
+<p>Or copy this link into your browser:</p>
 
-{% include "mail/email/_copy_box.html" with label="Welcome link" value=welcome_link %}
+{% include "mail/email/_copy_box.html" with label="Welcome link" url=welcome_link %}
 
-{% include "mail/email/_notice.html" with variant="success" message="Welcome to the club!" strong=True %}
+<p>This link will expire in 7 days. If you didn't expect this invitation, you can safely ignore this email.</p>
 {% endblock %}

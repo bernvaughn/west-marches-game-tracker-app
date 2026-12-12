@@ -2,9 +2,9 @@
 {% load i18n %}
 
 {% block content %}
-<p style="margin:0 0 16px 0;">You requested to change your email address to <strong>{{ new_email }}</strong>.</p>
+<p>You requested to change your email address to <strong>{{ new_email }}</strong>.</p>
 
-<p style="margin:0 0 16px 0;">Please confirm this change by clicking the button below:</p>
+<p>Please confirm this change by clicking the button below:</p>
 
 {% include "mail/email/_button.html" with href=confirm_url label="Confirm email change" %}
 
