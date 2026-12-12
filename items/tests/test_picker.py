@@ -6,7 +6,7 @@ from django.urls import reverse
 from accounts.models import Membership
 from items.models import Item, RecentItemPick
 from items.picker import record_pick, search_items
-from items.tests.factories import make_coin_bag
+from items.tests.factories import make_coin_bag, make_enchantment, make_generated_item
 from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.django_db]
@@ -311,3 +311,36 @@ def test_search_function_default_unchanged(club, membership):
     results = search_items(club, membership, "Item A")
     assert len(results) == 1
     assert results[0].name == "Item A"
+
+
+def test_slot_option_form_accepts_generated_item(club, item):
+    """SlotOptionForm accepts a generated item pk."""
+    from items.forms import SlotOptionForm
+
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+    gen = make_generated_item(item, enchantment)
+
+    container = Item.objects.create(club=club, name="Bag", value_cp=100)
+    form = SlotOptionForm(
+        data={"item": str(gen.pk), "qty_min": "1", "qty_max": "1", "weight": "1"},
+        club=club,
+        container=container,
+    )
+    assert form.is_valid(), form.errors
+
+
+def test_slot_option_form_refuses_second_club_generated_item(club, other_club, item):
+    """SlotOptionForm refuses another club's generated item pk."""
+    from items.forms import SlotOptionForm
+
+    base = Item.objects.create(club=other_club, name="Foreign Sword", value_cp=1500)
+    enchantment = make_enchantment(other_club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    container = Item.objects.create(club=club, name="Bag", value_cp=100)
+    form = SlotOptionForm(
+        data={"item": str(gen.pk), "qty_min": "1", "qty_max": "1", "weight": "1"},
+        club=club,
+        container=container,
+    )
+    assert not form.is_valid()

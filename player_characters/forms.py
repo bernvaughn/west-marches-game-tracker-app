@@ -12,10 +12,11 @@ class ItemLineForm(forms.Form):
     def __init__(self, *args, items, club=None, allow_enchanted=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["item"].queryset = items
-        self.fields["item"].widget = ItemPickerWidget(
-            club=club,
-            allow_enchanted=allow_enchanted,
-        )
+        if club is not None:
+            self.fields["item"].widget = ItemPickerWidget(
+                club=club,
+                allow_enchanted=allow_enchanted,
+            )
 
     def clean(self):
         data = super().clean()

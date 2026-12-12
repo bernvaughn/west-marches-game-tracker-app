@@ -8,9 +8,6 @@
 (function () {
     'use strict';
 
-    // Matches the formset index in names/ids, e.g. "items_5-2-item".
-    var indexRe = /-(\d+)-/;
-
     function charPk(section) {
         return section.dataset.charPk;
     }
@@ -46,13 +43,13 @@
     }
 
     function clearPicker(picker) {
-        // Remove selected chip and show search box
         var selected = picker.querySelector('.wm-item-picker-selected');
         if (selected) selected.remove();
         var search = picker.querySelector('.wm-item-picker-search');
         if (search) search.hidden = false;
         var hidden = picker.querySelector('input[type="hidden"]');
         if (hidden) hidden.value = '';
+        delete picker.dataset.pickerReady;
     }
 
     function clearRow(row) {
@@ -95,19 +92,21 @@
                 }
             });
         });
-        // Update the search input id (it has a special pattern)
+        // Update the search input id
         var searchInput = clone.querySelector('input[type="search"]');
         if (searchInput) {
             searchInput.id = idBase + '_search';
         }
-        // Update the picker widget's data attributes (they are already set from template)
         rowsContainer(section).appendChild(clone);
         total.value = newIndex + 1;
-        // Initialize the picker widget for the new row by dispatching htmx:afterSwap
-        var picker = row.querySelector('.wm-item-picker');
-        if (picker) {
-            picker.dispatchEvent(new Event('htmx:afterSwap', { bubbles: true }));
+        // Process htmx attributes then initialise the picker widget
+        if (typeof htmx !== 'undefined') {
+            htmx.process(row);
         }
+        row.dispatchEvent(new CustomEvent('htmx:afterSwap', {
+            bubbles: true,
+            detail: { target: row }
+        }));
         return row;
     }
 
@@ -116,12 +115,12 @@
         itemRows(section).forEach(function (row) {
             var itemId = hiddenItemId(row);
             var data = {
-                item: '', // not used for picker
+                item: '',
                 itemId: itemId ? itemId.value : '',
                 quantity: (field(row, 'quantity') || {}).value || '',
                 valueOverride: (field(row, 'value_override') || {}).value || '',
             };
-            if (data.itemId) result.push(data);
+            if (data.itemId || data.quantity) result.push(data);
         });
         return result;
     }
@@ -133,8 +132,6 @@
         if (hidden) hidden.value = data.itemId;
         if (qty) qty.value = data.quantity;
         if (override) override.value = data.valueOverride;
-        // Update picker widget: move selected chip from source? We'll handle in copyLoot.
-        // Trigger change to refresh loot preview
         if (hidden) hidden.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
@@ -142,26 +139,33 @@
         var sourcePicker = pickerWidget(sourceRow);
         var targetPicker = pickerWidget(targetRow);
         if (!sourcePicker || !targetPicker) return;
+        // Ensure target picker is initialised before copying state
+        if (targetPicker.dataset.pickerReady !== 'true') {
+            if (typeof htmx !== 'undefined') {
+                htmx.process(targetRow);
+            }
+            targetRow.dispatchEvent(new CustomEvent('htmx:afterSwap', {
+                bubbles: true,
+                detail: { target: targetRow }
+            }));
+        }
         var sourceChip = sourcePicker.querySelector('.wm-item-picker-chip');
         if (sourceChip) {
-            // Clear target picker first
             clearPicker(targetPicker);
-            // Clone the chip and append to target's selected area
             var targetSelected = targetPicker.querySelector('.wm-item-picker-selected');
             if (!targetSelected) {
                 targetSelected = document.createElement('div');
                 targetSelected.className = 'wm-item-picker-selected';
+                targetSelected.setAttribute('aria-live', 'polite');
                 targetPicker.insertBefore(targetSelected, targetPicker.querySelector('.wm-item-picker-search'));
             }
             var clone = sourceChip.cloneNode(true);
             targetSelected.appendChild(clone);
-            // Update hidden input value
             var targetHidden = hiddenItemId(targetRow);
             var sourceHidden = hiddenItemId(sourceRow);
             if (targetHidden && sourceHidden) {
                 targetHidden.value = sourceHidden.value;
             }
-            // Hide search box
             var search = targetPicker.querySelector('.wm-item-picker-search');
             if (search) search.hidden = true;
         } else {
@@ -180,7 +184,6 @@
         document.querySelectorAll('.wm-char-section').forEach(function (target) {
             if (target === source || !isTicked(target)) return;
             var targetCoins = coinsInputs(target);
-            // Copy each coin field by matching the suffix (_pp, _gp, _sp, _cp)
             sourceCoins.forEach(function (srcInput) {
                 var match = srcInput.name.match(/-coins_(pp|gp|sp|cp)$/);
                 if (!match) return;
@@ -199,7 +202,6 @@
             for (var i = 0; i < targetRows.length; i++) {
                 if (i < rows.length) {
                     writeRow(targetRows[i], rows[i]);
-                    // Copy picker state (selected chip)
                     if (i < sourceRows.length) {
                         copyPickerState(sourceRows[i], targetRows[i]);
                     }
