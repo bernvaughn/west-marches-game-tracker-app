@@ -245,6 +245,7 @@ def _fmt_shops(club, shops):
 rotation_update = ChangeKind(
     key="rotation_update",
     label="Update rotation",
+    feature="shops",
     validate=validate,
     snapshot=snapshot,
     apply=apply,

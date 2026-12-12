@@ -28,7 +28,7 @@ from .server import ToolError, agent_tool
 _serialize_change = partial(serialize_change, before_applied=True, note_created=True)
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="shops")
 def list_rotations(ctx, only_current: bool = False) -> dict[str, Any]:
     """List all rotations in this club, with their shops and which shops are open today.
 
@@ -75,7 +75,7 @@ def list_rotations(ctx, only_current: bool = False) -> dict[str, Any]:
     return {"rotations": rows, "only_current": bool(only_current)}
 
 
-@agent_tool
+@agent_tool(feature="shops")
 def propose_rotation(
     ctx,
     mcp_ctx: Context,
@@ -137,7 +137,7 @@ def propose_rotation(
     )
 
 
-@agent_tool
+@agent_tool(feature="shops")
 def propose_rotation_update(
     ctx,
     mcp_ctx: Context,
@@ -206,7 +206,7 @@ def propose_rotation_update(
     )
 
 
-@agent_tool
+@agent_tool(feature="shops")
 def propose_rotation_retire(
     ctx,
     mcp_ctx: Context,

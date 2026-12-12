@@ -1,6 +1,7 @@
 """The bundle change kind: a parent proposal whose children are applied together.
 
-A bundle is a parent ``ProposedChange`` with one child row per item/action/shop/stock/quest.
+A bundle is a parent ``ProposedChange`` with one child row per item create,
+item update, item retire, action, shop, stock or quest.
 Children link to each other by temp id (``$item1``). A ref is written
 ``item_ref: "$temp_id"`` or ``shop_ref: "$temp_id"`` in place of an ``item_id``
 or ``shop_id`` at these locations:
@@ -12,6 +13,13 @@ or ``shop_id`` at these locations:
 
 Children must be in dependency order: a ref must point to an earlier child,
 so forward refs (and therefore cycles) are refused.
+
+``item_update`` and ``item_retire`` children act on an existing catalogue item
+by name. Validation runs the children in listed order, so a name freed by an
+earlier retire or rename (for example ``item_retire`` "Rope" followed by an
+``item_update`` renaming "Hempen rope (50 ft)" to "Rope") can be claimed by a
+later child. The same name dependencies order approval, undo and the
+per-child "Waiting for" refusal.
 
 Validation is a dry run inside a rolled-back transaction: each child is
 validated and applied to an unsaved probe row so later children see the real
@@ -31,8 +39,8 @@ from ..models import ProposedChange, TokenAuditLog
 from ..services import changes as changes_service
 from ..services.audit import write_audit
 from ..services.pending import PendingCapExceeded, check_pending_cap
+from . import feature_off_message, kind_feature_off, register
 from . import get as get_kind
-from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotApplicable, ChangeNotUndoable, DiffRow
 from .shop_create import rotation_summary
 
@@ -41,12 +49,17 @@ TEMP_ID_RE = re.compile(r"^\$[a-z][a-z0-9_]{0,38}$")
 # Child kinds allowed in a bundle (S4). S8 extends this table.
 CHILD_KINDS = {
     "item_create",
+    "item_update",
+    "item_retire",
     "downtime_action_create",
     "shop_create",
     "shop_stock_update",
     "quest_create",
     "rotation_create",
 }
+
+# Kinds that act on an existing item by name. They are not ref targets.
+ITEM_CHANGE_KINDS = {"item_update", "item_retire"}
 
 # Ref spec table: kind -> list of ref specs.
 # Each spec: (container_key, list_key, ref_key, target_key, target_family).
@@ -89,6 +102,112 @@ def _kind_label(kind):
     if kind == "rotation_create":
         return "rotation"
     return kind
+
+
+def _norm_name(name) -> str:
+    """Normalize an item name for comparison (strip + casefold)."""
+    return (name or "").strip().casefold()
+
+
+def _name_predecessors(children) -> dict:
+    """Name dependencies between bundle children: ``{temp_id: {temp_id, ...}}``.
+
+    Child A must run before child B when A frees an item name that B claims,
+    or when A claims a name that B targets:
+
+    * freed(A): ``item_retire`` -> payload ``name``; ``item_update`` with
+      ``new_name`` -> payload ``name`` (the old name)
+    * claimed(A): ``item_create`` -> payload ``name``; ``item_update`` with
+      ``new_name`` -> ``new_name``
+    * target(B): ``item_update`` / ``item_retire`` -> payload ``name``
+
+    Names compare stripped and case-insensitive. Reads payloads only, so it
+    works on cleaned children (dicts) and on DB rows passed as dicts.
+    """
+    freed = {}
+    claimed = {}
+    target = {}
+    for child in children:
+        temp_id = child["temp_id"]
+        kind = child["kind"]
+        payload = child.get("payload") or {}
+        name = _norm_name(payload.get("name"))
+        new_name = _norm_name(payload.get("new_name"))
+        if kind == "item_retire":
+            if name:
+                freed.setdefault(temp_id, set()).add(name)
+                target.setdefault(temp_id, set()).add(name)
+        elif kind == "item_update":
+            if name:
+                target.setdefault(temp_id, set()).add(name)
+            if name and new_name:
+                freed.setdefault(temp_id, set()).add(name)
+            if new_name:
+                claimed.setdefault(temp_id, set()).add(new_name)
+        elif kind == "item_create":
+            if name:
+                claimed.setdefault(temp_id, set()).add(name)
+    edges = {child["temp_id"]: set() for child in children}
+    for b in children:
+        bid = b["temp_id"]
+        # A name B frees itself (retire, or rename of its target) must not also
+        # make B wait on whoever claims that name: freeing is what lets the
+        # claimer run after B, which the freed(A) ∩ claimed(B) edge already says.
+        b_targets = target.get(bid, set()) - freed.get(bid, set())
+        for a in children:
+            aid = a["temp_id"]
+            if aid == bid:
+                continue
+            if freed.get(aid, set()) & claimed.get(bid, set()):
+                edges[bid].add(aid)
+            if claimed.get(aid, set()) & b_targets:
+                edges[bid].add(aid)
+    return edges
+
+
+def _duplicate_target_name_errors(children) -> dict:
+    """One item name may be the target of only one update/retire child.
+
+    Returns ``{temp_id: message}``; the message names both temp ids.
+    """
+    errors = {}
+    seen = {}
+    for child in children:
+        if child["kind"] not in ITEM_CHANGE_KINDS:
+            continue
+        payload = child.get("payload") or {}
+        raw_name = payload.get("name")
+        norm = _norm_name(raw_name)
+        if not norm:
+            continue
+        if norm in seen:
+            first = seen[norm]
+            errors[child["temp_id"]] = (
+                f"{child['temp_id']}: item name {raw_name!r} is already the target of "
+                f"{first}. Only one update or retire child may target the same name."
+            )
+        else:
+            seen[norm] = child["temp_id"]
+    return errors
+
+
+def _normalize_item_raw(raw: dict) -> dict:
+    """Normalize an item_update/item_retire payload for comparison.
+
+    Applies ``saved_payload_to_raw`` to both sides, then folds ``weight_lb``
+    back to hundredths, so ``"2.0"`` (agent input) and ``200`` hundredths
+    (stored payload) compare equal.
+    """
+    from .item import saved_payload_to_raw, validate_weight_lb
+
+    normalized = saved_payload_to_raw(dict(raw or {}))
+    if "weight_lb" in normalized:
+        try:
+            normalized["weight_hundredth_lb"] = validate_weight_lb(normalized["weight_lb"])
+        except ChangeInvalid:
+            pass  # invalid input compares as-is; the mismatch is reported anyway
+        normalized.pop("weight_lb", None)
+    return normalized
 
 
 def _record_child_error(errors, failed, temp_id, exc):
@@ -261,7 +380,12 @@ def _shop_date_clash_errors(cleaned_children) -> dict:
 
 
 def waiting_names(child, parent, approved_temp_ids):
-    """Names of siblings this pending child waits for (not yet approved)."""
+    """Names of siblings this pending child waits for (not yet approved).
+
+    Ref dependencies name the sibling's payload name. Name dependencies
+    (item_update/item_retire children) name the sibling with its kind label and
+    temp id, for example ``"Retire item: Rope ($retire_rope)"``.
+    """
     names = []
     for temp_id, _family in _collect_refs(child.payload or {}, child.kind):
         if temp_id in approved_temp_ids:
@@ -271,21 +395,45 @@ def waiting_names(child, parent, approved_temp_ids):
             names.append((sibling.payload or {}).get("name", temp_id))
         else:
             names.append(temp_id)
+    siblings = [
+        {"temp_id": c.temp_id, "kind": c.kind, "payload": c.payload or {}}
+        for c in parent.children.all()
+    ]
+    for temp_id in sorted(_name_predecessors(siblings).get(child.temp_id, set())):
+        if temp_id in approved_temp_ids:
+            continue
+        sibling = parent.children.filter(temp_id=temp_id).first()
+        if sibling is None:
+            names.append(temp_id)
+            continue
+        try:
+            label = get_kind(sibling.kind).label
+        except ChangeInvalid:
+            label = sibling.kind
+        payload_name = (sibling.payload or {}).get("name", temp_id)
+        names.append(f"{label}: {payload_name} ({temp_id})")
     return names
 
 
-def validate(club, raw: dict) -> dict:
+def validate(club, raw: dict, applied: dict | None = None) -> dict:
     """Dry-run validate a bundle. Rolls back every write. Returns the cleaned
     bundle payload with ``item_ref`` / ``shop_ref`` restored at ref positions.
 
-    Accepts either ``children`` (native bundle format) or ``items``/``shops``/
-    ``stock``/``action``/``quest``
+    Accepts either ``children`` (native bundle format) or ``items``/
+    ``item_updates``/``item_retires``/``shops``/``stock``/``action``/``quest``
     (the flat format used by the ``propose_bundle`` MCP tool and ``validate("bundle", ...)``).
     Flat entries are converted to ``children`` with appropriate kinds.
+
+    ``applied`` maps temp id -> ``{"payload": ..., "before": ...}`` for
+    children already approved in the real database (item_update/item_retire
+    children). Their dry run is skipped and the stored payload/before is
+    reused, because the item is already changed.
     """
     unknown = set(raw.keys()) - {
         "name",
         "children",
+        "item_retires",
+        "item_updates",
         "items",
         "shops",
         "stock",
@@ -299,11 +447,21 @@ def validate(club, raw: dict) -> dict:
     name = (raw.get("name") or "").strip()
     children_raw = raw.get("children")
 
-    # Convert flat ``items``/``shops``/``stock``/``rotation``/``action``/``quest``
-    # to ``children`` format. Order: items, shops, stock, rotation, action, quest.
+    # Convert flat ``item_retires``/``item_updates``/``items``/``shops``/
+    # ``stock``/``rotation``/``action``/``quest`` to ``children`` format.
+    # Order: item_retires, item_updates, items, shops, stock, rotation, action, quest.
     if children_raw is None:
         flat = {}
-        for key in ("items", "shops", "stock", "rotation", "action", "quest"):
+        for key in (
+            "item_retires",
+            "item_updates",
+            "items",
+            "shops",
+            "stock",
+            "rotation",
+            "action",
+            "quest",
+        ):
             if key in raw:
                 flat[key] = raw[key]
         children_raw = flat_to_children(flat)
@@ -343,6 +501,16 @@ def validate(club, raw: dict) -> dict:
                 f"Allowed: {', '.join(sorted(CHILD_KINDS))}."
             )
             continue
+        # A child of an off feature reports and waits: it is not applied,
+        # but the error is collected with every other problem at once.
+        kind = get_kind(kind_key)
+        child_feature = getattr(kind, "feature", None)
+        if child_feature is not None:
+            off_message = feature_off_message(club, child_feature)
+            if off_message is not None:
+                errors[temp_id] = f"{temp_id}: {off_message}"
+                failed.add(temp_id)
+                continue
         if not isinstance(payload, dict):
             errors[where] = f"{where}: payload must be an object."
             continue
@@ -360,6 +528,19 @@ def validate(club, raw: dict) -> dict:
     rotation_count = sum(1 for child in cleaned_children if child["kind"] == "rotation_create")
     if rotation_count > 1:
         raise ChangeInvalid("A bundle may hold at most one rotation.")
+
+    # Approved item children (from update_bundle_children): reuse their stored
+    # payload and skip their dry run; the item is already changed in the DB.
+    applied = applied or {}
+    for child in cleaned_children:
+        stored = applied.get(child["temp_id"])
+        if stored is not None and child["kind"] in ITEM_CHANGE_KINDS:
+            child["payload"] = copy.deepcopy(stored["payload"])
+
+    # One-target-per-name rule: a name may be targeted by only one update/retire.
+    errors.update(_duplicate_target_name_errors(cleaned_children))
+    if errors:
+        raise ChangeInvalid(next(iter(errors.values())), errors=errors)
 
     # Bundle-specific rules: no id+ref in same position, no change/remove in stock.
     for child in cleaned_children:
@@ -434,6 +615,12 @@ def validate(club, raw: dict) -> dict:
         id_to_temp = {}  # (family, real_id) -> temp_id (for restoring refs)
         for child in cleaned_children:
             temp_id = child["temp_id"]
+            stored = applied.get(temp_id)
+            if stored is not None and child["kind"] in ITEM_CHANGE_KINDS:
+                # Already applied for real: reuse the stored payload and before.
+                child["cleaned"] = copy.deepcopy(stored["payload"])
+                child["before"] = stored.get("before", {})
+                continue
             kind = get_kind(child["kind"])
             payload = copy.deepcopy(child["payload"])
 
@@ -458,6 +645,11 @@ def validate(club, raw: dict) -> dict:
                 _record_child_error(errors, failed, temp_id, exc)
                 continue
             probe = ProposedChange(club=club, kind=child["kind"], payload=cleaned, before={})
+            if child["kind"] in ITEM_CHANGE_KINDS:
+                # A real before snapshot: item_update/item_retire apply reads it
+                # for the item_id lookup and the stale check. Taken mid-sequence,
+                # so it matches the state at real apply time (same order).
+                probe.before = kind.snapshot(club, cleaned)
             try:
                 target = kind.apply(probe, None)
             except ChangeInvalid as exc:
@@ -515,8 +707,9 @@ def _temp_to_id_map(parent):
 def ordered_children(parent):
     """Return parent's children in dependency order.
 
-    Stable sort: refs pull referenced children earlier. Ties keep id order.
-    For a bundle never updated, this equals id order.
+    Stable sort: refs and name dependencies (item_update/item_retire) pull the
+    children they depend on earlier. Ties keep id order. For a bundle never
+    updated, this equals id order.
     """
     children = list(parent.children.all())
     if not children:
@@ -535,6 +728,14 @@ def ordered_children(parent):
             if temp_id in temp_to_child:
                 refs.add(temp_id)
         refs_of[child.temp_id] = refs
+
+    # Name dependencies (item_update/item_retire) add edges on top of refs.
+    child_dicts = [
+        {"temp_id": c.temp_id, "kind": c.kind, "payload": c.payload or {}} for c in children
+    ]
+    for temp_id, preds in _name_predecessors(child_dicts).items():
+        if temp_id in refs_of:
+            refs_of[temp_id] |= preds
 
     # Topological sort: referenced children come first. Stable on id for ties.
     # Kahn's algorithm with id as tiebreaker.
@@ -558,6 +759,12 @@ def ordered_children(parent):
                 # Insert keeping id order
                 queue.append(dep)
                 queue.sort(key=lambda t: child_by_temp[t].id)
+    # A cycle must never drop a child: append any leftovers by id.
+    if len(result) < len(children):
+        seen = {c.temp_id for c in result}
+        for child in sorted(children, key=lambda c: c.id):
+            if child.temp_id not in seen:
+                result.append(child)
     return result
 
 
@@ -621,11 +828,10 @@ def apply(change, actor):
     applied_children = {}
     for child in ordered_locked:
         if child.status == ProposedChange.Status.APPROVED:
+            applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
             if child.kind == "item_create":
-                applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
                 ids[("item", child.temp_id)] = child.target_id
             elif child.kind == "shop_create":
-                applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
                 ids[("shop", child.temp_id)] = child.target_id
             continue
         apply_child(child, actor, ids)
@@ -652,6 +858,10 @@ def approve_child(child, actor):
             raise ChangeNotApplicable(
                 f"Only pending children can be approved (current: {child.status})."
             )
+        # Feature off: the child waits; it is not approved.
+        child_off = kind_feature_off(child)
+        if child_off is not None:
+            raise ChangeNotApplicable(child_off)
         approved_temp_ids = {
             c.temp_id for c in parent.children.filter(status=ProposedChange.Status.APPROVED)
         }
@@ -703,6 +913,8 @@ def undo(change, actor):
 def _child_name(child) -> str:
     """Return a display name for a bundle child (used by diff and views)."""
     payload = child.payload or {}
+    if child.kind == "item_update" and payload.get("new_name"):
+        return f"{payload.get('name', child.temp_id)} -> {payload['new_name']}"
     if child.kind == "shop_create":
         return payload.get("name", child.temp_id)
     if child.kind == "shop_stock_update":
@@ -776,6 +988,8 @@ def diff(change) -> list[DiffRow]:
             except ChangeInvalid:
                 kind_label = child.get("kind", "?")
             name = (child.get("payload") or {}).get("name", child.get("temp_id", "?"))
+            if child.get("kind") == "item_update" and (child.get("payload") or {}).get("new_name"):
+                name = f"{name} -> {child['payload']['new_name']}"
             if child.get("kind") == "shop_stock_update":
                 payload = child.get("payload") or {}
                 shop_ref = payload.get("shop_ref")
@@ -802,25 +1016,38 @@ def diff(change) -> list[DiffRow]:
 def flat_to_children(flat: dict) -> list[dict]:
     """Convert and validate flat bundle format to children list.
 
-    Accepts a dict with optional keys: items, shops, stock, action, quest.
-    Order: items, shops, stock, action, quest. This order ensures refs resolve:
+    Accepts a dict with optional keys: item_retires, item_updates, items,
+    shops, stock, action, quest.
+    Order: item_retires, item_updates, items, shops, stock, rotation, action,
+    quest. This order ensures refs resolve and names free up: a retire or
+    rename listed earlier frees its old name for a later update or new item;
     items can be referenced by stock, shops can be referenced by stock,
     action can reference items, quest can reference items.
 
     Each item/shop/stock/action/quest dict must have a ``temp_id`` field (required for
     items and shops; optional for stock, action and quest with defaults
-    $stock1.., $action, $quest).
+    $stock1.., $action, $quest). Each item_retires/item_updates entry takes the
+    propose_item_retire / propose_item_update fields plus an optional
+    ``temp_id`` (defaults $retire1.., $update1..).
     Stock entries require shop_ref or shop_id and a non-empty lines list.
     Each line requires item_ref or item_id and action must be 'add'.
 
     Raises ChangeInvalid with A20-compatible messages for any validation failure.
     """
     # Validate types at top level
+    item_retires = flat.get("item_retires")
+    item_updates = flat.get("item_updates")
     items = flat.get("items")
     shops = flat.get("shops")
     stock = flat.get("stock")
     action = flat.get("action")
 
+    if item_retires is not None:
+        if not isinstance(item_retires, list):
+            raise ChangeInvalid("item_retires must be a list of child proposals.")
+    if item_updates is not None:
+        if not isinstance(item_updates, list):
+            raise ChangeInvalid("item_updates must be a list of child proposals.")
     if items is not None:
         if not isinstance(items, list):
             raise ChangeInvalid("items must be a list of child proposals.")
@@ -839,6 +1066,28 @@ def flat_to_children(flat: dict) -> list[dict]:
             raise ChangeInvalid("quest must be an object.")
 
     children = []
+    # Item retires (first: they free item names for later children)
+    if item_retires:
+        for idx, entry in enumerate(item_retires):
+            where = f"item_retires[{idx}]"
+            if not isinstance(entry, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(entry)
+            temp_id = payload.pop("temp_id", f"$retire{idx + 1}")
+            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                raise ChangeInvalid(f"{where}: temp_id must match ^\\$[a-z][a-z0-9_]{{0,38}}$.")
+            children.append({"temp_id": temp_id, "kind": "item_retire", "payload": payload})
+    # Item updates (after retires, before new items)
+    if item_updates:
+        for idx, entry in enumerate(item_updates):
+            where = f"item_updates[{idx}]"
+            if not isinstance(entry, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(entry)
+            temp_id = payload.pop("temp_id", f"$update{idx + 1}")
+            if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                raise ChangeInvalid(f"{where}: temp_id must match ^\\$[a-z][a-z0-9_]{{0,38}}$.")
+            children.append({"temp_id": temp_id, "kind": "item_update", "payload": payload})
     # Items
     if items:
         for idx, item in enumerate(items):
@@ -1034,7 +1283,16 @@ def update_bundle_children(connection, parent, raw, note):
     children_raw = raw.get("children")
     if children_raw is None:
         flat = {}
-        for key in ("items", "shops", "stock", "rotation", "action", "quest"):
+        for key in (
+            "item_retires",
+            "item_updates",
+            "items",
+            "shops",
+            "stock",
+            "rotation",
+            "action",
+            "quest",
+        ):
             if key in raw:
                 flat[key] = raw[key]
         children_raw = flat_to_children(flat)
@@ -1109,6 +1367,13 @@ def update_bundle_children(connection, parent, raw, note):
     # For frozen children, temporarily rename their targets to avoid name clash.
     # The shop-dates vs rotation clash rule runs inside validate, so updates
     # are checked by the same rule as new bundles.
+    # Approved item_update/item_retire children are already applied, so their
+    # dry run is skipped: validate reuses their stored payload and before.
+    applied = {
+        temp_id: {"payload": child.payload, "before": child.before}
+        for temp_id, child in existing_children.items()
+        if child.status == ProposedChange.Status.APPROVED and child.kind in ITEM_CHANGE_KINDS
+    }
     validation_children = []
     for child_data in children_raw:
         validation_children.append(
@@ -1122,9 +1387,13 @@ def update_bundle_children(connection, parent, raw, note):
 
     if frozen_temp_ids:
         with transaction.atomic():
-            # Temporarily rename frozen children's targets to avoid name clash
+            # Temporarily rename frozen children's targets to avoid name clash.
+            # Item update/retire children are skipped: their targets already
+            # hold the real (post-apply) names, which pending children must see.
             for temp_id in frozen_temp_ids:
                 child = existing_children[temp_id]
+                if child.kind in ITEM_CHANGE_KINDS:
+                    continue
                 if child.target_id and child.target_content_type:
                     model_class = child.target_content_type.model_class()
                     if model_class and hasattr(model_class, "name"):
@@ -1132,7 +1401,7 @@ def update_bundle_children(connection, parent, raw, note):
                             name=f"_temp_validate_{child.target_id}"
                         )
             try:
-                cleaned = validate(club, validation_raw)
+                cleaned = validate(club, validation_raw, applied=applied)
             except ChangeInvalid as exc:
                 transaction.set_rollback(True)
                 raise PendingUpdateError(str(exc), errors=getattr(exc, "errors", {})) from exc
@@ -1140,7 +1409,7 @@ def update_bundle_children(connection, parent, raw, note):
             transaction.set_rollback(True)
     else:
         try:
-            cleaned = validate(club, validation_raw)
+            cleaned = validate(club, validation_raw, applied=applied)
         except ChangeInvalid as exc:
             raise PendingUpdateError(str(exc), errors=getattr(exc, "errors", {})) from exc
 
@@ -1203,12 +1472,22 @@ def update_bundle_children(connection, parent, raw, note):
 
     # Check frozen children's cleaned payloads match stored cleaned payloads.
     # Must run before no-op check so a changed approved child is refused.
+    # Item update/retire children skip their dry run in validate, so their
+    # stored payload is compared with the agent's raw payload (both normalized).
+    raw_by_temp = {c["temp_id"]: c.get("payload") or {} for c in children_raw}
     for child_data in cleaned["children"]:
         temp_id = child_data["temp_id"]
         if temp_id in frozen_temp_ids:
-            stored = existing_children[temp_id].payload
-            if child_data["payload"] != stored:
-                child_status = existing_children[temp_id].status
+            stored_child = existing_children[temp_id]
+            stored = stored_child.payload
+            if stored_child.kind in ITEM_CHANGE_KINDS:
+                changed_frozen = _normalize_item_raw(raw_by_temp.get(temp_id, {})) != (
+                    _normalize_item_raw(stored or {})
+                )
+            else:
+                changed_frozen = child_data["payload"] != stored
+            if changed_frozen:
+                child_status = stored_child.status
                 msg = f"{temp_id} is {child_status} and cannot be changed."
                 raise PendingUpdateError(msg, errors={temp_id: msg})
 

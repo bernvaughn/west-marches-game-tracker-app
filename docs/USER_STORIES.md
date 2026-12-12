@@ -3409,6 +3409,377 @@ The owner wants to overhaul downtime actions so that instead of one loot table, 
 10. Locked choices show their awards; hidden choices show nothing.
 11. Agents get A64 with the usual admin approval and bundle temp ids.
 
+## Round 49: pets (2026-12-12)
+
+This round adds user stories for pets. It is docs only: it changes no code, no templates, and no migrations. A character can own any number of pets and keeps one pet active. Players visit their pets in a corral. They can mark a pet "show to others", and one shared view lists every shown pet. A pet gives a small situational boon, written as text. Game masters award pets and copy them. Players can rename their pets and sell the ones they do not want. It builds on the character sheet (U35), the ledger (U8), death and archive (U138-U147), the game master adjustments (U14), the feature toggles (Round 45, U225, U234-U236), and the side menu (Round 46, U239).
+
+### Rules every story shares
+1. **Pets are not items.** A pet is its own record. It is not in the item catalogue, the inventory, shops, stalls, quests, or the ledger's item lines.
+2. **One owner.** A pet belongs to one character. A character has any number of pets and at most one active pet.
+3. **Each pet is unique.** A pet has a name, a kind, a symbol or a picture, a description, boon text, and a value. Copying makes a new, separate pet (U273).
+4. **Boons are text.** The app applies no bonus. The boon is shown on the sheet and in the corral for the table to use.
+5. **Who does what.** Game masters and club admins create, award, copy, edit, remove, and reassign pets. Players can rename, activate, show, hide, and sell their own pets.
+6. **Selling is a simple exchange.** The pet goes and the character gets a club-set percentage of its value (default 50). It is not through a shop. No player can give or trade a pet to another player yet.
+7. **Awards are direct.** Only a game master or club admin awards a pet. There is no ticket item. Quests and downtime actions do not give pets yet.
+8. **Death keeps the pet.** If a character dies, the pet stays in the corral. A game master can reassign it.
+9. **The toggle.** The pets switch (Round 45) turns all of this off and on. Data is kept (U234).
+
+### Stories
+
+**U270 Pets are their own thing.** As a club admin, I want pets kept apart from items, so a pet is never sold at a shop, turned in to a quest, or lost in a bag. *(pets)*
+- Pets have their own pages and their own data. No pet shows in the item catalogue, inventory, shop stock, junk, stalls, containers, or quest and downtime item lists.
+- Acceptance: after a pet is awarded, the character's inventory and the ledger's item lines are unchanged.
+
+**U271 What a pet has.** As a game master, I want each pet to carry a name, a kind, a symbol or picture, a description, boon text, and a value, so every pet feels unique. *(pets)*
+- Name (required, up to 80 characters). Kind (required, free text such as "squirrel"). Description (optional). Boon text (optional, up to 300 characters). Value (coins in copper, 0 or more, as item values in I1).
+- A pet needs a symbol (an emoji, as items in U44) or a picture. See open question 1 for the picture.
+- Two pets may have the same name or kind. Each is a separate record.
+- Acceptance: a pet with a blank name or kind is refused; a pet with a boon of 301 characters is refused; a pet with value 0 saves.
+
+**U272 Create and award a pet.** As a game master or club admin, I want to create a pet and award it to a character in one step, so a player can have it at once. *(pets)*
+- The form has the fields of U271 and a required character. There is no unowned pet (open question 2).
+- A character that is dead or archived is refused (U146).
+- The pet is owned by that character. If the character has no active pet, the new pet is active (U276).
+- Players cannot reach this form. The server refuses a player's request.
+- Acceptance: a game master awards a pet; it shows in that character's corral and history (U286); a player's request is refused.
+
+**U273 Copy a pet.** As a game master, I want to copy a pet and award the copy to another character, so two players can each have their own squirrel. *(pets)*
+- "Copy" on a pet opens the create form (U272) filled with the same fields. The game master picks the character and may change any field.
+- The copy is a new pet with its own history. A change to one pet never changes the other. The copy is not shown to others until its owner ticks it (U279), and it starts inactive unless the character has no active pet.
+- Acceptance: copy "Nutkin" to a second character; rename one; the other keeps its name.
+
+**U274 Edit or remove a pet.** As a game master or club admin, I want to edit any field of a pet and remove a pet, so I can fix a mistake or take back a pet that should not exist. *(pets)*
+- Editing writes one history entry (U286).
+- "Remove" takes the pet out of the corral and the shared view. The record and its history stay, marked removed. A removed pet cannot be edited or sold.
+- No coins are paid for a removal.
+- Acceptance: a removed pet is gone from the corral and the shared view; its history still lists the award.
+
+**U275 Rename your pet.** As a player, I want to rename my pet, so it has the name my character gave it. *(pets, player_characters)*
+- The owner can change only the name. A game master or club admin can change the name too (U274).
+- The same limits as U271 apply.
+- A dead owner cannot rename (U285).
+- Acceptance: a player renames; the new name shows in the corral, on the sheet, and in the shared view; a player cannot change the boon.
+
+**U276 One active pet.** As a player, I want to keep one pet with me at a time, so my sheet shows the pet my character travels with. *(pets, player_characters)*
+- A character has at most one active pet. "Make active" on another pet switches it. The old pet becomes inactive.
+- The first pet a character gets becomes active. If the active pet is sold or removed, no pet is active until the owner picks one.
+- A player can also set "No active pet".
+- Acceptance: two pets; switching active leaves exactly one active; selling the active pet leaves none.
+
+**U277 The pet on the sheet.** As a player, I want my character's active pet and its boon on my character sheet, so I remember it at the table. *(pets, player_characters)*
+- A "Pet" panel shows the symbol or picture, name, kind, and the boon text. A link goes to the corral.
+- The panel shows for a character with no active pet as "No active pet" with a link to the corral, when the character owns any pet. A character with no pets shows no panel.
+- Nothing changes any number on the sheet.
+- The panel hides when the pets feature is off (U232).
+- Acceptance: the boon text shows as written; no ability score, coin, or weight changes.
+
+**U278 The corral.** As a player, I want a corral page listing the pets my character owns, so I can visit them. *(pets, player_characters)*
+- It follows the selected character (U22, U25). Each pet shows its symbol or picture, name, kind, description, boon, value, "Active" badge, and "Shown to others" badge.
+- Each pet has buttons: Make active, Rename, Show to others (U279), Sell (U281).
+- With no pets the page says "No pets yet. Your game master can award one."
+- The side menu has a "Corral" link (U239). The top bar does not change.
+- Acceptance: a character with 3 pets lists 3; a character with none shows the empty message.
+
+**U279 Show to others.** As a player, I want to mark a pet "show to others", so the club can see it. *(pets, player_characters)*
+- Each pet has a "Show to others" switch, off by default. The owner turns it on or off. It saves at once.
+- Showing is separate from being active. Any pet, active or not, can be shown.
+- Acceptance: switch on; the pet is in the shared view (U280); switch off; it is gone from it.
+
+**U280 The shared view.** As a player, I want one view that lists every pet marked "show to others", so I can see the club's pets. *(pets)*
+- One page for the club, in the side menu as "Pets". Every member of the club can open it.
+- Each card shows the symbol or picture, name, kind, description, boon, and the owner character's name. It does not show the value (open question 5).
+- Sorted by pet name. It is read only.
+- Pets of archived characters and removed pets are not listed. A pet of a dead character stays listed, with the "Died <date>" badge of its owner (U143).
+- Acceptance: three shown pets of two characters list; an unshown pet is absent; the page has no value.
+
+**U281 Sell a pet.** As a player, I want to sell a pet I do not want, so my character gets coins for it. *(pets, ledger, player_characters)*
+- "Sell" on a pet opens a confirm modal: the pet, its value, the club's percentage, the coins the character gets, and the character's name. Confirming sells it.
+- The coins are the pet's value times the percentage, rounded down to a whole copper piece. A pet that would bring 0 coins cannot be sold; the button says why.
+- The sale is one ledger entry of kind sale, with a coin line and no item line, and a note such as "Sold pet: Nutkin (squirrel), 50% of 10 gp". The pet leaves the corral and the shared view. Its record stays, marked sold, with the coins and percentage.
+- The sale is instant. There is no game master approval.
+- A character that is dead or archived cannot sell (U285). The server refuses a request sent by hand.
+- Acceptance: a pet of 1000 cp at 50% pays 500 cp once; a second request on the same pet is refused; the ledger lists the sale; the pet is gone from the corral.
+
+**U282 The club sets the sale percentage.** As a club admin, I want to set the percentage that a pet sells for, so the club decides how much a pet is worth back. *(accounts, pets)*
+- Club settings has a "Pets" section with "Pets sell for ___ % of their value". It is a whole number from 0 to 100. It starts at 50 for every club.
+- Only club admins and site admins can change it. It saves with a notice.
+- The percentage applies at the moment of sale. A change does not touch earlier sales.
+- The section hides when the pets feature is off.
+- Acceptance: set 25; a pet of 1000 cp sells for 250 cp; set 0; the Sell button says the sale would pay nothing.
+
+**U283 No shops, no trading, no other awards.** As a club admin, I want pets kept out of every other way of moving things, so the first version stays simple. *(pets, shops, quests, downtime)*
+- A pet is not sold, bought, or bartered through a shop or a player stall. No shop percentage applies.
+- A player cannot give, trade, or lend a pet to another player.
+- A pet is not a quest or downtime reward, and there is no "pet ticket" item.
+- Acceptance: no shop page offers a pet; no quest or downtime form has a pet field; the only ways a pet changes owner are U272, U273, and U284.
+
+**U284 Reassign a pet.** As a game master or club admin, I want to move a pet to another character, so I can settle a death or fix a mistake. *(pets)*
+- "Reassign" on a pet picks a character of the same club that is living and not archived.
+- The pet becomes inactive and not shown. It becomes active only if the new owner has no active pet. The old owner's active slot is cleared if it was this pet.
+- It writes one history entry with both characters (U286).
+- Acceptance: reassign a pet of a dead character; it shows in the new owner's corral; it is gone from the old one.
+
+**U285 Death and archive.** As a player, I want a pet to stay when its character dies, so nothing is lost until a game master decides. *(pets, player_characters)*
+- A dead character's pets stay in its corral. They stay active, shown, and listed as before.
+- A dead character's owner can view the corral but cannot rename, switch active, show, hide, or sell. A game master or club admin can still edit, remove, and reassign (U274, U284).
+- If a death is undone (U139), the owner can act again.
+- An archived character's pets stay with it, hidden from the shared view. Unarchiving brings them back (U145).
+- Acceptance: a dead character's player gets a refusal on sell and rename; the game master reassigns the pet.
+
+**U286 Pet history.** As a game master, I want a short history on each pet, so I know where it came from. *(pets, ledger)*
+- One entry for each: awarded, copied (from which pet), renamed, edited, made active, shown or hidden, reassigned, removed, sold. Each has who, when, and the old and new values for renames, edits, and reassigns.
+- The history shows on the pet's page for game masters, club admins, and the owner.
+- The sale's coins are also in the ledger (U281). Other entries are not.
+- Acceptance: award, rename, and sell a pet; three entries show in order.
+
+**U287 Pets and the feature toggle.** As a club admin, I want the pets switch to hide all of this, so a club that does not want pets sees nothing. *(accounts, pets)*
+- When pets are off: no Corral or Pets link, no sheet panel, no club setting, no award, copy, or sell, and the pet URLs are refused with the "turned off" page (U230).
+- Pets, histories, and the sale percentage are kept. Switching pets on again restores the same corral, active pet, and shown marks (U234).
+- "Pets" in the Features card (U226) lists open work as "No open work" until the build gives it a count.
+- Acceptance: switch off; the corral URL gives the refusal page; switch on; the same pets show.
+
+**U288 Existing clubs on release.** As a club admin, I want existing clubs to see no change except an empty corral, so release is quiet. *(pets)*
+- No club has pets on release. The percentage starts at 50.
+- The demo club and new club seed data (Round 45, PR 982) may add two or three demo pets so the feature can be seen.
+- Acceptance: after release, every club shows "No pets yet" and no existing page changes.
+
+**U289 Phone, keyboard, and screen reader.** As a player, I want the corral and shared view to work on my phone and by keyboard, so I can use them anywhere. *(pets)*
+- Cards stack on a phone with no sideways scroll. Every button and switch works by keyboard. The sell modal traps focus and returns it.
+- A pet's picture has alternative text (its name and kind). "Active" and "Shown" are words, not colour alone.
+- Acceptance: tab through a corral card and sell with the keyboard; the view fits at phone width.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Pets are not items | Items live in the catalogue with a ledger line (I1, U3) | A separate record and pages (U270) |
+| Selling | Shops buy items at a percentage (S1, U45); stalls (U64) | A separate exchange with its own club percentage; one `sale` ledger entry with no item line (U281, U283) |
+| Death | A dead character can still sell junk (U141) and cannot buy (U140) | A dead character cannot sell a pet, so the game master can reassign it (U285) |
+| Archive | An archived character is hidden from lists (U144) | Its pets are hidden from the shared view (U285) |
+| Awards | Agent awards skip dead and archived characters (U146); game master adjustments (U14) | Direct award only; dead and archived refused (U272) |
+| Feature toggle | Pets is one of nine switches (U225, U236) | Everything follows it (U287) |
+| Town and top bar | Five top bar links (U238); extras in the side menu (U239) | Corral and Pets go in the side menu only |
+| Sheet | Panels follow the toggles (U232) | A Pet panel is added (U277) |
+| Agent access (MCP) | Many tools exist | No pet tools (open question 9) |
+| Files | The app stores no uploaded files | Picture needs a decision (open question 1) |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 49, stories U270 to U289.
+- `docs/DATA_MODEL.md`: adds a pets note under player_characters (pet, pet history) and a club sale percentage note under accounts.
+
+### Out of scope
+1. Code, templates, migrations; the build story.
+2. Trading, gifting, or lending between players.
+3. Pet tickets and pet rewards from quests or downtime.
+4. Any rule that applies the boon (bonuses, dice, stats).
+5. Shops that sell pets.
+6. MCP tools for pets.
+7. Pet picture upload, unless open question 1 says otherwise.
+8. Pets that grow, level, die, or have needs.
+
+### Open questions
+1. **Picture storage.** The app stores no uploaded files today. Proposal: the first build ships the symbol (emoji); a picture is a later story once file storage exists.
+2. **Unowned pets.** A pet always has an owner. Should a game master keep a pool of unowned pets? Proposal: no; copy and award instead.
+3. **Undo a sale.** Proposal: a game master can undo a sale. It uses the ledger reversal, and the pet comes back to the old owner.
+4. **Dead owners.** Proposal: they cannot sell. The game master reassigns or removes the pet.
+5. **Value in the shared view.** Proposal: hidden from other players. The owner and game masters see it.
+6. **A pet not for sale.** Proposal: no flag. A value of 0 means no sale.
+7. **Many pets.** There is no cap. Proposal: the corral and shared view show 24 per page.
+8. **Reassign and showing.** Proposal: a reassigned pet starts hidden and inactive.
+9. **MCP.** Proposal: no pet tools now; a later round.
+10. **Telling a player.** Proposal: no email and no inbox message when a pet is awarded; it shows in the corral and the pet's history.
+11. **Rounding.** Proposal: round down to a whole copper piece.
+
+### Decisions made without the owner
+1. Round 49, stories U270 to U289 (main ends at U269).
+2. A pet always has an owner; create and copy both pick a character.
+3. Picture waits for file storage; the symbol is an emoji.
+4. Length limits: name 80, boon 300.
+5. The percentage is a whole number 0 to 100, set per club in Club settings, applied at the moment of sale.
+6. Sale coins round down; a pet that pays 0 cannot be sold; a sale is instant with one `sale` ledger entry.
+7. Dead and archived characters cannot sell, rename, or switch pets; game masters still can.
+8. A dead character's pets stay shown; an archived character's pets are hidden from the shared view.
+9. No active pet after the active one is sold or removed; the owner picks.
+10. A reassigned pet starts inactive and hidden.
+11. The shared view hides value; it shows for every club member.
+12. Remove keeps the record and pays nothing.
+13. Corral and Pets go in the side menu; the top bar does not change.
+14. No MCP tools and no award notice.
+
+## Round 50: the club newsletter (2026-12-12)
+
+This round adds user stories for the club newsletter. It is docs only: it changes no code, no templates, and no migrations. Each session gets a pre-session issue and a post-session issue. The post issue carries the session recap plus suggested deaths and notable awards. A game master publishes each issue. Members read it on the site, in an archive, or in print. The newsletter can also go out by email. It builds on the sessions and wrap-up (Round 25, Round 31/33), the recap field on `PlaySession`, player RSVPs (Round 25), the ledger and item rarity, quests and rotations, the mail system (E-stories), the feature toggles (Round 45, U225, U236), and the side menu (Round 46, U239).
+
+### Rules every story shares
+1. **Two issues per session.** One pre issue and one post issue. Cancelled sessions have none.
+2. **"The GM" is any game master or club admin.** Sessions have no GM field. All of them share the work and all get the reminder.
+3. **A draft starts when a GM first opens the issue.** A missing draft counts as "not published". No job creates drafts.
+4. **The recap is one field.** The post issue uses `PlaySession.recap`. Editing it in the issue or the wrap-up updates the same field.
+5. **Suggestions match by the session's local day.** Deaths come from `CharacterStatusChange` (kind `died`). Awards come from `LedgerEntry` kind `award` with a rare-or-better item. The ledger has no session link.
+6. **The GM keeps or drops each suggestion.** Dropped items stay dropped on refresh. The GM may add own lines.
+7. **Publish freezes the content.** Publish records who and when and copies the chosen items into the issue. Later data changes do not rewrite it.
+8. **Members only.** The issue page and the archive are for club members. The archive link sits in the side menu only.
+9. **The newsletter toggle (Round 45) gates everything.** Off hides pages, archive, links, reminders and mail. Data is kept.
+
+### Stories
+
+**U290 Two issues per session.** As a game master, I want each session to have a pre-session issue and a post-session issue, so the club gets a newsletter before and after we play. *(sessions, mail)*
+- One issue is one session plus one kind (pre or post). Cancelled sessions have none.
+- Acceptance: a session with two issues shows both kinds; a cancelled session shows none.
+
+**U291 Draft on first open.** As a game master, I want the issue to start as a draft when I first open it, so I can work on it without publishing. *(sessions)*
+- A missing draft counts as "not published". No background job creates drafts.
+- Acceptance: opening a new issue creates a draft; the dashboard shows it as unpublished until published.
+
+**U292 Recap field shared with wrap-up.** As a game master, I want the post-session issue to use the session's recap field, so I edit it in one place. *(sessions)*
+- The recap is `PlaySession.recap`. Editing it in the issue or the wrap-up checklist updates the same field.
+- Acceptance: change the recap in the issue; the wrap-up row shows the new text. Change it in wrap-up; the issue shows the new text.
+
+**U293 Suggested deaths.** As a game master, I want the post issue to suggest characters that died on the session day, so I do not miss any. *(sessions, player_characters)*
+- Matches `CharacterStatusChange` kind `died` on the session's local day (club time zone). Shows name, level or class line, death note.
+- Acceptance: a character with a death status change on the session day appears in the suggestions; one that died the day before does not.
+
+**U294 Suggested awards.** As a game master, I want the post issue to suggest award entries from the session day that have an item of rare or better, so I can include notable loot. *(sessions, ledger, items)*
+- Matches `LedgerEntry` kind `award` on the session day with an item whose rarity is rare, very_rare, or legendary. The ledger has no session link; the match is by date, as the wrap-up loot check does. Shows item, character.
+- Acceptance: an award entry on the session day with a rare item appears; one with an uncommon item does not; one on a different day does not.
+
+**U295 Keep or drop suggestions.** As a game master, I want to keep or drop each suggested death and award, and add my own lines, so the issue reflects what I want to highlight. *(sessions)*
+- Each suggestion has a keep/drop toggle. Dropped items stay dropped when suggestions refresh. The GM may add free-text lines.
+- Acceptance: drop a suggested death; refresh the page; it stays dropped. Add a custom line; it appears in the issue.
+
+**U296 Pre issue: session details.** As a game master, I want the pre issue to show the session's date, time, place, and notes, so players know when and where. *(sessions)*
+- Uses the session's `starts_at`, `ends_at`, `location`, and `notes`.
+- Acceptance: the pre issue displays all four fields from the session.
+
+**U297 Pre issue: RSVPs.** As a game master, I want the pre issue to list RSVPs by player, grouped yes, maybe, no, and not answered, so everyone sees who is coming. *(sessions, accounts)*
+- Uses `PlayerRSVP` (one answer per member per session, Round 25). Groups: yes, maybe, no, not answered. Shows the member's display name. "Not answered" means members with no RSVP.
+- Acceptance: an RSVP of yes puts the member in the yes group; a member with no RSVP appears in not answered.
+
+**U298 Pre issue: new quests.** As a game master, I want the pre issue to list quests that start after the last session and up to this session, so players see what is new. *(sessions, quests)*
+- Quests with `start_date` after the previous session's start (or ever, if none) and on or before this session's start.
+- Acceptance: a quest starting between the last session and this one appears; one starting before the last session does not; one starting after this session does not.
+
+**U299 Pre issue: closing shops.** As a game master, I want the pre issue to list shops whose rotation closes between now and the next session, so players know their last chance to buy. *(sessions, shops)*
+- Shops in a rotation with a `close_date` after now and before the next session's start (or no next session).
+- Acceptance: a shop closing tomorrow appears; one closing after the next session does not; one with no close date does not.
+
+**U300 Preview before publish.** As a game master, I want to preview the issue in the same layout as the published page and the print, so I see exactly what members will see. *(sessions)*
+- Preview matches the page layout and the print layout.
+- Acceptance: the preview shows the masthead, all sections, and no edit controls.
+
+**U301 Publish freezes content.** As a game master, I want publishing to record who and when and copy the chosen items into the issue, so later data changes do not rewrite the newsletter. *(sessions)*
+- Publish sets `published_at`, `published_by`, and stores a frozen copy of the selected deaths, awards, and custom lines.
+- Acceptance: publish an issue; change a character's death note; the published issue still shows the old note.
+
+**U302 Correct a published issue.** As a game master, I want to correct a published issue and save it again without re-emailing, so I can fix a typo quietly. *(sessions, mail)*
+- Saving a published issue updates the frozen copy. The email is not queued again.
+- Acceptance: edit a published issue; save; the page shows the change; no new email is sent.
+
+**U303 Issue page: members only.** As a member, I want the issue page to be members only with a masthead, so I know what I am reading. *(sessions, accounts)*
+- Non-members are refused. The masthead names the club, the issue kind (pre or post), the session title, and the session date.
+- Acceptance: a non-member gets a refusal page; a member sees the masthead with all four pieces.
+
+**U304 Archive of published issues.** As a member, I want an archive of all published issues, newest first, with a filter for pre or post and a page of 12, so I can browse past newsletters. *(sessions)*
+- Link only in the side menu. No top bar link.
+- Acceptance: the archive lists published issues only; the filter toggles pre/post; pagination shows 12 per page.
+
+**U305 Print layout.** As a member, I want a print layout with no menus and black on white, so I can print a clean newsletter. *(sessions)*
+- The print CSS hides navigation, actions, and backgrounds. Page breaks do not split a block (masthead, each section).
+- Acceptance: print preview shows no top bar or side menu; a long section does not break across pages; output is black on white.
+
+**U306 Email an issue at publish.** As a game master, I want an optional tick at publish to email the issue, default off, using the existing mail system with kind `newsletter`, so members who opted in receive it. *(sessions, mail)*
+- Uses the mail queue, the suppression list (`DoNotEmail`), and the one-click unsubscribe link. The `newsletter` toggle (Round 45) gates the feature.
+- Acceptance: publish with the tick on; an `EmailMessage` kind `newsletter` is queued; with the tick off, none is queued.
+
+**U307 Newsletter email preference.** As a member, I want a newsletter email preference, default on, shown in my email preferences, so I choose whether to receive the newsletter. *(mail, accounts)*
+- `EmailPreference.Kind` gains `newsletter`. Default on. Respects the club's newsletter feature toggle.
+- Acceptance: the preferences page shows a Newsletter toggle; a new member has it on; switching it off stops newsletter emails.
+
+**U308 GM dashboard reminder.** As a game master, I want a dashboard reminder from 2 days after the session until the post issue is published, so I do not forget. *(sessions, accounts)*
+- Appears for every game master and club admin. Stops when the post issue is published or after 14 days (the wrap-up window).
+- Acceptance: a session ended 3 days ago with no post issue; the dashboard shows a reminder. Publish the post issue; the reminder disappears.
+
+**U309 GM reminder email.** As a game master, I want a reminder email once, 2 days after the session, to every game master and club admin, sent only if the post issue is not yet published. *(sessions, mail)*
+- Sent once per session. Deduped with `NoticeSent` (kind `newsletter_reminder`, key includes the session id). No email goes out if the post issue is already published at the 2-day mark.
+- Acceptance: a session ends; 2 days later each GM and admin receives one email. Publish the post issue before day 2; no email is sent. A second run sends no duplicate.
+
+**U310 Newsletter feature toggle.** As a club admin, I want the newsletter switch to hide pages, archive, links, dashboard reminder, and mail when off, while keeping data, so a club can disable the feature cleanly. *(accounts, sessions, mail)*
+- Follows the Round 45 pattern. Sections follow their own switches: quests off = no quests section; shops off = no shops; sessions off = no newsletter.
+- Acceptance: switch newsletter off; the issue URLs give the refusal page; the archive link disappears; the dashboard reminder stops; switch on; the same issues reappear.
+
+**U311 No backfill at release.** As a club admin, I want existing clubs to see no reminders for old sessions at release, so release is quiet. *(sessions)*
+- No backfill. The reminder covers only sessions that end after release.
+- Acceptance: a club with sessions that ended before release shows no reminders for them.
+
+**U312 Phone, keyboard, and screen reader.** As a player, I want the issue page, archive, and print to work on my phone, by keyboard, and with a screen reader. *(sessions, site-wide)*
+- Cards stack on a phone with no sideways scroll. Tab order is logical. Headings and lists are announced.
+- Acceptance: the issue page, archive, and print layout work at phone width; tab order is logical; screen reader announces headings and lists.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Two issues per session | Sessions exist with recap, RSVP, quests, shops | New `NewsletterIssue` model links session + kind (pre/post) |
+| GM = any game master or club admin | Sessions have no GM field; permissions are separate | All GMs and admins share the issue; all get the reminder |
+| Draft on first open | Wrap-up creates no drafts | Draft created when a GM first opens the issue |
+| Recap shared with wrap-up | `PlaySession.recap` exists, used in wrap-up (Round 31/33) | One field, edited in either place |
+| Suggested deaths by session day | `CharacterStatusChange` kind `died` with `date`; `died_on` on Character | Match by session's local day, as wrap-up matches loot by session day |
+| Suggested awards: rare or better items | `LedgerEntry` kind `award` with date (no session link); `Item.rarity` | Match by session day; filter rarity rare, very_rare, legendary |
+| Keep/drop, add custom lines | No prior equivalent | Suggestions refresh until publish; frozen copy after |
+| Pre issue: date, RSVPs, quests, shops | `PlaySession` fields, `PlayerRSVP`, `Quest.start_date`, `Rotation.close_date` | Queries as described in stories |
+| Preview matches page and print | Character sheet and item cards have print views (U35, U38) | Same template, different CSS context |
+| Publish freezes content | No prior equivalent | Copy chosen items into issue on publish |
+| Correct without re-email | Mail system has `NoticeSent` dedupe | Save updates frozen copy; no new `EmailMessage` |
+| Members only, masthead | Club-scoped views standard | Refuse non-members; show club, issue, session, date |
+| Archive with filter and pagination | Other club lists use page size 50; the archive picks its own size of 12 | Newest first; filter pre/post; page of 12; side menu only |
+| Print layout | Character sheet print (U35) and item cards (U38) | No menus/buttons; block page breaks; black on white |
+| Email at publish, optional | Mail system has queue, kinds, suppression, unsubscribe | Kind `newsletter`; tick at publish default off; gated by toggle |
+| Newsletter email preference | `EmailPreference` has reminder, notice | Add `newsletter` kind; default on |
+| Dashboard reminder 2 days after | Wrap-up shows last ended session within 14 days | Reminder from day 2 until publish or 14 days |
+| Reminder email once, deduped | `NoticeSent` used for session reminders | Kind `newsletter_reminder`; key includes session id; skipped if post issue published |
+| Toggle hides all | Nine toggles exist (Round 45) | Newsletter toggle gates pages, archive, links, reminder, mail |
+| No backfill, release only forward | Pets (Round 49) and graveyard follow this | Reminders only for sessions ending after release |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 50, stories U290 to U312.
+- `docs/DATA_MODEL.md`: under play_sessions adds **Newsletter issue** (proposed, Round 50): session, kind (pre/post), status, published_at/by, frozen content, kept/dropped suggestion flags. Under mail adds kind `newsletter`, a newsletter email preference, and a reminder dedupe kind.
+
+### Out of scope
+1. Code, templates, migrations; the build story.
+2. Public link outside the club (for non-members).
+3. Death window beyond the session day (manual add only).
+4. Awards other than items (coins, points, pets).
+5. MCP tools for issues.
+6. Pictures in the newsletter.
+
+### Open questions
+1. **Public link outside the club (for non-members)?** Proposal: no.
+2. **Death window: session day only, or until the next session?** Proposal: session day, plus a manual add.
+3. **Awards other than items (coins, points, pets)?** Proposal: items only.
+4. **Should RSVP names show, or counts only?** Proposal: names, as the Answers card does.
+5. **Should the wrap-up checklist get a "Newsletter published" row?** Proposal: yes, a fourth counted row only when the newsletter is on. Changes `wrapup_status` total from 3.
+6. **A reminder to players when a pre issue is published?** Proposal: none beyond the optional email.
+7. **Should a GM-only note (`gm_notes`) ever appear?** Proposal: never.
+8. **Pre issue reminder if not published?** Proposal: none.
+9. **Reminder after 14 days: stop, or keep?** Proposal: stop at 14 days.
+10. **Email recipients: all members or only those with RSVP not "no"?** Proposal: all members who have not opted out.
+11. **MCP tools for issues.** Proposal: later round.
+12. **Do GMs who turned off reminder emails still get the 2-day newsletter reminder?** Proposal: yes, it is a duty notice like the existing notice kind.
+
+### Decisions made without the owner
+1. Round 50, U290 to U312.
+2. "The GM" = any game master or club admin (sessions have no GM field). All of them get the reminder.
+3. Drafts are made on first open. No job creates drafts.
+4. Suggestions match by the session's local day, as wrap-up's loot check does. The ledger has no session link.
+5. "Rare or better" = rare, very rare, legendary item awards.
+6. Suggestions refresh until publish. After publish the issue is a frozen copy.
+7. Members only. No public link.
+8. Email is a tick at publish, default off, sent once. Corrections never re-send.
+9. Reminder: dashboard and email at 2 days after the end; email once and only if the post issue is not published; dashboard until published or 14 days (wrap-up window).
+10. No backfill of old sessions. No reminders for sessions that ended before release.
+11. Archive and issues go in the side menu; the top bar does not change.
+12. No MCP tools and no pictures.
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*
@@ -3638,6 +4009,19 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - **Player-written items (U159-U163).** A free-text inventory entry with a name and quantity, no value, and no sale. Admins review, promote, merge, or match them to catalogue items, and the player gets a note.
 - **Where things are spent.** Items are spent at quests, coins at shops, and downtime points at downtime actions. A downtime action costs downtime points only, and only its start and end dates limit it. Points are loosely about days, but the site does not tie them to days (A22).
 - **Left for later.** Lore and the donate service.
+
+**A65 Agent sees where an item is used.** As a game master's agent, I want to call `get_item_usage(item_id)` to see everywhere an item is referenced, so I can warn the club before retiring or renaming it. *(agent_access, items)*
+- Returns a structured report with lists (capped at 25 rows each) and totals for: container loot slots, shop stock, quest requirements, quest rewards, downtime rewards, starting equipment lines.
+- Also returns aggregate counts only: characters holding the item (and total units), player stalls offering it, pending starting equipment requests, magic starting slots referencing it, pending batch lines naming it.
+- GM-only unknown container slots are hidden from callers who cannot see GM details.
+- The same data powers warnings in `propose_item_retire`, `propose_item_update` (when renaming), `validate`, and the admin review page.
+- Warn only: approval is never blocked, and no reference is changed automatically.
+
+**A66 Item updates and retires in a bundle.** As a game master's agent, I want `propose_bundle` to accept `item_updates` and `item_retires` alongside new items, so I can retire "Rope" and rename "Hempen rope (50 ft)" to "Rope" as one proposal an admin approves in one step. *(agent_access, items)*
+- Validation runs the children in order, so a name freed by an earlier retire or rename can be used by a later update or new item.
+- Approval applies all children in one transaction; undo reverses them in reverse order and restores both items.
+- Approving one child alone is refused while a child it depends on is pending, and the refusal names that child.
+- At most one update or retire child may target the same item name; a bundle still holds at most 25 children.
 
 ## Database and feature notes
 

@@ -34,6 +34,7 @@ def register():
         30,
         "play_sessions/_sheet_history.html",
         _sheet_context,
+        feature="sessions",
     )
     navigation.register(
         "sessions",
