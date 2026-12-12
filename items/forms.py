@@ -10,7 +10,7 @@ from ledger.coins import CoinsField
 
 from . import rarity
 from .coin_range import validate_coin_range
-from .enchanting import GeneratedItemLocked, ensure_hand_editable, is_generated
+from .enchanting import GeneratedItemLocked, ensure_hand_editable
 from .magic_types import NONE_LABEL, MagicType
 from .models import ContainerSlot, ContainerSlotOption, Item, ItemTag
 from .services import can_toggle_stacked
@@ -227,7 +227,7 @@ class ItemForm(forms.ModelForm):
         try:
             ensure_hand_editable(self.instance)
         except GeneratedItemLocked as exc:
-            raise forms.ValidationError(str(exc))
+            raise forms.ValidationError(str(exc)) from exc
         cleaned = super().clean()
         is_stacked = cleaned.get("is_stacked")
         is_container = cleaned.get("is_container", False)

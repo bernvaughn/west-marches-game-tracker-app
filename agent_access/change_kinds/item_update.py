@@ -325,6 +325,11 @@ def apply(change, actor):
     if item is None:
         raise ChangeInvalid(f"No active catalogue item with name {name!r} in this club.")
 
+    try:
+        ensure_hand_editable(item)
+    except GeneratedItemLocked as exc:
+        raise ChangeInvalid(str(exc)) from exc
+
     # Stale check: current fields and slots must match the snapshot taken at proposal.
 
     # Stale check: compare only the fields that are in ITEM_FIELDS

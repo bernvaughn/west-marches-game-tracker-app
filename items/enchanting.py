@@ -316,16 +316,9 @@ def _sync_row(row, base, enchantment, retire_changed):
     # Name clash: keep the old name, record a visible warning. Clear the warning
     # on the next clean sync when the new name is free.
     new_name = fields["name"]
-    clash = (
-        Item.objects.filter(club=row.club, name__iexact=new_name)
-        .exclude(pk=row.pk)
-        .exists()
-    )
+    clash = Item.objects.filter(club=row.club, name__iexact=new_name).exclude(pk=row.pk).exists()
     if clash:
-        message = (
-            f'"{new_name}" clashes with an existing item in this club; '
-            f'keeping "{row.name}".'
-        )
+        message = f'"{new_name}" clashes with an existing item in this club; keeping "{row.name}".'
         if row.sync_warning != message:
             row.sync_warning = message
             changed.append("sync_warning")

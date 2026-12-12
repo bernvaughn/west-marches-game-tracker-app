@@ -78,7 +78,7 @@ class ItemAdminForm(forms.ModelForm):
         try:
             ensure_hand_editable(self.instance)
         except GeneratedItemLocked as exc:
-            raise forms.ValidationError(str(exc))
+            raise forms.ValidationError(str(exc)) from exc
         cleaned = super().clean()
         if cleaned.get("is_stacked") and cleaned.get("is_container"):
             raise forms.ValidationError("An item is a container or stacked, never both.")
@@ -199,7 +199,9 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
                 f'"{obj.name}" is generated from its base item and enchantment. '
                 "Edit those instead; this page only shows it.",
             )
-        return super().change_view(request, object_id, form_url=form_url, extra_context=extra_context)
+        return super().change_view(
+            request, object_id, form_url=form_url, extra_context=extra_context
+        )
 
     def get_urls(self):
         urls = super().get_urls()
@@ -218,7 +220,7 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
         if is_generated(item):
             messages.error(
                 request,
-                f'"{item.name}" is a generated item; edit the base item or the enchantment instead.',
+                "Generated item; edit the base item or the enchantment instead.",
             )
             return HttpResponseRedirect(reverse("admin:items_item_changelist"))
         if request.method == "POST":
@@ -260,7 +262,7 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
         if is_generated(item):
             self.message_user(
                 request,
-                f'"{item.name}" is a generated item; edit the base item or the enchantment instead.',
+                "Generated item; edit the base item or the enchantment instead.",
                 level=messages.ERROR,
             )
             return None

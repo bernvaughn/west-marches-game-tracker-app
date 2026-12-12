@@ -92,7 +92,10 @@ class Item(models.Model):
     )
     sync_warning = models.TextField(
         blank=True,
-        help_text="Warning from the last generated-item sync, such as a name clash. Cleared on a clean sync.",
+        help_text=(
+            "Warning from the last generated-item sync, such as a name clash. "
+            "Cleared on a clean sync."
+        ),
     )
 
     objects = ClubScopedManager()

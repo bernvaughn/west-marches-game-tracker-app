@@ -17,7 +17,7 @@ from django.db.models.signals import m2m_changed, post_save, pre_save
 from django.dispatch import receiver
 
 from .enchanting import sync_generated_items
-from .models import Enchantment, Item, ItemTag
+from .models import Enchantment, Item
 
 _previous_retired = {}  # pk -> retired value stashed in pre_save
 _pre_clear_cache = {}  # (sender, pk) -> related pks captured at pre_clear
@@ -26,6 +26,7 @@ _pre_clear_cache = {}  # (sender, pk) -> related pks captured at pre_clear
 # ---------------------------------------------------------------------------
 # pre_save: stash the previous retired value for items with generated rows
 # ---------------------------------------------------------------------------
+
 
 @receiver(pre_save, sender=Item)
 def _stash_item_retired(sender, instance, raw, **kwargs):
@@ -62,6 +63,7 @@ def _retired_changed(instance):
 # post_save: sync after a base item or an enchantment is saved
 # ---------------------------------------------------------------------------
 
+
 @receiver(post_save, sender=Item)
 def _sync_item_save(sender, instance, created, raw, **kwargs):
     if raw or created or instance.base_item_id is not None:
@@ -88,6 +90,7 @@ def _sync_enchantment_save(sender, instance, created, raw, **kwargs):
 # m2m_changed: tags on a base item, and tag sets on an enchantment
 # ---------------------------------------------------------------------------
 
+
 @receiver(m2m_changed, sender=Item.tags.through)
 def _sync_item_tags(sender, instance, action, pk_set, **kwargs):
     """Tags on a base item changed: regenerate its generated items.
@@ -109,9 +112,7 @@ def _sync_item_tags(sender, instance, action, pk_set, **kwargs):
 
     # Reverse: instance is an ItemTag; pk_set holds item pks (empty on clear).
     if action == "pre_clear":
-        _pre_clear_cache[(sender, instance.pk)] = set(
-            instance.items.values_list("pk", flat=True)
-        )
+        _pre_clear_cache[(sender, instance.pk)] = set(instance.items.values_list("pk", flat=True))
         return
     if action not in ("post_add", "post_remove", "post_clear"):
         return
