@@ -306,7 +306,7 @@ def search_items(
     }
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="quests")
 def list_quests(
     ctx, search: str = "", status: str = "live", limit: int = 25, offset: int = 0
 ) -> dict[str, Any]:
@@ -364,7 +364,7 @@ def list_quests(
     }
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="quests")
 def get_quest(ctx, quest_id: int) -> dict[str, Any]:
     """Get a single quest by ID with its requirements and rewards.
 

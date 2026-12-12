@@ -199,6 +199,7 @@ def _fmt_shops(club, shops):
 rotation_create = ChangeKind(
     key="rotation_create",
     label="Create rotation",
+    feature="shops",
     validate=validate,
     snapshot=snapshot,
     apply=apply,

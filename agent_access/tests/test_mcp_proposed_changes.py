@@ -282,6 +282,8 @@ def test_list_proposed_changes_rows_include_expected_fields(call, gm_connection,
         "target_id",
         "created_id",
         "children",
+        "feature_off",
+        "feature_off_label",
     }
     assert set(row.keys()) == expected_fields
 

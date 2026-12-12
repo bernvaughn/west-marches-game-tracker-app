@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from agent_access.change_kinds import ChangeInvalid
+from agent_access.change_kinds import ChangeInvalid, feature_off_message
 from agent_access.change_kinds import get as get_kind
 from agent_access.change_kinds.bundle import update_bundle_children
 from agent_access.models import ProposedChange, TokenAuditLog
@@ -98,8 +98,15 @@ def update_pending(
         if change.kind == "bundle":
             return _update_bundle(connection, change, raw_payload, note)
 
-        # 5. Validate the new payload against the stored kind.
+        # 5. Refuse update of a pending proposal of an off feature: it waits.
         kind = get_kind(change.kind)
+        kind_feature = getattr(kind, "feature", None)
+        if kind_feature is not None:
+            off_message = feature_off_message(connection.club, kind_feature)
+            if off_message is not None:
+                raise PendingUpdateError(off_message)
+
+        # 6. Validate the new payload against the stored kind.
         try:
             cleaned = kind.validate(connection.club, raw_payload)
         except ChangeInvalid as exc:

@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from accounts.features import FEATURES_BY_KEY, feature_enabled
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.models import Item
@@ -205,6 +206,16 @@ def _detail_context(request, change, edit_errors=None, edit_values=None, posted=
         rows = None
         fields = None
         editable = False
+        kind = None
+
+    # Feature off: computed from the request club (no per-row query).
+    off_label = None
+    if kind is not None:
+        feature = getattr(kind, "feature", None)
+        if feature is not None and not feature_enabled(request.club, feature):
+            off_label = FEATURES_BY_KEY[feature].label
+    change.feature_off = off_label is not None
+    change.feature_off_label = off_label
 
     # Build replaced edits rows for display (set-aside admin edits).
     replaced_rows = None
@@ -341,8 +352,20 @@ def change_list(request, club_slug):
     changes = []
     kinds = {}
     for change in qs:
-        change.kind_label = _kind_label(change)
+        try:
+            kind = get_kind(change.kind)
+        except ChangeInvalid:
+            kind = None
+        change.kind_label = kind.label if kind is not None else change.kind
         change.summary = change_summary(change)
+        # Feature off: computed from the request club (no per-row query).
+        off_label = None
+        if kind is not None:
+            feature = getattr(kind, "feature", None)
+            if feature is not None and not feature_enabled(request.club, feature):
+                off_label = FEATURES_BY_KEY[feature].label
+        change.feature_off = off_label is not None
+        change.feature_off_label = off_label
         changes.append(change)
         kinds[change.kind] = change.kind_label
     bulk_result = BulkResult.from_session(request.session.pop(SESSION_KEY, None))
