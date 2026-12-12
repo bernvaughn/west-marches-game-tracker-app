@@ -67,7 +67,7 @@ class _ItemRowForm(forms.ModelForm):
         # Use the shared picker widget. A short placeholder keeps the search
         # input from being clipped on narrow screens (390 px).
         self.fields["item"].widget = ItemPickerWidget(
-            club=club, attrs={"placeholder": "Search items..."}
+            club=club, attrs={"placeholder": "Search items..."}, allow_enchanted=True
         )
 
 
