@@ -274,12 +274,14 @@ def test_validate_update_rotation_id_identifies(gm_connection, club):
     rotation = _make_rotation(club, "Market rotation")
     from agent_access.change_kinds.rotation_update import validate
 
+    # The rotation opens today, so the end date must be derived from today.
+    end_date = (_today() + timedelta(days=30)).isoformat()
     cleaned = validate(
         conn.club,
-        {"rotation_id": rotation.pk, "end_date": "2026-12-31"},
+        {"rotation_id": rotation.pk, "end_date": end_date},
     )
     assert cleaned["rotation_id"] == rotation.pk
-    assert cleaned["end_date"] == "2026-12-31"
+    assert cleaned["end_date"] == end_date
 
 
 def test_validate_update_no_field_refused(gm_connection, club):
