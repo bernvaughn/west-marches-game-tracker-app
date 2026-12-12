@@ -689,7 +689,9 @@ def test_wrapup_status_points_row_included_when_downtime_on(rf, club, game_maste
 
 
 @pytest.mark.story("P26")
-def test_wrapup_status_points_row_excluded_when_downtime_off(rf, club, game_master, club_features_off):
+def test_wrapup_status_points_row_excluded_when_downtime_off(
+    rf, club, game_master, club_features_off
+):
     """wrapup_status excludes 'points' row when downtime feature is off."""
     club_features_off(club, "downtime")
     # Create an ended session
@@ -710,7 +712,9 @@ def test_wrapup_status_points_row_excluded_when_downtime_off(rf, club, game_mast
 
 
 @pytest.mark.story("P26")
-def test_wrapup_status_points_row_excluded_when_downtime_off_via_build(rf, club, game_master, club_features_off):
+def test_wrapup_status_points_row_excluded_when_downtime_off_via_build(
+    rf, club, game_master, club_features_off
+):
     """build_session_desk filters out points row when downtime is off."""
     club_features_off(club, "downtime")
     # Create an ended session
@@ -837,7 +841,9 @@ def test_build_session_desk_downtime_and_map_on_shows_both(rf, club, game_master
 
 
 @pytest.mark.story("U228")
-def test_build_session_desk_shops_off_clears_leaving_shops_keeps_before(rf, club, game_master, club_features_off):
+def test_build_session_desk_shops_off_clears_leaving_shops_keeps_before(
+    rf, club, game_master, club_features_off
+):
     """With shops off, leaving_shops is cleared but before block remains."""
     club_features_off(club, "shops")
     # Create an upcoming session
@@ -853,7 +859,9 @@ def test_build_session_desk_shops_off_clears_leaving_shops_keeps_before(rf, club
 
 
 @pytest.mark.story("U228")
-def test_build_session_desk_sessions_on_shops_off_coming_up_visible(rf, club, game_master, club_features_off):
+def test_build_session_desk_sessions_on_shops_off_coming_up_visible(
+    rf, club, game_master, club_features_off
+):
     """With sessions on and shops off, coming_up is still visible."""
     club_features_off(club, "shops")
     _p26_next_session(club)
@@ -867,4 +875,3 @@ def test_build_session_desk_sessions_on_shops_off_coming_up_visible(rf, club, ga
     # before should exist but leaving_shops empty
     assert desk["before"] is not None
     assert desk["before"]["leaving_shops"] == []
-
