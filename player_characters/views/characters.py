@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 
+from accounts.features import feature_enabled
 from accounts.mixins import (
     CharacterContextMixin,
     ClubContextMixin,
@@ -46,6 +47,7 @@ from ..carrying import (
 from ..character_forms import CharacterForm, HandoverForm
 from ..favorites import favorite_item_ids
 from ..junk import get_junk_summary
+from ..life import sell_block_reason
 from ..models import Character
 from ..notes import item_notes
 from ..player_shop import listed_quantity
@@ -281,7 +283,13 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             "can_adjust": admin or gm,
             "can_request_points": owns_character(request.user, character) and not (admin or gm),
             "is_owner": owns_character(request.user, character),
-            "can_sell_junk": is_owner and selected is not None and character.pk == selected.pk,
+            "can_sell_junk": (
+                is_owner
+                and selected is not None
+                and character.pk == selected.pk
+                and feature_enabled(character.club, "shops")
+                and not sell_block_reason(character)
+            ),
             "can_handover": admin,
             "show_starting_animation": request.GET.get("starting_equipment") == "1",
             "can_request_starting_equipment": owns_character(request.user, character)
@@ -320,7 +328,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                     "value_per_unit_text": v["value_per_unit_text"],
                     "weight_text": v["weight_text"],
                     "weight_hundredths": v["weight_hundredths"],
-                    "weight_per_unit_text": v["weight_per_unit_text"],
+                    "weight_rate_text": v["weight_rate_text"],
                     "is_favorite": r.item.pk in favorite_ids,
                 }
                 rows_with_fav.append(row_dict)

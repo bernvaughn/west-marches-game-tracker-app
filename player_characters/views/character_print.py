@@ -2,6 +2,7 @@ from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import render
 from django.utils import timezone
 
+from accounts.features import feature_enabled
 from accounts.htmx import is_htmx
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
@@ -173,7 +174,7 @@ def print_session_pack(request, club_slug, pk):
 
     # Ready quests data (using quests.services)
     ready_quests = []
-    if include_quests:
+    if include_quests and feature_enabled(character.club, "quests"):
         today = timezone.localdate()
         open_quests_by_item = needed_by_open_quests(character, today)
         # Deduplicate quests since a quest with multiple requirements appears under each item

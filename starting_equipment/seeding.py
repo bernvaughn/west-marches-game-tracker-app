@@ -16,7 +16,8 @@ from character_options.services import seed_default_options
 from items.models import Item
 from items.pack_seeding import PackSeedingError, seed_pack_containers
 from items.seed_coin_range import coin_range_fields
-from items.seed_weights import STARTING_EQUIPMENT_WEIGHTS
+from items.seed_weights import STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
+from starting_equipment.coin_bags import COIN_BAGS, bag_for_level
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
     MagicEntitlement,
@@ -48,7 +49,7 @@ STACKED_AMMO_SPECS = {
 }
 
 # Coin ranges for starting equipment items (name -> {coins_min_cp, coins_max_cp, coins_round_cp}).
-# Empty: another epic owns starting equipment coin bags.
+# Seeded coin bags are added directly in _create_items from COIN_BAGS, not through this dict.
 ITEM_COIN_RANGES: dict[str, dict] = {}
 
 # 2024 D&D Class starting equipment (PHB 2024)
@@ -478,31 +479,6 @@ BACKGROUND_EQUIPMENT = {
     },
 }
 
-# DMG 2024 Starting Equipment at Higher Levels - additional coins per level tier
-# These are ADDITIONAL coins on top of class + background equipment
-LEVEL_COINS_CP = {
-    # Level: additional coins in cp
-    2: 25000,  # 250 gp
-    3: 25000,
-    4: 25000,
-    5: 50000,  # 500 gp
-    6: 50000,
-    7: 50000,
-    8: 50000,
-    9: 50000,
-    10: 50000,
-    11: 75000,  # 750 gp
-    12: 75000,
-    13: 75000,
-    14: 75000,
-    15: 75000,
-    16: 75000,
-    17: 100000,  # 1000 gp
-    18: 100000,
-    19: 100000,
-    20: 100000,
-}
-
 DEFAULT_TEMPLATE_NAME = "2024 D&D Default"
 DEFAULT_TEMPLATE_DESCRIPTION = (
     "Default starting equipment per 2024 D&D Player's Handbook and Dungeon Master's Guide."
@@ -549,15 +525,21 @@ def _create_items(club: Club) -> int:
                     "rarity": rarity,
                     "magic_type": magic_type,
                 }
-                # Add stacked fields for ammunition
+                # Add stacked fields for ammunition and gear
                 if name in STACKED_AMMO_SPECS:
                     _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
                     specs["is_stacked"] = True
                     specs["unit_name"] = unit_name
                     specs["value_units"] = value_units
-                weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
-                if weight_lb is not None:
-                    specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                    # Weight for stacked items comes from STACKED_SEED_WEIGHTS
+                    if name in STACKED_SEED_WEIGHTS:
+                        weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
+                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                        specs["weight_units"] = weight_units
+                else:
+                    weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
+                    if weight_lb is not None:
+                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
                 # Add coin range fields (empty ITEM_COIN_RANGES for now)
                 coin_fields = coin_range_fields(ITEM_COIN_RANGES.get(name, {}))
                 specs.update(coin_fields)
@@ -581,15 +563,33 @@ def _create_items(club: Club) -> int:
                     specs["is_stacked"] = True
                     specs["unit_name"] = unit_name
                     specs["value_units"] = value_units
-                weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
-                if weight_lb is not None:
-                    specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                    if name in STACKED_SEED_WEIGHTS:
+                        weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
+                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                        specs["weight_units"] = weight_units
+                else:
+                    weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
+                    if weight_lb is not None:
+                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
                 # Add coin range fields (empty ITEM_COIN_RANGES for now)
                 coin_fields = coin_range_fields(ITEM_COIN_RANGES.get(name, {}))
                 specs.update(coin_fields)
                 if coin_fields:
                     specs["is_container"] = True
                 item_specs[name] = specs
+
+    # Add the four coin bag items from COIN_BAGS
+    for bag in COIN_BAGS:
+        specs = {
+            "value_cp": 0,
+            "symbol": "",
+            "rarity": "",
+            "magic_type": "",
+            "is_container": True,
+        }
+        coin_fields = coin_range_fields(bag.coin_range)
+        specs.update(coin_fields)
+        item_specs[bag.name] = specs
 
     # Create items
     created_count = 0
@@ -608,7 +608,7 @@ def _create_items(club: Club) -> int:
         if created:
             created_count += 1
         else:
-            # Update stacked fields if they were blank on an existing row
+            # Never overwrite weights the admin set on an existing row.
             updated = []
             if name in STACKED_AMMO_SPECS:
                 _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
@@ -621,8 +621,8 @@ def _create_items(club: Club) -> int:
                 if item.value_units != value_units:
                     item.value_units = value_units
                     updated.append("value_units")
-                if updated:
-                    item.save(update_fields=updated)
+            if updated:
+                item.save(update_fields=updated)
 
     return created_count
 
@@ -755,17 +755,20 @@ def _create_level_coins(template: StartingEquipmentTemplate, force: bool) -> tup
     created_count = 0
     updated_count = 0
 
-    for level, coins_cp in LEVEL_COINS_CP.items():
+    for level in range(2, 21):
+        bag = bag_for_level(level)
+        bag_item = _get_item(template.club, bag.name)
         lc, created = StartingEquipmentLevelCoins.objects.get_or_create(
             template=template,
             level=level,
-            defaults={"coins_cp": coins_cp},
+            defaults={"coins_cp": 0, "coin_bag": bag_item},
         )
         if created:
             created_count += 1
         elif force:
-            lc.coins_cp = coins_cp
-            lc.save(update_fields=["coins_cp"])
+            lc.coins_cp = 0
+            lc.coin_bag = bag_item
+            lc.save(update_fields=["coins_cp", "coin_bag"])
             updated_count += 1
 
     return created_count, updated_count

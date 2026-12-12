@@ -7,7 +7,7 @@ from ledger.models import LedgerEntry
 from ledger.services import Line, record
 
 from .life import archive, mark_dead
-from .models import Character, ItemNote, JunkMark
+from .models import Character, FavoriteItem, ItemNote, JunkMark
 
 CHARACTERS = [
     ("alice@example.com", "Aria Windrunner", 5),
@@ -184,6 +184,7 @@ def seed(club):
     _open_demo_stall(club)
     _seed_borin_capacity(club)
     _seed_dead_and_archived(club)
+    _seed_favorite_item(club)
     _mark_aria_starting_items_done(club)
 
 
@@ -310,3 +311,11 @@ def _mark_aria_starting_items_done(club):
         aria.starting_items_marked_done_by = gm
         aria.starting_items_marked_done_at = timezone.now()
         aria.save(update_fields=["starting_items_marked_done_by", "starting_items_marked_done_at"])
+
+
+def _seed_favorite_item(club):
+    """Aria favorites her Rope (U917). Idempotent via get_or_create."""
+    aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
+    rope = Item.objects.filter(club=club, name="Rope").first()
+    if aria is not None and rope is not None:
+        FavoriteItem.objects.get_or_create(character=aria, item=rope)

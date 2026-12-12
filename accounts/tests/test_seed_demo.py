@@ -1,6 +1,7 @@
 import datetime
 
 import pytest
+from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
@@ -15,7 +16,7 @@ from agent_access.models import (
     ProposedLine,
 )
 from downtime.models import DowntimePointRequest
-from items.models import ClubWeightSettings, ContainerSlot, ContainerSlotOption, Item
+from items.models import ClubWeightSettings, ContainerSlot, ContainerSlotOption, Item, ItemTag
 from items.opening import open_container
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import available_items, coin_balance
@@ -32,6 +33,7 @@ from play_sessions.models import (
 from player_characters.models import (
     Character,
     CharacterStatusChange,
+    FavoriteItem,
     ItemNote,
     JunkMark,
     SelectedCharacter,
@@ -40,9 +42,11 @@ from player_characters.sheet import xp_progress
 from player_items.models import PlayerItem, PlayerItemChange, PlayerNotice
 from quests.models import Quest, QuestRequirement, QuestReward
 from shops.buying import buy
-from shops.models import Rotation, Shop, ShopStock
+from shops.models import FavoriteShop, Rotation, Shop, ShopStock
 from starting_equipment.models import (
+    MagicItemRequest,
     MagicItemStartingOption,
+    MagicStartingSlot,
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassLine,
     StartingEquipmentRequest,
@@ -57,6 +61,7 @@ MODELS = [
     Membership,
     Character,
     Item,
+    ItemTag,
     Shop,
     ShopStock,
     Rotation,
@@ -77,7 +82,9 @@ MODELS = [
     ItemNote,
     DowntimePointRequest,
     StartingEquipmentRequest,
+    MagicItemRequest,
     MagicItemStartingOption,
+    MagicStartingSlot,
     SiteFeedback,
     WhitelistEntry,
     PlaySession,
@@ -90,6 +97,8 @@ MODELS = [
     PlayerItemChange,
     PlayerNotice,
     CharacterStatusChange,
+    FavoriteItem,
+    FavoriteShop,
     ClubWeightSettings,
     ClubMailSettings,
     AgentConnection,
@@ -169,6 +178,16 @@ def test_seed_demo_creates_starting_equipment_template():
     assert template.class_entries.exists()
     assert template.background_entries.exists()
     assert template.level_coins.exists()
+    # Check that level rows carry a bag with 0 flat coins
+    from starting_equipment.coin_bags import bag_for_level
+
+    for level in range(2, 21):
+        lc = template.level_coins.get(level=level)
+        assert lc.coins_cp == 0
+        assert lc.coin_bag is not None
+        assert lc.coin_bag.name == bag_for_level(level).name
+    # Level 1 has no row
+    assert not template.level_coins.filter(level=1).exists()
 
 
 def test_seed_demo_twice_does_not_duplicate_template():
@@ -334,6 +353,75 @@ def test_pending_starting_request_exists():
     assert req.message.kind == Message.Kind.STARTING_REQUEST
     # Sent by the requesting player, as request_new does
     assert req.message.sender == tilda.owner
+
+
+def test_demo_has_item_tags():
+    """Demo club has the ten SRD tags and Longsword carries weapon/martial/sword/metal."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
+    assert tag_names == {
+        "weapon",
+        "sword",
+        "martial",
+        "light",
+        "metal",
+        "armor",
+        "medium",
+        "heavy",
+        "shield",
+        "ammunition",
+    }
+    longsword = Item.objects.get(club=club, name="Longsword")
+    assert set(longsword.tags.values_list("name", flat=True)) == {
+        "weapon",
+        "martial",
+        "sword",
+        "metal",
+    }
+
+
+def test_demo_magic_slots_and_request():
+    """Aria has an uncommon slot in requested state with a pending request and
+    linked inbox message; common slots stay open for the pick flow."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    aria = Character.objects.get(club=club, name="Aria Windrunner")
+    wren = Character.objects.get(club=club, name="Wren Thistledown")
+
+    aria_slots = MagicStartingSlot.objects.filter(character=aria)
+    assert aria_slots.filter(rarity="common", state="open").exists()
+    uncommon = aria_slots.get(rarity="uncommon")
+    assert uncommon.state == "requested"
+    req = MagicItemRequest.objects.get(slot=uncommon, status="pending")
+    assert req.name == "Cloak of the Wandering Star"
+    assert req.message is not None
+    assert req.message.kind == Message.Kind.MAGIC_ITEM_REQUEST
+
+    wren_slots = MagicStartingSlot.objects.filter(character=wren)
+    assert wren_slots.filter(rarity="common", state="open").exists()
+
+
+def test_demo_favorites_exist():
+    """Aria favorites her Rope and The Rusty Lantern shop."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    aria = Character.objects.get(club=club, name="Aria Windrunner")
+    rope = Item.objects.get(club=club, name="Rope")
+    assert FavoriteItem.objects.filter(character=aria, item=rope).exists()
+    rusty = Shop.objects.get(club=club, name="The Rusty Lantern")
+    ct = ContentType.objects.get_for_model(Shop)
+    assert FavoriteShop.objects.filter(character=aria, content_type=ct, object_id=rusty.pk).exists()
+
+
+def test_demo_pending_proposals_exist():
+    """Demo club has pending quest_create and rotation_create proposals."""
+    call_command("seed_demo")
+    club = Club.objects.get(slug="demo")
+    assert ProposedChange.objects.filter(club=club, kind="quest_create", status="pending").exists()
+    assert ProposedChange.objects.filter(
+        club=club, kind="rotation_create", status="pending"
+    ).exists()
 
 
 def test_site_feedback_exists():

@@ -41,7 +41,7 @@ class QuestRequirementAdmin(admin.ModelAdmin):
 
 @admin.register(QuestReward)
 class QuestRewardAdmin(admin.ModelAdmin):
-    list_display = ["quest", "item", "quantity", "coins"]
+    list_display = ["quest", "item", "quantity", "coins", "downtime_points"]
     list_filter = ["quest__club"]
     search_fields = ["quest__name", "item__name"]
     ordering = ["quest"]

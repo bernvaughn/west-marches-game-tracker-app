@@ -17,6 +17,7 @@ from .models import (
     ContainerSlot,
     ContainerSlotOption,
     Item,
+    ItemTag,
     RecentItemPick,
 )
 from .services import (
@@ -27,6 +28,14 @@ from .services import (
 
 
 class ItemAdminForm(forms.ModelForm):
+    weight_units = forms.IntegerField(
+        min_value=1,
+        required=True,
+        initial=1,
+        label="Weight units",
+        help_text="How many units the weight covers. 1 for a normal item.",
+    )
+
     class Meta:
         model = Item
         fields = [
@@ -45,10 +54,19 @@ class ItemAdminForm(forms.ModelForm):
             "no_starting_equipment",
             "unit_name",
             "value_units",
+            "weight_hundredth_lb",
+            "weight_units",
             "coins_min_cp",
             "coins_max_cp",
             "coins_round_cp",
+            "tags",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Limit tag choices to the item's club
+        if self.instance and self.instance.club_id:
+            self.fields["tags"].queryset = ItemTag.objects.filter(club=self.instance.club)
 
     def clean(self):
         cleaned = super().clean()
@@ -95,6 +113,9 @@ class ItemAdminForm(forms.ModelForm):
                     for key, messages in e.error_dict.items():
                         for msg in messages:
                             self.add_error(key, msg)
+        # Validate weight_units for non-stacked items
+        if not cleaned.get("is_stacked") and cleaned.get("weight_units", 1) != 1:
+            self.add_error("weight_units", "A non-stacked item must have weight_units = 1.")
         return cleaned
 
 
@@ -114,6 +135,15 @@ class ReadOnlyAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(ItemTag)
+class ItemTagAdmin(admin.ModelAdmin):
+    list_display = ["name", "club", "retired", "created"]
+    list_filter = ["club", "retired"]
+    search_fields = ["name"]
+    autocomplete_fields = ["club"]
+    ordering = ["club", "name"]
+
+
 @admin.register(Item)
 class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     form = ItemAdminForm
@@ -121,6 +151,7 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     list_filter = ["club", "rarity", "magic_type", "is_stacked", "no_starting_equipment"]
     search_fields = ["name", "description"]
     autocomplete_fields = ["club"]
+    filter_horizontal = ["tags"]
     date_hierarchy = "club__created"
     ordering = ["-club__created"]
 
