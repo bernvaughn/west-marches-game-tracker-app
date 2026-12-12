@@ -670,6 +670,85 @@ def test_next_session_block_unit(club, game_master):
     assert next_session_block(club, now) is None
 
 
+@pytest.mark.story("P26")
+def test_wrapup_status_points_row_included_when_downtime_on(rf, club, game_master):
+    """wrapup_status includes 'points' row only when downtime feature is on."""
+    from accounts.features import set_feature
+    # Default: all features on
+    desk = build_session_desk(rf, club, game_master)
+    wrapup = desk["wrapup"]
+    assert wrapup is not None
+    points_row = next((row for row in desk["wrapup"]["rows"] if row["key"] == "points"), None)
+    assert wrapup["all_done"] is True
+    assert wrapup["done_count"] == 1  # One row done
+    assert wrapup["all_done"] is True
+    assert "Downtime points" in [row["label"] for row in desk["wrapup"]["rows"]]
+    assert "Award downtime points" in [row["link_done"] for row in desk["wrapup"]["rows"]]
+
+
+@pytest.mark.story("P26")
+def test_wrapup_status_points_row_excluded_when_downtime_off(rf, club, game_master):
+    """wrapup_status excludes 'points' row when downtime feature is off."""
+    club_features_off(rf, "downtime")
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    wrapup = desk["wrapup"]
+    assert wrapup is not None
+    points_row = next((row for row in desk["wrapup"]["rows"] if row["key"] == "points"), None)
+    assert wrapup["all_done"] is False
+    assert wrapup["done_count"] == 0
+    assert "Downtime points" not in [row["label"] for row in desk["wrapup"]["rows"]]
+    assert "Award downtime points" not in [row["link_done"] for row in desk["wrapup"]["rows"]]
+
+
+@pytest.mark.story("P26")
+def test_wrapup_status_points_row_included_when_downtime_on(rf, club, game_master):
+    """wrapup_status includes 'points' row only when downtime feature is on."""
+    from accounts.features import set_feature
+    club_features_off(rf, "downtime")  # Disable downtime
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    # Verify points row is NOT in wrapup
+    wrapup = desk["wrapup"]
+    assert wrapup is not None
+    points_row = next((row for row in wrapup["rows"] if row["key"] == "points"), None)
+    assert wrapup["all_done"] is False  # Points row should be None when downtime is off
+    assert wrapup["done_count"] == 0  # No points done when downtime is off
+    assert "Downtime points" not in [row["label"] for row in desk["wrapup"]["rows"]]
+
+
+@pytest.mark.story("P26")
+def test_downtime_off_hides_points_and_map(rf, club, game_master, club_features_off):
+    """With downtime off, Downtime points and Map are not in after or after_tools."""
+    club_features_off(club, "downtime", "map")
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _ in desk["after"]]
+    after_tools_labels = [label for label, _ in desk["after_tools"]]
+    assert "Downtime points" not in after_labels
+    assert "Downtime points" not in after_tools_labels
+    assert "Map" not in after_labels
+    assert "Map" not in after_tools_labels
+
+
+@pytest.mark.story("P26")
+def test_downtime_on_shops_off_shown_in_after(rf, club, game_master, club_features_off):
+    """With sessions on and shops off, Downtime points and Map remain visible."""
+    # Default: sessions and shops are on
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _ in desk["after"]]
+    after_tools_labels = [label for label, _ in desk["after_tools"]]
+    assert "Downtime points" in after_labels
+    assert "Map" in after_labels
+    assert "Downtime points" in after_tools_labels
+    assert "Map" in after_tools_labels
+
+
 # --- Feature toggle tests (U228) ---------------------------------------------
 
 
