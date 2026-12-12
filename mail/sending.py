@@ -84,12 +84,6 @@ def send_now(message: EmailMessage) -> SendResult:
     # Refresh from DB to get latest state
     message.refresh_from_db()
 
-    # Drop if feature is off
-    off_feature = blocked_feature(message.kind, message.club)
-    if off_feature is not None:
-        _drop_if_feature_off(message)
-        return SendResult(ok=False, provider_id="", error=f"feature_off: {off_feature}")
-
     if message.status == EmailMessage.Status.SENT:
         return SendResult(ok=True, provider_id=message.provider_id, error="")
 
@@ -99,6 +93,12 @@ def send_now(message: EmailMessage) -> SendResult:
             provider_id="",
             error=message.last_error or "already failed",
         )
+
+    # Drop if feature is off (only for messages that can still be sent)
+    off_feature = blocked_feature(message.kind, message.club)
+    if off_feature is not None:
+        _drop_if_feature_off(message)
+        return SendResult(ok=False, provider_id="", error=f"feature_off: {off_feature}")
 
     # Get the payload
     try:
@@ -189,16 +189,16 @@ def send_message(message: EmailMessage) -> None:
     # Refresh from DB to get latest state
     message.refresh_from_db()
 
-    # Drop if feature is off
-    off_feature = blocked_feature(message.kind, message.club)
-    if off_feature is not None:
-        _drop_if_feature_off(message)
-        return
-
     if message.status == EmailMessage.Status.SENT:
         return
 
     if message.status == EmailMessage.Status.FAILED:
+        return
+
+    # Drop if feature is off (only for messages that can still be sent)
+    off_feature = blocked_feature(message.kind, message.club)
+    if off_feature is not None:
+        _drop_if_feature_off(message)
         return
 
     # Mark as sending
