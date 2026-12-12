@@ -277,7 +277,21 @@
   /* Phone: fold "Amount in stock" under the item name; hide the column.
      Child 4 is Amount because Weight's th stays in the DOM at this breakpoint. */
   .wm-shop-stock .wm-stock-qty, .wm-shop-stock thead th:nth-child(4) { display: none; }
-  .wm-stock-qty-inline { display: block; }
+  /* Compact stock row: the star form stays in line with the name instead of
+     stacking under it, and the stock note becomes small muted text beneath it. */
+  .wm-shop-stock .wm-wish-form {
+    display: inline-block;
+    vertical-align: middle;
+    margin-left: var(--wm-space-1);
+  }
+  .wm-shop-stock .wm-stock-qty-inline {
+    display: block;
+    font-size: var(--wm-text-xs);
+    color: var(--wm-text-muted);
+    line-height: 1.2;
+  }
+  /* Align the price and Buy button with the top of the item name, not the row middle. */
+  .wm-shop-stock td { vertical-align: top; }
 }
 @media (min-width: 576px) {
   .wm-stock-qty-inline { display: none; }
