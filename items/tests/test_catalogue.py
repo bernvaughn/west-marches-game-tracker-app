@@ -208,3 +208,33 @@ def test_catalogue_no_coin_range_for_plain_item(login, club_admin, club, item):
     r = c.get(url("index", club))
     assert r.status_code == 200
     assert b"Coins:" not in r.content
+
+
+# =============================================================================
+# Catalogue weight sort with bundle weights
+# =============================================================================
+
+
+def test_catalogue_sort_by_weight_with_bundle_weights(login, club_admin, club):
+    """Catalogue sorts by weight using per-unit weight (weight_hundredth_lb / weight_units)."""
+    Item.objects.create(
+        club=club, name="Heavy Item", weight_hundredth_lb=1000, weight_units=1
+    )  # 10 lb per unit
+    Item.objects.create(
+        club=club, name="Light Bundle", weight_hundredth_lb=200, weight_units=1000
+    )  # 0.002 lb per unit
+    Item.objects.create(
+        club=club, name="Medium Bundle", weight_hundredth_lb=150, weight_units=20
+    )  # 0.075 lb per unit
+
+    c = login(club_admin)
+    r = c.get(url("index", club) + "?weight=asc")
+    soup = BeautifulSoup(r.content, "html.parser")
+    names = [
+        a.get_text(strip=True)
+        for a in soup.select("table.wm-items-table td a")
+        if a.get_text(strip=True)
+    ]
+    # Order: Light Bundle (0.002 lb), Medium Bundle (0.075 lb), Heavy Item (10 lb)
+    assert names.index("Light Bundle") < names.index("Medium Bundle")
+    assert names.index("Medium Bundle") < names.index("Heavy Item")
