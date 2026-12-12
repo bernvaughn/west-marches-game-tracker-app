@@ -371,10 +371,11 @@ def test_dashboard_rsvp_redirect_has_anchor_and_toast(client, rsvp_setup):
     assert 'id="dashboard-card-next_session"' in content
 
     # The hidden next input in the RSVP form ends with the anchor
-    # Find the RSVP form specifically (action contains rsvp_set)
+    # Find the RSVP form specifically (action contains /rsvp/)
     from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(content, "html.parser")
-    rsvp_form = soup.find("form", action=lambda x: x and "rsvp_set" in x)
+    rsvp_form = soup.find("form", action=lambda x: x and "/rsvp/" in x)
     assert rsvp_form is not None, "RSVP form not found in dashboard"
     next_input = rsvp_form.find("input", {"name": "next"})
     assert next_input is not None, "RSVP form has no hidden next input"
