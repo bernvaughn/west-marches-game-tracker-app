@@ -3,7 +3,70 @@
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
 {% url 'club_home' club.slug as club_url %}
-{% include "components/page_header.html" with title="Club settings" subtitle="Set the club time zone and weight options." back_url=club_url back_label="Back to club home" %}
+{% include "components/page_header.html" with title="Club settings" subtitle="Set the club time zone, weight options, and features." back_url=club_url back_label="Back to club home" %}
+
+{% if features_confirm %}
+<div class="wm-narrow-block wm-settings-card--secondary" id="features-confirm">
+{% include "components/card_open.html" with title="Confirm feature changes" subtitle="You are about to turn off the following features." %}
+{% include "components/alert.html" with level="warning" title="Nothing is deleted" text="Pending requests wait and show again when you switch the feature back on." %}
+<form method="post" action="" class="wm-form">
+  {% csrf_token %}
+  <input type="hidden" name="form" value="features">
+  <input type="hidden" name="confirm" value="1">
+  {% for field in features_form_posted %}
+    {% with feature_key=field.name|cut:"feature_" %}
+      {% if feature_key not in features_confirm and field.value %}
+        <input type="hidden" name="{{ field.name }}" value="on">
+      {% endif %}
+    {% endwith %}
+  {% endfor %}
+  <dl class="wm-feature-counts">
+    {% for feature_key, counts in features_confirm.items %}
+      <dt>{{ feature_key|capfirst }}</dt>
+      {% for label, count in counts %}
+        {% if label == "No open work" %}
+          <dd>{{ label }}</dd>
+        {% else %}
+          <dd>{{ label }}: <strong>{{ count }}</strong></dd>
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+  </dl>
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-danger">Turn off and save</button>
+    <a href="{% url 'accounts:club_settings' club.slug %}#features" class="btn btn-outline-secondary">Cancel</a>
+  </div>
+</form>
+{% include "components/card_close.html" %}
+</div>
+{% else %}
+<div class="wm-narrow-block wm-settings-card--secondary" id="features">
+{% include "components/card_open.html" with title="Features" %}
+<form method="post" action="" class="wm-form">
+  {% csrf_token %}
+  <input type="hidden" name="form" value="features">
+  <div class="wm-feature-list">
+    {% for field in features_form %}
+      <div class="wm-feature-item">
+        <div class="form-check form-switch">
+          {{ field }}
+          <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        </div>
+        {% if field.help_text %}
+          <div class="form-text wm-feature-hides">{{ field.help_text }}</div>
+        {% endif %}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-outline-secondary">Save features</button>
+  </div>
+</form>
+{% include "components/card_close.html" %}
+</div>
+{% endif %}
+
 <div class="wm-narrow-block wm-settings-card--primary">
 {% include "components/card_open.html" with title="Time zone" %}
 {% include "components/alert.html" with level="warning" title="Changing the time zone shifts sessions on the clock" text="Changing the time zone keeps the moment of every session. Sessions can shift on the clock, for example 19:00 can become 16:00. Dates elsewhere in the app do not change." %}

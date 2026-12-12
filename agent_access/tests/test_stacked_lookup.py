@@ -87,6 +87,7 @@ class TestAgentSearchItemsStacked:
             "unit_name",
             "value_units",
             "weight_hundredth_lb",
+            "weight_units",
             "weight",
             "rarity",
             "magic_type",

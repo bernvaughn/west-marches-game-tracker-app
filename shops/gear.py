@@ -17,6 +17,7 @@ Item names use the clearer "Variant (Kind)" form from items.seed_names
 from dataclasses import dataclass
 
 from items.seed_names import MAP_CASE, SCROLL_CASE
+from items.seed_weights import STACKED_SEED_WEIGHTS
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,11 @@ class GearItem:
             provided, the item is seeded as stacked with this unit name.
         value_units: How many units the `value_cp` covers for stacked items.
             Default 1 (plain item).
+        weight_lb: Weight of `weight_units` units in pounds (SRD 5.2). None where
+            the SRD lists no weight. For stacked items this is the weight of the
+            whole bundle (e.g. 1 lb for 20 arrows).
+        weight_units: How many units the `weight_lb` covers for stacked items.
+            Default 1 (plain item).
     """
 
     name: str
@@ -42,17 +48,20 @@ class GearItem:
     unit_name: str | None = None
     value_units: int = 1
     weight_lb: float | None = None
-    """Weight of one unit in pounds (SRD 5.2). None where the SRD lists no weight.
-
-    For stacked items this is the weight of ONE unit (e.g. a single arrow), so a
-    bundle of `value_units` units weighs `weight_lb * value_units` pounds.
-    """
+    weight_units: int = 1
     coins_min_cp: int | None = None
     coins_max_cp: int | None = None
     coins_round_cp: int | None = None
     """Optional coin range for a container item (in copper). If set, the item is
     seeded as a container with this coin range. No gear gets a range today.
     """
+
+
+def _stacked_weight(name: str) -> tuple[float | None, int]:
+    """Return (weight_lb, weight_units) for a stacked item from the seed table."""
+    if name in STACKED_SEED_WEIGHTS:
+        return STACKED_SEED_WEIGHTS[name]
+    return None, 1
 
 
 GENERAL_STORE_GEAR = [
@@ -64,13 +73,61 @@ GENERAL_STORE_GEAR = [
     GearItem("Rod (Arcane Focus)", 1000, "🪄"),
     GearItem("Staff (Arcane Focus)", 500, "🪄"),
     GearItem("Wand (Arcane Focus)", 1000, "🪄"),
-    GearItem("Arrows", 100, "🏹", unit_name="arrow", value_units=20, weight_lb=0.05),
-    GearItem("Crossbow Bolts", 100, "🏹", unit_name="bolt", value_units=20, weight_lb=0.1),
-    GearItem("Firearm Bullets", 300, "⚪", unit_name="bullet", value_units=10),
-    GearItem("Sling Bullets", 4, "⚪", unit_name="bullet", value_units=20),
-    GearItem("Needles", 100, "📌", unit_name="needle", value_units=50),
+    GearItem(
+        "Arrows",
+        100,
+        "🏹",
+        unit_name="arrow",
+        value_units=20,
+        weight_lb=_stacked_weight("Arrows")[0],
+        weight_units=_stacked_weight("Arrows")[1],
+    ),
+    GearItem(
+        "Crossbow Bolts",
+        100,
+        "🏹",
+        unit_name="bolt",
+        value_units=20,
+        weight_lb=_stacked_weight("Crossbow Bolts")[0],
+        weight_units=_stacked_weight("Crossbow Bolts")[1],
+    ),
+    GearItem(
+        "Firearm Bullets",
+        300,
+        "⚪",
+        unit_name="bullet",
+        value_units=10,
+        weight_lb=_stacked_weight("Firearm Bullets")[0],
+        weight_units=_stacked_weight("Firearm Bullets")[1],
+    ),
+    GearItem(
+        "Sling Bullets",
+        4,
+        "⚪",
+        unit_name="bullet",
+        value_units=20,
+        weight_lb=_stacked_weight("Sling Bullets")[0],
+        weight_units=_stacked_weight("Sling Bullets")[1],
+    ),
+    GearItem(
+        "Needles",
+        100,
+        "📌",
+        unit_name="needle",
+        value_units=50,
+        weight_lb=_stacked_weight("Needles")[0],
+        weight_units=_stacked_weight("Needles")[1],
+    ),
     GearItem("Backpack", 200, "🎒", weight_lb=5),
-    GearItem("Ball Bearings", 100, "⚪", unit_name="ball bearing", value_units=1000, weight_lb=1),
+    GearItem(
+        "Ball Bearings",
+        100,
+        "⚪",
+        unit_name="ball bearing",
+        value_units=1000,
+        weight_lb=_stacked_weight("Ball Bearings")[0],
+        weight_units=_stacked_weight("Ball Bearings")[1],
+    ),
     GearItem("Barrel", 200, "🛢️"),
     GearItem("Basket", 40, "🧺", weight_lb=2),
     GearItem("Bedroll", 100, "🛌", weight_lb=7),
@@ -81,7 +138,15 @@ GENERAL_STORE_GEAR = [
     GearItem("Bottle, Glass", 200, "🍾"),
     GearItem("Bucket", 5, "🪣"),
     GearItem("Burglar's Pack", 1600, "🎒"),
-    GearItem("Caltrops", 100, "📌", unit_name="caltrop", value_units=20, weight_lb=1),
+    GearItem(
+        "Caltrops",
+        100,
+        "📌",
+        unit_name="caltrop",
+        value_units=20,
+        weight_lb=_stacked_weight("Caltrops")[0],
+        weight_units=_stacked_weight("Caltrops")[1],
+    ),
     GearItem("Candle", 1, "🕯️"),
     GearItem("Case, Crossbow Bolt", 100, "🧰"),
     GearItem(MAP_CASE, 100, "🗺️", description="Holds rolled maps."),
@@ -140,7 +205,15 @@ GENERAL_STORE_GEAR = [
     GearItem("Scholar's Pack", 4000, "🎒"),
     GearItem("Shovel", 200, "⛏️", weight_lb=5),
     GearItem("Signal Whistle", 5, "📯"),
-    GearItem("Spikes, Iron", 100, "⚓", unit_name="spike", value_units=10, weight_lb=5),
+    GearItem(
+        "Spikes, Iron",
+        100,
+        "⚓",
+        unit_name="spike",
+        value_units=10,
+        weight_lb=_stacked_weight("Spikes, Iron")[0],
+        weight_units=_stacked_weight("Spikes, Iron")[1],
+    ),
     GearItem("Spyglass", 100000, "🔭", weight_lb=1),
     GearItem("String", 10, "🧵"),
     GearItem("Tent", 200, "⛺", weight_lb=20),

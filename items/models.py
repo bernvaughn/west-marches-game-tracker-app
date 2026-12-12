@@ -40,7 +40,13 @@ class Item(models.Model):
     weight_hundredth_lb = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text="Weight of one unit in hundredths of a pound. Leave blank if unknown.",
+        help_text=(
+            "Weight of `weight_units` units in hundredths of a pound. Leave blank if unknown."
+        ),
+    )
+    weight_units = models.PositiveIntegerField(
+        default=1,
+        help_text="How many units the weight covers. 1 for a normal item.",
     )
     coins_min_cp = models.PositiveIntegerField(
         null=True,
@@ -75,6 +81,10 @@ class Item(models.Model):
             models.CheckConstraint(
                 condition=Q(value_units__gte=1),
                 name="item_value_units_ge_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(weight_units__gte=1),
+                name="item_weight_units_ge_1",
             ),
             models.CheckConstraint(
                 condition=Q(is_stacked=False) | ~Q(unit_name=""),

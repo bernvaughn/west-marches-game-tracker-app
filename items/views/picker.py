@@ -28,6 +28,9 @@ class PickerSearchView(ClubScopedMixin, PermissionMixin, View):
             include_retired=include_retired,
         )
 
+        # Prefetch tags to avoid N+1 in template
+        items = items.prefetch_related("tags")
+
         # Format values for each item
         for item in items:
             item.display_value = format_item_value(item)
