@@ -57,6 +57,8 @@ def test_all_eight_stub_kinds_registered(club):
 @pytest.mark.parametrize("key", STUB_KINDS)
 def test_stub_refuses_not_built_yet(club, key):
     kind = get(key)
+    if kind.validate.__name__ != "_not_built_yet":
+        pytest.skip("built")
     with pytest.raises(ChangeInvalid, match="not built yet"):
         kind.validate(club, {})
     with pytest.raises(ChangeInvalid, match="not built yet"):
