@@ -9,11 +9,11 @@ from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
 from items.models import Item
 from items.services import StackedPricingService
-from ledger.services import LedgerError, Line, available_items, recent_changes, record
+from ledger.services import LedgerError, available_items, recent_changes, record
 from player_characters.life import InventoryLocked
 
 from ..access import owns_character
-from ..consume import require_can_consume
+from ..consume import consume_lines, require_can_consume
 from ..forms_consume import PlayerConsumeForm
 from ..models import Character
 
@@ -90,19 +90,23 @@ def player_consume(request, club_slug, pk, item_pk):
                 )
                 return redirect(sheet_url)
             try:
+                lines = consume_lines(item, quantity, form.cleaned_data.get("keep_leftover", False))
                 record(
                     character,
                     "consumed",
-                    [Line(item=item, quantity=-quantity)],
+                    lines,
                     note=form.cleaned_data["note"],
                     actor=request.user,
                 )
             except LedgerError as exc:
                 form.add_error(None, str(exc))
             else:
-                messages.success(
-                    request, f"Consumed {StackedPricingService.unit_label(item, quantity)}."
-                )
+                message = f"Consumed {StackedPricingService.unit_label(item, quantity)}."
+                leftover = form.leftover
+                if leftover is not None and form.cleaned_data.get("keep_leftover"):
+                    kept = quantity * item.leaves_behind_qty
+                    message += f" Kept {StackedPricingService.unit_label(leftover, kept)}."
+                messages.success(request, message)
                 return htmx_or_redirect(request, sheet_url)
     else:
         form = PlayerConsumeForm(item=item, available=available)

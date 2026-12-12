@@ -4,6 +4,7 @@ Values equal today's behaviour across the propose tools. Centralising them here
 keeps limits from drifting between tools as new stories land.
 """
 
+from items.leaves_behind import MAX_LEAVES_BEHIND_QTY  # noqa: F401 (re-exported)
 from items.magic_types import MagicType
 from items.rarity import GROUPS
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
@@ -78,6 +79,16 @@ COIN_UNIT_SENTENCE = (
 STARTING_EQUIPMENT_RULE = (
     "Items flagged with no_starting_equipment=true cannot be picked as magic "
     "starting items. The flag is off by default. Admins can set it on any item."
+)
+
+# Leaves-behind rule: what an item leaves behind when it is consumed.
+LEAVES_BEHIND_RULE = (
+    "leaves_behind_item_id sets the empty item an item leaves behind when it is "
+    "consumed (for example a potion leaves an empty vial). It must be an item of "
+    "the same club, not the item itself, not retired, and the links must not form "
+    "a loop. leaves_behind_qty is how many of the empty item each consumed unit "
+    f"leaves behind (1 to {MAX_LEAVES_BEHIND_QTY}, default 1). On update, send a "
+    'blank ("") leaves_behind_item_id to clear the link.'
 )
 
 # Stacked price rule: value_cp is the price of value_units units, not of one unit.
