@@ -4,7 +4,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
-from accounts.models import Club
+from ledger.models import AppendOnlyError
 from pets.history import record_history
 from pets.models import Pet
 from player_characters.models import Character
@@ -165,9 +165,9 @@ def test_pet_history_cannot_be_updated_or_deleted(club, character):
     """PetHistory rows cannot be updated or deleted (AppendOnly, U286)."""
     pet = Pet.objects.create(character=character, name="Nibbles", kind="cat", symbol="@")
     history = record_history(pet, "awarded", None)
-    with pytest.raises(Exception):
+    with pytest.raises(AppendOnlyError):
         history.save()
-    with pytest.raises(Exception):
+    with pytest.raises(AppendOnlyError):
         history.delete()
 
 

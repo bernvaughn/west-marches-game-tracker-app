@@ -38,7 +38,7 @@ NAME_ARGS = {
     "remove": [1],
     "reassign": [1],
     "sell": [1],
-]
+}
 
 
 def test_feature_for_url_name_and_registry():
@@ -75,9 +75,7 @@ def test_pet_row_survives_toggle(club, player, character):
 
     set_feature(club, "pets", False)
     set_feature(club, "pets", True)
-    pet = Pet.objects.create(
-        character=character, name="Nibbles", kind="cat", symbol="@"
-    )
+    pet = Pet.objects.create(character=character, name="Nibbles", kind="cat", symbol="@")
     assert feature_enabled(club, "pets") is True
     assert Pet.objects.filter(pk=pet.pk).exists()
 

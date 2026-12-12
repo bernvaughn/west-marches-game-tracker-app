@@ -2,7 +2,7 @@
 
 from django import forms
 
-from pets.models import Pet, BOON_MAX, KIND_MAX, NAME_MAX, SYMBOL_MAX
+from pets.models import Pet
 
 
 class PetFieldsForm(forms.ModelForm):

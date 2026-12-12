@@ -1,9 +1,8 @@
 """Tests that every pets URL name resolves to a stub view (U278, U280)."""
 
+import pytest
 from django.test import Client
 from django.urls import NoReverseMatch, reverse
-
-import pytest
 
 from pets.urls import urlpatterns
 
@@ -55,7 +54,7 @@ def test_every_name_reverses(club):
         try:
             reverse(f"pets:{name}", args=args)
         except NoReverseMatch as exc:
-            raise AssertionError(f"pets:{name} did not reverse: {exc}")
+            raise AssertionError(f"pets:{name} did not reverse: {exc}") from exc
 
 
 def test_member_get_returns_not_built(club, player, login):
@@ -79,9 +78,12 @@ def test_anonymous_redirects_to_login(club):
         assert response.url.startswith(login_url)
 
 
-def test_other_club_refused(club, other_player, login):
-    """A member of another club is refused."""
-    client = login(other_player)
+def test_other_club_refused(club, login):
+    """A user who is not a member of the club is refused."""
+    from accounts.models import User
+
+    user = User.objects.create_user("outsider@example.com", password="pw", display_name="Outsider")
+    client = login(user)
     for name in EXPECTED_NAMES:
         url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
         response = client.get(url)

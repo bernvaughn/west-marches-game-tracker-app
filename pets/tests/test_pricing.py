@@ -24,9 +24,17 @@ def test_sale_quote_is_frozen_dataclass():
 
 def test_sale_quote_rounds_down():
     """sale_quote rounds down with integer math (U281)."""
-    assert sale_quote(SimpleNamespace(value_cp=1000), SimpleNamespace(pet_sale_percent=50)).coins_cp == 500
-    assert sale_quote(SimpleNamespace(value_cp=3), SimpleNamespace(pet_sale_percent=50)).coins_cp == 1
-    assert sale_quote(SimpleNamespace(value_cp=999), SimpleNamespace(pet_sale_percent=25)).coins_cp == 249
+    assert (
+        sale_quote(SimpleNamespace(value_cp=1000), SimpleNamespace(pet_sale_percent=50)).coins_cp
+        == 500
+    )
+    assert (
+        sale_quote(SimpleNamespace(value_cp=3), SimpleNamespace(pet_sale_percent=50)).coins_cp == 1
+    )
+    assert (
+        sale_quote(SimpleNamespace(value_cp=999), SimpleNamespace(pet_sale_percent=25)).coins_cp
+        == 249
+    )
 
 
 def test_sale_quote_pays_nothing_gives_reason():

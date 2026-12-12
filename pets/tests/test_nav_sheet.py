@@ -58,9 +58,6 @@ def test_pets_sheet_section_registered_and_restored():
 
 def test_pets_sheet_section_returns_no_section(club, player, character):
     """get_sheet_sections returns no pets section (stub context returns None)."""
-    from accounts.models import Membership
-
-    owner = Membership.objects.get(user=player, club=club)
     request = RequestFactory().get(f"/c/{club.slug}/")
     request.user = player
     request.club = club

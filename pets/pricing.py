@@ -40,10 +40,7 @@ def sale_quote(pet, club):
         if percent == 0:
             reason = "This club's pet sale rate is 0%, so a sale would pay nothing."
         else:
-            reason = (
-                f"At {percent}% this pet is worth less than 1 cp, "
-                "so a sale would pay nothing."
-            )
+            reason = f"At {percent}% this pet is worth less than 1 cp, so a sale would pay nothing."
     else:
         reason = ""
 
