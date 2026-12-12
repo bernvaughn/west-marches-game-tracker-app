@@ -11,6 +11,7 @@ from accounts.permissions import can_see_gm_details
 from items.coin_range import format_coin_range
 from items.containers import loot_preview
 from items.models import ContainerSlot, ContainerSlotOption, Item
+from items.weights import format_item_weight
 from ledger.coins import format_coins
 from player_characters.models import Character
 from quests.models import Quest
@@ -18,16 +19,6 @@ from quests.models import Quest
 from .limits import MAGIC_TYPES, RARITIES
 from .paging import paginate
 from .server import ToolError, agent_tool
-
-
-def _format_weight(hundredths, precision=1):
-    """Format weight in hundredths of a pound as a string."""
-    if hundredths is None:
-        return "not listed"
-    pounds = Decimal(hundredths) / Decimal(100)
-    quantizer = Decimal(10) ** -precision
-    rounded = pounds.quantize(quantizer, rounding=ROUND_HALF_UP)
-    return f"{rounded:.{precision}f} lb"
 
 
 def _format_weight_lb_string(hundredths):
@@ -258,7 +249,8 @@ def search_items(
             "unit_name": item.unit_name if item.is_stacked else "",
             "value_units": item.value_units if item.is_stacked else 1,
             "weight_hundredth_lb": item.weight_hundredth_lb,
-            "weight": _format_weight(item.weight_hundredth_lb),
+            "weight_units": item.weight_units,
+            "weight": format_item_weight(item),
             "coins_min_cp": item.coins_min_cp,
             "coins_max_cp": item.coins_max_cp,
             "coins_round_cp": item.coins_round_cp,
@@ -283,7 +275,7 @@ def search_items(
             )
             continue
         if item.is_stacked:
-            item_data["weight_per_unit"] = _format_weight(item.weight_hundredth_lb)
+            item_data["weight_per_unit"] = format_item_weight(item)
             # bundle_units would need to be provided by the caller
         if item.is_container:
             # Build preview; unknowns always masked in search_items (matching main behavior)
@@ -498,7 +490,9 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "value_cp": item.value_cp,
         "value": format_coins(item.value_cp),
         "weight_hundredth_lb": item.weight_hundredth_lb,
+        "weight_units": item.weight_units,
         "weight_lb": _format_weight_lb_string(item.weight_hundredth_lb),
+        "weight": format_item_weight(item),
         "is_container": item.is_container,
         "is_stacked": item.is_stacked,
         "no_starting_equipment": item.no_starting_equipment,
@@ -556,3 +550,32 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
                 )
 
     return data
+
+
+@agent_tool(read_only=True)
+def get_item_usage(ctx, item_id: int) -> dict[str, Any]:
+    """Get a full report of where an item is used in this club.
+
+    Returns a structured report with lists (capped at 25 rows each) and totals,
+    plus aggregate counts. Retired items are allowed. Callers who cannot see
+    GM details get unknown container slots omitted from lists and totals.
+    Sections:
+    - container_slots: loot table entries (container name, slot, chance, unknown, options)
+    - shop_stock: shop stock lines (shop name, quantity, bundle_units)
+    - quest_requirements: quest item requirements (quest name, quantity)
+    - quest_rewards: quest item rewards (quest name, quantity, coins)
+    - downtime_rewards: downtime entry rewards (action name, entry label, quantity)
+    - starting_equipment: starting equipment lines (template, class/background, quantity)
+    - counts: aggregate counts only (characters_holding, units_held, stalls,
+      starting_requests, magic_slots, pending_batch_lines)
+    - total_references: sum of all list totals + counts
+    """
+    from accounts.permissions import can_see_gm_details
+    from items.where_used import item_usage
+
+    item = Item.objects.for_club(ctx.club).filter(pk=item_id).first()
+    if not item:
+        raise ToolError(f"No item with id {item_id} in this club.")
+
+    can_see_gm = can_see_gm_details(ctx.user, ctx.club)
+    return item_usage(ctx.club, item, can_see_gm=can_see_gm)

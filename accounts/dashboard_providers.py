@@ -19,7 +19,9 @@ from ledger.models import LedgerEntry
 from ledger.services import available_items
 from map.models import HexMap
 from map.services import get_uncredited_tiles
+from player_characters import life
 from player_characters.junk import get_junk_summary
+from player_characters.life import inventory_lock_reason, inventory_lock_url
 from player_characters.player_shop import listed_rows
 from player_characters.sheet import coin_summary
 from player_items.models import PlayerNotice
@@ -44,16 +46,26 @@ def is_consumable(item: Item) -> bool:
 
 
 def build_header_stats(character: "Character") -> dict:
-    """Build header stats dict: coins, downtime, junk count/value, unread messages."""
+    """Build header stats dict: coins, downtime, junk count/value, unread messages, lock info."""
     coin_sum = coin_summary(character)
     downtime_balance = downtime_services.balance(character)
     summary = get_junk_summary(character)
+
+    # Lock info: only when character can act (not dead/archived)
+    lock_reason = ""
+    lock_url = ""
+    if character is not None and life.can_act(character):
+        lock_reason = inventory_lock_reason(character)
+        if lock_reason:
+            lock_url = inventory_lock_url(character)
 
     return {
         "coin_summary": coin_sum,
         "downtime_balance": downtime_balance,
         "junk_count": summary["count"],
         "junk_value": summary["value"],
+        "inventory_lock_reason": lock_reason,
+        "inventory_lock_url": lock_url,
     }
 
 

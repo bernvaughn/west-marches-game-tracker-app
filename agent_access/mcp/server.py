@@ -186,6 +186,7 @@ from . import (  # noqa: E402,F401
     tools_batches,
     tools_bundles,
     tools_changes,
+    tools_characters,
     tools_describe,
     tools_downtime,
     tools_features,

@@ -1427,7 +1427,22 @@ Two stories. Weight and value are read-only. Nothing is edited here.
 - A "No weight listed" filter shows only items with no weight set. It combines with the existing filters (magic type, rarity, retired, hidden).
 - The table stays compact on phones.
 
-## Round 24: menu icons, categories, and role colours (2026-11-26)
+## Round 24: stacked item weight per bundle and corrected seed weights (2026-12-10)
+
+**U268 Give stacked items a weight per bundle.** As a club admin, I want to set a weight that covers multiple units for stacked items (e.g., "2 lb per 1,000 ball bearings"), so the SRD weights for ammunition and small gear are accurate. *(items, player_characters, shops, starting_equipment)*
+- `Item.weight_hundredth_lb` now means "weight of `weight_units` units" (default 1). Per-unit weight is `weight_hundredth_lb / weight_units`. Total weight for N units is `weight_hundredth_lb * N / weight_units`, computed with exact Fraction math and rounded once at the end.
+- Display shows "2 lb per 1,000 ball bearings" where a per-unit weight was shown before. A single ball bearing never shows "0.0 lb"; it shows "<0.01 lb" or the exact fraction.
+- Non-stacked items keep `weight_units = 1`.
+- Item forms, admin, catalogue (including sort by weight), character sheet, print views, `propose_item` / `propose_item_update`, item lookup in MCP, `describe_mcp`, snapshots, undo, the rename and stacked-conversion code, and seeding all handle it.
+- `convert_to_stacked` with a factor: today one old item becomes N units. Keep the total weight the same: set `weight_units` to N where the item had a weight.
+
+**U269 Correct seeded ammunition and gear weights.** As a club admin, I want the seeded stacked items (Arrows, Crossbow Bolts, Firearm Bullets, Sling Bullets, Needles, Caltrops, Ball Bearings, Spikes Iron) to have their correct SRD 5.2 bundle weights, so players carry the right weight. *(items, shops, starting_equipment)*
+- Seed values (SRD 5.2): Arrows 1 lb per 20; Crossbow Bolts 1.5 lb per 20; Firearm Bullets 2 lb per 10; Sling Bullets 1.5 lb per 20; Needles 1 lb per 50; Caltrops 2 lb per 20; Ball Bearings 2 lb per 1,000; Spikes Iron 5 lb per 10.
+- Extend `seed_item_weights` (dry run by default, `--apply`, `--club` or `--all`). It already fills blanks. Also corrects these stacked items when `weight_units` is 1 and the weight is exactly an old seeded value or a known stand-in for it: Ball Bearings 1.00 or 0.01 lb; Caltrops 1.00 or 0.10; Spikes Iron 5.00; Crossbow Bolts 0.10; Arrows 0.05. Never changes any other value an admin set. The dry run prints old and new. Running twice changes nothing.
+
+**U154 Give items a weight** and **U152 Catch up existing clubs** updated: the catch-up command now also corrects the listed stale stacked-item weights and sets `weight_units`. The "Weight (U154-U156)" summary line now includes U268-U269.
+
+## Round 25: menu icons, categories, and role colours (2026-11-26)
 
 The hamburger menu has grown with every epic: Character, Town, Map, Club, Account, plus Game master and Club admin lists. It is text only, and people who are both players and game masters cannot tell at a glance which links are for them to play and which are for running the club. This round adds icons, regroups links by use, and colours role-only links with a key.
 
@@ -2148,6 +2163,7 @@ Decisions (from the epic defaults):
 - A club admin can mark a character's starting items as done, with who and when recorded.
 - One mark covers both claims. It overrides them and does not rewrite them. Undo removes the mark.
 - Admin and GM adjustments, awards, and the claim steps still work.
+- The character sheet shows an "Inventory locked" notice with a claim link while locked; a club admin sees a "Mark starting items done" button in the notice and in the More dropdown. When marked, the sheet shows a "Starting items marked done by {name} on {date}" line and an admin-only "Undo" button.
 
 Decisions:
 - Storage: `starting_items_marked_done_by` and `starting_items_marked_done_at` on `Character`. Both null means no mark.
@@ -3253,6 +3269,343 @@ The owner wants buying to feel like the shop street. Today a shop page is a tabl
 12. Agents get a read and a propose field (A63), with the usual admin approval.
 13. Phone rule: two columns or fewer at 390 px, tap targets at least 44 px.
 
+## Round 48: mini adventures in downtime actions (2026-12-11)
+
+This round adds user stories for mini adventures in downtime actions. It is docs only: it changes no code, no templates, and no migrations. It builds on the downtime action (D2), the weighted pick and wheel (D3), the ledger note (D9), the action detail table (D10), the replay (D11), character stats (U116), death and archive (U138-U147), item tags (U204, U205), the Town view (U240), the agenda (U70), feature toggles (Round 45), and the MCP downtime tools (A16-A19, A23, A24).
+
+The owner wants to overhaul downtime actions so that instead of one loot table, a player goes through a few choose-your-own-adventure prompts with prerequisites that lead to outcome loot tables. Show only chosen "potential awards", for example "wolf pelts, wolf teeth + 2 other potential items", with secret awards behind some paths.
+
+### Rules every story shares
+1. **Optional adventure.** An adventure is optional on a downtime action. A plain action with one table keeps working, and so does every existing action.
+2. **A tree of prompts.** A prompt has choices. A choice leads to another prompt or to an outcome table. Each prompt is reached from one choice (no loops, no merging). At most 4 prompts on any path, at most 6 choices per prompt.
+3. **Gates.** A choice has at most one gate: an item the character holds, an item tag (the character holds an item with that tag), or an ability score at or above a fixed value (1 to 30). No dice, no skills, no item boosts. These may come later (out of scope).
+4. **Item and tag gates show locked.** Item and tag gates show as locked with the requirement ("Needs: Wolf bait", "Needs an item tagged Light"). An ability-gated path is hidden when not met, and its awards are not counted.
+5. **Gate checks the sheet as it is now.** Nothing logs stat or item changes. No other anti-abuse measures.
+6. **Points spent at start, choices cannot be undone.** Points are spent when the adventure starts. Choices cannot be undone. Progress is saved, so leaving and coming back resumes at the same prompt.
+7. **Awards shown and secret.** The action lists the awards the GM chose to show, plus "+ N other potential items". Other awards stay secret until they are won.
+8. **The end is the same as today.** A weighted pick in the outcome table, the wheel (D3), the reward, and the ledger.
+
+### Stories
+
+**D12 An adventure is optional.** As a club admin, I want an action to work with or without an adventure, so plain actions with one table keep working exactly as before. *(downtime)*
+- The action form has an "Add an adventure" section. Without it, the action behaves exactly as D2: one table, one spend, wheel.
+- Existing actions are unchanged.
+- Acceptance: a plain action spends points and picks one entry as before; an action with an adventure starts the adventure instead of the single-table pick.
+
+**D13 Build an adventure.** As a club admin, I want to build an adventure tree of prompts, choices, gates, and outcome tables, so the action becomes a choose-your-own-adventure. *(downtime)*
+- The club admin form lets the admin add prompts (text), choices (label, optional hint, optional gate, goes to: new prompt or outcome). Limits from rule 2: at most 4 prompts on any path, at most 6 choices per prompt.
+- Every prompt needs at least one ungated choice, so nobody is stuck. Every path must end in an outcome with at least one entry.
+- Saving validates the whole tree and lists all problems at once (like A24). Only club admins can edit.
+- Acceptance: a loop, an empty outcome, an all-gated prompt, a 5th prompt, and a 7th choice are each refused; a valid tree saves and reopens as saved.
+
+**D14 Outcome tables.** As a club admin, I want each outcome to be a weighted table like D2, plus a "Show to players" tick per entry, so I control what players see. *(downtime)*
+- Each outcome has a table: label, weight, coins, items, order (as D2), plus a "Show to players" boolean per entry, default on.
+- Chances are shown to the admin as percentages.
+- Acceptance: two outcomes with different tables; an entry with the tick off is flagged secret.
+
+**D15 Walk through an adventure.** As a player, I want to start an adventure on the Downtime page, see one prompt at a time, make choices, and reach a wheel and reward, so the adventure plays like a mini game. *(downtime, player_characters)*
+- On the Downtime page (U25 character) the player taps "Start the adventure": a confirm modal shows the cost; points are spent; the first prompt shows with its choices; each pick shows the next prompt; the last pick shows the wheel for that outcome, then the reward.
+- One prompt at a time. Works without JavaScript (plain pages).
+- Acceptance: a 3-prompt path ends in a result; the balance dropped once, at the start.
+
+**D16 Gated choices.** As a player, I want choices with gates to show as locked or hidden based on what my character has or can do, so I know why I cannot pick them. *(downtime, player_characters)*
+- Item gate: the character holds at least 1 of the item; stacks count; the item is not used up.
+- Tag gate: the character holds at least 1 item with the tag.
+- Ability gate: the ability score (Strength...Charisma) is at or above the fixed value; a blank score counts as not met (U116).
+- Item and tag gates show as locked with the requirement and cannot be picked. Ability-gated choices are hidden when not met.
+- The server re-checks at the moment of the pick, so a stale page cannot pick a locked choice.
+- Acceptance: each gate type, met and unmet; a locked choice picked by a crafted request is refused; a hidden choice is absent from the page.
+
+**D17 Choices cannot be undone.** As a player, I want my choices to be final, so the adventure has weight and I cannot retry a path. *(downtime)*
+- No back button, no restart, no refund. Reload or leave: the Downtime page shows "Continue <action>" for that character and resumes at the same prompt.
+- One unfinished run per character and action. A character who is dead or archived cannot continue (U138-U147) until fixed; points stay spent. A run may finish after the action's end date.
+- Acceptance: reload at prompt 2 shows prompt 2 with the earlier pick listed; no way to change it; starting again is a new spend.
+
+**D18 Potential awards on the action.** As a player, I want the action card and detail to show the awards the GM chose to show, plus "+ N other potential items", so I know what I might get without seeing secret awards. *(downtime)*
+- The action card and detail list the shown awards by name, then "+ N other potential items" where N is the number of secret entries counted across the paths the character can see.
+- Replaces the D10 table for adventure actions (no chances shown). Plain actions keep the D10 table.
+- Acceptance: "Wolf pelts, wolf teeth + 2 other potential items"; with N = 0 no "+" text.
+
+**D19 Potential awards on each choice.** As a player, I want each choice to show the awards reachable through it, so I can weigh my options. *(downtime)*
+- Under each choice the shown awards reachable through it, plus "+ N other". Dedupe by name.
+- A locked choice shows its awards too. A hidden (ability) choice shows nothing.
+- A choice whose awards are all secret shows only "+ N other potential items".
+- Acceptance: two sibling choices show different lists; a locked choice shows lock and awards.
+
+**D20 Secret awards.** As a club admin, I want secret awards to stay secret until won, so players cannot read them in the page source. *(downtime)*
+- A secret entry's name, items, and coins are not sent to the page (not just hidden by CSS) until won.
+- On the wheel its slice reads "?" and is neutral; the result reveals it.
+- Agent read tools (A64) hide it from non-admin readers (agents propose for admins, so they see all; players' pages and player-facing JSON must not).
+- Acceptance: page source of a player view has no secret name.
+
+**D21 The result remembers the path.** As a player, I want the result and history to show the choices I made, so the adventure tells a story. *(downtime, ledger)*
+- DowntimeResult stores the choices made. Result modal and character history show the path in plain words.
+- Ledger note: "Downtime: Hunt the wolves - Follow the tracks, Wait at the ford - Wolf pelts". No link (D9). Club ledger filter for downtime still works. Replay (D11) replays the same result.
+- Acceptance: the result modal lists the prompts and choices in order; the ledger note includes the path.
+
+**D22 Existing actions and toggles on release.** As a club admin, I want every existing action to spend as before, so the release changes nothing for clubs that do not use adventures. *(downtime)*
+- No change to existing data. Downtime off (Round 45) hides adventures; in-progress runs are kept and restored.
+- Town (U240) building, agenda (U70), and "has no rewards" rules unchanged.
+- Acceptance: after release every action spends as before.
+
+**A64 Agents read and propose adventures.** As a game master's agent, I want to read and propose downtime actions with nested adventures, so a GM can set up adventures through their agent. *(agent_access, downtime)*
+- `propose_downtime_action` and update accept an optional nested `adventure` (prompts, choices, gates by item id or tag name or ability name and value, outcomes with entries and a `shown` flag). `get_downtime_action` returns it.
+- Same limits as D13; `validate` (A24) reports all problems; admin review shows before/after and the preview (A23); nothing applies until approval; items in a bundle by temp id (A20).
+- `describe_mcp` documents it.
+- Acceptance: a valid 2-prompt proposal reviews and approves; a loop is refused with every problem named.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Optional adventure | `DowntimeAction` + `DowntimeEntry` only; `downtime.services.spend()` picks one entry at once | spend() stays for plain actions; adventures start a run |
+| Points spent at start | `spend()` already writes the spend entry before the pick | Same entry kind, new source text |
+| Wheel (D3) draws every entry label | Every entry gets a slice | Secret entries need "?" labels (D20) |
+| D10 table shows chances | Table with weight percentages | Not for adventure actions |
+| D9 ledger note, no link | Note with action and entry | Longer note with the path |
+| Gates | `Item.tags` + `ItemTag` (U204/U205, tag retire rule open, Round 44); `Character.strength...charisma` null or 1-30 | "Holds are not a separate record" so owned = held (DATA_MODEL); inventory lock does not matter because gates consume nothing |
+| U25 one character everywhere | The run belongs to the top-bar character | Run uses the selected character |
+| Dead/archived (U138-U147) | `life.require_can_act` on spend | Also on every pick |
+| Agenda (U70), Town (U240), toggles (Round 45) | Unchanged | Unchanged |
+| MCP A16-A19, A23, A24 | Extended by A64 | Adventure fields added |
+| Anti-abuse | A player can change a score or buy an item to pass a gate | Accepted by the owner |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 48, stories D12 to D22 and A64.
+- `docs/DATA_MODEL.md`: adds a note for adventure prompt, choice, gate, outcome table, and adventure run under downtime.
+
+### Out of scope
+1. Code, templates, migrations; the build story.
+2. Skills, rolls, and item boosts.
+3. Consuming a gate item.
+4. Shared outcome tables.
+5. Loops and merged paths.
+6. Several gates on one choice.
+7. Anti-abuse measures.
+8. Art.
+
+### Open questions
+1. **Does "other potential items" count entries or distinct items?** Proposal: entries.
+2. **May one outcome table be shared by several paths?** Proposal: no, each path owns its table.
+3. **May a choice carry two gates (item AND score)?** Proposal: one for now.
+4. **Edit or delete a prompt or choice while runs are in progress or used.** Proposal: text always editable; delete refused while a run stands on it or a past result used it.
+5. **Should gate items be used up as an option later?** Proposal: later, not now.
+6. **Retired tag or retired item as a gate.** Proposal: still counts; the form marks it retired (follows Round 44 open question).
+7. **Should secret slices show "?" on the wheel, or should the wheel show only shown entries' slices?** Proposal: "?".
+8. **Do locked choices show their awards?** Proposal: yes.
+9. **A character that cannot continue (dead/archived): refund points?** Proposal: no.
+10. **Plain actions may also hide entries?** Proposal: yes with the same flag; then D10 shows shown rows, "+ N other", and no chances.
+
+### Decisions made without the owner
+1. Round 48, D12 to D22 and A64 numbering (main ends at U267, D11, A63).
+2. Tree shape with no loops or merges; limits 4 prompts and 6 choices per prompt.
+3. One gate per choice: item, tag, or ability.
+4. At least one ungated choice per prompt; every path ends in an outcome with at least one entry.
+5. Gate item is not used up; blank ability counts as unmet.
+6. Secret awards are not sent to the page; wheel shows "?" slices.
+7. Progress saved and resumed; no refund; run finishes after end date.
+8. N counts entries; plain actions keep D10 chances.
+9. Saving validates the whole tree and lists all problems.
+10. Locked choices show their awards; hidden choices show nothing.
+11. Agents get A64 with the usual admin approval and bundle temp ids.
+
+## Round 49: pets (2026-12-12)
+
+This round adds user stories for pets. It is docs only: it changes no code, no templates, and no migrations. A character can own any number of pets and keeps one pet active. Players visit their pets in a corral. They can mark a pet "show to others", and one shared view lists every shown pet. A pet gives a small situational boon, written as text. Game masters award pets and copy them. Players can rename their pets and sell the ones they do not want. It builds on the character sheet (U35), the ledger (U8), death and archive (U138-U147), the game master adjustments (U14), the feature toggles (Round 45, U225, U234-U236), and the side menu (Round 46, U239).
+
+### Rules every story shares
+1. **Pets are not items.** A pet is its own record. It is not in the item catalogue, the inventory, shops, stalls, quests, or the ledger's item lines.
+2. **One owner.** A pet belongs to one character. A character has any number of pets and at most one active pet.
+3. **Each pet is unique.** A pet has a name, a kind, a symbol or a picture, a description, boon text, and a value. Copying makes a new, separate pet (U273).
+4. **Boons are text.** The app applies no bonus. The boon is shown on the sheet and in the corral for the table to use.
+5. **Who does what.** Game masters and club admins create, award, copy, edit, remove, and reassign pets. Players can rename, activate, show, hide, and sell their own pets.
+6. **Selling is a simple exchange.** The pet goes and the character gets a club-set percentage of its value (default 50). It is not through a shop. No player can give or trade a pet to another player yet.
+7. **Awards are direct.** Only a game master or club admin awards a pet. There is no ticket item. Quests and downtime actions do not give pets yet.
+8. **Death keeps the pet.** If a character dies, the pet stays in the corral. A game master can reassign it.
+9. **The toggle.** The pets switch (Round 45) turns all of this off and on. Data is kept (U234).
+
+### Stories
+
+**U270 Pets are their own thing.** As a club admin, I want pets kept apart from items, so a pet is never sold at a shop, turned in to a quest, or lost in a bag. *(pets)*
+- Pets have their own pages and their own data. No pet shows in the item catalogue, inventory, shop stock, junk, stalls, containers, or quest and downtime item lists.
+- Acceptance: after a pet is awarded, the character's inventory and the ledger's item lines are unchanged.
+
+**U271 What a pet has.** As a game master, I want each pet to carry a name, a kind, a symbol or picture, a description, boon text, and a value, so every pet feels unique. *(pets)*
+- Name (required, up to 80 characters). Kind (required, free text such as "squirrel"). Description (optional). Boon text (optional, up to 300 characters). Value (coins in copper, 0 or more, as item values in I1).
+- A pet needs a symbol (an emoji, as items in U44) or a picture. See open question 1 for the picture.
+- Two pets may have the same name or kind. Each is a separate record.
+- Acceptance: a pet with a blank name or kind is refused; a pet with a boon of 301 characters is refused; a pet with value 0 saves.
+
+**U272 Create and award a pet.** As a game master or club admin, I want to create a pet and award it to a character in one step, so a player can have it at once. *(pets)*
+- The form has the fields of U271 and a required character. There is no unowned pet (open question 2).
+- A character that is dead or archived is refused (U146).
+- The pet is owned by that character. If the character has no active pet, the new pet is active (U276).
+- Players cannot reach this form. The server refuses a player's request.
+- Acceptance: a game master awards a pet; it shows in that character's corral and history (U286); a player's request is refused.
+
+**U273 Copy a pet.** As a game master, I want to copy a pet and award the copy to another character, so two players can each have their own squirrel. *(pets)*
+- "Copy" on a pet opens the create form (U272) filled with the same fields. The game master picks the character and may change any field.
+- The copy is a new pet with its own history. A change to one pet never changes the other. The copy is not shown to others until its owner ticks it (U279), and it starts inactive unless the character has no active pet.
+- Acceptance: copy "Nutkin" to a second character; rename one; the other keeps its name.
+
+**U274 Edit or remove a pet.** As a game master or club admin, I want to edit any field of a pet and remove a pet, so I can fix a mistake or take back a pet that should not exist. *(pets)*
+- Editing writes one history entry (U286).
+- "Remove" takes the pet out of the corral and the shared view. The record and its history stay, marked removed. A removed pet cannot be edited or sold.
+- No coins are paid for a removal.
+- Acceptance: a removed pet is gone from the corral and the shared view; its history still lists the award.
+
+**U275 Rename your pet.** As a player, I want to rename my pet, so it has the name my character gave it. *(pets, player_characters)*
+- The owner can change only the name. A game master or club admin can change the name too (U274).
+- The same limits as U271 apply.
+- A dead owner cannot rename (U285).
+- Acceptance: a player renames; the new name shows in the corral, on the sheet, and in the shared view; a player cannot change the boon.
+
+**U276 One active pet.** As a player, I want to keep one pet with me at a time, so my sheet shows the pet my character travels with. *(pets, player_characters)*
+- A character has at most one active pet. "Make active" on another pet switches it. The old pet becomes inactive.
+- The first pet a character gets becomes active. If the active pet is sold or removed, no pet is active until the owner picks one.
+- A player can also set "No active pet".
+- Acceptance: two pets; switching active leaves exactly one active; selling the active pet leaves none.
+
+**U277 The pet on the sheet.** As a player, I want my character's active pet and its boon on my character sheet, so I remember it at the table. *(pets, player_characters)*
+- A "Pet" panel shows the symbol or picture, name, kind, and the boon text. A link goes to the corral.
+- The panel shows for a character with no active pet as "No active pet" with a link to the corral, when the character owns any pet. A character with no pets shows no panel.
+- Nothing changes any number on the sheet.
+- The panel hides when the pets feature is off (U232).
+- Acceptance: the boon text shows as written; no ability score, coin, or weight changes.
+
+**U278 The corral.** As a player, I want a corral page listing the pets my character owns, so I can visit them. *(pets, player_characters)*
+- It follows the selected character (U22, U25). Each pet shows its symbol or picture, name, kind, description, boon, value, "Active" badge, and "Shown to others" badge.
+- Each pet has buttons: Make active, Rename, Show to others (U279), Sell (U281).
+- With no pets the page says "No pets yet. Your game master can award one."
+- The side menu has a "Corral" link (U239). The top bar does not change.
+- Acceptance: a character with 3 pets lists 3; a character with none shows the empty message.
+
+**U279 Show to others.** As a player, I want to mark a pet "show to others", so the club can see it. *(pets, player_characters)*
+- Each pet has a "Show to others" switch, off by default. The owner turns it on or off. It saves at once.
+- Showing is separate from being active. Any pet, active or not, can be shown.
+- Acceptance: switch on; the pet is in the shared view (U280); switch off; it is gone from it.
+
+**U280 The shared view.** As a player, I want one view that lists every pet marked "show to others", so I can see the club's pets. *(pets)*
+- One page for the club, in the side menu as "Pets". Every member of the club can open it.
+- Each card shows the symbol or picture, name, kind, description, boon, and the owner character's name. It does not show the value (open question 5).
+- Sorted by pet name. It is read only.
+- Pets of archived characters and removed pets are not listed. A pet of a dead character stays listed, with the "Died <date>" badge of its owner (U143).
+- Acceptance: three shown pets of two characters list; an unshown pet is absent; the page has no value.
+
+**U281 Sell a pet.** As a player, I want to sell a pet I do not want, so my character gets coins for it. *(pets, ledger, player_characters)*
+- "Sell" on a pet opens a confirm modal: the pet, its value, the club's percentage, the coins the character gets, and the character's name. Confirming sells it.
+- The coins are the pet's value times the percentage, rounded down to a whole copper piece. A pet that would bring 0 coins cannot be sold; the button says why.
+- The sale is one ledger entry of kind sale, with a coin line and no item line, and a note such as "Sold pet: Nutkin (squirrel), 50% of 10 gp". The pet leaves the corral and the shared view. Its record stays, marked sold, with the coins and percentage.
+- The sale is instant. There is no game master approval.
+- A character that is dead or archived cannot sell (U285). The server refuses a request sent by hand.
+- Acceptance: a pet of 1000 cp at 50% pays 500 cp once; a second request on the same pet is refused; the ledger lists the sale; the pet is gone from the corral.
+
+**U282 The club sets the sale percentage.** As a club admin, I want to set the percentage that a pet sells for, so the club decides how much a pet is worth back. *(accounts, pets)*
+- Club settings has a "Pets" section with "Pets sell for ___ % of their value". It is a whole number from 0 to 100. It starts at 50 for every club.
+- Only club admins and site admins can change it. It saves with a notice.
+- The percentage applies at the moment of sale. A change does not touch earlier sales.
+- The section hides when the pets feature is off.
+- Acceptance: set 25; a pet of 1000 cp sells for 250 cp; set 0; the Sell button says the sale would pay nothing.
+
+**U283 No shops, no trading, no other awards.** As a club admin, I want pets kept out of every other way of moving things, so the first version stays simple. *(pets, shops, quests, downtime)*
+- A pet is not sold, bought, or bartered through a shop or a player stall. No shop percentage applies.
+- A player cannot give, trade, or lend a pet to another player.
+- A pet is not a quest or downtime reward, and there is no "pet ticket" item.
+- Acceptance: no shop page offers a pet; no quest or downtime form has a pet field; the only ways a pet changes owner are U272, U273, and U284.
+
+**U284 Reassign a pet.** As a game master or club admin, I want to move a pet to another character, so I can settle a death or fix a mistake. *(pets)*
+- "Reassign" on a pet picks a character of the same club that is living and not archived.
+- The pet becomes inactive and not shown. It becomes active only if the new owner has no active pet. The old owner's active slot is cleared if it was this pet.
+- It writes one history entry with both characters (U286).
+- Acceptance: reassign a pet of a dead character; it shows in the new owner's corral; it is gone from the old one.
+
+**U285 Death and archive.** As a player, I want a pet to stay when its character dies, so nothing is lost until a game master decides. *(pets, player_characters)*
+- A dead character's pets stay in its corral. They stay active, shown, and listed as before.
+- A dead character's owner can view the corral but cannot rename, switch active, show, hide, or sell. A game master or club admin can still edit, remove, and reassign (U274, U284).
+- If a death is undone (U139), the owner can act again.
+- An archived character's pets stay with it, hidden from the shared view. Unarchiving brings them back (U145).
+- Acceptance: a dead character's player gets a refusal on sell and rename; the game master reassigns the pet.
+
+**U286 Pet history.** As a game master, I want a short history on each pet, so I know where it came from. *(pets, ledger)*
+- One entry for each: awarded, copied (from which pet), renamed, edited, made active, shown or hidden, reassigned, removed, sold. Each has who, when, and the old and new values for renames, edits, and reassigns.
+- The history shows on the pet's page for game masters, club admins, and the owner.
+- The sale's coins are also in the ledger (U281). Other entries are not.
+- Acceptance: award, rename, and sell a pet; three entries show in order.
+
+**U287 Pets and the feature toggle.** As a club admin, I want the pets switch to hide all of this, so a club that does not want pets sees nothing. *(accounts, pets)*
+- When pets are off: no Corral or Pets link, no sheet panel, no club setting, no award, copy, or sell, and the pet URLs are refused with the "turned off" page (U230).
+- Pets, histories, and the sale percentage are kept. Switching pets on again restores the same corral, active pet, and shown marks (U234).
+- "Pets" in the Features card (U226) lists open work as "No open work" until the build gives it a count.
+- Acceptance: switch off; the corral URL gives the refusal page; switch on; the same pets show.
+
+**U288 Existing clubs on release.** As a club admin, I want existing clubs to see no change except an empty corral, so release is quiet. *(pets)*
+- No club has pets on release. The percentage starts at 50.
+- The demo club and new club seed data (Round 45, PR 982) may add two or three demo pets so the feature can be seen.
+- Acceptance: after release, every club shows "No pets yet" and no existing page changes.
+
+**U289 Phone, keyboard, and screen reader.** As a player, I want the corral and shared view to work on my phone and by keyboard, so I can use them anywhere. *(pets)*
+- Cards stack on a phone with no sideways scroll. Every button and switch works by keyboard. The sell modal traps focus and returns it.
+- A pet's picture has alternative text (its name and kind). "Active" and "Shown" are words, not colour alone.
+- Acceptance: tab through a corral card and sell with the keyboard; the view fits at phone width.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Pets are not items | Items live in the catalogue with a ledger line (I1, U3) | A separate record and pages (U270) |
+| Selling | Shops buy items at a percentage (S1, U45); stalls (U64) | A separate exchange with its own club percentage; one `sale` ledger entry with no item line (U281, U283) |
+| Death | A dead character can still sell junk (U141) and cannot buy (U140) | A dead character cannot sell a pet, so the game master can reassign it (U285) |
+| Archive | An archived character is hidden from lists (U144) | Its pets are hidden from the shared view (U285) |
+| Awards | Agent awards skip dead and archived characters (U146); game master adjustments (U14) | Direct award only; dead and archived refused (U272) |
+| Feature toggle | Pets is one of nine switches (U225, U236) | Everything follows it (U287) |
+| Town and top bar | Five top bar links (U238); extras in the side menu (U239) | Corral and Pets go in the side menu only |
+| Sheet | Panels follow the toggles (U232) | A Pet panel is added (U277) |
+| Agent access (MCP) | Many tools exist | No pet tools (open question 9) |
+| Files | The app stores no uploaded files | Picture needs a decision (open question 1) |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 49, stories U270 to U289.
+- `docs/DATA_MODEL.md`: adds a pets note under player_characters (pet, pet history) and a club sale percentage note under accounts.
+
+### Out of scope
+1. Code, templates, migrations; the build story.
+2. Trading, gifting, or lending between players.
+3. Pet tickets and pet rewards from quests or downtime.
+4. Any rule that applies the boon (bonuses, dice, stats).
+5. Shops that sell pets.
+6. MCP tools for pets.
+7. Pet picture upload, unless open question 1 says otherwise.
+8. Pets that grow, level, die, or have needs.
+
+### Open questions
+1. **Picture storage.** The app stores no uploaded files today. Proposal: the first build ships the symbol (emoji); a picture is a later story once file storage exists.
+2. **Unowned pets.** A pet always has an owner. Should a game master keep a pool of unowned pets? Proposal: no; copy and award instead.
+3. **Undo a sale.** Proposal: a game master can undo a sale. It uses the ledger reversal, and the pet comes back to the old owner.
+4. **Dead owners.** Proposal: they cannot sell. The game master reassigns or removes the pet.
+5. **Value in the shared view.** Proposal: hidden from other players. The owner and game masters see it.
+6. **A pet not for sale.** Proposal: no flag. A value of 0 means no sale.
+7. **Many pets.** There is no cap. Proposal: the corral and shared view show 24 per page.
+8. **Reassign and showing.** Proposal: a reassigned pet starts hidden and inactive.
+9. **MCP.** Proposal: no pet tools now; a later round.
+10. **Telling a player.** Proposal: no email and no inbox message when a pet is awarded; it shows in the corral and the pet's history.
+11. **Rounding.** Proposal: round down to a whole copper piece.
+
+### Decisions made without the owner
+1. Round 49, stories U270 to U289 (main ends at U269).
+2. A pet always has an owner; create and copy both pick a character.
+3. Picture waits for file storage; the symbol is an emoji.
+4. Length limits: name 80, boon 300.
+5. The percentage is a whole number 0 to 100, set per club in Club settings, applied at the moment of sale.
+6. Sale coins round down; a pet that pays 0 cannot be sold; a sale is instant with one `sale` ledger entry.
+7. Dead and archived characters cannot sell, rename, or switch pets; game masters still can.
+8. A dead character's pets stay shown; an archived character's pets are hidden from the shared view.
+9. No active pet after the active one is sold or removed; the owner picks.
+10. A reassigned pet starts inactive and hidden.
+11. The shared view hides value; it shows for every club member.
+12. Remove keeps the record and pays nothing.
+13. Corral and Pets go in the side menu; the top bar does not change.
+14. No MCP tools and no award notice.
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*
@@ -3482,6 +3835,13 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - **Player-written items (U159-U163).** A free-text inventory entry with a name and quantity, no value, and no sale. Admins review, promote, merge, or match them to catalogue items, and the player gets a note.
 - **Where things are spent.** Items are spent at quests, coins at shops, and downtime points at downtime actions. A downtime action costs downtime points only, and only its start and end dates limit it. Points are loosely about days, but the site does not tie them to days (A22).
 - **Left for later.** Lore and the donate service.
+
+**A65 Agent sees where an item is used.** As a game master's agent, I want to call `get_item_usage(item_id)` to see everywhere an item is referenced, so I can warn the club before retiring or renaming it. *(agent_access, items)*
+- Returns a structured report with lists (capped at 25 rows each) and totals for: container loot slots, shop stock, quest requirements, quest rewards, downtime rewards, starting equipment lines.
+- Also returns aggregate counts only: characters holding the item (and total units), player stalls offering it, pending starting equipment requests, magic starting slots referencing it, pending batch lines naming it.
+- GM-only unknown container slots are hidden from callers who cannot see GM details.
+- The same data powers warnings in `propose_item_retire`, `propose_item_update` (when renaming), `validate`, and the admin review page.
+- Warn only: approval is never blocked, and no reference is changed automatically.
 
 ## Database and feature notes
 

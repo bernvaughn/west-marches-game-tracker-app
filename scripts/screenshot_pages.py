@@ -319,6 +319,7 @@ EXCLUDED = {
     "shops:stock_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:favorite_toggle": "POST only; htmx endpoint for favorite toggle.",
     "shops:stall_favorite_toggle": "POST only; htmx endpoint for stall favorite toggle.",
+    "wishlist:toggle": "POST only; htmx endpoint for wishlist toggle.",
     "map:request_approve": "POST only.",
     "map:request_decline": "POST only.",
     "map:request_bulk_approve": (
@@ -368,6 +369,8 @@ EXCLUDED = {
     # C1 death and archive stub views
     "characters:death": "C1 stub view returning 404.",
     "characters:death_undo": "C1 stub view returning 404.",
+    "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
+    "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # archive and unarchive are implemented (U144), archived is implemented (U145)
     "play_sessions:report_csv": "CSV export; no HTML page to screenshot.",
     "mail_public:email_rsvp": "Requires a valid RSVP token; not a demo page.",

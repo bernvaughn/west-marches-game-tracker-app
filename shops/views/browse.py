@@ -2,6 +2,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -15,7 +16,7 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required
 from ledger.services import available_coins
-from player_characters.life import can_buy
+from player_characters.life import can_buy, sell_block_reason
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
@@ -34,6 +35,7 @@ from shops.services import (
     shop_sort_key,
     sold_out_shop_ids,
 )
+from shops.street_kinds import street_kind_enabled
 
 MAX_RECENT_SHOPS = 10
 
@@ -181,7 +183,12 @@ def add_favorite_flags(lots, favorite_shop_ids, favorite_stall_ids):
 
 
 def street_stalls(club):
-    """Open player shops in this club with something listed, by name then id."""
+    """Open player shops in this club with something listed, by name then id.
+
+    Returns ``[]`` when the stalls building kind (feature ``shops``) is off.
+    """
+    if not street_kind_enabled(club, "stall"):
+        return []
     characters = (
         Character.objects.for_club(club)
         .filter(shop_open=True)
@@ -221,6 +228,12 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         active_tab = request.GET.get("tab", "all")
 
         shops_qs = ordered_shops(open_shops(self.club, timezone.localdate()))
+
+        # Belt and braces: if the shop building kind is off, show no shops.
+        # The URL middleware already 404s the shops namespace when shops are
+        # off, but this also covers direct calls.
+        if not street_kind_enabled(self.club, "shop"):
+            shops_qs = shops_qs.none()
 
         # Filter shops for "Player Shops" tab
         if active_tab == "my_shops":
@@ -334,11 +347,12 @@ def _inventory_context(character, shop):
             "price": percent_price(r.item.value_cp, overrides.get(r.item.pk, shop.buy_percent)),
             "weight_text": v["weight_text"],
             "weight_hundredths": v["weight_hundredths"],
-            "weight_per_unit_text": v["weight_per_unit_text"],
+            "weight_rate_text": v["weight_rate_text"],
         }
         for r, v in zip(rows, row_values, strict=False)
     ]
     junk = junk_rows(character)
+    sell_reason = sell_block_reason(character)
     return {
         "inventory_has_junk": bool(junk),
         "inventory_junk_value": junk_value(character, junk),
@@ -347,6 +361,7 @@ def _inventory_context(character, shop):
         "inventory_coins": coin_summary(character),
         "inventory_rows": priced,
         "inventory_has_holds": any(r.held for r in rows),
+        "inventory_sell_reason": sell_reason,
     }
 
 
@@ -370,6 +385,7 @@ class ShopDetailView(
             context["leave_notice"] = leave_notice(leaves, today)
         character = self.get_selected_character()
         context.update(_stock_context(character, shop))
+        context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
         context.update(_inventory_context(character, shop))
         return render_modal_or_page(
             request, "shops/browse/_detail_fragment.html", "shops/browse/detail.html", context
@@ -389,6 +405,7 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
         }
         character = selected_character(request)
         context.update(_stock_context(character, shop, rows))
+        context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
         return render(request, "shops/browse/_stock.html", context)
 
 

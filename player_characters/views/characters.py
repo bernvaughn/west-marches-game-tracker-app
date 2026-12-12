@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 
+from accounts.features import feature_enabled
 from accounts.mixins import (
     CharacterContextMixin,
     ClubContextMixin,
@@ -23,6 +24,10 @@ from accounts.permissions import (
 )
 from items.models import ClubWeightSettings
 from ledger.models import LedgerEntry, LedgerLine
+from player_characters.life import (
+    inventory_lock_reason,
+    inventory_lock_url,
+)
 from quests.services import needed_by_open_quests
 from starting_equipment.magic import MAGIC, magic_claim_done, magic_step_open
 from starting_equipment.models import (
@@ -46,6 +51,7 @@ from ..carrying import (
 from ..character_forms import CharacterForm, HandoverForm
 from ..favorites import favorite_item_ids
 from ..junk import get_junk_summary
+from ..life import sell_block_reason
 from ..models import Character
 from ..notes import item_notes
 from ..player_shop import listed_quantity
@@ -269,6 +275,36 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                 "starting_equipment:choices",
                 kwargs={"club_slug": self.club.slug, "character_pk": character.pk},
             )
+        # Lock context (only when can_view)
+        lock_reason = ""
+        lock_url = ""
+        can_mark_starting_items = False
+        starting_items_marked = False
+        if can_view:
+            from player_characters import life
+
+            if life.can_act(character):
+                lock_reason = inventory_lock_reason(character)
+                if lock_reason:
+                    # Use starting_choices_url if available; else sheet URL with anchor;
+                    # magic step uses inventory_lock_url
+                    if starting_choices_url:
+                        lock_url = starting_choices_url
+                    else:
+                        step_url = inventory_lock_url(character)
+                        if step_url:
+                            lock_url = step_url
+                        else:
+                            lock_url = (
+                                reverse(
+                                    "characters:detail",
+                                    args=[self.club.slug, character.pk],
+                                )
+                                + "#sheet-notice-starting-equipment"
+                            )
+            can_mark_starting_items = is_club_admin(request.user, self.club)
+            starting_items_marked = character.starting_items_marked_done_at is not None
+
         ctx = {
             "character": character,
             "characters_url": reverse(
@@ -281,7 +317,13 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             "can_adjust": admin or gm,
             "can_request_points": owns_character(request.user, character) and not (admin or gm),
             "is_owner": owns_character(request.user, character),
-            "can_sell_junk": is_owner and selected is not None and character.pk == selected.pk,
+            "can_sell_junk": (
+                is_owner
+                and selected is not None
+                and character.pk == selected.pk
+                and feature_enabled(character.club, "shops")
+                and not sell_block_reason(character)
+            ),
             "can_handover": admin,
             "show_starting_animation": request.GET.get("starting_equipment") == "1",
             "can_request_starting_equipment": owns_character(request.user, character)
@@ -291,6 +333,10 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             "starting_choices_url": starting_choices_url,
             "has_magic_options": template is not None and template.magic_options.exists(),
             "active_template": template,
+            "lock_reason": lock_reason,
+            "lock_url": lock_url,
+            "can_mark_starting_items": can_mark_starting_items,
+            "starting_items_marked": starting_items_marked,
         }
         if can_view and template is not None:
             ctx["starting_equipment_reasons"] = [
@@ -320,7 +366,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                     "value_per_unit_text": v["value_per_unit_text"],
                     "weight_text": v["weight_text"],
                     "weight_hundredths": v["weight_hundredths"],
-                    "weight_per_unit_text": v["weight_per_unit_text"],
+                    "weight_rate_text": v["weight_rate_text"],
                     "is_favorite": r.item.pk in favorite_ids,
                 }
                 rows_with_fav.append(row_dict)
@@ -359,10 +405,16 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                     "aria": "Edit note" if text else "Add note",
                 }
             ctx["notes"] = notes
-            needs = needed_by_open_quests(character) if junk_summary["rows"] else {}
-            ctx["quest_needs"] = {pk: needs[pk] for pk in ctx["junk"] if pk in needs}
-            if character.shop_open:
+
+            if feature_enabled(request.club, "quests"):
+                needs = needed_by_open_quests(character) if junk_summary["rows"] else {}
+                ctx["quest_needs"] = {pk: needs[pk] for pk in ctx["junk"] if pk in needs}
+            else:
+                ctx["quest_needs"] = {}
+            if feature_enabled(request.club, "shops") and character.shop_open:
                 ctx["shop_listed"] = listed_quantity(character)
+            else:
+                ctx["shop_listed"] = 0
             ctx["recent_entries"] = (
                 LedgerEntry.objects.filter(character=character)
                 .select_related("created_by")

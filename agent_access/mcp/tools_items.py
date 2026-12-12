@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from mcp.server.mcpserver import Context
 from pydantic import BeforeValidator
 
+from accounts.permissions import can_see_gm_details
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
     MAX_IDEMPOTENCY_KEY,
@@ -17,6 +18,7 @@ from agent_access.mcp.limits import (
 from agent_access.models import ProposedChange, ProposedItem
 from agent_access.similar_names import find_similar_item_names, format_similar_warning
 from items.models import Item
+from items.where_used import usage_warnings
 from ledger.coins import format_coins
 
 from ._common import (
@@ -75,6 +77,7 @@ def propose_item(
     magic_type: str = "",
     value_cp: int = 0,
     weight_lb: str | None = None,
+    weight_units: int = 1,
     is_container: bool = False,
     is_stacked: bool = False,
     no_starting_equipment: bool = False,
@@ -98,10 +101,13 @@ def propose_item(
     A similar name only warns: it does not block proposing.
 
     Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
+    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), weight_units >= 1,
+    value_units >= 1.
     At most 20 pending item_create proposals per connection.
 
-    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    Units: weight_lb is the weight of weight_units units in pounds
+    (e.g., 2.0 for 1,000 ball bearings).
+    value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
     `no_starting_equipment` true means players cannot pick the item as a magic starting item.
@@ -147,6 +153,8 @@ def propose_item(
         raw["value_cp"] = value_cp
     if weight_lb is not None:
         raw["weight_lb"] = weight_lb
+    if weight_units != 1:
+        raw["weight_units"] = weight_units
     if is_container:
         raw["is_container"] = True
     if is_stacked:
@@ -199,6 +207,7 @@ def propose_item_update(
     magic_type: str | None = None,
     value_cp: int | None = None,
     weight_lb: str | None = None,
+    weight_units: int | None = None,
     is_container: bool | None = None,
     is_stacked: bool | None = None,
     no_starting_equipment: bool | None = None,
@@ -223,10 +232,13 @@ def propose_item_update(
     A similar name only warns: it does not block proposing.
 
     Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
+    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), weight_units >= 1,
+    value_units >= 1.
     At most 20 pending item_update proposals per connection.
 
-    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    Units: weight_lb is the weight of weight_units units in pounds
+    (e.g., 2.0 for 1,000 ball bearings).
+    value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
     `no_starting_equipment` true means players cannot pick the item as a magic starting item.
@@ -263,6 +275,8 @@ def propose_item_update(
         raw["value_cp"] = value_cp
     if weight_lb is not None:
         raw["weight_lb"] = weight_lb
+    if weight_units is not None:
+        raw["weight_units"] = weight_units
     if is_container is not None:
         raw["is_container"] = is_container
     if is_stacked is not None:
@@ -300,12 +314,12 @@ def propose_item_update(
         serialize_change,
         dedupe=("name", name),
     )
-    # Similar item names warning (never blocks) — only when renaming
+    # Compute similar names warning for rename (after submit so we can
+    # exclude the existing proposal on idempotent repeat)
     new_name = raw.get("new_name")
     warnings = []
     similar_items = []
     if new_name:
-        # Exclude the item being renamed (match by current name, case-insensitive, active)
         item_to_rename = (
             Item.objects.for_club(club).filter(name__iexact=name, retired=False).first()
         )
@@ -318,6 +332,11 @@ def propose_item_update(
         )
         warnings = [format_similar_warning(matches)] if matches else []
         similar_items = matches if matches else []
+        # Item usage warnings for rename
+        can_see_gm = can_see_gm_details(ctx.user, club)
+        usage_warns = usage_warnings(club, "item_update", raw, can_see_gm=can_see_gm)
+        warnings.extend(usage_warns)
+
     return result | {"warnings": warnings, "similar_items": similar_items}
 
 
@@ -351,7 +370,13 @@ def propose_item_retire(
 
     raw = {"name": name}
 
-    return submit_proposal(
+    club = ctx.club
+
+    # Compute warnings before submit_proposal (also covers idempotent repeat case)
+    can_see_gm = can_see_gm_details(ctx.user, club)
+    usage_warns = usage_warnings(club, "item_retire", raw, can_see_gm=can_see_gm)
+
+    result = submit_proposal(
         ctx,
         mcp_ctx,
         "item_retire",
@@ -362,6 +387,7 @@ def propose_item_retire(
         _serialize_change,
         dedupe=("name", name),
     )
+    return result | {"warnings": usage_warns}
 
 
 @agent_tool(read_only=True)

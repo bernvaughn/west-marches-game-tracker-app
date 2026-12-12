@@ -1,0 +1,149 @@
+"""Agent tool: get a single character's sheet, balance, items and ledger history."""
+
+from typing import Any
+
+from django.db.models import Prefetch
+
+from ledger.coins import format_coins
+from ledger.models import LedgerEntry, LedgerLine
+from ledger.services import coin_balance, item_quantities
+from player_characters.models import Character
+
+from .paging import paginate
+from .server import ToolError, agent_tool
+
+
+def character_status(character: Character) -> str:
+    """Return the character's life status: 'archived', 'dead', or 'living'.
+
+    Archived takes precedence over dead.
+    """
+    if character.is_archived:
+        return "archived"
+    if character.is_dead:
+        return "dead"
+    return "living"
+
+
+@agent_tool(read_only=True)
+def get_character(
+    ctx,
+    character_id: int,
+    limit: int = 20,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Get a character's sheet facts, coin balance, items held, and paged ledger history.
+
+    `character_id` must belong to this club. Unknown or other-club id gives the
+    same "No character" error.
+
+    Returns:
+    - `id`, `name`, `owner_display_name`, `status` ("archived", "dead", "living"),
+      `died_on` (ISO date or null), `level`, `char_class`, `species`, `background`.
+    - `coins` (int copper), `coins_formatted` (formatted via format_coins).
+    - `items` = list of `{item_id, item_name, quantity}` for items with quantity > 0,
+      sorted by item name then id.
+    - `history` = paged ledger entries, newest first. Each entry has:
+      `entry_id`, `date` (ISO), `kind`, `note` (blank if entry has a source_message),
+      `via_agent` (bool), `reverses_entry_id` (int or null),
+      `lines` = list of `{item_id, item_name, quantity, coins, coins_formatted}`.
+    - `history_total`, `has_more`, `offset`, `limit` for paging.
+
+    Never returns: owner email, character `description`, `created_by`, `source_message`.
+    Ledger `note` is blanked on entries that have a `source_message` (it may refer
+    to a private message).
+    """
+    # Club-scoped lookup; missing or other-club id gives the same error
+    character = Character.objects.for_club(ctx.club).filter(pk=character_id).first()
+    if not character:
+        raise ToolError(f"No character with id {character_id} in this club.")
+
+    # Coin balance and formatted
+    coins = coin_balance(character)
+    coins_formatted = format_coins(coins)
+
+    # Item quantities (non-zero only)
+    quantities = item_quantities(character)
+    # Fetch all item names in one query to avoid N+1
+    item_ids = [iid for iid, qty in quantities.items() if qty > 0]
+    item_names = {}
+    if item_ids:
+        from items.models import Item as ItemModel
+
+        for item in ItemModel.objects.filter(pk__in=item_ids).only("pk", "name"):
+            item_names[item.pk] = item.name
+    # Sort by name then id
+    items = []
+    for item_id, qty in sorted(quantities.items(), key=lambda x: (item_names.get(x[0], ""), x[0])):
+        if qty > 0:
+            name = item_names.get(item_id)
+            if name:
+                items.append(
+                    {
+                        "item_id": item_id,
+                        "item_name": name,
+                        "quantity": qty,
+                    }
+                )
+
+    # Ledger history with paging (newest first)
+    # Prefetch lines with items to avoid N+1
+    history_qs = (
+        LedgerEntry.objects.filter(character=character)
+        .prefetch_related(
+            Prefetch(
+                "lines",
+                queryset=LedgerLine.objects.select_related("item").order_by("id"),
+                to_attr="prefetched_lines",
+            )
+        )
+        .order_by("-date", "-id")
+    )
+
+    history_rows, history_meta = paginate(history_qs, limit, offset)
+
+    history = []
+    for entry in history_rows:
+        # Blank note if entry has a source_message (may refer to private message)
+        note = "" if entry.source_message_id else (entry.note or "")
+        lines = []
+        for line in entry.prefetched_lines:
+            line_data = {
+                "item_id": line.item_id,
+                "item_name": line.item.name if line.item else None,
+                "quantity": line.quantity,
+                "coins": line.coins,
+                "coins_formatted": format_coins(line.coins),
+            }
+            lines.append(line_data)
+        history.append(
+            {
+                "entry_id": entry.pk,
+                "date": entry.date.isoformat(),
+                "kind": entry.kind,
+                "note": note,
+                "via_agent": entry.via_agent,
+                "reverses_entry_id": entry.reverses_id,
+                "lines": lines,
+            }
+        )
+
+    return {
+        "id": character.pk,
+        "name": character.name,
+        "owner_display_name": character.owner.user.display_name,
+        "status": character_status(character),
+        "died_on": character.died_on.isoformat() if character.died_on else None,
+        "level": character.level,
+        "char_class": character.char_class,
+        "species": character.species,
+        "background": character.background,
+        "coins": coins,
+        "coins_formatted": coins_formatted,
+        "items": items,
+        "history": history,
+        "history_total": history_meta["total"],
+        "has_more": history_meta["has_more"],
+        "offset": history_meta["offset"],
+        "limit": history_meta["limit"],
+    }

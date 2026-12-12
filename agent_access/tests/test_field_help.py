@@ -47,6 +47,7 @@ pytestmark = [pytest.mark.django_db]
         ),
         ("text", "Text", "Free-text description of the request."),
         ("request", "Request", "Free-text description of the feature request."),
+        ("weight_units", "Weight units", "How many units per weight value."),
     ],
 )
 def test_field_label_and_help(key, expected_label, expected_help):
@@ -364,6 +365,7 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "magic_type",
         "value_cp",
         "weight_lb",
+        "weight_units",
         "is_container",
         "is_stacked",
         "no_starting_equipment",
