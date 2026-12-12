@@ -1,119 +1,4 @@
-from django.core.exceptions import ValidationError
-from django.db import models
-from django.db.models import F, Q
-from django.db.models.functions import Lower
-
-from accounts.scoping import ClubScopedManager
-from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
-
-from .magic_types import MagicType
-from .rarity import GROUPS, MAGIC
-
-
-class Item(models.Model):
-    club_path = "club"
-
-    club = models.ForeignKey("accounts.Club", on_delete=models.CASCADE, related_name="items")
-    name = models.CharField(max_length=200)
-    symbol = models.CharField(max_length=8, blank=True)
-    description = models.TextField(blank=True)
-    traits = models.TextField(blank=True)
-    details = models.TextField(blank=True)
-    gm_details = models.TextField(
-        blank=True,
-        verbose_name="GM-only details",
-        help_text=(
-            "Only game masters and club admins see this. Use it for secrets, such as a curse."
-        ),
-    )
-    rarity = models.CharField(max_length=16, choices=GROUPS, blank=True)
-    magic_type = models.CharField(max_length=16, choices=MagicType.choices, blank=True)
-    value_cp = models.PositiveIntegerField(default=0)
-    retired = models.BooleanField(default=False)
-    is_container = models.BooleanField(default=False)
-    is_stacked = models.BooleanField(default=False)
-    no_starting_equipment = models.BooleanField(
-        default=False,
-        verbose_name="Not allowed as starting equipment",
-    )
-    unit_name = models.CharField(max_length=40, blank=True)
-    value_units = models.PositiveIntegerField(default=1)
-    weight_hundredth_lb = models.PositiveIntegerField(
-        null=True,
-        blank=True,
-        help_text=(
-            "Weight of `weight_units` units in hundredths of a pound. Leave blank if unknown."
-        ),
-    )
-    weight_units = models.PositiveIntegerField(
-        default=1,
-        help_text="How many units the weight covers. 1 for a normal item.",
-    )
-    coins_min_cp = models.PositiveIntegerField(
-        null=True,
-        blank=True,
-        help_text="Smallest coin amount in copper.",
-    )
-    coins_max_cp = models.PositiveIntegerField(
-        null=True,
-        blank=True,
-        help_text="Largest coin amount in copper.",
-    )
-    coins_round_cp = models.PositiveIntegerField(
-        null=True,
-        blank=True,
-        help_text="Round-to step in copper.",
-    )
-    tags = models.ManyToManyField(
-        "ItemTag",
-        blank=True,
-        related_name="items",
-    )
-    base_item = models.ForeignKey(
-        "self",
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="generated_items",
-        help_text="Set when this item was generated from a base item plus an enchantment.",
-    )
-    enchantment = models.ForeignKey(
-        "Enchantment",
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="generated_items",
-        help_text="Set when this item was generated from a base item plus an enchantment.",
-    )
-    enchantment_choice = models.CharField(
-        max_length=200,
-        blank=True,
-        help_text="Chosen option of the enchantment, such as Fire. Blank when it has no choices.",
-    )
-
-    objects = ClubScopedManager()
-    leaves_behind = models.ForeignKey(
-        "self",
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="left_behind_by",
-    )
-    leaves_behind_qty = models.PositiveIntegerField(
-        default=1,
-        help_text="Quantity of the empty item left behind per unit consumed (1‑99).",
-    )
-
-    def __str__(self):
-        return self.name
-
-    @property
-    def is_coin_bag(self):
-        """True when this container has a coin range."""
-
-        return self.is_container and self.coins_max_cp is not None
-
-    @property
+@property
     def sorted_tags(self):
         """Tags sorted by name, ignoring case.
 
@@ -127,263 +12,38 @@ class Item(models.Model):
         return sorted(self.tags.all(), key=lambda tag: tag.name.lower())
 
 
-class ContainerSlot(models.Model):
-    club_path = "container__club"
-
-    container = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="slots")
-    chance_pct = models.PositiveSmallIntegerField(default=100)
-    unknown = models.BooleanField(default=False)
-    position = models.PositiveIntegerField(default=0)
-
-    objects = ClubScopedManager()
-
-    class Meta:
-        ordering = ["position", "id"]
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(chance_pct__gte=1, chance_pct__lte=100),
-                name="container_slot_chance_pct_1_100",
-            ),
-        ]
-
-    def __str__(self):
-        return f"Slot {self.position} on {self.container.name}"
-
-
-class ContainerSlotOption(models.Model):
-    club_path = "slot__container__club"
-
-    slot = models.ForeignKey(ContainerSlot, on_delete=models.CASCADE, related_name="options")
-    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="container_option_uses")
-    qty_min = models.PositiveIntegerField(default=1)
-    qty_max = models.PositiveIntegerField(default=1)
-    weight = models.PositiveIntegerField(default=1)
-
-    objects = ClubScopedManager()
-
-    class Meta:
-        ordering = ["id"]
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(qty_min__gte=1),
-                name="container_slot_option_qty_min_ge_1",
-            ),
-            models.CheckConstraint(
-                condition=Q(qty_max__gte=models.F("qty_min")),
-                name="container_slot_option_qty_max_gte_qty_min",
-            ),
-            models.CheckConstraint(
-                condition=Q(weight__gte=1),
-                name="container_slot_option_weight_ge_1",
-            ),
-        ]
-
-    def __str__(self):
-        return f"{self.item.name} x{self.qty_min}-{self.qty_max} on slot {self.slot_id}"
-
-
-class RecentItemPick(models.Model):
-    club_path = "membership__club"
-
-    membership = models.ForeignKey(
-        "accounts.Membership",
-        on_delete=models.CASCADE,
-        related_name="recent_item_picks",
-    )
-    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="recent_picks")
-    used_at = models.DateTimeField(auto_now_add=True)
-
-    objects = ClubScopedManager()
-
-    class Meta:
-        ordering = ["-used_at"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["membership", "item"],
-                name="recent_item_pick_unique_membership_item",
-            ),
-        ]
-
-    def __str__(self):
-        return f"{self.membership} picked {self.item}"
-
-
-class ClubWeightSettings(models.Model):
-    """Club-level settings for weight tracking."""
-
-    club_path = "club"
-
-    club = models.OneToOneField(
-        "accounts.Club", on_delete=models.CASCADE, related_name="weight_settings"
-    )
-    count_coin_weight = models.BooleanField(
-        "Count coin weight",
-        default=False,
-        help_text="Count coins toward carrying weight at 50 coins per pound.",
-    )
-
-    objects = ClubScopedManager()
-
-    class Meta:
-        verbose_name_plural = "Club weight settings"
-
-    def __str__(self):
-        return f"Weight settings for {self.club}"
-
-
-class ItemTag(models.Model):
-    """A tag for items, scoped to a club."""
-
-    club_path = "club"
-
-    club = models.ForeignKey(
-        "accounts.Club",
-        on_delete=models.CASCADE,
-        related_name="item_tags",
-    )
-    name = models.CharField(max_length=40)
-    retired = models.BooleanField(default=False)
-    created = models.DateTimeField(auto_now_add=True)
-
-    objects = ClubScopedManager()
-
-    class Meta:
-        ordering = [Lower("name")]
-        constraints = [
-            models.UniqueConstraint(
-                Lower("name"),
-                "club",
-                name="item_tag_unique_club_name_ci",
-            ),
-        ]
-
-    def __str__(self):
-        return self.name
-
-    def save(self, *args, **kwargs):
-        self.name = self.name.strip()
-        super().save(*args, **kwargs)
-
-
-class Enchantment(models.Model):
-    """A club-level enchantment definition (U207-U211).
-
-    A generated item is an ``Item`` whose ``base_item`` and ``enchantment``
-    point at a base item and one of these rows. ``items/enchanting.py`` is the
-    single entry point that makes such items.
-    """
-
-    club_path = "club"
-
-    club = models.ForeignKey(
-        "accounts.Club",
-        on_delete=models.CASCADE,
-        related_name="enchantments",
-    )
-    name_pattern = models.CharField(
-        max_length=200,
-        help_text="Name of the generated item. Must contain {base} exactly once.",
-    )
-    flat_cp = models.PositiveIntegerField(
-        default=0,
-        help_text="Flat price added per unit of the base item (U209).",
-    )
-    rarity = models.CharField(
-        max_length=16,
-        choices=[(r.value, r.label) for r in MAGIC],
-        blank=True,
-        help_text="Magic rarity of the generated item. Blank means no rarity.",
-    )
-    description = models.TextField(blank=True)
-    traits = models.TextField(blank=True)
-    gm_details = models.TextField(
-        blank=True,
-        verbose_name="GM-only details",
-        help_text="Only game masters and club admins see this.",
-    )
-    no_starting_equipment = models.BooleanField(
-        default=False,
-        verbose_name="Not allowed as starting equipment",
-    )
-    cannot_be_removed = models.BooleanField(
-        default=False,
-        help_text="Read from the enchantment; generated items carry no own column for it.",
-    )
-    choice_label = models.CharField(
-        max_length=100,
-        blank=True,
-        help_text="Label for the choice, such as 'Resistance type'. Required when choices exist.",
-    )
-    choices = models.JSONField(
-        default=list,
-        blank=True,
-        help_text="List of choice strings, such as ['Fire', 'Cold']. Empty means no choice.",
-    )
-    retired = models.BooleanField(
-        default=False,
-        help_text="A retired enchantment cannot be used for new generated items (U213).",
-    )
-    tags_added = models.ManyToManyField(ItemTag, blank=True, related_name="enchantments_adding")
-    tags_removed = models.ManyToManyField(ItemTag, blank=True, related_name="enchantments_removing")
-    require_all = models.ManyToManyField(
-        ItemTag, blank=True, related_name="enchantments_requiring_all"
-    )
-    require_any = models.ManyToManyField(
-        ItemTag, blank=True, related_name="enchantments_requiring_any"
-    )
-    require_none = models.ManyToManyField(
-        ItemTag, blank=True, related_name="enchantments_excluding"
-    )
-
-    objects = ClubScopedManager()
-
-    class Meta:
-        ordering = [Lower("name_pattern")]
-        constraints = [
-            models.UniqueConstraint(
-                Lower("name_pattern"),
-                "club",
-                name="enchantment_unique_club_pattern_ci",
-            ),
-        ]
-
-    def __str__(self):
-        return self.name_pattern
-
-    def save(self, *args, **kwargs):
-        self.name_pattern = self.name_pattern.strip()
-        super().save(*args, **kwargs)
-
     def clean(self):
+        """Validate item constraints including leaves_behind fields."""
         super().clean()
-        pattern = self.name_pattern or ""
-        if pattern.count("{base}") != 1:
-            raise ValidationError({"name_pattern": "The pattern must contain {base} exactly once."})
-        choices = self.choices or []
-        if not isinstance(choices, list) or any(
-            not isinstance(c, str) or not c.strip() for c in choices
-        ):
-            raise ValidationError({"choices": "Choices must be a list of non-blank strings."})
-        if len({c.strip().lower() for c in choices}) != len(choices):
-            raise ValidationError({"choices": "Choices must be unique, ignoring case."})
-        if choices and not (self.choice_label or "").strip():
-            raise ValidationError(
-                {"choice_label": "A choice label is required when choices are set."}
-            )
-        # The tag sets are M2M, so same-club membership is checked in the form layer.
-
-
-class ContainerOpening(AppendOnlyModel):
-    club_path = "character__club"
-
-    objects = AppendOnlyManager()
-
-    entry = models.OneToOneField(LedgerEntry, on_delete=models.PROTECT, related_name="opening")
-    container = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="openings")
-    character = models.ForeignKey("player_characters.Character", on_delete=models.PROTECT)
-    result = models.JSONField(default=list)
-    coins_cp = models.PositiveIntegerField(default=0)
-    created = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"Opening of {self.container} for {self.character}"
+        
+        # Validate leaves_behind constraints
+        if self.leaves_behind:
+            # Cannot leave behind self
+            if self.leaves_behind_id == self.id:
+                raise ValidationError({
+                    'leaves_behind': "An item cannot leave behind itself."
+                })
+            
+            # Cannot leave behind items from other clubs
+            if self.leaves_behind.club_path != self.club_path:
+                raise ValidationError({
+                    'leaves_behind': "Can only leave behind items from the same club."
+                })
+            
+            # Cannot leave behind retired items
+            if self.leaves_behind.retired:
+                raise ValidationError({
+                    'leaves_behind': "Cannot leave behind retired items."
+                })
+            
+            # Cannot leave behind items with quantity outside 1-99 range
+            if not (1 <= self.leaves_behind_qty <= 99):
+                raise ValidationError({
+                    'leaves_behind_qty': "Quantity must be between 1 and 99."
+                })
+                
+        # Validate quantity bounds
+        if not (1 <= self.leaves_behind_qty <= 99):
+            raise ValidationError({
+                'leaves_behind_qty': "Quantity must be between 1 and 99."
+            })

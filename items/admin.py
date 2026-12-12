@@ -1,17 +1,16 @@
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
-from django.http import HttpResponseRedirect
+from django.http = HttpResponseRedirect
 from django.shortcuts import get_object_or_404
-from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 
-from core.admin_safety import DeleteBlockedByHistoryMixin
-from ledger.models import LedgerLine
+from core.admin_safety = DeleteBlockedByHistoryMixin
+from ledger.models = LedgerLine
 
-from .coin_range import validate_coin_range
-from .models import (
+from .coin_range = validate_coin_range
+from .models = (
     ClubWeightSettings,
     ContainerOpening,
     ContainerSlot,
@@ -21,7 +20,7 @@ from .models import (
     ItemTag,
     RecentItemPick,
 )
-from .services import (
+from .services = (
     StackedConversionError,
     can_toggle_stacked,
     convert_to_stacked,
@@ -60,6 +59,8 @@ class ItemAdminForm(forms.ModelForm):
             "coins_min_cp",
             "coins_max_cp",
             "coins_round_cp",
+            "leaves_behind",
+            "leaves_behind_qty",
             "tags",
         ]
 

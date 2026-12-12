@@ -115,6 +115,8 @@ class ItemForm(forms.ModelForm):
             "coins_min",
             "coins_max",
             "coins_round",
+            "leaves_behind",
+            "leaves_behind_qty",
         ]
         field_order = [
             "name",
@@ -135,6 +137,8 @@ class ItemForm(forms.ModelForm):
             "coins_min",
             "coins_max",
             "coins_round",
+            "leaves_behind",
+            "leaves_behind_qty",
         ]
         widgets = {
             "rarity": forms.Select(attrs={"data-rarity-select": ""}),
@@ -157,9 +161,7 @@ class ItemForm(forms.ModelForm):
         if self.fields["tags"].queryset.exists():
             self.fields["tags"].help_text = "Pick any tags that describe this item."
         else:
-            self.fields[
-                "tags"
-            ].help_text = (
+            self.fields["tags"].help_text = (
                 "This club has no tags yet. A club admin can add them on the manage tags page."
             )
         self.fields["rarity"].choices = [("", "—"), *rarity.GROUPS]
@@ -298,231 +300,11 @@ class ItemForm(forms.ModelForm):
         weight = self.cleaned_data.get("weight")
         self.instance.weight_hundredth_lb = weight if weight is not None else None
         self.instance.no_starting_equipment = self.cleaned_data.get("no_starting_equipment", False)
+        
+        # Handle leaves_behind fields
+        leaves_behind = self.cleaned_data.get("leaves_behind")
+        leaves_behind_qty = self.cleaned_data.get("leaves_behind_qty", 1)
+        if leaves_behind is not None:
+            self.instance.leaves_behind = leaves_behind
+            self.instance.leaves_behind_qty = leaves_behind_qty
         return super().save(commit=commit)
-
-
-class ConvertToStackedForm(forms.Form):
-    """Form for the units one existing item is worth (story U124)."""
-
-    unit_name = forms.CharField(
-        required=True,
-        max_length=40,
-        label="Unit name",
-        widget=forms.TextInput(attrs={"class": "form-control"}),
-        help_text="Name of one unit after conversion, e.g. sheet, ft or arrow.",
-    )
-    factor = forms.IntegerField(
-        required=True,
-        min_value=1,
-        initial=1,
-        label="Units one existing {item} is worth",
-        widget=forms.NumberInput(attrs={"min": 1, "class": "form-control"}),
-        help_text="Multiplying factor: one old item becomes this many units.",
-    )
-
-    def __init__(self, *args, item=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        if item is not None:
-            self.fields["factor"].label = f"Units one existing {item.name} is worth"
-
-
-class SlotForm(forms.ModelForm):
-    """Form for a single container slot."""
-
-    class Meta:
-        model = ContainerSlot
-        fields = ["chance_pct", "unknown", "position"]
-        widgets = {
-            "chance_pct": forms.NumberInput(
-                attrs={"min": 1, "max": 100, "class": "form-control form-control-sm"}
-            ),
-            "position": forms.NumberInput(
-                attrs={"min": 0, "class": "form-control form-control-sm"}
-            ),
-            "unknown": forms.CheckboxInput(attrs={"class": "form-check-input"}),
-        }
-
-    def __init__(self, *args, container=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.container = container
-        self.fields["chance_pct"].label = "Chance %"
-        self.fields["chance_pct"].help_text = "1-100"
-        self.fields["unknown"].label = "Unknown"
-        self.fields["position"].label = "Order"
-        self.fields["position"].help_text = "Display order"
-
-    def clean_chance_pct(self):
-        chance = self.cleaned_data["chance_pct"]
-        if not 1 <= chance <= 100:
-            raise forms.ValidationError("Chance must be between 1 and 100.")
-        return chance
-
-    def clean_position(self):
-        position = self.cleaned_data["position"]
-        if position < 0:
-            raise forms.ValidationError("Order must be 0 or greater.")
-        return position
-
-
-class SlotOptionForm(forms.ModelForm):
-    """Form for a single slot option."""
-
-    class Meta:
-        model = ContainerSlotOption
-        fields = ["item", "qty_min", "qty_max", "weight"]
-        widgets = {
-            "item": ItemPickerWidget(),
-            "qty_min": forms.NumberInput(attrs={"min": 1, "class": "form-control form-control-sm"}),
-            "qty_max": forms.NumberInput(attrs={"min": 1, "class": "form-control form-control-sm"}),
-            "weight": forms.NumberInput(attrs={"min": 1, "class": "form-control form-control-sm"}),
-        }
-
-    def __init__(self, *args, club=None, container=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.club = club
-        self.container = container
-        if club is not None:
-            self.fields["item"].queryset = (
-                Item.objects.filter(club=club)
-                .exclude(pk=container.pk if container else None)
-                .order_by("name")
-            )
-            # Give the picker widget the club so it can build the search URL.
-            self.fields["item"].widget.club = club
-        self.fields["item"].label = "Item"
-        self.fields["qty_min"].label = "Qty min"
-        self.fields["qty_max"].label = "Qty max"
-        self.fields["weight"].label = "Weight"
-        self.fields["weight"].help_text = "Relative weight for weighted pick"
-
-    def clean_item(self):
-        item = self.cleaned_data["item"]
-        # Reject retired items unless this row already holds it
-        if item.retired and not (self.instance.pk and self.instance.item_id == item.pk):
-            raise forms.ValidationError(f'Item "{item}" is retired and cannot be added.')
-        # Foreign club items are excluded by queryset, but double-check
-        if self.club and item.club_id != self.club.id:
-            raise forms.ValidationError("Item must belong to the same club.")
-        # Self-reference check (cycle of length 1)
-        if self.container and item.pk == self.container.pk:
-            raise forms.ValidationError("A container cannot contain itself.")
-        return item
-
-    def clean(self):
-        cleaned = super().clean()
-        qty_min = cleaned.get("qty_min")
-        qty_max = cleaned.get("qty_max")
-        if qty_min is not None and qty_max is not None and qty_max < qty_min:
-            raise forms.ValidationError("Qty max must be >= qty min.")
-        return cleaned
-
-
-class _OwnedFormSetMixin:
-    """Shared helpers for the nested container formsets."""
-
-    def _should_delete_form(self, form):
-        if not hasattr(form, "cleaned_data"):
-            return False
-        return super()._should_delete_form(form)
-
-    def in_use(self, form):
-        """True for a row that is kept: not deleted and not an untouched blank row."""
-        if self._should_delete_form(form):
-            return False
-        return not (form.empty_permitted and not form.has_changed())
-
-    def kept_forms(self):
-        return [f for f in self.forms if self.in_use(f)]
-
-    def check_owned_ids(self):
-        """Reject a posted row id that belongs to another parent."""
-        owner = self.instance.pk
-        for form in self.forms:
-            obj = getattr(form, "cleaned_data", {}).get("id")
-            if obj is not None and (owner is None or getattr(obj, self.fk.attname) != owner):
-                raise forms.ValidationError(self.foreign_id_message)
-
-
-class BaseSlotFormSet(_OwnedFormSetMixin, BaseInlineFormSet):
-    """Formset for container slots. Each slot form owns a nested options formset."""
-
-    foreign_id_message = "A posted slot does not belong to this container."
-
-    def __init__(self, *args, club=None, container=None, **kwargs):
-        self.club = club
-        self.container = container
-        super().__init__(*args, **kwargs)
-
-    def add_fields(self, form, index):
-        super().add_fields(form, index)
-        prefix = f"{self.prefix}-{index}-opts"
-        # A slot added in the browser has no nested management form yet.
-        data = self.data if self.is_bound and f"{prefix}-TOTAL_FORMS" in self.data else None
-        form.options = OptionFormSet(
-            data,
-            instance=form.instance,
-            prefix=prefix,
-            club=self.club,
-            container=self.container,
-        )
-        # A new slot that keeps its default values still counts when it has an option.
-        if form.empty_permitted and form.options.is_bound:
-            if any(f.has_changed() for f in form.options.forms):
-                form.empty_permitted = False
-
-    def clean(self):
-        super().clean()
-        self.check_owned_ids()
-        for form in self.kept_forms():
-            opts = form.options
-            if not opts.is_bound:
-                raise forms.ValidationError("Every slot must have at least one option.")
-            if not opts.is_valid():
-                continue
-            if not opts.kept_forms():
-                raise forms.ValidationError("Every slot must have at least one option.")
-
-    def is_valid(self):
-        valid = super().is_valid()
-        return valid and all(f.options.is_valid() for f in self.kept_forms())
-
-
-class BaseOptionFormSet(_OwnedFormSetMixin, BaseInlineFormSet):
-    """Formset for slot options."""
-
-    foreign_id_message = "A posted option does not belong to this slot."
-
-    def __init__(self, *args, club=None, container=None, **kwargs):
-        self.club = club
-        self.container = container
-        super().__init__(*args, **kwargs)
-
-    def _construct_form(self, i, **kwargs):
-        kwargs.update({"club": self.club, "container": self.container})
-        return super()._construct_form(i, **kwargs)
-
-    def clean(self):
-        super().clean()
-        self.check_owned_ids()
-
-
-SlotFormSet = inlineformset_factory(
-    Item,
-    ContainerSlot,
-    form=SlotForm,
-    formset=BaseSlotFormSet,
-    extra=0,
-    can_delete=True,
-    can_order=False,
-)
-
-
-OptionFormSet = inlineformset_factory(
-    ContainerSlot,
-    ContainerSlotOption,
-    form=SlotOptionForm,
-    formset=BaseOptionFormSet,
-    extra=1,
-    can_delete=True,
-    can_order=False,
-)
