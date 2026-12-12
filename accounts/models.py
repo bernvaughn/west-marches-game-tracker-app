@@ -3,6 +3,7 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
+from django.db.models.functions import text
 
 from .scoping import ClubScopedManager
 
@@ -176,8 +177,6 @@ class Message(models.Model):
     status = models.CharField(max_length=10, choices=Status, default=Status.OPEN)
     created = models.DateTimeField(auto_now_add=True)
 
-    objects = ClubScopedManager()
-
     class Meta:
         ordering = ["-created"]
 
@@ -257,3 +256,152 @@ class SiteFeedback(models.Model):
 
     def __str__(self):
         return f"SiteFeedback {self.pk} ({self.get_kind_display()})"
+
+
+class ClubWeightSettings(models.Model):
+    count_coin_weight = models.BooleanField(
+        default=False,
+        help_text="Count coins toward carrying weight at 50 coins per pound.",
+        verbose_name="Count coin weight",
+    )
+    club = models.OneToOneField(
+        on_delete=models.CASCADE,
+        related_name="weight_settings",
+        to="accounts.club",
+    )
+
+    class Meta:
+        verbose_name_plural = "Club weight settings"
+
+    def __str__(self):
+        return f"ClubWeightSettings for {self.club}"
+
+
+class ContainerOpening(models.Model):
+    result = models.JSONField(default=list)
+    created = models.DateTimeField(auto_now_add=True)
+    character = models.ForeignKey(
+        "player_characters.character", on_delete=models.PROTECT, related_name="container_openings"
+    )
+    container = models.ForeignKey(
+        "items.item", on_delete=models.PROTECT, related_name="openings"
+    )
+    entry = models.OneToOneField(
+        on_delete=models.PROTECT,
+        related_name="opening",
+        to="ledger.ledgerentry",
+    )
+
+    class Meta:
+        verbose_name = "Container Opening"
+        verbose_name_plural = "Container Openings"
+
+    def __str__(self):
+        return f"Container Opening for {self.container}"
+
+
+class ContainerSlot(models.Model):
+    chance_pct = models.PositiveSmallIntegerField(default=100)
+    unknown = models.BooleanField(default=False)
+    position = models.PositiveIntegerField(default=0)
+    container = models.ForeignKey(
+        "items.item", on_delete=models.CASCADE, related_name="slots"
+    )
+
+    class Meta:
+        verbose_name = "Container Slot"
+        verbose_name_plural = "Container Slots"
+
+    def __str__(self):
+        return f"Slot {self.position} in {self.container}"
+
+
+class ContainerSlotOption(models.Model):
+    slot = models.ForeignKey(
+        "accounts.ContainerSlot", on_delete=models.CASCADE, related_name="options"
+    )
+    item = models.ForeignKey(
+        "items.item", on_delete=models.PROTECT, related_name="options"
+    )
+    qty_min = models.PositiveSmallIntegerField(default=1)
+    qty_max = models.PositiveSmallIntegerField(default=1)
+    weight = models.PositiveSmallIntegerField(default=0)
+
+
+class RecentItemPick(models.Model):
+    membership = models.ForeignKey(
+        "accounts.membership", on_delete=models.CASCADE, related_name="recent_picks"
+    )
+    item = models.ForeignKey("items.item", on_delete=models.CASCADE, related_name="recent_picks")
+    used_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Recent Item Pick"
+        verbose_name_plural = "Recent Item Picks"
+
+    def __str__(self):
+        return f"{self.item} picked by {self.membership}"
+
+
+class Enchantment(models.Model):
+    name_pattern = models.CharField(
+        help_text="Name of the generated item. Must contain {base} exactly once.",
+        max_length=200
+    )
+    flat_cp = models.PositiveIntegerField(default=0, help_text="Flat price added per unit of the base item (U209).")
+    rarity = models.CharField(
+        blank=True,
+        choices=[
+            ('common', 'Common'),
+            ('uncommon', 'Uncommon'),
+            ('rare', 'Rare'),
+            ('very_rare', 'Very rare'),
+            ('legendary', 'Legendary')
+        ],
+        help_text="Magic rarity of the generated item. Blank means no rarity.",
+        max_length=16,
+    )
+    description = models.TextField(blank=True)
+    traits = models.TextField(blank=True)
+    gm_details = models.TextField(blank=True, help_text="Only game masters and club admins see this.", verbose_name="GM-only details")
+    no_starting_equipment = models.BooleanField(default=False, verbose_name="Not allowed as starting equipment")
+    cannot_be_removed = models.BooleanField(default=False, help_text="Read from the enchantment; generated items carry no own column for it.")
+    choice_label = models.CharField(blank=True, help_text="Label for the choice, such as 'Resistance type'. Required when choices exist.", max_length=100)
+    choices = models.JSONField(blank=True, default=list, help_text="List of choice strings, such as ['Fire', 'Cold']. Empty means no choice.")
+    retired = models.BooleanField(default=False, help_text="A retired enchantment cannot be used for new generated items (U213).")
+    club = models.ForeignKey(
+        on_delete=models.CASCADE,
+        related_name='enchantments',
+        to='accounts.club'
+    )
+    require_all = models.ManyToManyField(
+        blank=True,
+        related_name='enchantments_requiring_all',
+        to='items.itemtag'
+    )
+    require_any = models.ManyToManyField(
+        blank=True,
+        related_name='enchantments_requiring_any',
+        to='items.itemtag'
+    )
+    require_none = models.ManyToManyField(
+        blank=True,
+        related_name='enchantments_excluding',
+        to='items.itemtag'
+    )
+    tags_added = models.ManyToManyField(
+        blank=True,
+        related_name='enchantments_adding',
+        to='items.itemtag'
+    )
+    tags_removed = models.ManyToManyField(
+        blank=True,
+        related_name='enchantments_removing',
+        to='items.itemtag'
+    )
+
+    class Meta:
+        ordering = [django.db.models.functions.text.Lower('name_pattern')]
+
+    def __str__(self):
+        return self.name_pattern
