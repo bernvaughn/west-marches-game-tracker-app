@@ -621,6 +621,7 @@ def test_direct_award_works_while_locked(locked_character, player, item):
 
 def test_admin_consume_works_while_locked(club_admin, locked_character, club, player, item):
     """Admin consume via characters:consume works while locked."""
+    from datetime import date
     client = Client()
     client.force_login(club_admin)
 
@@ -629,6 +630,7 @@ def test_admin_consume_works_while_locked(club_admin, locked_character, club, pl
 
     url = reverse("characters:consume", args=[club.slug, locked_character.pk])
     form_data = {
+        "date": date.today().isoformat(),
         "items-TOTAL_FORMS": "3",
         "items-INITIAL_FORMS": "0",
         "items-MIN_NUM_FORMS": "0",
