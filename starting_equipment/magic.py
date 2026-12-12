@@ -69,7 +69,7 @@ def magic_claim_done(character) -> bool:
     - If the character has any MagicStartingSlot, the step is done when NO slot is open.
       Slots are fixed once made; a later table edit never reopens a done step.
     - If the character has no slots, the step is done when the entitlement table
-      gives nothing at the character's level (or no active template).
+        gives nothing at the character's level (or no active template).
     """
     slots = MagicStartingSlot.objects.filter(character=character)
     if slots.exists():
@@ -228,7 +228,8 @@ def pickable_items(club, membership, rarity: str, query: str = "") -> list:
     """
     from items.picker import search_items
 
-    return search_items(
+    # Exclude generated items whose enchantment is retired or flagged as no_starting_equipment
+    items = search_items(
         club=club,
         membership=membership,
         query=query,
@@ -238,6 +239,40 @@ def pickable_items(club, membership, rarity: str, query: str = "") -> list:
         allowed_as_starting=True,
         rarity=rarity,
     )
+    # Filter out generated items with flagged enchantments
+    filtered_items = [
+        item for item in items 
+        if not (item.base_item and item.base_item.is_generated and 
+                (item.base_item.enchantment.no_starting_equipment or item.base_item.enchantment.retired))
+    ]
+    return filtered_items
+
+
+def pickable_enchantments(club, rarity) -> list:
+    """Queryset of the enchantments that may be applied to bases of the given rarity.
+
+    Active (not retired), no_starting_equipment=False, rarity matches.
+    Ordered by name pattern.
+    """
+    qs = Enchantment.objects.for_club(club).filter(retired=False)
+    if rarity:
+        qs = qs.filter(rarity=rarity)
+    qs = qs.filter(no_starting_equipment=False)
+    return qs.order_by("name_pattern")
+
+
+def pickable_bases(club, enchantment, query="") -> list:
+    """Queryset of base items eligible for the given enchantment.
+
+    Filtered by no_starting_equipment=False and ordered by name.
+    Limited to 30 items (same as picker view).
+    """
+    qs = eligible_bases(club, enchantment)
+    if query:
+        qs = qs.filter(name__icontains=query)
+    if enchantment.no_starting_equipment:
+        qs = qs.filter(no_starting_equipment=False)
+    return qs.order_by("name")[:30]
 
 
 class InvalidRequestText(MagicStartingError):
@@ -321,19 +356,59 @@ def request_item_for_slot(
         raise RequestPending("A pending request already exists for this slot.") from None
 
 
-def _grant_into_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlot:
-    """Grant an item into a magic starting slot.
+def _enchanted_item_for_slot(slot: MagicStartingSlot, base, enchantment, choice) -> Item:
+    """Validate that an enchantment can be applied to a base for a slot.
 
-    Locks the slot row. Accepts state OPEN or REQUESTED. Checks item rarity
-    matches slot rarity, item not retired, item.no_starting_equipment is False.
-    Grants with one ledger entry (kind=award, note="Magic starting item").
+    Runs inside the caller's transaction. Performs all checks:
+    1. Club match
+    2. Rarity match (enchantment to slot, not base)
+    3. Enchantment not retired
+    4. Enchantment not flagged as no_starting_equipment
+    5. Base not retired
+    6. Base not flagged as no_starting_equipment
+    7. Eligibility check via get_or_create_generated_item
 
-    Private helper used by decide_request. If S3 lands pick_item_for_slot first,
-    swap to use that shared helper at merge.
+    Raises ItemNotPickable with appropriate message if any check fails.
+    """
+    # 1. Club check
+    if base.club_id != enchantment.club_id:
+        raise ItemNotPickable("The base item and the enchantment belong to different clubs.")
+
+    # 2. Rarity check - enchantment rarity must match slot rarity
+    if enchantment.rarity != slot.rarity:
+        raise ItemNotPickable("Enchantment rarity does not match slot rarity.")
+
+    # 3. Retired enchantment check
+    if enchantment.retired:
+        raise ItemNotPickable("Enchantment is retired.")
+
+    # 4. Not allowed as starting equipment check
+    if enchantment.no_starting_equipment:
+        raise ItemNotPickable("Enchantment is not allowed as starting equipment.")
+
+    # 5. Base retired check
+    if base.retired:
+        raise ItemNotPickable("Base item is retired.")
+
+    # 6. Base no_starting_equipment check
+    if base.no_starting_equipment:
+        raise ItemNotPickable("Base item is flagged as not allowed for starting equipment.")
+
+    # 7. Eligibility check - this will raise EnchantingError if not eligible
+    try:
+        get_or_create_generated_item(base, enchantment, choice=choice, actor=slot.character.owner.user)
+    except EnchantingError as exc:
+        raise ItemNotPickable(str(exc))
+
+
+def _commit_grant(slot: MagicStartingSlot, item, actor, source_message=None) -> MagicStartingSlot:
+    """Commit the grant: write ledger entry and update slot state.
+
+    Extracts the shared ledger writing logic from _grant_into_slot.
+    source_message is typically the inbox message for admin grants.
     """
     from django.db import transaction
-
-    from ledger.services import Line, record
+    from ledger.services import record
 
     with transaction.atomic():
         slot = MagicStartingSlot.objects.select_for_update().get(pk=slot.pk)
@@ -342,12 +417,6 @@ def _grant_into_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlot:
             MagicStartingSlot.State.REQUESTED,
         ):
             raise SlotNotOpen("Slot is not open or requested")
-        if item.rarity != slot.rarity:
-            raise ItemNotPickable("Item rarity does not match slot rarity")
-        if item.retired:
-            raise ItemNotPickable("Item is retired")
-        if item.no_starting_equipment:
-            raise ItemNotPickable("Item is flagged as not allowed for starting equipment")
 
         # Grant via ledger
         record(
@@ -356,7 +425,7 @@ def _grant_into_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlot:
             lines=[Line(item=item, quantity=1, coins=0)],
             note="Magic starting item",
             actor=actor,
-            source_message=slot.request.message if slot.request_id else None,
+            source_message=source_message,
         )
 
         # Update slot
@@ -364,6 +433,37 @@ def _grant_into_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlot:
         slot.item = item
         slot.save(update_fields=["state", "item"])
     return slot
+
+
+def pick_enchanted_for_slot(slot: MagicStartingSlot, base: MagicStartingSlot, enchantment: MagicStartingSlot, choice: str, actor) -> MagicStartingSlot:
+    """Pick a base plus enchantment for a magic starting slot.
+
+    In one transaction:
+    - Locks the slot row
+    - Checks slot is open
+    - Validates base and enchantment through _enchanted_item_for_slot
+    - Creates/gets the generated item
+    - Writes one ledger entry with note "Magic starting item"
+    - Sets slot state to PICKED and item
+    Returns the slot.
+
+    Used by magic_pick view and admin approve flow.
+    """
+    from django.db import transaction
+
+    from ledger.services import Line, record
+
+    with transaction.atomic():
+        # Validate the base and enchantment combination
+        _enchanted_item_for_slot(slot, base, enchantment, choice)
+
+        # Get or create the generated item
+        generated_item = get_or_create_generated_item(base, enchantment, choice=choice, actor=actor)
+
+        # Commit the grant
+        _commit_grant(slot, generated_item, actor, source_message=slot.request.message if slot.request_id else None)
+
+        return slot
 
 
 def decide_request(
@@ -411,10 +511,10 @@ def decide_request(
             # Validate item belongs to the same club
             if item.club_id != request.club_id:
                 raise ItemNotPickable("Item must belong to the same club")
-            # Let _grant_into_slot do the rest of the validation
+            # Let _enchanted_item_for_slot do the rest of the validation
 
             # Grant the item into the slot
-            _grant_into_slot(slot, item, actor)
+            _commit_grant(slot, item, actor)
 
             # Update request
             request.status = MagicItemRequest.Status.APPROVED
