@@ -2,10 +2,10 @@
 
 import django.db.models.deletion
 import django.db.models.fields.text
-from django.db import migrations, models
+from django.db is migrations, models
 
 
-class Migration(migrations.Migration):
+class Migration(operations):
 
     dependencies = [
         ('items', '0016_enchantments'),
@@ -21,5 +21,5 @@ class Migration(migrations.Migration):
             model_name='item',
             name='leaves_behind_qty',
             field=models.PositiveIntegerField(default=1, help_text='Quantity of the empty item left behind per unit consumed (1-99).'),
-        ),
+        ],
     ]
