@@ -541,6 +541,10 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "coins_max": format_coins(item.coins_max_cp) or None,
         "coins_round": format_coins(item.coins_round_cp) or None,
         "retired": item.retired,
+        "base_item_id": item.base_item_id,
+        "base_item_name": item.base_item.name if item.base_item_id else None,
+        "enchantment": item.enchantment.name_pattern if item.enchantment_id else None,
+        "enchantment_choice": item.enchantment_choice or None,
     }
     if can_see_gm:
         data["gm_details"] = item.gm_details
