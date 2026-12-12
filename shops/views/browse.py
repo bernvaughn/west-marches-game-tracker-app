@@ -102,10 +102,11 @@ def _load_shop(view, shop_id, is_club_admin):
     return shop, open_now
 
 
-def _visible_rows(shop):
+def _visible_rows(request, shop):
     stocks = (
         ShopStock.objects.filter(shop=shop, item__retired=False)
         .select_related("item", "shop")
+        .prefetch_related("item__tags")
         .order_by("item__name", "bundle_units")
     )
     rows = list(stocks)
@@ -372,12 +373,16 @@ class ShopDetailView(
     def get(self, request, club_slug, shop_id):
         is_admin = self.is_club_admin(request.user, self.club)
         shop, open_now = _load_shop(self, shop_id, is_admin)
-        rows = _visible_rows(shop)
+        rows = _visible_rows(request, shop)
+        view_mode = request.COOKIES.get(COOKIE_NAME, SHELVES).lower()
+        if request.GET.get("view", "").lower() in (SHELVES, TABLE):
+            view_mode = request.GET["view"].lower()
         context = {
             "shop": shop,
             "is_open": open_now,
             "rows": rows,
             "all_sold_out": is_sold_out([r.quantity for r in rows]),
+            "view_mode": view_mode,
         }
         if open_now:
             today = timezone.localdate()
@@ -397,11 +402,15 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
     def get(self, request, club_slug, shop_id):
         is_admin = self.is_club_admin(request.user, self.club)
         shop, _ = _load_shop(self, shop_id, is_admin)
-        rows = _visible_rows(shop)
+        rows = _visible_rows(request, shop)
+        view_mode = request.COOKIES.get(COOKIE_NAME, SHELVES).lower()
+        if request.GET.get("view", "").lower() in (SHELVES, TABLE):
+            view_mode = request.GET["view"].lower()
         context = {
             "shop": shop,
             "rows": rows,
             "all_sold_out": is_sold_out([r.quantity for r in rows]),
+            "view_mode": view_mode,
         }
         character = selected_character(request)
         context.update(_stock_context(character, shop, rows))

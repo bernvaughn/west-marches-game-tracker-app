@@ -1,0 +1,51 @@
+{% load coins loot_tags units life_tags weights wishlist_tags %}
+{% if rows %}
+  {% if all_sold_out %}
+<p class="wm-sold-out-banner" role="status">Everything here has been sold.</p>
+  {% endif %}
+  {% for section in rows %}
+    {% if section.key is none %}
+      <section class="wm-shelf-department" data-department="general" aria-labelledby="shelf-heading">
+        <h2 id="shelf-heading">General</h2>
+    {% else %}
+      <section class="wm-shelf-department" data-department="{{ section.key }}" aria-labelledby="shelf-heading-{{ section.key }}">
+        <h2 id="shelf-heading-{{ section.key }}">{{ section.key|title }}</h2>
+    {% endif %}
+        <ul class="wm-shelf">
+          {% for row in section.rows %}
+            <li data-stock-row data-name="{{ row.item.name|lower }}" data-afford="{% if row.affordable %}1{% else %}0{% endif %}" data-stock-id="{{ row.stock_id }}">
+              <a class="wm-shelf-item" href="{% url 'shops:buy' club.slug shop.id row.stock_id %}" hx-get="{% url 'shops:buy' club.slug shop.id row.stock_id %}" hx-target="#app-modal .modal-content" data-app-modal>
+                {% include "items/_item_name.html" with item=row.item info=True %}
+                {% wishlist_star row.item next_url=shop_url %}
+                {% if row.sold_out %}
+                  <small class="wm-stock-qty-inline" aria-hidden="true"><span class="badge wm-sold-out-badge">Sold out</span></small>
+                {% elif row.quantity is None %}
+                  <small class="wm-stock-qty-inline" aria-hidden="true">Unlimited</small>
+                {% else %}
+                  <small class="wm-stock-qty-inline" aria-hidden="true">In stock: {{ row.quantity }}</small>
+                {% endif %}
+                {% if row.item.description %}
+                  <small class="d-block text-muted">{{ row.item.description }}</small>
+                {% endif %}
+                {% if row.item.is_stacked %}
+                  <small class="d-block text-muted">{{ row.item|bundle_label:row.bundle_units }}</small>
+                {% endif %}
+                {% loot_preview row.item as loot_rows %}
+                {% if loot_rows %}
+                  <details class="wm-loot-stock-preview">
+                    <summary>Preview contents</summary>
+                    {% include "components/loot_rows.html" with rows=loot_rows %}
+                  </details>
+                {% endif %}
+              </a>
+              <a class="wm-shelf-info" href="{% url 'items:details_modal' row.stock_id %}" data-app-modal>
+                <i class="i" aria-hidden="true"></i>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+  {% else %}
+    <div class="wm-shop-no-matches" hidden>No items match.</div>
+{% endif %}
