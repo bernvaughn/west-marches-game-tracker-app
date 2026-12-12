@@ -21,17 +21,17 @@
     <table class="table table-sm table-bordered wm-spell-scroll-table">
       <thead>
         <tr>
-          <th class="text-center" style="width: 8%">Import</th>
+          <th class="text-center wm-col-w-80px">Import</th>
           <th>Spell level</th>
-          <th class="text-end" style="width: 18%">Price (gp)</th>
+          <th class="text-end wm-col-w-120px">Price (gp)</th>
         </tr>
       </thead>
       <tbody>
         {% for row in level_rows %}
         <tr>
-          <td class="text-center">{{ row.import_field }}</td>
+          <td class="text-center wm-col-w-80px">{{ row.import_field }}</td>
           <td>{{ row.label }}</td>
-          <td class="text-end">{{ row.price_field }}</td>
+          <td class="text-end wm-col-w-120px">{{ row.price_field }}</td>
         </tr>
         {% endfor %}
       </tbody>
