@@ -69,6 +69,7 @@ def get_character(
     item_names = {}
     if item_ids:
         from items.models import Item as ItemModel
+
         for item in ItemModel.objects.filter(pk__in=item_ids).only("pk", "name"):
             item_names[item.pk] = item.name
     # Sort by name then id

@@ -37,9 +37,7 @@ def character_with_ledger(club, character, item):
     other_user = User.objects.create_user(
         "sender@example.com", password="pw", display_name="Sender"
     )
-    other_membership = Membership.objects.create(
-        user=other_user, club=club, is_game_master=False
-    )
+    other_membership = Membership.objects.create(user=other_user, club=club, is_game_master=False)
     private_msg = Message.objects.create(
         club=club,
         sender=other_membership,
@@ -69,9 +67,7 @@ def sc(mcp, secret, tool, **args):
     return result["structuredContent"]
 
 
-def test_get_character_happy_path(
-    mcp, gm_connection, character_with_ledger, item
-):
+def test_get_character_happy_path(mcp, gm_connection, character_with_ledger, item):
     """Happy path: coins and item quantities match the ledger;
     coins_formatted matches format_coins."""
     secret = gm_connection[1]
@@ -315,9 +311,7 @@ def test_get_character_query_count_bounded(
         sc(mcp, secret, "get_character", character_id=char.pk, limit=50)
 
 
-def test_get_character_history_lines_detail(
-    mcp, gm_connection, character_with_ledger, item
-):
+def test_get_character_history_lines_detail(mcp, gm_connection, character_with_ledger, item):
     """History lines have item_id, item_name, quantity,
     coins, coins_formatted."""
     secret = gm_connection[1]
