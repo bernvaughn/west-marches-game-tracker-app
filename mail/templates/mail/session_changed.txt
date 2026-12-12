@@ -1,11 +1,20 @@
+{% autoescape off %}
 This session has been changed for {{ club.name|safe }}.
 
 {{ session.title|safe }}
 
 {% include "mail/email/_details.txt" with rows=detail_rows %}
+{% endautoescape %}
 
 The session details have been updated.
 
+If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.
+
 Session details changed.
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
 
 {{ extra_text }}

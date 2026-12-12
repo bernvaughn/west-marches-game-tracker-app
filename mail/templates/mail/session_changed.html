@@ -1,12 +1,15 @@
 {% extends "mail/base.html" %}
 {% load i18n %}
 
+<!-- SESSION_CHANGED_TEMPLATE_MARKER -->
 {% block content %}
 <p style="margin:0 0 16px 0;">This session has been changed.</p>
 
 {% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
 <p style="margin:16px 0 0 0;">The session details have been updated.</p>
+
+<p style="margin:16px 0 0 0;">If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.</p>
 
 {% include "mail/email/_notice.html" with variant="info" message="Session details changed." strong=True %}
 {% endblock %}

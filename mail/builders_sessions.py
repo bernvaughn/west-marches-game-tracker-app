@@ -19,9 +19,9 @@ def build_reminder(club, session, days: int, membership=None) -> tuple[str, str,
     local_start = to_club_local(club, session.starts_at)
     local_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    time_str = local_start.strftime("%l:%M %p").strip()
+    time_str = local_start.strftime("%l:%M %p %Z").strip()
     if local_end:
-        time_str = f"{time_str} - {local_end.strftime('%l:%M %p').strip()}"
+        time_str = f"{time_str} - {local_end.strftime('%l:%M %p %Z').strip()}"
     date_str = local_start.strftime("%A, %B %d, %Y")
 
     detail_rows = [
@@ -58,9 +58,9 @@ def build_cancelled(club, session) -> tuple[str, str, str]:
     local_start = to_club_local(club, session.starts_at)
     local_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    time_str = local_start.strftime("%l:%M %p").strip()
+    time_str = local_start.strftime("%l:%M %p %Z").strip()
     if local_end:
-        time_str = f"{time_str} - {local_end.strftime('%l:%M %p').strip()}"
+        time_str = f"{time_str} - {local_end.strftime('%l:%M %p %Z').strip()}"
     date_str = local_start.strftime("%A, %B %d, %Y")
 
     detail_rows = [
@@ -97,11 +97,11 @@ def build_changed(club, session, old_start, new_start) -> tuple[str, str, str]:
     local_new_start = to_club_local(club, new_start)
     local_new_end = to_club_local(club, session.ends_at) if session.ends_at else None
 
-    old_time_str = local_old_start.strftime("%l:%M %p").strip()
+    old_time_str = local_old_start.strftime("%l:%M %p %Z").strip()
     old_date_str = local_old_start.strftime("%A, %B %d, %Y")
-    new_time_str = local_new_start.strftime("%l:%M %p").strip()
+    new_time_str = local_new_start.strftime("%l:%M %p %Z").strip()
     if local_new_end:
-        new_time_str = f"{new_time_str} - {local_new_end.strftime('%l:%M %p').strip()}"
+        new_time_str = f"{new_time_str} - {local_new_end.strftime('%l:%M %p %Z').strip()}"
     new_date_str = local_new_start.strftime("%A, %B %d, %Y")
 
     detail_rows = [
