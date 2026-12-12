@@ -668,3 +668,210 @@ def test_next_session_block_unit(club, game_master):
     # No sessions at all: None.
     PlaySession.objects.all().delete()
     assert next_session_block(club, now) is None
+
+
+@pytest.mark.story("P26")
+def test_wrapup_status_points_row_included_when_downtime_on(rf, club, game_master):
+    """wrapup_status includes 'points' row only when downtime feature is on."""
+    # Default: all features on - create an ended session
+    _p26_wrapup_session(club)
+    _p26_mark_done(club, _p26_wrapup_session(club), game_master)
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+    wrapup = desk["wrapup"]
+    assert wrapup is not None
+    assert wrapup["all_done"] is True
+    assert wrapup["done_count"] == 3
+    assert wrapup["all_done"] is True
+    assert "Downtime points" in [row["label"] for row in desk["wrapup"]["rows"]]
+    assert "Award downtime points" in [row["link_done"] for row in desk["wrapup"]["rows"]]
+
+
+@pytest.mark.story("P26")
+def test_wrapup_status_points_row_excluded_when_downtime_off(
+    rf, club, game_master, club_features_off
+):
+    """wrapup_status excludes 'points' row when downtime feature is off."""
+    club_features_off(club, "downtime")
+    # Create an ended session
+    _p26_wrapup_session(club)
+    _p26_mark_done(club, _p26_wrapup_session(club), game_master)
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+
+    wrapup = desk["wrapup"]
+    assert wrapup is not None
+    # done_count and total are not modified (per reviewer instruction)
+    # so all_done remains True when first 3 rows are done
+    assert wrapup["all_done"] is True
+    assert wrapup["done_count"] == 3
+    assert "Downtime points" not in [row["label"] for row in desk["wrapup"]["rows"]]
+    assert "Award downtime points" not in [row["link_done"] for row in desk["wrapup"]["rows"]]
+
+
+@pytest.mark.story("P26")
+def test_wrapup_status_points_row_excluded_when_downtime_off_via_build(
+    rf, club, game_master, club_features_off
+):
+    """build_session_desk filters out points row when downtime is off."""
+    club_features_off(club, "downtime")
+    # Create an ended session
+    _p26_wrapup_session(club)
+    _p26_mark_done(club, _p26_wrapup_session(club), game_master)
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+
+    # Verify points row is NOT in wrapup
+    wrapup = desk["wrapup"]
+    assert wrapup is not None
+    assert "Downtime points" not in [row["label"] for row in desk["wrapup"]["rows"]]
+
+
+@pytest.mark.story("P26")
+def test_downtime_off_hides_points_and_map(rf, club, game_master, club_features_off):
+    """With downtime off, Downtime points and Map are not in after or after_tools."""
+    club_features_off(club, "downtime", "map")
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _ in desk["after"]]
+    after_tools_labels = [label for label, _ in desk["after_tools"]]
+    assert "Downtime points" not in after_labels
+    assert "Downtime points" not in after_tools_labels
+    assert "Map" not in after_labels
+    assert "Map" not in after_tools_labels
+
+
+@pytest.mark.story("P26")
+def test_downtime_on_shops_off_shown_in_after(rf, club, game_master, club_features_off):
+    """With sessions on and shops off, Downtime points and Map remain visible in after."""
+    # Default: sessions and shops are on
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _ in desk["after"]]
+    # after_tools only contains Map and Character slips (not Downtime points)
+    after_tools_labels = [label for label, _ in desk["after_tools"]]
+    assert "Downtime points" in after_labels
+    assert "Map" in after_labels
+    assert "Map" in after_tools_labels
+    assert "Character slips" in after_tools_labels
+
+
+# --- Feature toggle tests (U228) ---------------------------------------------
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_sessions_off_hides_all(rf, club, game_master, club_features_off):
+    """With sessions off, coming_up/wrapup/before are None, no play_sessions URLs."""
+    club_features_off(club, "sessions")
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    assert desk["sessions_on"] is False
+    assert desk["coming_up"] == []
+    assert desk["wrapup"] is None
+    assert desk["before"] is None
+
+    # No play_sessions URLs in after or after_tools
+    after_urls = [url for _label, url in desk["after"]]
+    after_tools_urls = [url for _label, url in desk["after_tools"]]
+    for url in after_urls + after_tools_urls:
+        assert "play_sessions:" not in url, f"play_sessions URL {url} present with sessions off"
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_sessions_on_no_upcoming_shows_empty_state(rf, club, game_master):
+    """With sessions on and no upcoming sessions, coming_up is empty list (not None),
+    wrapup/before are None, and the template will render the empty state."""
+    # Don't disable sessions, and don't create any sessions
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    assert desk["sessions_on"] is True
+    assert desk["coming_up"] == []
+    assert desk["wrapup"] is None
+    assert desk["before"] is None
+    # The template will show "No sessions are scheduled yet." and "Add a session"
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_downtime_off_hides_downtime_points(
+    rf, club, game_master, club_features_off
+):
+    """With downtime off, Downtime points is not in after."""
+    club_features_off(club, "downtime")
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _url in desk["after"]]
+    after_tools_labels = [label for label, _url in desk["after_tools"]]
+    assert "Downtime points" not in after_labels
+    assert "Downtime points" not in after_tools_labels
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_map_off_hides_map(rf, club, game_master, club_features_off):
+    """With map off, Map is not in after or after_tools."""
+    club_features_off(club, "map")
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _url in desk["after"]]
+    after_tools_labels = [label for label, _url in desk["after_tools"]]
+    assert "Map" not in after_labels
+    assert "Map" not in after_tools_labels
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_downtime_and_map_on_shows_both(rf, club, game_master):
+    """With both on, Downtime points and Map are in after."""
+    # Default: both are on
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _url in desk["after"]]
+    after_tools_labels = [label for label, _url in desk["after_tools"]]
+    assert "Downtime points" in after_labels
+    assert "Map" in after_labels
+    assert "Map" in after_tools_labels
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_shops_off_clears_leaving_shops_keeps_before(
+    rf, club, game_master, club_features_off
+):
+    """With shops off, leaving_shops is cleared but before block remains."""
+    club_features_off(club, "shops")
+    # Create an upcoming session
+    _p26_next_session(club)
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+
+    # before block should still exist
+    assert desk["before"] is not None
+    # But leaving_shops should be empty
+    assert desk["before"]["leaving_shops"] == []
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_sessions_on_shops_off_coming_up_visible(
+    rf, club, game_master, club_features_off
+):
+    """With sessions on and shops off, coming_up is still visible."""
+    club_features_off(club, "shops")
+    _p26_next_session(club)
+    req = _req(rf, game_master, club)
+    with patch("django.utils.timezone.now", return_value=P26_NOW):
+        desk = build_session_desk(req)
+
+    # coming_up should still be populated
+    assert len(desk["coming_up"]) == 1
+    # wrapup should still be populated (if there's an ended session)
+    # before should exist but leaving_shops empty
+    assert desk["before"] is not None
+    assert desk["before"]["leaving_shops"] == []

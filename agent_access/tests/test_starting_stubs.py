@@ -37,11 +37,18 @@ STARTING_LABELS = {
 
 STARTING_TEMPLATE = "agent_access/changes/preview/starting_equipment.html"
 
-# C6 (magic entitlement) is built, so only the other six kinds still refuse.
+# C5 (level grant/remove) and C6 (magic entitlement) are built, so only the
+# other four kinds still refuse.
 STUB_KINDS = [
     key
     for key in STARTING_KINDS
-    if key not in {"starting_magic_entitlement", "starting_magic_remove"}
+    if key
+    not in {
+        "starting_level_grant",
+        "starting_level_remove",
+        "starting_magic_entitlement",
+        "starting_magic_remove",
+    }
 ]
 
 
@@ -139,12 +146,13 @@ def test_router_refuses_unknown_table(mcp, gm_connection):
 
 
 @pytest.mark.django_db
-def test_router_routes_to_the_coins_stub(mcp, gm_connection):
-    """The coins remove kind is still a stub and refuses 'not built yet'."""
+def test_router_routes_to_the_built_coins_kind(mcp, gm_connection):
+    """The coins remove kind is built: the router reaches its validation."""
     _conn, secret = gm_connection
-    status, result = mcp(secret, "propose_starting_level_remove", table="coins")
+    status, result = mcp(
+        secret, "propose_starting_level_remove", table="coins", min_level=2, max_level=4
+    )
     assert status == 200
     assert result.get("isError") is True
     text = result["content"][0]["text"]
-    assert "not built yet" in text
-    assert STARTING_LABELS["starting_level_remove"] in text
+    assert "not built yet" not in text
