@@ -89,3 +89,9 @@ Additional demo data:
 5. Connect and call the `whoami` tool.
 
 The demo token is for local use only and must never exist on a hosted site. OAuth sign-in also works: pick **OAuth** in the Inspector, add no header, then sign in and approve a club where you are a game master.
+
+## Credits
+
+Spell names, levels and schools come from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, used for the spell scroll import. No full spell text is stored.
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. The SRD says to add no other Wizards attribution.
