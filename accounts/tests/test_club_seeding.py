@@ -11,7 +11,8 @@ from agent_access.models import AgentConnection, ProposedChange
 from character_options.defaults import DEFAULT_CLASSES
 from character_options.models import Background, CharacterClass, Species
 from downtime.models import DowntimeAction, DowntimePointRequest
-from items.models import Item
+from items.models import Item, ItemTag
+from items.tags import SRD_TAG_NAMES
 from map.models import HexMap, XPLevel
 from map.xp import DEFAULT_XP_TABLE
 from player_characters.models import Character, ItemNote
@@ -189,9 +190,55 @@ def test_seed_new_club_is_idempotent(club):
 
 def test_seed_new_club_return_value(club):
     result = seed_new_club(club)
-    assert set(result) == {"options", "starting_equipment", "general_store"}
+    assert set(result) == {"options", "starting_equipment", "general_store", "item_tags"}
     assert result["starting_equipment"].template_created is True
     assert result["general_store"].shop_created is True
+    assert set(result["item_tags"]) == {"tags_created", "srd_items"}
+
+
+def test_new_club_has_item_tags(club):
+    """A new club gets exactly the ten SRD item tags."""
+    seed_new_club(club)
+
+    tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
+    assert tag_names == set(SRD_TAG_NAMES)
+
+
+def test_new_club_longsword_has_tags(club):
+    """Longsword on a new club carries weapon, martial, sword, metal."""
+    seed_new_club(club)
+
+    longsword = Item.objects.get(club=club, name="Longsword")
+    tag_names = set(longsword.tags.values_list("name", flat=True))
+    assert tag_names == {"weapon", "martial", "sword", "metal"}
+
+
+def test_seed_new_club_item_tags_is_idempotent(club):
+    """Seeding twice does not create duplicate tags or duplicate item tags."""
+    seed_new_club(club)
+    first_tag_count = ItemTag.objects.filter(club=club).count()
+    longsword = Item.objects.get(club=club, name="Longsword")
+    first_tag_ids = set(longsword.tags.values_list("id", flat=True))
+
+    seed_new_club(club)
+
+    assert ItemTag.objects.filter(club=club).count() == first_tag_count
+    assert set(longsword.tags.values_list("id", flat=True)) == first_tag_ids
+
+
+def test_view_seeds_club_creates_item_tags(site_admin, login):
+    """Creating a club through the site-admin view creates the item tags."""
+    c = login(site_admin)
+    r = _post(c)
+    assert r.status_code == 200
+    club = Club.objects.get(slug="club-c")
+
+    tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
+    assert tag_names == set(SRD_TAG_NAMES)
+
+    longsword = Item.objects.get(club=club, name="Longsword")
+    tag_names = set(longsword.tags.values_list("name", flat=True))
+    assert tag_names == {"weapon", "martial", "sword", "metal"}
 
 
 def test_seed_new_club_item_count_matches_docs(club):
@@ -334,6 +381,30 @@ def test_seed_failure_rolls_back_via_direct_call(club, monkeypatch):
     assert Item.objects.filter(club=club).count() == 0
 
 
+def test_tag_srd_items_failure_rolls_back_club(club, monkeypatch):
+    """A failure in tag_srd_items rolls back the whole club seeding."""
+
+    def boom(club, **kwargs):
+        raise StartingEquipmentSeedError("tagging failed")
+
+    monkeypatch.setattr("accounts.club_seeding.tag_srd_items", boom)
+
+    # Nothing seeded yet
+    assert Item.objects.filter(club=club).count() == 0
+    assert ItemTag.objects.filter(club=club).count() == 0
+
+    with pytest.raises(StartingEquipmentSeedError):
+        with transaction.atomic():
+            seed_new_club(club)
+
+    # All rolled back: options, items, tags, starting equipment, general store
+    assert Species.objects.filter(club=club).count() == 0
+    assert CharacterClass.objects.filter(club=club).count() == 0
+    assert Background.objects.filter(club=club).count() == 0
+    assert Item.objects.filter(club=club).count() == 0
+    assert ItemTag.objects.filter(club=club).count() == 0
+
+
 def test_demo_new_club_parity():
     """Demo club and a new club have the same pack names, choice-group
     slugs, General Store stock names, and weighted items."""
@@ -407,6 +478,18 @@ def test_demo_new_club_parity():
         assert demo_weights[name] == weight, (
             f"{name} weight differs: demo={demo_weights[name]} new={weight}"
         )
+
+    # Item tags: demo club and new club carry the same ten SRD tags, and the
+    # same tagged items (e.g. Longsword) carry the same tags on both.
+    demo_tag_names = set(ItemTag.objects.filter(club=demo_club).values_list("name", flat=True))
+    new_tag_names = set(ItemTag.objects.filter(club=new_club).values_list("name", flat=True))
+    assert demo_tag_names == new_tag_names == set(SRD_TAG_NAMES)
+
+    demo_longsword = Item.objects.get(club=demo_club, name="Longsword")
+    new_longsword = Item.objects.get(club=new_club, name="Longsword")
+    assert set(demo_longsword.tags.values_list("name", flat=True)) == set(
+        new_longsword.tags.values_list("name", flat=True)
+    )
 
 
 def test_demo_weighted_items_are_not_on_new_club():

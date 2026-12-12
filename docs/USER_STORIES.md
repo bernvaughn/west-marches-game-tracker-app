@@ -1427,7 +1427,22 @@ Two stories. Weight and value are read-only. Nothing is edited here.
 - A "No weight listed" filter shows only items with no weight set. It combines with the existing filters (magic type, rarity, retired, hidden).
 - The table stays compact on phones.
 
-## Round 24: menu icons, categories, and role colours (2026-11-26)
+## Round 24: stacked item weight per bundle and corrected seed weights (2026-12-10)
+
+**U268 Give stacked items a weight per bundle.** As a club admin, I want to set a weight that covers multiple units for stacked items (e.g., "2 lb per 1,000 ball bearings"), so the SRD weights for ammunition and small gear are accurate. *(items, player_characters, shops, starting_equipment)*
+- `Item.weight_hundredth_lb` now means "weight of `weight_units` units" (default 1). Per-unit weight is `weight_hundredth_lb / weight_units`. Total weight for N units is `weight_hundredth_lb * N / weight_units`, computed with exact Fraction math and rounded once at the end.
+- Display shows "2 lb per 1,000 ball bearings" where a per-unit weight was shown before. A single ball bearing never shows "0.0 lb"; it shows "<0.01 lb" or the exact fraction.
+- Non-stacked items keep `weight_units = 1`.
+- Item forms, admin, catalogue (including sort by weight), character sheet, print views, `propose_item` / `propose_item_update`, item lookup in MCP, `describe_mcp`, snapshots, undo, the rename and stacked-conversion code, and seeding all handle it.
+- `convert_to_stacked` with a factor: today one old item becomes N units. Keep the total weight the same: set `weight_units` to N where the item had a weight.
+
+**U269 Correct seeded ammunition and gear weights.** As a club admin, I want the seeded stacked items (Arrows, Crossbow Bolts, Firearm Bullets, Sling Bullets, Needles, Caltrops, Ball Bearings, Spikes Iron) to have their correct SRD 5.2 bundle weights, so players carry the right weight. *(items, shops, starting_equipment)*
+- Seed values (SRD 5.2): Arrows 1 lb per 20; Crossbow Bolts 1.5 lb per 20; Firearm Bullets 2 lb per 10; Sling Bullets 1.5 lb per 20; Needles 1 lb per 50; Caltrops 2 lb per 20; Ball Bearings 2 lb per 1,000; Spikes Iron 5 lb per 10.
+- Extend `seed_item_weights` (dry run by default, `--apply`, `--club` or `--all`). It already fills blanks. Also corrects these stacked items when `weight_units` is 1 and the weight is exactly an old seeded value or a known stand-in for it: Ball Bearings 1.00 or 0.01 lb; Caltrops 1.00 or 0.10; Spikes Iron 5.00; Crossbow Bolts 0.10; Arrows 0.05. Never changes any other value an admin set. The dry run prints old and new. Running twice changes nothing.
+
+**U154 Give items a weight** and **U152 Catch up existing clubs** updated: the catch-up command now also corrects the listed stale stacked-item weights and sets `weight_units`. The "Weight (U154-U156)" summary line now includes U268-U269.
+
+## Round 25: menu icons, categories, and role colours (2026-11-26)
 
 The hamburger menu has grown with every epic: Character, Town, Map, Club, Account, plus Game master and Club admin lists. It is text only, and people who are both players and game masters cannot tell at a glance which links are for them to play and which are for running the club. This round adds icons, regroups links by use, and colours role-only links with a key.
 
@@ -3072,6 +3087,327 @@ This round adds user stories for the Town view. The Shops page becomes Town and 
 6. Kind sign colours decided at build time.
 7. Art scale rule is a testable ratio (figure height at most half of shortest building).
 8. Every proposal above that the owner did not give.
+
+## Round 47: shop shelves and departments (2026-12-11)
+
+This round adds user stories for shop shelves and departments. It is docs only: it changes no code, no templates, and no migrations. It builds on the shop page (U34), sold-out shops (U187), bundles (U123-U131), the buy modal (U31), item details (U95) and item tags (U204, U205).
+
+The owner wants buying to feel like the shop street. Today a shop page is a table (`shops/browse/_stock.html`). The new default is shelves: each item sits on a shelf with its icon, and a shelf label shows its name and price. Items sit in departments, such as Weapons or Potions. A button switches back to the table.
+
+### Rules every story shares
+1. **Shelves by default.** A shop page opens as shelves. A button switches to the table. The app remembers the choice.
+2. **Departments come from tags.** Each shop has its own list of department tags, in priority order. The tags are the club's item tags (U204). An item goes in the highest-ranked department whose tag it has. Every other item goes in "General", which shows last.
+3. **Empty departments are not shown.** This includes "General".
+4. **The label keeps the facts.** Price, sold out, and bundle information stay visible on the shelf label. They are text, never colour or a hover alone.
+5. **Same rules as the table.** Shelves show the same rows as the table: same stock, same prices, same retired-item hiding, same sold-out rule. Shelves change how rows look, not which rows exist or what they cost.
+6. **For everyone.** The shelves work with a keyboard, a screen reader, and a phone.
+
+### Stories
+
+**U255 Shelves are the default.** As a player, I want a shop page to open as shelves, so buying feels like walking the shop street. *(shops)*
+- Shelves are the default for every shop and every person who has not chosen the table.
+- The shop banner, counter, balance line, "Everything here has been sold." banner and "Your inventory" panel stay as they are (U34, U44, U187).
+- A shop with no stock rows still shows "Nothing in stock right now."
+- Acceptance: a person with no saved choice opens a shop with stock and sees shelves, not the table; the banner and inventory panel look as before.
+
+**U256 Switch between shelves and table.** As a player, I want a button that switches between shelves and the table, and I want the app to remember my choice, so I see the view I like every time. *(shops)*
+- The button sits in the shop toolbar next to Search and "I can afford". It names the view it switches to ("Show table" or "Show shelves"). It is not an icon alone.
+- The choice is remembered on this device and applies to every shop in every club.
+- A link with `?view=table` or `?view=shelves` also opens that view, and sets the remembered choice. This keeps the button working without JavaScript.
+- Buying from either view keeps the person in that view.
+- The player stall page (U64) is not changed by this round (open question 5).
+- Acceptance: choosing the table, then opening another shop, shows the table; reloading keeps it; choosing shelves again keeps shelves; with JavaScript off, the button still switches the view.
+
+**U257 An item on a shelf.** As a player, I want each item to show its icon, with its name and price on a shelf label, so I can see what is for sale at a glance. *(shops, items)*
+- The icon is the item's optional emoji symbol. An item with no symbol shows a neutral placeholder icon, so every item takes the same space.
+- The label shows the item name and the price in coins (U29), like the table's Price column.
+- The label shows the need-more cue ("Need 2 gp more") when the selected character cannot pay, as the table does.
+- Description, weight and loot preview are not on the label. They are in the item details (U258).
+- A long name wraps on the label. It never cuts off or spills out of the item.
+- Acceptance: each shelf item shows an icon or placeholder, the name and the price; the price equals the table's price for the same row; a long name wraps and stays inside its item.
+
+**U258 Click an item to buy or see details.** As a player, I want to click an item to buy it or to see its details, so I do not hunt for a small button. *(shops, items)*
+- The whole item is one control, and a second small "i" control beside it opens the item details (U95). The two controls do not nest.
+- When the selected character can buy the item, the item control opens the buy modal (U31), the same one the table's Buy button opens.
+- When the character cannot buy (no character, dead or archived character, or a sold-out item), the item control opens the item details instead. The reason text from the table ("You have no character in this club.") shows there.
+- Every rule of the buy modal stays: price check, stock check, inventory lock and character rules. The shelf adds no new way to buy.
+- Each item control has a plain link behind it that works without JavaScript, as the Buy button does today (U31).
+- Acceptance: clicking an affordable in-stock item opens the buy modal for that row; clicking a sold-out item opens details and offers no Buy; the "i" control opens details for any item; the same actions work by keyboard.
+
+**U259 A shop's department list.** As a club admin, I want to set a list of department tags on each shop, in priority order, so the shop's shelves are sorted the way I want. *(shops, items)*
+- The shop form has a "Departments" field. It is an ordered list of the club's item tags. An admin adds a tag, removes it, and moves it up or down. The order is the priority order.
+- A tag appears at most once in a shop's list. Only tags from the shop's own club can be picked. At most 12 tags per shop.
+- The department heading shows the tag's name. A department has no name of its own.
+- A new shop has an empty list, so all its items go in "General".
+- "General" is not a tag and cannot be put in the list. It is always last.
+- Acceptance: an admin saves a list of three tags in a chosen order and reopens the form to see the same order; a tag from another club is refused; the same tag twice is refused; a player cannot edit the list.
+
+**U260 Which department an item goes in.** As a player, I want each item to appear in exactly one department, so I never see an item twice. *(shops, items)*
+- An item goes in the highest-ranked department in the shop's list whose tag the item has (U205). Rank one is the highest.
+- An item with none of the listed tags goes in "General".
+- An item with several listed tags goes in the highest-ranked one only.
+- Two bundle lines of the same item (U123-U131) have the same tags, so they sit in the same department, each as its own shelf item.
+- A generated item (U210, U211) uses its own inherited tags, so no extra rule is needed.
+- Within a department, items sort by name, then by bundle size, like the table today.
+- A retired tag is skipped when choosing a department (open question 2).
+- Acceptance: with the list [Potion, Weapon], an item tagged weapon and potion appears under Potion only; an item tagged armor appears under General; a stacked item with two bundle sizes appears twice in one department.
+
+**U261 Department headings.** As a player, I want shelves grouped under department headings, with empty ones hidden and General last, so I can find what I need. *(shops)*
+- Each department has a heading with its name, then a shelf of its items. Departments follow the shop's priority order. "General" comes last.
+- A department with no items is not shown. If every item has a listed tag, "General" is not shown.
+- A shop with an empty list shows one plain shelf of all its items with no heading (open question 3).
+- A department whose items are all hidden by Search or "I can afford" is hidden while the filter is on, and shows again when the filter clears (U263).
+- Acceptance: a shop with a list of three tags and items in only two of them shows two departments in priority order, then General if any item has none of the tags; no empty heading shows.
+
+**U262 Sold out and bundles stay visible.** As a player, I want the shelf label to say when an item is sold out and what bundle I am buying, so I do not click on something I cannot get. *(shops)*
+- A sold-out item stays on its shelf, in its department, dimmed, with a "Sold out" text badge on the label (U187). It does not move to the end of its department.
+- A limited item shows its amount left on the label ("3 left"); an unlimited item shows no amount, or "Unlimited" (open question 4).
+- A stacked item (U123-U131) shows its bundle on the label ("bundle of 100 arrows"), using the same words as the table's bundle label.
+- Dimmed text still meets contrast. The sold-out badge never relies on colour alone.
+- A department whose items are all sold out still shows.
+- Acceptance: a sold-out item shows the "Sold out" badge and is dimmed; a stacked item shows its bundle text; a limited item shows the amount left; all of these show with no hover.
+
+**U263 Search and "I can afford" on shelves.** As a player, I want Search and "I can afford" to work on shelves, so the toolbar means the same in both views. *(shops)*
+- Search matches item names, as it does for the table. The toolbar controls are the same in both views.
+- Both filters apply to shelves and the table. The table's filter state carries over when the person switches view.
+- When no item matches, the same "No items match." text shows, and no department heading shows.
+- After a buy swaps the stock, the filters re-apply (as today).
+- Acceptance: typing a name hides other items and any department left empty; clearing it shows them again; switching to the table keeps the search text.
+
+**U264 Shelves by keyboard.** As a player using a keyboard, I want to reach and use every shelf item, so I can shop without a mouse. *(shops, accessibility)*
+- Tab order follows the visual order: departments in priority order, items in shelf order. Each item has one tab stop for the item control, and one for its "i" control.
+- Enter or Space on the item control does what a click does (U258).
+- The focus ring is clearly visible on the item, on both themes.
+- Focus does not get lost when a buy swaps the stock. It returns to the same item, or to the toolbar when that item is gone.
+- The switch button is reachable and works with Enter or Space.
+- Acceptance: a person can tab to an item, open the buy modal with Enter, and close it with Escape, with focus returning to the same item.
+
+**U265 Shelves for a screen reader.** As a screen reader user, I want the shelves to be read as headings and lists with clear names, so I can browse by department. *(shops, accessibility)*
+- Each department heading is a real heading at the level under the shop title.
+- Each shelf is a list, and each item is a list item, so the reader announces "list, 5 items".
+- The item control's name reads in full: for example "Longsword, 15 gp, 3 left. Buy." or "Potion of Healing, sold out. Details."
+- The icon is decorative and hidden from readers. The label text carries all meaning.
+- The switch button says which view it shows, and a status line announces the change ("Showing shelves").
+- Acceptance: a reader moves by headings to a department, hears each item's name, price, stock and action; icons are skipped.
+
+**U266 Shelves on a phone.** As a player on a phone, I want the shelves to fit my screen and be easy to tap, so I can shop between sessions. *(shops)*
+- At 390 px wide, shelves use two columns or fewer and never need a sideways scroll. Long names wrap.
+- Each item control is at least 44 px high and wide.
+- Department headings and the toolbar wrap. The toolbar stays above the shelves, as the table's does today.
+- The buy modal and details modal work as they do from the table.
+- Acceptance: at 390 px there is no horizontal scroll on a shop with 40 items across five departments; a thumb can tap one item without hitting its neighbour.
+
+**U267 Existing shops on release.** As a club admin, I want existing shops to work on release with no setup, so nothing breaks. *(shops)*
+- Existing shops have an empty department list, so they show one plain shelf of every item.
+- No data is changed for the table or for buying. Prices, stock and ledger entries are as before.
+- The seeded General Store and other seeded shops get no departments automatically. An admin sets them.
+- Acceptance: after release a shop with stock opens as shelves with every item in one shelf; the table shows the same rows, in the same order, as before.
+
+**A63 Agents read and propose departments.** As a game master's agent, I want to read a shop's department tags and propose changes to them, so a new shop can be set up with its departments. *(agent_access, shops)*
+- The shop read tools (A9) return the ordered list of department tag names.
+- `propose_shop` and the shop update proposal accept an optional ordered `departments` list of tag names. Names match case-insensitively. An unknown or retired tag is refused with a clear message.
+- The same limits as U259 apply: no repeats, at most 12.
+- The admin review page shows the list in the before and after table (A11). Nothing changes until a club admin approves.
+- `describe_mcp` documents the field.
+- Acceptance: a proposal with `["Potion", "Weapon"]` shows as two ordered tags on the review page; a proposal with an unknown tag is refused; `get_shop` shows the saved list.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Shelves are the default, a button switches, the choice is remembered | The shop page is a table (`_stock.html`). Nothing on the site remembers a view choice. | New remembered choice per device. No account setting and no migration. |
+| Department tags per shop, in priority order | `Item.tags` and `ItemTag` exist (#931). `Shop` has no tag list. The form, view and tag screens are still in other open tasks. | New ordered list on the shop. Shelves work as soon as items are tagged. Until then, everything is in General. |
+| Highest-ranked tag wins | An item can have any number of tags (U205). | One department per item, no duplicates. |
+| Retired tags (U204; the retire rule is open) | Round 44 leaves "refuse or hide" undecided. | A retired tag is skipped for sorting (open question 2). |
+| Empty departments hidden, General last | Not applicable today. | Also applies after Search and "I can afford". |
+| Sold out stays visible (U187) | The table dims the row, shows a badge, and hides Buy. | Shelf item is dimmed with the same badge and opens details only. |
+| Bundle information (U123-U131) | Table shows a bundle label under the name. | The label shows the same text. Same item, two bundle sizes: two shelf items. |
+| Price and need-more cue | Price column and "Need … more" text. | Same figures on the label. |
+| Buy modal (U31) and inventory lock | Buy button opens the modal; the view checks every rule. | The item control opens the same modal. No new buying path. |
+| Item details (U95) | "i" icon beside the name. | Separate "i" control beside the item. |
+| Search and afford filter (`shop_stock_filter.js`) | Filters `tr[data-stock-row]` rows only. | Must also filter shelf items and hide empty departments. |
+| Stock swap after a buy (`#stock` swap) | Swap re-runs the filter. | Shelves re-apply filters and restore focus after the swap. |
+| Player stalls (U64) | Own table page. | Not changed (open question 5). |
+| Round 46 Town and Round 45 toggles | Shop page "Leave" goes to Town. Shops off hides shops. | No conflict. Shelves live inside the shop page. |
+| Shop forms, MCP shop proposals (A10, A11) | Fields are fixed. | A63 and U259 add one field. |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 47, stories U255 to U267 and A63.
+- `docs/DATA_MODEL.md`: adds a note for department tags under shops.
+
+### Out of scope
+1. Code, templates and migrations. This round is docs only.
+2. The build story that makes shelves and departments.
+3. Shelf art, colours and icons (the build story picks them; they use the existing look).
+4. Department headings for the table, and shelves on the player stall page (open question 5).
+5. A new item-symbol picker. Items keep their current optional symbol.
+6. Restock rules and "notify me" (still open in Round 38).
+
+### Open questions
+1. **Where is the choice stored?** Proposal: on this device, read by the server so the page does not flash the wrong view. The alternative is an account setting, shared by phone and desktop, which needs a stored field.
+2. **A retired tag in a shop's list.** Proposal: it stays in the list, is skipped when sorting, and is marked "retired" in the form. This follows the open "retire a tag in use" question in Round 44.
+3. **Heading for a shop with no departments.** Proposal: show no heading and one plain shelf. The alternative is a "General" heading.
+4. **Unlimited stock on the label.** Proposal: show nothing for unlimited, and "N left" only when limited. The table says "Unlimited".
+5. **Table grouping and stalls.** Should the table also group by department? Should player stalls (U64) have shelves? Proposal: no to both, for now.
+6. **One click or two to buy.** Proposal: click buys when allowed; the "i" control shows details. The alternative: click always opens details, with a Buy button inside it.
+7. **Who may set departments.** Proposal: club admins only, as for the rest of the shop form.
+8. **Seeding.** Should the General Store and new clubs get starting departments (Weapons, Armor, Potions) from the SRD tags? Proposal: no, an admin sets them.
+
+### Decisions made without the owner
+1. Round 47, U255 to U267 and A63 numbering.
+2. The department tags are the club's item tags (U204), not a separate list of names.
+3. The remembered choice is per device, not per account, and applies to every shop and club.
+4. A plain `?view=` link also sets the view, so the button works without JavaScript.
+5. The whole item opens the buy modal when buying is allowed; a separate "i" control opens details. Otherwise the item opens details.
+6. An item with no symbol shows a neutral placeholder icon.
+7. At most 12 department tags per shop.
+8. A sold-out item keeps its place on its shelf. It does not move last.
+9. Search and "I can afford" apply to shelves, and an emptied department hides.
+10. Existing and seeded shops start with an empty list, so they show one plain shelf.
+11. The table view, and player stalls, are not changed.
+12. Agents get a read and a propose field (A63), with the usual admin approval.
+13. Phone rule: two columns or fewer at 390 px, tap targets at least 44 px.
+
+## Round 48: mini adventures in downtime actions (2026-12-11)
+
+This round adds user stories for mini adventures in downtime actions. It is docs only: it changes no code, no templates, and no migrations. It builds on the downtime action (D2), the weighted pick and wheel (D3), the ledger note (D9), the action detail table (D10), the replay (D11), character stats (U116), death and archive (U138-U147), item tags (U204, U205), the Town view (U240), the agenda (U70), feature toggles (Round 45), and the MCP downtime tools (A16-A19, A23, A24).
+
+The owner wants to overhaul downtime actions so that instead of one loot table, a player goes through a few choose-your-own-adventure prompts with prerequisites that lead to outcome loot tables. Show only chosen "potential awards", for example "wolf pelts, wolf teeth + 2 other potential items", with secret awards behind some paths.
+
+### Rules every story shares
+1. **Optional adventure.** An adventure is optional on a downtime action. A plain action with one table keeps working, and so does every existing action.
+2. **A tree of prompts.** A prompt has choices. A choice leads to another prompt or to an outcome table. Each prompt is reached from one choice (no loops, no merging). At most 4 prompts on any path, at most 6 choices per prompt.
+3. **Gates.** A choice has at most one gate: an item the character holds, an item tag (the character holds an item with that tag), or an ability score at or above a fixed value (1 to 30). No dice, no skills, no item boosts. These may come later (out of scope).
+4. **Item and tag gates show locked.** Item and tag gates show as locked with the requirement ("Needs: Wolf bait", "Needs an item tagged Light"). An ability-gated path is hidden when not met, and its awards are not counted.
+5. **Gate checks the sheet as it is now.** Nothing logs stat or item changes. No other anti-abuse measures.
+6. **Points spent at start, choices cannot be undone.** Points are spent when the adventure starts. Choices cannot be undone. Progress is saved, so leaving and coming back resumes at the same prompt.
+7. **Awards shown and secret.** The action lists the awards the GM chose to show, plus "+ N other potential items". Other awards stay secret until they are won.
+8. **The end is the same as today.** A weighted pick in the outcome table, the wheel (D3), the reward, and the ledger.
+
+### Stories
+
+**D12 An adventure is optional.** As a club admin, I want an action to work with or without an adventure, so plain actions with one table keep working exactly as before. *(downtime)*
+- The action form has an "Add an adventure" section. Without it, the action behaves exactly as D2: one table, one spend, wheel.
+- Existing actions are unchanged.
+- Acceptance: a plain action spends points and picks one entry as before; an action with an adventure starts the adventure instead of the single-table pick.
+
+**D13 Build an adventure.** As a club admin, I want to build an adventure tree of prompts, choices, gates, and outcome tables, so the action becomes a choose-your-own-adventure. *(downtime)*
+- The club admin form lets the admin add prompts (text), choices (label, optional hint, optional gate, goes to: new prompt or outcome). Limits from rule 2: at most 4 prompts on any path, at most 6 choices per prompt.
+- Every prompt needs at least one ungated choice, so nobody is stuck. Every path must end in an outcome with at least one entry.
+- Saving validates the whole tree and lists all problems at once (like A24). Only club admins can edit.
+- Acceptance: a loop, an empty outcome, an all-gated prompt, a 5th prompt, and a 7th choice are each refused; a valid tree saves and reopens as saved.
+
+**D14 Outcome tables.** As a club admin, I want each outcome to be a weighted table like D2, plus a "Show to players" tick per entry, so I control what players see. *(downtime)*
+- Each outcome has a table: label, weight, coins, items, order (as D2), plus a "Show to players" boolean per entry, default on.
+- Chances are shown to the admin as percentages.
+- Acceptance: two outcomes with different tables; an entry with the tick off is flagged secret.
+
+**D15 Walk through an adventure.** As a player, I want to start an adventure on the Downtime page, see one prompt at a time, make choices, and reach a wheel and reward, so the adventure plays like a mini game. *(downtime, player_characters)*
+- On the Downtime page (U25 character) the player taps "Start the adventure": a confirm modal shows the cost; points are spent; the first prompt shows with its choices; each pick shows the next prompt; the last pick shows the wheel for that outcome, then the reward.
+- One prompt at a time. Works without JavaScript (plain pages).
+- Acceptance: a 3-prompt path ends in a result; the balance dropped once, at the start.
+
+**D16 Gated choices.** As a player, I want choices with gates to show as locked or hidden based on what my character has or can do, so I know why I cannot pick them. *(downtime, player_characters)*
+- Item gate: the character holds at least 1 of the item; stacks count; the item is not used up.
+- Tag gate: the character holds at least 1 item with the tag.
+- Ability gate: the ability score (Strength...Charisma) is at or above the fixed value; a blank score counts as not met (U116).
+- Item and tag gates show as locked with the requirement and cannot be picked. Ability-gated choices are hidden when not met.
+- The server re-checks at the moment of the pick, so a stale page cannot pick a locked choice.
+- Acceptance: each gate type, met and unmet; a locked choice picked by a crafted request is refused; a hidden choice is absent from the page.
+
+**D17 Choices cannot be undone.** As a player, I want my choices to be final, so the adventure has weight and I cannot retry a path. *(downtime)*
+- No back button, no restart, no refund. Reload or leave: the Downtime page shows "Continue <action>" for that character and resumes at the same prompt.
+- One unfinished run per character and action. A character who is dead or archived cannot continue (U138-U147) until fixed; points stay spent. A run may finish after the action's end date.
+- Acceptance: reload at prompt 2 shows prompt 2 with the earlier pick listed; no way to change it; starting again is a new spend.
+
+**D18 Potential awards on the action.** As a player, I want the action card and detail to show the awards the GM chose to show, plus "+ N other potential items", so I know what I might get without seeing secret awards. *(downtime)*
+- The action card and detail list the shown awards by name, then "+ N other potential items" where N is the number of secret entries counted across the paths the character can see.
+- Replaces the D10 table for adventure actions (no chances shown). Plain actions keep the D10 table.
+- Acceptance: "Wolf pelts, wolf teeth + 2 other potential items"; with N = 0 no "+" text.
+
+**D19 Potential awards on each choice.** As a player, I want each choice to show the awards reachable through it, so I can weigh my options. *(downtime)*
+- Under each choice the shown awards reachable through it, plus "+ N other". Dedupe by name.
+- A locked choice shows its awards too. A hidden (ability) choice shows nothing.
+- A choice whose awards are all secret shows only "+ N other potential items".
+- Acceptance: two sibling choices show different lists; a locked choice shows lock and awards.
+
+**D20 Secret awards.** As a club admin, I want secret awards to stay secret until won, so players cannot read them in the page source. *(downtime)*
+- A secret entry's name, items, and coins are not sent to the page (not just hidden by CSS) until won.
+- On the wheel its slice reads "?" and is neutral; the result reveals it.
+- Agent read tools (A64) hide it from non-admin readers (agents propose for admins, so they see all; players' pages and player-facing JSON must not).
+- Acceptance: page source of a player view has no secret name.
+
+**D21 The result remembers the path.** As a player, I want the result and history to show the choices I made, so the adventure tells a story. *(downtime, ledger)*
+- DowntimeResult stores the choices made. Result modal and character history show the path in plain words.
+- Ledger note: "Downtime: Hunt the wolves - Follow the tracks, Wait at the ford - Wolf pelts". No link (D9). Club ledger filter for downtime still works. Replay (D11) replays the same result.
+- Acceptance: the result modal lists the prompts and choices in order; the ledger note includes the path.
+
+**D22 Existing actions and toggles on release.** As a club admin, I want every existing action to spend as before, so the release changes nothing for clubs that do not use adventures. *(downtime)*
+- No change to existing data. Downtime off (Round 45) hides adventures; in-progress runs are kept and restored.
+- Town (U240) building, agenda (U70), and "has no rewards" rules unchanged.
+- Acceptance: after release every action spends as before.
+
+**A64 Agents read and propose adventures.** As a game master's agent, I want to read and propose downtime actions with nested adventures, so a GM can set up adventures through their agent. *(agent_access, downtime)*
+- `propose_downtime_action` and update accept an optional nested `adventure` (prompts, choices, gates by item id or tag name or ability name and value, outcomes with entries and a `shown` flag). `get_downtime_action` returns it.
+- Same limits as D13; `validate` (A24) reports all problems; admin review shows before/after and the preview (A23); nothing applies until approval; items in a bundle by temp id (A20).
+- `describe_mcp` documents it.
+- Acceptance: a valid 2-prompt proposal reviews and approves; a loop is refused with every problem named.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Optional adventure | `DowntimeAction` + `DowntimeEntry` only; `downtime.services.spend()` picks one entry at once | spend() stays for plain actions; adventures start a run |
+| Points spent at start | `spend()` already writes the spend entry before the pick | Same entry kind, new source text |
+| Wheel (D3) draws every entry label | Every entry gets a slice | Secret entries need "?" labels (D20) |
+| D10 table shows chances | Table with weight percentages | Not for adventure actions |
+| D9 ledger note, no link | Note with action and entry | Longer note with the path |
+| Gates | `Item.tags` + `ItemTag` (U204/U205, tag retire rule open, Round 44); `Character.strength...charisma` null or 1-30 | "Holds are not a separate record" so owned = held (DATA_MODEL); inventory lock does not matter because gates consume nothing |
+| U25 one character everywhere | The run belongs to the top-bar character | Run uses the selected character |
+| Dead/archived (U138-U147) | `life.require_can_act` on spend | Also on every pick |
+| Agenda (U70), Town (U240), toggles (Round 45) | Unchanged | Unchanged |
+| MCP A16-A19, A23, A24 | Extended by A64 | Adventure fields added |
+| Anti-abuse | A player can change a score or buy an item to pass a gate | Accepted by the owner |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 48, stories D12 to D22 and A64.
+- `docs/DATA_MODEL.md`: adds a note for adventure prompt, choice, gate, outcome table, and adventure run under downtime.
+
+### Out of scope
+1. Code, templates, migrations; the build story.
+2. Skills, rolls, and item boosts.
+3. Consuming a gate item.
+4. Shared outcome tables.
+5. Loops and merged paths.
+6. Several gates on one choice.
+7. Anti-abuse measures.
+8. Art.
+
+### Open questions
+1. **Does "other potential items" count entries or distinct items?** Proposal: entries.
+2. **May one outcome table be shared by several paths?** Proposal: no, each path owns its table.
+3. **May a choice carry two gates (item AND score)?** Proposal: one for now.
+4. **Edit or delete a prompt or choice while runs are in progress or used.** Proposal: text always editable; delete refused while a run stands on it or a past result used it.
+5. **Should gate items be used up as an option later?** Proposal: later, not now.
+6. **Retired tag or retired item as a gate.** Proposal: still counts; the form marks it retired (follows Round 44 open question).
+7. **Should secret slices show "?" on the wheel, or should the wheel show only shown entries' slices?** Proposal: "?".
+8. **Do locked choices show their awards?** Proposal: yes.
+9. **A character that cannot continue (dead/archived): refund points?** Proposal: no.
+10. **Plain actions may also hide entries?** Proposal: yes with the same flag; then D10 shows shown rows, "+ N other", and no chances.
+
+### Decisions made without the owner
+1. Round 48, D12 to D22 and A64 numbering (main ends at U267, D11, A63).
+2. Tree shape with no loops or merges; limits 4 prompts and 6 choices per prompt.
+3. One gate per choice: item, tag, or ability.
+4. At least one ungated choice per prompt; every path ends in an outcome with at least one entry.
+5. Gate item is not used up; blank ability counts as unmet.
+6. Secret awards are not sent to the page; wheel shows "?" slices.
+7. Progress saved and resumed; no refund; run finishes after end date.
+8. N counts entries; plain actions keep D10 chances.
+9. Saving validates the whole tree and lists all problems.
+10. Locked choices show their awards; hidden choices show nothing.
+11. Agents get A64 with the usual admin approval and bundle temp ids.
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*

@@ -319,6 +319,7 @@ EXCLUDED = {
     "shops:stock_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:favorite_toggle": "POST only; htmx endpoint for favorite toggle.",
     "shops:stall_favorite_toggle": "POST only; htmx endpoint for stall favorite toggle.",
+    "wishlist:toggle": "POST only; htmx endpoint for wishlist toggle.",
     "map:request_approve": "POST only.",
     "map:request_decline": "POST only.",
     "map:request_bulk_approve": (
@@ -390,6 +391,12 @@ EXCLUDED = {
     "character_options:restore": "POST only.",
     "character_options:delete": "GET shows confirm modal; POST deletes.",
     "character_options:move": "POST only.",
+    # items:tags - admin only, HTMX modals
+    "items:tag_create": "Admin create modal; POST only for non-HTMX.",
+    "items:tag_rename": "Admin edit modal; POST only for non-HTMX.",
+    "items:tag_retire": "POST only.",
+    "items:tag_restore": "POST only.",
+    "items:tag_delete": "GET shows confirm modal; POST deletes.",
     # play_sessions schedule - club-scoped, need specific session/club state
     "play_sessions:session_create": "Needs a club and GM; create form.",
     "play_sessions:session_edit": "Needs an existing session PK; edit form.",
@@ -561,6 +568,7 @@ def _build_pages() -> list[Page]:
             "gm",
             lambda d: reverse("items:index", args=[d.slug]) + "?q=rope",
         ),
+        P("items-tags", "club_admin", _c("items:tags")),
         P("items-create", "gm", _c("items:create")),
         P("items-detail", "alice", _c("items:detail", "item.pk")),
         P("items-where-to-buy", "alice", _c("items:where_to_buy", "item.pk")),

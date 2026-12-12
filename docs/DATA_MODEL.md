@@ -79,6 +79,7 @@ The site admin "new club" form creates a club and seeds it in one transaction.
 | Starting equipment | Active template named "2024 D&D Default". Holds class entries, background entries, and level rows (levels 2-20) that grant a coin bag, 0 flat coins. Each "X or Y" option of the 2024 PHB is a choice group (see below). |
 | Starting packs | The seven standard packs (Explorer's, Priest's, Dungeoneer's, Burglar's, Scholar's, Diplomat's, Entertainer's) are containers with their PHB contents as fixed slots. A character can open them. |
 | Shops | General Store run by Mabel Packwell (halfling grocer), sells at 100%/buys at 75%, stocks all Adventuring Gear plus ammunition, unlimited quantity, in "Always open" rotation at street position 0. Stacked ammunition is stocked as bundle lines whose bundle size matches the item's unit size. |
+| Item tags | The ten SRD item tags (weapon, sword, martial, light, metal, armor, medium, heavy, shield, ammunition), with the seeded SRD items tagged (for example Longsword gets weapon, martial, sword, metal). |
 
 ### Not seeded
 
@@ -95,6 +96,7 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 - `seed_pack_containers --club <slug>` configures the packs only. It skips a pack that already has slots.
 - `seed_general_store --club <slug>` adds the General Store to an existing club. It never runs automatically; a deleted shop does not return on its own.
 - `seed_item_weights --club <slug> --apply` backfills SRD and gear-list weights onto seeded items whose weight is blank for an existing club. Use `--all` instead of `--club <slug>` to backfill every club. Dry run without `--apply`; never overwrites an admin-set weight. Idempotent.
+- `seed_item_tags --club <slug> --apply` creates the ten SRD item tags and tags the seeded SRD items on an existing club. Dry run without `--apply`; never removes or renames an admin tag. Idempotent.
 
 ### Choice groups in the default template
 
@@ -122,7 +124,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 
 - **Item**: belongs to a club. Name, description, traits and other details, a value in copper (I1), and an optional emoji symbol shown before the name (U44). Items already held or in the ledger are retired rather than deleted. A "unique" item is just an item a shop stocks one of or a game master gives out once; nothing is tracked individually. New clubs start with the default catalogue (171 items). **`is_container`** (bool, default false) marks an item as openable. **`no_starting_equipment`** (bool, default false, label "Not allowed as starting equipment"); hides the item from the magic starting pick list; set by admin or via MCP item proposals.
 - **Coin range fields**: **`coins_min_cp`** (int, nullable), **`coins_max_cp`** (int, nullable), **`coins_round_cp`** (int, nullable) define a coin range for a container item. All amounts are in copper. A container with a coin range rolls one amount when opened. DB CHECK constraints (migration 0012): both ends or neither; `max >= min`; `max >= 1`; `step >= 1`; step only with a range. "At least one multiple of step in range" is enforced by `validate_coin_range`, not by a DB constraint. "Only on a container" is enforced in forms and MCP, not in the DB; toggling `is_container` off clears the range.
-- **Stacked item fields**: **`is_stacked`** (bool, default false) marks an item that is sold in bundles but used one unit at a time; an item is a container or stacked, never both. **`unit_name`** (char, 40, blank) names the unit, such as `sheet`, `ft`, or `arrow`; unit names are never pluralised. **`value_units`** (positive int, default 1) is the number of units that `value_cp` covers (1 for normal items). CHECK rules: a stacked item cannot be a container; `value_units` is at least 1; a stacked item must have a non-blank `unit_name`.
+- **Stacked item fields**: **`is_stacked`** (bool, default false) marks an item that is sold in bundles but used one unit at a time; an item is a container or stacked, never both. **`unit_name`** (char, 40, blank) names the unit, such as `sheet`, `ft`, or `arrow`; unit names are never pluralised. **`value_units`** (positive int, default 1) is the number of units that `value_cp` covers (1 for normal items). **`weight_units`** (positive int, default 1) is the number of units that `weight_hundredth_lb` covers (1 for normal items). For stacked items, `weight_hundredth_lb` is the weight of `weight_units` units (e.g., 200 for 2 lb per 1,000 ball bearings). CHECK rules: a stacked item cannot be a container; `value_units` is at least 1; `weight_units` is at least 1; a stacked item must have a non-blank `unit_name`; non-stacked items keep `weight_units = 1`.
 - **Container slot**: belongs to a container item. `chance_pct` (1–100), `unknown` (bool, masks the slot as `???` before opening), `position` (order). At least one slot or a coin range is required.
 - **Container slot option**: one row per possible outcome in a slot. `item` (FK Item, PROTECT), `qty_min`, `qty_max` (range, min≤max), `weight` (≥1). One option = fixed entry; several = weighted "pick one" table. Roll order: chance check, then weighted pick, then uniform quantity in [min, max].
 - **Container opening**: links one `opened` ledger entry to the container item, the character, and a JSON `result` (per-slot outcomes in slot order). Write-once; drives the replay and result page. The opening stores the rolled coins in **`coins_cp`** (int, default 0). Old rows hold 0. The ledger entry may carry one item-less coin line (a `Line` with `item=None`, `quantity=0`, `coins=N`) when `N > 0`. The `result` list stays slot outcomes only.
@@ -177,6 +179,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Rotation**: a name, an open date, and an optional close date (S2). An empty close date means always open, which is how always-open shops (U5) work. Links to the shops that are open in it; a shop can be in several rotations.
 
 - **Town**: the street view combines shops, open quests (U241), live downtime actions (U240), the cartographer (U247), the graveyard (U248), and player stalls in one ordered list. Each kind has a `building` field chosen from a shared list of building types (U244, U245). The cartographer and graveyard are fixed entries while their features are on; they cannot be deleted or duplicated. Player stalls stay at the end. Feature toggles (Round 45) hide buildings and filter chips for disabled features. The stored shape is the build story's choice. See Round 46 in docs/USER_STORIES.md.
+- **Shelves and departments**: a shop has an ordered list of department tags, taken from the club's item tags (U259). An item goes in the highest-ranked department whose tag it has; the rest go in "General", shown last (U260, U261). The view choice (shelves or table) is remembered per device, not stored on the account (U256). The stored shape is the build story's choice. See Round 47 in docs/USER_STORIES.md.
 
 There is no separate purchase record. A purchase or sale changes the stock and writes a ledger entry that points at the shop.
 
@@ -184,8 +187,8 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 
 - **Quest**: belongs to a club. Name, description, start date, end date, a limit on total completions in the club, and a limit on completions per character (Q1-Q3). Empty limits mean no limit.
 - **Quest requirement**: an item and a quantity a player must turn in. All requirements must be met in one turn-in, and the items are always used up.
-- **Quest reward**: an item and quantity, or an amount of coins. A quest can have several.
-- **Quest completion**: a quest, a character, and a date. The limits are counted from these. Completing one writes ledger entries for the turn-in and the reward.
+- **Quest reward**: an item and quantity, or an amount of coins, and downtime_points (downtime points, default 0). A quest can have several.
+- **Quest completion**: a quest, a character, and a date, plus held_downtime_points (downtime points held while downtime is off, default 0). The limits are counted from these. Completing one writes ledger entries for the turn-in and the reward.
 
 ### downtime
 
@@ -195,6 +198,8 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **Downtime entry item**: an item and a quantity (at least 1) that an entry gives.
 - **Downtime result**: a character, the action they spent points on, and the entry that came up.
 - **Downtime point request**: a club, the member who asked, the characters, the points (at least 1), a note, a status (pending, approved, declined), and who decided and when.
+
+**Adventure extension (Round 48)**: a downtime action may have an optional adventure. An **adventure prompt** has text and a list of **adventure choices**. A choice has a label, an optional hint, an optional gate (kind: item, tag, or ability; value: item id, tag name, or ability name and minimum score), and a target (another prompt or an outcome table). Limits: at most 4 prompts on any path, at most 6 choices per prompt. Every prompt needs at least one ungated choice; every path ends in an outcome with at least one entry. An **outcome table** reuses the entry/item models (label, weight, coins, items, order) plus a "Show to players" flag per entry. An **adventure run** records the character, the action, the current prompt, the choices made, and the finished result. The stored shape is the build story's choice, as Round 46 did.
 
 ### agent_access
 
@@ -227,7 +232,7 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **SessionRSVP**: a character's RSVP to a session. Session, character, answer (yes/maybe/no), answered_by (User), answered_at. Unique per session and character.
 - **SessionAttendance**: a character's attendance at a session. Session, character, played (bool), confirmed_by (User), confirmed_at. Unique per session and character.
 - **AttendanceChange**: append-only history of attendance corrections. Session, character, old_played (nullable), new_played, changed_by (User), changed_at (auto). Extends AppendOnlyModel; update/delete raise error.
-- **SessionAward**: downtime points awarded for attending a session. Session, character, points (positive small int). Unique per session and character. Used to compute difference on corrections.
+- **SessionAward**: downtime points awarded for attending a session. Session, character, points (positive small int), and held_points (nullable positive small int: target points held while downtime is off, paid on switch-on). Unique per session and character. Used to compute difference on corrections.
 - **SessionSettings**: per-club settings for play sessions. One-to-one with Club. award_points (0-10, default 0), feed_token (64-char, blank until calendar feed creates it). Conditional unique constraint on feed_token where not blank.
 
 All models are club-scoped with `club_path` set and use `ClubScopedManager`. Child tables (RSVP, Attendance, AttendanceChange, Award) use `club_path = "session__club"`.

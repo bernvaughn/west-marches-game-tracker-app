@@ -68,6 +68,7 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         None,
     ),
     "value_units": ("Value units", "How many units per value_cp.", None),
+    "weight_units": ("Weight units", "How many units per weight value.", None),
     "slots": (
         "Loot table",
         "Container slots and options. Each slot has a chance % and item opts.",

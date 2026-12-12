@@ -1,10 +1,12 @@
 from datetime import date, timedelta
 
+from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
 from items.models import Item
+from player_characters.models import Character
 
-from .models import Rotation, Shop, ShopStock
+from .models import FavoriteShop, Rotation, Shop, ShopStock
 from .seeding import seed_default_general_store
 
 
@@ -89,3 +91,15 @@ def seed(club):
             "street_position": 2,
         },
     )
+
+    _seed_favorite_shop(club)
+
+
+def _seed_favorite_shop(club):
+    """Aria favorites The Rusty Lantern. Idempotent via get_or_create."""
+    aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
+    shop = Shop.objects.filter(club=club, name="The Rusty Lantern").first()
+    if aria is None or shop is None:
+        return
+    content_type = ContentType.objects.get_for_model(Shop)
+    FavoriteShop.objects.get_or_create(character=aria, content_type=content_type, object_id=shop.pk)
