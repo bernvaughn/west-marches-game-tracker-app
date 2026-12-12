@@ -16,7 +16,7 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required
 from ledger.services import available_coins
-from player_characters.life import can_buy
+from player_characters.life import can_buy, sell_block_reason
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
@@ -352,6 +352,7 @@ def _inventory_context(character, shop):
         for r, v in zip(rows, row_values, strict=False)
     ]
     junk = junk_rows(character)
+    sell_reason = sell_block_reason(character)
     return {
         "inventory_has_junk": bool(junk),
         "inventory_junk_value": junk_value(character, junk),
@@ -360,6 +361,7 @@ def _inventory_context(character, shop):
         "inventory_coins": coin_summary(character),
         "inventory_rows": priced,
         "inventory_has_holds": any(r.held for r in rows),
+        "inventory_sell_reason": sell_reason,
     }
 
 

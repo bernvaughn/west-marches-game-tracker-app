@@ -47,6 +47,7 @@ from ..carrying import (
 from ..character_forms import CharacterForm, HandoverForm
 from ..favorites import favorite_item_ids
 from ..junk import get_junk_summary
+from ..life import sell_block_reason
 from ..models import Character
 from ..notes import item_notes
 from ..player_shop import listed_quantity
@@ -287,6 +288,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                 and selected is not None
                 and character.pk == selected.pk
                 and feature_enabled(character.club, "shops")
+                and not sell_block_reason(character)
             ),
             "can_handover": admin,
             "show_starting_animation": request.GET.get("starting_equipment") == "1",
