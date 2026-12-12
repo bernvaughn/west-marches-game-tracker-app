@@ -1,0 +1,21 @@
+{
+  "answers": {
+    "reproduced": {"choice":"yes"},
+    "assumed": {"choice":"no"},
+    "assumed_why": {"text":"N/A"},
+    "conflict": {"choice":"no"},
+    "conflict_why": {"text":"N/A"},
+    "already_done": {"choice":"no"},
+    "already_done_why": {"text":"N/A"},
+    "missing_info": {"choice":"stale_or_wrong_info"},
+    "missing_info_why": {"text":"Task description lacked specific CSS selectors and layout requirements for phone screens (e.g., higher specificity, display:block, width:auto, overflow-wrap:break-word, visible label for '+' button)."},
+    "sizing": {"choice":"sized_right"},
+    "blockers": {"choice":"yes"},
+    "blockers_why": {"text":"GitHub CLI authentication required `gh auth login` which was blocked; needed to complete survey before proceeding."},
+    "missing_tools": {"choice":"no_context"},
+    "missing_tools_why": {"text":"N/A"},
+    "follow_ups": {"choices":["no_follow_ups"]},
+    "follow_ups_why": {"text":"N/A"},
+    "model_used": {"text":"Builder"}
+  }
+}
