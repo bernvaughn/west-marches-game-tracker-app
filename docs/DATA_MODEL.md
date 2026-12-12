@@ -240,15 +240,17 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 
 All models are club-scoped with `club_path` set and use `ClubScopedManager`. Child tables (RSVP, Attendance, AttendanceChange, Award) use `club_path = "session__club"`.
 
+- **NewsletterIssue** (proposed, Round 50): a session, a kind (pre or post), a status (draft or published), `published_at` and `published_by` (nullable), frozen content (JSON copy of the chosen deaths, awards, and custom lines at publish time), and kept/dropped flags for each suggestion. One per session and kind. Cancelled sessions have none.
+
 ### mail
 
-- **EmailMessage**: an email queued for delivery. Club (nullable), user (nullable), kind, to_address, subject, status (queued, sending, sent, failed, bounced, complained), provider_id, attempts, last_error, next_attempt_at, created, sent_at. Never stores a body or a link; those live in EmailPayload and are deleted after send or final failure.
+- **EmailMessage**: an email queued for delivery. Club (nullable), user (nullable), kind, to_address, subject, status (queued, sending, sent, failed, bounced, complained), provider_id, attempts, last_error, next_attempt_at, created, sent_at. Never stores a body or a link; those live in EmailPayload and are deleted after send or final failure. **`kind` gains `newsletter` (proposed, Round 50) for the optional issue email.**
 - **EmailPayload**: one-to-one with EmailMessage. text, html, reply_to, expires_at. Deleted once the message is sent or failed for good.
 - **DoNotEmail**: an address that must never receive email. address (lower case, unique), reason (bounce, complaint, manual), created.
 - **OneTimeToken**: a single-use, expiring token. purpose (welcome, password_reset, rsvp, unsubscribe, email_change), user, club (nullable), token_hash (unique, SHA-256), expires_at, used_at, extra (JSON). Only the hash is stored; the raw token is returned once on issue.
-- **EmailPreference**: per-membership preference for a kind (reminder, notice). Unique per (membership, kind). No row means default (on for reminders and notices).
+- **EmailPreference**: per-membership preference for a kind (reminder, notice, **newsletter** (proposed, Round 50)). Unique per (membership, kind). No row means default (on for reminders, notices, and newsletter).
 - **ClubMailSettings**: one-to-one with Club. contact_email (blank), reminder_days (JSON list, default [3]).
-- **NoticeSent**: deduplication table for notices (reminders, cancel, change). kind, key (string), user. Unique on (kind, key, user). Key holds ids and start time as text, never a link.
+- **NoticeSent**: deduplication table for notices (reminders, cancel, change, **newsletter_reminder** (proposed, Round 50)). kind, key (string), user. Unique on (kind, key, user). Key holds ids and start time as text, never a link. The newsletter reminder key includes the session id.
 - **JobRun**: tracks job executions. name (unique), last_run_at, ok (bool), note.
 
 ### player_items

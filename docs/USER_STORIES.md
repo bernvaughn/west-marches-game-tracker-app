@@ -3606,6 +3606,185 @@ This round adds user stories for pets. It is docs only: it changes no code, no t
 13. Corral and Pets go in the side menu; the top bar does not change.
 14. No MCP tools and no award notice.
 
+## Round 50: the club newsletter (2026-12-12)
+
+### Shared rules
+
+- Two issues per session: a pre-session issue and a post-session issue. One issue is one session plus one kind (pre or post). Cancelled sessions have no issues.
+- A game master (GM) is any membership with the game master permission or the club admin permission in that club. Sessions have no GM field; all game masters and club admins share the work.
+- An issue starts as a draft when a GM first opens it. A missing draft counts as "not published". No job creates drafts automatically.
+- The GM writes the recap. The post issue uses `PlaySession.recap`. One field, edited in either place (shares the wrap-up row).
+- Suggested deaths: characters that died on the session's day (club time zone) via `CharacterStatusChange` (kind `died`). Shows name, level or class line, death note.
+- Suggested awards: `LedgerEntry` kind `award` on the session day with an item of rare or better (rare, very_rare, legendary). Shows item, character.
+- The GM keeps or drops each suggestion and may add a line of their own. Dropped items stay dropped on refresh.
+- The pre issue lists: date, time, place, notes; RSVPs grouped yes, maybe, no, not answered (player names); new quests (start date after the last session, up to this session); shops closing (rotation close date between now and the next session).
+- Preview before publishing, in the same layout as the page and the print.
+- A GM publishes. Records who and when. Publish copies the chosen items into the issue so later data changes do not rewrite it.
+- A published issue can be corrected and saved again. It is not emailed again.
+- The issue page: members only, a masthead (club, issue, session, date).
+- The archive: all published issues, newest first, filter pre or post, page of 12. Side menu link only.
+- Print: a print layout (no menus or buttons, page breaks that do not split a block, black on white).
+- Email an issue: optional tick at publish, default off. Uses the existing mail system, kind `newsletter`, queue, suppression list, one-click unsubscribe.
+- Newsletter email preference per member, default on. Shown in email preferences.
+- GM dashboard reminder: from 2 days after the session until the post issue is published.
+- GM reminder email: once, 2 days after, to every game master and club admin. Deduped with `NoticeSent`.
+- The newsletter switch (Round 45): off hides pages, archive, links, dashboard reminder and mail. Data kept. Sections follow their own switches (quests off = no quests section; shops off = no shops; sessions off = no newsletter).
+- Existing clubs at release and phone/keyboard/screen reader. No backfill. The reminder covers only sessions that end after release.
+
+### Stories
+
+**U290 Two issues per session.** As a game master, I want each session to have a pre-session issue and a post-session issue, so the club gets a newsletter before and after we play. *(sessions, mail)*
+- One issue is one session plus one kind (pre or post). Cancelled sessions have none.
+- Acceptance: a session with two issues shows both kinds; a cancelled session shows none.
+
+**U291 Draft on first open.** As a game master, I want the issue to start as a draft when I first open it, so I can work on it without publishing. *(sessions)*
+- A missing draft counts as "not published". No background job creates drafts.
+- Acceptance: opening a new issue creates a draft; the dashboard shows it as unpublished until published.
+
+**U292 Recap field shared with wrap-up.** As a game master, I want the post-session issue to use the session's recap field, so I edit it in one place. *(sessions)*
+- The recap is `PlaySession.recap`. Editing it in the issue or the wrap-up checklist updates the same field.
+- Acceptance: change the recap in the issue; the wrap-up row shows the new text. Change it in wrap-up; the issue shows the new text.
+
+**U293 Suggested deaths.** As a game master, I want the post issue to suggest characters that died on the session day, so I do not miss any. *(sessions, player_characters)*
+- Matches `CharacterStatusChange` kind `died` on the session's local day (club time zone). Shows name, level or class line, death note.
+- Acceptance: a character with a death status change on the session day appears in the suggestions; one that died the day before does not.
+
+**U294 Suggested awards.** As a game master, I want the post issue to suggest award entries from the session day that have an item of rare or better, so I can include notable loot. *(sessions, ledger, items)*
+- Matches `LedgerEntry` kind `award` on the session day with an item whose rarity is rare, very_rare, or legendary. The ledger has no session link; the match is by date, as the wrap-up loot check does. Shows item, character.
+- Acceptance: an award entry on the session day with a rare item appears; one with an uncommon item does not; one on a different day does not.
+
+**U295 Keep or drop suggestions.** As a game master, I want to keep or drop each suggested death and award, and add my own lines, so the issue reflects what I want to highlight. *(sessions)*
+- Each suggestion has a keep/drop toggle. Dropped items stay dropped when suggestions refresh. The GM may add free-text lines.
+- Acceptance: drop a suggested death; refresh the page; it stays dropped. Add a custom line; it appears in the issue.
+
+**U296 Pre issue: session details.** As a game master, I want the pre issue to show the session's date, time, place, and notes, so players know when and where. *(sessions)*
+- Uses the session's `starts_at`, `ends_at`, `location`, and `notes`.
+- Acceptance: the pre issue displays all four fields from the session.
+
+**U297 Pre issue: RSVPs.** As a game master, I want the pre issue to list RSVPs grouped by yes, maybe, no, and not answered with player names, so everyone sees who is coming. *(sessions, accounts)*
+- Uses `SessionRSVP` per character. Groups: yes, maybe, no, not answered. Shows the player's display name.
+- Acceptance: an RSVP of yes puts the player in the yes group; a character with no RSVP appears in not answered.
+
+**U298 Pre issue: new quests.** As a game master, I want the pre issue to list quests that start after the last session and up to this session, so players see what is new. *(sessions, quests)*
+- Quests with `start_date` after the previous session's start (or ever, if none) and on or before this session's start.
+- Acceptance: a quest starting between the last session and this one appears; one starting before the last session does not; one starting after this session does not.
+
+**U299 Pre issue: closing shops.** As a game master, I want the pre issue to list shops whose rotation closes between now and the next session, so players know their last chance to buy. *(sessions, shops)*
+- Shops in a rotation with a `close_date` after now and before the next session's start (or no next session).
+- Acceptance: a shop closing tomorrow appears; one closing after the next session does not; one with no close date does not.
+
+**U300 Preview before publish.** As a game master, I want to preview the issue in the same layout as the published page and the print, so I see exactly what members will see. *(sessions)*
+- Preview matches the page layout and the print layout.
+- Acceptance: the preview shows the masthead, all sections, and no edit controls.
+
+**U301 Publish freezes content.** As a game master, I want publishing to record who and when and copy the chosen items into the issue, so later data changes do not rewrite the newsletter. *(sessions)*
+- Publish sets `published_at`, `published_by`, and stores a frozen copy of the selected deaths, awards, and custom lines.
+- Acceptance: publish an issue; change a character's death note; the published issue still shows the old note.
+
+**U302 Correct a published issue.** As a game master, I want to correct a published issue and save it again without re-emailing, so I can fix a typo quietly. *(sessions, mail)*
+- Saving a published issue updates the frozen copy. The email is not queued again.
+- Acceptance: edit a published issue; save; the page shows the change; no new email is sent.
+
+**U303 Issue page: members only with masthead.** As a member, I want the issue page to be members only and show a masthead with the club, issue, session, and date, so I know what I am reading. *(sessions, accounts)*
+- Non-members are refused. The masthead names the club, the issue (pre or post), the session title, and the session date.
+- Acceptance: a non-member gets a refusal page; a member sees the masthead with all four pieces.
+
+**U304 Archive of published issues.** As a member, I want an archive of all published issues, newest first, with a filter for pre or post and a page of 12, so I can browse past newsletters. *(sessions)*
+- Link only in the side menu. No top bar link.
+- Acceptance: the archive lists published issues only; the filter toggles pre/post; pagination shows 12 per page.
+
+**U305 Print layout.** As a member, I want a print layout with no menus or buttons, page breaks that do not split a block, and black on white, so I can print a clean newsletter. *(sessions)*
+- The print CSS hides navigation, actions, and backgrounds. Blocks (masthead, each section) stay together.
+- Acceptance: print preview shows no top bar or side menu; a long section does not break across pages; output is black on white.
+
+**U306 Email an issue at publish.** As a game master, I want an optional tick at publish to email the issue, default off, using the existing mail system with kind `newsletter`, so members who opted in receive it. *(sessions, mail)*
+- Uses the mail queue, the suppression list (`DoNotEmail`), and the one-click unsubscribe link. The `newsletter` toggle (Round 45) gates the feature.
+- Acceptance: publish with the tick on; an `EmailMessage` kind `newsletter` is queued; with the tick off, none is queued.
+
+**U307 Newsletter email preference.** As a member, I want a newsletter email preference, default on, shown in my email preferences, so I choose whether to receive the newsletter. *(mail, accounts)*
+- `EmailPreference.Kind` gains `newsletter`. Default on. Respects the club's newsletter feature toggle.
+- Acceptance: the preferences page shows a Newsletter toggle; a new member has it on; switching it off stops newsletter emails.
+
+**U308 GM dashboard reminder.** As a game master, I want a reminder on my dashboard from 2 days after the session until the post issue is published, so I do not forget to write the newsletter. *(sessions, accounts)*
+- Appears for every game master and club admin in the club. Stops when the post issue is published or after 14 days (the wrap-up window).
+- Acceptance: a session ended 3 days ago with no post issue; the dashboard shows a reminder. Publish the post issue; the reminder disappears.
+
+**U309 GM reminder email.** As a game master, I want a reminder email once, 2 days after the session ends, sent to every game master and club admin, so I am nudged even if I do not open the dashboard. *(sessions, mail)*
+- Sent once per session. Deduped with `NoticeSent` (kind `newsletter_reminder`, key includes the session id).
+- Acceptance: a session ends; 2 days later each GM and admin receives one email; a second run sends no duplicate.
+
+**U310 Newsletter feature toggle.** As a club admin, I want the newsletter switch to hide pages, archive, links, dashboard reminder, and mail when off, while keeping data, so a club can disable the feature cleanly. *(accounts, sessions, mail)*
+- Follows the Round 45 pattern. Sections follow their own switches: quests off = no quests section; shops off = no shops; sessions off = no newsletter.
+- Acceptance: switch newsletter off; the issue URLs give the refusal page; the archive link disappears; the dashboard reminder stops; switch on; the same issues reappear.
+
+**U311 Release and accessibility.** As a player, I want the newsletter to work on my phone, by keyboard, and with a screen reader at release, with no backfill of old sessions, so existing clubs are not surprised. *(sessions, site-wide)*
+- No backfill. Reminders cover only sessions that end after release. Two small stories may be split.
+- Acceptance: the issue page, archive, and print layout work at phone width; tab order is logical; screen reader announces headings and lists; a club with old sessions sees no reminders for them.
+
+### How the rules meet existing behaviour
+
+| Rule | Existing behaviour | Decision |
+| --- | --- | --- |
+| Two issues per session | Sessions exist with recap, RSVP, quests, shops | New `NewsletterIssue` model links session + kind (pre/post) |
+| GM = any game master or club admin | Sessions have no GM field; permissions are separate | All GMs and admins share the issue; all get the reminder |
+| Draft on first open | Wrap-up creates no drafts | Draft created when a GM first opens the issue |
+| Recap shared with wrap-up | `PlaySession.recap` exists, used in wrap-up (Round 31/33) | One field, edited in either place |
+| Suggested deaths by session day | `CharacterStatusChange` kind `died` with `date`; `died_on` on Character | Match by session's local day, as wrap-up matches loot by session day |
+| Suggested awards: rare or better items | `LedgerEntry` kind `award` with date (no session link); `Item.rarity` | Match by session day; filter rarity rare, very_rare, legendary |
+| Keep/drop, add custom lines | No prior equivalent | Suggestions refresh until publish; frozen copy after |
+| Pre issue: date, RSVPs, quests, shops | `PlaySession` fields, `SessionRSVP`, `Quest.start_date`, `Rotation.close_date` | Queries as described in stories |
+| Preview matches page and print | Design system pages have print CSS | Same template, different CSS context |
+| Publish freezes content | No prior equivalent | Copy chosen items into issue on publish |
+| Correct without re-email | Mail system has `NoticeSent` dedupe | Save updates frozen copy; no new `EmailMessage` |
+| Members only, masthead | Club-scoped views standard | Refuse non-members; show club, issue, session, date |
+| Archive with filter and pagination | Other club lists paginate (12) | Newest first; filter pre/post; page of 12; side menu only |
+| Print layout | Character sheet and map have print views | No menus/buttons; block page breaks; black on white |
+| Email at publish, optional | Mail system has queue, kinds, suppression, unsubscribe | Kind `newsletter`; tick at publish default off; gated by toggle |
+| Newsletter email preference | `EmailPreference` has reminder, notice | Add `newsletter` kind; default on |
+| Dashboard reminder 2 days after | Wrap-up shows last ended session within 14 days | Reminder from day 2 until publish or 14 days |
+| Reminder email once, deduped | `NoticeSent` used for session reminders | Kind `newsletter_reminder`; key includes session id |
+| Toggle hides all | Nine toggles exist (Round 45) | Newsletter toggle gates pages, archive, links, reminder, mail |
+| No backfill, release only forward | Pets (Round 49) and graveyard follow this | Reminders only for sessions ending after release |
+
+### What this changes
+- `docs/USER_STORIES.md`: adds Round 50, stories U290 to U311.
+- `docs/DATA_MODEL.md`: under play_sessions adds **Newsletter issue** (proposed, Round 50): session, kind (pre/post), status, published_at/by, frozen content, kept/dropped suggestion flags. Under mail adds kind `newsletter`, a newsletter email preference, and a reminder dedupe kind. Mark all "(proposed)" as Round 49 did.
+
+### Out of scope
+1. Code, templates, migrations; the build story.
+2. Public link outside the club (for non-members).
+3. Death window beyond the session day (manual add only).
+4. Awards other than items (coins, points, pets).
+5. MCP tools for issues.
+6. Pictures in the newsletter.
+
+### Open questions
+1. **Public link outside the club (for non-members)?** Proposal: no.
+2. **Death window: session day only, or until the next session?** Proposal: session day, plus a manual add.
+3. **Awards other than items (coins, points, pets)?** Proposal: items only.
+4. **Should RSVP names show, or counts only?** Proposal: names, as the Answers card does.
+5. **Should the wrap-up checklist get a "Newsletter published" row?** Proposal: yes, a fourth counted row only when the newsletter is on. Changes `wrapup_status` total from 3.
+6. **A reminder to players when a pre issue is published?** Proposal: none beyond the optional email.
+7. **Should a GM-only note (`gm_notes`) ever appear?** Proposal: never.
+8. **Pre issue reminder if not published?** Proposal: none.
+9. **Reminder after 14 days: stop, or keep?** Proposal: stop at 14 days.
+10. **Email recipients: all members or only those with RSVP not "no"?** Proposal: all members who have not opted out.
+11. **MCP tools for issues.** Proposal: later round.
+
+### Decisions made without the owner
+1. Round 50, U290 to U311.
+2. "The GM" = any game master or club admin (sessions have no GM field). All of them get the reminder.
+3. Drafts are made on first open. No job creates drafts.
+4. Suggestions match by the session's local day, as wrap-up's loot check does. The ledger has no session link.
+5. "Rare or better" = rare, very rare, legendary item awards.
+6. Suggestions refresh until publish. After publish the issue is a frozen copy.
+7. Members only. No public link.
+8. Email is a tick at publish, default off, sent once. Corrections never re-send.
+9. Reminder: dashboard and email at 2 days after the end; email once; dashboard until published or 14 days (wrap-up window).
+10. No backfill of old sessions. No reminders for sessions that ended before release.
+11. Archive and issues go in the side menu; the top bar does not change.
+12. No MCP tools and no pictures.
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*
