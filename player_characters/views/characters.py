@@ -367,7 +367,6 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                     "aria": "Edit note" if text else "Add note",
                 }
             ctx["notes"] = notes
-            from accounts.features import feature_enabled
 
             if feature_enabled(request.club, "quests"):
                 needs = needed_by_open_quests(character) if junk_summary["rows"] else {}

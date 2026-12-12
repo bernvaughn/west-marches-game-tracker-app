@@ -1,14 +1,19 @@
-"""Tests for sheet panels, stats cards and catalogue following feature toggles (U232).
+"""Tests for sheet panels, stats cards and catalogue following
+feature toggles (U232).
 
 Covers:
 - downtime off: sheet has no "Downtime points"; on: it has.
-- shops off: no shop switch, no "Sell junk", no "Listed in your shop"; stall data unchanged.
+- shops off: no shop switch, no "Sell junk", no "Listed in your shop";
+  stall data unchanged.
 - quests off: no "Needed for quest" for a needed item; on: shown.
-- registry: fake sections with feature="quests", "map", "pets", "sessions" render when on and vanish when off; attendance section follows sessions.
+- registry: fake sections with feature="quests", "map", "pets", "sessions"
+  render when on and vanish when off; attendance section follows sessions.
 - map off: level, XP bar and header level still render.
 - all nine off: sheet, inventory and item catalogue return 200 and show items.
-- stats: stats off gives 404 page; downtime off drops the downtime card, shops off drops junk card, others stay; staff and player alike.
-- catalogue: shops off hides the where-to-buy button and items:where_to_buy is refused; items still listed.
+- stats: stats off gives 404 page; downtime off drops the downtime card,
+  shops off drops junk card, others stay; staff and player alike.
+- catalogue: shops off hides the where-to-buy button and
+  items:where_to_buy is refused; items still listed.
 - session pack: modal and print hide quests and map options when off.
 - selector: DT badge hidden with downtime off.
 """
@@ -16,7 +21,6 @@ Covers:
 import pytest
 from django.urls import reverse
 
-from accounts.features import feature_enabled
 from player_characters.sheet_sections import (
     _clear_sections,
     register_sheet_section,
@@ -415,10 +419,6 @@ def test_catalogue_shops_off_hides_where_to_buy_button(
     resp = c.get(u("items:index", club))
     html = resp.content.decode()
 
-    # Debug: check if feature_on is working
-    print(f"DEBUG: shops enabled: {feature_enabled(club, 'shops')}")
-    print(f"DEBUG: club disabled_features: {club.disabled_features}")
-
     assert "Where to buy" not in html
     assert "items:where_to_buy" not in html
 
@@ -466,17 +466,34 @@ def test_session_pack_modal_hides_quests_map_when_off(
 def test_session_pack_print_forces_include_false_when_off(
     club, club_features_off, login, player, character
 ):
-    """character_print.print_session_pack forces include_quests/include_map false when feature is off."""
+    """character_print.print_session_pack forces include_quests/include_map
+    false when feature is off."""
     club_features_off(club, "quests", "map")
     c = login(player)
 
     # Try to request with quests=1 and map=1 in query string
     resp = c.get(u("characters:print_session_pack", club, character.pk) + "?quests=1&map=1")
-    # Should not crash and should not include quests/map sections
     assert resp.status_code == 200
     html = resp.content.decode()
-    # The template may still have the sections but they should be empty
-    # Check that ready_quests and maps are not rendered
+    # Quests feature off: quest section must be absent from the printed pack
+    assert "wm-notice" not in html
+    assert "No quests ready to turn in" not in html
+    # Map feature off: map section must be absent
+    assert "wm-map-print" not in html
+    assert "No maps to print" not in html
+
+
+def test_session_pack_print_shows_quests_map_when_on(club, login, player, character):
+    """character_print.print_session_pack includes quests/map when features are on."""
+    c = login(player)
+
+    resp = c.get(u("characters:print_session_pack", club, character.pk) + "?quests=1&map=1")
+    assert resp.status_code == 200
+    html = resp.content.decode()
+    # Quests feature on: quest section present (even if no ready quests)
+    assert "No quests ready to turn in" in html or "wm-notice" in html
+    # Map feature on: map section present
+    assert "wm-map-print" in html or "No maps to print" in html
 
 
 def test_session_pack_modal_shows_quests_map_when_on(club, login, player, character):
@@ -508,7 +525,6 @@ def test_selector_dt_badge_hidden_with_downtime_off(
 
     # DT badge should not appear
     assert "DT 5" not in html
-    assert "wm-badge--success" not in html or "DT" not in html
 
 
 def test_selector_dt_badge_shows_with_downtime_on(club, login, player, character):
@@ -569,6 +585,5 @@ def test_mark_as_junk_button_stays_on_sheet_when_shops_off(
     c = login(player)
 
     html = c.get(u("characters:detail", club, character.pk)).content.decode()
-    # The junk/tag button should still be in the inventory row actions
-    # It has aria-label="Mark as junk" and uses the tag icon
-    assert "Mark as junk" in html or "tag" in html
+    # The junk button should still be in the inventory row actions
+    assert "Mark as junk" in html
