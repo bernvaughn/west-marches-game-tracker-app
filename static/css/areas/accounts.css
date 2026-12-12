@@ -477,15 +477,16 @@
 }
 
 /* Checkbox label layout at small widths: let the label wrap and the help text take full width. */
+/* Skip .form-switch (feature toggles) -- they keep Bootstrap's label padding so help text aligns. */
 @media (max-width: 575.98px) {
-  .wm-settings-card--secondary .form-check {
+  .wm-settings-card--secondary .form-check:not(.form-switch) {
     flex-wrap: wrap;
   }
-  .wm-settings-card--secondary .form-check-label {
+  .wm-settings-card--secondary .form-check:not(.form-switch) .form-check-label {
     flex: 1 1 0;
     min-width: 0;
   }
-  .wm-settings-card--secondary .form-text {
+  .wm-settings-card--secondary .form-check:not(.form-switch) .form-text {
     flex-basis: 100%;
     margin-top: var(--wm-space-1);
   }
