@@ -405,10 +405,16 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                     "aria": "Edit note" if text else "Add note",
                 }
             ctx["notes"] = notes
-            needs = needed_by_open_quests(character) if junk_summary["rows"] else {}
-            ctx["quest_needs"] = {pk: needs[pk] for pk in ctx["junk"] if pk in needs}
-            if character.shop_open:
+
+            if feature_enabled(request.club, "quests"):
+                needs = needed_by_open_quests(character) if junk_summary["rows"] else {}
+                ctx["quest_needs"] = {pk: needs[pk] for pk in ctx["junk"] if pk in needs}
+            else:
+                ctx["quest_needs"] = {}
+            if feature_enabled(request.club, "shops") and character.shop_open:
                 ctx["shop_listed"] = listed_quantity(character)
+            else:
+                ctx["shop_listed"] = 0
             ctx["recent_entries"] = (
                 LedgerEntry.objects.filter(character=character)
                 .select_related("created_by")
