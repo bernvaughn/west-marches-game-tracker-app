@@ -368,12 +368,11 @@ def _do_quest_turn_in(character, actor, item):
 def _do_open_container(character, actor, item):
     """Open container via items.opening.open_container."""
     from items.opening import open_container
-
-    # Character already has 2 containers from _prep_while_locked
-    # Use one of those containers (the prep creates Container 1 and Container 2)
-    # We need to use the actual container item that was awarded
     from items.models import Item
-    container = Item.objects.filter(club=character.club, is_container=True).first()
+
+    # Character already has 2 coin bags from _prep_while_locked
+    # Use the first coin bag (Coin Bag 1)
+    container = Item.objects.filter(club=character.club, name__startswith="Coin Bag").first()
     if not container:
         return Outcome(ok=False, text="No container available")
     try:
@@ -506,10 +505,22 @@ def test_inventory_lock_blocks_and_unblocks(request, route, action_name, club, p
     outcome2 = action_fn(character, player, item)
     assert outcome2.ok is True, f"Expected success after unlock for {action_name} on {route}"
 
+    # Expected number of new ledger entries (quest_turn_in creates 2: turn_in + reward)
+    expected_new_entries = 2 if action_name == "quest_turn_in" else 1
+
     # One new ledger entry of expected kind (on top of any claim entry)
     final_count = LedgerEntry.objects.filter(character=character).count()
-    assert final_count == after_unlock_count + 1, "Expected one new ledger entry after action"
-    new_entry = LedgerEntry.objects.filter(character=character).order_by("-id").first()
+    assert final_count == after_unlock_count + expected_new_entries, (
+        f"Expected {expected_new_entries} new ledger entry(ies) after action, "
+        f"got {final_count - after_unlock_count}"
+    )
+    # For quest_turn_in, the first new entry (by id) is quest_turn_in, the second is quest_reward
+    if action_name == "quest_turn_in":
+        new_entries = LedgerEntry.objects.filter(character=character).order_by("id")
+        # Find the first new entry after after_unlock_count
+        new_entry = new_entries[after_unlock_count]
+    else:
+        new_entry = LedgerEntry.objects.filter(character=character).order_by("-id").first()
     expected_kind = ACTION_LEDGER_KIND[action_name]
     assert new_entry.kind == expected_kind, (
         f"Expected ledger kind '{expected_kind}' for {action_name}, got '{new_entry.kind}'"
@@ -649,35 +660,40 @@ def test_admin_consume_works_while_locked(club_admin, locked_character, club, pl
 # Keep this list in sync with the codebase. The scanner will fail if out of date.
 SITES: dict[str, str] = {
     # Blocked: character-initiated actions that must check the lock
-    "shops/buying.py::buy": "blocked:shop_buy",
-    "shops/selling.py::sell": "blocked:shop_sell",
-    "shops/selling.py::sell_many": "blocked:shop_sell",  # calls sell
-    "shops/services/junk_selling.py::execute_sell_junk": "blocked:sell_junk",
-    "player_characters/player_shop.py::buy_from": "blocked:player_shop_buy",
+    "shops/buying::buy": "blocked:shop_buy",
+    "shops/selling::sell": "blocked:shop_sell",
+    "shops/services/junk_selling::execute_sell_junk": "blocked:sell_junk",
+    "player_characters/player_shop::buy_from": "blocked:player_shop_buy,player_shop_sell",
     # player_shop_sell is the same function with locked seller
-    "quests/services.py::turn_in": "blocked:quest_turn_in",
-    "items/opening.py::open_container": "blocked:open_container",
-    "player_characters/views/character_consume.py::player_consume": "blocked:player_consume",
+    "quests/services::turn_in": "blocked:quest_turn_in",
+    "items/opening::open_container": "blocked:open_container",
+    "player_characters/views/character_consume::player_consume": "blocked:player_consume",
     # Exempt: admin/GM, system, claim steps, etc.
-    "accounts/views/inbox.py::_apply_grant": "exempt:admin grant via inbox",
-    "accounts/views/inbox.py::_apply_batch_grant": "exempt:admin batch grant via inbox",
-    "agent_access/services/confirm.py::confirm_batch": "exempt:MCP agent batch confirm",
-    "reversal.py::reverse_batch": "exempt:admin reversal",
-    "downtime/services.py::spend": "exempt:downtime stays unlocked",
-    "items/services.py::convert_to_stacked": "exempt:admin item conversion",
-    "items/services_rename/merge_items.py::_merge_items": "exempt:admin merge items",
-    "player_items/resolve.py::resolve": "exempt:player item resolve",
-    "items/management/commands/convert_seeded_bundles.py::Command._merge_plain_ammo": "exempt:admin command",
-    "player_characters/views/character_adjust.py::_handle": "exempt:admin/GM adjust",
-    "player_characters/views/character_adjust.py::bulk_award": "exempt:admin/GM bulk award",
-    "starting_equipment/magic.py::pick_item_for_slot": "exempt:magic claim step",
-    "starting_equipment/magic.py::_grant_into_slot": "exempt:magic claim step",
-    "starting_equipment/services.py::apply_starting_equipment": "exempt:starting equipment claim step",
-    "starting_equipment/views/requests.py::request_decide": "exempt:magic request decide (admin)",
-    "ledger/demo.py::seed": "exempt:demo seeder",
-    "player_characters/demo.py::_give_demo_items": "exempt:demo seeder",
-    "player_characters/demo.py::_give_demo_coins": "exempt:demo seeder",
-    "quests/demo.py::_give_demo_pelts": "exempt:demo seeder",
+    "accounts/views/inbox::_apply_grant": "exempt:admin grant via inbox",
+    "accounts/views/inbox::_apply_batch_grant": "exempt:admin batch grant via inbox",
+    "agent_access/services/confirm::confirm_batch": "exempt:MCP agent batch confirm",
+    "agent_access/services/reversal::reverse_batch": "exempt:admin reversal",
+    "downtime/services::spend": "exempt:downtime stays unlocked",
+    "items/services::convert_to_stacked": "exempt:admin item conversion",
+    "items/services_rename/merge_items::_merge_items": "exempt:admin merge items",
+    "player_items/resolve::resolve": "exempt:player item resolve",
+
+    "player_characters/views/character_adjust::_handle": "exempt:admin/GM adjust",
+    "player_characters/views/character_adjust::bulk_award": "exempt:admin/GM bulk award",
+    "starting_equipment/magic::pick_item_for_slot": "exempt:magic claim step",
+    "starting_equipment/magic::_grant_into_slot": "exempt:magic claim step",
+    "starting_equipment/services::apply_starting_equipment": "exempt:starting equipment claim step",
+    "starting_equipment/views/requests::request_decide": "exempt:magic request decide (admin)",
+    "ledger/demo::seed": "exempt:demo seeder",
+
+
+    "player_characters/demo::_give_borin_spare_pelt": "exempt:demo seeder",
+    "player_characters/demo::_give_gear": "exempt:demo seeder",
+    "player_characters/demo::_give_stacked_gear": "exempt:demo seeder",
+    "quests/demo::_give_demo_pelts": "exempt:demo seeder",
+    "ledger/services::record": "exempt:ledger service definition",
+    "ledger/services::record_many": "exempt:ledger service definition",
+    "items/management/commands/convert_seeded_bundles::_merge_plain_ammo": "exempt:admin command",
 }
 
 
@@ -685,7 +701,7 @@ def _find_record_callers() -> set[str]:
     """AST walk: find all functions that call record, record_many, or ledger_record."""
     repo_root = Path(__file__).resolve().parent.parent
     skip_dirs = {"tests", "migrations", "static", ".venv", "__pycache__", ".git"}
-    skip_files = {"conftest.py", "ledger/services.py"}  # ledger/services.py defines record
+    skip_files = {"conftest.py"}  # ledger/services.py defines record - allow it to be scanned
     callers = set()
 
     for py_file in repo_root.rglob("*.py"):
