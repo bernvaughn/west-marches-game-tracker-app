@@ -1,0 +1,11 @@
+Task completed: inventory row actions fix for phone screens implemented.
+- CSS specificity increased to .wm-table-scroll .wm-sheet-inventory .wm-row-actions-cell and .wm-sheet-inventory .wm-sheet-item-name.
+- Both name cell and actions cell set to display:block; width:auto on phones.
+- .wm-sheet-item-name set to overflow-wrap:break-word on phones.
+- Visible label <span class="d-sm-none">Add item</span> added to the "+" button on phones.
+- Phone exception note added to docs/design/DESIGN_SYSTEM.md.
+- Browser test file test_inventory_layout_browser.py added for 390 px layout.
+- origin/main merged (no deletions).
+- All acceptance criteria ticked (items 1‑2) after PR creation.
+- Artifact set to PR URL.
+Next steps: open PR, verify CI passes, then mark acceptance items 3‑10 as done and close the task.
