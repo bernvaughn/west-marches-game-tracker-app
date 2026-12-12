@@ -193,15 +193,30 @@ def test_seed_new_club_return_value(club):
     assert set(result) == {"options", "starting_equipment", "general_store", "item_tags"}
     assert result["starting_equipment"].template_created is True
     assert result["general_store"].shop_created is True
-    assert set(result["item_tags"]) == {"tags_created", "srd_items"}
+    assert set(result["item_tags"]) == {"tags_created", "srd_items", "enchantments"}
 
 
 def test_new_club_has_item_tags(club):
-    """A new club gets exactly the ten SRD item tags."""
+    """A new club gets exactly the ten SRD item tags plus example enchantment tags."""
     seed_new_club(club)
 
     tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
-    assert tag_names == set(SRD_TAG_NAMES)
+    assert set(SRD_TAG_NAMES).issubset(tag_names)
+    assert {
+        "+1",
+        "+2",
+        "+3",
+        "mithral",
+        "adamantine",
+        "warning",
+        "flame_tongue",
+        "wounding",
+        "vicious",
+        "giant_slayer",
+        "dragon_slayer",
+        "resistance",
+        "cursed",
+    }.issubset(tag_names)
 
 
 def test_new_club_longsword_has_tags(club):
@@ -234,7 +249,13 @@ def test_view_seeds_club_creates_item_tags(site_admin, login):
     club = Club.objects.get(slug="club-c")
 
     tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
-    assert tag_names == set(SRD_TAG_NAMES)
+    assert set(SRD_TAG_NAMES).issubset(tag_names)
+    assert {
+        "+1",
+        "mithral",
+        "warning",
+        "cursed",
+    }.issubset(tag_names)
 
     longsword = Item.objects.get(club=club, name="Longsword")
     tag_names = set(longsword.tags.values_list("name", flat=True))
@@ -479,11 +500,12 @@ def test_demo_new_club_parity():
             f"{name} weight differs: demo={demo_weights[name]} new={weight}"
         )
 
-    # Item tags: demo club and new club carry the same ten SRD tags, and the
-    # same tagged items (e.g. Longsword) carry the same tags on both.
+    # Item tags: demo club and new club carry the same tags.
     demo_tag_names = set(ItemTag.objects.filter(club=demo_club).values_list("name", flat=True))
     new_tag_names = set(ItemTag.objects.filter(club=new_club).values_list("name", flat=True))
-    assert demo_tag_names == new_tag_names == set(SRD_TAG_NAMES)
+    assert demo_tag_names == new_tag_names
+    assert set(SRD_TAG_NAMES).issubset(demo_tag_names)
+    assert {"+1", "mithral", "warning", "cursed"}.issubset(demo_tag_names)
 
     demo_longsword = Item.objects.get(club=demo_club, name="Longsword")
     new_longsword = Item.objects.get(club=new_club, name="Longsword")

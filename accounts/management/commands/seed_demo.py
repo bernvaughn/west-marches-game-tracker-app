@@ -6,6 +6,7 @@ from accounts import demo as accounts_demo
 from agent_access import demo as agent_demo
 from downtime import demo as downtime_demo
 from items import demo as items_demo
+from items.enchantment_seed import seed_club_enchantments
 from items.srd_tags import tag_srd_items
 from items.tags import seed_club_tags
 from ledger import demo as ledger_demo
@@ -17,7 +18,6 @@ from player_items import demo as player_items_demo
 from quests import demo as quests_demo
 from shops import demo as shops_demo
 from starting_equipment import demo as starting_equipment_demo
-from enchantment_seed import seed_club_enchantments
 
 
 class Command(BaseCommand):

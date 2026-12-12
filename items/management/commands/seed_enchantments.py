@@ -74,9 +74,7 @@ class Command(BaseCommand):
                         f"  Enchantments created: {', '.join(result.enchantments_created)}"
                     )
                 if result.already_present:
-                    self.stdout.write(
-                        f"  Already present: {', '.join(result.already_present)}"
-                    )
+                    self.stdout.write(f"  Already present: {', '.join(result.already_present)}")
 
                 if not apply_changes:
                     transaction.set_rollback(True)

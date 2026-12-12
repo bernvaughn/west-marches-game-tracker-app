@@ -8,7 +8,6 @@ second run creates nothing new.
 """
 
 from dataclasses import dataclass, field
-from typing import List, Tuple
 
 from items.models import Enchantment, ItemTag
 from items.tags import seed_club_tags
@@ -21,14 +20,14 @@ class ExampleEnchantment:
     name_pattern: str
     rarity: str
     flat_cp: int
-    tags_added: Tuple[str, ...] = ()
-    tags_removed: Tuple[str, ...] = ()
-    require_all: Tuple[str, ...] = ()
-    require_any: Tuple[str, ...] = ()
-    require_none: Tuple[str, ...] = ()
+    tags_added: tuple[str, ...] = ()
+    tags_removed: tuple[str, ...] = ()
+    require_all: tuple[str, ...] = ()
+    require_any: tuple[str, ...] = ()
+    require_none: tuple[str, ...] = ()
     cannot_be_removed: bool = False
     choice_label: str = ""
-    choices: Tuple[str, ...] = ()
+    choices: tuple[str, ...] = ()
 
 
 # The U216 table lists "{base} +1" four times (weapon, armor, shield,
@@ -37,7 +36,7 @@ class ExampleEnchantment:
 # bonus with ``require_any`` covering all four kinds. That keeps the
 # eligibility the same as the table while leaving 13 rows: three bonus rows
 # plus ten named ones.
-EXAMPLE_ENCHANTMENTS: Tuple[ExampleEnchantment, ...] = (
+EXAMPLE_ENCHANTMENTS: tuple[ExampleEnchantment, ...] = (
     ExampleEnchantment(
         name_pattern="{base} +1",
         rarity="uncommon",
@@ -154,9 +153,9 @@ EXAMPLE_ENCHANTMENTS: Tuple[ExampleEnchantment, ...] = (
 class EnchantmentSeedResult:
     """Outcome of :func:`seed_club_enchantments`."""
 
-    enchantments_created: List[str] = field(default_factory=list)
-    already_present: List[str] = field(default_factory=list)
-    tags_created: List[str] = field(default_factory=list)
+    enchantments_created: list[str] = field(default_factory=list)
+    already_present: list[str] = field(default_factory=list)
+    tags_created: list[str] = field(default_factory=list)
 
 
 def _needed_tag_names() -> set:
@@ -195,14 +194,7 @@ def seed_club_enchantments(club) -> EnchantmentSeedResult:
     result.tags_created.extend(seed_club_tags(club))
 
     # 2. Map every existing club tag by lower-case name, including retired.
-    tag_by_lower = {
-        name.lower(): tag
-        for name, tag in ItemTag.objects.filter(club=club).values_list("name", "id")
-    }
-    # Re-fetch objects for the ids we need.
-    tag_by_lower = {
-        tag.name.lower(): tag for tag in ItemTag.objects.filter(club=club)
-    }
+    tag_by_lower = {tag.name.lower(): tag for tag in ItemTag.objects.filter(club=club)}
 
     for tag_name in sorted(_needed_tag_names()):
         if tag_name.lower() not in tag_by_lower:

@@ -5,9 +5,9 @@ tests can monkeypatch ``accounts.club_seeding.<name>``.
 """
 
 from character_options.services import seed_default_options
+from items.enchantment_seed import seed_club_enchantments
 from items.srd_tags import tag_srd_items
 from items.tags import seed_club_tags
-from items.enchantment_seed import seed_club_enchantments
 from map.xp import copy_default_xp_table
 from shops.seeding import seed_default_general_store
 from starting_equipment.seeding import seed_default_starting_equipment

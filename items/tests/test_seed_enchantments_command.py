@@ -1,111 +1,78 @@
+import sys
+from io import StringIO
+
 import pytest
 from django.core.management import call_command
-from django.db import transaction
+from django.core.management.base import CommandError
 
 from accounts.models import Club
-from items.enchantment_seed import seed_club_enchantments
-from items.management.commands.seed_enchantments import Command
+from items.models import Enchantment
+
+pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.django_db
+def _capture(cmd, *args, **kwargs):
+    out = StringIO()
+    old = sys.stdout
+    sys.stdout = out
+    try:
+        call_command(cmd, *args, stdout=out, **kwargs)
+    finally:
+        sys.stdout = old
+    return out.getvalue()
+
+
 def test_seed_enchantments_command_dry_run():
-    """Dry run should not create any enchantments."""
     club = Club.objects.create(slug="testclub", name="Test Club")
-    # Capture stdout
-    from io import StringIO
-    import sys
-
-    captured_stdout = StringIO()
-    sys_stdout_original = sys.stdout
-    sys.stdout = captured_stdout
-
-    try:
-        cmd = Command()
-        cmd.handle(club=club.slug)
-    finally:
-        sys.stdout = sys_stdout_original
-
-    # The command should have printed "Dry run complete - rolled back"
-    assert "Dry run complete - rolled back" in captured_stdout.getvalue()
-    # And no enchantments should be created
-    enchantments = Enchantment.objects.filter(club=club)
-    assert enchantments.count() == 0
+    output = _capture("seed_enchantments", "--club", club.slug)
+    assert "DRY RUN" in output
+    assert "Dry run complete - rolled back" in output
+    assert Enchantment.objects.filter(club=club).count() == 0
 
 
-@pytest.mark.django_db
 def test_seed_enchantments_command_apply():
-    """Apply should create enchantments."""
     club = Club.objects.create(slug="testclub", name="Test Club")
-    # Capture stdout
-    from io import StringIO
-    import sys
-
-    captured_stdout = StringIO()
-    sys_stdout_original = sys.stdout
-    sys.stdout = captured_stdout
-
-    try:
-        cmd = Command()
-        cmd.handle(club=club.slug, apply=True)
-    finally:
-        sys.stdout = sys_stdout_original
-
-    # The command should have printed "Done."
-    assert "Done." in captured_stdout.getvalue()
-    # Enchantments should now exist
-    enchantments = Enchantment.objects.filter(club=club)
-    assert enchantments.count() > 0
+    output = _capture("seed_enchantments", "--club", club.slug, "--apply")
+    assert "Done." in output
+    assert Enchantment.objects.filter(club=club).count() > 0
 
 
-@pytest.mark.django_db
 def test_seed_enchantments_command_exactly_one_flag():
-    """Exactly one of --club or --all is required."""
-    club1 = Club.objects.create(slug="testclub1", name="Test Club 1")
-    club2 = Club.objects.create(slug="testclub2", name="Test Club 2")
+    club = Club.objects.create(slug="testclub", name="Test Club")
 
-    cmd = Command()
+    # Neither flag -> error
+    with pytest.raises(CommandError):
+        call_command("seed_enchantments", stdout=StringIO())
 
-    # Should fail with neither
-    with pytest.raises(SystemExit):
-        cmd.handle(club=None, all=False)
+    # Both flags -> error
+    with pytest.raises(CommandError):
+        call_command("seed_enchantments", "--club", club.slug, "--all", stdout=StringIO())
 
-    # Should fail with both
-    with pytest.raises(SystemExit):
-        cmd.handle(club="testclub1", all=True)
-
-    # Should succeed with only --club
-    try:
-        cmd.handle(club="testclub1", all=False)
-    except SystemExit:
-        pass  # Expected
-
-    # Should succeed with only --all
-    try:
-        cmd.handle(club=None, all=True)
-    except SystemExit:
-        pass  # Expected
+    # Only --club works
+    _capture("seed_enchantments", "--club", club.slug, "--apply")
 
 
-@pytest.mark.django_db
+def test_seed_enchantments_command_unknown_club():
+    with pytest.raises(CommandError):
+        _capture("seed_enchantments", "--club", "no-such-club", "--apply")
+
+
 def test_seed_enchantments_command_all_clubs():
-    """--all should seed multiple clubs."""
-    club1 = Club.objects.create(slug="testclub1", name="Test Club 1")
-    club2 = Club.objects.create(slug="testclub2", name="Test Club 2")
-
-    # Capture stdout
-    from io import StringIO
-    import sys
-
-    captured_stdout = StringIO()
-    sys_stdout_original = sys.stdout
-    sys.stdout = captured_stdout
-
-    try:
-        cmd = Command()
-        cmd.handle(club=None, all=True, apply=True)
-    finally:
-        sys.stdout = sys_stdout_original
-
-    # Both clubs should have enchantments
+    club1 = Club.objects.create(slug="club-one", name="Club One")
+    club2 = Club.objects.create(slug="club-two", name="Club Two")
+    _capture("seed_enchantments", "--all", "--apply")
     assert Enchantment.objects.filter(club=club1).count() > 0
     assert Enchantment.objects.filter(club=club2).count() > 0
+
+
+def test_seed_enchantments_command_admin_untouched():
+    club = Club.objects.create(slug="testclub", name="Test Club")
+    Enchantment.objects.create(
+        club=club,
+        name_pattern="{BASE} +1",
+        flat_cp=1,
+        rarity="common",
+    )
+    _capture("seed_enchantments", "--club", club.slug, "--apply")
+    admin = Enchantment.objects.get(club=club, name_pattern__iexact="{base} +1")
+    assert admin.flat_cp == 1

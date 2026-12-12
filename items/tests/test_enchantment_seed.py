@@ -1,83 +1,53 @@
 import pytest
+
+from accounts.models import Club
+from items.enchanting import eligible_for
 from items.enchantment_seed import (
     EXAMPLE_ENCHANTMENTS,
     EnchantmentSeedResult,
     seed_club_enchantments,
 )
-from items.models import Enchantment, ItemTag
+from items.models import Enchantment, Item, ItemTag
+
+pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.django_db
+def _make_club(slug="testclub"):
+    return Club.objects.create(slug=slug, name=slug.title())
+
+
 def test_example_enchantments_count():
-    """There should be 13 example enchantments."""
     assert len(EXAMPLE_ENCHANTMENTS) == 13
 
 
-@pytest.mark.django_db
 def test_each_example_enchantment_passes_full_clean():
-    """Every example enchantment should pass model validation."""
+    club = _make_club("cleanclub")
     for ex in EXAMPLE_ENCHANTMENTS:
-        # Create a dummy club for validation
-        club = None  # We'll test via the seeder which creates the club
-        # The seeder will handle club creation, so we just need to ensure the data is valid
-        # This test ensures the data structure is valid before the seeder runs
+        e = Enchantment(
+            club=club,
+            name_pattern=ex.name_pattern,
+            flat_cp=ex.flat_cp,
+            rarity=ex.rarity,
+            cannot_be_removed=ex.cannot_be_removed,
+            choice_label=ex.choice_label,
+            choices=list(ex.choices),
+        )
+        e.full_clean()  # must not raise
 
 
-@pytest.mark.django_db
-def test_seed_club_enchantments_creates_missing_enchantments():
-    """Missing enchantments should be created and tags should be set."""
-    club = None  # We'll create a club in the test
-    # Create a club for testing
-    from accounts.models import Club
-
-    club = Club.objects.create(slug="testclub", name="Test Club")
-
-    result: EnchantmentSeedResult = seed_club_enchantments(club)
-
-    # All 13 enchantments should be created
-    assert len(result.enchantments_created) == 13
-    # No enchantments should already be present (first run)
-    assert len(result.already_present) == 0
-
-    # Tags should be created
-    assert len(result.tags_created) > 0
-
-
-@pytest.mark.django_db
-def test_seed_club_enchantments_idempotent():
-    """Running the seeder twice should create nothing new."""
-    from accounts.models import Club
-
-    club1 = Club.objects.create(slug="testclub1", name="Test Club 1")
-    club2 = Club.objects.create(slug="testclub2", name="Test Club 2")
-
-    # First run
-    result1: EnchantmentSeedResult = seed_club_enchantments(club1)
-    # Second run
-    result2: EnchantmentSeedResult = seed_club_enchantments(club1)
-
-    # First run should create enchantments
-    assert len(result1.enchantments_created) > 0
-    # Second run should create none
-    assert len(result2.enchantments_created) == 0
-    # Already present should be equal
-    assert result1.already_present == result2.already_present
-    # Tags created should be equal
-    assert result1.tags_created == result2.tags_created
-
-
-@pytest.mark.django_db
-def test_seed_club_enchantments_tags_creation():
-    """Missing tags should be created when enchantments are seeded."""
-    from accounts.models import Club
-
-    club = Club.objects.create(slug="testclub", name="Test Club")
-
+def test_seed_creates_all_rows_and_tags():
+    club = _make_club()
     result = seed_club_enchantments(club)
 
-    # Check that tags like "+1", "mithral", "flame_tongue", etc. are created
+    assert isinstance(result, EnchantmentSeedResult)
+    assert len(result.enchantments_created) == 13
+    assert result.already_present == []
+    assert set(result.enchantments_created) == {ex.name_pattern for ex in EXAMPLE_ENCHANTMENTS}
+
     expected_tags = {
         "+1",
+        "+2",
+        "+3",
         "mithral",
         "adamantine",
         "warning",
@@ -86,19 +56,117 @@ def test_seed_club_enchantments_tags_creation():
         "vicious",
         "giant_slayer",
         "dragon_slayer",
-        "cursed",
         "resistance",
-        "acid",
-        "cold",
-        "fire",
-        "force",
-        "lightning",
-        "necrotic",
-        "poison",
-        "psychic",
-        "radiant",
-        "thunder",
+        "cursed",
+    }
+    assert expected_tags.issubset(set(result.tags_created))
+    # SRD tags are seeded too.
+    assert {"weapon", "armor", "metal", "shield", "ammunition"}.issubset(
+        set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
+    )
+
+
+def test_seed_sets_conditions_and_flags():
+    club = _make_club()
+    seed_club_enchantments(club)
+
+    berserker = Enchantment.objects.get(club=club, name_pattern="{base} of the Berserker")
+    assert berserker.cannot_be_removed is True
+    assert {t.name for t in berserker.require_all.all()} == {"weapon"}
+
+    resistance = Enchantment.objects.get(club=club, name_pattern="{base} of Resistance")
+    assert resistance.choice_label == "Resistance type"
+    assert set(resistance.choices) == {
+        "Acid",
+        "Cold",
+        "Fire",
+        "Force",
+        "Lightning",
+        "Necrotic",
+        "Poison",
+        "Psychic",
+        "Radiant",
+        "Thunder",
     }
 
-    created_tags = set(result.tags_created)
-    assert expected_tags.issubset(created_tags)
+    mithral = Enchantment.objects.get(club=club, name_pattern="Mithral {base}")
+    assert {t.name for t in mithral.tags_removed.all()} == {"metal"}
+    assert {t.name for t in mithral.require_all.all()} == {"armor", "metal"}
+    assert {t.name for t in mithral.require_any.all()} == {"medium", "heavy"}
+    assert {t.name for t in mithral.require_none.all()} == {"shield"}
+
+
+def test_seed_idempotent():
+    club = _make_club()
+    first = seed_club_enchantments(club)
+    second = seed_club_enchantments(club)
+    assert len(first.enchantments_created) == 13
+    assert second.enchantments_created == []
+    assert len(second.already_present) == 13
+    assert second.tags_created == []
+
+
+def test_admin_enchantment_not_edited_or_removed():
+    club = _make_club()
+    # Admin creates an enchantment with the same pattern in a different case.
+    admin = Enchantment.objects.create(
+        club=club,
+        name_pattern="{BASE} +1",
+        flat_cp=1,
+        rarity="common",
+    )
+    result = seed_club_enchantments(club)
+    assert "{base} +1" not in result.enchantments_created
+    assert "{base} +1" in result.already_present
+    admin.refresh_from_db()
+    assert admin.flat_cp == 1  # unchanged
+    assert admin.rarity == "common"
+
+
+def test_retired_enchantment_not_recreated():
+    club = _make_club()
+    retired = Enchantment.objects.create(
+        club=club,
+        name_pattern="{base} +1",
+        flat_cp=1,
+        rarity="common",
+        retired=True,
+    )
+    result = seed_club_enchantments(club)
+    assert "{base} +1" in result.already_present
+    assert "{base} +1" not in result.enchantments_created
+    assert Enchantment.objects.filter(club=club, name_pattern__iexact="{base} +1").count() == 1
+    retired.refresh_from_db()
+    assert retired.retired is True
+
+
+def test_existing_tag_not_duplicated_or_renamed():
+    club = _make_club()
+    # Admin has a retired "metal" tag; the seeder must reuse it, not duplicate.
+    ItemTag.objects.create(club=club, name="metal", retired=True)
+    result = seed_club_enchantments(club)
+    assert "metal" not in result.tags_created
+    assert ItemTag.objects.filter(club=club, name__iexact="metal").count() == 1
+    mithral = Enchantment.objects.get(club=club, name_pattern="Mithral {base}")
+    # The retired metal tag is still attached as a required tag.
+    assert mithral.require_all.filter(name__iexact="metal").exists()
+
+
+def test_club_scoping():
+    club1 = _make_club("club-one")
+    club2 = _make_club("club-two")
+    seed_club_enchantments(club1)
+    assert Enchantment.objects.filter(club=club2).count() == 0
+    assert ItemTag.objects.filter(club=club2).count() == 0
+
+
+def test_integration_eligibility():
+    club = _make_club()
+    seed_club_enchantments(club)
+    longsword = Item.objects.create(club=club, name="Longsword", value_cp=1500)
+    longsword.tags.set(ItemTag.objects.filter(club=club, name__in=["weapon", "metal"]))
+    plus_one = Enchantment.objects.get(club=club, name_pattern="{base} +1")
+    assert eligible_for(longsword, plus_one) == []
+    # A non-weapon item is not eligible for +1 (require_any weapon/armor/shield/ammunition).
+    rock = Item.objects.create(club=club, name="Rock", value_cp=0)
+    assert eligible_for(rock, plus_one) != []
