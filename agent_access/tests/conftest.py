@@ -1,14 +1,12 @@
 import pytest
 
-from accounts.models import Membership, User
+from accounts.models import Club, Membership, User
 from agent_access.models import ProposedChange
 from agent_access.tokens import create_token
 from character_options.models import Background, CharacterClass
 from character_options.services import seed_default_options
 from items.models import Item
 from starting_equipment.models import StartingEquipmentTemplate
-from agent_access.models import AgentConnection
-from agent_access.tokens import create_token
 
 
 @pytest.fixture
@@ -178,5 +176,3 @@ def se_coin_bag(se_club):
     )
 
 
-# Import Club model for se_club fixture
-from accounts.models import Club

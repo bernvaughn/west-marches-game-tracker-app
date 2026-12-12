@@ -1,7 +1,7 @@
 """Starting background entry change kind (stub)."""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind
 
 KIND_KEY = "starting_background_entry"
 LABEL = "Starting background entry"

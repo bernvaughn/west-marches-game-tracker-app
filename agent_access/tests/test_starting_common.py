@@ -5,7 +5,6 @@ import pytest
 from agent_access.change_kinds.base import ChangeInvalid
 from agent_access.change_kinds.starting_common import (
     Band,
-    EntrySpec,
     format_cp,
     group_level_bands,
     lookup_background,
@@ -14,21 +13,11 @@ from agent_access.change_kinds.starting_common import (
     review_context,
     validate_lines,
 )
-from agent_access.mcp.limits import MAX_STARTING_LINES
-from items.models import Item
 from starting_equipment.models import (
-    StartingEquipmentBackgroundEntry,
-    StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
     StartingEquipmentClassLine,
     StartingEquipmentLevelCoins,
-    StartingEquipmentTemplate,
 )
-from character_options.models import (
-    Background,
-    CharacterClass,
-)
-
 
 # --- Template resolution --------------------------------------------------------
 
@@ -251,7 +240,9 @@ def test_validate_lines_bad_ref_refused(se_club):
 
 
 @pytest.mark.django_db
-def test_entry_snapshot_class(se_club, se_active_template, se_class_fighter, se_item_sword, se_item_armor):
+def test_entry_snapshot_class(
+    se_club, se_active_template, se_class_fighter, se_item_sword, se_item_armor
+):
     from agent_access.change_kinds.starting_common import CLASS_SPEC, entry_snapshot
 
     entry = StartingEquipmentClassEntry.objects.create(
@@ -280,17 +271,27 @@ def test_entry_snapshot_class(se_club, se_active_template, se_class_fighter, se_
 
 
 @pytest.mark.django_db
-def test_entries_equal_ignores_line_order(se_club, se_active_template, se_class_fighter, se_item_sword, se_item_armor):
+def test_entries_equal_ignores_line_order(
+    se_club, se_active_template, se_class_fighter, se_item_sword, se_item_armor
+):
     from agent_access.change_kinds.starting_common import CLASS_SPEC, entries_equal, entry_snapshot
 
     entry1 = StartingEquipmentClassEntry.objects.create(
-        template=se_active_template, class_option=se_class_fighter, min_level=1, max_level=20, coins_cp=1000
+        template=se_active_template,
+        class_option=se_class_fighter,
+        min_level=1,
+        max_level=20,
+        coins_cp=1000,
     )
     StartingEquipmentClassLine.objects.create(class_entry=entry1, item=se_item_sword, quantity=1)
     StartingEquipmentClassLine.objects.create(class_entry=entry1, item=se_item_armor, quantity=1)
 
     entry2 = StartingEquipmentClassEntry.objects.create(
-        template=se_active_template, class_option=se_class_fighter, min_level=1, max_level=20, coins_cp=1000
+        template=se_active_template,
+        class_option=se_class_fighter,
+        min_level=1,
+        max_level=20,
+        coins_cp=1000,
     )
     # Different order
     StartingEquipmentClassLine.objects.create(class_entry=entry2, item=se_item_armor, quantity=1)
@@ -303,7 +304,7 @@ def test_entries_equal_ignores_line_order(se_club, se_active_template, se_class_
 
 @pytest.mark.django_db
 def test_restore_entry_creates_new(se_club, se_active_template, se_class_fighter, se_item_sword):
-    from agent_access.change_kinds.starting_common import CLASS_SPEC, restore_entry
+    from agent_access.change_kinds.starting_common import CLASS_SPEC
 
     snap = {
         "name": "Fighter",
@@ -326,11 +327,17 @@ def test_restore_entry_creates_new(se_club, se_active_template, se_class_fighter
 
 
 @pytest.mark.django_db
-def test_restore_entry_updates_existing(se_club, se_active_template, se_class_fighter, se_item_sword, se_item_armor):
-    from agent_access.change_kinds.starting_common import CLASS_SPEC, restore_entry
+def test_restore_entry_updates_existing(
+    se_club, se_active_template, se_class_fighter, se_item_sword, se_item_armor
+):
+    from agent_access.change_kinds.starting_common import CLASS_SPEC
 
     entry = StartingEquipmentClassEntry.objects.create(
-        template=se_active_template, class_option=se_class_fighter, min_level=1, max_level=10, coins_cp=500
+        template=se_active_template,
+        class_option=se_class_fighter,
+        min_level=1,
+        max_level=10,
+        coins_cp=500,
     )
     StartingEquipmentClassLine.objects.create(class_entry=entry, item=se_item_sword, quantity=2)
 
@@ -420,8 +427,12 @@ def test_group_level_bands_empty():
 
 def test_group_level_bands_with_model_instances(se_active_template):
     rows = [
-        StartingEquipmentLevelCoins(template=se_active_template, level=2, coins_cp=1000, coin_bag_id=1),
-        StartingEquipmentLevelCoins(template=se_active_template, level=3, coins_cp=1000, coin_bag_id=1),
+        StartingEquipmentLevelCoins(
+            template=se_active_template, level=2, coins_cp=1000, coin_bag_id=1
+        ),
+        StartingEquipmentLevelCoins(
+            template=se_active_template, level=3, coins_cp=1000, coin_bag_id=1
+        ),
     ]
     bands = group_level_bands(rows)
     assert len(bands) == 1
@@ -464,7 +475,9 @@ def test_format_cp_negative():
 
 
 @pytest.mark.django_db
-def test_review_context_not_active_notice(se_club, se_connection, se_active_template, se_inactive_template):
+def test_review_context_not_active_notice(
+    se_club, se_connection, se_active_template, se_inactive_template
+):
     from agent_access.models import ProposedChange
 
     # Proposal for inactive template
@@ -472,7 +485,10 @@ def test_review_context_not_active_notice(se_club, se_connection, se_active_temp
         club=se_club,
         connection=se_connection,
         kind="starting_class_entry",
-        payload={"template_id": se_inactive_template.pk, "template_name": se_inactive_template.name},
+        payload={
+            "template_id": se_inactive_template.pk,
+            "template_name": se_inactive_template.name,
+        },
     )
     ctx = review_context(change, [], [])
     assert ctx["not_active"] is True
@@ -480,7 +496,9 @@ def test_review_context_not_active_notice(se_club, se_connection, se_active_temp
 
 
 @pytest.mark.django_db
-def test_review_context_active_changed_notice(se_club, se_connection, se_active_template, se_inactive_template):
+def test_review_context_active_changed_notice(
+    se_club, se_connection, se_active_template, se_inactive_template
+):
     from agent_access.models import ProposedChange
 
     # Proposal made when active_template was the active one, but now inactive is active
@@ -505,4 +523,3 @@ def test_review_context_active_changed_notice(se_club, se_connection, se_active_
 
 
 # Need to import Club for fixtures
-from accounts.models import Club

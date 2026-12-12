@@ -415,7 +415,13 @@ VALID_SAMPLES = {
     "starting_background_entry_remove": {"template": 1, "background": "Acolyte"},
     "starting_level_grant": {"template": 1, "min_level": 2, "max_level": 4, "coins_cp": 1000},
     "starting_level_remove": {"template": 1, "min_level": 2, "max_level": 4},
-    "starting_magic_entitlement": {"template": 1, "min_level": 2, "max_level": 4, "rarity": "common", "count": 1},
+    "starting_magic_entitlement": {
+        "template": 1,
+        "min_level": 2,
+        "max_level": 4,
+        "rarity": "common",
+        "count": 1,
+    },
     "starting_magic_remove": {"template": 1, "min_level": 2, "max_level": 4, "rarity": "common"},
 }
 
@@ -470,6 +476,7 @@ _STARTING_STUB_KINDS = {
     "starting_magic_entitlement",
     "starting_magic_remove",
 }
+
 
 @pytest.mark.parametrize(
     "kind_key,payload",
@@ -1073,7 +1080,7 @@ def _kind_for_tool(tool_name: str) -> str:
         "propose_rotation": "rotation_create",
         "propose_rotation_update": "rotation_update",
         "propose_rotation_retire": "rotation_retire",
-    "propose_starting_level_remove": "starting_level_remove",
+        "propose_starting_level_remove": "starting_level_remove",
     }
     return mapping.get(tool_name, tool_name.replace("propose_", ""))
 
@@ -1082,6 +1089,7 @@ def _kind_for_tool(tool_name: str) -> str:
 _STARTING_STUB_TOOLS = {
     "propose_starting_level_remove",
 }
+
 
 @pytest.mark.parametrize(
     "tool_name,field_name,limit_key,valid_factory,invalid_factory",

@@ -11,14 +11,22 @@ from ledger.coins import format_coins
 
 # Starting equipment summaries - dispatch to each kind module's summary function
 STARTING_SUMMARIES = {
-    "starting_class_entry": "agent_access.change_kinds.starting_class_entry.summary",
-    "starting_class_entry_remove": "agent_access.change_kinds.starting_class_entry_remove.summary",
-    "starting_background_entry": "agent_access.change_kinds.starting_background_entry.summary",
-    "starting_background_entry_remove": "agent_access.change_kinds.starting_background_entry_remove.summary",
-    "starting_level_grant": "agent_access.change_kinds.starting_level_grant.summary",
-    "starting_level_remove": "agent_access.change_kinds.starting_level_remove.summary",
-    "starting_magic_entitlement": "agent_access.change_kinds.starting_magic_entitlement.summary",
-    "starting_magic_remove": "agent_access.change_kinds.starting_magic_remove.summary",
+    "starting_class_entry":
+        "agent_access.change_kinds.starting_class_entry.summary",
+    "starting_class_entry_remove":
+        "agent_access.change_kinds.starting_class_entry_remove.summary",
+    "starting_background_entry":
+        "agent_access.change_kinds.starting_background_entry.summary",
+    "starting_background_entry_remove":
+        "agent_access.change_kinds.starting_background_entry_remove.summary",
+    "starting_level_grant":
+        "agent_access.change_kinds.starting_level_grant.summary",
+    "starting_level_remove":
+        "agent_access.change_kinds.starting_level_remove.summary",
+    "starting_magic_entitlement":
+        "agent_access.change_kinds.starting_magic_entitlement.summary",
+    "starting_magic_remove":
+        "agent_access.change_kinds.starting_magic_remove.summary",
 }
 
 

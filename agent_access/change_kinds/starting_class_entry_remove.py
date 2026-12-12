@@ -1,7 +1,7 @@
 """Remove starting class entry change kind (stub)."""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .base import ChangeInvalid, ChangeKind
 
 KIND_KEY = "starting_class_entry_remove"
 LABEL = "Remove starting class entry"

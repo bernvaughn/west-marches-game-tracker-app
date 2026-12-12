@@ -4,16 +4,18 @@ This module contains the contract shared by all starting equipment proposals.
 No model changes. No migrations.
 """
 
-import re
 from dataclasses import dataclass
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Q
 
 from agent_access.change_kinds.base import ChangeInvalid
 from agent_access.change_kinds.bundle import TEMP_ID_RE
 from agent_access.mcp.limits import MAX_STARTING_LINES
+from character_options.models import (
+    Background,
+    CharacterClass,
+)
 from items.models import Item
 from ledger.coins import format_coins
 from starting_equipment.magic import active_template
@@ -22,14 +24,8 @@ from starting_equipment.models import (
     StartingEquipmentBackgroundLine,
     StartingEquipmentClassEntry,
     StartingEquipmentClassLine,
-    StartingEquipmentLevelCoins,
     StartingEquipmentTemplate,
 )
-from character_options.models import (
-    Background,
-    CharacterClass,
-)
-
 
 # --- Template resolution --------------------------------------------------------
 
@@ -136,7 +132,9 @@ def lookup_class(club, name: str) -> CharacterClass:
     Raises:
         ChangeInvalid: If not found or inactive.
     """
-    cls = CharacterClass.objects.filter(club=club, name__iexact=name.strip(), is_active=True).first()
+    cls = CharacterClass.objects.filter(
+        club=club, name__iexact=name.strip(), is_active=True
+    ).first()
     if cls is None:
         raise ChangeInvalid(
             f'There is no active class "{name}" in this club. '
@@ -214,9 +212,7 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
         has_id = "item_id" in line and line["item_id"] is not None
         has_ref = allow_refs and "item_ref" in line and line["item_ref"] is not None
         if has_id and has_ref:
-            raise ChangeInvalid(
-                f"Line {idx}: both item_id and item_ref provided. Use exactly one."
-            )
+            raise ChangeInvalid(f"Line {idx}: both item_id and item_ref provided. Use exactly one.")
         if not has_id and not has_ref:
             raise ChangeInvalid(f"Line {idx}: requires item_id or item_ref")
 
@@ -250,9 +246,7 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
         if has_ref:
             item_ref = line["item_ref"]
             if not isinstance(item_ref, str) or not TEMP_ID_RE.match(item_ref):
-                raise ChangeInvalid(
-                    f"Line {idx}: item_ref must match ^\\$[a-z][a-z0-9_]{{0,38}}$"
-                )
+                raise ChangeInvalid(f"Line {idx}: item_ref must match ^\\$[a-z][a-z0-9_]{{0,38}}$")
 
         # choice_group rules
         if choice_group:
@@ -278,13 +272,11 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
         cleaned.append(cleaned_line)
 
     # Verify each choice group has 2+ lines
-    for group_name, items_in_group in seen_groups.items():
+    for group_name, _items_in_group in seen_groups.items():
         # Count lines in this group
         count = sum(1 for line in cleaned if line.get("choice_group") == group_name)
         if count < 2:
-            raise ChangeInvalid(
-                f"Choice group '{group_name}' needs at least 2 lines (has {count})"
-            )
+            raise ChangeInvalid(f"Choice group '{group_name}' needs at least 2 lines (has {count})")
 
     return cleaned
 
@@ -364,8 +356,12 @@ def entries_equal(a: dict, b: dict) -> bool:
         return False
 
     # Compare lines as sorted lists
-    a_lines = sorted(a.get("lines", []), key=lambda x: (x.get("choice_group", ""), x.get("item_id", 0)))
-    b_lines = sorted(b.get("lines", []), key=lambda x: (x.get("choice_group", ""), x.get("item_id", 0)))
+    a_lines = sorted(
+        a.get("lines", []), key=lambda x: (x.get("choice_group", ""), x.get("item_id", 0))
+    )
+    b_lines = sorted(
+        b.get("lines", []), key=lambda x: (x.get("choice_group", ""), x.get("item_id", 0))
+    )
     return a_lines == b_lines
 
 
@@ -386,7 +382,9 @@ def restore_entry(template, spec: EntrySpec, snap: dict, entry=None):
             # Create new entry
             create_kwargs = {
                 "template": template,
-                spec.name_field + "_id": _get_option_id(template.club, spec.name_field, snap["name"]),
+                spec.name_field + "_id": _get_option_id(
+                    template.club, spec.name_field, snap["name"]
+                ),
                 "coins_cp": snap["coins_cp"],
             }
             if spec == CLASS_SPEC:
@@ -522,7 +520,9 @@ def format_cp(cp: int) -> str:
 # --- Review template context ----------------------------------------------------
 
 
-def _build_block(template, entries, lines_by_entry, heading: str, coins_text: str, note: str = "") -> dict:
+def _build_block(
+    template, entries, lines_by_entry, heading: str, coins_text: str, note: str = ""
+) -> dict:
     """Build a block dict for the review template."""
     lines_out = []
     for line in lines_by_entry:
@@ -574,7 +574,10 @@ def review_context(change, before_entries, after_entries) -> dict:
     for entry, lines in before_entries:
         if entry is None:
             continue
-        name = getattr(entry, CLASS_SPEC.name_field if hasattr(entry, "class_option") else BACKGROUND_SPEC.name_field).name
+        name = getattr(
+            entry,
+            CLASS_SPEC.name_field if hasattr(entry, "class_option") else BACKGROUND_SPEC.name_field,
+        ).name
         coins_text = format_cp(entry.coins_cp)
         if hasattr(entry, "min_level"):
             note = f"Levels {entry.min_level}-{entry.max_level}"
@@ -587,7 +590,10 @@ def review_context(change, before_entries, after_entries) -> dict:
     for entry, lines in after_entries:
         if entry is None:
             continue
-        name = getattr(entry, CLASS_SPEC.name_field if hasattr(entry, "class_option") else BACKGROUND_SPEC.name_field).name
+        name = getattr(
+            entry,
+            CLASS_SPEC.name_field if hasattr(entry, "class_option") else BACKGROUND_SPEC.name_field,
+        ).name
         coins_text = format_cp(entry.coins_cp)
         if hasattr(entry, "min_level"):
             note = f"Levels {entry.min_level}-{entry.max_level}"

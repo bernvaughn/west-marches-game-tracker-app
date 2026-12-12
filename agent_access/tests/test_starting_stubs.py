@@ -2,15 +2,13 @@
 
 import pytest
 
+from accounts.models import Club, Membership, User
 from agent_access.change_kinds import get
 from agent_access.change_kinds.base import ChangeInvalid
-from agent_access.change_kinds.starting_common import review_context
 from agent_access.mcp.tools_starting_level import propose_starting_level_remove
-from agent_access.models import AgentConnection, ProposedChange
+from agent_access.models import ProposedChange
 from agent_access.tokens import create_token
-from accounts.models import Club, Membership, User
 from character_options.services import seed_default_options
-
 
 STARTING_KINDS = [
     "starting_class_entry",
@@ -81,7 +79,9 @@ def test_snapshot_refuses_not_built_yet(gm_connection):
 def test_apply_refuses_not_built_yet(gm_connection):
     for key in STARTING_KINDS:
         kind = get(key)
-        change = ProposedChange(club=gm_connection.club, connection=gm_connection, kind=key, payload={})
+        change = ProposedChange(
+            club=gm_connection.club, connection=gm_connection, kind=key, payload={}
+        )
         with pytest.raises(ChangeInvalid) as exc:
             kind.apply(change, gm_connection.user)
         assert "not built yet" in str(exc.value)
@@ -107,7 +107,9 @@ def test_undo_refuses_not_built_yet(gm_connection):
 def test_diff_returns_empty_list(gm_connection):
     for key in STARTING_KINDS:
         kind = get(key)
-        change = ProposedChange(club=gm_connection.club, connection=gm_connection, kind=key, payload={})
+        change = ProposedChange(
+            club=gm_connection.club, connection=gm_connection, kind=key, payload={}
+        )
         assert kind.diff(change) == []
 
 
@@ -157,7 +159,7 @@ def test_preview_active_changed_notice(gm_connection):
     old_active = StartingEquipmentTemplate.objects.create(
         club=gm_connection.club, name="Old Active", is_active=False
     )
-    new_active = StartingEquipmentTemplate.objects.create(
+    StartingEquipmentTemplate.objects.create(
         club=gm_connection.club, name="New Active", is_active=True
     )
 
@@ -216,7 +218,7 @@ def test_propose_starting_level_remove_coins_routes_to_correct_kind(gm_connectio
     mcp_ctx = MagicMock()
 
     # With stubs, this will refuse "not built yet" but should not create a ProposedChange
-    initial_count = ProposedChange.objects.count()
+    ProposedChange.objects.count()
     try:
         propose_starting_level_remove(
             gm_connection, mcp_ctx, table="coins", min_level=2, max_level=4
@@ -233,7 +235,7 @@ def test_propose_starting_level_remove_magic_routes_to_correct_kind(gm_connectio
 
     mcp_ctx = MagicMock()
 
-    initial_count = ProposedChange.objects.count()
+    ProposedChange.objects.count()
     try:
         propose_starting_level_remove(
             gm_connection, mcp_ctx, table="magic", min_level=5, max_level=10
