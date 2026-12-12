@@ -301,6 +301,12 @@ def test_every_foreign_key_repointed(club):
     membership = char.owner
     RecentItemPick.objects.create(membership=membership, item=source)
 
+    # Create a generated item whose base is the source
+    from items.tests.factories import make_enchantment, make_generated_item
+
+    enchantment = make_enchantment(club)
+    make_generated_item(source, enchantment)
+
     # Run merge
     run(club, apply=True)
 

@@ -43,7 +43,7 @@ FEATURES: tuple[Feature, ...] = (
         label="Shops",
         hides="All shop pages, player stalls, stock requests, and buy/sell actions",
         namespaces=("shops",),
-        url_names=("accounts:stock_request_new",),
+        url_names=("accounts:stock_request_new", "items:where_to_buy"),
         depends_on="Stalls and stock requests follow this toggle",
     ),
     Feature(

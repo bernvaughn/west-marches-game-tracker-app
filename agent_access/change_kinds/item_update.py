@@ -307,12 +307,12 @@ def apply(change, actor):
     from items.containers import validate_container_config
     from items.models import Item
 
+    payload = change.effective_payload or {}
+    name = payload.get("name", "")
     # Use item_id from snapshot for exact lookup (handles rename and retired items)
     target_id = change.before.get("item_id")
     if target_id is None:
         # Fallback for old proposals without item_id
-        payload = change.effective_payload or {}
-        name = payload["name"]
         item = Item.objects.for_club(change.club).filter(retired=False, name__iexact=name).first()
     else:
         item = Item.objects.for_club(change.club).filter(pk=target_id).first()
@@ -320,7 +320,6 @@ def apply(change, actor):
         raise ChangeInvalid(f"No active catalogue item with name {name!r} in this club.")
 
     # Stale check: current fields and slots must match the snapshot taken at proposal.
-    payload = change.effective_payload or {}
 
     # Stale check: compare only the fields that are in ITEM_FIELDS
     before_fields = change.before.get("fields", {})

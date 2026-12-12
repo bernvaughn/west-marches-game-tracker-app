@@ -141,6 +141,7 @@ def diff(change) -> list[DiffRow]:
 quest_retire = ChangeKind(
     key="quest_retire",
     label="Retire quest",
+    feature="quests",
     validate=validate,
     snapshot=snapshot,
     apply=apply,

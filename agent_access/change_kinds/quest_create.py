@@ -213,6 +213,7 @@ def diff(change) -> list[DiffRow]:
 quest_create = ChangeKind(
     key="quest_create",
     label="Create quest",
+    feature="quests",
     validate=validate,
     snapshot=snapshot,
     apply=apply,

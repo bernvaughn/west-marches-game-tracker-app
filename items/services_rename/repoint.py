@@ -58,6 +58,8 @@ def _repoint_fk(source: Item, target: Item, log: Callable[[str], None]) -> dict[
         ("startingequipmentrequest_set", StartingEquipmentRequest, "item", None),
         ("junk_marks", JunkMark, "item", ["character"]),
         ("recent_picks", RecentItemPick, "item", ["membership"]),
+        # Generated items made from the merged item follow the survivor.
+        ("generated_items", Item, "base_item", ["enchantment", "enchantment_choice"]),
     ]
 
     for accessor, model, fk_field, unique_with in relations:

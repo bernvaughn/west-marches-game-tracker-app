@@ -89,6 +89,9 @@ def index(request, club_slug):
     )
     board, taken_down = [], []
     blocked = life.buy_block_reason(character) if character is not None else None
+    lock_reason = life.inventory_lock_reason(character) if character is not None else ""
+    lock_url = life.inventory_lock_url(character) if character is not None else ""
+    lock_active = bool(lock_reason) and blocked == lock_reason
     for q in quests:
         q.left = None if q.max_completions is None else max(0, q.max_completions - q.done)
         q.tilt = _tilt(q)
@@ -102,6 +105,9 @@ def index(request, club_slug):
             )
             if q.stamp == "ready" and not blocked:
                 q.turn_in_url = reverse("quests:turn_in", args=[request.club.slug, q.pk])
+            elif q.stamp == "ready" and lock_active:
+                q.lock_reason = blocked
+                q.lock_url = lock_url
             board.append(q)
             continue
         if status == "ended":
@@ -152,6 +158,7 @@ def detail(request, club_slug, pk):
     turnin_rows = []
     rewards = quest.rewards.select_related("item")
     blocked_reason = None
+    lock_url = None
     if character is not None:
         missing = services.missing_items(quest, character)
         left = services.character_completions_left(quest, character)
@@ -162,6 +169,11 @@ def detail(request, club_slug, pk):
         reason = life.buy_block_reason(character)
         if reason:
             blocked_reason = reason
+            # Only expose the claim link when the inventory lock (not death/archive)
+            # is the active block reason.
+            lock_reason = life.inventory_lock_reason(character)
+            if lock_reason and reason == lock_reason:
+                lock_url = life.inventory_lock_url(character)
         elif not turnin_rows:
             blocked_reason = "This quest has no requirements."
         elif club_left == 0:
@@ -194,6 +206,7 @@ def detail(request, club_slug, pk):
             "stamp": stamp,
             "club_left": club_left,
             "is_admin": _is_admin(request),
+            "lock_url": lock_url,
         },
     )
 
@@ -303,7 +316,7 @@ def turn_in_all(request, club_slug):
             labels = [row["label"] for row in rows]
             reward_summary = ", ".join(labels) if labels else "no reward"
             parts.append(f"{quest.name} ({reward_summary})")
-        toast_message = f"✦ {character.name} turned in {len(completed)} quests: " + "; ".join(parts)
+        toast_message = f"✦ {character.name} turned in {len(completed)} quests: " + ", ".join(parts)
         messages.success(request, toast_message, extra_tags="toast-success")
 
         # Set ONE celebration for the fanfare panel.

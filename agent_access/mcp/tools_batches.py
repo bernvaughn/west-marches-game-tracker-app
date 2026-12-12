@@ -56,6 +56,48 @@ def _parse_date(value, where):
         raise ToolError(f"{where}: date must be ISO YYYY-MM-DD.") from None
 
 
+# Award line kind -> feature key that gates the line kind.
+# Empty today: item, proposed_item and coins_cp lines are always on.
+# When a downtime_points award line ships, add one row here, e.g.
+#     "downtime_points": "downtime",
+# and nothing else in this file changes.
+LINE_FEATURES: dict[str, str | None] = {}
+
+
+def _line_kind(ln: AwardLine) -> str | None:
+    """Return the amount kind of an award line, or None when it has none yet."""
+    if ln.item_id is not None:
+        return "item"
+    if ln.proposed_item_id is not None:
+        return "proposed_item"
+    if ln.coins_cp is not None:
+        return "coins"
+    return None
+
+
+def _refuse_off_award_lines(club, lines) -> None:
+    """Refuse award lines whose feature is off for the club.
+
+    Reports every offending line at once, with its line number and the
+    feature name. Raises ToolError; nothing else in the batch is touched.
+    """
+    from agent_access.change_kinds import feature_off_message
+
+    refused = []
+    for n, ln in enumerate(lines, start=1):
+        kind = _line_kind(ln)
+        if kind is None:
+            continue
+        feature = LINE_FEATURES.get(kind)
+        if feature is None:
+            continue  # no toggle for this line kind: always on
+        message = feature_off_message(club, feature)
+        if message is not None:
+            refused.append(f"Line {n}: {message}")
+    if refused:
+        raise ToolError("; ".join(refused))
+
+
 def _serialize(batch, mcp_ctx):
     lines = batch.lines.select_related("character", "item", "proposed_item").order_by("pk")
     warnings = []
@@ -144,6 +186,9 @@ def propose_awards(
         raise ToolError("lines must not be empty.")
     if len(lines) > MAX_LINES:
         raise ToolError(f"A batch has at most {MAX_LINES} lines.")
+
+    # Refuse award lines of an off feature before anything is created.
+    _refuse_off_award_lines(ctx.club, lines)
 
     characters = Character.objects.for_club(ctx.club).in_bulk({ln.character_id for ln in lines})
     items = Item.objects.for_club(ctx.club).in_bulk(

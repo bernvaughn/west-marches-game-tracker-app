@@ -5,7 +5,7 @@
   {% with reason=character|buy_block_reason %}
   {% if reason %}
   <p class="wm-quest-turnin-name"><strong>{{ character.name }}</strong></p>
-  <p class="wm-sheet-note" role="status">{{ reason }}</p>
+  <p class="wm-sheet-note" role="status">{{ reason }}{% if lock_url %} <a href="{{ lock_url }}">Claim your starting items</a>.{% endif %}</p>
   {% else %}
   <p class="wm-quest-turnin-name"><strong>{{ character.name }}</strong></p>
   <div class="wm-table-scroll">

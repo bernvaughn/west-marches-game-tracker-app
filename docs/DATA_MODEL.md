@@ -119,6 +119,7 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 A player's email is shown only to club admins (U17). Email is optional and never carries passwords; it only delivers one-time links.
 - **Club** adds `timezone` (IANA string, default from settings).
 - **Feature flags**: one per-club on/off toggle for each of the nine togglable features — shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen). All default on, so existing clubs do not change. Characters, inventory, and the item catalogue are always on and have no toggle. Data for an off feature is kept and restored when the flag is switched back on. Stored as `Club.disabled_features` (JSON list of off feature keys, default `[]`; missing key means on). Registry in `accounts/features.py`. See Round 45 in docs/USER_STORIES.md.
+- **Pet sale percentage** (proposed, see Round 49): a club setting for the percentage a pet sells for (0–100, default 50). Stored on the club. Applied at the moment of sale.
 
 ### items
 
@@ -128,6 +129,8 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Container slot**: belongs to a container item. `chance_pct` (1–100), `unknown` (bool, masks the slot as `???` before opening), `position` (order). At least one slot or a coin range is required.
 - **Container slot option**: one row per possible outcome in a slot. `item` (FK Item, PROTECT), `qty_min`, `qty_max` (range, min≤max), `weight` (≥1). One option = fixed entry; several = weighted "pick one" table. Roll order: chance check, then weighted pick, then uniform quantity in [min, max].
 - **Container opening**: links one `opened` ledger entry to the container item, the character, and a JSON `result` (per-slot outcomes in slot order). Write-once; drives the replay and result page. The opening stores the rolled coins in **`coins_cp`** (int, default 0). Old rows hold 0. The ledger entry may carry one item-less coin line (a `Line` with `item=None`, `quantity=0`, `coins=N`) when `N > 0`. The `result` list stays slot outcomes only.
+- **Enchantment** (U207-U211): belongs to a club; the name pattern is unique per club, ignoring case. **`name_pattern`** (char, 200) names the generated item and must contain `{base}` exactly once. **`flat_cp`** (positive int, default 0) is the flat price added per unit of the base (U209). **`rarity`** (char, magic bands only, blank) is the generated item's rarity; blank means no rarity. **`description`**, **`traits`**, **`gm_details`** (text, blank) are appended after the base's text. **`no_starting_equipment`** and **`cannot_be_removed`** (bools, default false); `cannot_be_removed` has no Item column — callers read `item.enchantment.cannot_be_removed`. **`choice_label`** (char, 100, blank, required when choices exist) and **`choices`** (JSON list of unique non-blank strings, default `[]`); a choice shows in the name as " (Choice)". **`retired`** (bool, default false) stops new use (U213); held generated items stay. Tag sets, all M2M to the club's `ItemTag`: **`tags_added`**, **`tags_removed`**, and the eligibility conditions **`require_all`**, **`require_any`**, **`require_none`** (empty lists mean no limit, U208).
+- **Generated item** (U210-U212): an ordinary `Item` with **`base_item`** (FK self, PROTECT, null), **`enchantment`** (FK Enchantment, PROTECT, null) and **`enchantment_choice`** (char, 200, blank). A generated item is `base_item` set; there is no per-copy inventory, the ledger stays item plus quantity. CHECK `item_base_and_enchantment_together`: base and enchantment are both set or both null. Partial UNIQUE `item_generated_unique` on (base_item, enchantment, enchantment_choice) where base is set, so two requests at once give one row. Generated fields come from `items/enchanting.py`, the single entry point: name from the pattern plus " (Choice)", `value_cp` = base value plus `flat_cp` times `base.value_units`, rarity and flags from the enchantment, text base then enchantment, tags = base tags plus `tags_added` minus `tags_removed`, weight and stacked fields copied from the base. `sync_generated_items` (update on edit) is filled in by the lifecycle child.
 
 ### character_options
 
@@ -151,6 +154,8 @@ A player's email is shown only to club admins (U17). Email is optional and never
 
 - **Character status change** (append-only): one row per state change on a character. Fields: `character` (FK), `kind` (died, revived, archived, unarchived), `by` (Membership, nullable), `at` (datetime), `note` (text), `date` (date). Uses `AppendOnlyModel` so rows cannot be updated or deleted. Ordered by `-at, -id`. Index on `(character, at)`.
   - The single guard for all state checks is `player_characters/life.py`: `can_buy`, `can_sell`, `can_act`, `buy_block_reason`, `sell_block_reason`, `require_can_buy`, `require_can_sell`, `require_can_act`, plus service functions `mark_dead`, `undo_death`, `archive`, `unarchive` that write one history row each in a transaction. The lock helper is `inventory_lock_reason(character)` (order: archived, dead, lock). It has `inventory_lock_url(character)`, `InventoryLocked(LifeError)` with `.url`, and `require_unlocked`. `buy_block_reason` and `sell_block_reason` call it. `act_block_reason` and `can_act` stay life-only, so claims, map and downtime stay open.
+- **Pet** (proposed, see Round 49): a character, name, kind, symbol (emoji), description, boon text, value in copper, is_active, shown_to_others, status (owned/removed/sold), sale_coins_cp, sale_percentage. A character has many pets; at most one is active. Shown pets appear in the shared view.
+- **Pet history entry** (proposed, see Round 49): append-only log of awarded, copied, renamed, edited, made active, shown/hidden, reassigned, removed, sold. Stores who, when, old/new values for renames, edits, reassigns. Visible to game masters, club admins, and the owner.
 
 ### starting_equipment
 
@@ -237,15 +242,17 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 
 All models are club-scoped with `club_path` set and use `ClubScopedManager`. Child tables (RSVP, Attendance, AttendanceChange, Award) use `club_path = "session__club"`.
 
+- **NewsletterIssue** (proposed, Round 50): a session, a kind (pre or post), a status (draft or published), `published_at` and `published_by` (nullable), frozen content (JSON copy of the chosen deaths, awards, and custom lines at publish time), and kept/dropped flags for each suggestion. One per session and kind. Cancelled sessions have none.
+
 ### mail
 
-- **EmailMessage**: an email queued for delivery. Club (nullable), user (nullable), kind, to_address, subject, status (queued, sending, sent, failed, bounced, complained), provider_id, attempts, last_error, next_attempt_at, created, sent_at. Never stores a body or a link; those live in EmailPayload and are deleted after send or final failure.
+- **EmailMessage**: an email queued for delivery. Club (nullable), user (nullable), kind, to_address, subject, status (queued, sending, sent, failed, bounced, complained), provider_id, attempts, last_error, next_attempt_at, created, sent_at. Never stores a body or a link; those live in EmailPayload and are deleted after send or final failure. **`kind` gains `newsletter` (proposed, Round 50) for the optional issue email.**
 - **EmailPayload**: one-to-one with EmailMessage. text, html, reply_to, expires_at. Deleted once the message is sent or failed for good.
 - **DoNotEmail**: an address that must never receive email. address (lower case, unique), reason (bounce, complaint, manual), created.
 - **OneTimeToken**: a single-use, expiring token. purpose (welcome, password_reset, rsvp, unsubscribe, email_change), user, club (nullable), token_hash (unique, SHA-256), expires_at, used_at, extra (JSON). Only the hash is stored; the raw token is returned once on issue.
-- **EmailPreference**: per-membership preference for a kind (reminder, notice). Unique per (membership, kind). No row means default (on for reminders and notices).
+- **EmailPreference**: per-membership preference for a kind (reminder, notice, **newsletter** (proposed, Round 50)). Unique per (membership, kind). No row means default (on for reminders, notices, and newsletter).
 - **ClubMailSettings**: one-to-one with Club. contact_email (blank), reminder_days (JSON list, default [3]).
-- **NoticeSent**: deduplication table for notices (reminders, cancel, change). kind, key (string), user. Unique on (kind, key, user). Key holds ids and start time as text, never a link.
+- **NoticeSent**: deduplication table for notices (reminders, cancel, change, **newsletter_reminder** (proposed, Round 50)). kind, key (string), user. Unique on (kind, key, user). Key holds ids and start time as text, never a link. The newsletter reminder key includes the session id.
 - **JobRun**: tracks job executions. name (unique), last_run_at, ok (bool), note.
 
 ### player_items
