@@ -66,20 +66,26 @@ def build_session_desk(request):
     after_tools.append(("Character slips", reverse("characters:slips", args=[club.slug])))
 
     wrapup_title = wrapup_session_obj.title if wrapup_session_obj else None
-    # When sessions are off, hide the coming-up block, the wrap-up and the
-    # before block.
-    # Additionally, hide the before block when shops is off
+
     from play_sessions.upcoming import upcoming_sessions
 
     sessions_on = feature_enabled(club, "sessions")
-    shops_off = not feature_enabled(club, "shops")
-    if not sessions_on or shops_off:
+    if not sessions_on:
         coming_up = []
         wrapup = None
         before = None
     else:
         coming_up = upcoming_sessions(club, timezone.now(), membership, 3)["sessions"]
         before = next_session_block(club, now)
+        # When shops are off, clear leaving_shops but keep the rest of before block
+        if not feature_enabled(club, "shops") and before is not None:
+            before = dict(before)
+            before["leaving_shops"] = []
+
+    # When downtime is off, filter out the points row from wrapup
+    if wrapup is not None and not feature_enabled(club, "downtime"):
+        wrapup = dict(wrapup)
+        wrapup["rows"] = [row for row in wrapup["rows"] if row.get("key") != "points"]
 
     dashboard_url = None
     if own_characters(request).exists():

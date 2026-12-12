@@ -4,6 +4,7 @@ import datetime
 from datetime import UTC, timedelta
 from unittest.mock import patch
 
+import pytest
 from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
@@ -672,23 +673,22 @@ def test_next_session_block_unit(club, game_master):
 @pytest.mark.story("P26")
 def test_wrapup_status_points_row_included_when_downtime_on(rf, club, game_master):
     """wrapup_status includes 'points' row only when downtime feature is on."""
-    from accounts.features import set_feature
     # Default: all features on
-    desk = build_session_desk(rf, club, game_master)
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
     wrapup = desk["wrapup"]
     assert wrapup is not None
-    points_row = next((row for row in desk["wrapup"]["rows"] if row["key"] == "points"), None)
     assert wrapup["all_done"] is True
-    assert wrapup["done_count"] == 1  # One row done
+    assert wrapup["done_count"] == 3
     assert wrapup["all_done"] is True
     assert "Downtime points" in [row["label"] for row in desk["wrapup"]["rows"]]
     assert "Award downtime points" in [row["link_done"] for row in desk["wrapup"]["rows"]]
 
 
 @pytest.mark.story("P26")
-def test_wrapup_status_points_row_excluded_when_downtime_off(rf, club, game_master):
+def test_wrapup_status_points_row_excluded_when_downtime_off(rf, club, game_master, club_features_off):
     """wrapup_status excludes 'points' row when downtime feature is off."""
-    club_features_off(rf, "downtime")
+    club_features_off(club, "downtime")
     req = _req(rf, game_master, club)
     desk = build_session_desk(req)
 
@@ -696,21 +696,20 @@ def test_wrapup_status_points_row_excluded_when_downtime_off(rf, club, game_mast
     assert wrapup is not None
     assert wrapup["all_done"] is False
     assert wrapup["done_count"] == 0
+    assert "Downtime points" not in [row["label"] for row in desk["wrapup"]["rows"]]
     assert "Award downtime points" not in [row["link_done"] for row in desk["wrapup"]["rows"]]
 
 
 @pytest.mark.story("P26")
-def test_wrapup_status_points_row_included_when_downtime_on(rf, club, game_master):
-    """wrapup_status includes 'points' row only when downtime feature is on."""
-    from accounts.features import set_feature
-    club_features_off(rf, "downtime")  # Disable downtime
+def test_wrapup_status_points_row_excluded_when_downtime_off_via_build(rf, club, game_master, club_features_off):
+    """build_session_desk filters out points row when downtime is off."""
+    club_features_off(club, "downtime")
     req = _req(rf, game_master, club)
     desk = build_session_desk(req)
 
     # Verify points row is NOT in wrapup
     wrapup = desk["wrapup"]
     assert wrapup is not None
-    points_row = next((row for row in wrapup["rows"] if row["key"] == "points"), None)
     assert "Downtime points" not in [row["label"] for row in desk["wrapup"]["rows"]]
 
 
@@ -821,3 +820,36 @@ def test_build_session_desk_downtime_and_map_on_shows_both(rf, club, game_master
     assert "Downtime points" in after_labels
     assert "Map" in after_labels
     assert "Map" in after_tools_labels
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_shops_off_clears_leaving_shops_keeps_before(rf, club, game_master, club_features_off):
+    """With shops off, leaving_shops is cleared but before block remains."""
+    club_features_off(club, "shops")
+    # Create an upcoming session
+    _p26_next_session(club)
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    # before block should still exist
+    assert desk["before"] is not None
+    # But leaving_shops should be empty
+    assert desk["before"]["leaving_shops"] == []
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_sessions_on_shops_off_coming_up_visible(rf, club, game_master, club_features_off):
+    """With sessions on and shops off, coming_up is still visible."""
+    club_features_off(club, "shops")
+    _p26_next_session(club)
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    # coming_up should still be populated
+    assert len(desk["coming_up"]) == 1
+    # wrapup should still be populated
+    assert desk["wrapup"] is not None
+    # before should exist but leaving_shops empty
+    assert desk["before"] is not None
+    assert desk["before"]["leaving_shops"] == []
+
