@@ -7,11 +7,23 @@ Context:
 - widget.search_url: URL for the picker search endpoint
 - widget.value: current value (item pk or list of pks)
 - widget.attrs: HTML attributes (id, name, etc.)
+- widget.allow_enchanted: true when the "Enchanted item" flow is enabled (needs a club)
+- widget.enchantments_url / enchantment_bases_url / enchantment_resolve_url:
+    JSON endpoints for the enchanted flow; the latter two carry a __PK__ placeholder
+- widget.enchanted_rarity / widget.enchanted_starting_only: enchantment filters
 {% endcomment %}
 {% load static coins %}
 
 {% with widget_id=widget.attrs.id|default:"item_picker_"|add:widget.name|slugify %}
-<div class="wm-item-picker" data-item-picker data-multi="{{ widget.multi|yesno:'true,false' }}">
+<div class="wm-item-picker" data-item-picker data-multi="{{ widget.multi|yesno:'true,false' }}"
+  {% if widget.allow_enchanted %}
+  data-enchantments-url="{{ widget.enchantments_url }}"
+  data-enchantment-bases-url="{{ widget.enchantment_bases_url }}"
+  data-enchantment-resolve-url="{{ widget.enchantment_resolve_url }}"
+  data-enchanted-rarity="{{ widget.enchanted_rarity|default:'' }}"
+  data-enchanted-starting="{{ widget.enchanted_starting_only|yesno:'1,0' }}"
+  {% endif %}
+>
   {# Hidden input holds the selected value(s) #}
   <input
     type="hidden"
@@ -73,6 +85,20 @@ Context:
     role="listbox"
     aria-label="Search results"
   ></div>
+
+  {% comment %}Enchanted item flow (opt-in). The button stays hidden until
+     item_picker.js reveals it, so no-JS users only ever see the plain select below.{% endcomment %}
+  {% if widget.allow_enchanted %}
+    <div class="wm-item-picker-enchanted">
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-primary wm-item-picker-enchanted-open"
+        data-enchanted-open
+        hidden
+      >Enchanted item</button>
+      <div class="wm-item-picker-enchanted-panel" data-enchanted-panel hidden></div>
+    </div>
+  {% endif %}
 
   {# No-JS fallback: plain select #}
   <noscript>
