@@ -2,6 +2,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -382,6 +383,7 @@ class ShopDetailView(
             context["leave_notice"] = leave_notice(leaves, today)
         character = self.get_selected_character()
         context.update(_stock_context(character, shop))
+        context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
         context.update(_inventory_context(character, shop))
         return render_modal_or_page(
             request, "shops/browse/_detail_fragment.html", "shops/browse/detail.html", context
@@ -401,6 +403,7 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
         }
         character = selected_character(request)
         context.update(_stock_context(character, shop, rows))
+        context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
         return render(request, "shops/browse/_stock.html", context)
 
 
