@@ -3646,6 +3646,12 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - The same data powers warnings in `propose_item_retire`, `propose_item_update` (when renaming), `validate`, and the admin review page.
 - Warn only: approval is never blocked, and no reference is changed automatically.
 
+**A66 Item updates and retires in a bundle.** As a game master's agent, I want `propose_bundle` to accept `item_updates` and `item_retires` alongside new items, so I can retire "Rope" and rename "Hempen rope (50 ft)" to "Rope" as one proposal an admin approves in one step. *(agent_access, items)*
+- Validation runs the children in order, so a name freed by an earlier retire or rename can be used by a later update or new item.
+- Approval applies all children in one transaction; undo reverses them in reverse order and restores both items.
+- Approving one child alone is refused while a child it depends on is pending, and the refusal names that child.
+- At most one update or retire child may target the same item name; a bundle still holds at most 25 children.
+
 ## Database and feature notes
 
 - **Trade/Transfer models removed from database.** The `Trade` and `TradeLine` models were dropped (player_characters migration 0010) and `LedgerEntry.Kind.TRADE`/`TRANSFER` were dropped (ledger migration 0004). `JunkMark` remains. Old ledger notes stay as text.
