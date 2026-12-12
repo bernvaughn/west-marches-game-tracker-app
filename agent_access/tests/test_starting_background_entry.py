@@ -1032,6 +1032,244 @@ def test_remove_undo_refusal_when_entry_recreated(
         kind.undo(change)
 
 
+# --- Replace diff and preview show real before names ---
+
+
+@pytest.mark.django_db
+def test_replace_diff_before_shows_template_and_background(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
+    existing = StartingEquipmentBackgroundEntry.objects.create(
+        template=se_active_template,
+        background_option=se_bg_acolyte,
+        coins_cp=5000,
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=existing, item=se_item_sword, quantity=2
+    )
+
+    kind = get("starting_background_entry")
+    payload = {
+        "template": se_active_template.name,
+        "background": se_bg_acolyte.name,
+        "coins_cp": 15000,
+        "lines": [{"item_id": se_item_sword.pk, "quantity": 1}],
+    }
+    cleaned = kind.validate(se_club, payload)
+    before = kind.snapshot(se_club, cleaned)
+
+    change = ProposedChange(
+        club=se_club,
+        kind="starting_background_entry",
+        payload=cleaned,
+        before=before,
+    )
+    rows = kind.diff(change)
+    by_label = {r.label: r for r in rows}
+    assert by_label["Template"].before == se_active_template.name
+    assert by_label["Template"].after == se_active_template.name
+    assert by_label["Background"].before == se_bg_acolyte.name
+    assert by_label["Background"].after == se_bg_acolyte.name
+
+
+@pytest.mark.django_db
+def test_replace_preview_shows_before_and_after(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
+    existing = StartingEquipmentBackgroundEntry.objects.create(
+        template=se_active_template,
+        background_option=se_bg_acolyte,
+        coins_cp=5000,
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=existing, item=se_item_sword, quantity=2
+    )
+
+    kind = get("starting_background_entry")
+    payload = {
+        "template": se_active_template.name,
+        "background": se_bg_acolyte.name,
+        "coins_cp": 15000,
+        "lines": [{"item_id": se_item_sword.pk, "quantity": 1}],
+    }
+    cleaned = kind.validate(se_club, payload)
+    before = kind.snapshot(se_club, cleaned)
+
+    change = ProposedChange(
+        club=se_club,
+        kind="starting_background_entry",
+        payload=cleaned,
+        before=before,
+    )
+    template_name, ctx = preview_for(change)
+    assert template_name == "agent_access/changes/preview/starting_equipment.html"
+    assert len(ctx["before_blocks"]) == 1
+    assert len(ctx["after_blocks"]) == 1
+    assert ctx["not_active"] is False
+
+
+# --- Remove validate carries template/background keys ---
+
+
+@pytest.mark.django_db
+def test_remove_validate_carries_template_and_background(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
+    entry = StartingEquipmentBackgroundEntry.objects.create(
+        template=se_active_template,
+        background_option=se_bg_acolyte,
+        coins_cp=5000,
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=entry, item=se_item_sword, quantity=1
+    )
+
+    kind = get("starting_background_entry_remove")
+    cleaned = kind.validate(se_club, {"entry_id": entry.pk})
+    assert cleaned["entry_id"] == entry.pk
+    assert cleaned["template_id"] == se_active_template.pk
+    assert cleaned["template_name"] == se_active_template.name
+    assert cleaned["background"] == se_bg_acolyte.name
+
+    # Idempotent: re-validating the cleaned output returns the same payload.
+    assert kind.validate(se_club, cleaned) == cleaned
+
+    # Ignores edited template_name / background: always derived from the entry.
+    edited = {**cleaned, "template_name": "Edited Template", "background": "Edited BG"}
+    redone = kind.validate(se_club, edited)
+    assert redone["template_name"] == se_active_template.name
+    assert redone["background"] == se_bg_acolyte.name
+
+
+# --- Remove summary names background and template ---
+
+
+@pytest.mark.django_db
+def test_remove_summary_names_background_and_template(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
+    entry = StartingEquipmentBackgroundEntry.objects.create(
+        template=se_active_template,
+        background_option=se_bg_acolyte,
+        coins_cp=5000,
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=entry, item=se_item_sword, quantity=1
+    )
+
+    kind = get("starting_background_entry_remove")
+    cleaned = kind.validate(se_club, {"entry_id": entry.pk})
+    before = kind.snapshot(se_club, cleaned)
+
+    change = ProposedChange(
+        club=se_club,
+        kind="starting_background_entry_remove",
+        payload=cleaned,
+        before=before,
+    )
+    from agent_access.change_kinds.starting_background_entry_remove import (
+        summary as remove_summary,
+    )
+
+    text = remove_summary(change)
+    assert "Remove background entry:" in text
+    assert se_bg_acolyte.name in text
+    assert se_active_template.name in text
+
+
+# --- Remove diff rows show template and background ---
+
+
+@pytest.mark.django_db
+def test_remove_diff_rows_show_template_and_background(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
+    entry = StartingEquipmentBackgroundEntry.objects.create(
+        template=se_active_template,
+        background_option=se_bg_acolyte,
+        coins_cp=5000,
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=entry, item=se_item_sword, quantity=1
+    )
+
+    kind = get("starting_background_entry_remove")
+    cleaned = kind.validate(se_club, {"entry_id": entry.pk})
+    before = kind.snapshot(se_club, cleaned)
+
+    change = ProposedChange(
+        club=se_club,
+        kind="starting_background_entry_remove",
+        payload=cleaned,
+        before=before,
+    )
+    rows = kind.diff(change)
+    by_label = {r.label: r for r in rows}
+    assert by_label["Template"].before == se_active_template.name
+    assert by_label["Background"].before == se_bg_acolyte.name
+
+
+# --- Remove preview: one before block, no after block ---
+
+
+@pytest.mark.django_db
+def test_remove_preview_one_before_block(se_club, se_active_template, se_bg_acolyte, se_item_sword):
+    entry = StartingEquipmentBackgroundEntry.objects.create(
+        template=se_active_template,
+        background_option=se_bg_acolyte,
+        coins_cp=5000,
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=entry, item=se_item_sword, quantity=1
+    )
+
+    kind = get("starting_background_entry_remove")
+    cleaned = kind.validate(se_club, {"entry_id": entry.pk})
+    before = kind.snapshot(se_club, cleaned)
+
+    change = ProposedChange(
+        club=se_club,
+        kind="starting_background_entry_remove",
+        payload=cleaned,
+        before=before,
+    )
+    template_name, ctx = preview_for(change)
+    assert template_name == "agent_access/changes/preview/starting_equipment.html"
+    assert len(ctx["before_blocks"]) == 1
+    assert len(ctx["after_blocks"]) == 0
+    assert ctx["not_active"] is False
+
+
+# --- Remove preview with inactive template shows not_active True ---
+
+
+@pytest.mark.django_db
+def test_remove_preview_inactive_template_not_active(
+    se_club, se_inactive_template, se_bg_acolyte, se_item_sword
+):
+    entry = StartingEquipmentBackgroundEntry.objects.create(
+        template=se_inactive_template,
+        background_option=se_bg_acolyte,
+        coins_cp=5000,
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=entry, item=se_item_sword, quantity=1
+    )
+
+    kind = get("starting_background_entry_remove")
+    cleaned = kind.validate(se_club, {"entry_id": entry.pk})
+    before = kind.snapshot(se_club, cleaned)
+
+    change = ProposedChange(
+        club=se_club,
+        kind="starting_background_entry_remove",
+        payload=cleaned,
+        before=before,
+    )
+    template_name, ctx = preview_for(change)
+    assert ctx["not_active"] is True
+
+
 # --- MCP tool tests ---
 
 

@@ -283,59 +283,71 @@ def undo(change, actor=None):
             restore_entry(template, BACKGROUND_SPEC, change.before, entry=entry)
 
 
-def diff(change):
-    """Return list of DiffRow for before/after."""
+def diff(change) -> list:
+    """Return list of DiffRow for before/after.
+
+    ``change.before`` is an entry snapshot with keys ``name``, ``coins_cp``,
+    ``lines`` (no template keys). The template comes from the payload (the same
+    template on both sides of a replace; a create has no before). The background
+    name comes from ``before["name"]``.
+    """
     from .base import DiffRow
 
     payload = change.effective_payload or {}
-    before = change.before
-    after = payload
-
-    rows = []
+    before = change.before or {}
     club = change.club
 
-    # Template
-    template_name_before = before.get("template_name", "—")
-    template_name_after = after.get("template_name", "—")
-    rows.append(DiffRow("Template", template_name_before, template_name_after))
+    # Template: same template on both sides of a replace; a create has no before.
+    template_name_before = payload.get("template_name", "—") if before else "—"
+    template_name_after = payload.get("template_name", "—")
 
-    # Background
-    bg_before = before.get("background", "—")
-    bg_after = after.get("background", "—")
-    rows.append(DiffRow("Background", bg_before, bg_after))
+    # Background: the snapshot carries the background name under "name".
+    bg_before = before.get("name", "—")
+    bg_after = payload.get("background", "—")
 
     # Coins
-    coins_before = format_cp(before.get("coins_cp", 0)) if before else "—"
-    coins_after = format_cp(after.get("coins_cp", 0)) if after else "—"
-    rows.append(DiffRow("Coins", coins_before, coins_after))
+    coins_before = format_cp(before["coins_cp"]) if before.get("coins_cp") is not None else "—"
+    coins_after = format_cp(payload.get("coins_cp", 0)) if payload else "—"
 
     # Items
     items_before = _lines_text(club, before.get("lines", [])) if before else "—"
-    items_after = _lines_text(club, after.get("lines", [])) if after else "—"
-    rows.append(DiffRow("Items", items_before, items_after))
+    items_after = _lines_text(club, payload.get("lines", [])) if payload else "—"
 
-    return rows
+    return [
+        DiffRow("Template", template_name_before, template_name_after),
+        DiffRow("Background", bg_before, bg_after),
+        DiffRow("Coins", coins_before, coins_after),
+        DiffRow("Items", items_before, items_after),
+    ]
 
 
 def preview(change):
-    """Build unsaved entry objects and render review template."""
+    """Build unsaved entry objects and render review template.
+
+    The same `_build_unsaved_entry` helper builds both sides. The template is
+    taken from the payload (same template for before and after); the before
+    background name comes from ``before["name"]``.
+    """
+    club = change.club
+    payload = change.effective_payload or {}
+    before = change.before or {}
+
     before_entries = []
-    if change.before:
+    if before.get("name"):
         built = _build_unsaved_entry(
-            change.club,
-            change.before.get("template_id"),
-            change.before.get("background"),
-            change.before.get("coins_cp", 0),
-            change.before.get("lines", []),
+            club,
+            payload.get("template_id"),
+            before.get("name"),
+            before.get("coins_cp", 0),
+            before.get("lines", []),
         )
         if built:
             before_entries.append(built)
 
     after_entries = []
-    payload = change.effective_payload or {}
-    if payload:
+    if payload.get("background"):
         built = _build_unsaved_entry(
-            change.club,
+            club,
             payload.get("template_id"),
             payload.get("background"),
             payload.get("coins_cp", 0),
