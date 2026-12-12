@@ -230,7 +230,6 @@ def test_reminder_dedupe_different_days():
     gm = data["admin_membership"]
     member1_mem = data["member1_membership"]
 
-
     settings = ClubMailSettings.objects.get(club=club)
     settings.reminder_days = [1, 3]
     settings.save()
