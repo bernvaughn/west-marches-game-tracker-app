@@ -117,15 +117,18 @@ def test_generated_item_gm_details_shown_for_gm(login, club, game_master):
     assert "Enchant secret" in content
 
 
-def test_retired_base_not_linked_for_player(login, club, player):
-    """Retired base item is not linked for players (detail 404s)."""
+def test_retired_base_not_linked_for_player(login, club, player, character):
+    """Retired base item is not linked for players who hold the generated item."""
     # Create generated item first, then retire the base
     base = Item.objects.create(club=club, name="Old Sword", value_cp=100)
     enchantment = make_enchantment(club)
     gen = make_generated_item(base, enchantment)
-    # Now retire the base
+    # Now retire the base (cascade retires the generated item)
     base.retired = True
     base.save()
+    # Player holds the generated item
+    from ledger.services import Line, record
+    record(character, "award", [Line(item=gen, quantity=1)])
 
     resp = login(player).get(_detail_url(club, gen.pk))
     assert resp.status_code == 200
@@ -133,6 +136,18 @@ def test_retired_base_not_linked_for_player(login, club, player):
     # Base name shown but not linked
     assert "Old Sword" in content
     assert _base_item_link(club, base.pk) not in content
+
+
+def test_retired_base_not_held_404_for_player(login, club, player):
+    """Retired generated item is 404 for players who do not hold it."""
+    base = Item.objects.create(club=club, name="Old Sword", value_cp=100)
+    enchantment = make_enchantment(club)
+    gen = make_generated_item(base, enchantment)
+    base.retired = True
+    base.save()
+
+    resp = login(player).get(_detail_url(club, gen.pk))
+    assert resp.status_code == 404
 
 
 def test_retired_base_linked_for_admin(login, club, club_admin):

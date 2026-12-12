@@ -212,6 +212,22 @@ class WhereToBuyView(ClubScopedMixin, PermissionMixin, View):
         )
 
 
+def _membership_holds_item(membership, item):
+    """True if ``membership`` has a positive quantity of ``item`` in the ledger."""
+    from django.db import models
+    from ledger.models import LedgerLine
+
+    return (
+        LedgerLine.objects.filter(
+            entry__character__owner=membership,
+            item=item,
+        )
+        .aggregate(total=models.Sum("quantity"))
+        .get("total", 0)
+        > 0
+    )
+
+
 def _loot_rows(request, item):
     """Return loot preview rows for a container item, or None if not a container."""
     if not item.is_container:
@@ -225,7 +241,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, View):
         qs = Item.objects.for_club(request.club).select_related("base_item", "enchantment")
         item = self.get_club_object_or_404(Item, pk=pk, queryset=qs)
         is_admin = self.is_club_admin(request.user, request.club)
-        if item.retired and not is_admin:
+        if item.retired and not is_admin and not _membership_holds_item(request.membership, item):
             raise Http404
         return render(
             request,
@@ -240,7 +256,7 @@ class DetailsModalView(ClubScopedMixin, PermissionMixin, View):
         qs = Item.objects.for_club(request.club).select_related("base_item", "enchantment")
         item = self.get_club_object_or_404(Item, pk=pk, queryset=qs)
         is_admin = self.is_club_admin(request.user, request.club)
-        if item.retired and not is_admin:
+        if item.retired and not is_admin and not _membership_holds_item(request.membership, item):
             raise Http404
         return render_modal_or_page(
             request,
