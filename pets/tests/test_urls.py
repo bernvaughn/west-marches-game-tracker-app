@@ -57,10 +57,20 @@ def test_every_name_reverses(club):
             raise AssertionError(f"pets:{name} did not reverse: {exc}") from exc
 
 
+# ``corral``, ``activate``, ``rename`` and ``show`` are built in this slice and
+# render real pages (activate/rename/show only accept POST), so they are
+# excluded from the stubbed-view GET check and covered by test_corral.py.
+NOT_BUILT = [n for n in EXPECTED_NAMES if n not in ("corral", "activate", "rename", "show")]
+
+
 def test_member_get_returns_not_built(club, player, login):
-    """A GET by a member returns 200 with 'Not built yet'."""
+    """A GET by a member returns 200 with 'Not built yet' for every stubbed view.
+
+    ``pets:corral`` is built in this slice and renders a real page, so it is
+    excluded here and covered by ``pets/tests/test_corral.py``.
+    """
     client = login(player)
-    for name in EXPECTED_NAMES:
+    for name in NOT_BUILT:
         url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
         response = client.get(url)
         assert response.status_code == 200, f"{name}: {response.status_code}"
