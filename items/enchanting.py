@@ -307,25 +307,28 @@ def _sync_row(row, base, enchantment, retire_changed):
     fields = generated_fields(item_base, ench, row.enchantment_choice)
 
     changed = []
+    new_name = fields["name"]
+    clash = Item.objects.filter(club=row.club, name__iexact=new_name).exclude(pk=row.pk).exists()
     for field in _synced_fields():
         value = fields[field]
+        if field == "name":
+            # A name clash keeps the old name; otherwise copy the new name.
+            if not clash and row.name != new_name:
+                row.name = new_name
+                changed.append("name")
+            continue
         if getattr(row, field) != value:
             setattr(row, field, value)
             changed.append(field)
 
     # Name clash: keep the old name, record a visible warning. Clear the warning
     # on the next clean sync when the new name is free.
-    new_name = fields["name"]
-    clash = Item.objects.filter(club=row.club, name__iexact=new_name).exclude(pk=row.pk).exists()
     if clash:
         message = f'"{new_name}" clashes with an existing item in this club; keeping "{row.name}".'
         if row.sync_warning != message:
             row.sync_warning = message
             changed.append("sync_warning")
     else:
-        if row.name != new_name:
-            row.name = new_name
-            changed.append("name")
         if row.sync_warning:
             row.sync_warning = ""
             changed.append("sync_warning")

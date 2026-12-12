@@ -420,6 +420,6 @@ def test_not_eligible_carries_reasons(club):
     assert any("magic" in r.lower() for r in excinfo.value.reasons)
 
 
-def test_sync_generated_items_is_a_documented_stub(club):
-    with pytest.raises(NotImplementedError):
+def test_sync_generated_items_requires_an_argument(club):
+    with pytest.raises(ValueError, match="needs a base item or an enchantment"):
         sync_generated_items()

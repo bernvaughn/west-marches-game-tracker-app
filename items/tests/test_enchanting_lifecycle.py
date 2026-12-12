@@ -14,16 +14,12 @@ from django.test.utils import CaptureQueriesContext
 
 from agent_access.change_kinds import get as get_kind
 from agent_access.change_kinds.base import ChangeInvalid
-from items.admin import ItemAdmin
 from items.enchanting import (
     GeneratedItemLocked,
     ensure_hand_editable,
-    get_or_create_generated_item,
-    is_generated,
-    sync_generated_items,
 )
 from items.forms import ItemForm
-from items.models import Enchantment, Item, ItemTag
+from items.models import Item
 from items.services import convert_to_stacked
 from items.tests.factories import (
     make_enchantment,
@@ -58,9 +54,7 @@ def _base(club, name="Longsword", value_cp=1500, **kw):
 
 
 def _ench(club, name_pattern="{base} +1", flat_cp=100, rarity="uncommon", **kw):
-    return make_enchantment(
-        club, name_pattern=name_pattern, flat_cp=flat_cp, rarity=rarity, **kw
-    )
+    return make_enchantment(club, name_pattern=name_pattern, flat_cp=flat_cp, rarity=rarity, **kw)
 
 
 # ---------------------------------------------------------------------------
@@ -159,17 +153,13 @@ def test_sync_held_items_stay(club, character):
     generated = make_generated_item(base, ench)
 
     record(character, "award", [Line(item=generated, quantity=3)])
-    before = list(
-        LedgerLine.objects.filter(item=generated).values_list("quantity", flat=True)
-    )
+    before = list(LedgerLine.objects.filter(item=generated).values_list("quantity", flat=True))
 
     base.value_cp = 2000
     base.save()
     generated.refresh_from_db()
     assert generated.value_cp == 2100
-    after = list(
-        LedgerLine.objects.filter(item=generated).values_list("quantity", flat=True)
-    )
+    after = list(LedgerLine.objects.filter(item=generated).values_list("quantity", flat=True))
     assert before == after == [3]
 
 
@@ -194,10 +184,10 @@ def test_base_form_update_syncs_generated(club):
         "gm_details": "",
         "rarity": "",
         "magic_type": "",
-        "value_0": "0",
-        "value_1": "0",
-        "value_2": "0",
-        "value_3": "2000",
+        "value_pp": "",
+        "value_gp": "",
+        "value_sp": "",
+        "value_cp": "2000",
         "unit_name": "",
         "value_units": "1",
         "weight": "300",
@@ -454,7 +444,7 @@ def test_all_tag_sets_sync(club):
     t_add = make_item_tag(club, "add")
     t_rem = make_item_tag(club, "rem")
     base = _base(club, "Plate")
-    base.tags.set([t_all, t_rem])
+    base.tags.set([t_all, t_any, t_rem])
     ench = make_enchantment(
         club,
         name_pattern="{base} +1",
@@ -465,11 +455,11 @@ def test_all_tag_sets_sync(club):
         tags_removed=[t_rem],
     )
     generated = make_generated_item(base, ench)
-    assert set(generated.tags.all()) == {t_all, t_add}
+    assert set(generated.tags.all()) == {t_all, t_any, t_add}
 
     ench.tags_added.remove(t_add)
     generated.refresh_from_db()
-    assert set(generated.tags.all()) == {t_all}
+    assert set(generated.tags.all()) == {t_all, t_any}
 
 
 # ---------------------------------------------------------------------------
@@ -626,9 +616,7 @@ def test_edit_lock_message_names_both_parts(club):
 def _staff_admin(club):
     from accounts.models import Membership, User
 
-    user = User.objects.create_superuser(
-        "staff@example.com", password="pw", display_name="Staff"
-    )
+    user = User.objects.create_superuser("staff@example.com", password="pw", display_name="Staff")
     Membership.objects.create(user=user, club=club, is_club_admin=True)
     return user
 
@@ -670,7 +658,6 @@ def test_admin_post_refuses_generated(club):
     generated = make_generated_item(base, ench)
 
     from django.test import Client
-    from django.urls import reverse
 
     user = _staff_admin(club)
     client = Client()

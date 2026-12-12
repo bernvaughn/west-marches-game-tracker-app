@@ -188,7 +188,7 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         if obj is not None and is_generated(obj):
-            return [f.name for f in self.model._meta.fields]
+            return [f.name for f in self.model._meta.fields if f.name != "sync_warning"]
         return super().get_readonly_fields(request, obj)
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
