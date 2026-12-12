@@ -103,6 +103,13 @@ class Item(models.Model):
         default=1,
         help_text="How many of the leaves-behind item each consumed unit leaves (1-99).",
     )
+    sync_warning = models.TextField(
+        blank=True,
+        help_text=(
+            "Warning from the last generated-item sync, such as a name clash. "
+            "Cleared on a clean sync."
+        ),
+    )
 
     objects = ClubScopedManager()
 

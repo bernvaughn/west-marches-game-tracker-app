@@ -10,6 +10,7 @@ from ledger.coins import CoinsField
 
 from . import rarity
 from .coin_range import validate_coin_range
+from .enchanting import GeneratedItemLocked, ensure_hand_editable
 from .leaves_behind import (
     MAX_LEAVES_BEHIND_QTY,
     validate_leaves_behind_qty,
@@ -261,6 +262,10 @@ class ItemForm(forms.ModelForm):
         return name
 
     def clean(self):
+        try:
+            ensure_hand_editable(self.instance)
+        except GeneratedItemLocked as exc:
+            raise forms.ValidationError(str(exc)) from exc
         cleaned = super().clean()
         is_stacked = cleaned.get("is_stacked")
         is_container = cleaned.get("is_container", False)

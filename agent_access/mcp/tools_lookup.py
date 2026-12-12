@@ -547,6 +547,10 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "leaves_behind_name": item.leaves_behind.name if item.leaves_behind_id else None,
         "leaves_behind_qty": item.leaves_behind_qty,
         "retired": item.retired,
+        "base_item_id": item.base_item_id,
+        "base_item_name": item.base_item.name if item.base_item_id else None,
+        "enchantment": item.enchantment.name_pattern if item.enchantment_id else None,
+        "enchantment_choice": item.enchantment_choice or None,
     }
     if can_see_gm:
         data["gm_details"] = item.gm_details

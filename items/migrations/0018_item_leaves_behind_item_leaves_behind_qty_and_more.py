@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('accounts', '0012_add_club_disabled_features'),
-        ('items', '0016_enchantments'),
+        ('items', '0017_item_sync_warning'),
     ]
 
     operations = [

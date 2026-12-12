@@ -1,6 +1,11 @@
 """Items views package - re-exports all views from views.py for backward compatibility."""
 
-from .picker import PickerSearchView
+from .picker import (
+    EnchantmentBasesView,
+    EnchantmentListView,
+    EnchantmentResolveView,
+    PickerSearchView,
+)
 from .views import (
     ConvertView,
     CreateView,
@@ -32,4 +37,7 @@ __all__ = [
     "LootCardsPickerView",
     "LootCardsPrintView",
     "PickerSearchView",
+    "EnchantmentListView",
+    "EnchantmentBasesView",
+    "EnchantmentResolveView",
 ]
