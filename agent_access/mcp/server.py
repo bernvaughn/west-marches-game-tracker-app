@@ -197,5 +197,10 @@ from . import (  # noqa: E402,F401
     tools_rotations,
     tools_shops,
     tools_site_feedback,
+    tools_starting_background,
+    tools_starting_class,
+    tools_starting_level,
+    tools_starting_magic,
+    tools_starting_read,
     tools_validate,
 )
