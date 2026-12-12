@@ -93,6 +93,18 @@ def test_club_admin_get_features_card(club_admin, login, club):
         assert feature.hides in body
 
 
+def test_features_card_links_help_text_to_switch(club_admin, login, club):
+    """Each switch's aria-describedby points at its help text div id."""
+    c = _login(login(club_admin), club_admin)
+    url = reverse(CLUB_SETTINGS, args=[club.slug])
+    r = c.get(url)
+    assert r.status_code == 200
+    body = r.content.decode()
+    for feature_key in FEATURE_KEYS:
+        assert f'aria-describedby="id_feature_{feature_key}_helptext"' in body
+        assert f'id="id_feature_{feature_key}_helptext"' in body
+
+
 def test_site_admin_get_features_card(site_admin, login, club):
     """Site admin sees Features card like a club admin."""
     c = _login(login(site_admin), site_admin)
