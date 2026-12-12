@@ -1,7 +1,4 @@
-"""Agent tools: propose class entry changes.
-
-This module will be filled in by a later child (C3).
-"""
+"""Agent tools: propose or remove a starting equipment class entry (A43, A44)."""
 
 from functools import partial
 from typing import Any
@@ -19,35 +16,46 @@ _serialize_change = partial(serialize_change, before_applied=True, note_created=
 def propose_starting_class_entry(
     ctx,
     mcp_ctx: Context,
-    class_name,
-    min_level,
-    max_level,
-    coins_cp,
-    lines,
-    template="",
-    entry_id=None,
-    note="",
-    idempotency_key="",
+    class_name: str,
+    min_level: int,
+    max_level: int,
+    coins_cp: int,
+    lines: list[dict],
+    template: str = "",
+    entry_id: int | None = None,
+    note: str = "",
+    idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose a whole class entry (replace or create).
+    """Propose a whole starting equipment class entry (replace or create).
 
     The proposal replaces the whole entry and its lines in one transaction.
-    It does nothing until a club admin approves it.
+    It does nothing until a club admin approves it on the review page.
 
-    `class_name`: Name of the class (case-insensitive).
-    `min_level`/`max_level`: Level range (1-20, min <= max).
-    `coins_cp`: Base coins for this class (copper).
-    `lines`: List of line dicts. Each must have exactly one of item_id (int) or item_ref (str matching TEMP_ID_RE). quantity 1-99. Optional choice_group (str, max 50 chars, blank means fixed).
-        - item_id: integer ID of an Item.
-        - item_ref: temporary ID matching ^\\$[a-z][a-z0-9_]{{0,38}}$ (for bundle children).
-        - quantity: integer 1-99.
-        - choice_group: string max 50 chars, blank means fixed (player picks one from a group).
-    `template`: optional template name (case-insensitive). Blank uses the active template.
-    `entry_id`: optional entry ID. If provided, must match existing entry in the template.
-    `note`: optional note (max 2000 chars).
-    `idempotency_key`: optional key for replay protection (max 200 chars).
+    `class_name` is the class name (case-insensitive). An unknown or inactive
+    class is refused. `min_level` and `max_level` are the level range, 1 to 20
+    with min at most max. `coins_cp` is the base coin amount. Coin amounts are
+    in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
 
-    At most 20 pending proposals per connection.
+    `lines` is the full equipment list: at most 50 lines, each
+    {"item_id": int, "quantity": 1-99, "choice_group": str} (or `item_ref` for
+    bundle children). `choice_group` is at most 50 characters, blank means a
+    fixed line, and a choice group needs at least two lines.
+
+    The entry is matched by `entry_id` (from list_starting_equipment, so the
+    range can change) or by class and exact level range; no match creates a new
+    entry. Overlap with another range of the same class is refused, naming both
+    ranges.
+
+    `template` is optional and names a starting equipment template
+    (case-insensitive). Blank uses the club's active template; the template is
+    resolved now and stored. An unknown name is refused with the club's template
+    names. Nothing touches another club.
+
+    Approval is refused if the entry changed since the proposal. Undo restores
+    the previous entry, or removes the created one, and refuses if the entry
+    changed since approval.
+
+    At most 20 pending starting class entry proposals per connection.
     Limits: note 2000 chars, idempotency_key 200 chars.
     """
     if len(note or "") > MAX_NOTE:
@@ -55,19 +63,17 @@ def propose_starting_class_entry(
     if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
         raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
 
-    raw: dict[str, Any] = {}
-    if template is not None and template.strip():
-        raw["template"] = template.strip()
-    if min_level is not None:
-        raw["min_level"] = min_level
-    if max_level is not None:
-        raw["max_level"] = max_level
+    raw: dict[str, Any] = {
+        "class_name": class_name,
+        "min_level": min_level,
+        "max_level": max_level,
+        "coins_cp": coins_cp,
+        "lines": lines,
+    }
+    if template:
+        raw["template"] = template
     if entry_id is not None:
         raw["entry_id"] = entry_id
-    if note is not None and note.strip():
-        raw["note"] = note.strip()
-    if idempotency_key is not None and idempotency_key.strip():
-        raw["idempotency_key"] = idempotency_key.strip()
 
     return submit_proposal(
         ctx,
@@ -86,19 +92,21 @@ def propose_starting_class_entry(
 def propose_starting_class_entry_remove(
     ctx,
     mcp_ctx: Context,
-    entry_id,
-    note="",
-    idempotency_key="",
+    entry_id: int,
+    note: str = "",
+    idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose removing a class entry.
+    """Propose removing a starting equipment class entry (A44).
 
-    The proposal deletes exactly one class entry and its lines.
+    The proposal deletes exactly one class entry and its lines. It does nothing
+    until a club admin approves it on the review page. `entry_id` comes from
+    list_starting_equipment; an id from another club is refused.
 
-    `entry_id`: ID of the class entry to remove.
-    `note`: optional note (max 2000 chars).
-    `idempotency_key`: optional key for replay protection (max 200 chars).
+    Undo restores the entry with its class, level range, base coins and lines,
+    and refuses if the range was re-occupied or the entry changed since
+    approval.
 
-    At most 20 pending proposals per connection.
+    At most 20 pending remove starting class entry proposals per connection.
     Limits: note 2000 chars, idempotency_key 200 chars.
     """
     if len(note or "") > MAX_NOTE:
@@ -106,11 +114,7 @@ def propose_starting_class_entry_remove(
     if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
         raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
 
-    raw = {"entry_id": entry_id}
-    if note is not None and note.strip():
-        raw["note"] = note.strip()
-    if idempotency_key is not None and idempotency_key.strip():
-        raw["idempotency_key"] = idempotency_key.strip()
+    raw: dict[str, Any] = {"entry_id": entry_id}
 
     return submit_proposal(
         ctx,
