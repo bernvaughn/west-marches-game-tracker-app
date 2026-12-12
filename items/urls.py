@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from .views import spell_scrolls as spell_scroll_views
 from .views import tags as tag_views
 
 app_name = "items"
@@ -8,6 +9,8 @@ urlpatterns = [
     path("", views.IndexView.as_view(), name="index"),
     path("new/", views.CreateView.as_view(), name="create"),
     path("references/", views.ReferencesView.as_view(), name="references"),
+    # Spell scroll import (club admin only)
+    path("spell-scrolls/", spell_scroll_views.spell_scrolls, name="spell_scrolls"),
     # Tag management (club admin only)
     path("tags/", tag_views.tag_list, name="tags"),
     path("tags/new/", tag_views.tag_create, name="tag_create"),

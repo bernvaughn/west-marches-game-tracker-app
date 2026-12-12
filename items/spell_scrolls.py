@@ -5,6 +5,117 @@ Spell names, levels and schools are parsed from the SRD 5.2.1 PDF
 spell text is stored.
 """
 
+from django.db import models
+
+from .magic_types import MagicType
+from .models import Item, ItemTag
+
+# Default price per spell level in gold pieces, from the SRD "Spell Scroll
+# Costs" table (Equipment chapter). The SRD values a spell scroll at double
+# what it costs to scribe (the "Magic Item Rarities and Values" note).
+# Cantrip 30 gp and level 1 50 gp are confirmed by the Equipment list.
+DEFAULT_PRICES_GP: dict[int, int] = {
+    0: 30,
+    1: 50,
+    2: 200,
+    3: 300,
+    4: 2000,
+    5: 3000,
+    6: 20000,
+    7: 25000,
+    8: 30000,
+    9: 100000,
+}
+
+LEVELS: tuple[int, ...] = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
+
+# Rarity per spell level, from the SRD rarity bands for spell scrolls.
+def rarity_by_level(level: int) -> str:
+    """Rarity key for a spell scroll of the given level."""
+    if level <= 1:
+        return "common"
+    if level <= 3:
+        return "uncommon"
+    if level <= 5:
+        return "rare"
+    if level <= 8:
+        return "very_rare"
+    return "legendary"
+
+
+def level_label(level: int) -> str:
+    """Display label for a spell level tag ("Cantrip" for level 0)."""
+    if level == 0:
+        return "Cantrip"
+    return str(level)
+
+
+def _club_tag(club: models.Model, name: str) -> ItemTag:
+    """Get or create an ItemTag for ``club`` matching by lower-case name.
+
+    Matches existing tags including retired ones (like ``seed_club_tags``),
+    so a renamed or retired tag is never duplicated or renamed. Never
+    un-retires a tag.
+    """
+    match = ItemTag.objects.filter(club=club, name__iexact=name).first()
+    if match is not None:
+        return match
+    return ItemTag.objects.create(club=club, name=name)
+
+
+def _add_tags(club: models.Model, item: Item, names: list[str]) -> None:
+    """Add tags (reused by lower-case name) to ``item``."""
+    for name in names:
+        item.tags.add(_club_tag(club, name))
+
+
+def import_spell_scrolls(
+    club: models.Model, levels: list[int], prices_cp: dict[int, int]
+) -> tuple[int, int, list[str]]:
+    """Import one scroll item per SRD spell for ``levels`` in ``club``.
+
+    Returns ``(added, skipped, skipped_names)``. A spell is skipped when an
+    item named "Spell Scroll: <name>" already exists in the club (any case,
+    including retired). Existing items are never overwritten. Scrolls are
+    bulk-created and tagged with "spell scroll", their spell level and their
+    school.
+    """
+    levels_set = set(levels)
+    existing = {
+        name.lower()
+        for name in Item.objects.filter(club=club).values_list("name", flat=True)
+    }
+    to_create: list[Item] = []
+    skipped_names: list[str] = []
+    spell_by_name: dict[str, tuple[int, str]] = {}
+    for name, level, school in SPELLS:
+        if level not in levels_set:
+            continue
+        item_name = f"Spell Scroll: {name}"
+        if item_name.lower() in existing:
+            skipped_names.append(item_name)
+            continue
+        existing.add(item_name.lower())
+        spell_by_name[item_name] = (level, school)
+        to_create.append(
+            Item(
+                club=club,
+                name=item_name,
+                description=f"Level {level} {school}.",
+                rarity=rarity_by_level(level),
+                magic_type=MagicType.SCROLL,
+                value_cp=prices_cp.get(level, DEFAULT_PRICES_GP[level] * 100),
+                no_starting_equipment=True,
+            )
+        )
+    Item.objects.bulk_create(to_create)
+    added = 0
+    for item in to_create:
+        level, school = spell_by_name[item.name]
+        _add_tags(club, item, ["spell scroll", level_label(level), school])
+        added += 1
+    return added, len(skipped_names), skipped_names
+
 SRD_ATTRIBUTION = (
     "This work includes material from the System Reference Document 5.2.1 "
     "\u201cSRD 5.2.1\u201d by Wizards of the Coast LLC, available at "

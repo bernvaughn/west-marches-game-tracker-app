@@ -3780,6 +3780,18 @@ This round adds user stories for the club newsletter. It is docs only: it change
 11. Archive and issues go in the side menu; the top bar does not change.
 12. No MCP tools and no pictures.
 
+## Round 51: spell scrolls for the club catalogue (2026-12-12)
+
+**U313 Add spell scrolls to the catalogue.** As a club admin, I want to add spell scrolls to my club's item catalogue, one ordinary item per spell, tagged by spell level and school, so I can offer scrolls without typing each one in by hand. *(items)*
+- The import is opt-in: a club admin runs "Add spell scrolls"; nothing changes for clubs that do not.
+- The admin picks spell levels (cantrips to level 3 preselected) and sees an editable price per level before importing.
+- Each scroll is named "Spell Scroll: <spell>", priced and rated by level (SRD 5.2.1 scroll costs, doubled), is a scroll magic item, is "Not allowed as starting equipment", and is described by level and school only.
+- Re-running adds only the missing scrolls and never overwrites an edited item; added and skipped scrolls are reported.
+- Every scroll is tagged "spell scroll", its spell level and its school, reusing existing tags by lower-case name.
+- Only the admin's club is changed. The SRD 5.2.1 CC-BY-4.0 attribution is shown on the import page.
+- The import page works on a phone.
+- GET never writes; the admin guard covers GET and POST.
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*
