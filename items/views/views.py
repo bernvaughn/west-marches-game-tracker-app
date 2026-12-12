@@ -28,6 +28,7 @@ from player_characters.item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards,
 from ..availability import available_item_ids
 from ..availability import where_to_buy as find_where_to_buy
 from ..containers import loot_preview, validate_container_config
+from ..enchanting import GeneratedItemLocked, ensure_hand_editable, is_generated
 from ..forms import ConvertToStackedForm, ItemForm, SlotFormSet
 from ..magic_types import NONE_LABEL, MagicType
 from ..models import Item, ItemTag
@@ -542,10 +543,20 @@ class CreateView(ClubScopedMixin, View):
 class EditView(ClubScopedMixin, View):
     def get(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
+        try:
+            ensure_hand_editable(item)
+        except GeneratedItemLocked as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         return _form_view(request, item)
 
     def post(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
+        try:
+            ensure_hand_editable(item)
+        except GeneratedItemLocked as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         return _form_view(request, item)
 
 
@@ -555,6 +566,11 @@ class ConvertView(ClubScopedMixin, View):
 
     def get(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
+        try:
+            ensure_hand_editable(item)
+        except GeneratedItemLocked as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         if item.is_stacked or item.is_container:
             return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         form = ConvertToStackedForm(item=item)
@@ -567,6 +583,11 @@ class ConvertView(ClubScopedMixin, View):
 
     def post(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
+        try:
+            ensure_hand_editable(item)
+        except GeneratedItemLocked as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         if item.is_stacked or item.is_container:
             return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         confirm = request.POST.get("confirm") == "1"
@@ -617,6 +638,21 @@ class ConvertView(ClubScopedMixin, View):
 
 def _set_retired(view, pk, value, text):
     item = view.get_club_object_or_404(Item, pk=pk)
+    if not value and is_generated(item):
+        base = item.base_item
+        enchantment = item.enchantment
+        retired_parts = []
+        if base.retired:
+            retired_parts.append(f'base "{base.name}"')
+        if enchantment.retired:
+            retired_parts.append(f'enchantment "{enchantment.name_pattern}"')
+        if retired_parts:
+            messages.error(
+                view.request,
+                f'"{item.name}" is generated from {", ".join(retired_parts)}. '
+                "Restore it only when both parts are active again.",
+            )
+            return redirect("items:detail", club_slug=view.club.slug, pk=item.pk)
     item.retired = value
     item.save(update_fields=["retired"])
     messages.success(view.request, f"{item.name} {text}.")

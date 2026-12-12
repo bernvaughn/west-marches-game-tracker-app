@@ -90,6 +90,10 @@ class Item(models.Model):
         blank=True,
         help_text="Chosen option of the enchantment, such as Fire. Blank when it has no choices.",
     )
+    sync_warning = models.TextField(
+        blank=True,
+        help_text="Warning from the last generated-item sync, such as a name clash. Cleared on a clean sync.",
+    )
 
     objects = ClubScopedManager()
 
