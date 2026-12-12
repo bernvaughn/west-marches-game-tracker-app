@@ -368,7 +368,7 @@ def test_demo_has_item_tags():
     call_command("seed_demo")
     club = Club.objects.get(slug="demo")
     tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
-    assert tag_names == {
+    assert {
         "weapon",
         "sword",
         "martial",
@@ -379,7 +379,13 @@ def test_demo_has_item_tags():
         "heavy",
         "shield",
         "ammunition",
-    }
+    }.issubset(tag_names)
+    assert {
+        "+1",
+        "mithral",
+        "warning",
+        "cursed",
+    }.issubset(tag_names)
     longsword = Item.objects.get(club=club, name="Longsword")
     assert set(longsword.tags.values_list("name", flat=True)) == {
         "weapon",
