@@ -105,7 +105,7 @@ def _load_shop(view, shop_id, is_club_admin):
 def _visible_rows(shop):
     stocks = (
         ShopStock.objects.filter(shop=shop, item__retired=False)
-        .select_related("item__base_item", "item__enchantment", "shop")
+        .select_related("item", "shop")
         .order_by("item__name", "bundle_units")
     )
     rows = list(stocks)
