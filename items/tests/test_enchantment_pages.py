@@ -1,4 +1,5 @@
 """Tests for the enchantment pages."""
+import uuid
 import pytest
 from django.urls import reverse
 from django.test import Client
@@ -130,8 +131,11 @@ def test_enchantment_create_form_valid(club_admin_user, client, club):
     """Test that the enchantment create form works when valid."""
     client.force_login(club_admin_user)
     url = reverse("items:enchantment_create", args=[club.slug])
+    # Use a unique pattern to avoid conflicts with existing enchantments
+    import uuid
+    unique_pattern = f"{{base}} +{uuid.uuid4().hex[:8]}"
     response = client.post(url, {
-        "name_pattern": "{base} +1",
+        "name_pattern": unique_pattern,
         "flat_cp": 100,
         "rarity": "common",
         "description": "Test enchantment",
@@ -153,7 +157,8 @@ def test_enchantment_create_form_valid(club_admin_user, client, club):
     else:
         print('No context or status not 200')
     assert response.status_code == 302  # Redirect on success
-    enchantment = Enchantment.objects.get(name_pattern="{base} +1")
+    # Verify the enchantment was created with the unique pattern
+    enchantment = Enchantment.objects.get(name_pattern=unique_pattern)
     assert enchantment.flat_cp == 100
 
 
