@@ -30,6 +30,9 @@
             {% if row.chance_pct < 100 %}
             {% include "components/badge.html" with status="info" text=row.chance_pct|stringformat:"d"|add:"% chance" %}
             {% endif %}
+            {% if row.hidden_pct %}
+            {% include "components/badge.html" with status="info" text=row.hidden_pct|stringformat:"d"|add:"% chance" %}
+            {% endif %}
         {% else %}
             {% if row.qty_min == row.qty_max %}
                 <span class="wm-loot-preview__qty">{{ row.qty_min }}{% if row.unit_name %} {{ row.unit_name }}{% else %}&#215;{% endif %}</span>

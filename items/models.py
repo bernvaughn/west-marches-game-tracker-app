@@ -167,6 +167,7 @@ class ContainerSlotOption(models.Model):
     qty_min = models.PositiveIntegerField(default=1)
     qty_max = models.PositiveIntegerField(default=1)
     weight = models.PositiveIntegerField(default=1)
+    unknown = models.BooleanField(default=False)
 
     objects = ClubScopedManager()
 
