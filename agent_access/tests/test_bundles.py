@@ -229,9 +229,9 @@ def test_propose_invalid_temp_id_message(gm_connection, club):
 
 
 def test_propose_disallowed_kind_refused(gm_connection, club):
-    """Update/retire kinds are refused in a bundle."""
+    """A top-level-only kind (feature_request) is refused in a bundle."""
     children = [
-        {"temp_id": "$rope", "kind": "item_update", "payload": {"name": "Rope"}},
+        {"temp_id": "$fr", "kind": "feature_request", "payload": {"title": "A feature"}},
     ]
     with pytest.raises(ChangeInvalid) as exc:
         propose_bundle_svc(gm_connection[0], children)
