@@ -105,16 +105,3 @@ def modal_form_submit():
         return client.post(url, data, HTTP_HX_REQUEST="true")
 
     return _post
-
-
-@pytest.fixture
-def assert_hx_trigger():
-    """Assert that an HX-Trigger header contains a given trigger name."""
-
-    def _check(response, trigger_name: str):
-        hx_trigger = response.headers.get("HX-Trigger", "")
-        assert trigger_name in hx_trigger, (
-            f"HX-Trigger '{trigger_name}' not found in '{hx_trigger}'"
-        )
-
-    return _check

@@ -1,6 +1,5 @@
 """Tests for inventory lock blocking quest turn-in."""
 
-
 import pytest
 from django.urls import reverse
 from django.utils import timezone
