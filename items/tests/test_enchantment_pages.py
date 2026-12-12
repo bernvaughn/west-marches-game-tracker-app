@@ -3,7 +3,7 @@ import pytest
 from django.urls import reverse
 from django.test import Client
 from items.models import Enchantment, Item, ItemTag
-from items.tests.factories import EnchantmentFactory, ItemFactory, ItemTagFactory
+from items.tests.factories import EnchantmentFactory, ItemFactory, ItemTagFactory, make_generated_item
 
 
 @pytest.fixture

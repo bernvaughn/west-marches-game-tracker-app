@@ -10,6 +10,12 @@ from .models import Enchantment, ItemTag
 class EnchantmentForm(forms.ModelForm):
     """Form for creating or editing an enchantment."""
 
+    choices = forms.CharField(
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4}),
+        required=False,
+        help_text="Enter choices one per line.",
+    )
+
     class Meta:
         model = Enchantment
         fields = [
@@ -32,7 +38,6 @@ class EnchantmentForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "traits": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "gm_details": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
-            "choices": forms.Textarea(attrs={"class": "form-control", "rows": 4}),
         }
         labels = {
             "name_pattern": "Name pattern (must contain {base} exactly once)",
@@ -73,7 +78,10 @@ class EnchantmentForm(forms.ModelForm):
 
     def clean_choices(self):
         choices = self.cleaned_data.get("choices", [])
-        if not isinstance(choices, list):
+        # Handle string input from Textarea
+        if isinstance(choices, str):
+            choices = [c.strip() for c in choices.splitlines() if c.strip()]
+        elif not isinstance(choices, list):
             raise forms.ValidationError("Choices must be a list.")
         # Remove empty/blank choices
         cleaned_choices = [c.strip() for c in choices if c.strip()]

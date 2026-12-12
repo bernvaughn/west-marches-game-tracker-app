@@ -51,9 +51,19 @@ class EnchantmentCreateView(CreateView):
     template_name = "items/enchantments/form.html"
     success_url = "items:enchantments"
 
+    def get_form(self, form_class=None):
+        if form_class is None:
+            form_class = self.get_form_class()
+        kwargs = self.get_form_kwargs()
+        # Extract data and files for positional args
+        data = kwargs.pop('data', None)
+        files = kwargs.pop('files', None)
+        return form_class(self.request.club, data, files, **kwargs)
+
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        kwargs["club"] = self.request.club
+        # Remove club from kwargs since we pass it as positional arg
+        kwargs.pop("club", None)
         return kwargs
 
     def get_context_data(self, **kwargs):
@@ -81,7 +91,7 @@ class EnchantmentCreateView(CreateView):
         except IntegrityError:
             form.add_error("name_pattern", "An enchantment with this pattern already exists.")
             return self.form_invalid(form)
-        return super().form_valid(form)
+        return redirect("items:enchantments", club_slug=self.request.club.slug)
 
     def post(self, request, *args, **kwargs):
         form = self.get_form()
@@ -98,9 +108,19 @@ class EnchantmentEditView(UpdateView):
     template_name = "items/enchantments/form.html"
     success_url = "items:enchantments"
 
+    def get_form(self, form_class=None):
+        if form_class is None:
+            form_class = self.get_form_class()
+        kwargs = self.get_form_kwargs()
+        # Extract data and files for positional args
+        data = kwargs.pop('data', None)
+        files = kwargs.pop('files', None)
+        return form_class(self.request.club, data, files, **kwargs)
+
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        kwargs["club"] = self.request.club
+        # Remove club from kwargs since we pass it as positional arg
+        kwargs.pop("club", None)
         return kwargs
 
     def get_context_data(self, **kwargs):
@@ -124,7 +144,7 @@ class EnchantmentEditView(UpdateView):
         except IntegrityError:
             form.add_error("name_pattern", "An enchantment with this pattern already exists.")
             return self.form_invalid(form)
-        return super().form_valid(form)
+        return redirect("items:enchantments", club_slug=self.request.club.slug)
 
     def post(self, request, *args, **kwargs):
         form = self.get_form()
@@ -192,7 +212,7 @@ def _sync_enchantment(enchantment):
 def enchantment_preview(request, **kwargs):
     """Preview view for enchantment form values."""
     if request.method == "POST":
-        form = EnchantmentForm(request.POST, club=request.club)
+        form = EnchantmentForm(request.club, request.POST)
         if form.is_valid():
             # Create a temporary enchantment to preview
             unsaved_enchantment = form.save(commit=False)
