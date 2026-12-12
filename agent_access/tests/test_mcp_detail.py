@@ -202,6 +202,10 @@ def test_get_item_all_fields_present(mcp_call, gm_connection, club):
         "coins_round": None,
         "retired": False,
         "gm_details": "Cursed: wielder takes 1d6 damage on crit.",
+        "base_item_id": None,
+        "base_item_name": None,
+        "enchantment": None,
+        "enchantment_choice": None,
     }
     assert data == expected
 

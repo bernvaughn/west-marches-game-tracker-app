@@ -222,7 +222,8 @@ def _loot_rows(request, item):
 @method_decorator(club_member_required, name="dispatch")
 class DetailView(ClubScopedMixin, PermissionMixin, View):
     def get(self, request, club_slug, pk):
-        item = self.get_club_object_or_404(Item, pk=pk)
+        qs = Item.objects.for_club(request.club).select_related("base_item", "enchantment")
+        item = self.get_club_object_or_404(Item, pk=pk, queryset=qs)
         is_admin = self.is_club_admin(request.user, request.club)
         if item.retired and not is_admin:
             raise Http404
@@ -236,7 +237,8 @@ class DetailView(ClubScopedMixin, PermissionMixin, View):
 @method_decorator(club_member_required, name="dispatch")
 class DetailsModalView(ClubScopedMixin, PermissionMixin, View):
     def get(self, request, club_slug, pk):
-        item = self.get_club_object_or_404(Item, pk=pk)
+        qs = Item.objects.for_club(request.club).select_related("base_item", "enchantment")
+        item = self.get_club_object_or_404(Item, pk=pk, queryset=qs)
         is_admin = self.is_club_admin(request.user, request.club)
         if item.retired and not is_admin:
             raise Http404
