@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Tuple
 
-from items.models import Item, ItemTag
 from items.rarety import Rarity
 from items.magic_types import MagicType, MagicTypeChoices
 
@@ -199,7 +198,7 @@ def import_spell_scrolls(club, levels: list[int], prices_cp: list[int]) -> Scrol
         raise ValueError("At least one spell level must be selected")
 
     # Get existing items in the club (including retired)
-    existing_names = Item.objects.filter(club=club).values_list('name', flat=True)
+    existing_names = ItemTag.objects.filter(club=club).values_list('name', flat=True)
     existing_names_lower = {name.lower() for name in existing_names}
 
     # Prepare tags to create
