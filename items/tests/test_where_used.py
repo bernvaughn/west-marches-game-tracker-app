@@ -328,16 +328,15 @@ def test_usage_warnings_empty_name(club):
 def test_item_usage_downtime_reward_and_starting_equipment_rows(club, item):
     """Downtime reward, class line, background line, and magic option rows
     appear with names and ids."""
-    from django.utils import timezone
-    from character_options.models import CharacterClass, Background
+    from character_options.models import Background, CharacterClass
     from downtime.models import DowntimeAction, DowntimeEntry, DowntimeEntryItem
     from starting_equipment.models import (
-        StartingEquipmentTemplate,
-        StartingEquipmentClassEntry,
-        StartingEquipmentClassLine,
+        MagicItemStartingOption,
         StartingEquipmentBackgroundEntry,
         StartingEquipmentBackgroundLine,
-        MagicItemStartingOption,
+        StartingEquipmentClassEntry,
+        StartingEquipmentClassLine,
+        StartingEquipmentTemplate,
     )
 
     # Downtime reward
@@ -367,9 +366,7 @@ def test_item_usage_downtime_reward_and_starting_equipment_rows(club, item):
     )
 
     # Starting equipment: magic option
-    MagicItemStartingOption.objects.create(
-        template=template, item=item, max_per_character=1
-    )
+    MagicItemStartingOption.objects.create(template=template, item=item, max_per_character=1)
 
     report = item_usage(club, item, can_see_gm=True)
 

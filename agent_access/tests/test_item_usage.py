@@ -424,9 +424,10 @@ def test_item_usage_query_count_stays_flat(club, item):
     """Query count stays flat as references grow (1 vs 5 rows)."""
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
+
+    from items.models import Item
     from items.tests.factories import add_slot, make_container
     from items.where_used import item_usage
-    from items.models import Item
 
     # Warm up: use a separate item to initialize caches
     warmup_item = Item.objects.create(club=club, name="Warmup Item", value_cp=1)
@@ -473,3 +474,46 @@ def test_item_usage_query_count_stays_flat(club, item):
     assert count_1 < 25, f"Query count too high for 1 reference: {count_1}"
     assert count_5 < 25, f"Query count too high for 5 references: {count_5}"
 
+
+# ---- admin review page: rename (item_update) shows usage card ----
+
+
+def test_admin_review_page_shows_usage_card_for_rename(
+    login, club_admin, gm_connection, club, item
+):
+    """Club admin sees 'Still used by' card on change detail page for item_update rename."""
+    from django.urls import reverse
+
+    from agent_access.services.changes import propose
+
+    _, secret = gm_connection
+    conn = gm_connection[0]
+
+    # Propose item_update with new_name on an item with references
+    from shops.models import Shop, ShopStock
+
+    shop = Shop.objects.create(
+        club=club,
+        name="Test Shop",
+        keeper_name="K",
+        keeper_description="",
+        color="parchment",
+        silhouette="hooded_trader",
+        building="general_store",
+        street_position=0,
+        symbol="",
+        sell_percent=100,
+        buy_percent=50,
+    )
+    ShopStock.objects.create(shop=shop, item=item, quantity=1)
+
+    change, _ = propose(conn, "item_update", {"name": item.name, "new_name": "Renamed Item"})
+
+    # Club admin GETs the detail page
+    client = login(club_admin)
+    url = reverse("agent_access:change_detail", args=[club.slug, change.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "Still used by" in html
+    assert "shop stock" in html.lower() or "Test Shop" in html
