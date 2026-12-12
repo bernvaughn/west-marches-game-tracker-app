@@ -1415,7 +1415,7 @@ def test_changed_email_no_html_entities_in_text():
 
     msg = EmailMessage.objects.get(kind=EmailMessage.Kind.CHANGE, user=member_user)
     text = msg.payload.text
-
+    print(f'DEBUG TEXT: {repr(text[:500])}')
     assert "&amp;" not in text
     assert "&#x27;" not in text
     assert "&lt;" not in text

@@ -2,11 +2,11 @@
 {% load i18n %}
 
 {% block content %}
-<p style="margin:0 0 16px 0;">This is a test email.</p>
+<p style="margin:0 0 16px 0;">This is a test email from <strong>{{ club_name }}</strong>.</p>
 
 {% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
-<p style="margin:16px 0 0 0;">This is a test message.</p>
+<p style="margin:16px 0 0 0;">This is a test. No action is required.</p>
 
 {% include "mail/email/_notice.html" with variant="info" message="Test email sent." strong=True %}
 {% endblock %}

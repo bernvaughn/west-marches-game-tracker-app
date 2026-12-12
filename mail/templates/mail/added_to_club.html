@@ -6,6 +6,16 @@
 
 {% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
+<p style="margin:16px 0 0 0;">Go to Downtime Market</p>
+
+<table width="100%" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0;">
+  <tr>
+    <td style="padding:16px;text-align:center;">
+      <a class="wm-email-button" href="{{ site_url }}" style="display:inline-block;padding:12px 24px;background:#2b2622;color:#fbf8f3;text-decoration:none;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:14px;font-weight:600;border-radius:6px;">Go to Downtime Market</a>
+    </td>
+  </tr>
+</table>
+
 <p style="margin:16px 0 0 0;">You can now participate in all club activities.</p>
 
 {% include "mail/email/_notice.html" with variant="success" message="Welcome to the club!" strong=True %}

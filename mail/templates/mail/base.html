@@ -2,26 +2,27 @@
   <head>
     <title>{{ subject|default:"Email from Downtime Market" }}</title>
   </head>
-  <body>
-    <div class="container">
-      <div class="header">
+  <body style="margin:0;padding:0;background:#f5f0e8;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;line-height:1.5;color:#2b2622;">
+    <div class="container" style="max-width:600px;margin:0 auto;background:#fbf8f3;border:1px solid #2b2622;">
+      <div class="header" style="padding:24px 24px 16px 24px;background:#f3ede3;border-bottom:1px solid #2b2622;">
+        <p class="kicker" style="margin:0 0 8px 0;font-family:Georgia,'Times New Roman',serif;font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#6b625a;">Adventurer</p>
         {% if club %}
-          <h1>{{ club.name }}</h1>
+          <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#2b2622;">{{ club.name }}</h1>
         {% else %}
-          <h1>Downtime Market</h1>
+          <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#2b2622;">Downtime Market</h1>
         {% endif %}
       </div>
-      <div class="content">
+      <div class="content" style="padding:24px;">
         {% block content %}{% endblock %}
       </div>
       {% if extra_html %}
-      <div class="extra">
+      <div class="extra" style="padding:0 24px 24px 24px;">
         {{ extra_html|safe }}
       </div>
       {% endif %}
-      <div class="footer">
+      <div class="footer" style="padding:16px 24px 24px 24px;background:#f3ede3;border-top:1px solid #e2d9cc;">
         {% for line in footer_lines %}
-          <p>{{ line }}</p>
+          <p style="margin:0 0 8px 0;font-size:12px;line-height:1.5;color:#6b625a;">{{ line }}</p>
         {% endfor %}
       </div>
     </div>

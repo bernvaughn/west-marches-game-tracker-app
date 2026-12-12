@@ -4,7 +4,6 @@ This session has been changed for {{ club.name|safe }}.
 {{ session.title|safe }}
 
 {% include "mail/email/_details.txt" with rows=detail_rows %}
-{% endautoescape %}
 
 The session details have been updated.
 
@@ -18,3 +17,4 @@ Session details changed.
 {% endfor %}
 
 {{ extra_text }}
+{% endautoescape %}

@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from accounts.models import Club, Membership
 from mail.models import DoNotEmail, EmailPreference, OneTimeToken
-from mail.preferences import unsubscribe_link, wants
+from mail.preferences import unsubscribe_link, unsubscribe_extra, wants
 from mail.tokens import peek
 
 
@@ -145,7 +145,7 @@ class TestUnsubscribeLink:
 class TestUnsubscribeExtra:
     def test_extra_returns_footer_for_enabled_kind(self, membership):
         """Extra returns unsubscribe footer when kind is enabled."""
-        extra_fn = unsubscribe_link
+        extra_fn = unsubscribe_extra("reminder")
         context = {"membership": membership}
         text, html = extra_fn(context)
 
@@ -157,7 +157,7 @@ class TestUnsubscribeExtra:
     def test_extra_returns_empty_for_disabled_kind(self, membership):
         """Extra returns empty when kind is disabled."""
         EmailPreference.objects.create(membership=membership, kind="reminder", enabled=False)
-        extra_fn = unsubscribe_link
+        extra_fn = unsubscribe_extra("reminder")
         context = {"membership": membership}
         text, html = extra_fn(context)
 
@@ -166,19 +166,21 @@ class TestUnsubscribeExtra:
 
     def test_extra_resolves_membership_from_user_club(self, membership):
         """Extra resolves membership from user + club in context."""
-        extra_fn = unsubscribe_link
+        extra_fn = unsubscribe_extra("reminder")
         context = {"user": membership.user, "club": membership.club}
         text, html = extra_fn(context)
 
         assert "session reminders" in text
 
-    def test_extra_registered_for_canonical_kinds(self):
+    def test_extra_registered_for_canonical_kinds(self, membership):
         """Extras are registered for reminder, cancel, change."""
-        from mail.builders import render_extras
+        from mail.builders import _extras_registry
 
         for kind in ("reminder", "cancel", "change"):
-            extra_fn = render_extras(kind, {"membership": membership})
-            assert callable(extra_fn)
+            assert kind in _extras_registry
+            assert len(_extras_registry[kind]) > 0
+            for _order, fn in _extras_registry[kind]:
+                assert callable(fn)
 
 
 # =============================================================================
