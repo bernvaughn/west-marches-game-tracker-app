@@ -2,7 +2,6 @@ from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import render
 from django.utils import timezone
 
-from accounts.features import feature_enabled
 from accounts.htmx import is_htmx
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
@@ -145,11 +144,13 @@ def print_session_pack(request, club_slug, pk):
         character.last_printed_at = timezone.now()
         character.save(update_fields=["last_printed_at"])
 
+    from accounts.features import feature_enabled
+
     options = pack_options(request)
     include_sheet = options["sheet"]
     include_items = options["items"]
-    include_quests = options["quests"]
-    include_map = options["map"]
+    include_quests = options["quests"] and feature_enabled(request.club, "quests")
+    include_map = options["map"] and feature_enabled(request.club, "map")
 
     # Character sheet data
     coins = coin_summary(character)
