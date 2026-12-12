@@ -110,8 +110,8 @@ def wrapup_status(club, session):
             "url": downtime_url,
             "link_done": "Award downtime points",
             "link_todo": "Award downtime points",
-        } if feature_enabled(club, "downtime") else [],
-    }
+        },
+    ]
     done_count = sum(1 for row in rows[:3] if row["done"])
     total = 3
     all_done = done_count == total
