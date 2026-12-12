@@ -309,9 +309,13 @@ def build_ready(request, club, character, membership, now):
     # --- Character info rows ---------------------------------------------
     rows.extend(_character_info_rows(character))
 
+    # Skip starting items claim rows when admin marked them done
+    starting_items_marked = character.starting_items_marked_done_at is not None
+
     # --- Claim starting equipment ----------------------------------------
     if (
-        not character.starting_equipment_claimed
+        not starting_items_marked
+        and not character.starting_equipment_claimed
         and (character.char_class or character.background)
         and life.can_act(character)
         and StartingEquipmentTemplate.objects.filter(club=club, is_active=True).exists()
@@ -335,7 +339,8 @@ def build_ready(request, club, character, membership, now):
 
     template = active_template(club)
     if (
-        template is not None
+        not starting_items_marked
+        and template is not None
         and life.can_act(character)
         and magic_step_open(character, template)
         and not magic_claim_done(character)

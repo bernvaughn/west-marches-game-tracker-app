@@ -83,6 +83,21 @@
       {% endif %}
     </div>
 
+    {% if inventory_lock_reason %}
+    <div class="alert alert-warning mt-3 mb-0" role="alert">
+      <div class="d-flex align-items-start gap-2">
+        {% include "components/icon.html" with name="lock" size="1.25rem" %}
+        <div class="flex-grow-1">
+          <strong>Inventory locked</strong><br>
+          {{ inventory_lock_reason }}
+          {% if inventory_lock_url %}
+          <a href="{{ inventory_lock_url }}" class="btn btn-sm btn-outline-warning mt-2" data-wm-tooltip title="Go to the claim step to unlock your inventory.">{% include "components/icon.html" with name="arrow-right" label="Go to claim step" %} Claim starting items</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
     {% if xp_progress %}
     <div class="wm-xp-section mt-3">
       {% include "player_characters/characters/_xp_progress.html" with can_edit=True %}

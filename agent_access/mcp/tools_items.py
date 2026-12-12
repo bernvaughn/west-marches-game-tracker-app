@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from mcp.server.mcpserver import Context
 from pydantic import BeforeValidator
 
+from accounts.permissions import can_see_gm_details
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
     MAX_IDEMPOTENCY_KEY,
@@ -17,6 +18,7 @@ from agent_access.mcp.limits import (
 from agent_access.models import ProposedChange, ProposedItem
 from agent_access.similar_names import find_similar_item_names, format_similar_warning
 from items.models import Item
+from items.where_used import usage_warnings
 from ledger.coins import format_coins
 
 from ._common import (
@@ -227,6 +229,9 @@ def propose_item_update(
 
     Refused if the item changed since the proposal (stale) at approval time.
 
+    To retire one item and rename another to its freed name in one approved
+    step, use propose_bundle with `item_retires` and `item_updates`.
+
     A similar name only warns: it does not block proposing.
 
     Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
@@ -312,12 +317,12 @@ def propose_item_update(
         serialize_change,
         dedupe=("name", name),
     )
-    # Similar item names warning (never blocks) — only when renaming
+    # Compute similar names warning for rename (after submit so we can
+    # exclude the existing proposal on idempotent repeat)
     new_name = raw.get("new_name")
     warnings = []
     similar_items = []
     if new_name:
-        # Exclude the item being renamed (match by current name, case-insensitive, active)
         item_to_rename = (
             Item.objects.for_club(club).filter(name__iexact=name, retired=False).first()
         )
@@ -330,6 +335,11 @@ def propose_item_update(
         )
         warnings = [format_similar_warning(matches)] if matches else []
         similar_items = matches if matches else []
+        # Item usage warnings for rename
+        can_see_gm = can_see_gm_details(ctx.user, club)
+        usage_warns = usage_warnings(club, "item_update", raw, can_see_gm=can_see_gm)
+        warnings.extend(usage_warns)
+
     return result | {"warnings": warnings, "similar_items": similar_items}
 
 
@@ -348,6 +358,10 @@ def propose_item_retire(
     Identifies the item by name (case-insensitive). Refused if the item's
     retired status changed since the proposal (stale) at approval time.
 
+    To retire an item and let another child of the same bundle take its name
+    (a rename or a new item), use propose_bundle with `item_retires` plus
+    `item_updates` or `items`.
+
     Limits: name 200 chars, note 2000 chars.
     At most 20 pending item_retire proposals per connection.
     """
@@ -363,7 +377,13 @@ def propose_item_retire(
 
     raw = {"name": name}
 
-    return submit_proposal(
+    club = ctx.club
+
+    # Compute warnings before submit_proposal (also covers idempotent repeat case)
+    can_see_gm = can_see_gm_details(ctx.user, club)
+    usage_warns = usage_warnings(club, "item_retire", raw, can_see_gm=can_see_gm)
+
+    result = submit_proposal(
         ctx,
         mcp_ctx,
         "item_retire",
@@ -374,6 +394,7 @@ def propose_item_retire(
         _serialize_change,
         dedupe=("name", name),
     )
+    return result | {"warnings": usage_warns}
 
 
 @agent_tool(read_only=True)

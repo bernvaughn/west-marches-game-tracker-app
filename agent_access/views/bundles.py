@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from accounts.features import FEATURES_BY_KEY, feature_enabled
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404
 
@@ -21,7 +22,7 @@ from ..services.changes import approve, reject, undo
 from ..similar_names import find_similar_item_names
 
 
-def _child_cards(parent):
+def _child_cards(parent, club):
     """Build the card context for each child of the bundle."""
     club_slug = parent.club.slug
     children = ordered_children(parent)
@@ -31,15 +32,13 @@ def _child_cards(parent):
     cards = []
     for child in children:
         try:
-            kind_label = get_kind(child.kind).label
+            kind = get_kind(child.kind)
+            kind_label = kind.label
         except ChangeInvalid:
             kind_label = child.kind
-        payload = child.effective_payload or {}
-        # Use _child_name for stock children which don't have a "name" field
-        if child.kind == "shop_stock_update":
-            name = _child_name(child)
-        else:
-            name = payload.get("name", child.temp_id)
+            kind = None
+        # _child_name also renders stock children and renames (old -> new)
+        name = _child_name(child)
         preview = preview_for(child)
         waiting = None
         if child.status == ProposedChange.Status.PENDING:
@@ -68,7 +67,7 @@ def _child_cards(parent):
 
         created_url = None
         if child.target_id:
-            if child.kind == "item_create":
+            if child.kind in ("item_create", "item_update", "item_retire"):
                 created_url = reverse("items:detail", args=[club_slug, child.target_id])
             elif child.kind == "downtime_action_create":
                 created_url = reverse("downtime:action_edit", args=[club_slug, child.target_id])
@@ -78,6 +77,12 @@ def _child_cards(parent):
                 created_url = reverse("quests:edit", args=[club_slug, child.target_id])
             elif child.kind == "rotation_create":
                 created_url = reverse("shops:rotation_edit", args=[club_slug, child.target_id])
+        # Feature off: computed from the club (no per-child query).
+        off_label = None
+        if kind is not None:
+            feature = getattr(kind, "feature", None)
+            if feature is not None and not feature_enabled(club, feature):
+                off_label = FEATURES_BY_KEY[feature].label
         # Mark children whose admin edits were replaced by the agent
         replaced = bool(child.replaced_edits)
         cards.append(
@@ -93,6 +98,8 @@ def _child_cards(parent):
                 "similar_warning": similar_warning,
                 "created_url": created_url,
                 "replaced_edits": replaced,
+                "feature_off": off_label is not None,
+                "feature_off_label": off_label,
             }
         )
     return cards
@@ -103,7 +110,7 @@ def bundle_detail(request, club_slug, pk):
     parent = club_get_object_or_404(request, ProposedChange, pk=pk)
     if parent.kind != "bundle":
         return redirect("agent_access:change_detail", club_slug=club_slug, pk=parent.pk)
-    cards = _child_cards(parent)
+    cards = _child_cards(parent, request.club)
     return render(
         request,
         "agent_access/bundles/detail.html",
@@ -140,7 +147,7 @@ def bundle_child_approve(request, club_slug, pk, child_pk):
     try:
         approve_child(child, request.user)
         kind_label = get_kind(child.kind).label
-        name = child.payload.get("name", child.temp_id)
+        name = _child_name(child)
         messages.success(request, f"{kind_label} approved: {name}.")
     except ChangeNotApplicable as exc:
         messages.info(request, str(exc))

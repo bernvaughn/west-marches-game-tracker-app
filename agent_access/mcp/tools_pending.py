@@ -33,11 +33,13 @@ def update_pending_proposal(
 
     For a bundle, `proposed_change_id` is the bundle's id and `payload` is the
     full new bundle content in the same shape as `propose_bundle` (flat format
-    with `items`, `shops`, `stock`, `action`, `quest`, or native `children`
-    format). Children are matched by temp id: known ids update in place, new
-    ids add a child, left-out children are dropped. A child already approved or
-    rejected cannot be changed or dropped; an unchanged approved child is
-    accepted. The bundle revision goes up once. An identical retry is a no-op
+    with `item_retires`, `item_updates`, `items`, `shops`, `stock`, `rotation`,
+    `action`, `quest`, or native `children` format). Children are matched by
+    temp id: known ids update in place, new ids add a child, left-out children
+    are dropped. A child already approved or rejected cannot be changed or
+    dropped (an approved item update or retire child is compared against its
+    stored payload); an unchanged approved child is accepted. The bundle
+    revision goes up once. An identical retry is a no-op
     with no audit row. The pending cap is not used up.
 
     `note` is optional. If omitted, the existing note is kept.

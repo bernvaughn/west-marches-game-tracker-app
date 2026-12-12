@@ -11,6 +11,16 @@ import copy
 
 from items.coin_range import format_coin_range
 
+from .change_kinds import (
+    starting_background_entry,
+    starting_background_entry_remove,
+    starting_class_entry,
+    starting_class_entry_remove,
+    starting_level_grant,
+    starting_level_remove,
+    starting_magic_entitlement,
+    starting_magic_remove,
+)
 from .change_kinds.downtime_action import _date_iso
 from .change_kinds.item import item_names
 from .change_kinds.rotation import find_rotation, rotation_fields, shop_labels
@@ -680,6 +690,15 @@ PREVIEWS = {
     "rotation_retire": preview_rotation,
     "feature_request": preview_plain_text,
     "retire": preview_plain_text,
+    # Starting equipment kinds share one review template (stubs for now).
+    "starting_class_entry": starting_class_entry.preview,
+    "starting_class_entry_remove": starting_class_entry_remove.preview,
+    "starting_background_entry": starting_background_entry.preview,
+    "starting_background_entry_remove": starting_background_entry_remove.preview,
+    "starting_level_grant": starting_level_grant.preview,
+    "starting_level_remove": starting_level_remove.preview,
+    "starting_magic_entitlement": starting_magic_entitlement.preview,
+    "starting_magic_remove": starting_magic_remove.preview,
 }
 
 

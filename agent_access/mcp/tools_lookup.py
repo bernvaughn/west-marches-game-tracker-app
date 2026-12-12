@@ -298,7 +298,7 @@ def search_items(
     }
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="quests")
 def list_quests(
     ctx, search: str = "", status: str = "live", limit: int = 25, offset: int = 0
 ) -> dict[str, Any]:
@@ -356,7 +356,7 @@ def list_quests(
     }
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="quests")
 def get_quest(ctx, quest_id: int) -> dict[str, Any]:
     """Get a single quest by ID with its requirements and rewards.
 
@@ -550,3 +550,32 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
                 )
 
     return data
+
+
+@agent_tool(read_only=True)
+def get_item_usage(ctx, item_id: int) -> dict[str, Any]:
+    """Get a full report of where an item is used in this club.
+
+    Returns a structured report with lists (capped at 25 rows each) and totals,
+    plus aggregate counts. Retired items are allowed. Callers who cannot see
+    GM details get unknown container slots omitted from lists and totals.
+    Sections:
+    - container_slots: loot table entries (container name, slot, chance, unknown, options)
+    - shop_stock: shop stock lines (shop name, quantity, bundle_units)
+    - quest_requirements: quest item requirements (quest name, quantity)
+    - quest_rewards: quest item rewards (quest name, quantity, coins)
+    - downtime_rewards: downtime entry rewards (action name, entry label, quantity)
+    - starting_equipment: starting equipment lines (template, class/background, quantity)
+    - counts: aggregate counts only (characters_holding, units_held, stalls,
+      starting_requests, magic_slots, pending_batch_lines)
+    - total_references: sum of all list totals + counts
+    """
+    from accounts.permissions import can_see_gm_details
+    from items.where_used import item_usage
+
+    item = Item.objects.for_club(ctx.club).filter(pk=item_id).first()
+    if not item:
+        raise ToolError(f"No item with id {item_id} in this club.")
+
+    can_see_gm = can_see_gm_details(ctx.user, ctx.club)
+    return item_usage(ctx.club, item, can_see_gm=can_see_gm)

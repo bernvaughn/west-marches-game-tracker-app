@@ -3,7 +3,13 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
+from ..change_kinds import (
+    ChangeInvalid,
+    ChangeNotApplicable,
+    ChangeNotUndoable,
+    kind_feature_off,
+    refuse_if_off,
+)
 from ..change_kinds import get as get_kind
 from ..mcp.limits import MAX_NOTE
 from ..models import ProposedChange, TokenAuditLog
@@ -36,6 +42,9 @@ def propose(
     idempotency_key = idempotency_key or ""
 
     kind = get_kind(kind_key)
+
+    # Refuse proposals of an off feature: nothing is written.
+    refuse_if_off(connection.club, kind)
 
     # Idempotency: check for existing row first
     if idempotency_key:
@@ -101,6 +110,9 @@ def edit(change: ProposedChange, actor, raw: dict) -> ProposedChange:
 
         kind = get_kind(change.kind)
 
+        # Refuse edits to a pending proposal of an off feature.
+        refuse_if_off(change.club, kind)
+
         try:
             cleaned = kind.validate(change.club, raw)
         except ChangeInvalid:
@@ -136,6 +148,17 @@ def approve(change: ProposedChange, actor, edited_raw: dict | None = None) -> Pr
             )
 
         kind = get_kind(change.kind)
+
+        # Feature off: the change waits (stays pending); it is not rejected.
+        off_message = kind_feature_off(change)
+        if off_message is not None:
+            raise ChangeNotApplicable(off_message)
+        # A bundle waits while any of its pending children is of an off feature.
+        if kind.key == "bundle":
+            for child in change.children.filter(status=ProposedChange.Status.PENDING):
+                child_off = kind_feature_off(child)
+                if child_off is not None:
+                    raise ChangeNotApplicable(child_off)
 
         # Validate and store any edits before applying, atomically.
         if edited_raw is not None:

@@ -119,6 +119,7 @@ Characters, quests, hex maps and locations, downtime actions, ledger entries, me
 A player's email is shown only to club admins (U17). Email is optional and never carries passwords; it only delivers one-time links.
 - **Club** adds `timezone` (IANA string, default from settings).
 - **Feature flags**: one per-club on/off toggle for each of the nine togglable features — shops, quests, downtime, map, sessions, stats, newsletter, pets, and graveyard (The Fallen). All default on, so existing clubs do not change. Characters, inventory, and the item catalogue are always on and have no toggle. Data for an off feature is kept and restored when the flag is switched back on. Stored as `Club.disabled_features` (JSON list of off feature keys, default `[]`; missing key means on). Registry in `accounts/features.py`. See Round 45 in docs/USER_STORIES.md.
+- **Pet sale percentage** (proposed, see Round 49): a club setting for the percentage a pet sells for (0–100, default 50). Stored on the club. Applied at the moment of sale.
 
 ### items
 
@@ -151,6 +152,8 @@ A player's email is shown only to club admins (U17). Email is optional and never
 
 - **Character status change** (append-only): one row per state change on a character. Fields: `character` (FK), `kind` (died, revived, archived, unarchived), `by` (Membership, nullable), `at` (datetime), `note` (text), `date` (date). Uses `AppendOnlyModel` so rows cannot be updated or deleted. Ordered by `-at, -id`. Index on `(character, at)`.
   - The single guard for all state checks is `player_characters/life.py`: `can_buy`, `can_sell`, `can_act`, `buy_block_reason`, `sell_block_reason`, `require_can_buy`, `require_can_sell`, `require_can_act`, plus service functions `mark_dead`, `undo_death`, `archive`, `unarchive` that write one history row each in a transaction. The lock helper is `inventory_lock_reason(character)` (order: archived, dead, lock). It has `inventory_lock_url(character)`, `InventoryLocked(LifeError)` with `.url`, and `require_unlocked`. `buy_block_reason` and `sell_block_reason` call it. `act_block_reason` and `can_act` stay life-only, so claims, map and downtime stay open.
+- **Pet** (proposed, see Round 49): a character, name, kind, symbol (emoji), description, boon text, value in copper, is_active, shown_to_others, status (owned/removed/sold), sale_coins_cp, sale_percentage. A character has many pets; at most one is active. Shown pets appear in the shared view.
+- **Pet history entry** (proposed, see Round 49): append-only log of awarded, copied, renamed, edited, made active, shown/hidden, reassigned, removed, sold. Stores who, when, old/new values for renames, edits, reassigns. Visible to game masters, club admins, and the owner.
 
 ### starting_equipment
 
