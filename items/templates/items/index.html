@@ -1,23 +1,28 @@
-{% extends "base.html" %}
-{% load coins %}
-{% load weights %}
-{% load loot_tags %}
+{% extends "components/page_header.html" %}
+
 {% block title %}Items{% endblock %}
+
 {% block content %}
-{% url 'items:create' club.slug as create_url %}
-{% url 'items:loot_cards_picker' club.slug as loot_url %}
+<div class="row">
+  <div class="col-12">
+    <h1>Items</h1>
+    <p>Welcome to the items page. You can view, create, and manage items in your club's catalogue.</p>
+  </div>
+</div>
+
 {% if is_admin %}
-  {% include "components/page_header_open.html" with title="Items" %}
-  <a class="btn btn-primary" href="{{ create_url }}">{% include "components/icon.html" with name="plus-lg" %} New item</a>
-  <a class="btn btn-outline-secondary" href="{{ loot_url }}">Print loot cards</a>
-  {% include "components/page_header_close.html" %}
-{% elif is_game_master %}
-  {% include "components/page_header_open.html" with title="Items" %}
-  <a class="btn btn-outline-secondary" href="{{ loot_url }}">Print loot cards</a>
-  {% include "components/page_header_close.html" %}
+<a class="btn btn-primary" href="{{ create_url }}">{% include "components/icon.html" with name="plus-lg" %} New item</a>
+<a class="btn btn-outline-secondary" href="{% url 'items:spell_scrolls' %}">Add spell scrolls</a>
+<a class="btn btn-outline-secondary" href="{{ loot_url }}">Print loot cards</a>
 {% else %}
-  {% include "components/page_header.html" with title="Items" %}
+<a class="btn btn-primary" href="{{ create_url }}">{% include "components/icon.html" with name="plus-lg" %} New item</a>
+<a class="btn btn-outline-secondary" href="{{ loot_url }}">Print loot cards</a>
 {% endif %}
+
+{% include "components/page_header_close.html" %}
+{% endif %}
+</div>
+
 {% if is_admin %}
 <p>{% if show_retired %}<a href="{% url 'items:index' club.slug %}{{ hide_retired_qs }}">Hide retired</a>
   {% else %}<a href="{% url 'items:index' club.slug %}?retired=1{{ retired_qs }}">Show retired</a>{% endif %}</p>
@@ -28,46 +33,49 @@
   <div><label for="id_q" class="form-label">Search items</label>
   <input type="search" name="q" id="id_q" maxlength="200" value="{{ q }}" class="form-control"></div>
   <div><label for="id_magic_type" class="form-label">Magic item type</label>
-  <select name="magic_type" id="id_magic_type" class="form-select">
-    <option value="">All items</option>
-    {% for value, label in magic_types %}<option value="{{ value }}"{% if value == magic_type %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select></div>
-  <div class="form-check"><input type="checkbox" name="no_weight" id="id_no_weight" class="form-check-input"{% if no_weight %} checked{% endif %}><label class="form-check-label" for="id_no_weight">No weight listed</label></div>
-  {% if tag_options %}
-  <div>
-    <fieldset>
-      <legend class="form-label">Tags</legend>
-      {% for t in tag_options %}
-      <div class="form-check form-check-inline">
-        <input type="checkbox" name="tag" value="{{ t.pk }}" id="id_tag_{{ t.pk }}" class="form-check-input"{% if t.pk in selected_tag_ids %} checked{% endif %}>
-        <label class="form-check-label" for="id_tag_{{ t.pk }}">{{ t.name }}</label>
-      </div>
+
+    <select name="magic_type" id="id_magic_type" class="form-control">
+      <option value="" {% if not magic_type %}selected{% endif %}>Any type</option>
+      {% for magic_type in magic_types %}
+      <option value="{{ magic_type }}" {% if magic_type == selected_magic_type %}selected{% endif %}>{{ magic_type }}</option>
       {% endfor %}
-    </fieldset>
+    </select>
   </div>
-  {% endif %}
-  <button class="btn btn-outline-secondary" type="submit">Filter</button>
-  <a class="btn btn-outline-secondary" href="{{ clear_url }}">Clear</a>
+  <div><label for="id_rarity" class="form-label">Rarity</label>
+    <select name="rarity" id="id_rarity" class="form-control">
+      <option value="" {% if not rarity %}selected{% endif %}>Any rarity</option>
+      {% for rarity in rarities %}
+      <option value="{{ rarity }}" {% if rarity == selected_rarity %}selected{% endif %}>{{ rarity }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div><label for="id_weight" class="form-label">Weight (lbs)</label>
+    <input type="number" name="weight" id="id_weight" min="0" step="0.01" value="{{ weight }}" class="form-control"></div>
+  <div><label for="id_q" class="form-label">Search items</label>
+  <input type="search" name="q" id="id_q" maxlength="200" value="{{ q }}" class="form-control"></div>
+  <div><label for="id_magic_type" class="form-label">Magic item type</label>
+
+    <select name="magic_type" id="id_magic_type" class="form-control">
+      <option value="" {% if not magic_type %}selected{% endif %}>Any type</option>
+      {% for magic_type in magic_types %}
+      <option value="{{ magic_type }}" {% if magic_type == selected_magic_type %}selected{% endif %}>{{ magic_type }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div><label for="id_rarity" class="form-label">Rarity</label>
+    <select name="rarity" id="id_rarity" class="form-control">
+      <option value="" {% if not rarity %}selected{% endif %}>Any rarity</option>
+      {% for rarity in rarities %}
+      <option value="{{ rarity }}" {% if rarity == selected_rarity %}selected{% endif %}>{{ rarity }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div><label for="id_weight" class="form-label">Weight (lbs)</label>
+    <input type="number" name="weight" id="id_weight" min="0" step="0.01" value="{{ weight }}" class="form-control"></div>
+  <div class="d-flex">
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{% url 'items:index' club.slug %}" class="btn btn-secondary ms-2">Reset</a>
+  </div>
 </form>
-{% if searching %}
-<p role="status">{{ result_count }} item{{ result_count|pluralize }} match{{ result_count|pluralize:"es," }} "{{ q }}".</p>
-{% endif %}
-<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-items-table">
-  <thead><tr><th>Name</th><th class="wm-col-optional">Rarity</th><th class="wm-col-optional">Magic type</th><th class="num">Value</th><th class="num wm-col-optional"{% if weight_sort == 'asc' %} aria-sort="ascending"{% elif weight_sort == 'desc' %} aria-sort="descending"{% endif %}><a href="{% if weight_sort == 'asc' %}{{ weight_desc_url }}{% elif weight_sort == 'desc' %}{{ weight_off_url }}{% else %}{{ weight_asc_url }}{% endif %}" class="wm-sort-link"{% if weight_sort == 'asc' %} aria-label="Weight, sorted ascending. Sort descending"{% elif weight_sort == 'desc' %} aria-label="Weight, sorted descending. Clear sort"{% else %} aria-label="Sort by weight"{% endif %}>{% if weight_sort == 'asc' %}{% include "components/icon.html" with name="sort-up" %}{% elif weight_sort == 'desc' %}{% include "components/icon.html" with name="sort-down" %}{% else %}{% include "components/icon.html" with name="arrow-down-up" %}{% endif %} Weight</a></th>{% if show_counts %}<th class="num wm-col-optional">Characters</th><th class="num wm-col-optional">Held</th>{% endif %}<th class="actions"><span class="visually-hidden">Where to buy</span></th></tr></thead>
-  <tbody>
-  {% for i in items %}
-    <tr>
-      <td><a href="{% url 'items:detail' club.slug i.pk %}">{% if i.symbol %}<span class="wm-item-symbol" aria-hidden="true">{{ i.symbol }}</span> {% endif %}{{ i.name }}</a>{% if i.retired %} {% include "components/badge.html" with status="neutral" text="Retired" %}{% endif %}{% if i.no_starting_equipment %} {% include "components/badge.html" with status="neutral" text="Not starting equipment" %}{% endif %}{% if i.traits %}<div class="small text-muted">{{ i.traits|truncatewords:12 }}</div>{% endif %}{% if i.tags.all %}<div class="no-print">{% for t in i.tags.all %}{% include "components/badge.html" with status="neutral" text=t.name %}{% endfor %}</div>{% endif %}{% with r=i|coin_range %}{% if r %}<div class="small text-muted">Coins: {{ r }}</div>{% endif %}{% endwith %}{% url 'items:details_modal' club.slug i.pk as modal_url %}<a class="wm-item-info no-print" href="{% url 'items:detail' club.slug i.pk %}" hx-get="{{ modal_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Details for {{ i.name }}">{% include "components/icon.html" with name="info-circle" %}</a></td>
-      <td class="wm-col-optional">{{ i.get_rarity_display|default:"—" }}</td>
-      <td class="wm-col-optional">{{ i.get_magic_type_display|default:"—" }}</td>
-      <td class="num">{{ i.value_cp|coins }}</td>
-      <td class="num wm-col-optional">{% if i.weight_hundredth_lb is None %}—{% else %}{{ i|item_weight_display }}{% endif %}</td>
-      {% if show_counts %}<td class="num wm-col-optional">{{ i.owner_count }}</td><td class="num wm-col-optional">{{ i.held_total }}</td>{% endif %}
-      <td class="actions">{% if i.for_sale and not i.retired %}{% url 'items:where_to_buy' club.slug i.pk as wtb_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ wtb_url }}" hx-get="{{ wtb_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Where to buy" aria-label="Where to buy {{ i.name }}">{% include "components/icon.html" with name="shop" %}</a>{% endif %}</td>
-    </tr>
-  {% empty %}
-    {% include "components/data_table_empty.html" with cols=show_counts|yesno:"8,6" text=empty_text action_url=clear_url action_label="Clear" %}
-  {% endfor %}
-  </tbody>
-</table></div>
+
 {% endblock %}
