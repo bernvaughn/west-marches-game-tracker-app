@@ -28,6 +28,7 @@ from player_characters.item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards,
 from ..availability import available_item_ids
 from ..availability import where_to_buy as find_where_to_buy
 from ..containers import loot_preview, validate_container_config
+from ..enchanting import GeneratedItemLocked, ensure_hand_editable, is_generated
 from ..forms import ConvertToStackedForm, ItemForm, SlotFormSet
 from ..magic_types import NONE_LABEL, MagicType
 from ..models import Item, ItemTag
@@ -211,6 +212,23 @@ class WhereToBuyView(ClubScopedMixin, PermissionMixin, View):
         )
 
 
+def _membership_holds_item(membership, item):
+    """True if ``membership`` has a positive quantity of ``item`` in the ledger."""
+    from django.db import models
+
+    from ledger.models import LedgerLine
+
+    total = (
+        LedgerLine.objects.filter(
+            entry__character__owner=membership,
+            item=item,
+        )
+        .aggregate(total=models.Sum("quantity"))
+        .get("total")
+    )
+    return (total or 0) > 0
+
+
 def _loot_rows(request, item):
     """Return loot preview rows for a container item, or None if not a container."""
     if not item.is_container:
@@ -224,7 +242,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, View):
         qs = Item.objects.for_club(request.club).select_related("base_item", "enchantment")
         item = self.get_club_object_or_404(Item, pk=pk, queryset=qs)
         is_admin = self.is_club_admin(request.user, request.club)
-        if item.retired and not is_admin:
+        if item.retired and not is_admin and not _membership_holds_item(request.membership, item):
             raise Http404
         return render(
             request,
@@ -239,7 +257,7 @@ class DetailsModalView(ClubScopedMixin, PermissionMixin, View):
         qs = Item.objects.for_club(request.club).select_related("base_item", "enchantment")
         item = self.get_club_object_or_404(Item, pk=pk, queryset=qs)
         is_admin = self.is_club_admin(request.user, request.club)
-        if item.retired and not is_admin:
+        if item.retired and not is_admin and not _membership_holds_item(request.membership, item):
             raise Http404
         return render_modal_or_page(
             request,
@@ -544,10 +562,20 @@ class CreateView(ClubScopedMixin, View):
 class EditView(ClubScopedMixin, View):
     def get(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
+        try:
+            ensure_hand_editable(item)
+        except GeneratedItemLocked as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         return _form_view(request, item)
 
     def post(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
+        try:
+            ensure_hand_editable(item)
+        except GeneratedItemLocked as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         return _form_view(request, item)
 
 
@@ -557,6 +585,11 @@ class ConvertView(ClubScopedMixin, View):
 
     def get(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
+        try:
+            ensure_hand_editable(item)
+        except GeneratedItemLocked as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         if item.is_stacked or item.is_container:
             return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         form = ConvertToStackedForm(item=item)
@@ -569,6 +602,11 @@ class ConvertView(ClubScopedMixin, View):
 
     def post(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
+        try:
+            ensure_hand_editable(item)
+        except GeneratedItemLocked as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         if item.is_stacked or item.is_container:
             return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
         confirm = request.POST.get("confirm") == "1"
@@ -619,6 +657,21 @@ class ConvertView(ClubScopedMixin, View):
 
 def _set_retired(view, pk, value, text):
     item = view.get_club_object_or_404(Item, pk=pk)
+    if not value and is_generated(item):
+        base = item.base_item
+        enchantment = item.enchantment
+        retired_parts = []
+        if base.retired:
+            retired_parts.append(f'base "{base.name}"')
+        if enchantment.retired:
+            retired_parts.append(f'enchantment "{enchantment.name_pattern}"')
+        if retired_parts:
+            messages.error(
+                view.request,
+                f'"{item.name}" is generated from {", ".join(retired_parts)}. '
+                "Restore it only when both parts are active again.",
+            )
+            return redirect("items:detail", club_slug=view.club.slug, pk=item.pk)
     item.retired = value
     item.save(update_fields=["retired"])
     messages.success(view.request, f"{item.name} {text}.")

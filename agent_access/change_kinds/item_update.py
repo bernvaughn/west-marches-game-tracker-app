@@ -1,5 +1,6 @@
 """The item_update change kind."""
 
+from items.enchanting import GeneratedItemLocked, ensure_hand_editable
 from items.weights import format_weight
 
 from ..field_help import field_label
@@ -91,6 +92,11 @@ def validate(club, raw: dict) -> dict:
             f"No active catalogue item with name {name!r} in this club.",
             errors={"name": f"No active catalogue item with name {name!r} in this club."},
         )
+
+    try:
+        ensure_hand_editable(item)
+    except GeneratedItemLocked as exc:
+        raise ChangeInvalid(str(exc)) from exc
 
     provided = [field for field in EDITABLE_FIELDS if field in raw]
     has_new_name = "new_name" in raw
@@ -318,6 +324,11 @@ def apply(change, actor):
         item = Item.objects.for_club(change.club).filter(pk=target_id).first()
     if item is None:
         raise ChangeInvalid(f"No active catalogue item with name {name!r} in this club.")
+
+    try:
+        ensure_hand_editable(item)
+    except GeneratedItemLocked as exc:
+        raise ChangeInvalid(str(exc)) from exc
 
     # Stale check: current fields and slots must match the snapshot taken at proposal.
 

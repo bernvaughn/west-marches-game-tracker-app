@@ -6,6 +6,7 @@ from accounts import demo as accounts_demo
 from agent_access import demo as agent_demo
 from downtime import demo as downtime_demo
 from items import demo as items_demo
+from items.enchantment_seed import seed_club_enchantments
 from items.srd_tags import tag_srd_items
 from items.tags import seed_club_tags
 from ledger import demo as ledger_demo
@@ -53,6 +54,9 @@ class Command(BaseCommand):
             # tag_srd_items can tag seeded SRD items such as Longsword.
             seed_club_tags(club)
             tag_srd_items(club)
+
+            # Seed example enchantments and their tags.
+            seed_club_enchantments(club)
 
             for module in (
                 characters_demo,

@@ -120,4 +120,11 @@ def _repoint_fk(source: Item, target: Item, log: Callable[[str], None]) -> dict[
         log(f"    Repointed {pi_updated} ProposedItem.approved_item")
     counts["proposeditem_approved_item"] = pi_updated
 
+    # Bulk repoint skips signals, so sync the generated items made from the
+    # survivor so they stay in step with their base.
+    if counts.get("generated_items"):
+        from items.enchanting import sync_generated_items
+
+        sync_generated_items(base=target)
+
     return counts
