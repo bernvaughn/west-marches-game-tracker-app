@@ -58,9 +58,7 @@ def overlap_message(class_name: str, min_level, max_level, others) -> str:
     existing = ", ".join(
         f"{class_name} levels {entry.min_level}-{entry.max_level}" for entry in others
     )
-    return (
-        f"{class_name} levels {min_level}-{max_level} overlaps the existing {existing}."
-    )
+    return f"{class_name} levels {min_level}-{max_level} overlaps the existing {existing}."
 
 
 def find_entry(template, class_option, min_level, max_level, *, exclude_id=None):
@@ -99,9 +97,7 @@ def resolve_template_for_validate(club, raw: dict):
         template_id = raw["template_id"]
         if not _is_int(template_id):
             raise ChangeInvalid("template_id must be a whole number.")
-        template = (
-            StartingEquipmentTemplate.objects.for_club(club).filter(pk=template_id).first()
-        )
+        template = StartingEquipmentTemplate.objects.for_club(club).filter(pk=template_id).first()
         if template is None:
             name = raw.get("template_name") or f"id={template_id}"
             raise ChangeInvalid(f'The template "{name}" no longer exists in this club.')
@@ -152,18 +148,22 @@ def validate(club, raw: dict) -> dict:
     if entry_id is not None and not _is_int(entry_id):
         raise ChangeInvalid("entry_id must be a whole number.")
 
-    template, active_template_id = resolve_template_for_validate(club, raw)
+    named_template = raw.get("template")
+    if named_template is not None and not isinstance(named_template, str):
+        raise ChangeInvalid("template must be a template name.")
+    has_named = bool(named_template and named_template.strip())
 
     # An entry_id with no named template targets the entry's own template.
-    if entry_id is not None and "template_id" not in raw and not raw.get("template"):
-        entry = (
-            StartingEquipmentClassEntry.objects.for_club(club).filter(pk=entry_id).first()
-        )
-        if entry is not None:
-            template = entry.template
-            if active_template_id is None:
-                active = active_template(club)
-                active_template_id = active.pk if active else None
+    template = None
+    active_template_id = None
+    if "template_id" not in raw and entry_id is not None and not has_named:
+        entry0 = StartingEquipmentClassEntry.objects.for_club(club).filter(pk=entry_id).first()
+        if entry0 is not None:
+            template = entry0.template
+            active = active_template(club)
+            active_template_id = active.pk if active else None
+    if template is None:
+        template, active_template_id = resolve_template_for_validate(club, raw)
 
     entry = None
     if entry_id is not None:
@@ -174,11 +174,12 @@ def validate(club, raw: dict) -> dict:
         )
         if entry is None:
             raise ChangeInvalid(
-                f"No class entry with id {entry_id} in the template \"{template.name}\"."
+                f'No class entry with id {entry_id} in the template "{template.name}".'
             )
         if entry.class_option_id != class_option.pk:
             raise ChangeInvalid(
-                f"Entry {entry_id} is for class {entry.class_option.name}, not {class_option.name}. "
+                f"Entry {entry_id} is for class {entry.class_option.name}, "
+                f"not {class_option.name}. "
                 "Remove the entry and add a new one to change the class."
             )
     else:
@@ -189,9 +190,7 @@ def validate(club, raw: dict) -> dict:
         template, class_option, min_level, max_level, exclude_id=entry_id
     )
     if overlaps:
-        raise ChangeInvalid(
-            overlap_message(class_option.name, min_level, max_level, overlaps)
-        )
+        raise ChangeInvalid(overlap_message(class_option.name, min_level, max_level, overlaps))
 
     return {
         "class_name": class_option.name,
@@ -218,9 +217,7 @@ def snapshot(club, cleaned: dict) -> dict:
         )
     if entry is None:
         class_option = lookup_class(club, cleaned["class_name"])
-        entry = find_entry(
-            template, class_option, cleaned["min_level"], cleaned["max_level"]
-        )
+        entry = find_entry(template, class_option, cleaned["min_level"], cleaned["max_level"])
     if entry is None:
         return {}
     return {**entry_snapshot(entry, CLASS_SPEC), "entry_id": entry.pk}
@@ -246,9 +243,7 @@ def _check_appliable_lines(club, lines) -> None:
     """Refuse unresolved bundle refs and items retired since validation."""
     for idx, line in enumerate(lines):
         if "item_ref" in line and line.get("item_ref") is not None:
-            raise ChangeInvalid(
-                f"Line {idx}: item_ref {line['item_ref']} is still unresolved."
-            )
+            raise ChangeInvalid(f"Line {idx}: item_ref {line['item_ref']} is still unresolved.")
         item = Item.objects.for_club(club).filter(pk=line.get("item_id")).first()
         if item is None:
             raise ChangeInvalid(f"Line {idx}: item {line.get('item_id')} no longer exists.")
@@ -280,8 +275,7 @@ def apply(change, actor):
             current = entry_snapshot(entry, CLASS_SPEC)
             if not entries_equal(current, change.before or {}):
                 raise ChangeInvalid(
-                    "This class entry changed since it was proposed. "
-                    "Open it again and re-propose."
+                    "This class entry changed since it was proposed. Open it again and re-propose."
                 )
         else:
             existing = find_entry(
@@ -359,7 +353,9 @@ def undo(change, actor) -> None:
         )
         if overlaps:
             raise ChangeNotUndoable(
-                overlap_message(class_option.name, before["min_level"], before["max_level"], overlaps)
+                overlap_message(
+                    class_option.name, before["min_level"], before["max_level"], overlaps
+                )
             )
         restore_entry(template, CLASS_SPEC, before, entry)
 
@@ -414,9 +410,7 @@ def diff(change) -> list[DiffRow]:
         DiffRow(
             label="Base coins",
             before=fmt_value(format_cp(before["coins_cp"]) if "coins_cp" in before else None),
-            after=(
-                fmt_value(format_cp(payload["coins_cp"])) if "coins_cp" in payload else "—"
-            ),
+            after=(fmt_value(format_cp(payload["coins_cp"])) if "coins_cp" in payload else "—"),
         ),
         DiffRow(
             label="Lines",
@@ -445,10 +439,9 @@ def _unsaved_line(club, line: dict):
 def _unsaved_entry(club, name: str, coins_cp, min_level, max_level) -> StartingEquipmentClassEntry:
     from character_options.models import CharacterClass
 
-    class_option = (
-        CharacterClass.objects.for_club(club).filter(name__iexact=name).first()
-        or CharacterClass(name=name, club=club)
-    )
+    class_option = CharacterClass.objects.for_club(club).filter(
+        name__iexact=name
+    ).first() or CharacterClass(name=name, club=club)
     return StartingEquipmentClassEntry(
         class_option=class_option,
         coins_cp=coins_cp or 0,
@@ -466,9 +459,15 @@ def preview(change):
     before_entries = []
     if before.get("name"):
         entry = _unsaved_entry(
-            club, before["name"], before.get("coins_cp", 0), before.get("min_level"), before.get("max_level")
+            club,
+            before["name"],
+            before.get("coins_cp", 0),
+            before.get("min_level"),
+            before.get("max_level"),
         )
-        before_entries.append((entry, [_unsaved_line(club, line) for line in before.get("lines", [])]))
+        before_entries.append(
+            (entry, [_unsaved_line(club, line) for line in before.get("lines", [])])
+        )
 
     after_entries = []
     if payload.get("class_name"):
@@ -479,7 +478,9 @@ def preview(change):
             payload.get("min_level"),
             payload.get("max_level"),
         )
-        after_entries.append((entry, [_unsaved_line(club, line) for line in payload.get("lines", [])]))
+        after_entries.append(
+            (entry, [_unsaved_line(club, line) for line in payload.get("lines", [])])
+        )
 
     ctx = review_context(change, before_entries, after_entries)
     return ("agent_access/changes/preview/starting_equipment.html", ctx)
@@ -495,11 +496,13 @@ def summary(change) -> str:
     max_level = payload.get("max_level", "?")
     before = change.before or {}
     if before.get("name"):
-        action = f"replaces {len(before.get('lines') or [])} lines with {len(payload.get('lines') or [])}"
+        before_count = len(before.get("lines") or [])
+        after_count = len(payload.get("lines") or [])
+        action = f"replaces {before_count} lines with {after_count}"
     else:
         action = "new"
     return (
-        f'Starting class entry: {class_name} levels {min_level}-{max_level} '
+        f"Starting class entry: {class_name} levels {min_level}-{max_level} "
         f'in "{template_name}" ({action})'
     )
 

@@ -39,11 +39,7 @@ STARTING_TEMPLATE = "agent_access/changes/preview/starting_equipment.html"
 
 # Kinds that are already built refuse with their own messages; the stub test
 # skips them dynamically so parallel slices can land in any order.
-STUB_KINDS = [
-    key
-    for key in STARTING_KINDS
-    if get(key).validate.__name__ == "_not_built_yet"
-]
+STUB_KINDS = [key for key in STARTING_KINDS if get(key).validate.__name__ == "_not_built_yet"]
 
 
 @pytest.mark.django_db

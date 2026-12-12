@@ -99,14 +99,12 @@ def apply(change, actor):
         )
         if entry is None:
             raise ChangeInvalid(
-                "The class entry was removed since it was proposed. "
-                "Open it again and re-propose."
+                "The class entry was removed since it was proposed. Open it again and re-propose."
             )
         current = entry_snapshot(entry, CLASS_SPEC)
         if not entries_equal(current, change.before or {}):
             raise ChangeInvalid(
-                "This class entry changed since it was proposed. "
-                "Open it again and re-propose."
+                "This class entry changed since it was proposed. Open it again and re-propose."
             )
         change.applied = {
             **current,
@@ -200,7 +198,7 @@ def summary(change) -> str:
     min_level = payload.get("min_level", "?")
     max_level = payload.get("max_level", "?")
     return (
-        f'Remove starting class entry: {class_name} levels {min_level}-{max_level} '
+        f"Remove starting class entry: {class_name} levels {min_level}-{max_level} "
         f'from "{template_name}"'
     )
 
