@@ -221,13 +221,13 @@ def enchantment_preview(request, **kwargs):
                 try:
                     base_item = Item.objects.filter(club=request.club, pk=int(sample_base)).first()
                     if base_item:
-                        generated_name = generated_name(
+                        preview_name = generated_name(
                             base_item, unsaved_enchantment, 
                             request.POST.get('first_choice', '') if request.POST.get('first_choice') else ''
                         )
                         # Add to context for preview
                         context = {
-                            'generated_name': generated_name,
+                            'generated_name': preview_name,
                             'price': base_item.value_cp + unsaved_enchantment.flat_cp * base_item.value_units,
                             'eligible_count': 0,  # This would need to be calculated
                             'sample_base': sample_base,

@@ -139,6 +139,19 @@ def test_enchantment_create_form_valid(club_admin_user, client, club):
         "choice_label": "Choice Type",
         "retired": False,
     })
+    # Debug: print form errors if any
+    print('Response status:', response.status_code)
+    if response.status_code == 200 and hasattr(response, 'context') and response.context:
+        form = response.context.get('form')
+        if form:
+            print('Form errors:', form.errors)
+            print('Form non_field_errors:', form.non_field_errors())
+            for field, errors in form.errors.items():
+                print(f'  {field}: {errors}')
+        else:
+            print('No form in context')
+    else:
+        print('No context or status not 200')
     assert response.status_code == 302  # Redirect on success
     enchantment = Enchantment.objects.get(name_pattern="{base} +1")
     assert enchantment.flat_cp == 100
