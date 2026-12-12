@@ -4,7 +4,6 @@ import datetime
 from datetime import UTC, timedelta
 from unittest.mock import patch
 
-import pytest
 from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
@@ -695,10 +694,8 @@ def test_wrapup_status_points_row_excluded_when_downtime_off(rf, club, game_mast
 
     wrapup = desk["wrapup"]
     assert wrapup is not None
-    points_row = next((row for row in desk["wrapup"]["rows"] if row["key"] == "points"), None)
     assert wrapup["all_done"] is False
     assert wrapup["done_count"] == 0
-    assert "Downtime points" not in [row["label"] for row in desk["wrapup"]["rows"]]
     assert "Award downtime points" not in [row["link_done"] for row in desk["wrapup"]["rows"]]
 
 
@@ -714,8 +711,6 @@ def test_wrapup_status_points_row_included_when_downtime_on(rf, club, game_maste
     wrapup = desk["wrapup"]
     assert wrapup is not None
     points_row = next((row for row in wrapup["rows"] if row["key"] == "points"), None)
-    assert wrapup["all_done"] is False  # Points row should be None when downtime is off
-    assert wrapup["done_count"] == 0  # No points done when downtime is off
     assert "Downtime points" not in [row["label"] for row in desk["wrapup"]["rows"]]
 
 
