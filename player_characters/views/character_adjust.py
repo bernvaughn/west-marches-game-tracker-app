@@ -219,19 +219,13 @@ def _render_bulk_award(
     empty_picker_html = ""
     if club:
         empty_picker_widget = ItemPickerWidget(club=club, allow_enchanted=True)
-        empty_picker_html = empty_picker_widget.render(
-            "items___CHAR__-__ROW__-item_id", ""
-        )
-        empty_picker_html = empty_picker_html.replace(
-            'name="items___CHAR__-__ROW__-item_id"', 'name="__NAME__"'
-        ).replace(
-            'id="id_items___CHAR__-__ROW__-item_id"', 'id="__ID__"'
-        ).replace(
-            'id_items___CHAR__-__ROW__-item_id_search', '__ID___search'
-        ).replace(
-            'id_items___CHAR__-__ROW__-item_id_results', '__ID___results'
-        ).replace(
-            'id_items___CHAR__-__ROW__-item_id_spinner', '__ID___spinner'
+        empty_picker_html = empty_picker_widget.render("items___CHAR__-__ROW__-item_id", "")
+        empty_picker_html = (
+            empty_picker_html.replace('name="items___CHAR__-__ROW__-item_id"', 'name="__NAME__"')
+            .replace('id="id_items___CHAR__-__ROW__-item_id"', 'id="__ID__"')
+            .replace("id_items___CHAR__-__ROW__-item_id_search", "__ID___search")
+            .replace("id_items___CHAR__-__ROW__-item_id_results", "__ID___results")
+            .replace("id_items___CHAR__-__ROW__-item_id_spinner", "__ID___spinner")
         )
 
     # Compute enchantment URLs for the picker template (used by JS when adding rows)

@@ -98,6 +98,12 @@
             searchInput.id = idBase + '_search';
         }
         rowsContainer(section).appendChild(clone);
+        // Every row needs a loot-preview slot. The row template keeps none so
+        // the page render still shows exactly one slot per item row.
+        var lootSlot = document.createElement('div');
+        lootSlot.className = 'col-12 wm-loot-slot';
+        lootSlot.hidden = true;
+        row.appendChild(lootSlot);
         total.value = newIndex + 1;
         // Process htmx attributes then initialise the picker widget
         if (typeof htmx !== 'undefined') {
