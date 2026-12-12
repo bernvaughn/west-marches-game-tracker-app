@@ -369,6 +369,8 @@ EXCLUDED = {
     # C1 death and archive stub views
     "characters:death": "C1 stub view returning 404.",
     "characters:death_undo": "C1 stub view returning 404.",
+    "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
+    "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # archive and unarchive are implemented (U144), archived is implemented (U145)
     "play_sessions:report_csv": "CSV export; no HTML page to screenshot.",
     "mail_public:email_rsvp": "Requires a valid RSVP token; not a demo page.",

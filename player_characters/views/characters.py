@@ -24,6 +24,10 @@ from accounts.permissions import (
 )
 from items.models import ClubWeightSettings
 from ledger.models import LedgerEntry, LedgerLine
+from player_characters.life import (
+    inventory_lock_reason,
+    inventory_lock_url,
+)
 from quests.services import needed_by_open_quests
 from starting_equipment.magic import MAGIC, magic_claim_done, magic_step_open
 from starting_equipment.models import (
@@ -271,6 +275,36 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                 "starting_equipment:choices",
                 kwargs={"club_slug": self.club.slug, "character_pk": character.pk},
             )
+        # Lock context (only when can_view)
+        lock_reason = ""
+        lock_url = ""
+        can_mark_starting_items = False
+        starting_items_marked = False
+        if can_view:
+            from player_characters import life
+
+            if life.can_act(character):
+                lock_reason = inventory_lock_reason(character)
+                if lock_reason:
+                    # Use starting_choices_url if available; else sheet URL with anchor;
+                    # magic step uses inventory_lock_url
+                    if starting_choices_url:
+                        lock_url = starting_choices_url
+                    else:
+                        step_url = inventory_lock_url(character)
+                        if step_url:
+                            lock_url = step_url
+                        else:
+                            lock_url = (
+                                reverse(
+                                    "characters:detail",
+                                    args=[self.club.slug, character.pk],
+                                )
+                                + "#sheet-notice-starting-equipment"
+                            )
+            can_mark_starting_items = is_club_admin(request.user, self.club)
+            starting_items_marked = character.starting_items_marked_done_at is not None
+
         ctx = {
             "character": character,
             "characters_url": reverse(
@@ -299,6 +333,10 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             "starting_choices_url": starting_choices_url,
             "has_magic_options": template is not None and template.magic_options.exists(),
             "active_template": template,
+            "lock_reason": lock_reason,
+            "lock_url": lock_url,
+            "can_mark_starting_items": can_mark_starting_items,
+            "starting_items_marked": starting_items_marked,
         }
         if can_view and template is not None:
             ctx["starting_equipment_reasons"] = [
