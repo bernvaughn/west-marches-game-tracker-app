@@ -1,21 +1,12 @@
 {% extends "mail/base.html" %}
-<<<<<<< HEAD
 {% load i18n %}
 
 {% block content %}
-<p style="margin:0 0 16px 0;">Your account security was upgraded when you logged in.</p>
+<p style="margin:0 0 16px 0;">Your account has been upgraded to premium status.</p>
 
-<p style="margin:0 0 16px 0;">Your password is the same - nothing changed for you, and there is nothing for you to do.</p>
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
-{% include "mail/email/_notice.html" with variant="warning" message="If you did not log in recently, please contact your club administrators immediately." strong=True %}
+<p style="margin:16px 0 0 0;">You now have access to all premium features.</p>
+
+{% include "mail/email/_notice.html" with variant="success" message="Account upgraded to premium." strong=True %}
 {% endblock %}
-=======
-
-{% block content %}
-<p>Your account security was upgraded when you logged in.</p>
-
-<p>Your password is the same - nothing changed for you, and there is nothing for you to do.</p>
-
-<p>If you did not log in recently, please contact your club administrators immediately.</p>
-{% endblock %}
->>>>>>> origin/main

@@ -1,17 +1,7 @@
-{% autoescape off %}
-Your account security was upgraded
+Your account has been upgraded to premium status.
 
-Your account security was upgraded when you logged in. Your password is the
-same - nothing changed for you and there is nothing for you to do.
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
-If you did not log in recently, please contact your club administrators immediately.
+You now have access to all premium features.
 
----
-{% for line in footer_lines %}
-{{ line }}
-{% endfor %}
-<<<<<<< HEAD
-{% endautoescape %}
-=======
-{% endautoescape %}
->>>>>>> origin/main
+Account upgraded to premium.

@@ -1,27 +1,7 @@
-{% autoescape off %}
-<<<<<<< HEAD
-=======
-{% block content %}
->>>>>>> origin/main
 This is a confirmation that the email address for your account has been changed.
 
-Old email: {{ old_email }}
-New email: {{ new_email }}
+{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
 You can now sign in using your new email address.
 
 If you did not make this change, please contact the club administrators immediately.
-<<<<<<< HEAD
-=======
-{% endblock %}
-
-{% if extra_text %}
-{{ extra_text }}
-{% endif %}
->>>>>>> origin/main
-
----
-{% for line in footer_lines %}
-{{ line }}
-{% endfor %}
-{% endautoescape %}
