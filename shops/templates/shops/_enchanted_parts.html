@@ -1,4 +1,4 @@
 {% if item.base_item_id %}
-  Base: {{ item.base_item.name }} · Enchantment: {{ item.enchantment.name_pattern }} · {{ item.enchantment_choice|default:item.enchantment.choices.first|default:"Choice" }}:
-  <span class="text-muted small">{{ item.enchantment_choice|default:item.enchantment.choices.first|default:"Choice" }}</span>
+  Base: {{ item.base_item.name }} · Enchantment: {{ item.enchantment.name_pattern }} · {{ item.enchantment_choice|default:item.enchantment.choices|first|default:"Choice" }}:
+  <span class="text-muted small">{{ item.enchantment_choice|default:item.enchantment.choices|first|default:"Choice" }}</span>
 {% endif %}
