@@ -60,5 +60,5 @@ def _next_session_ctx(request, club, membership=None):
         "membership": membership,
         "can_manage_sessions": can_manage_sessions(request.user, club),
         "show_rsvp": True,
-        "rsvp_next": reverse("accounts:player_dashboard", args=[club.slug]),
+        "rsvp_next": reverse("accounts:player_dashboard", args=[club.slug]) + "#dashboard-card-next_session",
     }

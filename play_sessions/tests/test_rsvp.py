@@ -349,6 +349,80 @@ def test_dashboard_rsvp_post_saves_and_returns(client, rsvp_setup):
     assert "You: Maybe" in content
 
 
+def test_dashboard_rsvp_redirect_has_anchor_and_toast(client, rsvp_setup):
+    """Dashboard RSVP form next ends with card anchor; POST redirects there with toast."""
+    player_user = rsvp_setup["player_user"]
+    player_membership = rsvp_setup["player_membership"]
+    session = rsvp_setup["session"]
+    club = rsvp_setup["club"]
+    club.timezone = "UTC"
+    club.save()
+
+    _player_with_character(player_membership, club)
+    client.force_login(player_user)
+
+    # GET the dashboard - the RSVP form should have next with anchor
+    dashboard_url = _dashboard_url(club)
+    response = client.get(dashboard_url)
+    assert response.status_code == 200
+    content = response.content.decode()
+
+    # The card has the stable id
+    assert 'id="dashboard-card-next_session"' in content
+
+    # The hidden next input in the RSVP form ends with the anchor
+    # Find the RSVP form specifically (action contains rsvp_set)
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(content, "html.parser")
+    rsvp_form = soup.find("form", action=lambda x: x and "rsvp_set" in x)
+    assert rsvp_form is not None, "RSVP form not found in dashboard"
+    next_input = rsvp_form.find("input", {"name": "next"})
+    assert next_input is not None, "RSVP form has no hidden next input"
+    next_value = next_input["value"]
+    assert next_value.endswith("#dashboard-card-next_session"), f"next_value: {next_value}"
+
+    # POST with that next (follow=True) - should redirect to the anchored URL
+    response = client.post(
+        _rsvp_url(club, session),
+        {"answer": "yes", "next": next_value},
+        follow=True,
+    )
+
+    assert response.status_code == 200
+    assert response.redirect_chain[-1][0] == next_value
+    rsvp = PlayerRSVP.objects.get(session=session, member=player_membership)
+    assert rsvp.answer == "yes"
+    assert rsvp.answered_by == player_user
+
+    # The final page should have a toast message (wm-message-toast)
+    final_content = response.content.decode()
+    assert "wm-message-toast" in final_content
+    assert "Your RSVP has been saved." in final_content
+
+
+def test_dashboard_rsvp_evil_next_with_fragment_ignored(client, rsvp_setup):
+    """An external next with a fragment is ignored; falls back to session detail."""
+    player_user = rsvp_setup["player_user"]
+    player_membership = rsvp_setup["player_membership"]
+    session = rsvp_setup["session"]
+    club = rsvp_setup["club"]
+    club.timezone = "UTC"
+    club.save()
+
+    _player_with_character(player_membership, club)
+    client.force_login(player_user)
+
+    # External URL with fragment should be ignored
+    response = client.post(
+        _rsvp_url(club, session),
+        {"answer": "yes", "next": "http://evil.com/steal#fragment"},
+    )
+    assert response.status_code == 302
+    # Should redirect to session detail
+    assert response.url.startswith("/c/")
+    assert "sessions" in response.url
+
+
 def test_dashboard_no_my_sessions(client, rsvp_setup):
     """The My Sessions card and provider are gone; next_session partial still works."""
     from accounts.dashboard_providers import get_provider
