@@ -1,0 +1,13 @@
+"""Enchantment preview template."""
+<div class="card">
+  <div class="card-body">
+    <h5 class="card-title">Enchantment Preview</h5>
+    <hr>
+    <p><strong>Generated Name:</strong> {{ generated_name }}</p>
+    <p><strong>Price:</strong> {{ price|floatformat:2 }} copper</p>
+    <p><strong>Eligible Bases:</strong> {{ eligible_count }}</p>
+    <p><strong>Sample Base:</strong> {{ sample_base }}</p>
+    <hr>
+    <p><em>This preview shows how your enchantment will appear when applied to a sample base.</p>
+  </div>
+</div>

@@ -1,0 +1,19 @@
+"""List of enchantments for club admins."""
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Enchantments - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url "items:enchantments" club.slug as enchantments_url %}
+{% include "components/page_header.html" with title="Enchantments" subtitle=club.name action_url=enchantments_url action_label="New" action_icon="plus-lg" %}
+
+<div id="enchantments-list"
+     hx-get="{% url 'items:enchantments' club.slug %}"
+     hx-trigger="enchantmentsChanged from:body"
+     hx-select="#enchantments-list"
+     hx-swap="outerHTML"
+     hx-disinherit="*">
+  {% include "items/enchantments/_list.html" %}
+</div>
+{% endblock %}

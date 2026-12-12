@@ -1,0 +1,85 @@
+"""List of enchantments."""
+{% load accounts_tags %}
+
+<div class="wm-table-scroll">
+  <table class="table table-striped align-middle wm-data-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th class="text-center">Generated</th>
+        <th class="actions"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for enchantment in enchantments %}
+      <tr>
+        <td>
+          {{ enchantment.name_pattern }}
+          {% if enchantment.retired %}
+          {% include "components/badge.html" with status="neutral" text="Retired" %}
+          {% endif %}
+        </td>
+        <td class="text-center">{{ enchantment.generated_count }}</td>
+        <td class="actions wm-row-actions-cell">
+          <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ enchantment.name_pattern }}">
+            <a href="{% url 'items:enchantment_edit' club.slug enchantment.pk %}"
+               hx-get="{% url 'items:enchantment_edit' club.slug enchantment.pk %}"
+               hx-target="#app-modal .modal-content"
+               hx-swap="innerHTML"
+               data-app-modal
+               class="btn btn-sm btn-outline-secondary"
+               data-wm-tooltip
+               title="Edit {{ enchantment.name_pattern }}"
+               aria-label="Edit {{ enchantment.name_pattern }}">
+              {% include "components/icon.html" with name="pencil" %}
+            </a>
+
+            {% if enchantment.retired %}
+            <form method="post" action="{% url 'items:enchantment_restore' club.slug enchantment.pk %}"
+                  class="d-inline-flex">
+              {% csrf_token %}
+              <button type="submit"
+                      class="btn btn-sm btn-outline-success"
+                      data-wm-tooltip
+                      title="Restore {{ enchantment.name_pattern }}"
+                      aria-label="Restore {{ enchantment.name_pattern }}">
+                {% include "components/icon.html" with name="archive" %}
+              </button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'items:enchantment_retire' club.slug enchantment.pk %}"
+                  class="d-inline-flex">
+              {% csrf_token %}
+              <button type="submit"
+                      class="btn btn-sm btn-outline-secondary"
+                      data-wm-tooltip
+                      title="Retire {{ enchantment.name_pattern }}"
+                      aria-label="Retire {{ enchantment.name_pattern }}">
+                {% include "components/icon.html" with name="archive" %}
+              </button>
+            </form>
+            {% endif %}
+
+            <a href="{% url 'items:enchantment_delete' club.slug enchantment.pk %}"
+               hx-get="{% url 'items:enchantment_delete' club.slug enchantment.pk %}"
+               hx-target="#app-modal .modal-content"
+               hx-swap="innerHTML"
+               data-app-modal
+               class="btn btn-sm btn-outline-danger"
+               data-wm-tooltip
+               title="Delete {{ enchantment.name_pattern }}"
+               aria-label="Delete {{ enchantment.name_pattern }}">
+              {% include "components/icon.html" with name="trash" %}
+            </a>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="3" class="text-center text-muted py-4">
+          No enchantments yet.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,27 @@
+"""Delete enchantment confirm page."""
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Delete {{ enchantment.name_pattern }}? - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url "items:enchantments" club.slug as list_url %}
+{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label="Enchantments" %}
+
+<div class="card">
+  <div class="card-body">
+    <p>{{ enchantment.name_pattern }} is an enchantment in {{ club.name }}.</p>
+    {% if item_count %}
+    <p class="fw-bold">{{ item_count }} generated item{% if item_count != 1 %}s{% endif %} use this enchantment. Deleting removes it from them.</p>
+    {% else %}
+    <p class="fw-bold">No generated items use this enchantment.</p>
+    {% endif %}
+    <p class="fw-bold">This cannot be undone.</p>
+    <form method="post" action="{{ confirm_url }}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-danger">Delete</button>
+      <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

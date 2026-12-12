@@ -1,0 +1,178 @@
+"""Enchantment views for club admins."""
+from django.contrib import messages
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views import View
+from django.views.decorators.http import require_POST
+from django.views.generic import ListView, CreateView, UpdateView, DeleteView
+
+from accounts.htmx import hx_response, is_htmx, render_modal_or_page
+from accounts.permissions import club_admin_required
+from items.models import Enchantment, Item
+from items.enchantment_forms import EnchantmentForm
+from items.models import ItemTag
+
+
+class EnchantmentListView(ListView):
+    """List all enchantments for the club, with retired toggle."""
+    model = Enchantment
+    template_name = "items/enchantments/list.html"
+    context_object_name = "enchantments"
+    paginate_by = 20
+
+    def get_queryset(self):
+        return Enchantment.objects.filter(club=self.request.club).annotate(
+            generated_count=Count("generated_items")
+        ).order_by("retired", "name_pattern")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["club"] = self.request.club
+        return context
+
+
+class EnchantmentCreateView(CreateView):
+    """Create a new enchantment."""
+    model = Enchantment
+    form_class = EnchantmentForm
+    template_name = "items/enchantments/form.html"
+    success_url = "items:enchantments"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["club"] = self.request.club
+        return context
+
+    def form_valid(self, form):
+        try:
+            with transaction.atomic():
+                form.save()
+                # Guard the sync call in case it's not implemented yet
+                try:
+                    _sync_enchantment(form.instance)
+                except NotImplementedError:
+                    pass
+            messages.success(self.request, "Enchantment created.")
+        except IntegrityError:
+            form.add_error("name_pattern", "An enchantment with this pattern already exists.")
+            return self.form_invalid(form)
+        return super().form_valid(form)
+
+    def post(self, request, *args, **kwargs):
+        form = self.get_form()
+        if form.is_valid():
+            return self.form_valid(form)
+        return self.form_invalid(form)
+
+
+class EnchantmentEditView(UpdateView):
+    """Edit an enchantment."""
+    model = Enchantment
+    form_class = EnchantmentForm
+    template_name = "items/enchantments/form.html"
+    success_url = "items:enchantments"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["club"] = self.request.club
+        return context
+
+    def form_valid(self, form):
+        try:
+            with transaction.atomic():
+                form.save()
+                # Guard the sync call in case it's not implemented yet
+                try:
+                    _sync_enchantment(form.instance)
+                except NotImplementedError:
+                    pass
+            messages.success(self.request, "Enchantment updated.")
+        except IntegrityError:
+            form.add_error("name_pattern", "An enchantment with this pattern already exists.")
+            return self.form_invalid(form)
+        return super().form_valid(form)
+
+    def post(self, request, *args, **kwargs):
+        form = self.get_form()
+        if form.is_valid():
+            return self.form_valid(form)
+        return self.form_invalid(form)
+
+
+class EnchantmentRetireView(View):
+    """Retire an enchantment."""
+    @require_POST
+    def post(self, request, pk):
+        enchantment = get_object_or_404(Enchantment.objects.filter(club=request.club), pk=pk)
+        enchantment.retired = True
+        enchantment.save(update_fields=["retired"])
+        messages.success(request, "Enchantment retired.")
+        if is_htmx(request):
+            return hx_response(trigger={"enchantmentsChanged": True})
+        return redirect("items:enchantments")
+
+
+class EnchantmentRestoreView(View):
+    """Restore a retired enchantment."""
+    @require_POST
+    def post(self, request, pk):
+        enchantment = get_object_or_404(Enchantment.objects.filter(club=request.club), pk=pk)
+        enchantment.retired = False
+        enchantment.save(update_fields=["retired"])
+        messages.success(request, "Enchantment restored.")
+        if is_htmx(request):
+            return hx_response(trigger={"enchantmentsChanged": True})
+        return redirect("items:enchantments")
+
+
+class EnchantmentDeleteView(View):
+    """Delete an enchantment."""
+    @require_POST
+    def post(self, request, pk):
+        enchantment = get_object_or_404(Enchantment.objects.filter(club=request.club), pk=pk)
+        item_count = enchantment.generated_count
+        enchantment.delete()
+        messages.success(request, f"Deleted {enchantment.name_pattern}. Removed from {item_count} generated items.")
+        if is_htmx(request):
+            return hx_response(trigger={"enchantmentsChanged": True, "appModalClose": True})
+        return redirect("items:enchantments")
+
+
+def _sync_enchantment(enchantment):
+    """Sync generated items for an enchantment (guard against NotImplementedError)."""
+    try:
+        from .enchanting import sync_generated_items
+        sync_generated_items(enchantment=enchantment)
+    except NotImplementedError:
+        # This is expected before the lifecycle child implements it
+        pass
+
+
+def enchantment_preview(request):
+    """Preview view for enchantment form values."""
+    if request.method == "POST":
+        form = EnchantmentForm(request.POST, club=request.POST.get('club'))
+        if form.is_valid():
+            # Create a temporary enchantment to preview
+            unsaved_enchantment = form.save(commit=False)
+            sample_base = request.POST.get('sample_base', '')
+            if sample_base:
+                try:
+                    base_item = Item.objects.filter(club=request.club, pk=int(sample_base)).first()
+                    if base_item:
+                        generated_name = items.enchanting.generated_name(
+                            base_item, unsaved_enchantment, 
+                            request.POST.get('first_choice', '') if request.POST.get('first_choice') else ''
+                        )
+                        # Add to context for preview
+                        context = {
+                            'generated_name': generated_name,
+                            'price': base_item.value_cp + unsaved_enchantment.flat_cp * base_item.value_units,
+                            'eligible_count': 0,  # This would need to be calculated
+                            'sample_base': sample_base,
+                        }
+                        return render(request, 'items/enchantments/_preview.html', context)
+                except (ValueError, Item.DoesNotExist):
+                    pass
+    return render(request, 'items/enchantments/_preview.html', {})

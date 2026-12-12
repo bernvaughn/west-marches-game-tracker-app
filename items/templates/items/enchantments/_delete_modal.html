@@ -1,0 +1,11 @@
+"""Delete enchantment confirm modal."""
+{% extends "components/_confirm_modal.html" %}
+{% block title %}Delete {{ enchantment.name_pattern }}?{% endblock %}
+{% block summary %}
+{% if item_count %}
+<p>{{ item_count }} generated item{% if item_count != 1 %}s{% endif %} use this enchantment. Deleting removes it from them.</p>
+{% else %}
+<p>No generated items use this enchantment.</p>
+{% endif %}
+{% endblock %}
+{% block confirm_label %}Delete{% endblock %}

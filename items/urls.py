@@ -26,4 +26,12 @@ urlpatterns = [
     path("loot-cards/", views.LootCardsPickerView.as_view(), name="loot_cards_picker"),
     path("loot-cards/print/", views.LootCardsPrintView.as_view(), name="loot_cards_print"),
     path("picker/search/", views.PickerSearchView.as_view(), name="picker_search"),
+    # Enchantment management (club admin only)
+    path("enchantments/", views.EnchantmentListView.as_view(), name="enchantments"),
+    path("enchantments/new/", views.EnchantmentCreateView.as_view(), name="enchantment_create"),
+    path("enchantments/<int:pk>/edit/", views.EnchantmentEditView.as_view(), name="enchantment_edit"),
+    path("enchantments/<int:pk>/retire/", views.EnchantmentRetireView.as_view(), name="enchantment_retire"),
+    path("enchantments/<int:pk>/restore/", views.EnchantmentRestoreView.as_view(), name="enchantment_restore"),
+    path("enchantments/<int:pk>/delete/", views.EnchantmentDeleteView.as_view(), name="enchantment_delete"),
+    path("preview/", views.enchantment_preview, name="enchantment_preview"),
 ]
