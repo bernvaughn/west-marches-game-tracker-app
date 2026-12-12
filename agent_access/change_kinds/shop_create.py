@@ -1,6 +1,9 @@
 """The shop_create change kind."""
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
+
+from shops.models import MAX_DEPARTMENTS
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, validate_name
@@ -21,8 +24,9 @@ _SHOP_FIELDS = [
     "buy_percent",
 ]
 
-# Optional date shorthand fields. Not Shop fields; never passed to Shop.objects.create.
+# Optional shorthand / extra fields. Not Shop fields; never passed to Shop.objects.create.
 _DATE_FIELDS = ["start_date", "end_date"]
+_EXTRA_FIELDS = ["departments"]
 
 
 def validate(club, raw: dict) -> dict:
@@ -42,8 +46,8 @@ def validate(club, raw: dict) -> dict:
 
     errors = {}
 
-    # Reject unknown keys (date fields are allowed)
-    known = set(_SHOP_FIELDS) | set(_DATE_FIELDS)
+    # Reject unknown keys (date and department fields are allowed)
+    known = set(_SHOP_FIELDS) | set(_DATE_FIELDS) | set(_EXTRA_FIELDS)
     unknown = set(raw.keys()) - known
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
@@ -90,6 +94,49 @@ def validate(club, raw: dict) -> dict:
         errors["end_date"] = "end_date needs a start_date"
     if start_date and end_date and start_date > end_date:
         errors["end_date"] = "end_date must not be before start_date"
+
+    # --- Departments validation (departments) ---
+    # Kept out of _SHOP_FIELDS and ShopForm, like the date fields.
+    cleaned_departments = None
+    departments_raw = raw.get("departments")
+    if departments_raw is not None:
+        if not isinstance(departments_raw, list):
+            errors["departments"] = "departments must be a list of names."
+        else:
+            bad_index = next(
+                (i for i, value in enumerate(departments_raw) if not isinstance(value, str)),
+                None,
+            )
+            if bad_index is not None:
+                errors["departments"] = f"departments[{bad_index}] must be a name."
+            elif len(departments_raw) > MAX_DEPARTMENTS:
+                errors["departments"] = f"A shop can have at most {MAX_DEPARTMENTS} departments."
+            else:
+                from items.models import ItemTag
+                from shops.departments import validate_department_tags
+
+                resolved = []
+                for name in departments_raw:
+                    key = name.strip()
+                    tag = ItemTag.objects.for_club(club).filter(name__iexact=key).first()
+                    if tag is None:
+                        errors["departments"] = (
+                            f'Unknown department tag "{key}". Use a tag name from this club.'
+                        )
+                        break
+                    if tag.retired:
+                        errors["departments"] = f'Department tag "{key}" is retired.'
+                        break
+                    resolved.append(tag)
+                if "departments" not in errors:
+                    try:
+                        validate_department_tags(club, resolved)
+                    except ValidationError as exc:
+                        errors["departments"] = (
+                            exc.messages[0] if exc.messages else "Invalid departments."
+                        )
+                if "departments" not in errors:
+                    cleaned_departments = [tag.name for tag in resolved]
 
     # Strip the date fields before ShopForm (they are not Shop fields)
     for field in _DATE_FIELDS:
@@ -142,6 +189,8 @@ def validate(club, raw: dict) -> dict:
 
     # Return the 11 form fields plus start_date/end_date as ISO strings when given
     result = {k: cleaned[k] for k in _SHOP_FIELDS if k in cleaned}
+    if cleaned_departments:
+        result["departments"] = cleaned_departments
     if start_date is not None:
         result["start_date"] = _date_iso(start_date)
     if end_date is not None:
@@ -172,6 +221,36 @@ def rotation_summary(payload) -> str:
     return f", opens {start}, {end_text}"
 
 
+def _department_tags(change, names) -> list:
+    """Resolve department names to the club's tags, or raise ChangeInvalid.
+
+    Re-checks at apply time: an unknown or retired tag refuses the change
+    and leaves it pending, with no shop created.
+    """
+    from items.models import ItemTag
+
+    if not names:
+        return []
+    tags = []
+    for name in names:
+        key = name.strip()
+        tag = ItemTag.objects.for_club(change.club).filter(name__iexact=key).first()
+        if tag is None:
+            raise ChangeInvalid(
+                f'Unknown department tag "{key}". Use a tag name from this club.',
+                errors={
+                    "departments": f'Unknown department tag "{key}". Use a tag name from this club.'
+                },
+            )
+        if tag.retired:
+            raise ChangeInvalid(
+                f'Department tag "{key}" is retired.',
+                errors={"departments": f'Department tag "{key}" is retired.'},
+            )
+        tags.append(tag)
+    return tags
+
+
 def apply(change, actor):
     """Create the Shop in the change's club, store `applied`, return the shop.
 
@@ -190,9 +269,21 @@ def apply(change, actor):
     if clash is not None:
         raise ChangeInvalid(f"Shop name already exists (id={clash.pk})")
 
+    # Re-resolve the department names before creating the shop: a tag may have
+    # been retired or renamed since the proposal. A refusal leaves the change
+    # pending with nothing created.
+    tags = _department_tags(change, change.effective_payload.get("departments"))
+
     shop = Shop.objects.create(club=change.club, **fields)
 
     applied = _shop_fields(shop)
+    if tags:
+        from shops.departments import set_departments
+
+        set_departments(shop, tags)
+        applied["departments"] = [tag.name for tag in tags]
+        applied["department_tag_ids"] = [tag.pk for tag in tags]
+
     start_raw = change.effective_payload.get("start_date")
     if start_raw:
         with transaction.atomic():
@@ -247,6 +338,14 @@ def undo(change, actor) -> None:
     #    trip "edited".
     applied_shop_fields = {k: change.applied.get(k) for k in _SHOP_FIELDS}
     if _shop_fields(shop) != applied_shop_fields:
+        raise ChangeNotUndoable("The shop was edited after it was created")
+
+    # Refuse if the departments were edited after creation (added, removed,
+    # or reordered). Rows cascade-delete with the shop, so an untouched shop
+    # needs no extra cleanup on undo.
+    applied_tag_ids = change.applied.get("department_tag_ids") or []
+    live_tag_ids = list(shop.departments.order_by("position").values_list("tag_id", flat=True))
+    if applied_tag_ids != live_tag_ids:
         raise ChangeNotUndoable("The shop was edited after it was created")
 
     # 4. Refuse if the shop has stock.
@@ -323,6 +422,19 @@ def diff(change) -> list[DiffRow]:
     for field_key, label, fmt in field_order:
         after = payload.get(field_key, "")
         rows.append(DiffRow(label=label, before="", after=fmt(after)))
+
+    # Departments row (only when the proposal carries the key)
+    departments = payload.get("departments")
+    if departments:
+        rows.append(
+            DiffRow(
+                label="Departments",
+                before="",
+                after=", ".join(
+                    f"{position}. {name}" for position, name in enumerate(departments, start=1)
+                ),
+            )
+        )
 
     # Rotation date rows
     start = payload.get("start_date")
