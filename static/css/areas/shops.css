@@ -283,22 +283,31 @@
   .wm-shop-stock td:first-child {
     display: grid;
     grid-template-columns: 1fr var(--wm-size-touch);
-    gap: var(--wm-space-1);
+    gap: var(--wm-space-2);
     padding: 0.25rem var(--wm-space-1);
   }
-  .wm-shop-stock .wm-stock-main { grid-column: 1; }
   .wm-shop-stock .wm-stock-name {
     display: flex;
     align-items: flex-start;
     gap: var(--wm-space-1);
     min-width: 0;
   }
-  /* Keep the info icon on line 1 with the name and give it a 44 px hit area. */
+  /* Keep the info icon on line 1 with the name. Visible box stays 28 px;
+     border-box padding would shrink the tap area, so the 44 x 44 px hit area
+     lives in a centred ::after overlay (same pattern as .form-check-input). */
   .wm-shop-stock .wm-stock-name .wm-item-info {
     flex: none;
     width: 1.75rem;
     height: 1.75rem;
-    padding: calc((var(--wm-size-touch) - 1.75rem) / 2);
+    position: relative;
+  }
+  .wm-shop-stock .wm-stock-name .wm-item-info::after {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: var(--wm-size-touch);
+    height: var(--wm-size-touch);
+    transform: translate(-50%, -50%);
   }
   .wm-shop-stock .wm-stock-qty-inline {
     display: block;
