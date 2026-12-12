@@ -23,7 +23,7 @@ class ShelvesViewTest(TestCase):
         self.stock2 = ShopStock.objects.create(shop=self.shop, item=self.item2, quantity=3)
 
     def test_shelves_view_default(self):
-        self.client.login(username='testuser', password='testpass')
+        self.client.login(email='test@example.com', password='testpass')
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
         # Should contain shelves markup
@@ -33,20 +33,20 @@ class ShelvesViewTest(TestCase):
         self.assertContains(response, 'In stock: 3')
 
     def test_shelves_view_with_query(self):
-        self.client.login(username='testuser', password='testpass')
+        self.client.login(email='test@example.com', password='testpass')
         response = self.client.get('/' + '?view=shelves')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'wm-shelf-department')
 
     def test_shelves_view_with_invalid_query(self):
-        self.client.login(username='testuser', password='testpass')
+        self.client.login(email='test@example.com', password='testpass')
         response = self.client.get('/' + '?view=junk')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'wm-shelf-department')
 
     def test_shelves_view_no_items(self):
         self.shop.delete()
-        self.client.login(username='testuser', password='testpass')
+        self.client.login(email='test@example.com', password='testpass')
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Nothing in stock right now.')
