@@ -44,7 +44,7 @@ WIDTHS = (
 )
 # Phone widths where GM previously overflowed (390, 412, 430) plus nearby
 # breakpoints (360, 375) and the 576-660 px band where the Approvals label
-# was wide but shortcut ranks 7-9 were not yet hidden.
+# was wide but shortcut ranks 2-5 were not yet hidden.
 PHONE_WIDTHS = (360, 375, 390, 412, 430, 576, 600, 640)
 HEIGHT = 800
 SHOPS_URL = "/c/demo/shops/"
@@ -203,7 +203,7 @@ def test_topbar_fits_without_sideways_scroll():
 
     At 390 px the GM top bar shows no sideways scroll on the dashboard,
     inbox and club settings pages (and the shops / award loot pages), because
-    shortcut ranks 7-9 are hidden below 768px.
+    shortcut ranks 2-5 are hidden below 768px.
 
     Also asserts that at 1200-1599 px the club name and character label are
     not truncated for any role.
@@ -288,9 +288,8 @@ def test_gm_topbar_phone_widths():
     """GM top bar has no sideways scroll at phone widths with two-digit badge.
 
     The seeded GM has 13 waiting approvals (two-digit badge). At 390, 412, 430
-    px the page previously overflowed because shortcut ranks 7-9 (Sessions,
-    The Fallen, Stats) were not hidden below 768 px. Also checks 360, 375,
-    576, 600, 640 px.
+    px the page previously overflowed because shortcut ranks 2-5 were not
+    hidden below 768 px. Also checks 360, 375, 576, 600, 640 px.
 
     Asserts:
     - scrollWidth <= innerWidth (no horizontal scroll)
@@ -337,6 +336,53 @@ def test_gm_topbar_phone_widths():
                             # Button visible and not clipped
                             assert _approvals_button_visible(page), (
                                 f"gm @{width}px: Approvals button not fully visible"
+                            )
+                    finally:
+                        context.close()
+                finally:
+                    browser.close()
+
+
+@pytest.mark.browser
+def test_top_bar_five_links_in_order_and_collapse():
+    """Five shortcut links at 1280 px in order: Dashboard, Character, Town,
+    Sessions, Stats. As width drops they leave Stats, Sessions, Town,
+    Character (checked at 700, 600, 480, 420 px)."""
+    with tempfile.TemporaryDirectory(prefix="topbar-order-") as td:
+        db_path = Path(td) / "demo.sqlite3"
+        env = fresh_demo_db(db_path)
+        with run_server(env) as server:
+            with sync_playwright() as pw:
+                browser, _ = launch_browser(pw)
+                try:
+                    context = browser.new_context(viewport={"width": 1280, "height": HEIGHT})
+                    page = context.new_page()
+                    try:
+                        login(page, server.base_url, "player")
+
+                        def visible_labels():
+                            return page.evaluate(
+                                """() => [...document.querySelectorAll('.wm-shortcut')]
+                                .filter(el => el.offsetParent !== null)
+                                .map(el => el.getAttribute('aria-label'))"""
+                            )
+
+                        expected = ["Dashboard", "Character", "Town", "Sessions", "Stats"]
+                        stages = (
+                            (1280, expected),
+                            (700, expected),
+                            (600, ["Dashboard", "Character", "Town", "Sessions"]),
+                            (480, ["Dashboard", "Character", "Town"]),
+                            (420, ["Dashboard", "Character"]),
+                        )
+                        for width, labels in stages:
+                            page.set_viewport_size({"width": width, "height": HEIGHT})
+                            page.goto(
+                                f"{server.base_url}{SHOPS_URL}",
+                                wait_until="networkidle",
+                            )
+                            assert visible_labels() == labels, (
+                                f"@{width}px: {visible_labels()}, expected {labels}"
                             )
                     finally:
                         context.close()
