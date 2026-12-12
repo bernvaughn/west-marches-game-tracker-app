@@ -4,6 +4,7 @@ import re
 
 import pytest
 
+from accounts.design_tokens import contrast_ratio
 from accounts.models import Club, Membership, User
 from mail.builders import render_email
 from mail.builders_email_change import (
@@ -14,6 +15,34 @@ from mail.builders_sessions import build_cancelled, build_changed, build_reminde
 from play_sessions.models import PlaySession
 
 pytestmark = pytest.mark.django_db
+
+# WCAG AA requires a contrast ratio of at least 4.5:1 for normal text.
+MIN_CONTRAST = 4.5
+
+# Light-mode text/background pairs (fg, bg).
+LIGHT_CONTRAST_PAIRS = [
+    ("#2b2622", "#fbf8f3"),  # ink on paper
+    ("#6b625a", "#fbf8f3"),  # muted on paper
+    ("#2b2622", "#f3ede3"),  # ink on sunken page
+    ("#6b625a", "#f3ede3"),  # muted on sunken page
+    ("#ffffff", "#b8322e"),  # white on accent button
+    # Notice text on its light card.
+    ("#1e7a3c", "#e6f3ea"),  # success
+    ("#8a5a00", "#fbf0d9"),  # warning
+    ("#9e1f1f", "#f9e4e2"),  # danger
+    ("#1f5d8a", "#e3eef7"),  # info
+]
+# Dark-mode text/background pairs (fg, bg).
+DARK_CONTRAST_PAIRS = [
+    ("#f1ebe2", "#1f1b18"),  # body text on dark page
+    ("#e8e0d6", "#1f1b18"),  # body on dark card
+    ("#a8a096", "#1f1b18"),  # muted on dark page
+    ("#1f1b18", "#e0605b"),  # dark button text on dark button
+    # Dark-mode notice text on its dark card.
+    ("#b8e5c8", "#1a3a26"),  # success
+    ("#f5d78a", "#3d2f0a"),  # warning
+    ("#f5b8b8", "#3d1a1a"),  # danger
+]
 
 
 def _make_club_and_user():
@@ -37,7 +66,7 @@ def _make_club_and_user():
     return club, user, membership
 
 
-def _make_session(club, gm_membership, days_from_now=3):
+def _make_session(club, gm_membership, days_from_now=3, location="Virtual"):
     """Create a play session."""
     from datetime import timedelta
 
@@ -52,7 +81,7 @@ def _make_session(club, gm_membership, days_from_now=3):
         title="Test Session",
         starts_at=starts_at,
         ends_at=ends_at,
-        location="Virtual",
+        location=location,
         cancelled=False,
     )
     return session
@@ -92,24 +121,19 @@ def _assert_has_shared_layout(html: str):
     assert 'class="footer"' in html or "wm-email-footer" in html
 
 
-def _assert_contrast_pairs(html: str):
-    """Assert contrast pairs meet WCAG AA (4.5:1)."""
-    # This is a basic check - the actual contrast is tested in design_system tests
-    # Here we just verify the expected hex colors are present
-    expected_colors = [
-        "#2b2622",  # ink
-        "#6b625a",  # muted
-        "#b8322e",  # accent
-        "#fbf8f3",  # paper
-        "#f3ede3",  # sunken
-        "#e2d9cc",  # border
-        "#1e7a3c",  # success
-        "#8a5a00",  # warning
-        "#9e1f1f",  # danger
-    ]
-    # At least some of these should be present
-    found = sum(1 for c in expected_colors if c in html)
-    assert found >= 5, f"Expected at least 5 design colors, found {found}"
+def _assert_contrast_pairs():
+    """Assert WCAG AA contrast (>= 4.5:1) for every text/background pair.
+
+    Uses a real luminance-based calculation (accounts.design_tokens.contrast_ratio),
+    covering light mode and dark mode.
+    """
+    pairs = LIGHT_CONTRAST_PAIRS + DARK_CONTRAST_PAIRS
+    failures = []
+    for fg, bg in pairs:
+        ratio = contrast_ratio(fg, bg)
+        if ratio < MIN_CONTRAST:
+            failures.append(f"{fg} on {bg}: {ratio:.2f}:1")
+    assert not failures, "Contrast below 4.5:1: " + "; ".join(failures)
 
 
 def test_welcome_email_layout():
@@ -129,10 +153,11 @@ def test_welcome_email_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     assert 'href="https://example.com/welcome/abc123"' in html
     assert "Set your password and sign in" in html
     assert "welcome/abc123" in html  # copy box
+    assert "Welcome to <strong>Test Club</strong>!" in html
 
 
 def test_added_to_club_email_layout():
@@ -152,9 +177,10 @@ def test_added_to_club_email_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     assert 'href="https://example.com"' in html
     assert "Go to Downtime Market" in html
+    assert "You've been added to <strong>Test Club</strong>!" in html
 
 
 def test_password_reset_email_layout():
@@ -174,10 +200,11 @@ def test_password_reset_email_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     assert 'href="https://example.com/reset/abc123"' in html
     assert "Reset your password" in html
     assert "reset/abc123" in html  # copy box
+    assert "You requested a password reset for your account." in html
 
 
 def test_session_reminder_email_layout():
@@ -194,13 +221,15 @@ def test_session_reminder_email_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     # Check for detail block labels
     assert "Date" in html
     assert "Location" in html
     assert "Virtual" in html
     # Check for RSVP card (extra_html)
     assert "Will you come?" in html or "You answered:" in html
+    # Key sentence from main
+    assert "This reminder was sent 3 days before the session." in html
 
 
 def test_session_cancelled_email_layout():
@@ -217,11 +246,13 @@ def test_session_cancelled_email_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     # Check for detail block labels
     assert "Date" in html
     assert "Location" in html
     assert "Session cancelled" in html
+    # Key sentence from main
+    assert "The following session has been cancelled:" in html
 
 
 def test_session_changed_email_layout():
@@ -236,7 +267,6 @@ def test_session_changed_email_layout():
 
     from datetime import timedelta
 
-
     old_start = session.starts_at - timedelta(days=1)
     new_start = session.starts_at
 
@@ -244,12 +274,14 @@ def test_session_changed_email_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     # Check for detail block labels
     assert "Old date" in html
     assert "New date" in html
     assert "Location" in html
     assert "Session changed" in html
+    # Key sentence from main
+    assert "The following session has been rescheduled:" in html
 
 
 def test_email_changed_notice_layout():
@@ -268,7 +300,7 @@ def test_email_changed_notice_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     # Check for detail block labels
     assert "Old email" in html
     assert "New email" in html
@@ -276,6 +308,10 @@ def test_email_changed_notice_layout():
     assert "new@example.com" in html
     # Check for danger notice
     assert "If you did not make this change" in html
+    # Key sentence from main
+    assert (
+        "This is a confirmation that the email address for your account has been changed."
+    ) in html
 
 
 def test_password_changed_email_layout():
@@ -294,7 +330,7 @@ def test_password_changed_email_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     assert "Your password has been successfully changed" in html
 
 
@@ -314,7 +350,7 @@ def test_security_upgraded_email_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     assert "Your account security was upgraded" in html
 
 
@@ -334,8 +370,8 @@ def test_confirm_email_change_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
-    # CRITICAL: confirm_url must appear as href in HTML (regression test for empty body bug)
+    _assert_contrast_pairs()
+    # CRITICAL: confirm_url must appear as href in HTML (regression for the empty body bug)
     assert 'href="https://example.com/confirm/abc123"' in html
     assert "Confirm email change" in html
     assert "confirm/abc123" in html  # copy box
@@ -359,9 +395,51 @@ def test_test_email_layout():
 
     _assert_no_external_assets(html)
     _assert_has_shared_layout(html)
-    _assert_contrast_pairs(html)
+    _assert_contrast_pairs()
     assert "This is a test email from <strong>Test Club</strong>" in html
     assert "This is a test. No action is required." in html
+
+
+def test_email_base_structure():
+    """Every email has doctype, viewport and color-scheme meta tags."""
+    club, user, membership = _make_club_and_user()
+
+    subject, text, html = render_email(
+        "welcome",
+        "welcome",
+        {
+            "club": club,
+            "welcome_link": "https://example.com/w",
+            "subject": "Welcome",
+        },
+        club,
+    )
+
+    assert "<!DOCTYPE html>" in html
+    assert 'name="viewport" content="width=device-width, initial-scale=1"' in html
+    assert 'name="color-scheme" content="light dark"' in html
+    assert "supported-color-schemes" in html
+    assert "<title>Welcome</title>" in html
+
+
+def test_session_location_html_escaped():
+    """HTML in a session location is escaped in the reminder and cancelled emails."""
+    club, user, membership = _make_club_and_user()
+    gm = Membership.objects.create(
+        user=User.objects.create_user(email="gm@example.com", password="pass12345678"),
+        club=club,
+        is_club_admin=True,
+    )
+    location = '<img src="https://evil.com/1.png" onerror="alert(1)">'
+    session = _make_session(club, gm, location=location)
+
+    subject, text, html = build_reminder(club, session, 3, membership=membership)
+    assert "&lt;img" in html
+    assert "<img" not in html
+
+    subject, text, html = build_cancelled(club, session)
+    assert "&lt;img" in html
+    assert "<img" not in html
 
 
 def test_all_emails_have_title():

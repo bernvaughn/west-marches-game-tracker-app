@@ -40,6 +40,11 @@
         .wm-email-notice--danger { background: #3d1a1a !important; border-color: #9e1f1f !important; color: #f5b8b8 !important; }
         .wm-email-footer { color: #a8a096 !important; }
         .wm-email-footer a { color: #e0605b !important; }
+        .wm-email-copy p { color: #e8e0d6 !important; }
+        .wm-email-notice p { color: #e8e0d6 !important; }
+        .wm-email-notice--success p { color: #b8e5c8 !important; }
+        .wm-email-notice--warning p { color: #f5d78a !important; }
+        .wm-email-notice--danger p { color: #f5b8b8 !important; }
       }
     </style>
   </head>
@@ -58,7 +63,7 @@
                 <!-- Kicker -->
                 <table width="100%" role="presentation" cellpadding="0" cellspacing="0" border="0">
                   <tr>
-                    <td class="wm-email-kicker" style="font-family:'Source Serif 4',Georgia,'Times New Roman',serif;font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;text-align:center;color:#6b625a;padding:0 0 16px 0;">
+                    <td class="wm-email-kicker" style="font-family:Georgia,'Times New Roman',serif;font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;text-align:center;color:#6b625a;padding:0 0 16px 0;">
                       ✦ Adventurer's Pass ✦
                     </td>
                   </tr>
@@ -74,7 +79,7 @@
                           <td style="border-top:1px solid #2b2622;padding-bottom:16px;">
                             <!-- Heading -->
                             {% block heading %}
-                            <h1 class="wm-email-heading" style="font-family:'Source Serif 4',Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;line-height:1.3;color:#2b2622;margin:0 0 16px 0;">
+                            <h1 class="wm-email-heading" style="font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;line-height:1.3;color:#2b2622;margin:0 0 16px 0;">
                               {% if club %}{{ club.name }}{% else %}Downtime Market{% endif %}
                             </h1>
                             {% endblock %}
