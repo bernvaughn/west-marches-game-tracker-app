@@ -57,6 +57,7 @@ def spell_scrolls(request, club_slug=None):
     skipping any scroll that already exists, and never overwriting an
     edited item. Club admin only; GET and POST are both guarded.
     """
+    club = request.club
     if request.method == "GET":
         return _render_form(request, SpellScrollImportForm())
 
@@ -74,9 +75,7 @@ def spell_scrolls(request, club_slug=None):
             f"skipped {skipped} already present: {', '.join(skipped_names)}.",
         )
     else:
-        messages.success(
-            request, f"Added {added} spell scroll{'' if added == 1 else 's'}."
-        )
+        messages.success(request, f"Added {added} spell scroll{'' if added == 1 else 's'}.")
 
     tag = ItemTag.objects.filter(club=club, name__iexact="spell scroll").first()
     url = reverse("items:index", args=[club.slug])

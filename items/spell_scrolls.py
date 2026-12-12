@@ -29,6 +29,7 @@ DEFAULT_PRICES_GP: dict[int, int] = {
 
 LEVELS: tuple[int, ...] = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
 
+
 # Rarity per spell level, from the SRD rarity bands for spell scrolls.
 def rarity_by_level(level: int) -> str:
     """Rarity key for a spell scroll of the given level."""
@@ -82,8 +83,7 @@ def import_spell_scrolls(
     """
     levels_set = set(levels)
     existing = {
-        name.lower()
-        for name in Item.objects.filter(club=club).values_list("name", flat=True)
+        name.lower() for name in Item.objects.filter(club=club).values_list("name", flat=True)
     }
     to_create: list[Item] = []
     skipped_names: list[str] = []
@@ -115,6 +115,7 @@ def import_spell_scrolls(
         _add_tags(club, item, ["spell scroll", level_label(level), school])
         added += 1
     return added, len(skipped_names), skipped_names
+
 
 SRD_ATTRIBUTION = (
     "This work includes material from the System Reference Document 5.2.1 "

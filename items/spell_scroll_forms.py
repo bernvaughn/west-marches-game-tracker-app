@@ -21,7 +21,7 @@ class SpellScrollImportForm(forms.Form):
                 label="Cantrip" if level == 0 else f"Level {level}",
             )
             self.fields[f"price_{level}"] = forms.IntegerField(
-                required=True,
+                required=False,
                 initial=DEFAULT_PRICES_GP[level],
                 min_value=0,
                 label="Price (gp)",
@@ -30,16 +30,16 @@ class SpellScrollImportForm(forms.Form):
 
     def selected_levels(self):
         """Levels ticked on the form."""
-        return [
-            level
-            for level in LEVELS
-            if self.cleaned_data.get(f"import_{level}")
-        ]
+        return [level for level in LEVELS if self.cleaned_data.get(f"import_{level}")]
 
     def prices_cp(self):
-        """Price per level in copper pieces."""
-        return {
-            level: self.cleaned_data[f"price_{level}"] * 100
-            for level in LEVELS
-            if self.cleaned_data.get(f"import_{level}")
-        }
+        """Price per selected level in copper pieces.
+
+        A blank price falls back to the SRD default for that level.
+        """
+        prices = {}
+        for level in LEVELS:
+            if self.cleaned_data.get(f"import_{level}"):
+                gp = self.cleaned_data.get(f"price_{level}") or DEFAULT_PRICES_GP[level]
+                prices[level] = gp * 100
+        return prices
