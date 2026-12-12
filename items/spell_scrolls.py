@@ -45,29 +45,10 @@ def rarity_by_level(level: int) -> str:
 
 
 def level_label(level: int) -> str:
-    """Display label for a spell level tag ("Cantrip" for level 0)."""
+    """Display label for a spell level tag ("cantrip" for level 0, "level N" for others)."""
     if level == 0:
-        return "Cantrip"
-    return str(level)
-
-
-def _club_tag(club: models.Model, name: str) -> ItemTag:
-    """Get or create an ItemTag for ``club`` matching by lower-case name.
-
-    Matches existing tags including retired ones (like ``seed_club_tags``),
-    so a renamed or retired tag is never duplicated or renamed. Never
-    un-retires a tag.
-    """
-    match = ItemTag.objects.filter(club=club, name__iexact=name).first()
-    if match is not None:
-        return match
-    return ItemTag.objects.create(club=club, name=name)
-
-
-def _add_tags(club: models.Model, item: Item, names: list[str]) -> None:
-    """Add tags (reused by lower-case name) to ``item``."""
-    for name in names:
-        item.tags.add(_club_tag(club, name))
+        return "cantrip"
+    return f"level {level}"
 
 
 def import_spell_scrolls(
@@ -109,17 +90,39 @@ def import_spell_scrolls(
             )
         )
     Item.objects.bulk_create(to_create)
-    added = 0
+    # Build tag objects for all needed tags, reusing by lower-case name
+    tag_names_needed = {"spell scroll"}
     for item in to_create:
         level, school = spell_by_name[item.name]
-        _add_tags(club, item, ["spell scroll", level_label(level), school])
-        added += 1
+        tag_names_needed.add(level_label(level))
+        tag_names_needed.add(school)
+    existing_tags = {
+        tag.name.lower(): tag
+        for tag in ItemTag.objects.filter(club=club, name__in=tag_names_needed)
+    }
+    tag_objects = {}
+    for tn in tag_names_needed:
+        if tn in existing_tags:
+            tag_objects[tn] = existing_tags[tn]
+        else:
+            tag_objects[tn] = ItemTag.objects.create(club=club, name=tn)
+    # Bulk-create M2M relations
+    through_model = Item.tags.through
+    m2m_relations = []
+    for item in to_create:
+        level, school = spell_by_name[item.name]
+        for tag_name in ("spell scroll", level_label(level), school):
+            m2m_relations.append(
+                through_model(item_id=item.id, itemtag_id=tag_objects[tag_name].id)
+            )
+    through_model.objects.bulk_create(m2m_relations, ignore_conflicts=True)
+    added = len(to_create)
     return added, len(skipped_names), skipped_names
 
 
 SRD_ATTRIBUTION = (
     "This work includes material from the System Reference Document 5.2.1 "
-    "\u201cSRD 5.2.1\u201d by Wizards of the Coast LLC, available at "
+    '("SRD 5.2.1") by Wizards of the Coast LLC, available at '
     "https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the "
     "Creative Commons Attribution 4.0 International License, available at "
     "https://creativecommons.org/licenses/by/4.0/legalcode."

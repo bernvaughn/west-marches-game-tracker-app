@@ -69,10 +69,15 @@ def spell_scrolls(request, club_slug=None):
     prices_cp = form.prices_cp()
     added, skipped, skipped_names = import_spell_scrolls(club, levels, prices_cp)
     if skipped:
+        shown = skipped_names[:10]
+        more = skipped - 10
+        skipped_text = ", ".join(shown)
+        if more > 0:
+            skipped_text += f" and {more} more"
         messages.warning(
             request,
             f"Added {added} spell scroll{'' if added == 1 else 's'}; "
-            f"skipped {skipped} already present: {', '.join(skipped_names)}.",
+            f"skipped {skipped}: {skipped_text}.",
         )
     else:
         messages.success(request, f"Added {added} spell scroll{'' if added == 1 else 's'}.")
