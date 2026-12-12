@@ -6,6 +6,7 @@ from django.db.models.functions import Lower
 from accounts.scoping import ClubScopedManager
 from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
 
+from .leaves_behind import validate_leaves_behind_qty, validate_leaves_behind_target
 from .magic_types import MagicType
 from .rarity import GROUPS, MAGIC
 
@@ -90,6 +91,18 @@ class Item(models.Model):
         blank=True,
         help_text="Chosen option of the enchantment, such as Fire. Blank when it has no choices.",
     )
+    leaves_behind = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="left_behind_by",
+        help_text="Item left behind when this item is consumed, for example an empty vial.",
+    )
+    leaves_behind_qty = models.PositiveIntegerField(
+        default=1,
+        help_text="How many of the leaves-behind item each consumed unit leaves (1-99).",
+    )
 
     objects = ClubScopedManager()
 
@@ -143,10 +156,30 @@ class Item(models.Model):
                 condition=Q(base_item__isnull=False),
                 name="item_generated_unique",
             ),
+            models.CheckConstraint(
+                condition=Q(leaves_behind_qty__gte=1, leaves_behind_qty__lte=99),
+                name="item_leaves_behind_qty_1_99",
+            ),
+            models.CheckConstraint(
+                condition=Q(leaves_behind__isnull=True) | ~Q(leaves_behind=F("id")),
+                name="item_not_leave_itself",
+            ),
         ]
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        super().clean()
+        if self.leaves_behind_id is not None and self.club_id is not None:
+            try:
+                validate_leaves_behind_target(self, self.leaves_behind)
+            except ValidationError as exc:
+                raise ValidationError({"leaves_behind": exc.messages}) from exc
+        try:
+            validate_leaves_behind_qty(self.leaves_behind_qty)
+        except ValidationError as exc:
+            raise ValidationError({"leaves_behind_qty": exc.messages}) from exc
 
     @property
     def is_coin_bag(self):

@@ -177,6 +177,9 @@ def generated_fields(base, enchantment, choice=""):
         "gm_details": _merged_text(base.gm_details, enchantment.gm_details),
         "details": base.details,
         "no_starting_equipment": (enchantment.no_starting_equipment or base.no_starting_equipment),
+        # Generated items inherit what the base leaves behind when consumed.
+        "leaves_behind": base.leaves_behind,
+        "leaves_behind_qty": base.leaves_behind_qty,
         # Coin range fields stay null: containers are not eligible.
     }
 

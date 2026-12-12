@@ -92,6 +92,15 @@
       </ul>
     </div>
   {% endif %}
+  {% if usage.leaves_behind_from_total > 0 %}
+    <div class="mb-2"><strong>Leaves it behind:</strong> {{ usage.leaves_behind_from_total }} (showing up to 25)
+      <ul class="mb-0 mt-1">
+      {% for lb in usage.leaves_behind_from %}
+        <li><a href="{% url 'items:detail' club.slug lb.item_id %}">{{ lb.item_name }}</a> — {{ lb.qty }} per unit consumed</li>
+      {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
   {% if usage.counts.characters_holding > 0 or usage.counts.stalls > 0 or usage.counts.starting_requests > 0 or usage.counts.magic_slots > 0 or usage.counts.pending_batch_lines > 0 %}
     <div class="mb-2"><strong>Counts only:</strong>
       <ul class="mb-0 mt-1">

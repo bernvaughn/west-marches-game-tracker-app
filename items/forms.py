@@ -10,6 +10,11 @@ from ledger.coins import CoinsField
 
 from . import rarity
 from .coin_range import validate_coin_range
+from .leaves_behind import (
+    MAX_LEAVES_BEHIND_QTY,
+    validate_leaves_behind_qty,
+    validate_leaves_behind_target,
+)
 from .magic_types import NONE_LABEL, MagicType
 from .models import ContainerSlot, ContainerSlotOption, Item, ItemTag
 from .services import can_toggle_stacked
@@ -93,6 +98,24 @@ class ItemForm(forms.ModelForm):
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
         help_text="Players cannot pick this item as a magic starting item.",
     )
+    leaves_behind = forms.ModelChoiceField(
+        queryset=Item.objects.none(),
+        required=False,
+        label="Leaves behind",
+        widget=ItemPickerWidget(),
+        help_text="Item left behind when this item is consumed, for example an empty vial.",
+    )
+    leaves_behind_qty = forms.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=MAX_LEAVES_BEHIND_QTY,
+        initial=1,
+        label="Leaves behind quantity",
+        widget=forms.NumberInput(
+            attrs={"min": 1, "max": MAX_LEAVES_BEHIND_QTY, "class": "form-control"}
+        ),
+        help_text="How many of the empty item each consumed unit leaves (1-99).",
+    )
 
     class Meta:
         model = Item
@@ -115,6 +138,8 @@ class ItemForm(forms.ModelForm):
             "coins_min",
             "coins_max",
             "coins_round",
+            "leaves_behind",
+            "leaves_behind_qty",
         ]
         field_order = [
             "name",
@@ -135,6 +160,8 @@ class ItemForm(forms.ModelForm):
             "coins_min",
             "coins_max",
             "coins_round",
+            "leaves_behind",
+            "leaves_behind_qty",
         ]
         widgets = {
             "rarity": forms.Select(attrs={"data-rarity-select": ""}),
@@ -144,6 +171,17 @@ class ItemForm(forms.ModelForm):
     def __init__(self, *args, club, locked_rarity=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
+        if self.instance.club_id is None:
+            self.instance.club = club
+        # Leaves-behind picker: active items of this club, never the item
+        # itself, plus the current target so saving keeps it selected.
+        self.fields["leaves_behind"].widget = ItemPickerWidget(club=club)
+        target_qs = Item.objects.for_club(club).filter(retired=False)
+        if self.instance.pk:
+            target_qs = target_qs.exclude(pk=self.instance.pk)
+            if self.instance.leaves_behind_id:
+                target_qs = target_qs | Item.objects.filter(pk=self.instance.leaves_behind_id)
+        self.fields["leaves_behind"].queryset = target_qs.order_by(Lower("name"))
         # Tags: the club's active tags, plus any retired tag already on the item
         # (so saving does not drop it silently). A foreign-club id is rejected
         # by the club-filtered queryset ("Select a valid choice").
@@ -244,6 +282,19 @@ class ItemForm(forms.ModelForm):
                     convert_url,
                 ),
             )
+        # Leaves-behind target: same club, not itself, not retired, no loops.
+        target = cleaned.get("leaves_behind")
+        if target is not None and "leaves_behind" not in self.errors:
+            try:
+                validate_leaves_behind_target(self.instance, target)
+            except ValidationError as exc:
+                self.add_error("leaves_behind", exc.messages)
+        qty = cleaned.get("leaves_behind_qty")
+        if qty is not None and "leaves_behind_qty" not in self.errors:
+            try:
+                cleaned["leaves_behind_qty"] = validate_leaves_behind_qty(qty)
+            except ValidationError as exc:
+                self.add_error("leaves_behind_qty", exc.messages)
         # Validate coin range only for containers
         if is_container and not is_stacked:
             coins_min = cleaned.get("coins_min")
@@ -298,6 +349,10 @@ class ItemForm(forms.ModelForm):
         weight = self.cleaned_data.get("weight")
         self.instance.weight_hundredth_lb = weight if weight is not None else None
         self.instance.no_starting_equipment = self.cleaned_data.get("no_starting_equipment", False)
+        if not self.cleaned_data.get("leaves_behind"):
+            # No empty item: reset the quantity to the default.
+            self.instance.leaves_behind = None
+            self.instance.leaves_behind_qty = 1
         return super().save(commit=commit)
 
 

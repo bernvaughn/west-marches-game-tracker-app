@@ -12,6 +12,13 @@
   <span class="wm-short-field d-block">{{ form.quantity }}</span>
   {% if form.quantity.errors %}<span class="error text-danger d-block" role="alert">{{ form.quantity.errors|join:" " }}</span>{% endif %}
 </p>
+{% if form.keep_leftover %}
+<p class="form-check">
+  {{ form.keep_leftover }}
+  <label class="form-check-label" for="{{ form.keep_leftover.id_for_label }}">{{ form.keep_leftover.label }}</label>
+  {% if form.keep_leftover.errors %}<span class="error text-danger d-block" role="alert">{{ form.keep_leftover.errors|join:" " }}</span>{% endif %}
+</p>
+{% endif %}
 <p>
   <label class="form-label" for="{{ form.note.id_for_label }}">Note (optional)</label>
   {{ form.note }}

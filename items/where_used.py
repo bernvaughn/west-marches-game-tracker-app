@@ -59,6 +59,8 @@ def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
           type, class_or_background_name, quantity, is_choice,
           choice_group} (capped)
         - starting_equipment_total: total count
+        - leaves_behind_from: list of {item_id, item_name, qty} (capped)
+        - leaves_behind_from_total: total count
         - counts: {
             characters_holding: int,
             units_held: int,
@@ -90,6 +92,9 @@ def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
     # 6. Starting equipment (class lines, background lines, magic options)
     starting_eq_data = _get_starting_equipment(club, item)
 
+    # 6b. Items that leave this one behind when consumed
+    leaves_behind_data = _get_leaves_behind_from(club, item)
+
     # 7. Counts only
     counts_data = _get_counts(club, item)
 
@@ -101,6 +106,7 @@ def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
         + quest_reward_data["total"]
         + downtime_data["total"]
         + starting_eq_data["total"]
+        + leaves_behind_data["total"]
     )
     total_references = list_totals
 
@@ -117,6 +123,8 @@ def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
         "downtime_rewards_total": downtime_data["total"],
         "starting_equipment": starting_eq_data["rows"],
         "starting_equipment_total": starting_eq_data["total"],
+        "leaves_behind_from": leaves_behind_data["rows"],
+        "leaves_behind_from_total": leaves_behind_data["total"],
         "counts": counts_data,
         "total_references": total_references,
     }
@@ -211,6 +219,14 @@ def usage_warnings(club, kind_key: str, payload: dict, *, can_see_gm: bool) -> l
             f"({template_names})"
         )
 
+    if usage["leaves_behind_from_total"]:
+        leaver_names = _format_names(usage["leaves_behind_from"], "item_name")
+        sections.append(
+            f"{usage['leaves_behind_from_total']} item"
+            f"{'s' if usage['leaves_behind_from_total'] != 1 else ''} "
+            f"leaving it behind ({leaver_names})"
+        )
+
     counts = usage["counts"]
     if counts["characters_holding"]:
         sections.append(
@@ -267,6 +283,8 @@ def _empty_report() -> dict[str, Any]:
         "downtime_rewards_total": 0,
         "starting_equipment": [],
         "starting_equipment_total": 0,
+        "leaves_behind_from": [],
+        "leaves_behind_from_total": 0,
         "counts": {
             "characters_holding": 0,
             "units_held": 0,
@@ -506,6 +524,31 @@ def _get_starting_equipment(club, item: Item) -> dict[str, Any]:
                 "quantity": opt.max_per_character,
                 "is_choice": False,
                 "choice_group": None,
+            }
+        )
+
+    return {"rows": rows, "total": total}
+
+
+def _get_leaves_behind_from(club, item: Item) -> dict[str, Any]:
+    """Find items that leave ``item`` behind when consumed."""
+    qs = (
+        Item.objects.for_club(club)
+        .filter(leaves_behind=item)
+        .order_by("name", "id")
+    )
+
+    rows = []
+    total = 0
+    for leaver in qs:
+        total += 1
+        if len(rows) >= MAX_ROWS:
+            continue
+        rows.append(
+            {
+                "item_id": leaver.pk,
+                "item_name": leaver.name,
+                "qty": leaver.leaves_behind_qty,
             }
         )
 
