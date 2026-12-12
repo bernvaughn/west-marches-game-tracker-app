@@ -1,0 +1,31 @@
+{% load coins %}
+{% if show_form %}
+<form
+  method="post"
+  action="{% url 'wishlist:toggle' club.slug item.pk %}"
+  class="wm-favorite-form wm-wish-form"
+  hx-post="{% url 'wishlist:toggle' club.slug item.pk %}"
+  hx-target="closest .wm-wish-form"
+  hx-swap="outerHTML"
+  hx-disabled-elt="find button"
+  hx-sync="this:drop"
+>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <input type="hidden" name="wish" value="{% if is_wished %}0{% else %}1{% endif %}">
+  <input type="hidden" name="label" value="{% if label %}1{% else %}0{% endif %}">
+  <button
+    type="submit"
+    class="wm-favorite-btn{% if is_wished %} active{% endif %}"
+    aria-label="{% if is_wished %}Remove {{ item.name }} from wish list{% else %}Add {{ item.name }} to wish list{% endif %}"
+    aria-pressed="{% if is_wished %}true{% else %}false{% endif %}"
+  >
+    {% if is_wished %}★{% else %}☆{% endif %}
+    {% if label %}
+      <span class="wm-favorite-label{% if is_wished %} active{% endif %}">
+        {% if is_wished %}Wished{% else %}Wish{% endif %}
+      </span>
+    {% endif %}
+  </button>
+</form>
+{% endif %}

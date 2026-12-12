@@ -6,7 +6,12 @@ from django.db import transaction
 
 from items.services import StackedPricingService
 from ledger.services import Line, held_items, item_quantities, record_many
-from player_characters.life import require_can_buy, require_can_sell
+from player_characters.life import (
+    InventoryLocked,
+    inventory_lock_reason,
+    require_can_buy,
+    require_can_sell,
+)
 
 from . import junk
 from .models import Character
@@ -29,8 +34,10 @@ def stall_price(item, units):
 
 
 def listed_rows(character):
-    """Junk the shop offers: min(junk quantity, owned - held). Empty when closed."""
+    """Junk the shop offers: min(junk quantity, owned - held). Empty when closed or locked."""
     if not character.shop_open:
+        return []
+    if inventory_lock_reason(character):
         return []
     held = held_items(character)
     owned = item_quantities(character)
@@ -63,7 +70,12 @@ def buy_from(buyer, seller, item, quantity, actor=None):
     with transaction.atomic():
         seller = Character.objects.select_related("owner").get(pk=seller.pk)
         require_can_buy(buyer)
-        require_can_sell(seller)
+        try:
+            require_can_sell(seller)
+        except InventoryLocked:
+            raise PlayerShopError(
+                f"{seller.name}'s shop is closed until the seller claims their starting items."
+            ) from None
         if buyer.club_id != seller.club_id or item.club_id != seller.club_id:
             raise PlayerShopError("This shop is not in your club.")
         if buyer.owner_id == seller.owner_id:

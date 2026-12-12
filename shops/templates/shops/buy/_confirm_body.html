@@ -14,14 +14,14 @@
   <dt>Vs base</dt><dd>{{ vs_base_text }}</dd>
   <dt>Bundles remaining</dt><dd>{% if stock.quantity is None %}Unlimited{% else %}{{ stock.quantity }}{% endif %}</dd>
 </dl>
-{% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div></div>{% endif %}
+{% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div>{% lock_link character error %}</div>{% endif %}
 {% if sold_out %}
 {% elif not character %}
 <p>You have no character in this club.</p>
 {% else %}
 {% with reason=character|buy_block_reason %}
 {% if reason %}
-<p class="wm-sheet-note" role="status">{{ reason }}</p>
+<p class="wm-sheet-note" role="status">{{ reason }}{% lock_link character reason %}</p>
 {% else %}
 <p>Buying as <strong>{{ character.name }}</strong></p>
 {% if junk_value %}<p class="wm-sheet-note">Junk: {{ junk_value|coins }}</p>{% endif %}

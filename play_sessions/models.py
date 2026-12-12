@@ -187,6 +187,8 @@ class SessionAward(models.Model):
         "player_characters.Character", on_delete=models.PROTECT, related_name="session_awards"
     )
     points = models.PositiveSmallIntegerField()
+    # Target points wanted but not yet paid while downtime is off. None = nothing held.
+    held_points = models.PositiveSmallIntegerField(null=True, blank=True)
 
     objects = ClubScopedManager()
 

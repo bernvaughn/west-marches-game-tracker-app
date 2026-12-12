@@ -93,8 +93,9 @@ def test_query_count_flat(login, player, club, open_shop, character, django_asse
     for n in range(6):
         it = Item.objects.create(club=club, name=f"Thing{n}", value_cp=10 + n)
         record(character, "award", [Line(item=it, quantity=1)])
-    # Base ~46 + ~10 for todo_count (S1 Switch menu) + 3 for inventory lock lookups.
-    with django_assert_max_num_queries(61):
+    # Base ~46 + ~10 for todo_count + 3 for inventory lock lookups
+    # + 1 for sell_block_reason.
+    with django_assert_max_num_queries(62):
         card(client, club, open_shop)
 
 
