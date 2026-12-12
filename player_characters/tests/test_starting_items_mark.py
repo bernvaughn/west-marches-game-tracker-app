@@ -92,12 +92,21 @@ class TestStartingItemsMarkService:
         with pytest.raises(PermissionDenied):
             mark_starting_items_done(locked_character, by=player)
 
-    @pytest.mark.skip(reason="Fixture conflict with other_club_admin email")
-    def test_other_club_admin_gets_permission_denied(self, locked_character, other_club_admin):
+    def test_other_club_admin_gets_permission_denied(self, locked_character, club):
         """Admin from another club cannot mark."""
+        from django.contrib.auth import get_user_model
+
+        from accounts.models import Club, Membership
+
+        User = get_user_model()
+        other_user = User.objects.create_user(
+            "other-admin@example.com", password="pw", display_name="Other Admin"
+        )
+        other_club = Club.objects.create(name="Club B", slug="club-b")
+        Membership.objects.create(user=other_user, club=other_club, is_club_admin=True)
 
         with pytest.raises(PermissionDenied):
-            mark_starting_items_done(locked_character, by=other_club_admin)
+            mark_starting_items_done(locked_character, by=other_user)
 
     def test_require_can_buy_passes_after_mark(self, locked_character, club_admin):
         """require_can_buy passes after mark, raises InventoryLocked after undo."""
@@ -529,33 +538,54 @@ class TestCharacterAdmin:
         assert "Starting items marked done by" in content
         assert "Starting items marked done at" in content
 
-    @pytest.mark.skip(reason="Fixture conflict with admin_client and club_admin")
-    def test_admin_action_mark_done(self, admin_client, locked_character, club_admin):
+    def test_admin_action_mark_done(self, client, locked_character, club):
         """Admin action marks starting items done."""
+        from django.contrib.auth import get_user_model
+
+        from accounts.models import Membership
+
+        User = get_user_model()
+        admin_user = User.objects.create_superuser(
+            "admin-action@example.com", password="pw", display_name="Admin Action"
+        )
+        Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
+
+        client.force_login(admin_user)
+
         url = reverse("admin:player_characters_character_changelist")
         data = {
             "action": "mark_starting_items_done_action",
             "_selected_action": [locked_character.pk],
         }
-        response = admin_client.post(url, data)
+        response = client.post(url, data)
 
         assert response.status_code == 302
         locked_character.refresh_from_db()
         assert locked_character.starting_items_marked_done_at is not None
 
-    @pytest.mark.skip(reason="Fixture conflict with admin_client and club_admin")
-    def test_admin_action_undo(self, admin_client, locked_character, club_admin):
+    def test_admin_action_undo(self, client, locked_character, club, club_admin):
         """Admin action undoes starting items mark."""
+        from django.contrib.auth import get_user_model
+
+        from accounts.models import Membership
         from starting_equipment.lock import mark_starting_items_done
 
         mark_starting_items_done(locked_character, by=club_admin)
+
+        User = get_user_model()
+        admin_user = User.objects.create_superuser(
+            "admin-undo@example.com", password="pw", display_name="Admin Undo"
+        )
+        Membership.objects.create(user=admin_user, club=club, is_club_admin=True)
+
+        client.force_login(admin_user)
 
         url = reverse("admin:player_characters_character_changelist")
         data = {
             "action": "undo_starting_items_mark_action",
             "_selected_action": [locked_character.pk],
         }
-        response = admin_client.post(url, data)
+        response = client.post(url, data)
 
         assert response.status_code == 302
         locked_character.refresh_from_db()
