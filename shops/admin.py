@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import FavoriteShop, Rotation, Shop, ShopStock
+from .models import FavoriteShop, Rotation, Shop, ShopDepartment, ShopStock
 
 
 class ShopStockInline(admin.TabularInline):
@@ -34,6 +34,16 @@ class ShopAdmin(admin.ModelAdmin):
             },
         ),
     )
+
+
+@admin.register(ShopDepartment)
+class ShopDepartmentAdmin(admin.ModelAdmin):
+    list_display = ["shop", "tag", "position"]
+    list_filter = ["shop__club"]
+    search_fields = ["shop__name", "tag__name"]
+    ordering = ["shop", "position"]
+    autocomplete_fields = ["shop", "tag"]
+    list_select_related = ["shop", "tag"]
 
 
 @admin.register(ShopStock)
