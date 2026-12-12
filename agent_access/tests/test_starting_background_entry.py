@@ -13,6 +13,19 @@ from starting_equipment.models import (
     StartingEquipmentTemplate,
 )
 
+
+@pytest.fixture
+def se_secret(se_club):
+    """A valid agent token secret for se_club (game master user)."""
+    from accounts.models import Membership, User
+    from agent_access.tokens import create_token
+
+    user = User.objects.create_user("se_mcp@example.com", password="pw", display_name="SE MCP")
+    Membership.objects.create(user=user, club=se_club, is_game_master=True)
+    _conn, secret = create_token(user, se_club, "SE MCP token")
+    return secret
+
+
 # --- Validate tests ---
 
 
@@ -643,7 +656,9 @@ def test_preview_and_summary(se_club, se_active_template, se_bg_acolyte, se_item
     assert "before_blocks" in ctx
     assert "after_blocks" in ctx
 
-    summary_text = kind.summary(change)
+    from agent_access.change_kinds.starting_background_entry import summary as kind_summary
+
+    summary_text = kind_summary(change)
     assert "Background entry:" in summary_text
     assert se_bg_acolyte.name in summary_text
     assert se_active_template.name in summary_text
@@ -682,7 +697,11 @@ def test_admin_edit_revalidates(
     edit(change, club_admin, edited)
     # Approve with edited payload
     approve(change, club_admin, edited_raw=edited)
-    assert change.applied["coins_cp"] == 20000
+    change.refresh_from_db()
+    entry = StartingEquipmentBackgroundEntry.objects.get(
+        template=se_active_template, background_option=se_bg_acolyte
+    )
+    assert entry.coins_cp == 20000
 
 
 # --- Remove kind tests ---
@@ -875,9 +894,9 @@ def test_remove_undo_refusal_when_entry_recreated(
 
 @pytest.mark.django_db
 def test_propose_starting_background_entry_mcp(
-    mcp, se_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+    mcp, se_secret, se_club, se_active_template, se_bg_acolyte, se_item_sword
 ):
-    _conn, secret = se_connection
+    secret = se_secret
     payload = {
         "background": se_bg_acolyte.name,
         "coins_cp": 15000,
@@ -886,15 +905,15 @@ def test_propose_starting_background_entry_mcp(
     }
     status, result = mcp(secret, "propose_starting_background_entry", **payload)
     assert status == 200
-    assert "proposal_id" in result
-    assert result["created"] is True
+    assert result["isError"] is False
+    assert "proposed_change_id" in result["structuredContent"]
 
 
 @pytest.mark.django_db
 def test_propose_starting_background_entry_idempotency(
-    mcp, se_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+    mcp, se_secret, se_club, se_active_template, se_bg_acolyte, se_item_sword
 ):
-    _conn, secret = se_connection
+    secret = se_secret
     payload = {
         "background": se_bg_acolyte.name,
         "coins_cp": 15000,
@@ -905,25 +924,29 @@ def test_propose_starting_background_entry_idempotency(
     # First call
     status, result = mcp(secret, "propose_starting_background_entry", **payload)
     assert status == 200
-    pid1 = result["proposal_id"]
+    pid1 = result["structuredContent"]["proposed_change_id"]
     # Second call with same key should return same proposal
     status, result = mcp(secret, "propose_starting_background_entry", **payload)
     assert status == 200
-    assert result["proposal_id"] == pid1
+    assert result["structuredContent"]["proposed_change_id"] == pid1
 
 
 @pytest.mark.django_db
 def test_propose_starting_background_entry_pending_cap(
-    mcp, se_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+    mcp, se_club, se_active_template, se_bg_acolyte, se_item_sword
 ):
+    from accounts.models import Membership, User
     from agent_access.models import ProposedChange
+    from agent_access.tokens import create_token
 
-    _conn, secret = se_connection
-    # Create 20 pending proposals
+    user = User.objects.create_user("se_cap@example.com", password="pw", display_name="SE Cap")
+    Membership.objects.create(user=user, club=se_club, is_game_master=True)
+    conn, secret = create_token(user, se_club, "SE Cap token")
+    # Create 20 pending proposals on the same connection
     for _i in range(20):
         ProposedChange.objects.create(
             club=se_club,
-            connection=se_connection,
+            connection=conn,
             kind="starting_background_entry",
             payload={
                 "template_id": se_active_template.pk,
@@ -949,9 +972,9 @@ def test_propose_starting_background_entry_pending_cap(
 
 @pytest.mark.django_db
 def test_propose_starting_background_entry_remove_mcp(
-    mcp, se_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+    mcp, se_secret, se_club, se_active_template, se_bg_acolyte, se_item_sword
 ):
-    _conn, secret = se_connection
+    secret = se_secret
 
     entry = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,
@@ -964,5 +987,5 @@ def test_propose_starting_background_entry_remove_mcp(
 
     status, result = mcp(secret, "propose_starting_background_entry_remove", entry_id=entry.pk)
     assert status == 200
-    assert "proposal_id" in result
-    assert result["created"] is True
+    assert result["isError"] is False
+    assert "proposed_change_id" in result["structuredContent"]

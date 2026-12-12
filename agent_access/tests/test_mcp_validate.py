@@ -1165,6 +1165,8 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_starting_level_remove",
         "propose_starting_magic_entitlement",
         "propose_starting_level_grant",
+        "propose_starting_background_entry",
+        "propose_starting_background_entry_remove",
     }:
         pytest.skip("starting equipment tool base payload is covered in its own test module")
     _, secret = gm_connection
