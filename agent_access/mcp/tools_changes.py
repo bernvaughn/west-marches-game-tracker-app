@@ -75,6 +75,13 @@ def list_proposed_changes(
     these before calling `update_pending_proposal`. After the agent updates
     the proposal, the admin's edits are moved to `replaced_edits` on the
     proposal and `edited_payload` is cleared.
+
+    Item proposals (item_create, item_update, and bundle item children) read
+    back `value_cp` as the price of `value_units` units (value_units defaults
+    to 1; example: arrows sell 20 for 1 gp, so value_cp=100, value_units=20).
+    Their weight in `payload`/`before`/`after` is `weight_lb`, a two-decimal
+    string in pounds for `weight_units` units (not `weight_hundredth_lb`,
+    which is only accepted when normalising a saved payload back to raw form).
     """
     if status != "all" and status not in VALID_STATUSES:
         raise ToolError(f"status must be one of: {', '.join(sorted(VALID_STATUSES))}.")

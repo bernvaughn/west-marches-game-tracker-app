@@ -10,7 +10,13 @@ from asgiref.sync import async_to_sync
 from accounts.features import FEATURES_BY_KEY
 from agent_access.change_kinds import all_kinds, feature_off_message
 from agent_access.field_help import field_unit
-from agent_access.mcp.limits import FIELD_LIMITS, LIMITS, STARTING_EQUIPMENT_RULE
+from agent_access.mcp.limits import (
+    FIELD_LIMITS,
+    LIMITS,
+    STACKED_PRICE_RULE,
+    STARTING_EQUIPMENT_RULE,
+    WEIGHT_FIELDS_RULE,
+)
 from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
 from agent_access.mcp.tools_features import ROUTING_RULE
 
@@ -20,13 +26,87 @@ def _is_int_value(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _resolved_subschemas(schema: Any, defs: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flatten a JSON schema into the subschemas that carry its types.
+
+    A field schema is either a plain schema (with `type`), a union
+    (`anyOf`/`oneOf`, used for optional fields), or empty. `$ref` entries are
+    resolved through the tool schema's `$defs` when possible.
+    """
+    if not isinstance(schema, dict):
+        return [{}]
+    subs: list[dict[str, Any]] = []
+    if "type" in schema:
+        subs.append(schema)
+    for combiner in ("anyOf", "oneOf"):
+        for sub in schema.get(combiner) or []:
+            if isinstance(sub, dict):
+                subs.append(sub)
+    if not subs:
+        subs.append(schema)
+    resolved: list[dict[str, Any]] = []
+    for sub in subs:
+        ref = sub.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#/$defs/"):
+            target = defs.get(ref.rsplit("/", 1)[-1])
+            if isinstance(target, dict):
+                sub = target
+        resolved.append(sub)
+    return resolved
+
+
+def _describe_type(schema: Any, defs: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Describe a JSON schema field's real type(s) for describe_mcp.
+
+    Returns:
+    - type: one string — the schema's own type, "|"-joined in schema order for a
+      union (for example "integer|string"), or "any" when the schema sets no type.
+      Never defaults to "string".
+    - types: the list of non-null types found.
+    - nullable: True when the schema allows null.
+    - items_type / items_nullable: for arrays, the same rules applied to the
+      items schema ("any" when items is {}).
+    """
+    defs = defs or {}
+    types: list[str] = []
+    nullable = False
+    array_sub: dict[str, Any] | None = None
+    for sub in _resolved_subschemas(schema, defs):
+        raw_type = sub.get("type")
+        candidates = raw_type if isinstance(raw_type, list) else [raw_type]
+        candidates = [c for c in candidates if isinstance(c, str)]
+        if not candidates:
+            candidates = ["any"]
+        for candidate in candidates:
+            if candidate == "null":
+                nullable = True
+            elif candidate not in types:
+                types.append(candidate)
+        if "array" in types and array_sub is None and isinstance(sub.get("items"), dict):
+            array_sub = sub
+    if not types:
+        types = ["any"]
+    info: dict[str, Any] = {
+        "type": "|".join(types),
+        "types": types,
+        "nullable": nullable,
+    }
+    if array_sub is not None:
+        items_info = _describe_type(array_sub["items"], defs)
+        info["items_type"] = items_info["type"]
+        info["items_nullable"] = items_info["nullable"]
+    return info
+
+
 @agent_tool(read_only=True)
 def describe_mcp(ctx) -> dict[str, Any]:
     """Describe this MCP server: tools, kinds, limits, and allowed values.
 
     Returns:
     - tools: list of {name, description, fields[], accepts_idempotency_key, read_only}
-      Each field has: name, type, required, default, enum, limit {key, value}
+      Each field has: name, type (real type, "|"-joined for unions, "any" when the
+      schema sets no type), types (list of non-null types), nullable, and for
+      arrays items_type; plus required, default, enum, limit {key, value}
     - kinds: list of {key, label} from the change kind registry
     - limits: all integer values from LIMITS (e.g., max_name, min_cost)
     - allowed_values: all non-integer values from LIMITS (e.g., statuses, magic_types,
@@ -41,6 +121,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
       dependency refusal, 25-child limit)
     - paging_rule: how to page through the read lists that support it
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
+    - price_rule: value_cp is the price of value_units units, with an example
+    - weight_fields_rule: what each weight field returned by the item read tools means
     """
     # 1. Tools from the MCP server registry. Tools whose feature is off for
     # this club are hidden here (the call-time gate in agent_tool refuses
@@ -57,16 +139,16 @@ def describe_mcp(ctx) -> dict[str, Any]:
         props = schema.get("properties", {}) or {}
         required = set(schema.get("required", []) or [])
 
+        defs = schema.get("$defs") or {}
         fields_out = []
         for field_name, field_schema in props.items():
-            field_type = field_schema.get("type", "string")
             field_enum = field_schema.get("enum")
             field_default = field_schema.get("default")
             is_required = field_name in required
 
             field_info = {
                 "name": field_name,
-                "type": field_type,
+                **_describe_type(field_schema, defs),
                 "required": is_required,
             }
             if field_default is not None:
@@ -272,7 +354,13 @@ def describe_mcp(ctx) -> dict[str, Any]:
         '"Ask the club admins to add a Cloak of Elvenkind to the loot table."'
     )
 
-    # 13. Bundle rule in words
+    # 13. Stacked price rule (value_cp is the price of value_units units)
+    price_rule = STACKED_PRICE_RULE
+
+    # 14. What each weight field returned by the item reads means
+    weight_fields_rule = WEIGHT_FIELDS_RULE
+
+    # 15. Bundle rule in words
     bundle_rule = (
         "propose_bundle takes one child list of at most 25 children: item_retires, "
         "item_updates, items (new items), shops, stock, at most one rotation, at most "
@@ -306,5 +394,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "starting_equipment_rule": starting_equipment_rule,
         "item_usage_rule": item_usage_rule,
         "routing_rule": routing_rule,
+        "price_rule": price_rule,
+        "weight_fields_rule": weight_fields_rule,
         "bundle_rule": bundle_rule,
     }
