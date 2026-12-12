@@ -85,6 +85,7 @@ INSTALLED_APPS = [
     "mail",
     "play_sessions",
     "player_items",
+    "pets",
 ]
 
 MIDDLEWARE = [
