@@ -30,6 +30,8 @@ from items.widgets import ItemPickerWidget
 REQUIRED_PICKER_FORMS = [
     # S2: Container slots
     ("items.forms", "SlotOptionForm", "item"),
+    # Item form leaves-behind picker
+    ("items.forms", "ItemForm", "leaves_behind"),
     # S3: Quests
     ("quests.forms", "RequirementForm", "item"),
     ("quests.forms", "RewardForm", "item"),
@@ -100,6 +102,7 @@ def test_required_forms_use_picker_widget():
     # Override init_kwargs with real objects where needed
     form_kwargs = {
         "items.forms.SlotOptionForm": {"club": club},
+        "items.forms.ItemForm": {"club": club},
         "quests.forms.RequirementForm": {"club": club},
         "quests.forms.RewardForm": {"club": club},
         "downtime.forms.EntryItemForm": {"club": club},

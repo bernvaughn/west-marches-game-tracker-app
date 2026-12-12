@@ -179,6 +179,22 @@ def test_turn_in_all_htmx(login, player, character, quest_a, quest_b, item, give
     assert "5 gp" in trigger["toast"]["message"]
 
 
+def test_toast_plain_post_no_escaped_semicolon(
+    login, player, character, quest_a, quest_b, item, give
+):
+    """Plain POST: toast on index shows no escaped semicolon and names all quests."""
+    give(character, item, 2)
+    c = login(player)
+    r = c.post(_url("turn_in_all"), follow=True)
+    body = r.content.decode()
+    # Toast rendered via data-message attribute - no \u003B sequence
+    assert "\\u003b" not in body.lower()
+    assert "Ready Quest A" in body
+    assert "Ready Quest B" in body
+    assert "10 gp" in body
+    assert "5 gp" in body
+
+
 # ---------------------------------------------------------------------------
 # Fanfare: after follow-up GET
 # ---------------------------------------------------------------------------

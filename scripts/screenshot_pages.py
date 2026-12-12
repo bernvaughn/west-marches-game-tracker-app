@@ -319,6 +319,7 @@ EXCLUDED = {
     "shops:stock_fragment": "An htmx partial with no layout; `shops-detail-*` shows it.",
     "shops:favorite_toggle": "POST only; htmx endpoint for favorite toggle.",
     "shops:stall_favorite_toggle": "POST only; htmx endpoint for stall favorite toggle.",
+    "wishlist:toggle": "POST only; htmx endpoint for wishlist toggle.",
     "map:request_approve": "POST only.",
     "map:request_decline": "POST only.",
     "map:request_bulk_approve": (
@@ -368,6 +369,8 @@ EXCLUDED = {
     # C1 death and archive stub views
     "characters:death": "C1 stub view returning 404.",
     "characters:death_undo": "C1 stub view returning 404.",
+    "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
+    "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # archive and unarchive are implemented (U144), archived is implemented (U145)
     "play_sessions:report_csv": "CSV export; no HTML page to screenshot.",
     "mail_public:email_rsvp": "Requires a valid RSVP token; not a demo page.",
@@ -422,6 +425,9 @@ EXCLUDED = {
     "mail:clear_flag": "POST only; club admin clears do-not-email flag for an address.",
     "mail_public:webhook_resend": "POST only; Resend webhook endpoint.",
     "items:picker_search": "HTMX partial endpoint for item picker search results; not a full page.",
+    "items:picker_enchantments": "JSON endpoint for the enchanted-item picker; not a full page.",
+    "items:picker_enchantment_bases": "JSON endpoint of the enchanted-item picker; not a page.",
+    "items:picker_enchantment_resolve": "POST-only JSON of the enchanted picker; not a page.",
     "player_items:add": "HTMX add-item modal fragment from character sheet.",
     "player_items:edit": "HTMX edit-item modal fragment from character sheet.",
     "player_items:remove": "HTMX remove confirm modal from character sheet.",
@@ -431,6 +437,19 @@ EXCLUDED = {
     "player_items:merge_confirm": "POST only; confirms merge from preview modal.",
     "player_items:dismiss_notice": "POST only; dismisses a player notice via htmx.",
     "player_items:suggest": "HTMX partial endpoint for item suggestions; not a page.",
+    "pets:corral": "Stub page; P1 builds the real corral.",
+    "pets:activate": "Stub page; P1 builds the real activate action.",
+    "pets:rename": "Stub page; P1 builds the real rename action.",
+    "pets:show": "Stub page; P1 builds the real show action.",
+    "pets:shared": "Stub page; P2 builds the real shared pets view.",
+    "pets:manage": "Stub page; P3 builds the real manage list.",
+    "pets:create": "Stub page; P3 builds the real create/award form.",
+    "pets:copy": "Stub page; P3 builds the real copy action.",
+    "pets:detail": "Stub page; P4 builds the real pet detail.",
+    "pets:edit": "Stub page; P4 builds the real edit form.",
+    "pets:remove": "Stub page; P4 builds the real remove action.",
+    "pets:reassign": "Stub page; P4 builds the real reassign action.",
+    "pets:sell": "Stub page; P5 builds the real sell action.",
 }
 
 

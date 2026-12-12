@@ -216,6 +216,42 @@ def seed(club):
         "Agent proposes adding healing potions to The Rusty Lantern.",
     )
 
+    # quest_create (Torches needed for the town watch; requires Torch, rewards a Healing potion)
+    torch = Item.objects.get(club=club, name="Torch")
+    healing_potion = Item.objects.get(club=club, name="Healing potion")
+    today = datetime.date.today()
+    _propose(
+        connection,
+        "quest_create",
+        {
+            "name": "Wolves on the Ridge",
+            "description": "Wolves have been sighted on the ridge north of town. "
+            "Clear them out and bring back proof.",
+            "start_date": today.isoformat(),
+            "end_date": (today + datetime.timedelta(days=14)).isoformat(),
+            "max_completions": 3,
+            "max_per_character": 1,
+            "requirements": [{"item_id": torch.pk, "quantity": 5}],
+            "rewards": [{"item_id": healing_potion.pk, "quantity": 2}],
+        },
+        "demo-quest-create-wolves",
+        "Agent proposes a wolf-hunting quest for the town watch.",
+    )
+
+    # rotation_create (a summer season rotation for The Rusty Lantern, after today)
+    _propose(
+        connection,
+        "rotation_create",
+        {
+            "name": "Summer season",
+            "start_date": (today + datetime.timedelta(days=1)).isoformat(),
+            "end_date": (today + datetime.timedelta(days=45)).isoformat(),
+            "shops": [{"shop_id": rusty.pk}],
+        },
+        "demo-rotation-create-summer",
+        "Agent proposes a summer season rotation for The Rusty Lantern.",
+    )
+
     # feature_request - capture fr_created separately (not from propose_bundle)
     feature_request, fr_created = _propose(
         connection,

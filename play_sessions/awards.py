@@ -7,6 +7,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils.formats import date_format
 
+from accounts.features import feature_enabled
 from downtime.services import InsufficientPoints
 from downtime.services import award as downtime_award
 from play_sessions import core
@@ -46,16 +47,39 @@ def apply_attendance_awards(sender, session, characters, by, request=None, **kwa
     for char in characters:
         unique_characters.setdefault(char.pk, char)
 
+    total_held = 0
     for character in unique_characters.values():
-        _sync_character(session, character, award_points, played_map, by, request, notices)
+        total_held += _sync_character(
+            session, character, award_points, played_map, by, request, notices
+        )
+
+    # Downtime is off: the held points will be paid when it comes back on.
+    if total_held:
+        notices.append(f"Downtime is off. {total_held} points will be paid when it is back on.")
 
     return notices
 
 
 def _sync_character(session, character, award_points, played_map, by, request, notices):
-    """Sync a single character's award based on attendance."""
+    """Sync a single character's award based on attendance.
+
+    Returns the points held for later catch-up (0 when nothing is held).
+    """
     played = played_map.get(character.pk, False)
     wanted = award_points if played else 0
+
+    # Downtime off: record the target and pay nothing. The catch-up receiver
+    # pays the hold when downtime is switched back on.
+    if not feature_enabled(session.club, "downtime"):
+        with transaction.atomic():
+            award_row, _ = SessionAward.objects.select_for_update().get_or_create(
+                session=session,
+                character=character,
+                defaults={"points": 0},
+            )
+            award_row.held_points = wanted
+            award_row.save(update_fields=["held_points"])
+        return wanted
 
     with transaction.atomic():
         award_row, _ = SessionAward.objects.select_for_update().get_or_create(
@@ -66,7 +90,7 @@ def _sync_character(session, character, award_points, played_map, by, request, n
 
         delta = wanted - award_row.points
         if delta == 0:
-            return  # Second confirmation awards nothing
+            return 0  # Second confirmation awards nothing
 
         # Use a savepoint for the award operation
         try:
@@ -79,6 +103,7 @@ def _sync_character(session, character, award_points, played_map, by, request, n
             logger.warning(notice)
             if request:
                 messages.warning(request, notice)
+        return 0
 
 
 def _apply_award_delta(session, character, delta, award_row, by):
@@ -105,6 +130,44 @@ def _apply_award_delta(session, character, delta, award_row, by):
 
     award_row.points = award_row.points + delta
     award_row.save()
+
+
+def pay_held_attendance_points(club, by=None):
+    """Pay held attendance points for a club when downtime comes back on.
+
+    For each SessionAward with a hold, pay the difference between the held
+    target and what was already paid, then clear the hold. Idempotent: a second
+    run finds nothing held. On InsufficientPoints the hold is left in place and
+    the failure is logged.
+    """
+    with transaction.atomic():
+        held_rows = (
+            SessionAward.objects.for_club(club)
+            .exclude(held_points__isnull=True)
+            .select_for_update()
+            .order_by("pk")
+        )
+        for row in held_rows:
+            delta = row.held_points - row.points
+            if not delta:
+                row.held_points = None
+                row.save(update_fields=["held_points"])
+                continue
+            try:
+                _apply_award_delta(row.session, row.character, delta, row, by)
+            except InsufficientPoints as e:
+                # Leave the hold in place; try again next time.
+                logger.warning("Held attendance payout failed for %s: %s", row, e)
+                continue
+            row.held_points = None
+            row.save(update_fields=["held_points"])
+
+
+def on_feature_toggled(sender, club, key, enabled, **kwargs):
+    """Receiver: pay held attendance points when downtime is switched back on."""
+    if key != "downtime" or not enabled:
+        return
+    pay_held_attendance_points(club)
 
 
 def session_return_url(request, club):

@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from accounts.views.dashboard_base import DashboardHTMXView
 from ledger.services import InsufficientItems
+from player_characters import life
 from quests import services
 from quests.models import Quest
 from quests.turnin import turnin_context
@@ -56,6 +57,15 @@ class DashboardQuestTurninView(DashboardHTMXView):
             )
         elif missing:
             context["blocked_reason"] = _missing_text(missing)
+
+        # Claim link: only when the inventory lock (not death/archive) is the active block.
+        lock_url = None
+        if self.character is not None:
+            lock_reason = life.inventory_lock_reason(self.character)
+            buy_reason = life.buy_block_reason(self.character)
+            if lock_reason and buy_reason == lock_reason:
+                lock_url = life.inventory_lock_url(self.character)
+        context["lock_url"] = lock_url
 
         return context
 

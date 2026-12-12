@@ -72,6 +72,7 @@ def test_url_names_resolve():
         "mail:reminder_settings": {"club_slug": "test"},
         "characters:stats": {"club_slug": "test"},
         "characters:fallen": {"club_slug": "test"},
+        "items:where_to_buy": {"club_slug": "test", "pk": 1},
     }
     for feature in FEATURES:
         for url_name in feature.url_names:

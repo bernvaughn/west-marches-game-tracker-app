@@ -50,7 +50,7 @@ def test_settings_page_renders_card_hierarchy_markers(club_admin, login, club):
     assert r.status_code == 200
     body = r.content.decode()
     assert body.count("wm-settings-card--primary") == 1
-    assert body.count("wm-settings-card--secondary") == 2
+    assert body.count("wm-settings-card--secondary") == 3
     assert body.count("wm-settings-card--utility") == 1
 
 
@@ -64,9 +64,9 @@ def test_settings_page_has_one_primary_button(club_admin, login, club, settings)
     assert body.count("btn-primary") == 1
     # It's the "Save time zone" button
     assert "Save time zone" in body
-    # The other three buttons (weight, contact, test) are btn-outline-secondary
-    # Check that we have at least 3 btn-outline-secondary in the form actions areas
-    assert body.count("btn-outline-secondary") >= 3
+    # The other four buttons (weight, features, contact, test) are btn-outline-secondary
+    # Check that we have at least 4 btn-outline-secondary in the form actions areas
+    assert body.count("btn-outline-secondary") >= 4
 
 
 def test_settings_page_no_developer_text(club_admin, login, club, settings):

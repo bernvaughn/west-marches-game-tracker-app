@@ -1,0 +1,27 @@
+"""Read-only admin for wishlist entries."""
+
+from django.contrib import admin
+
+from .models import WishlistEntry
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    """Base admin that disables add, change, and delete."""
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(WishlistEntry)
+class WishlistEntryAdmin(ReadOnlyAdmin):
+    list_display = ["character", "item", "created"]
+    list_filter = ["character__club"]
+    search_fields = ["character__name", "item__name"]
+    ordering = ["-created"]
+    autocomplete_fields = ["character", "item"]

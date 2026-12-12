@@ -2,6 +2,8 @@
 
 from collections.abc import Callable
 
+from django.db.models import F
+
 from agent_access.models import ProposedItem, ProposedLine
 from downtime.models import DowntimeEntryItem
 from items.models import (
@@ -58,7 +60,18 @@ def _repoint_fk(source: Item, target: Item, log: Callable[[str], None]) -> dict[
         ("startingequipmentrequest_set", StartingEquipmentRequest, "item", None),
         ("junk_marks", JunkMark, "item", ["character"]),
         ("recent_picks", RecentItemPick, "item", ["membership"]),
+        # Generated items made from the merged item follow the survivor.
+        ("generated_items", Item, "base_item", ["enchantment", "enchantment_choice"]),
+        # Items that leave the merged item behind now leave the survivor.
+        ("left_behind_by", Item, "leaves_behind", None),
     ]
+
+    # The survivor itself may point at the source: that link would become a
+    # loop (target.leaves_behind == target), so clear it instead of repointing.
+    if target.leaves_behind_id == source.pk:
+        target.leaves_behind = None
+        target.save(update_fields=["leaves_behind"])
+        log("    Cleared survivor's leaves_behind self-link after merge")
 
     for accessor, model, fk_field, unique_with in relations:
         qs = getattr(source, accessor).all()
@@ -111,11 +124,22 @@ def _repoint_fk(source: Item, target: Item, log: Callable[[str], None]) -> dict[
             if updated:
                 log(f"    Repointed/merged {updated} {model.__name__}.{fk_field}")
 
+    # After repointing, clear any leaves_behind link that would now point at
+    # the item itself (the DB constraint item_not_leave_itself forbids it).
+    Item.objects.filter(leaves_behind=F("id")).update(leaves_behind=None)
+
     # Handle ProposedItem.approved_item (related_name="+", no accessor)
     proposed_items = ProposedItem.objects.filter(approved_item=source)
     pi_updated = proposed_items.update(approved_item=target)
     if pi_updated:
         log(f"    Repointed {pi_updated} ProposedItem.approved_item")
     counts["proposeditem_approved_item"] = pi_updated
+
+    # Bulk repoint skips signals, so sync the generated items made from the
+    # survivor so they stay in step with their base.
+    if counts.get("generated_items"):
+        from items.enchanting import sync_generated_items
+
+        sync_generated_items(base=target)
 
     return counts

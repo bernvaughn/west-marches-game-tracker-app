@@ -15,7 +15,7 @@ import pytest
 from accounts.club_seeding import seed_new_club
 from items.models import Item
 from items.pack_seeding import PACKS
-from items.seed_weights import NO_SRD_WEIGHT, STARTING_EQUIPMENT_WEIGHTS
+from items.seed_weights import NO_SRD_WEIGHT, STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
 from starting_equipment.seeding import BACKGROUND_EQUIPMENT, CLASS_EQUIPMENT
 
 pytestmark = [pytest.mark.django_db]
@@ -60,7 +60,11 @@ def test_no_name_in_both_tables():
 
 def test_every_seeded_name_is_covered():
     """Every seeded name has a weight or a no-SRD-weight entry."""
-    tables = {n.lower() for n in STARTING_EQUIPMENT_WEIGHTS} | {n.lower() for n in NO_SRD_WEIGHT}
+    tables = (
+        {n.lower() for n in STARTING_EQUIPMENT_WEIGHTS}
+        | {n.lower() for n in NO_SRD_WEIGHT}
+        | {n.lower() for n in STACKED_SEED_WEIGHTS}
+    )
     uncovered = {n for n in _seeded_names() if n.lower() not in tables}
     assert not uncovered, f"no weight and no no-weight entry: {sorted(uncovered)}"
 
@@ -87,6 +91,7 @@ def test_fresh_club_seeds_weights(club):
     # Case-insensitive tables: "Ink Pen" (Sage) and "Ink pen" (Scholar's pack)
     # resolve to one club item, matched case-insensitively by pack seeding.
     weights_lower = {k.lower(): v for k, v in STARTING_EQUIPMENT_WEIGHTS.items()}
+    stacked_lower = {k.lower(): v for k, v in STACKED_SEED_WEIGHTS.items()}
     no_weight_lower = {k.lower(): v for k, v in NO_SRD_WEIGHT.items()}
 
     for lower_name, (_exact_name, weight_hundredths) in items.items():
@@ -95,6 +100,28 @@ def test_fresh_club_seeds_weights(club):
             assert weight_hundredths == expected, (
                 f"{lower_name}: seeded {weight_hundredths}, expected {expected}"
             )
+        elif lower_name in stacked_lower:
+            weight_lb, weight_units = stacked_lower[lower_name]
+            expected = round(weight_lb * 100)
+            assert weight_hundredths == expected, (
+                f"{lower_name}: seeded {weight_hundredths}, expected {expected}"
+            )
         else:
             assert lower_name in no_weight_lower, f"{lower_name}: blank but not in NO_SRD_WEIGHT"
             assert weight_hundredths is None, f"{lower_name}: no-SRD-weight item has weight"
+
+
+def test_existing_item_keeps_admin_weight_after_reseed(club):
+    """Re-seeding starting equipment must not overwrite an admin-set weight."""
+    seed_new_club(club)
+    # Pre-set an admin weight on Arrows (0.10 lb, units 1)
+    arrows = Item.objects.get(club=club, name__iexact="Arrows")
+    arrows.weight_hundredth_lb = 10  # 0.10 lb
+    arrows.weight_units = 1
+    arrows.save(update_fields=["weight_hundredth_lb", "weight_units"])
+
+    seed_new_club(club)
+
+    arrows.refresh_from_db()
+    assert arrows.weight_hundredth_lb == 10, "admin weight_hundredth_lb must not be overwritten"
+    assert arrows.weight_units == 1, "admin weight_units must not be overwritten"

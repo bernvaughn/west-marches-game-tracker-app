@@ -54,7 +54,7 @@ def test_apply_creates_tags_and_tags_srd_items(club):
     out = run(club, apply=True)
 
     tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
-    assert tag_names == set(SRD_TAG_NAMES)
+    assert set(SRD_TAG_NAMES).issubset(tag_names)
 
     longsword = Item.objects.get(club=club, name="Longsword")
     assert set(longsword.tags.values_list("name", flat=True)) == {
@@ -180,11 +180,17 @@ def test_unknown_slug_raises(club):
 
 
 def test_new_club_has_item_tags(club):
-    """New clubs seeded via seed_new_club have the ten tags and tagged items."""
+    """New clubs seeded via seed_new_club have the ten SRD tags plus example enchantment tags."""
     seed_new_club(club)
 
     tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
-    assert tag_names == set(SRD_TAG_NAMES)
+    assert set(SRD_TAG_NAMES).issubset(tag_names)
+    assert {
+        "+1",
+        "mithral",
+        "warning",
+        "cursed",
+    }.issubset(tag_names)
 
     longsword = Item.objects.get(club=club, name="Longsword")
     assert set(longsword.tags.values_list("name", flat=True)) == {

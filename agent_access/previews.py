@@ -11,6 +11,16 @@ import copy
 
 from items.coin_range import format_coin_range
 
+from .change_kinds import (
+    starting_background_entry,
+    starting_background_entry_remove,
+    starting_class_entry,
+    starting_class_entry_remove,
+    starting_level_grant,
+    starting_level_remove,
+    starting_magic_entitlement,
+    starting_magic_remove,
+)
 from .change_kinds.downtime_action import _date_iso
 from .change_kinds.item import item_names
 from .change_kinds.rotation import find_rotation, rotation_fields, shop_labels
@@ -168,10 +178,13 @@ def _item_from_fields(fields):
         no_starting_equipment=bool(fields.get("no_starting_equipment", False)),
         unit_name=fields.get("unit_name", ""),
         value_units=fields.get("value_units", 1) or 1,
+        weight_units=fields.get("weight_units", 1) or 1,
         weight_hundredth_lb=weight_hundredths,
         coins_min_cp=fields.get("coins_min_cp"),
         coins_max_cp=fields.get("coins_max_cp"),
         coins_round_cp=fields.get("coins_round_cp"),
+        leaves_behind_id=fields.get("leaves_behind_item_id"),
+        leaves_behind_qty=fields.get("leaves_behind_qty", 1) or 1,
     )
 
 
@@ -213,9 +226,12 @@ def _item_changed_fields(base_item, effective_item, payload):
         "no_starting_equipment": "no_starting_equipment",
         "unit_name": "unit_name",
         "value_units": "value_units",
+        "weight_units": "weight_units",
         "coins_min_cp": "coins_min_cp",
         "coins_max_cp": "coins_max_cp",
         "coins_round_cp": "coins_round_cp",
+        "leaves_behind_item_id": "leaves_behind_id",
+        "leaves_behind_qty": "leaves_behind_qty",
     }
     for key, attr in field_attrs.items():
         if key in payload:
@@ -678,6 +694,15 @@ PREVIEWS = {
     "rotation_retire": preview_rotation,
     "feature_request": preview_plain_text,
     "retire": preview_plain_text,
+    # Starting equipment kinds share one review template (stubs for now).
+    "starting_class_entry": starting_class_entry.preview,
+    "starting_class_entry_remove": starting_class_entry_remove.preview,
+    "starting_background_entry": starting_background_entry.preview,
+    "starting_background_entry_remove": starting_background_entry_remove.preview,
+    "starting_level_grant": starting_level_grant.preview,
+    "starting_level_remove": starting_level_remove.preview,
+    "starting_magic_entitlement": starting_magic_entitlement.preview,
+    "starting_magic_remove": starting_magic_remove.preview,
 }
 
 

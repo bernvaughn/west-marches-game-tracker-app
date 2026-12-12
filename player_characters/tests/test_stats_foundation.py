@@ -290,16 +290,15 @@ def test_nav_entry_url_correct(client, club, player, login):
 
 
 def test_shortcut_order_after_fallen(client, club, player, login):
-    """Stats shortcut (60) should appear after The Fallen (59)."""
+    # The Fallen left the top bar (U238/U239); Stats stays. The Fallen remains
+    # in the side menu, so it is no longer ordered against Stats in the bar.
     client = login(player)
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     content = resp.content.decode()
-    fallen_pos = content.find("The Fallen")
-    stats_pos = content.find("Stats")
-    # Both should be present and Fallen should come before Stats
-    assert fallen_pos != -1
-    assert stats_pos != -1
-    assert fallen_pos < stats_pos
+    bar = content[content.index('<nav class="site-header') : content.index("</nav>")]
+    assert 'aria-label="The Fallen"' not in bar
+    assert 'aria-label="Stats"' in bar
+    assert "The Fallen" in content
 
 
 # ---------------------------------------------------------------------------

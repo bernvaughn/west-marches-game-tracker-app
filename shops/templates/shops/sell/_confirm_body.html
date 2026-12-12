@@ -1,4 +1,5 @@
-{% load coins units quest_needs %}
+{% load coins units quest_needs life_tags %}
+{% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div>{% lock_link character error %}</div>{% endif %}
 <dl class="wm-dl wm-shop-sums">
   {% include "shops/_sell_rate.html" %}
   <dt>Units</dt><dd>{{ unit_text }}</dd>

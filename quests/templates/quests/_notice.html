@@ -44,5 +44,8 @@
   {% if progress.missing_total %}<p class="wm-notice-short">{{ progress.missing_total }} more</p>{% endif %}
   {% endif %}
   {% if quest.left is not None %}<p class="wm-notice-left">{{ quest.left }} left</p>{% elif club_left is not None %}<p class="wm-notice-left">{{ club_left }} left</p>{% endif %}
+  {% if quest.lock_reason %}
+  <p class="wm-notice-short">{{ quest.lock_reason }}{% if quest.lock_url %} <a href="{{ quest.lock_url }}">Claim your starting items</a>.{% endif %}</p>
+  {% endif %}
   {% if turn_in_url and character %}<form method="post" action="{{ turn_in_url }}" class="wm-notice-turnin">{% csrf_token %}<button type="submit" class="btn btn-primary btn-sm">Turn in as {{ character.name }}</button></form>{% endif %}
 </article>

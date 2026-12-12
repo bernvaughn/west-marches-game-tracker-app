@@ -18,6 +18,10 @@ from agent_access.mcp.limits import (
     RARITIES,
 )
 from items.coin_range import validate_coin_range
+from items.leaves_behind import (
+    MAX_LEAVES_BEHIND_QTY,
+    validate_leaves_behind_target,
+)
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from items.weights import format_weight  # noqa: F401 (re-exported)
 
@@ -43,6 +47,7 @@ ITEM_FIELDS = [
     "magic_type",
     "value_cp",
     "weight_lb",
+    "weight_units",
     "is_container",
     "is_stacked",
     "no_starting_equipment",
@@ -52,6 +57,8 @@ ITEM_FIELDS = [
     "coins_min_cp",
     "coins_max_cp",
     "coins_round_cp",
+    "leaves_behind_item_id",
+    "leaves_behind_qty",
 ]
 
 
@@ -87,6 +94,7 @@ def item_fields(item) -> dict:
         "magic_type": item.magic_type,
         "value_cp": item.value_cp,
         "weight_lb": _weight_lb(item.weight_hundredth_lb),
+        "weight_units": item.weight_units,
         "is_container": item.is_container,
         "is_stacked": item.is_stacked,
         "no_starting_equipment": item.no_starting_equipment,
@@ -95,6 +103,8 @@ def item_fields(item) -> dict:
         "coins_min_cp": item.coins_min_cp,
         "coins_max_cp": item.coins_max_cp,
         "coins_round_cp": item.coins_round_cp,
+        "leaves_behind_item_id": item.leaves_behind_id,
+        "leaves_behind_qty": item.leaves_behind_qty,
     }
 
 
@@ -275,7 +285,29 @@ def validate_value_units(value):
     return val
 
 
-def validate_stack_rules(is_stacked, unit_name, value_units, is_container):
+def validate_weight_units(value):
+    """Validate weight_units: whole number, 1 to MAX_INT."""
+    try:
+        val = int(value)
+    except (TypeError, ValueError) as err:
+        raise ChangeInvalid(
+            "weight_units must be a whole number of 1 or more.",
+            errors={"weight_units": "weight_units must be a whole number of 1 or more."},
+        ) from err
+    if val < 1:
+        raise ChangeInvalid(
+            "weight_units must be 1 or more.",
+            errors={"weight_units": "weight_units must be 1 or more."},
+        )
+    if val > MAX_INT:
+        raise ChangeInvalid(
+            f"weight_units exceeds the maximum of {MAX_INT}.",
+            errors={"weight_units": f"weight_units exceeds the maximum of {MAX_INT}."},
+        )
+    return val
+
+
+def validate_stack_rules(is_stacked, unit_name, value_units, weight_units, is_container):
     """Validate stacked/container rules (mirror the form)."""
     if is_stacked and is_container:
         raise ChangeInvalid(
@@ -287,8 +319,10 @@ def validate_stack_rules(is_stacked, unit_name, value_units, is_container):
             "A stacked item needs a unit name.",
             errors={"unit_name": "A stacked item needs a unit name."},
         )
-    if not is_stacked and (unit_name or value_units != 1):
-        msg = "A non-stacked item cannot have a unit name or value_units other than 1."
+    if not is_stacked and (unit_name or value_units != 1 or weight_units != 1):
+        msg = (
+            "A non-stacked item cannot have a unit name, value_units, or weight_units other than 1."
+        )
         raise ChangeInvalid(
             msg,
             errors={"is_stacked": msg},
@@ -674,6 +708,82 @@ def validate_container_slots_config(club, cleaned_slots, container_pk=None):
     return True
 
 
+def validate_leaves_behind_fields(club, raw, item=None, current=None):
+    """Validate leaves_behind_item_id / leaves_behind_qty from raw input.
+
+    ``item`` is the item being updated (None on create). ``current`` holds the
+    item's current values; unset keys keep them. Returns a cleaned dict with
+    ``leaves_behind_item_id`` (int or None) and ``leaves_behind_qty`` (int).
+    A blank string or None for leaves_behind_item_id clears the link.
+    Raises ChangeInvalid naming the offending field.
+    """
+    from django.core.exceptions import ValidationError
+
+    current = current or {}
+
+    def eff(key, fallback):
+        if key in raw:
+            return raw[key]
+        return current.get(key, fallback)
+
+    # Quantity: whole number 1..MAX_LEAVES_BEHIND_QTY; bool refused; blank
+    # means the default of 1; digit strings accepted (like the coin fields).
+    qty_raw = eff("leaves_behind_qty", 1)
+    msg = f"leaves_behind_qty must be a whole number from 1 to {MAX_LEAVES_BEHIND_QTY}."
+    if isinstance(qty_raw, bool):
+        raise ChangeInvalid(msg, errors={"leaves_behind_qty": msg})
+    if qty_raw is None or qty_raw == "":
+        qty = 1
+    else:
+        try:
+            qty = int(qty_raw)
+        except (TypeError, ValueError) as err:
+            raise ChangeInvalid(msg, errors={"leaves_behind_qty": msg}) from err
+    if not 1 <= qty <= MAX_LEAVES_BEHIND_QTY:
+        raise ChangeInvalid(
+            f"leaves_behind_qty must be from 1 to {MAX_LEAVES_BEHIND_QTY}.",
+            errors={
+                "leaves_behind_qty": f"leaves_behind_qty must be from 1 to {MAX_LEAVES_BEHIND_QTY}."
+            },
+        )
+
+    # Target: blank/None clears; otherwise an item id in this club.
+    target_raw = eff("leaves_behind_item_id", None)
+    target = None
+    if target_raw not in (None, ""):
+        if isinstance(target_raw, bool):
+            msg = "leaves_behind_item_id must be an item id, not a boolean."
+            raise ChangeInvalid(msg, errors={"leaves_behind_item_id": msg})
+        if isinstance(target_raw, str) and not target_raw.lstrip("-+").isdigit():
+            msg = "leaves_behind_item_id must be an item id."
+            raise ChangeInvalid(msg, errors={"leaves_behind_item_id": msg})
+        try:
+            target_id = int(target_raw)
+        except (TypeError, ValueError) as err:
+            msg = "leaves_behind_item_id must be an item id."
+            raise ChangeInvalid(msg, errors={"leaves_behind_item_id": msg}) from err
+        target = Item.objects.for_club(club).filter(pk=target_id).first()
+        if target is None:
+            msg = f"No item with id {target_id} in this club."
+            raise ChangeInvalid(msg, errors={"leaves_behind_item_id": msg})
+
+    # Shared rules: same club, not itself, not retired (unless unchanged), no loops.
+    if target is not None:
+        check_item = item if item is not None else Item(club=club)
+        try:
+            validate_leaves_behind_target(check_item, target)
+        except ValidationError as exc:
+            raise ChangeInvalid(
+                "; ".join(exc.messages),
+                errors={"leaves_behind_item_id": list(exc.messages)},
+            ) from exc
+
+    return {
+        "leaves_behind_item_id": target.pk if target is not None else None,
+        "leaves_behind_qty": qty,
+    }
+
+
 def apply_fields(item, cleaned):
     """Apply cleaned proposal fields to an Item instance (no save)."""
     item.name = cleaned["name"]
@@ -686,6 +796,7 @@ def apply_fields(item, cleaned):
     item.magic_type = cleaned.get("magic_type", "")
     item.value_cp = cleaned.get("value_cp", 0)
     item.weight_hundredth_lb = cleaned.get("weight_hundredth_lb")
+    item.weight_units = cleaned.get("weight_units", 1)
     item.is_container = cleaned.get("is_container", False)
     item.is_stacked = cleaned.get("is_stacked", False)
     item.no_starting_equipment = cleaned.get("no_starting_equipment", False)
@@ -694,19 +805,21 @@ def apply_fields(item, cleaned):
     item.coins_min_cp = cleaned.get("coins_min_cp")
     item.coins_max_cp = cleaned.get("coins_max_cp")
     item.coins_round_cp = cleaned.get("coins_round_cp")
+    if "leaves_behind_item_id" in cleaned:
+        item.leaves_behind_id = cleaned["leaves_behind_item_id"]
+    if "leaves_behind_qty" in cleaned:
+        item.leaves_behind_qty = cleaned["leaves_behind_qty"] or 1
 
 
 def comparable_fields(recorded: dict, current: dict) -> dict:
-    """Return `current`, dropping `no_starting_equipment` when `recorded` lacks it.
+    """Return `current`, dropping keys `recorded` lacks.
 
-    Old proposals (saved before no_starting_equipment existed) have no such key
-    in their snapshots. Comparing the full current dict against them would flag
-    the new field as a change. Dropping it from the comparison side avoids that
-    without skipping any other field.
+    Old proposals (saved before no_starting_equipment or weight_units existed)
+    have no such keys in their snapshots. Comparing the full current dict
+    against them would flag new fields as changes. Dropping them from the
+    comparison side avoids that without skipping any other field.
     """
-    if "no_starting_equipment" not in recorded:
-        return {k: v for k, v in current.items() if k != "no_starting_equipment"}
-    return current
+    return {k: v for k, v in current.items() if k in recorded}
 
 
 def replace_slots(item, cleaned_slots):

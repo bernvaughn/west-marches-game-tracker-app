@@ -79,11 +79,13 @@ INSTALLED_APPS = [
     "map",
     "quests",
     "downtime",
+    "wishlist",
     "agent_access",
     "starting_equipment",
     "mail",
     "play_sessions",
     "player_items",
+    "pets",
 ]
 
 MIDDLEWARE = [

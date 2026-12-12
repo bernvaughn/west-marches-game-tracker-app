@@ -23,6 +23,9 @@ from django.contrib import admin as django_admin
 LEFT_OUT_ON_PURPOSE = {
     # mail: holds message bodies with live tokens, deleted after sending
     "mail.EmailPayload",
+    # pets: P8 registers the admin for Pet and PetHistory
+    "pets.Pet",
+    "pets.PetHistory",
 }
 
 

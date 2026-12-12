@@ -13,12 +13,8 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U61")]
 SHORTCUTS = {
     "Dashboard": ("accounts:player_dashboard", "home"),
     "Character": ("characters:mine", "character"),
-    "Map": ("map:index", "map"),
-    "Quests": ("quests:index", "quests"),
     "Sessions": ("play_sessions:calendar", "sessions"),
-    "Shops": ("shops:index", "items"),
-    "Downtime": ("downtime:play", "downtime"),
-    "The Fallen": ("characters:fallen", "character"),
+    "Town": ("shops:index", "items"),
     "Stats": ("characters:stats", "character"),
 }
 
@@ -196,11 +192,71 @@ def test_no_dropdown_menus_in_bar(login, club, club_admin):
         assert dead not in b
 
 
+def shortcut_labels(body):
+    """Labels of the top bar shortcuts, in DOM order."""
+    return re.findall(
+        r'<a[^>]*class="[^"]*wm-shortcut[^"]*"[^>]*aria-label="([^"]+)"',
+        body,
+    )
+
+
 def test_shortcut_ranks_in_order(login, club, player):
     b = bar(home(login, player, club))
-    pos = [b.index(f"wm-shortcut-rank-{i}") for i in range(1, 7)]
+    pos = [b.index(f"wm-shortcut-rank-{i}") for i in range(1, 6)]
     assert pos == sorted(pos)
-    assert b.count("data-wm-tooltip") >= 7
+    assert b.count("data-wm-tooltip") >= 5
+
+
+@pytest.mark.story("U238")
+def test_top_bar_exact_label_order(login, club, player):
+    """The bar shows exactly Dashboard, Character, Town, Sessions, Stats."""
+    labels = shortcut_labels(bar(home(login, player, club)))
+    assert labels == ["Dashboard", "Character", "Town", "Sessions", "Stats"]
+
+
+@pytest.mark.story("U239")
+def test_top_bar_five_links_rest_in_side_menu(login, club, player):
+    """Only five links are in the bar; Quests, Downtime, Map and The Fallen
+    live in the side menu. There is no Shops entry; Town is in Items."""
+    labels = shortcut_labels(bar(home(login, player, club)))
+    assert labels == ["Dashboard", "Character", "Town", "Sessions", "Stats"]
+    b = bar(home(login, player, club))
+    for missing in ("Quests", "Downtime", "Map", "The Fallen"):
+        assert f'aria-label="{missing}"' not in b
+    assert 'aria-label="Shops"' not in b
+    assert 'aria-label="Town"' in b
+    panel_body = panel(home(login, player, club))
+    menu_links = re.findall(r'<a class="wm-menu-link[^>]*>.*?</a>', panel_body, re.S)
+    menu_labels = {re.sub(r"<[^>]+>", "", m).strip() for m in menu_links}
+    assert "Shops" not in menu_labels
+    assert "Town" in menu_labels
+    assert reverse("quests:index", args=[club.slug]) in section(home(login, player, club), "quests")
+    assert reverse("downtime:play", args=[club.slug]) in section(
+        home(login, player, club), "downtime"
+    )
+    assert reverse("map:index", args=[club.slug]) in section(home(login, player, club), "map")
+    assert reverse("characters:fallen", args=[club.slug]) in section(
+        home(login, player, club), "character"
+    )
+    assert reverse("shops:index", args=[club.slug]) in section(home(login, player, club), "items")
+
+
+@pytest.mark.story("U238")
+def test_shortcuts_for_still_reaches_moved_links(rf, login, club, player):
+    """shortcuts_for still lists quests, map, downtime and shops with URLs,
+    even though they are no longer top bar shortcuts."""
+    from accounts.keyboard_shortcuts import shortcuts_for
+    from accounts.models import Membership
+
+    request = rf.get("/")
+    request.user = player
+    request.club = club
+    request.membership = Membership.objects.filter(user=player, club=club).first()
+    result = shortcuts_for(request)
+    by_id = {sc["id"]: sc for sc in result}
+    for sc_id in ("quests", "map", "downtime", "shops"):
+        assert sc_id in by_id, f"{sc_id} shortcut missing"
+        assert by_id[sc_id]["url"] is not None, f"{sc_id} shortcut has no URL"
 
 
 @pytest.mark.story("U121")

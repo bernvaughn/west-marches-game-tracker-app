@@ -56,4 +56,5 @@ CARD = Card(
     position=40,
     build=build,
     template="player_characters/stats/cards/junk_for_sale.html",
+    feature="shops",
 )

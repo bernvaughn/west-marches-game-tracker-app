@@ -27,7 +27,7 @@ from .server import ToolError, agent_tool
 _serialize_change = partial(serialize_change)
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="shops")
 def list_shops(ctx) -> dict[str, Any]:
     """List all shops in this club. Stock is left to get_shop (keeps list small)."""
     shops = Shop.objects.for_club(ctx.club).order_by("name", "keeper_name", "id")
@@ -52,7 +52,7 @@ def list_shops(ctx) -> dict[str, Any]:
     }
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="shops")
 def get_shop(ctx, shop_id: int) -> dict[str, Any]:
     """Get a single shop by id, including its stock. Returns only shops in this club.
 
@@ -91,7 +91,7 @@ def get_shop(ctx, shop_id: int) -> dict[str, Any]:
     }
 
 
-@agent_tool
+@agent_tool(feature="shops")
 def propose_shop(
     ctx,
     mcp_ctx: Context,
@@ -199,7 +199,7 @@ def propose_shop(
     )
 
 
-@agent_tool
+@agent_tool(feature="shops")
 def propose_shop_stock(
     ctx,
     mcp_ctx: Context,

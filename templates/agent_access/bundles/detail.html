@@ -3,7 +3,7 @@
 {% block content %}
 {% url 'agent_access:changes' club.slug as back_url %}{% include "components/back_link.html" with url=back_url label="Back to proposed changes" %}
 {% with name=parent.payload.name|default:"Bundle" %}
-{% include "components/page_header.html" with title="Bundle proposal" subtitle="Items first, then shops, then stock, then the rotation, then the action, then the quest." %}
+{% include "components/page_header.html" with title="Bundle proposal" subtitle="Retires and updates first, then items, then shops, then stock, then the rotation, then the action, then the quest." %}
 {% endwith %}
 <p>{% include "components/status_badge.html" with value=parent.status text=parent.get_status_display %}</p>
 {% if parent.note %}
@@ -15,11 +15,11 @@
 <p><strong>Changed at:</strong> {{ parent.changed_at|date:"Y-m-d H:i" }}</p>
 {% endif %}
 
-{% include "components/card_open.html" with title="Children" subtitle="Approved, rejected or undone together. Items first, then shops, then stock, then the rotation, then the action, then the quest." %}
+{% include "components/card_open.html" with title="Children" subtitle="Approved, rejected or undone together. Retires and updates first, then items, then shops, then stock, then the rotation, then the action, then the quest." %}
 {% for card in cards %}
 {% include "components/card_open.html" with title=card.child.temp_id subtitle=card.kind_label %}
 <p><strong>Name:</strong> {{ card.name }}</p>
-<p>{% include "components/status_badge.html" with value=card.status text=card.status_display %}</p>
+<p>{% include "components/status_badge.html" with value=card.status text=card.status_display %}{% if card.feature_off %} <span class="wm-badge wm-badge--warning">Feature off</span>{% endif %}</p>
 {% if card.similar_warning %}
 {% include "components/alert.html" with level="warning" title="Similar item names" text=card.similar_warning %}
 {% endif %}
@@ -32,10 +32,14 @@
 {% if card.waiting %}
 {% include "components/alert.html" with level="warning" title="Waiting for" text=card.waiting|join:", " %}
 {% elif card.status == "pending" %}
-<form class="wm-form d-inline" method="post" action="{% url 'agent_access:bundle_child_approve' club.slug parent.pk card.child.pk %}">
-  {% csrf_token %}
-  <button class="btn btn-outline-success" type="submit">Approve this {{ card.kind_label|lower }}</button>
-</form>
+  {% if card.feature_off %}
+    <p>Waiting: {{ card.feature_off_label }} is off.</p>
+  {% else %}
+    <form class="wm-form d-inline" method="post" action="{% url 'agent_access:bundle_child_approve' club.slug parent.pk card.child.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-outline-success" type="submit">Approve this {{ card.kind_label|lower }}</button>
+    </form>
+  {% endif %}
 {% endif %}
 {% if card.status == "approved" and card.created_url %}
 <a class="btn btn-outline-primary btn-sm" href="{{ card.created_url }}" role="button">View created {{ card.kind_label|lower }}</a>
@@ -61,7 +65,7 @@
 {% include "components/card_close.html" %}
 {% elif parent.status == "approved" %}
 {% include "components/card_open.html" with title="Undo the whole bundle" %}
-<p class="text-danger">Undoing reverses every approved child in reverse order: quest, action, rotation, stock, shops, items.</p>
+<p class="text-danger">Undoing reverses every approved child in reverse order: quest, action, rotation, stock, shops, new items, updates, retires.</p>
 <form class="wm-form" method="post" action="{% url 'agent_access:bundle_undo' club.slug parent.pk %}">
   {% csrf_token %}
   <button class="btn btn-outline-danger" type="submit">Undo bundle</button>

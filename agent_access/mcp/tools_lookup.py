@@ -11,6 +11,7 @@ from accounts.permissions import can_see_gm_details
 from items.coin_range import format_coin_range
 from items.containers import loot_preview
 from items.models import ContainerSlot, ContainerSlotOption, Item
+from items.weights import format_item_weight
 from ledger.coins import format_coins
 from player_characters.models import Character
 from quests.models import Quest
@@ -18,16 +19,6 @@ from quests.models import Quest
 from .limits import MAGIC_TYPES, RARITIES
 from .paging import paginate
 from .server import ToolError, agent_tool
-
-
-def _format_weight(hundredths, precision=1):
-    """Format weight in hundredths of a pound as a string."""
-    if hundredths is None:
-        return "not listed"
-    pounds = Decimal(hundredths) / Decimal(100)
-    quantizer = Decimal(10) ** -precision
-    rounded = pounds.quantize(quantizer, rounding=ROUND_HALF_UP)
-    return f"{rounded:.{precision}f} lb"
 
 
 def _format_weight_lb_string(hundredths):
@@ -194,6 +185,25 @@ def search_items(
     `rarity` and `weight` (no `gm_details`, `loot` or `description`).
     Use the returned `id` in `propose_awards`. If no catalogue item fits the
     loot, call `propose_item` instead of guessing.
+
+    Price and weight fields: value_cp is the price of value_units units, not
+    of one unit (value_units defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
+    value_units=20, unit_name=arrow. Weight works the same way: weight_lb is
+    the weight of weight_units units.
+    Item reads return several weight fields, and none of them is the weight of a
+    single unit. weight_hundredth_lb is the stored weight in hundredths of a
+    pound for weight_units units (None means not listed). weight_units says how
+    many units that weight covers (default 1). weight_lb (get_item only) is the
+    same weight in pounds as a two-decimal string (for example "0.50"), or None
+    when not listed. weight is a display string: for a stacked item
+    "0.50 lb per 1,000 ball bearings" (the bundle rate for weight_units units),
+    for a non-stacked item "1.3 lb", or "not listed" when no weight is set.
+    weight_per_unit (search_items, stacked rows only) is the same display string
+    as weight, so it is the bundle rate per weight_units units, not the weight of
+    one single unit.
+    Compact rows return only `weight`; full rows also return
+    `weight_hundredth_lb`, `weight_units` and, for stacked items,
+    `weight_per_unit`. `weight_lb` is not returned here (use `get_item`).
     """
     rarity = (rarity or "").strip()
     if rarity and rarity not in RARITIES:
@@ -258,7 +268,8 @@ def search_items(
             "unit_name": item.unit_name if item.is_stacked else "",
             "value_units": item.value_units if item.is_stacked else 1,
             "weight_hundredth_lb": item.weight_hundredth_lb,
-            "weight": _format_weight(item.weight_hundredth_lb),
+            "weight_units": item.weight_units,
+            "weight": format_item_weight(item),
             "coins_min_cp": item.coins_min_cp,
             "coins_max_cp": item.coins_max_cp,
             "coins_round_cp": item.coins_round_cp,
@@ -266,6 +277,9 @@ def search_items(
             "coins_min": format_coins(item.coins_min_cp) or None,
             "coins_max": format_coins(item.coins_max_cp) or None,
             "coins_round": format_coins(item.coins_round_cp) or None,
+            "leaves_behind_item_id": item.leaves_behind_id,
+            "leaves_behind_name": item.leaves_behind.name if item.leaves_behind_id else None,
+            "leaves_behind_qty": item.leaves_behind_qty,
         }
         # Additive fields: kept separate so in-progress output tasks merge cleanly.
         item_data["rarity"] = item.rarity
@@ -283,7 +297,7 @@ def search_items(
             )
             continue
         if item.is_stacked:
-            item_data["weight_per_unit"] = _format_weight(item.weight_hundredth_lb)
+            item_data["weight_per_unit"] = format_item_weight(item)
             # bundle_units would need to be provided by the caller
         if item.is_container:
             # Build preview; unknowns always masked in search_items (matching main behavior)
@@ -306,7 +320,7 @@ def search_items(
     }
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="quests")
 def list_quests(
     ctx, search: str = "", status: str = "live", limit: int = 25, offset: int = 0
 ) -> dict[str, Any]:
@@ -364,7 +378,7 @@ def list_quests(
     }
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="quests")
 def get_quest(ctx, quest_id: int) -> dict[str, Any]:
     """Get a single quest by ID with its requirements and rewards.
 
@@ -479,6 +493,22 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
     `coin_range` (formatted range text, "" when none) and formatted
     `coins_min`, `coins_max`, `coins_round` (None when unset). The range is
     never GM-masked.
+
+    Price and weight fields: value_cp is the price of value_units units, not
+    of one unit (value_units defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
+    value_units=20, unit_name=arrow. Weight works the same way: weight_lb is
+    the weight of weight_units units.
+    Item reads return several weight fields, and none of them is the weight of a
+    single unit. weight_hundredth_lb is the stored weight in hundredths of a
+    pound for weight_units units (None means not listed). weight_units says how
+    many units that weight covers (default 1). weight_lb (get_item only) is the
+    same weight in pounds as a two-decimal string (for example "0.50"), or None
+    when not listed. weight is a display string: for a stacked item
+    "0.50 lb per 1,000 ball bearings" (the bundle rate for weight_units units),
+    for a non-stacked item "1.3 lb", or "not listed" when no weight is set.
+    weight_per_unit (search_items, stacked rows only) is the same display string
+    as weight, so it is the bundle rate per weight_units units, not the weight of
+    one single unit.
     """
     item = Item.objects.for_club(ctx.club).filter(pk=item_id).first()
     if not item:
@@ -498,7 +528,9 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "value_cp": item.value_cp,
         "value": format_coins(item.value_cp),
         "weight_hundredth_lb": item.weight_hundredth_lb,
+        "weight_units": item.weight_units,
         "weight_lb": _format_weight_lb_string(item.weight_hundredth_lb),
+        "weight": format_item_weight(item),
         "is_container": item.is_container,
         "is_stacked": item.is_stacked,
         "no_starting_equipment": item.no_starting_equipment,
@@ -511,7 +543,14 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "coins_min": format_coins(item.coins_min_cp) or None,
         "coins_max": format_coins(item.coins_max_cp) or None,
         "coins_round": format_coins(item.coins_round_cp) or None,
+        "leaves_behind_item_id": item.leaves_behind_id,
+        "leaves_behind_name": item.leaves_behind.name if item.leaves_behind_id else None,
+        "leaves_behind_qty": item.leaves_behind_qty,
         "retired": item.retired,
+        "base_item_id": item.base_item_id,
+        "base_item_name": item.base_item.name if item.base_item_id else None,
+        "enchantment": item.enchantment.name_pattern if item.enchantment_id else None,
+        "enchantment_choice": item.enchantment_choice or None,
     }
     if can_see_gm:
         data["gm_details"] = item.gm_details
@@ -556,3 +595,32 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
                 )
 
     return data
+
+
+@agent_tool(read_only=True)
+def get_item_usage(ctx, item_id: int) -> dict[str, Any]:
+    """Get a full report of where an item is used in this club.
+
+    Returns a structured report with lists (capped at 25 rows each) and totals,
+    plus aggregate counts. Retired items are allowed. Callers who cannot see
+    GM details get unknown container slots omitted from lists and totals.
+    Sections:
+    - container_slots: loot table entries (container name, slot, chance, unknown, options)
+    - shop_stock: shop stock lines (shop name, quantity, bundle_units)
+    - quest_requirements: quest item requirements (quest name, quantity)
+    - quest_rewards: quest item rewards (quest name, quantity, coins)
+    - downtime_rewards: downtime entry rewards (action name, entry label, quantity)
+    - starting_equipment: starting equipment lines (template, class/background, quantity)
+    - counts: aggregate counts only (characters_holding, units_held, stalls,
+      starting_requests, magic_slots, pending_batch_lines)
+    - total_references: sum of all list totals + counts
+    """
+    from accounts.permissions import can_see_gm_details
+    from items.where_used import item_usage
+
+    item = Item.objects.for_club(ctx.club).filter(pk=item_id).first()
+    if not item:
+        raise ToolError(f"No item with id {item_id} in this club.")
+
+    can_see_gm = can_see_gm_details(ctx.user, ctx.club)
+    return item_usage(ctx.club, item, can_see_gm=can_see_gm)

@@ -156,7 +156,7 @@ def test_new_clubs_seed_with_weights(club):
     assert w["Sack"] == 50  # 0.5 lb, general-store-only
     assert w["Acid"] == 100  # 1 lb, general-store-only
     assert w["Chain"] == 1000  # 10 lb, general-store-only
-    assert w["Arrows"] == 5  # 0.05 lb per arrow (stacked)
+    assert w["Arrows"] == 100  # 1 lb per 20 arrows (stacked, weight_units=20)
     assert w["Leather Armor"] == 1000  # starting equipment, 10 lb
     assert w["Longsword"] == 300  # starting equipment, 3 lb
     assert w["Backpack"] == 500  # pack content / starting equipment, 5 lb
@@ -184,3 +184,156 @@ def test_all_seeded_weight_names_are_known(club):
     gear_names = {gear.name for gear in GENERAL_STORE_GEAR}
     se_names = set(STARTING_EQUIPMENT_WEIGHTS)
     assert names <= gear_names | se_names
+
+
+# =============================================================================
+# Stale weight correction tests (U205)
+# =============================================================================
+
+
+def test_stale_stacked_weights_corrected(club):
+    """Old per-unit stacked weights are corrected to bundle weights."""
+    Item.objects.create(
+        club=club,
+        name="Ball Bearings",
+        weight_hundredth_lb=100,
+        weight_units=1,
+        is_stacked=True,
+        unit_name="ball bearing",
+    )  # was 1 lb per ball bearing
+    Item.objects.create(
+        club=club,
+        name="Caltrops",
+        weight_hundredth_lb=100,
+        weight_units=1,
+        is_stacked=True,
+        unit_name="caltrop",
+    )  # was 1 lb per caltrop
+    Item.objects.create(
+        club=club,
+        name="Spikes, Iron",
+        weight_hundredth_lb=500,
+        weight_units=1,
+        is_stacked=True,
+        unit_name="iron spike",
+    )  # was 5 lb per spike
+    Item.objects.create(
+        club=club,
+        name="Crossbow Bolts",
+        weight_hundredth_lb=10,
+        weight_units=1,
+        is_stacked=True,
+        unit_name="crossbow bolt",
+    )  # was 0.1 lb per bolt
+    Item.objects.create(
+        club=club,
+        name="Arrows",
+        weight_hundredth_lb=5,
+        weight_units=1,
+        is_stacked=True,
+        unit_name="arrow",
+    )  # was 0.05 lb per arrow
+
+    run(club, apply=True)
+
+    w = weights(club)
+    # Ball Bearings: 1.00 lb per 1 ball bearing -> 2 lb per 1000
+    assert w["Ball Bearings"] == 200
+    # Caltrops: 1.00 lb per 1 caltrop -> 2 lb per 20
+    assert w["Caltrops"] == 200
+    # Spikes Iron: 5.00 lb per 1 spike -> 5 lb per 10
+    assert w["Spikes, Iron"] == 500
+    # Crossbow Bolts: 0.10 lb per 1 bolt -> 1.5 lb per 20
+    assert w["Crossbow Bolts"] == 150
+    # Arrows: 0.05 lb per 1 arrow -> 1 lb per 20
+    assert w["Arrows"] == 100
+
+
+def test_admin_value_not_overwritten(club):
+    """An admin-set weight that is not a stale value is never overwritten."""
+    Item.objects.create(
+        club=club,
+        name="Arrows",
+        weight_hundredth_lb=999,
+        weight_units=1,
+        is_stacked=True,
+        unit_name="arrow",
+    )
+
+    out = run(club, apply=True)
+
+    w = weights(club)
+    assert w["Arrows"] == 999
+    assert "not overwritten" in out
+
+
+def test_blank_weight_filled_for_stacked(club):
+    """A blank weight for a stacked seeded item gets the correct bundle weight."""
+    Item.objects.create(
+        club=club,
+        name="Arrows",
+        weight_hundredth_lb=None,
+        weight_units=20,
+        is_stacked=True,
+        unit_name="arrow",
+    )
+
+    run(club, apply=True)
+
+    w = weights(club)
+    assert w["Arrows"] == 100
+
+
+def test_dry_run_writes_nothing_for_stale(club):
+    """Dry run reports stale corrections but writes nothing."""
+    Item.objects.create(
+        club=club,
+        name="Ball Bearings",
+        weight_hundredth_lb=100,
+        weight_units=1,
+        is_stacked=True,
+        unit_name="ball bearing",
+    )
+
+    before = weights(club)
+    out = run(club)
+
+    assert "DRY RUN" in out
+    assert weights(club) == before
+
+
+def test_second_apply_changes_nothing_for_stale(club):
+    """A second apply after stale correction changes nothing (idempotent)."""
+    Item.objects.create(
+        club=club,
+        name="Ball Bearings",
+        weight_hundredth_lb=100,
+        weight_units=1,
+        is_stacked=True,
+        unit_name="ball bearing",
+    )
+
+    run(club, apply=True)
+    w1 = weights(club)
+    assert w1["Ball Bearings"] == 200
+
+    out = run(club, apply=True)
+    w2 = weights(club)
+    assert w2 == w1
+    assert "Weights corrected: 0" in out
+
+
+def test_blank_fill_non_stacked_keeps_weight_units_one(club):
+    """Blank-fill for a non-stacked item keeps weight_units = 1."""
+    Item.objects.create(
+        club=club,
+        name="Arrows",
+        weight_hundredth_lb=None,
+        is_stacked=False,
+    )
+
+    run(club, apply=True)
+
+    arrows = Item.objects.get(club=club, name="Arrows")
+    assert arrows.weight_hundredth_lb == 100  # 1 lb per 20 from seed
+    assert arrows.weight_units == 1  # non-stacked keeps default 1

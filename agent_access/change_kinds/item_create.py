@@ -10,10 +10,12 @@ from .item import (
     active_name_clash,
     format_slots_text,
     item_fields,
+    item_names,
     item_slots,
     replace_slots,
     saved_payload_to_raw,
     validate_coin_fields,
+    validate_leaves_behind_fields,
     validate_magic_type,
     validate_name,
     validate_rarity,
@@ -25,6 +27,7 @@ from .item import (
     validate_value_cp,
     validate_value_units,
     validate_weight_lb,
+    validate_weight_units,
 )
 
 
@@ -71,9 +74,10 @@ def validate(club, raw: dict) -> dict:
     no_starting_equipment = bool(raw.get("no_starting_equipment", False))
     unit_name = validate_unit_name(raw.get("unit_name"))
     value_units = validate_value_units(raw.get("value_units", 1))
+    weight_units = validate_weight_units(raw.get("weight_units", 1))
     slots = raw.get("slots")
 
-    validate_stack_rules(is_stacked, unit_name, value_units, is_container)
+    validate_stack_rules(is_stacked, unit_name, value_units, weight_units, is_container)
 
     clash = active_name_clash(club, name)
     if clash is not None:
@@ -82,6 +86,9 @@ def validate(club, raw: dict) -> dict:
             msg,
             errors={"name": msg},
         )
+
+    # Leaves-behind fields: same club, not itself, not retired, no loops.
+    leaves_behind_fields = validate_leaves_behind_fields(club, raw)
 
     # Validate coin fields first, then compute has_range from cleaned values
     coin_fields = validate_coin_fields(raw, is_container)
@@ -103,6 +110,7 @@ def validate(club, raw: dict) -> dict:
         "magic_type": magic_type,
         "value_cp": value_cp,
         "weight_hundredth_lb": weight_hundredth_lb,
+        "weight_units": weight_units,
         "is_container": is_container,
         "is_stacked": is_stacked,
         "no_starting_equipment": no_starting_equipment,
@@ -112,6 +120,8 @@ def validate(club, raw: dict) -> dict:
         "coins_min_cp": coin_fields["coins_min_cp"],
         "coins_max_cp": coin_fields["coins_max_cp"],
         "coins_round_cp": coin_fields["coins_round_cp"],
+        "leaves_behind_item_id": leaves_behind_fields["leaves_behind_item_id"],
+        "leaves_behind_qty": leaves_behind_fields["leaves_behind_qty"],
     }
 
 
@@ -135,7 +145,11 @@ def apply(change, actor):
             f"An active catalogue item with this name already exists (item_id={clash.pk})"
         )
 
-    item = Item.objects.create(club=change.club, **{k: payload[k] for k in payload if k != "slots"})
+    create_payload = {k: v for k, v in payload.items() if k != "slots"}
+    # The MCP-facing name is leaves_behind_item_id; the model column is leaves_behind_id.
+    if "leaves_behind_item_id" in create_payload:
+        create_payload["leaves_behind_id"] = create_payload.pop("leaves_behind_item_id")
+    item = Item.objects.create(club=change.club, **create_payload)
     if payload.get("slots"):
         replace_slots(item, payload["slots"])
         # Run full container config validation (depth, cycles)
@@ -170,7 +184,11 @@ def undo(change, actor) -> None:
 
     # Check fields and slots still match applied
     applied = change.applied or {}
-    if item_fields(item) != applied.get("fields"):
+    # Old applied snapshots (before weight_units) lack that key. Default it to 1
+    # so the comparison does not refuse on a field the snapshot never recorded.
+    applied_fields = dict(applied.get("fields", {}))
+    applied_fields.setdefault("weight_units", 1)
+    if item_fields(item) != applied_fields:
         raise ChangeNotUndoable("The item was edited after it was created")
     if item_slots(item) != applied.get("slots"):
         raise ChangeNotUndoable("The item's slots were edited after it was created")
@@ -212,6 +230,11 @@ def diff(change) -> list[DiffRow]:
         elif field in ("coins_min_cp", "coins_max_cp", "coins_round_cp"):
             if value not in (None, ""):
                 after = f"{format_coins(value)} ({value} cp)"
+            else:
+                after = "—"
+        elif field == "leaves_behind_item_id":
+            if value not in (None, ""):
+                after = item_names(change.club, [value]).get(int(value), f"item:{value}")
             else:
                 after = "—"
         else:

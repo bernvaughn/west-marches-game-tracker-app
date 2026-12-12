@@ -16,7 +16,7 @@ from character_options.services import seed_default_options
 from items.models import Item
 from items.pack_seeding import PackSeedingError, seed_pack_containers
 from items.seed_coin_range import coin_range_fields
-from items.seed_weights import STARTING_EQUIPMENT_WEIGHTS
+from items.seed_weights import STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
 from starting_equipment.coin_bags import COIN_BAGS, bag_for_level
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
@@ -525,15 +525,21 @@ def _create_items(club: Club) -> int:
                     "rarity": rarity,
                     "magic_type": magic_type,
                 }
-                # Add stacked fields for ammunition
+                # Add stacked fields for ammunition and gear
                 if name in STACKED_AMMO_SPECS:
                     _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
                     specs["is_stacked"] = True
                     specs["unit_name"] = unit_name
                     specs["value_units"] = value_units
-                weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
-                if weight_lb is not None:
-                    specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                    # Weight for stacked items comes from STACKED_SEED_WEIGHTS
+                    if name in STACKED_SEED_WEIGHTS:
+                        weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
+                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                        specs["weight_units"] = weight_units
+                else:
+                    weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
+                    if weight_lb is not None:
+                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
                 # Add coin range fields (empty ITEM_COIN_RANGES for now)
                 coin_fields = coin_range_fields(ITEM_COIN_RANGES.get(name, {}))
                 specs.update(coin_fields)
@@ -557,9 +563,14 @@ def _create_items(club: Club) -> int:
                     specs["is_stacked"] = True
                     specs["unit_name"] = unit_name
                     specs["value_units"] = value_units
-                weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
-                if weight_lb is not None:
-                    specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                    if name in STACKED_SEED_WEIGHTS:
+                        weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
+                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                        specs["weight_units"] = weight_units
+                else:
+                    weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
+                    if weight_lb is not None:
+                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
                 # Add coin range fields (empty ITEM_COIN_RANGES for now)
                 coin_fields = coin_range_fields(ITEM_COIN_RANGES.get(name, {}))
                 specs.update(coin_fields)
@@ -597,7 +608,7 @@ def _create_items(club: Club) -> int:
         if created:
             created_count += 1
         else:
-            # Update stacked fields if they were blank on an existing row
+            # Never overwrite weights the admin set on an existing row.
             updated = []
             if name in STACKED_AMMO_SPECS:
                 _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
@@ -610,8 +621,8 @@ def _create_items(club: Club) -> int:
                 if item.value_units != value_units:
                     item.value_units = value_units
                     updated.append("value_units")
-                if updated:
-                    item.save(update_fields=updated)
+            if updated:
+                item.save(update_fields=updated)
 
     return created_count
 

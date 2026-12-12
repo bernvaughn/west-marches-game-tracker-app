@@ -7,15 +7,22 @@ Sources:
   that 5.2 does not list but that the task text names as having an SRD weight
   (Mess kit, Hammer, Piton, Spellbook).
 
-Weights are in pounds, per unit for stacked items (Arrows, Crossbow Bolts), so a
-bundle of ``value_units`` units weighs ``weight_lb * value_units`` pounds.
+Weights are in pounds. For stacked items, the weight is for the bundle of
+``weight_units`` units (e.g., "Arrows" weighs 1 lb per 20 arrows).
+
+``STACKED_SEED_WEIGHTS`` maps each stacked seeded item name to a tuple of
+(weight_lb, weight_units). These are the 8 stacked ammunition and gear items
+with bundle weights from the SRD 5.2. The weight is the total weight of the
+bundle, and weight_units is the bundle size. These items also appear in
+``shops/gear.py`` and ``starting_equipment/seeding.py`` and must match there.
 
 ``STARTING_EQUIPMENT_WEIGHTS`` maps each seeded item name (starting-equipment
 class/background items and pack-content items) to its SRD weight. Weights for
 names that also appear in ``shops/gear.py`` match that module exactly — the
 general-store value wins on overlap. For example the SRD lists Waterskin at 5 lb
 (full) and Manacles at 6 lb, but ``shops/gear.py`` lists them at 1 lb and 2 lb,
-so this table uses 1 lb and 2 lb.
+so this table uses 1 lb and 2 lb. Stacked items (Arrows, Crossbow Bolts) are
+not listed here; their weight comes from ``STACKED_SEED_WEIGHTS``.
 
 ``NO_SRD_WEIGHT`` maps each seeded item that has no SRD weight to a short
 reason. Those items stay blank (``weight_hundredth_lb = None``). An item must be
@@ -25,7 +32,28 @@ Items that are General-Store only (Barrel, Bucket, Jug, ...) are out of scope:
 this table covers the starting-equipment seed only.
 """
 
-# name -> weight in lb (per unit for stacked items)
+# name -> (weight_lb, weight_units) for stacked items with bundle weights
+# Sources: SRD 5.2 Adventuring Gear / Ammunition tables
+# Arrows: 1 lb per 20 arrows (SRD 5.2, Ammunition)
+# Crossbow Bolts: 1.5 lb per 20 bolts (SRD 5.2, Ammunition)
+# Firearm Bullets: 2 lb per 10 bullets (SRD 5.2, Ammunition)
+# Sling Bullets: 1.5 lb per 20 bullets (SRD 5.2, Ammunition)
+# Needles: 1 lb per 50 needles (SRD 5.2, Adventuring Gear)
+# Caltrops: 2 lb per 20 caltrops (SRD 5.2, Adventuring Gear)
+# Ball Bearings: 2 lb per 1,000 ball bearings (SRD 5.2, Adventuring Gear)
+# Spikes, Iron: 5 lb per 10 spikes (SRD 5.2, Adventuring Gear)
+STACKED_SEED_WEIGHTS: dict[str, tuple[float, int]] = {
+    "Arrows": (1.0, 20),
+    "Crossbow Bolts": (1.5, 20),
+    "Firearm Bullets": (2.0, 10),
+    "Sling Bullets": (1.5, 20),
+    "Needles": (1.0, 50),
+    "Caltrops": (2.0, 20),
+    "Ball Bearings": (2.0, 1000),
+    "Spikes, Iron": (5.0, 10),
+}
+
+# name -> weight in lb (per unit for non-stacked items)
 STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     # --- Weapons (SRD 5.2 Weapons table) ---
     "Battleaxe": 4,
@@ -106,9 +134,6 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     "Horn (Musical Instrument)": 2,
     "Lute (Musical Instrument)": 2,
     "Lyre (Musical Instrument)": 2,
-    # --- Ammunition (stacked, per unit) ---
-    "Arrows": 0.05,
-    "Crossbow Bolts": 0.1,
     # --- Packs (pack weight as one unopened item) ---
     "Burglar's Pack": 42,
     "Diplomat's Pack": 39,

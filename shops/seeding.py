@@ -75,6 +75,7 @@ def _get_or_create_gear_item(
     value_units: int = 1,
     description: str = "",
     weight_lb: float | None = None,
+    weight_units: int = 1,
     coins_min_cp: int | None = None,
     coins_max_cp: int | None = None,
     coins_round_cp: int | None = None,
@@ -84,7 +85,7 @@ def _get_or_create_gear_item(
     Returns (item, created). Never overwrites an existing item.
     If the only match is retired, returns (None, False) so the caller can skip it.
     When ``weight_lb`` is given, the new item is born with that weight
-    (hundredths of a pound); otherwise its weight is left blank.
+    (hundredths of a pound) for ``weight_units`` units; otherwise its weight is left blank.
     If a coin range is given, the item is created as a container with that range.
     """
     existing = Item.objects.filter(club=club, name__iexact=name).order_by("retired", "pk").first()
@@ -108,6 +109,7 @@ def _get_or_create_gear_item(
         unit_name=unit_name or "",
         value_units=value_units if unit_name else 1,
         weight_hundredth_lb=weight_hundredths,
+        weight_units=weight_units if unit_name else 1,
         description=description,
         coins_min_cp=coins_min_cp,
         coins_max_cp=coins_max_cp,
@@ -160,6 +162,7 @@ def seed_default_general_store(club: Club) -> GeneralStoreSummary:
                 gear.value_units,
                 gear.description,
                 weight_lb=gear.weight_lb,
+                weight_units=gear.weight_units,
                 **coin_fields,
             )
             if item is not None:

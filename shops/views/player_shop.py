@@ -12,7 +12,13 @@ from ledger.coins import format_coins
 from ledger.services import InsufficientFunds, available_coins
 from player_characters.access import owns_character
 from player_characters.inventory import coin_summary, inventory_rows
-from player_characters.life import LifeError, buy_block_reason
+from player_characters.life import (
+    InventoryLocked,
+    LifeError,
+    buy_block_reason,
+    inventory_lock_reason,
+)
+from player_characters.lock_ui import flash_lock
 from player_characters.models import Character
 from player_characters.player_shop import (
     PlayerShopError,
@@ -39,6 +45,9 @@ def player_shop(request, club_slug, character_id):
     buyer = selected_character(request)
     rows = listed_rows(seller)
     inventory = inventory_rows(buyer) if buyer else []
+    seller_lock_reason = None
+    if is_own:
+        seller_lock_reason = inventory_lock_reason(seller)
     return render(
         request,
         "shops/player/detail.html",
@@ -50,6 +59,7 @@ def player_shop(request, club_slug, character_id):
             "inventory_rows": inventory,
             "inventory_coins": coin_summary(buyer) if buyer else None,
             "inventory_has_holds": any(r.held for r in inventory),
+            "seller_lock_reason": seller_lock_reason,
         },
     )
 
@@ -85,6 +95,9 @@ def buy(request, club_slug, character_id, item_id):
             except PlayerShopError as exc:
                 error = str(exc)
             except LifeError as exc:
+                if isinstance(exc, InventoryLocked):
+                    flash_lock(request, exc)
+                    return htmx_or_redirect(request, stall_url)
                 error = str(exc)
             else:
                 messages.success(request, entry.note)

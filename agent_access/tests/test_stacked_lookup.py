@@ -87,6 +87,7 @@ class TestAgentSearchItemsStacked:
             "unit_name",
             "value_units",
             "weight_hundredth_lb",
+            "weight_units",
             "weight",
             "rarity",
             "magic_type",
@@ -98,6 +99,10 @@ class TestAgentSearchItemsStacked:
             "coins_min",
             "coins_max",
             "coins_round",
+            # Leaves behind (None/1 when unset).
+            "leaves_behind_item_id",
+            "leaves_behind_name",
+            "leaves_behind_qty",
         }
         # Check non-stacked item (sword) has only base keys
         assert set(sword_data.keys()) == base_keys

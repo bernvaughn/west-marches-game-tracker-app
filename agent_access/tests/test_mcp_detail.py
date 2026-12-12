@@ -185,7 +185,9 @@ def test_get_item_all_fields_present(mcp_call, gm_connection, club):
         "value_cp": 50000,
         "value": "500 gp",
         "weight_hundredth_lb": 1250,
+        "weight_units": 1,
         "weight_lb": "12.50",
+        "weight": "12.5 lb",
         "is_container": False,
         "is_stacked": False,
         "no_starting_equipment": False,
@@ -198,8 +200,15 @@ def test_get_item_all_fields_present(mcp_call, gm_connection, club):
         "coins_min": None,
         "coins_max": None,
         "coins_round": None,
+        "leaves_behind_item_id": None,
+        "leaves_behind_name": None,
+        "leaves_behind_qty": 1,
         "retired": False,
         "gm_details": "Cursed: wielder takes 1d6 damage on crit.",
+        "base_item_id": None,
+        "base_item_name": None,
+        "enchantment": None,
+        "enchantment_choice": None,
     }
     assert data == expected
 

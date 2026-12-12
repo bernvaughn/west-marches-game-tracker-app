@@ -62,6 +62,7 @@ class QuestReward(models.Model):
     item = models.ForeignKey("items.Item", null=True, blank=True, on_delete=models.PROTECT)
     quantity = models.IntegerField(default=0)
     coins = models.IntegerField(default=0)
+    downtime_points = models.PositiveIntegerField(default=0)
 
     objects = ClubScopedManager()
 
@@ -78,6 +79,8 @@ class QuestCompletion(models.Model):
     )
     date = models.DateField()
     created = models.DateTimeField(auto_now_add=True)
+    # Downtime points of the reward held while downtime is off, paid on switch-on.
+    held_downtime_points = models.PositiveIntegerField(default=0)
 
     objects = ClubScopedManager()
 

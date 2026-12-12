@@ -20,7 +20,9 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD weights on 15 gear items only | 2026-11-24 ([#550](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/550)) | `seed_item_weights` |
 | SRD weights on every seeded item that has one | 2026-12-06 ([#852](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/852)) | `seed_item_weights` |
 | Coin bags for starting equipment level rows | 2026-12-10 ([#953](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/953)) | `seed_coin_bags` |
-| Item tags (ten SRD tags and tagged SRD items) | TBD ([#964](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/964)) | `seed_item_tags` |
+| Item tags (ten SRD tags and tagged SRD items) | 2026-12-11 ([#964](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/964)) | `seed_item_tags` |
+| Bundle weights for stacked items and corrected ammunition and gear weights | 2026-12-11 ([#912](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/912)) | `seed_item_weights --all --apply` |
+| Owner's example enchantments | 2026-12-12 ([#1005](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/1005)) | `seed_enchantments` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
@@ -49,6 +51,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_item_weights` | Dry run | `--apply` |
 | `seed_coin_bags` | Dry run | `--apply` |
 | `seed_item_tags` | Dry run | `--apply` |
+| `seed_enchantments` | Dry run | `--apply` |
 | `convert_seeded_bundles` | Dry run | `--apply` |
 | `rename_seeded_items` | Dry run | `--apply` |
 | `convert_to_stacked` | **Writes** | Use `--dry-run` to preview |
@@ -82,9 +85,9 @@ Adds the General Store, run by Mabel Packwell, stocked with the basic adventurin
 
 ### `seed_item_weights (--club <slug> | --all) [--apply]`
 
-Needed for clubs created before 2026-12-06. Clubs from 2026-11-24 only have 15 weights, so they need it too.
+Needed for clubs created before 2026-12-10. Clubs from 2026-11-24 only have 15 weights, so they need it too.
 
-Fills in the SRD weight on seeded items whose weight is blank. It never changes a weight that is already set, including one an admin set. `--all` covers every club.
+Fills in the SRD weight on seeded items whose weight is blank. It also corrects known stale stacked-item weights (Ball Bearings, Caltrops, Spikes Iron, Crossbow Bolts, Arrows) that were seeded with per-unit weights and weight_units=1. It never changes a weight that an admin set, other than the listed stale values. `--all` covers every club.
 
 ### `seed_coin_bags (--club <slug> | --all) [--apply]`
 
@@ -94,9 +97,35 @@ Gives existing clubs coin bag items for their starting equipment level rows, con
 
 ### `seed_item_tags (--club <slug> | --all) [--apply]`
 
-Needed for clubs created before the merge date of this change.
+Needed for clubs created before 2026-12-11.
 
 Creates the ten SRD item tags (weapon, sword, martial, light, metal, armor, medium, heavy, shield, ammunition) on the club if any are missing, then tags the seeded SRD items by exact name (for example, Longsword gets weapon, martial, sword, metal). Items are tagged only when they have no tags, so an admin's tags are never removed or renamed. Retired items, missing items, and ambiguous names are skipped. Dry run by default; `--apply` writes. `--all` covers every club.
+
+### `seed_enchantments (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-12.
+
+Seeds the owner's example enchantments (the U216 table) and any tags they need, such as `+1`, `mithral`, `flame_tongue`, and `cursed`. It matches by lower-case name and never renames or removes an admin's enchantment or tag. Dry run by default; `--apply` writes. Exactly one of `--club` or `--all` is required. Idempotent: a second run creates nothing new.
+
+The U216 table lists `{base} +1` four times (weapon, armor, shield, ammunition), and the same for +2 and +3. Enchantment patterns are unique per club (ignoring case), so the seeder creates **one row per bonus** whose `require_any` is "one of weapon, armor, shield, ammunition". That keeps the eligibility the same as the table. The remaining ten rows are the named enchantments.
+
+Default rarity and flat amount (1 gp = 100 cp) for each seeded row. These are club-editable defaults; the seeder never overwrites an existing row:
+
+| Name pattern | Rarity | Flat amount |
+| --- | --- | --- |
+| `{base} +1` | uncommon | 100 gp |
+| `{base} +2` | rare | 500 gp |
+| `{base} +3` | very rare | 2,000 gp |
+| `Mithral {base}` | uncommon | 500 gp |
+| `Adamantine {base}` | uncommon | 500 gp |
+| `{base} of Warning` | uncommon | 500 gp |
+| `{base} of Wounding` | rare | 2,000 gp |
+| `{base} of Vicious` | rare | 2,000 gp |
+| `{base} of Giant Slaying` | rare | 2,000 gp |
+| `{base} of Dragon Slaying` | rare | 2,000 gp |
+| `Flame Tongue {base}` | rare | 2,000 gp |
+| `{base} of Resistance` | rare | 2,000 gp |
+| `{base} of the Berserker` | rare | 2,000 gp |
 
 ### `convert_seeded_bundles --club <slug> [--apply]`
 
@@ -123,6 +152,7 @@ Converts one item to a stacked item. It is not a seed command. Use it for an ite
 5. `seed_item_weights --club <slug>`, then again with `--apply`
 6. `seed_coin_bags --club <slug>`, then again with `--apply`
 7. `seed_item_tags --club <slug>`, then again with `--apply`
+8. `seed_enchantments --club <slug>`, then again with `--apply`
 
 Preview each dry run before you apply it.
 

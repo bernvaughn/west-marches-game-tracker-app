@@ -1,5 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.db.models.functions import Lower
 from django.forms import BaseInlineFormSet, inlineformset_factory
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
@@ -8,8 +10,14 @@ from ledger.coins import CoinsField
 
 from . import rarity
 from .coin_range import validate_coin_range
+from .enchanting import GeneratedItemLocked, ensure_hand_editable
+from .leaves_behind import (
+    MAX_LEAVES_BEHIND_QTY,
+    validate_leaves_behind_qty,
+    validate_leaves_behind_target,
+)
 from .magic_types import NONE_LABEL, MagicType
-from .models import ContainerSlot, ContainerSlotOption, Item
+from .models import ContainerSlot, ContainerSlotOption, Item, ItemTag
 from .services import can_toggle_stacked
 from .widgets import ItemPickerWidget
 
@@ -73,13 +81,41 @@ class ItemForm(forms.ModelForm):
         min_value=0,
         label="Weight (hundredths of lb)",
         widget=forms.NumberInput(attrs={"min": 0, "class": "form-control"}),
-        help_text="Weight of one unit in hundredths of a pound. Leave blank if unknown.",
+        help_text=(
+            "Weight of the number of units in 'Weight units' (default 1). Leave blank if unknown."
+        ),
+    )
+    weight_units = forms.IntegerField(
+        required=False,
+        min_value=1,
+        initial=1,
+        label="Weight units",
+        widget=forms.NumberInput(attrs={"min": 1, "class": "form-control"}),
+        help_text="How many units the weight covers. 1 for a normal item.",
     )
     no_starting_equipment = forms.BooleanField(
         required=False,
         label="Not allowed as starting equipment",
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
         help_text="Players cannot pick this item as a magic starting item.",
+    )
+    leaves_behind = forms.ModelChoiceField(
+        queryset=Item.objects.none(),
+        required=False,
+        label="Leaves behind",
+        widget=ItemPickerWidget(),
+        help_text="Item left behind when this item is consumed, for example an empty vial.",
+    )
+    leaves_behind_qty = forms.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=MAX_LEAVES_BEHIND_QTY,
+        initial=1,
+        label="Leaves behind quantity",
+        widget=forms.NumberInput(
+            attrs={"min": 1, "max": MAX_LEAVES_BEHIND_QTY, "class": "form-control"}
+        ),
+        help_text="How many of the empty item each consumed unit leaves (1-99).",
     )
 
     class Meta:
@@ -93,14 +129,18 @@ class ItemForm(forms.ModelForm):
             "gm_details",
             "rarity",
             "magic_type",
+            "tags",
             "value",
             "is_stacked",
             "unit_name",
             "value_units",
             "weight",
+            "weight_units",
             "coins_min",
             "coins_max",
             "coins_round",
+            "leaves_behind",
+            "leaves_behind_qty",
         ]
         field_order = [
             "name",
@@ -111,20 +151,56 @@ class ItemForm(forms.ModelForm):
             "gm_details",
             "rarity",
             "magic_type",
+            "tags",
             "value",
             "is_stacked",
             "unit_name",
             "value_units",
             "weight",
+            "weight_units",
             "coins_min",
             "coins_max",
             "coins_round",
+            "leaves_behind",
+            "leaves_behind_qty",
         ]
-        widgets = {"rarity": forms.Select(attrs={"data-rarity-select": ""})}
+        widgets = {
+            "rarity": forms.Select(attrs={"data-rarity-select": ""}),
+            "tags": forms.CheckboxSelectMultiple,
+        }
 
     def __init__(self, *args, club, locked_rarity=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
+        if self.instance.club_id is None:
+            self.instance.club = club
+        # Leaves-behind picker: active items of this club, never the item
+        # itself, plus the current target so saving keeps it selected.
+        self.fields["leaves_behind"].widget = ItemPickerWidget(club=club)
+        target_qs = Item.objects.for_club(club).filter(retired=False)
+        if self.instance.pk:
+            target_qs = target_qs.exclude(pk=self.instance.pk)
+            if self.instance.leaves_behind_id:
+                target_qs = target_qs | Item.objects.filter(pk=self.instance.leaves_behind_id)
+        self.fields["leaves_behind"].queryset = target_qs.order_by(Lower("name"))
+        # Tags: the club's active tags, plus any retired tag already on the item
+        # (so saving does not drop it silently). A foreign-club id is rejected
+        # by the club-filtered queryset ("Select a valid choice").
+        tag_qs = ItemTag.objects.for_club(club)
+        if self.instance.pk:
+            tag_qs = tag_qs.filter(Q(retired=False) | Q(pk__in=self.instance.tags.values("pk")))
+        else:
+            tag_qs = tag_qs.filter(retired=False)
+        self.fields["tags"].queryset = tag_qs.order_by(Lower("name"))
+        self.fields["tags"].label = "Tags"
+        if self.fields["tags"].queryset.exists():
+            self.fields["tags"].help_text = "Pick any tags that describe this item."
+        else:
+            self.fields[
+                "tags"
+            ].help_text = (
+                "This club has no tags yet. A club admin can add them on the manage tags page."
+            )
         self.fields["rarity"].choices = [("", "—"), *rarity.GROUPS]
         if locked_rarity:
             self.fields["rarity"].initial = locked_rarity
@@ -155,6 +231,7 @@ class ItemForm(forms.ModelForm):
             self.initial["unit_name"] = self.instance.unit_name
             self.initial["value_units"] = self.instance.value_units
             self.initial["weight"] = self.instance.weight_hundredth_lb
+            self.initial["weight_units"] = self.instance.weight_units
             self.initial["coins_min"] = self.instance.coins_min_cp
             self.initial["coins_max"] = self.instance.coins_max_cp
             self.initial["coins_round"] = self.instance.coins_round_cp
@@ -185,6 +262,10 @@ class ItemForm(forms.ModelForm):
         return name
 
     def clean(self):
+        try:
+            ensure_hand_editable(self.instance)
+        except GeneratedItemLocked as exc:
+            raise forms.ValidationError(str(exc)) from exc
         cleaned = super().clean()
         is_stacked = cleaned.get("is_stacked")
         is_container = cleaned.get("is_container", False)
@@ -206,6 +287,19 @@ class ItemForm(forms.ModelForm):
                     convert_url,
                 ),
             )
+        # Leaves-behind target: same club, not itself, not retired, no loops.
+        target = cleaned.get("leaves_behind")
+        if target is not None and "leaves_behind" not in self.errors:
+            try:
+                validate_leaves_behind_target(self.instance, target)
+            except ValidationError as exc:
+                self.add_error("leaves_behind", exc.messages)
+        qty = cleaned.get("leaves_behind_qty")
+        if qty is not None and "leaves_behind_qty" not in self.errors:
+            try:
+                cleaned["leaves_behind_qty"] = validate_leaves_behind_qty(qty)
+            except ValidationError as exc:
+                self.add_error("leaves_behind_qty", exc.messages)
         # Validate coin range only for containers
         if is_container and not is_stacked:
             coins_min = cleaned.get("coins_min")
@@ -239,10 +333,12 @@ class ItemForm(forms.ModelForm):
             self.instance.is_stacked = True
             self.instance.unit_name = self.cleaned_data.get("unit_name") or ""
             self.instance.value_units = self.cleaned_data.get("value_units") or 1
+            self.instance.weight_units = self.cleaned_data.get("weight_units") or 1
         else:
             self.instance.is_stacked = False
             self.instance.unit_name = ""
             self.instance.value_units = 1
+            self.instance.weight_units = 1
         if "is_container" in self.cleaned_data:
             self.instance.is_container = self.cleaned_data["is_container"]
             is_container = self.cleaned_data["is_container"]
@@ -258,6 +354,10 @@ class ItemForm(forms.ModelForm):
         weight = self.cleaned_data.get("weight")
         self.instance.weight_hundredth_lb = weight if weight is not None else None
         self.instance.no_starting_equipment = self.cleaned_data.get("no_starting_equipment", False)
+        if not self.cleaned_data.get("leaves_behind"):
+            # No empty item: reset the quantity to the default.
+            self.instance.leaves_behind = None
+            self.instance.leaves_behind_qty = 1
         return super().save(commit=commit)
 
 
@@ -331,7 +431,6 @@ class SlotOptionForm(forms.ModelForm):
         model = ContainerSlotOption
         fields = ["item", "qty_min", "qty_max", "weight"]
         widgets = {
-            "item": ItemPickerWidget(),
             "qty_min": forms.NumberInput(attrs={"min": 1, "class": "form-control form-control-sm"}),
             "qty_max": forms.NumberInput(attrs={"min": 1, "class": "form-control form-control-sm"}),
             "weight": forms.NumberInput(attrs={"min": 1, "class": "form-control form-control-sm"}),
@@ -347,8 +446,7 @@ class SlotOptionForm(forms.ModelForm):
                 .exclude(pk=container.pk if container else None)
                 .order_by("name")
             )
-            # Give the picker widget the club so it can build the search URL.
-            self.fields["item"].widget.club = club
+            self.fields["item"].widget = ItemPickerWidget(club=club, allow_enchanted=True)
         self.fields["item"].label = "Item"
         self.fields["qty_min"].label = "Qty min"
         self.fields["qty_max"].label = "Qty max"

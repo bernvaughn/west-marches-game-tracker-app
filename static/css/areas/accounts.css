@@ -463,6 +463,19 @@
   box-shadow: none;
 }
 
+/* Features card: each switch and its help line form one block, with a gap between blocks. */
+.wm-feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wm-space-3);
+}
+
+/* Help line lines up under the switch label: Bootstrap's .form-switch pads its label by 2.5em. */
+.wm-feature-hides {
+  padding-left: 2.5em;
+  margin-top: var(--wm-space-1);
+}
+
 /* Checkbox label layout at small widths: let the label wrap and the help text take full width. */
 @media (max-width: 575.98px) {
   .wm-settings-card--secondary .form-check {

@@ -146,6 +146,7 @@ def diff(change) -> list[DiffRow]:
 rotation_retire = ChangeKind(
     key="rotation_retire",
     label="Retire rotation",
+    feature="shops",
     validate=validate,
     snapshot=snapshot,
     apply=apply,

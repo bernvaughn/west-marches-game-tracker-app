@@ -65,7 +65,7 @@ PLAYWRIGHT_BROWSERS_PATH=./pw-browsers uv run python scripts/console_sweep.py
 
 ### New clubs and demo data
 
-The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue, a default starting equipment template and a General Store. It seeds no characters, quests or maps. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
+The site admin's "new club" form seeds a club with an XP table, character options, an item catalogue, a default starting equipment template, a General Store, and the ten SRD item tags with tagged SRD items. It seeds no characters, quests or maps. The code is in `accounts` and `starting_equipment/seeding.py`, and [docs/DATA_MODEL.md](docs/DATA_MODEL.md#what-a-new-club-is-seeded-with) lists what a new club gets.
 
 The seven standard starting packs are containers with their PHB contents, so a character can open them. Coin bags are containers with a coin range (min, max, optional round-to step) instead of slots; opening one rolls an amount and adds a coin line to the ledger.
 
@@ -73,6 +73,10 @@ The seven standard starting packs are containers with their PHB contents, so a c
 
 Additional demo data:
 - **Coin bag**: Coin purse (5 gp to 50 gp, rounded to 5 gp) is a container with a coin range.
+- **Item tags**: the ten SRD item tags, with Longsword and other SRD items tagged (for example weapon, martial, sword, metal).
+- **Magic starting items**: Aria (level 5) has an open common slot and an uncommon slot with a pending request for "Cloak of the Wandering Star"; Wren (level 2) has an open common slot.
+- **Favorites**: Aria favorites her Rope and The Rusty Lantern shop.
+- **Pending proposals**: the demo agent has a pending `quest_create` ("Wolves on the Ridge") and a pending `rotation_create` ("Summer season" for The Rusty Lantern).
 
 ### Trying the MCP endpoint
 

@@ -43,7 +43,7 @@ FEATURES: tuple[Feature, ...] = (
         label="Shops",
         hides="All shop pages, player stalls, stock requests, and buy/sell actions",
         namespaces=("shops",),
-        url_names=("accounts:stock_request_new",),
+        url_names=("accounts:stock_request_new", "items:where_to_buy"),
         depends_on="Stalls and stock requests follow this toggle",
     ),
     Feature(
@@ -97,10 +97,10 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         key="pets",
         label="Pets",
-        hides="Pet features (not yet shipped)",
-        namespaces=(),
+        hides="Corral, shared pets page, pet awards, selling pets, and the sheet pet panel",
+        namespaces=("pets",),
         url_names=(),
-        depends_on="Toggle applies when pets ships",
+        depends_on="Pets, histories and sale percentage are kept when off",
     ),
     Feature(
         key="graveyard",
@@ -117,6 +117,38 @@ FEATURE_KEYS: tuple[str, ...] = tuple(f.key for f in FEATURES)
 FEATURES_BY_KEY: dict[str, Feature] = {f.key: f for f in FEATURES}
 
 
+def feature_for_url_name(url_name: str) -> str | None:
+    """Return the feature key for a URL name, or None if not a toggled feature.
+
+    Matches exact ``ns:name`` against ``url_names`` first, then falls back to
+    matching the namespace against ``namespaces``. Returns ``None`` for
+    unnamespaced names (e.g. ``club_home``, ``home``) which are always-on areas.
+
+    Args:
+        url_name: A URL name like ``"shops:index"`` or ``"club_home"``.
+
+    Returns:
+        The feature key if the URL name maps to a toggled feature, else None.
+    """
+    if ":" in url_name:
+        ns, name = url_name.split(":", 1)
+    else:
+        ns, _name = "", url_name
+
+    # Check exact url_name (ns:name)
+    for feature in FEATURES:
+        if url_name in feature.url_names:
+            return feature.key
+
+    # Check namespace
+    if ns:
+        for feature in FEATURES:
+            if ns in feature.namespaces:
+                return feature.key
+
+    return None
+
+
 def feature_for_match(resolver_match: ResolverMatch | None) -> str | None:
     """Return the feature key for a resolver match, or None if not a toggled feature.
 
@@ -125,23 +157,13 @@ def feature_for_match(resolver_match: ResolverMatch | None) -> str | None:
     if resolver_match is None:
         return None
 
-    # Check exact url_name (ns:name)
     url_name = resolver_match.url_name
-    if url_name:
-        ns = resolver_match.namespace
-        full_name = f"{ns}:{url_name}" if ns else url_name
-        for feature in FEATURES:
-            if full_name in feature.url_names:
-                return feature.key
+    if not url_name:
+        return None
 
-    # Check namespace
-    namespace = resolver_match.namespace
-    if namespace:
-        for feature in FEATURES:
-            if namespace in feature.namespaces:
-                return feature.key
-
-    return None
+    ns = resolver_match.namespace
+    full_name = f"{ns}:{url_name}" if ns else url_name
+    return feature_for_url_name(full_name)
 
 
 def _disabled_keys(club) -> frozenset[str]:
@@ -233,6 +255,28 @@ def set_feature(club, key: str, on: bool) -> bool:
 # Signal sent when a feature is toggled for a club.
 # Provides: club, key, enabled
 feature_toggled = Signal()
+
+
+def clubs_with_feature(key: str) -> list["Club"]:
+    """Return the clubs with the feature enabled, ordered by name.
+
+    Used by scheduled jobs and management commands to skip clubs where
+    a feature is off, in one filter line.
+
+    Args:
+        key: Feature key (must be in FEATURES_BY_KEY).
+
+    Returns:
+        List of Club instances with the key enabled.
+
+    Raises:
+        KeyError: If key is not a known feature.
+    """
+    if key not in FEATURES_BY_KEY:
+        raise KeyError(f"Unknown feature key: {key}")
+    from .models import Club
+
+    return [club for club in Club.objects.order_by("name") if feature_enabled(club, key)]
 
 
 def feature_required(key: str):

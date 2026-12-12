@@ -5,6 +5,7 @@ from django import forms
 from items.models import ClubWeightSettings
 from play_sessions.timefmt import timezone_choices as ps_timezone_choices
 
+from ..features import FEATURES
 from ..models import Club
 
 
@@ -47,3 +48,45 @@ class ClubWeightSettingsForm(forms.ModelForm):
             "Count coins toward carrying weight at 50 coins per pound. "
             "Uses the minimum number of physical coins (platinum, gold, silver, copper)."
         )
+
+
+class FeaturesForm(forms.Form):
+    """Form for editing per-club feature toggles (U226, U227)."""
+
+    def __init__(self, club, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.club = club
+        from ..features import feature_enabled
+
+        for feature in FEATURES:
+            field_name = f"feature_{feature.key}"
+            self.fields[field_name] = forms.BooleanField(
+                required=False,
+                label=feature.label,
+                help_text=feature.hides,
+                initial=feature_enabled(club, feature.key),
+                widget=forms.CheckboxInput(attrs={"class": "form-check-input", "role": "switch"}),
+            )
+
+    def changes(self):
+        """Return (turn_on, turn_off) key lists compared with current state.
+
+        A feature is "on" if its checkbox key is present in POST data (value "on").
+        A feature is "off" if its checkbox key is absent from POST data.
+
+        Returns:
+            Tuple of (keys to turn on, keys to turn off).
+        """
+        from ..features import feature_enabled
+
+        turn_on = []
+        turn_off = []
+        for feature in FEATURES:
+            field_name = f"feature_{feature.key}"
+            posted_value = field_name in self.data
+            current_value = feature_enabled(self.club, feature.key)
+            if posted_value and not current_value:
+                turn_on.append(feature.key)
+            elif not posted_value and current_value:
+                turn_off.append(feature.key)
+        return turn_on, turn_off

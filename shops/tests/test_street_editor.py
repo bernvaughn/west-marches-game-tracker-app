@@ -3,8 +3,8 @@ from django.urls import reverse
 
 from accounts.models import Membership, User
 from player_characters.models import Character, JunkMark
-from shops.models import Shop
-from shops.services import set_street_order
+from shops.models import Rotation, Shop
+from shops.services import set_street_layout, set_street_order
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("S12")]
 
@@ -71,7 +71,184 @@ def test_get_shows_shop_stall_and_filler(admin_client, club, street_shops, stall
     assert f"{stall.name}'s stall" in html
     filler = [lot for lot in lots if not lot["shop"] and not lot["stall"]]
     assert len(filler) > 0
-    assert html.count('class="wm-building') == len(lots)
+    # Count wm-building in the grid only (not in the filler template)
+    grid_html = html.split('id="street-editor-grid"')[1].split("</ul>")[0]
+    assert grid_html.count('class="wm-building') == len(lots)
+
+
+def test_get_shows_gap_controls_and_limits(admin_client, club, street_shops):
+    page = admin_client.get(u(club))
+    html = page.content.decode()
+    # Gap limits note
+    assert "Gap limits:" in html
+    assert "at least 0, at most 2 blank lots" in html
+    assert "/c/club-a/shops/manage/" in html and "street-settings" in html
+    # Gap panel with plus/minus buttons
+    assert 'id="street-gap-controls"' in html
+    for shop in street_shops:
+        assert f'aria-label="Remove a blank lot before {shop.name}"' in html
+        assert f'aria-label="Add a blank lot before {shop.name}"' in html
+    # Submit button should not be disabled (controls enabled)
+    form_html = html.split('id="street-editor-form"')[1]
+    submit_btn = form_html.split('<button type="submit"')[1].split(">")[0]
+    assert "disabled" not in submit_btn
+    # Minus buttons for first shop (gap=0, min=0) are disabled - expected behavior
+
+
+def test_get_controls_disabled_when_max_zero(club, admin_client, street_shops):
+    club.street_max_gap = 0
+    club.save()
+    page = admin_client.get(u(club))
+    html = page.content.decode()
+    assert "Maximum gap is 0, so no blank lots are allowed" in html
+    # All plus/minus buttons disabled
+    assert "disabled" in html
+    # Submit button is NOT disabled - admin can still reorder when max_gap=0
+    form_html = html.split('id="street-editor-form"')[1]
+    submit_btn_open = form_html.split('<button type="submit"')[1].split(">")[0]
+    assert "disabled" not in submit_btn_open
+    # Button text should say "Save street layout"
+    submit_btn_full = form_html.split('<button type="submit"')[1].split("</button>")[0]
+    assert "Save street layout" in submit_btn_full
+
+
+def test_post_reorders_when_max_gap_zero(admin_client, club, street_shops):
+    """With max_gap=0, gap controls are disabled but Save still works for reordering."""
+    club.street_max_gap = 0
+    club.save()
+    a, b, c = street_shops
+    r = admin_client.post(u(club), {"shop_order": [str(c.pk), str(a.pk), str(b.pk)]})
+    assert r.status_code == 302
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    assert (a.street_position, b.street_position, c.street_position) == (1, 2, 0)
+
+
+def test_open_shop_has_no_closed_class(admin_client, club, street_shops):
+    """An open shop in the editor grid must not have wm-street-lot--closed class."""
+    from datetime import date
+
+    from shops.models import Rotation
+
+    rot = Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1))
+    rot.shops.add(*street_shops)
+
+    page = admin_client.get(u(club))
+    html = page.content.decode()
+    # All shops are open, none should have closed class
+    for shop in street_shops:
+        assert f'data-shop-id="{shop.pk}"' in html
+        assert 'data-open="1"' in html
+    # wm-street-lot--closed should not appear for any open shop
+    assert "wm-street-lot--closed" not in html
+
+
+def test_shop_name_with_apostrophe_renders_correctly(admin_client, club):
+    """A shop name with an apostrophe/quote renders correctly in aria-labels
+    and grid signs (escapejs must not be used for HTML attributes)."""
+    from datetime import date
+
+    from shops.models import Rotation, Shop
+
+    club.street_min_gap = 0
+    club.street_max_gap = 2
+    club.save()
+
+    shop = Shop.objects.create(club=club, name='Bob\'s "Wares" <b>Shop</b>', street_position=0)
+
+    rot = Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1))
+    rot.shops.add(shop)
+
+    page = admin_client.get(u(club))
+    html = page.content.decode()
+
+    # Django HTML-escapes the name in attributes (e.g. &#x27; for ', &quot; for ").
+    # The browser decodes it back when reading via DOM - that's correct.
+    # The key point: escapejs must NOT be used (it would emit \' in HTML attrs).
+    assert "Bob&#x27;s" in html
+    assert "&quot;Wares&quot;" in html
+    assert "&lt;b&gt;Shop&lt;/b&gt;" in html
+    # The shop name should appear as text in the grid sign (HTML-escaped there too)
+    assert "Bob&#x27;s" in html
+    assert "&quot;Wares&quot;" in html
+
+
+def test_save_without_changes_keeps_player_street_min_gap_closed_shop(admin_client, club):
+    """With min_gap=1 and a closed shop, posting the editor's own order/gaps
+    leaves positions and player street unchanged (no-op save).
+    Regression test: server clamp differs from player-side merge of closed shop.
+    """
+    from datetime import date
+
+    from django.utils import timezone
+
+    from shops.models import Rotation
+    from shops.services import open_shops
+    from shops.views.browse import street_lots, street_stalls
+
+    club.street_min_gap = 1
+    club.street_max_gap = 2
+    club.save()
+
+    a = Shop.objects.create(club=club, name="A", street_position=0)
+    b = Shop.objects.create(club=club, name="B", street_position=1)
+    c = Shop.objects.create(club=club, name="C", street_position=2)
+
+    # B is closed today
+    today = timezone.localdate()
+    rot = Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1))
+    rot.shops.add(a, c)
+
+    # Get current player street (closed shop B vanishes, gaps merge)
+    open_shop_list = list(open_shops(club, today))
+    stalls = street_stalls(club)
+    before_lots = street_lots(
+        open_shop_list,
+        stalls,
+        min_gap=club.street_min_gap,
+        max_gap=club.street_max_gap,
+        stall_gap=club.street_stall_gap,
+    )
+    before_positions = {s.pk: s.street_position for s in [a, b, c]}
+
+    # POST the editor's own order and gaps (what the editor would send back)
+    editor_order = [str(a.pk), str(b.pk), str(c.pk)]
+    # Effective gaps: A=0 (first), B=max(1,min(1-0-1,2))=0, C=max(1,min(2-1-1,2))=0
+    # But player sees: A, gap=clamp(2-0-1,1,2)=1, C
+    admin_client.post(
+        u(club),
+        {
+            "shop_order": editor_order,
+            f"gap_{a.pk}": "0",
+            f"gap_{b.pk}": "0",
+            f"gap_{c.pk}": "0",
+        },
+    )
+
+    # Positions should be unchanged (no-op save)
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    after_positions = {s.pk: s.street_position for s in [a, b, c]}
+    assert before_positions == after_positions
+
+    # Player street should be identical
+    after_lots = street_lots(
+        open_shops(club, today),
+        stalls,
+        min_gap=club.street_min_gap,
+        max_gap=club.street_max_gap,
+        stall_gap=club.street_stall_gap,
+    )
+    assert len(before_lots) == len(after_lots)
+    for b_lot, a_lot in zip(before_lots, after_lots, strict=False):
+        if b_lot["shop"] and a_lot["shop"]:
+            assert b_lot["shop"].pk == a_lot["shop"].pk
+        elif b_lot["stall"] and a_lot["stall"]:
+            assert b_lot["stall"].pk == a_lot["stall"].pk
+        else:
+            assert b_lot["shape"] == a_lot["shape"]
 
 
 # --- POST -------------------------------------------------------------------
@@ -79,29 +256,48 @@ def test_get_shows_shop_stall_and_filler(admin_client, club, street_shops, stall
 
 def test_post_reorders_shops_and_writes_positions(admin_client, club, street_shops):
     a, b, c = street_shops
-    r = admin_client.post(u(club), {"shop_order": [str(c.pk), str(a.pk), str(b.pk)]})
+    # Post with non-uniform gaps so a gap reset would be visible
+    r = admin_client.post(
+        u(club),
+        {
+            "shop_order": [str(c.pk), str(a.pk), str(b.pk)],
+            f"gap_{c.pk}": "0",
+            f"gap_{a.pk}": "2",
+            f"gap_{b.pk}": "1",
+        },
+    )
     assert r.status_code == 302
     assert r["Location"].endswith(u(club))
     a.refresh_from_db()
     b.refresh_from_db()
     c.refresh_from_db()
-    assert (a.street_position, b.street_position, c.street_position) == (1, 2, 0)
+    # pos0(c)=0, pos1(a)=0+1+2=3, pos2(b)=3+1+1=5
+    assert (a.street_position, b.street_position, c.street_position) == (3, 5, 0)
 
 
 def test_post_redirects_with_success_message(admin_client, club, street_shops):
     a, b, c = street_shops
     admin_client.post(u(club), {"shop_order": [str(c.pk), str(a.pk), str(b.pk)]})
-    assert "Street order saved" in admin_client.get(u(club)).content.decode()
+    assert "Street layout saved" in admin_client.get(u(club)).content.decode()
 
 
 def test_post_comma_joined_order_reorders_shops(admin_client, club, street_shops):
     # Mimics the JS submitting a single comma-separated shop_order value.
     a, b, c = street_shops
-    admin_client.post(u(club), {"shop_order": f"{c.pk},{a.pk},{b.pk}"})
+    admin_client.post(
+        u(club),
+        {
+            "shop_order": f"{c.pk},{a.pk},{b.pk}",
+            f"gap_{c.pk}": "1",
+            f"gap_{a.pk}": "0",
+            f"gap_{b.pk}": "2",
+        },
+    )
     a.refresh_from_db()
     b.refresh_from_db()
     c.refresh_from_db()
-    assert (a.street_position, b.street_position, c.street_position) == (1, 2, 0)
+    # pos0(c)=1, pos1(a)=1+1+0=2, pos2(b)=2+1+2=5
+    assert (a.street_position, b.street_position, c.street_position) == (2, 5, 1)
 
 
 def test_post_saves_in_visual_order(admin_client, club, street_shops):
@@ -111,15 +307,45 @@ def test_post_saves_in_visual_order(admin_client, club, street_shops):
     assert [s.pk for s in ordered] == [c.pk, a.pk, b.pk]
 
 
-def test_post_ignores_unknown_shop_ids(admin_client, club, street_shops, other_shop):
+def test_post_with_gaps_writes_positions(admin_client, club, street_shops):
+    """Posting gaps produces positions: pos0=g0, pos_i=pos_{i-1}+1+g_i."""
     a, b, c = street_shops
+    # Order: A, B, C with gaps [1, 0, 2]
     admin_client.post(
-        u(club), {"shop_order": [str(c.pk), str(a.pk), str(other_shop.pk), str(b.pk)]}
+        u(club),
+        {
+            "shop_order": [str(a.pk), str(b.pk), str(c.pk)],
+            f"gap_{a.pk}": "1",
+            f"gap_{b.pk}": "0",
+            f"gap_{c.pk}": "2",
+        },
     )
     a.refresh_from_db()
     b.refresh_from_db()
     c.refresh_from_db()
-    assert (a.street_position, b.street_position, c.street_position) == (1, 2, 0)
+    # pos0 = 1, pos1 = 1+1+0 = 2, pos2 = 2+1+2 = 5
+    assert a.street_position == 1
+    assert b.street_position == 2
+    assert c.street_position == 5
+
+
+def test_post_ignores_unknown_shop_ids(admin_client, club, street_shops, other_shop):
+    a, b, c = street_shops
+    admin_client.post(
+        u(club),
+        {
+            "shop_order": [str(c.pk), str(a.pk), str(other_shop.pk), str(b.pk)],
+            f"gap_{c.pk}": "0",
+            f"gap_{a.pk}": "1",
+            f"gap_{b.pk}": "2",
+        },
+    )
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    # other_shop ignored: order is C, A, B with gaps 0, 1, 2
+    # pos0(c)=0, pos1(a)=0+1+1=2, pos2(b)=2+1+2=5
+    assert (a.street_position, b.street_position, c.street_position) == (2, 5, 0)
     other_shop.refresh_from_db()
     assert other_shop.street_position == 0
 
@@ -130,6 +356,53 @@ def test_post_touches_current_club_only(admin_client, club, other_club, street_s
     admin_client.post(u(club), {"shop_order": order})
     foreign.refresh_from_db()
     assert foreign.street_position == 0
+
+
+def test_post_clamps_gaps_to_limits(admin_client, club, street_shops):
+    """Gaps above max or below min are clamped."""
+    club.street_min_gap = 1
+    club.street_max_gap = 3
+    club.save()
+    a, b, c = street_shops
+    # Send gap 5 (above max) for first shop, gap 0 (below min) for second
+    admin_client.post(
+        u(club),
+        {
+            "shop_order": [str(a.pk), str(b.pk), str(c.pk)],
+            f"gap_{a.pk}": "5",  # clamped to max=3
+            f"gap_{b.pk}": "0",  # clamped to min=1
+            f"gap_{c.pk}": "2",
+        },
+    )
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    assert a.street_position == 3  # clamped to max
+    assert b.street_position == 5  # 3+1+1
+    assert c.street_position == 8  # 5+1+2
+
+
+def test_post_first_shop_min_gap_not_applied(admin_client, club, street_shops):
+    """First shop gap is clamped to 0..max, min_gap does not apply."""
+    club.street_min_gap = 2
+    club.street_max_gap = 4
+    club.save()
+    a, b, c = street_shops
+    admin_client.post(
+        u(club),
+        {
+            "shop_order": [str(a.pk), str(b.pk), str(c.pk)],
+            f"gap_{a.pk}": "0",  # allowed for first shop
+            f"gap_{b.pk}": "3",
+            f"gap_{c.pk}": "3",
+        },
+    )
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    assert a.street_position == 0
+    assert b.street_position == 4  # 0+1+3
+    assert c.street_position == 8  # 4+1+3
 
 
 # --- stalls -----------------------------------------------------------------
@@ -182,3 +455,251 @@ def test_set_street_order_is_club_scoped(club, other_club, street_shops):
     set_street_order(club, [foreign.pk, street_shops[0].pk])
     foreign.refresh_from_db()
     assert foreign.street_position == 0
+
+
+def test_set_street_layout_writes_positions_from_gaps(club, street_shops):
+    a, b, c = street_shops
+    set_street_layout(club, [a.pk, b.pk, c.pk], gaps=[1, 0, 2], min_gap=0, max_gap=2)
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    assert a.street_position == 1
+    assert b.street_position == 2
+    assert c.street_position == 5
+
+
+def test_set_street_layout_fallback_to_current_gaps(club, street_shops):
+    """Missing gaps fall back to current effective gaps."""
+    a, b, c = street_shops
+    # First set some positions
+    set_street_layout(club, [a.pk, b.pk, c.pk], gaps=[2, 1, 0], min_gap=0, max_gap=2)
+    # Then reorder without sending gaps - should keep the slot gaps
+    set_street_layout(club, [c.pk, a.pk, b.pk], gaps=None, min_gap=0, max_gap=2)
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    # Slot 0 gap=2 (was before A), slot 1 gap=1 (was before B), slot 2 gap=0 (was before C)
+    # New order: C, A, B
+    # C at pos 2, A at pos 2+1+1=4, B at pos 4+1+0=5
+    assert c.street_position == 2
+    assert a.street_position == 4
+    assert b.street_position == 5
+
+
+def test_set_street_layout_clamps_gaps(club, street_shops):
+    a, b, c = street_shops
+    set_street_layout(club, [a.pk, b.pk, c.pk], gaps=[5, -1, 1], min_gap=1, max_gap=3)
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    # First gap clamped to max=3, second to min=1, third=1
+    assert a.street_position == 3
+    assert b.street_position == 5  # 3+1+1
+    assert c.street_position == 7  # 5+1+1
+
+
+def test_set_street_layout_ignores_foreign_and_duplicate_ids(club, other_club, street_shops):
+    a, b, c = street_shops
+    foreign = Shop.objects.create(club=other_club, name="Foreign", street_position=0)
+    set_street_layout(club, [foreign.pk, a.pk, a.pk, b.pk], gaps=[1, 0, 2, 0], min_gap=0, max_gap=2)
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    foreign.refresh_from_db()
+    # Foreign ignored, duplicate A ignored
+    # Order: A (gap 1), B (gap 0)
+    # A at pos 1, B at pos 1+1+0=2
+    assert a.street_position == 1
+    assert b.street_position == 2
+    assert foreign.street_position == 0
+
+
+# --- Player street / closed shop merge ---
+
+
+def test_player_street_merges_closed_shop_gaps(club):
+    """Player street merges closed shop and its surrounding blanks into one gap.
+    A at 0, B(closed) at 1, C at 2 with min_gap=0, max_gap=2.
+    Editor sees: A, 0 blanks, B, 0 blanks, C.
+    Players see: A, clamp(2-0-1, 0, 2)=1 blank, C.
+    """
+    from datetime import date
+
+    from shops.services import open_shops
+    from shops.views.browse import street_lots
+
+    club.street_min_gap = 0
+    club.street_max_gap = 2
+    club.save()
+
+    a = Shop.objects.create(club=club, name="A", street_position=0)
+    b = Shop.objects.create(club=club, name="B", street_position=1)
+    c = Shop.objects.create(club=club, name="C", street_position=2)
+
+    # Rotation where B is closed today
+    today = date(2030, 6, 15)
+    rot_open = Rotation.objects.create(club=club, name="Open", open_date=date(2030, 1, 1))
+    rot_open.shops.add(a, c)
+    rot_closed = Rotation.objects.create(
+        club=club, name="Closed", open_date=date(2030, 1, 1), close_date=date(2030, 6, 1)
+    )
+    rot_closed.shops.add(b)
+
+    # Editor view: all shops with their slot gaps
+    all_shops = [a, b, c]
+    editor_lots = street_lots(all_shops, min_gap=0, max_gap=2)
+    editor_shops = [lot["shop"] for lot in editor_lots if lot["shop"]]
+    editor_gaps = []
+    prev = -1
+    for s in all_shops:
+        if prev < 0:
+            editor_gaps.append(max(0, min(s.street_position, 2)))
+        else:
+            editor_gaps.append(max(0, min(s.street_position - prev - 1, 2)))
+        prev = s.street_position
+    assert editor_gaps == [0, 0, 0]
+    assert [s.name for s in editor_shops] == ["A", "B", "C"]
+
+    # Player view: only open shops, gaps merged
+    open_shop_list = list(open_shops(club, today))
+    player_lots = street_lots(open_shop_list, min_gap=0, max_gap=2)
+    player_shops = [lot["shop"] for lot in player_lots if lot["shop"]]
+    # Count blanks between A and C
+    idx_a = next(i for i, lot in enumerate(player_lots) if lot.get("shop") == a)
+    idx_c = next(i for i, lot in enumerate(player_lots) if lot.get("shop") == c)
+    assert idx_c - idx_a - 1 == 1  # one blank between A and C
+    assert [s.name for s in player_shops] == ["A", "C"]
+
+
+# --- No-op save ---
+
+
+def test_save_without_changes_keeps_player_street(admin_client, club, street_shops):
+    """Opening editor and saving without changes leaves the street players see unchanged."""
+    from datetime import date
+
+    from django.utils import timezone
+
+    from shops.models import Rotation
+    from shops.views.browse import effective_gaps, open_shops, street_lots, street_stalls
+
+    a, b, c = street_shops
+    # Ensure all shops are open for today
+    today = timezone.localdate()
+    rot = Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1))
+    rot.shops.add(a, b, c)
+
+    # Get current player street lots (all shops are open)
+    open_shop_list = list(open_shops(club, today))
+    stalls = street_stalls(club)
+    before_lots = street_lots(
+        open_shop_list,
+        stalls,
+        min_gap=club.street_min_gap,
+        max_gap=club.street_max_gap,
+        stall_gap=club.street_stall_gap,
+    )
+    before_shop_order = [lot["shop"].pk for lot in before_lots if lot["shop"]]
+    # Use effective_gaps which works on all club shops in street order
+    all_shops_ordered = list(
+        open_shops(club, today).order_by("street_position", "name", "keeper_name", "id")
+    )
+    before_gaps = effective_gaps(
+        all_shops_ordered, min_gap=club.street_min_gap, max_gap=club.street_max_gap
+    )
+
+    # POST the same order and gaps
+    admin_client.post(
+        u(club),
+        {
+            "shop_order": [str(a.pk), str(b.pk), str(c.pk)],
+            f"gap_{a.pk}": str(before_gaps[0]),
+            f"gap_{b.pk}": str(before_gaps[1]),
+            f"gap_{c.pk}": str(before_gaps[2]),
+        },
+    )
+
+    # Reload and check player street is identical
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    open_shop_list_after = list(open_shops(club, today))
+    after_lots = street_lots(
+        open_shop_list_after,
+        stalls,
+        min_gap=club.street_min_gap,
+        max_gap=club.street_max_gap,
+        stall_gap=club.street_stall_gap,
+    )
+    after_shop_order = [lot["shop"].pk for lot in after_lots if lot["shop"]]
+    assert before_shop_order == after_shop_order
+    # The lots list should be identical
+    assert len(before_lots) == len(after_lots)
+    for b_lot, a_lot in zip(before_lots, after_lots, strict=False):
+        if b_lot["shop"] and a_lot["shop"]:
+            assert b_lot["shop"].pk == a_lot["shop"].pk
+        elif b_lot["stall"] and a_lot["stall"]:
+            assert b_lot["stall"].pk == a_lot["stall"].pk
+        else:
+            assert b_lot["shape"] == a_lot["shape"]
+
+
+# --- Post with gaps checks street_lots ---
+
+
+def test_post_gaps_produces_correct_street_lots(admin_client, club, street_shops):
+    """Post a layout with gaps and verify both positions and street_lots output."""
+    from datetime import date
+
+    from django.utils import timezone
+
+    from shops.models import Rotation
+    from shops.services import open_shops
+    from shops.views.browse import street_lots, street_stalls
+
+    a, b, c = street_shops
+    # Ensure all shops are open for today
+    today = timezone.localdate()
+    rot = Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1))
+    rot.shops.add(a, b, c)
+
+    # Order: A, B, C with gaps [1, 0, 2]
+    admin_client.post(
+        u(club),
+        {
+            "shop_order": [str(a.pk), str(b.pk), str(c.pk)],
+            f"gap_{a.pk}": "1",
+            f"gap_{b.pk}": "0",
+            f"gap_{c.pk}": "2",
+        },
+    )
+    a.refresh_from_db()
+    b.refresh_from_db()
+    c.refresh_from_db()
+    assert a.street_position == 1
+    assert b.street_position == 2
+    assert c.street_position == 5
+
+    # Verify street_lots produces the expected blanks
+    today = timezone.localdate()
+    open_shop_list = list(open_shops(club, today))
+    stalls = street_stalls(club)
+    lots = street_lots(
+        open_shop_list,
+        stalls,
+        min_gap=club.street_min_gap,
+        max_gap=club.street_max_gap,
+        stall_gap=club.street_stall_gap,
+    )
+    shop_lots = [lot for lot in lots if lot["shop"]]
+    assert len(shop_lots) == 3
+    # Find indices of shops
+    idx_a = next(i for i, lot in enumerate(lots) if lot.get("shop") == a)
+    idx_b = next(i for i, lot in enumerate(lots) if lot.get("shop") == b)
+    idx_c = next(i for i, lot in enumerate(lots) if lot.get("shop") == c)
+    # Blanks before A: idx_a = 1 (gap=1)
+    assert idx_a == 1
+    # Blanks between A and B: idx_b - idx_a - 1 = 0 (gap=0)
+    assert idx_b - idx_a - 1 == 0
+    # Blanks between B and C: idx_c - idx_b - 1 = 2 (gap=2)
+    assert idx_c - idx_b - 1 == 2

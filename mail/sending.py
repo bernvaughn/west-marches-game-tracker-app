@@ -14,9 +14,40 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from .feature_gate import blocked_feature
 from .models import EmailMessage, EmailPayload
 
 logger = logging.getLogger(__name__)
+
+
+def _drop_if_feature_off(message: EmailMessage) -> bool:
+    """Drop a queued message whose feature is off.
+
+    Sets status FAILED, last_error="feature_off: <key>", next_attempt_at=None,
+    deletes the payload, and logs an INFO line. Returns True if dropped.
+    """
+    off_feature = blocked_feature(message.kind, message.club)
+    if off_feature is None:
+        return False
+
+    logger.info(
+        "mail dropped: feature off kind=%s club=%s feature=%s",
+        message.kind,
+        message.club.slug if message.club else None,
+        off_feature,
+    )
+
+    message.status = EmailMessage.Status.FAILED
+    message.last_error = f"feature_off: {off_feature}"
+    message.next_attempt_at = None
+    message.save(update_fields=["status", "last_error", "next_attempt_at"])
+    try:
+        message.payload.delete()
+    except EmailPayload.DoesNotExist:
+        pass
+
+    return True
+
 
 # Backoff schedule in minutes: 1, 5, 30
 BACKOFF_MINUTES = [1, 5, 30]
@@ -62,6 +93,12 @@ def send_now(message: EmailMessage) -> SendResult:
             provider_id="",
             error=message.last_error or "already failed",
         )
+
+    # Drop if feature is off (only for messages that can still be sent)
+    off_feature = blocked_feature(message.kind, message.club)
+    if off_feature is not None:
+        _drop_if_feature_off(message)
+        return SendResult(ok=False, provider_id="", error=f"feature_off: {off_feature}")
 
     # Get the payload
     try:
@@ -156,6 +193,12 @@ def send_message(message: EmailMessage) -> None:
         return
 
     if message.status == EmailMessage.Status.FAILED:
+        return
+
+    # Drop if feature is off (only for messages that can still be sent)
+    off_feature = blocked_feature(message.kind, message.club)
+    if off_feature is not None:
+        _drop_if_feature_off(message)
         return
 
     # Mark as sending

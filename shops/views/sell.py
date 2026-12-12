@@ -21,7 +21,14 @@ from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientItems, available_items, held_items
 from player_characters.junk import junk_rows, reduce_junk
-from player_characters.life import LifeError, sell_block_reason
+from player_characters.life import (
+    InventoryLocked,
+    LifeError,
+    inventory_lock_reason,
+    inventory_lock_url,
+    sell_block_reason,
+)
+from player_characters.lock_ui import flash_lock
 from player_characters.selection import selected_character
 from shops.forms.sell import SellForm
 from shops.models import Shop
@@ -78,6 +85,13 @@ def sell_item(request, club_slug, shop_id, item_id):
     if error is None:
         sell_reason = sell_block_reason(character)
         if sell_reason:
+            lock_reason = inventory_lock_reason(character)
+            if lock_reason and sell_reason == lock_reason:
+                flash_lock(
+                    request,
+                    InventoryLocked(sell_reason, inventory_lock_url(character)),
+                )
+                return htmx_or_redirect(request, target)
             error = sell_reason
         else:
             available = available_items(character).get(item.pk, 0)
@@ -118,6 +132,9 @@ def sell_item(request, club_slug, shop_id, item_id):
                 except ShopError as e:
                     error = str(e)
                 except LifeError as exc:
+                    if isinstance(exc, InventoryLocked):
+                        flash_lock(request, exc)
+                        return htmx_or_redirect(request, target)
                     error = str(exc)
                 else:
                     total = sum(line.coins for line in entry.lines.all())

@@ -18,6 +18,10 @@ from .models import ContainerOpening
 class OpenError(Exception):
     """Raised when a container cannot be opened."""
 
+    def __init__(self, message: str, url: str = ""):
+        super().__init__(message)
+        self.url = url
+
 
 def open_container(character, container, actor, rng=None) -> ContainerOpening:
     """Open ``container`` for ``character`` by ``actor``.
@@ -37,7 +41,15 @@ def open_container(character, container, actor, rng=None) -> ContainerOpening:
         # Lock the character so concurrent opens serialise
         # (same idiom as downtime/services.py; SQLite IMMEDIATE serialises writers).
 
-        list(Character.objects.select_for_update().filter(pk=character.pk))
+        locked = Character.objects.select_for_update().get(pk=character.pk)
+
+        # Inventory lock: block everyone (owner, GM, admin) until starting items are claimed.
+        try:
+            from player_characters.life import InventoryLocked, require_unlocked
+
+            require_unlocked(locked)
+        except InventoryLocked as exc:
+            raise OpenError(str(exc), url=exc.url) from exc
 
         has_coin_range = container.coins_min_cp is not None and container.coins_max_cp is not None
         if not container.slots.exists() and not has_coin_range:

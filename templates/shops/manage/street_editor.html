@@ -3,14 +3,71 @@
 {% block title %}Street editor{% endblock %}
 {% block content %}
 {% url 'shops:manage_list' club.slug as list_url %}
-{% include "components/page_header.html" with title="Street editor" subtitle="Drag club shops to set their street order. Player stalls and filler lots are shown for context." back_url=list_url back_label="Back to shops" %}
-<form method="post" action="{% url 'shops:street_editor' club.slug %}" id="street-editor-form">
+{% include "components/page_header.html" with title="Street editor" subtitle="Drag club shops to set their street order. Use the panel below to add or remove blank lots before each shop." back_url=list_url back_label="Back to shops" %}
+
+{% if min_gap is not None and max_gap is not None %}
+<div class="wm-street-limits alert alert-info py-2 mb-3" role="status">
+  <strong>Gap limits:</strong> between shops, at least {{ min_gap }}, at most {{ max_gap }} blank lot{% if max_gap != 1 %}s{% endif %}.
+  <a href="{% url 'shops:manage_list' club.slug %}#street-settings" class="ms-2">Street settings</a>
+  {% if gap_controls_disabled %}
+    <span class="ms-2 text-muted">({{ gap_controls_disabled_reason }})</span>
+  {% endif %}
+</div>
+{% endif %}
+
+<form method="post" action="{% url 'shops:street_editor' club.slug %}" id="street-editor-form"
+      data-min-gap="{{ min_gap|default:0 }}"
+      data-max-gap="{{ max_gap|default:0 }}"
+      data-stall-gap="{{ stall_gap|default:1 }}"
+      data-per-row="{{ per_row|default:8 }}"
+      data-club-slug="{{ club.slug }}">
   {% csrf_token %}
-  <ul class="wm-street" id="street-editor-grid" aria-label="Street lots">
+
+  <!-- Blank lots panel -->
+  <section class="wm-gap-panel card mb-3" aria-labelledby="gap-panel-heading">
+    <div class="card-header bg-light">
+      <h2 id="gap-panel-heading" class="h5 mb-0">Blank lots before each shop</h2>
+    </div>
+    <ul class="list-unstyled mb-0 p-3" id="street-gap-controls" role="list">
+      {% for row in gap_rows %}
+        <li class="wm-gap-row d-flex align-items-center flex-wrap gap-2 mb-2"
+            data-shop-id="{{ row.shop.pk }}"
+            data-shop-name="{{ row.shop.name }}"
+            data-is-open="{{ row.is_open|yesno:'1,0' }}">
+          <span class="wm-gap-name fw-medium flex-grow-1 min-width-150">{{ row.shop.name }}
+            {% if not row.is_open %}<span class="badge bg-secondary ms-2">Closed</span>{% endif %}
+          </span>
+          <button type="button" class="btn btn-outline-secondary wm-gap-btn wm-gap-minus"
+                  data-action="decrease"
+                  aria-label="Remove a blank lot before {{ row.shop.name }}"
+                  {% if gap_controls_disabled or row.gap <= row.slot_min_gap %}disabled{% endif %}>
+            {% include "components/icon.html" with name="dash-lg" %}
+          </button>
+          <output class="wm-gap-count text-center fw-bold"
+                  aria-live="polite">{{ row.gap }}</output>
+          <button type="button" class="btn btn-outline-secondary wm-gap-btn wm-gap-plus"
+                  data-action="increase"
+                  aria-label="Add a blank lot before {{ row.shop.name }}"
+                  {% if gap_controls_disabled or row.gap >= max_gap %}disabled{% endif %}>
+            {% include "components/icon.html" with name="plus-lg" %}
+          </button>
+        </li>
+      {% empty %}
+        <li class="text-muted text-center py-3">No club shops yet.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <!-- Live preview grid -->
+  <ul class="wm-street" id="street-editor-grid" aria-label="Street lots preview">
   {% for lot in lots %}
     {% if lot.shop %}
       {% with shop=lot.shop %}
-        <li class="wm-street-lot wm-shop-card--{{ shop.color }}" data-lot="shop" data-shop-id="{{ shop.pk }}" draggable="true">
+        <li class="wm-street-lot wm-shop-card--{{ shop.color }}{% if not lot.is_open %} wm-street-lot--closed{% endif %}"
+            data-lot="shop"
+            data-shop-id="{{ shop.pk }}"
+            data-open="{{ lot.is_open|yesno:'1,0' }}"
+            draggable="true">
           <a class="wm-street-link" href="{% url 'shops:detail' club.slug shop.id %}">
             {% include "shops/_building.html" with key=shop.building %}
             <span class="wm-street-sign">
@@ -27,8 +84,28 @@
     {% endif %}
   {% endfor %}
   </ul>
+
+  <!-- Template for filler lots (cloned by JS) -->
+  <template id="street-filler-template">
+    {% for key in building_keys %}
+      <li class="wm-street-lot wm-street-lot--filler" data-lot="filler" aria-hidden="true" role="presentation">
+        <div class="wm-street-link">{% include "shops/_building.html" with key=key %}</div>
+      </li>
+    {% endfor %}
+  </template>
+
+  <!-- Hidden inputs for submit -->
   <input type="hidden" name="shop_order" id="shop-order-input">
-  <div class="wm-form-actions"><button type="submit" class="btn btn-primary">Save street order</button></div>
+  <div id="gap-inputs"></div>
+
+  <div class="wm-form-actions mt-3">
+    <button type="submit" class="btn btn-primary">
+      Save street layout
+    </button>
+  </div>
 </form>
+
+<div id="gap-status" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
 <script src="{% static 'js/street_editor.js' %}" defer></script>
 {% endblock %}

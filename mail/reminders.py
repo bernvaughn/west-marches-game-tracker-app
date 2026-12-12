@@ -9,6 +9,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from accounts.features import clubs_with_feature
 from accounts.models import Membership
 from mail.builders_sessions import build_reminder
 from mail.jobs import register_job
@@ -26,13 +27,14 @@ def send_reminders() -> None:
     """
     now = timezone.now()
 
-    for club in ClubMailSettings.objects.all().select_related("club"):
-        settings_obj = club
-        club_obj = club.club
+    for club in clubs_with_feature("sessions"):
+        settings_obj = ClubMailSettings.objects.filter(club=club).first()
+        if settings_obj is None:
+            continue
         reminder_days = settings_obj.reminder_days or [3]
 
         for days in reminder_days:
-            _send_reminders_for_days(club_obj, days, now)
+            _send_reminders_for_days(club, days, now)
 
 
 def _send_reminders_for_days(club, days: int, now) -> None:

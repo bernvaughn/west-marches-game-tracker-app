@@ -359,6 +359,25 @@ def test_claim_starting_equipment_works_for_locked(locked_character, club, playe
     assert locked_character.starting_equipment_claimed is True
 
 
+# --- The lock is independent of the quests toggle (Q12) ---
+
+
+def test_inventory_lock_independent_of_quests_toggle(locked_character, club_features_off):
+    """Quests off: a locked character is still locked for sell."""
+    club_features_off(locked_character.club, "quests")
+    reason = inventory_lock_reason(locked_character)
+    assert "cannot trade yet" in reason
+    with pytest.raises(InventoryLocked):
+        require_can_sell(locked_character)
+
+
+def test_unlocked_character_not_locked_with_quests_off(character, club_features_off):
+    """Quests off: an unlocked character is not locked."""
+    club_features_off(character.club, "quests")
+    assert inventory_lock_reason(character) == ""
+    require_can_sell(character)  # does not raise
+
+
 # --- Downtime stays unlocked ---
 
 

@@ -9,6 +9,7 @@ from django import template
 from django.db.models import Count
 from django.utils import timezone
 
+from accounts.features import feature_enabled
 from quests.models import Quest, QuestCompletion
 
 register = template.Library()
@@ -18,10 +19,14 @@ register = template.Library()
 def quest_needs(character):
     """Return {item_id: [quest names]} of quests that still need each item.
 
-    Empty dict when `character` is None. Names are unique and ordered by quest
-    name. Scoped to the character's club, so another club's quests never show.
+    Empty dict when `character` is None, and empty when quests are off for the
+    character's club (the quest-needed warning then vanishes everywhere).
+    Names are unique and ordered by quest name. Scoped to the character's club,
+    so another club's quests never show.
     """
     if character is None:
+        return {}
+    if not feature_enabled(character.club, "quests"):
         return {}
     today = timezone.localdate()
     counts = {

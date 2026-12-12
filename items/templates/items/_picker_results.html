@@ -34,6 +34,11 @@ Context:
             {% if item.magic_type %}
               <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
             {% endif %}
+            {% if item.tags.all %}
+              {% for t in item.tags.all %}
+                <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ t.name }}</span>
+              {% endfor %}
+            {% endif %}
             {% with r=item|coin_range %}{% if r %}
               <div class="small text-muted">Coins: {{ r }}</div>
             {% endif %}{% endwith %}
@@ -65,6 +70,11 @@ Context:
           {% endif %}
           {% if item.magic_type %}
             <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
+          {% endif %}
+          {% if item.tags.all %}
+            {% for t in item.tags.all %}
+              <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ t.name }}</span>
+            {% endfor %}
           {% endif %}
           {% with r=item|coin_range %}{% if r %}
             <div class="small text-muted">Coins: {{ r }}</div>

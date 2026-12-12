@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from mcp.server.mcpserver import Context
 from pydantic import BeforeValidator
 
+from accounts.permissions import can_see_gm_details
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
     MAX_IDEMPOTENCY_KEY,
@@ -17,6 +18,7 @@ from agent_access.mcp.limits import (
 from agent_access.models import ProposedChange, ProposedItem
 from agent_access.similar_names import find_similar_item_names, format_similar_warning
 from items.models import Item
+from items.where_used import usage_warnings
 from ledger.coins import format_coins
 
 from ._common import (
@@ -75,6 +77,7 @@ def propose_item(
     magic_type: str = "",
     value_cp: int = 0,
     weight_lb: str | None = None,
+    weight_units: int = 1,
     is_container: bool = False,
     is_stacked: bool = False,
     no_starting_equipment: bool = False,
@@ -84,6 +87,8 @@ def propose_item(
     coins_min_cp: CoinValue = None,
     coins_max_cp: CoinValue = None,
     coins_round_cp: CoinValue = None,
+    leaves_behind_item_id: CoinValue = None,
+    leaves_behind_qty: CoinValue = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -98,15 +103,25 @@ def propose_item(
     A similar name only warns: it does not block proposing.
 
     Limits: name 200 chars, text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
+    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), weight_units >= 1,
+    value_units >= 1.
     At most 20 pending item_create proposals per connection.
 
-    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    Units: weight_lb is the weight of weight_units units in pounds
+    (e.g., 2.0 for 1,000 ball bearings).
+    value_cp is the price of value_units units, not of one unit (value_units
+    defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
+    value_units=20, unit_name=arrow. Weight works the same way: weight_lb is
+    the weight of weight_units units.
+    value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
     `no_starting_equipment` true means players cannot pick the item as a magic starting item.
     Pass coins_min_cp, coins_max_cp, coins_round_cp (all in copper) for a coin
     range on a container. Send blank to clear.
+    Pass leaves_behind_item_id to set the empty item this item leaves behind when
+    consumed (same club, not itself, not retired, no loops) and leaves_behind_qty
+    for how many per unit consumed (1-99, default 1).
     """
     name = (name or "").strip()
     if not name:
@@ -147,6 +162,8 @@ def propose_item(
         raw["value_cp"] = value_cp
     if weight_lb is not None:
         raw["weight_lb"] = weight_lb
+    if weight_units != 1:
+        raw["weight_units"] = weight_units
     if is_container:
         raw["is_container"] = True
     if is_stacked:
@@ -165,6 +182,10 @@ def propose_item(
         raw["coins_max_cp"] = coins_max_cp
     if coins_round_cp is not None:
         raw["coins_round_cp"] = coins_round_cp
+    if leaves_behind_item_id is not None:
+        raw["leaves_behind_item_id"] = leaves_behind_item_id
+    if leaves_behind_qty is not None:
+        raw["leaves_behind_qty"] = leaves_behind_qty
 
     club = ctx.club
 
@@ -199,6 +220,7 @@ def propose_item_update(
     magic_type: str | None = None,
     value_cp: int | None = None,
     weight_lb: str | None = None,
+    weight_units: int | None = None,
     is_container: bool | None = None,
     is_stacked: bool | None = None,
     no_starting_equipment: bool | None = None,
@@ -208,6 +230,8 @@ def propose_item_update(
     coins_min_cp: CoinValue = None,
     coins_max_cp: CoinValue = None,
     coins_round_cp: CoinValue = None,
+    leaves_behind_item_id: CoinValue = None,
+    leaves_behind_qty: CoinValue = None,
     new_name: str | None = None,
     note: str = "",
     idempotency_key: str = "",
@@ -220,19 +244,33 @@ def propose_item_update(
 
     Refused if the item changed since the proposal (stale) at approval time.
 
+    To retire one item and rename another to its freed name in one approved
+    step, use propose_bundle with `item_retires` and `item_updates`.
+
     A similar name only warns: it does not block proposing.
 
     Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
-    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), value_units >= 1.
+    value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), weight_units >= 1,
+    value_units >= 1.
     At most 20 pending item_update proposals per connection.
 
-    Units: weight_lb is in pounds (e.g., 1.25), value_cp is in copper pieces.
+    Units: weight_lb is the weight of weight_units units in pounds
+    (e.g., 2.0 for 1,000 ball bearings).
+    value_cp is the price of value_units units, not of one unit (value_units
+    defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
+    value_units=20, unit_name=arrow. Weight works the same way: weight_lb is
+    the weight of weight_units units.
+    value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
     `no_starting_equipment` true means players cannot pick the item as a magic starting item.
     Pass coins_min_cp, coins_max_cp, coins_round_cp (all in copper) to set a coin
     range on a container. Send blank ("") to clear all three. Unset (None) keeps
     the current value.
+    Set leaves_behind_item_id to the item this leaves behind when consumed (same
+    club, not itself, not retired, no loops); send blank ("") to clear it. Unset
+    (None) keeps the current value. leaves_behind_qty is how many of the empty
+    item each consumed unit leaves (1-99, default 1).
     """
     name = (name or "").strip()
     if not name:
@@ -263,6 +301,8 @@ def propose_item_update(
         raw["value_cp"] = value_cp
     if weight_lb is not None:
         raw["weight_lb"] = weight_lb
+    if weight_units is not None:
+        raw["weight_units"] = weight_units
     if is_container is not None:
         raw["is_container"] = is_container
     if is_stacked is not None:
@@ -281,6 +321,10 @@ def propose_item_update(
         raw["coins_max_cp"] = coins_max_cp
     if coins_round_cp is not None:
         raw["coins_round_cp"] = coins_round_cp
+    if leaves_behind_item_id is not None:
+        raw["leaves_behind_item_id"] = leaves_behind_item_id
+    if leaves_behind_qty is not None:
+        raw["leaves_behind_qty"] = leaves_behind_qty
     if new_name is not None:
         raw["new_name"] = new_name
 
@@ -300,12 +344,12 @@ def propose_item_update(
         serialize_change,
         dedupe=("name", name),
     )
-    # Similar item names warning (never blocks) — only when renaming
+    # Compute similar names warning for rename (after submit so we can
+    # exclude the existing proposal on idempotent repeat)
     new_name = raw.get("new_name")
     warnings = []
     similar_items = []
     if new_name:
-        # Exclude the item being renamed (match by current name, case-insensitive, active)
         item_to_rename = (
             Item.objects.for_club(club).filter(name__iexact=name, retired=False).first()
         )
@@ -318,6 +362,11 @@ def propose_item_update(
         )
         warnings = [format_similar_warning(matches)] if matches else []
         similar_items = matches if matches else []
+        # Item usage warnings for rename
+        can_see_gm = can_see_gm_details(ctx.user, club)
+        usage_warns = usage_warnings(club, "item_update", raw, can_see_gm=can_see_gm)
+        warnings.extend(usage_warns)
+
     return result | {"warnings": warnings, "similar_items": similar_items}
 
 
@@ -336,6 +385,10 @@ def propose_item_retire(
     Identifies the item by name (case-insensitive). Refused if the item's
     retired status changed since the proposal (stale) at approval time.
 
+    To retire an item and let another child of the same bundle take its name
+    (a rename or a new item), use propose_bundle with `item_retires` plus
+    `item_updates` or `items`.
+
     Limits: name 200 chars, note 2000 chars.
     At most 20 pending item_retire proposals per connection.
     """
@@ -351,7 +404,13 @@ def propose_item_retire(
 
     raw = {"name": name}
 
-    return submit_proposal(
+    club = ctx.club
+
+    # Compute warnings before submit_proposal (also covers idempotent repeat case)
+    can_see_gm = can_see_gm_details(ctx.user, club)
+    usage_warns = usage_warnings(club, "item_retire", raw, can_see_gm=can_see_gm)
+
+    result = submit_proposal(
         ctx,
         mcp_ctx,
         "item_retire",
@@ -362,6 +421,7 @@ def propose_item_retire(
         _serialize_change,
         dedupe=("name", name),
     )
+    return result | {"warnings": usage_warns}
 
 
 @agent_tool(read_only=True)

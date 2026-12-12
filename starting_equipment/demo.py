@@ -1,11 +1,19 @@
-"""Demo seeding for starting_equipment: MagicItemStartingOption and a
-pending StartingEquipmentRequest."""
+"""Demo seeding for starting_equipment: MagicItemStartingOption, magic
+starting slots, and pending requests."""
 
-from accounts.models import Message
+from accounts.models import Membership, Message
 from items.models import Item
+from items.rarity import Rarity
 from player_characters.models import Character
 
-from .models import MagicItemStartingOption, StartingEquipmentRequest, StartingEquipmentTemplate
+from .magic import ensure_slots, request_item_for_slot
+from .models import (
+    MagicItemRequest,
+    MagicItemStartingOption,
+    MagicStartingSlot,
+    StartingEquipmentRequest,
+    StartingEquipmentTemplate,
+)
 
 
 def seed(club):
@@ -58,3 +66,48 @@ def seed(club):
     )
     request.message = msg
     request.save(update_fields=["message"])
+
+    _seed_magic_slots(club)
+
+
+def _seed_magic_slots(club):
+    """Magic starting slots for Aria and Wren, plus a pending request on Aria's
+    uncommon slot.
+
+    Aria (level 5) gets one common and one uncommon slot. Wren (level 2) gets
+    one common slot. On Aria's uncommon slot, if it is open and has no pending
+    request, a new magic item is requested so the admin decision screen and the
+    sheet claim state have something to show. The common slots stay open so the
+    pick flow shows.
+
+    Idempotent: ensure_slots never duplicates slots, and the request is only
+    created when the uncommon slot is open and request-free.
+    """
+    template = StartingEquipmentTemplate.objects.filter(club=club, is_active=True).first()
+    if template is None:
+        return
+
+    aria = Character.objects.filter(club=club, name="Aria Windrunner").first()
+    wren = Character.objects.filter(club=club, name="Wren Thistledown").first()
+    alice = Membership.objects.filter(club=club, user__email="alice@example.com").first()
+    if aria is None or wren is None or alice is None:
+        return
+
+    aria_slots = ensure_slots(aria, template)
+    ensure_slots(wren, template)
+
+    uncommon = [
+        slot
+        for slot in aria_slots
+        if slot.rarity == Rarity.UNCOMMON and slot.state == MagicStartingSlot.State.OPEN
+    ]
+    if (
+        uncommon
+        and not uncommon[0].requests.filter(status=MagicItemRequest.Status.PENDING).exists()
+    ):
+        request_item_for_slot(
+            uncommon[0],
+            "Cloak of the Wandering Star",
+            "A cloak that lets its wearer wander unseen by moonlight.",
+            actor=alice.user,
+        )

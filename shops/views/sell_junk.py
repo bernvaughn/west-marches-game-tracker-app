@@ -5,7 +5,13 @@ from django.utils import timezone
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-from player_characters.life import sell_block_reason
+from player_characters.life import (
+    InventoryLocked,
+    inventory_lock_reason,
+    inventory_lock_url,
+    sell_block_reason,
+)
+from player_characters.lock_ui import flash_lock
 from player_characters.selection import selected_character
 from shops.models import Shop
 from shops.services import is_open, open_shops
@@ -49,19 +55,34 @@ def sell_junk(request, club_slug, shop_id):
         raise Http404("Shop is closed.")
     character = selected_character(request)
     error, posted = None, None
+    locked = False
     if request.method == "POST" and character is not None:
         error, posted, entries = sell_junk_post(request, character, shop, request.POST)
         if error is None and entries is not None:
             add_recent_shop(request, shop.pk)
             shop_url = reverse("shops:detail", args=[club_slug, shop.pk])
             return htmx_or_redirect(request, shop_url, trigger="junkChanged")
+        if error:
+            lock_reason = inventory_lock_reason(character)
+            if lock_reason and error == lock_reason:
+                flash_lock(
+                    request,
+                    InventoryLocked(error, inventory_lock_url(character)),
+                )
+                shop_url = reverse("shops:detail", args=[club_slug, shop.pk])
+                return htmx_or_redirect(request, shop_url)
     elif request.GET.get("recalc") and character is not None:
         # htmx asks again as ticks and quantities change, so the total follows them.
         _, _, posted = parse_sell_form(request.GET, character, shop)
     if error is None and request.method != "POST":
         reason = sell_block_reason(character)
         if reason:
-            error = reason
+            lock_reason = inventory_lock_reason(character)
+            if lock_reason and reason == lock_reason:
+                error = reason
+                locked = True
+            else:
+                error = reason
     rows = build_junk_rows(character, shop, posted) if character is not None else []
     form_url = reverse("shops:sell_junk", args=[club_slug, shop.pk])
     return render_modal_or_page(
@@ -73,6 +94,7 @@ def sell_junk(request, club_slug, shop_id):
             "character": character,
             "rows": rows,
             "error": error,
+            "locked": locked,
             "total": rows_total(rows),
             "form_url": form_url,
         },

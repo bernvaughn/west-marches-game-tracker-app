@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from accounts.features import feature_enabled
 from items.services import StackedPricingService
 from ledger.services import LedgerError, Line, record
 from player_characters.life import require_can_sell
@@ -8,32 +9,18 @@ from shops.models import ShopStock
 from shops.services import ShopClosed, ShopError, is_open, percent_price
 
 
-def buy_percent_for(shop, item):
-    """Buy percent of the item's smallest bundle line, as shops.services.buy_price uses.
-
-    A null override on that line, or no line at all, falls back to the shop default.
-    """
-    stock = ShopStock.objects.filter(shop=shop, item=item).order_by("bundle_units", "pk").first()
-    if stock is not None and stock.buy_percent is not None:
-        return stock.buy_percent
-    return shop.buy_percent
-
-
-def sale_total(shop, item, units):
-    """What the shop pays for `units` of `item`, computed once from the total units sold.
-
-    Stacked items use sale_price (floor once from the total, no 1 cp minimum).
-    Normal items keep percent_price per unit (1 cp minimum), unchanged.
-    """
-    pct = buy_percent_for(shop, item)
-    if item.is_stacked:
-        return StackedPricingService.sale_price(item, units, pct)
-    return percent_price(item.value_cp, pct) * units
+class ShopsOff(ShopError):
+    """Raised when the shop's club has shops turned off."""
 
 
 def sell(character, shop, item, quantity=1, actor=None, today=None):
-    """Sell `quantity` of an item to a shop at its buy price. Never touches stock."""
+    """Sell `quantity` of an item to a shop at its buy price. Never touches stock.
+
+    Refused with ShopsOff when shops are off for the shop's club.
+    """
     require_can_sell(character)
+    if not feature_enabled(shop.club, "shops"):
+        raise ShopsOff("Shops are turned off for this club.")
     today = today or timezone.localdate()
     if quantity < 1:
         raise ShopError("Quantity must be at least 1.")
@@ -57,6 +44,29 @@ def sell(character, shop, item, quantity=1, actor=None, today=None):
             actor=actor,
             shop=shop,
         )
+
+
+def buy_percent_for(shop, item):
+    """Buy percent of the item's smallest bundle line, as shops.services.buy_price uses.
+
+    A null override on that line, or no line at all, falls back to the shop default.
+    """
+    stock = ShopStock.objects.filter(shop=shop, item=item).order_by("bundle_units", "pk").first()
+    if stock is not None and stock.buy_percent is not None:
+        return stock.buy_percent
+    return shop.buy_percent
+
+
+def sale_total(shop, item, units):
+    """What the shop pays for `units` of `item`, computed once from the total units sold.
+
+    Stacked items use sale_price (floor once from the total, no 1 cp minimum).
+    Normal items keep percent_price per unit (1 cp minimum), unchanged.
+    """
+    pct = buy_percent_for(shop, item)
+    if item.is_stacked:
+        return StackedPricingService.sale_price(item, units, pct)
+    return percent_price(item.value_cp, pct) * units
 
 
 class SellLineError(ShopError):

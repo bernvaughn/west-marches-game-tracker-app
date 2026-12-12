@@ -1,5 +1,6 @@
 """The item_update change kind."""
 
+from items.enchanting import GeneratedItemLocked, ensure_hand_editable
 from items.weights import format_weight
 
 from ..field_help import field_label
@@ -11,10 +12,12 @@ from .item import (
     comparable_fields,
     format_slots_text,
     item_fields,
+    item_names,
     item_slots,
     replace_slots,
     saved_payload_to_raw,
     validate_coin_fields,
+    validate_leaves_behind_fields,
     validate_magic_type,
     validate_name,
     validate_rarity,
@@ -26,6 +29,7 @@ from .item import (
     validate_value_cp,
     validate_value_units,
     validate_weight_lb,
+    validate_weight_units,
 )
 
 EDITABLE_FIELDS = [
@@ -38,6 +42,7 @@ EDITABLE_FIELDS = [
     "magic_type",
     "value_cp",
     "weight_lb",
+    "weight_units",
     "is_container",
     "is_stacked",
     "no_starting_equipment",
@@ -47,6 +52,8 @@ EDITABLE_FIELDS = [
     "coins_min_cp",
     "coins_max_cp",
     "coins_round_cp",
+    "leaves_behind_item_id",
+    "leaves_behind_qty",
 ]
 
 # Lowercase labels for the Summary column of the Proposed changes list.
@@ -59,6 +66,8 @@ SUMMARY_LABELS = {
     "coins_min_cp": "coins min",
     "coins_max_cp": "coins max",
     "coins_round_cp": "coins round",
+    "leaves_behind_item_id": "leaves behind",
+    "leaves_behind_qty": "leaves behind qty",
 }
 
 
@@ -89,6 +98,11 @@ def validate(club, raw: dict) -> dict:
             f"No active catalogue item with name {name!r} in this club.",
             errors={"name": f"No active catalogue item with name {name!r} in this club."},
         )
+
+    try:
+        ensure_hand_editable(item)
+    except GeneratedItemLocked as exc:
+        raise ChangeInvalid(str(exc)) from exc
 
     provided = [field for field in EDITABLE_FIELDS if field in raw]
     has_new_name = "new_name" in raw
@@ -127,10 +141,21 @@ def validate(club, raw: dict) -> dict:
         cleaned["unit_name"] = validate_unit_name(raw["unit_name"])
     if "value_units" in raw:
         cleaned["value_units"] = validate_value_units(raw["value_units"])
+    if "weight_units" in raw:
+        cleaned["weight_units"] = validate_weight_units(raw["weight_units"])
     if "slots" in raw:
         cleaned["slots"] = raw["slots"]
     if has_new_name:
         cleaned["new_name"] = validate_name(raw["new_name"])
+
+    # Leaves-behind fields: validate with effective (current) values when given.
+    lb_keys = {"leaves_behind_item_id", "leaves_behind_qty"}
+    if lb_keys & set(raw.keys()):
+        lb_current = {
+            "leaves_behind_item_id": item.leaves_behind_id,
+            "leaves_behind_qty": item.leaves_behind_qty,
+        }
+        cleaned.update(validate_leaves_behind_fields(club, raw, item=item, current=lb_current))
 
     # Coin fields: validate via validate_coin_fields with effective values.
     # Also validate when is_container changes, so a stored range on a
@@ -153,8 +178,11 @@ def validate(club, raw: dict) -> dict:
     eff_is_stacked = cleaned.get("is_stacked", item.is_stacked)
     eff_unit_name = cleaned.get("unit_name", item.unit_name)
     eff_value_units = cleaned.get("value_units", item.value_units)
+    eff_weight_units = cleaned.get("weight_units", item.weight_units)
 
-    validate_stack_rules(eff_is_stacked, eff_unit_name, eff_value_units, eff_is_container)
+    validate_stack_rules(
+        eff_is_stacked, eff_unit_name, eff_value_units, eff_weight_units, eff_is_container
+    )
 
     # Refuse to flip is_stacked when can_toggle_stacked is false
     if "is_stacked" in cleaned:
@@ -257,6 +285,8 @@ def apply_payload_to_item(item, payload):
             item.unit_name = value
         elif field == "value_units":
             item.value_units = value
+        elif field == "weight_units":
+            item.weight_units = value
         elif field == "symbol":
             item.symbol = value
         elif field == "coins_min_cp":
@@ -265,6 +295,10 @@ def apply_payload_to_item(item, payload):
             item.coins_max_cp = value
         elif field == "coins_round_cp":
             item.coins_round_cp = value
+        elif field == "leaves_behind_item_id":
+            item.leaves_behind_id = value
+        elif field == "leaves_behind_qty":
+            item.leaves_behind_qty = value or 1
 
     # Handle rename
     if "new_name" in payload:
@@ -298,20 +332,24 @@ def apply(change, actor):
     from items.containers import validate_container_config
     from items.models import Item
 
+    payload = change.effective_payload or {}
+    name = payload.get("name", "")
     # Use item_id from snapshot for exact lookup (handles rename and retired items)
     target_id = change.before.get("item_id")
     if target_id is None:
         # Fallback for old proposals without item_id
-        payload = change.effective_payload or {}
-        name = payload["name"]
         item = Item.objects.for_club(change.club).filter(retired=False, name__iexact=name).first()
     else:
         item = Item.objects.for_club(change.club).filter(pk=target_id).first()
     if item is None:
         raise ChangeInvalid(f"No active catalogue item with name {name!r} in this club.")
 
+    try:
+        ensure_hand_editable(item)
+    except GeneratedItemLocked as exc:
+        raise ChangeInvalid(str(exc)) from exc
+
     # Stale check: current fields and slots must match the snapshot taken at proposal.
-    payload = change.effective_payload or {}
 
     # Stale check: compare only the fields that are in ITEM_FIELDS
     before_fields = change.before.get("fields", {})
@@ -430,6 +468,9 @@ def undo(change, actor) -> None:
         item.weight_hundredth_lb = validate_weight_lb(weight_lb_str)
     else:
         item.weight_hundredth_lb = None
+    # Restore weight_units only if the snapshot recorded it
+    if "weight_units" in before_fields:
+        item.weight_units = before_fields["weight_units"]
     item.is_container = before_fields.get("is_container", False)
     item.is_stacked = before_fields.get("is_stacked", False)
     # Restore no_starting_equipment only if it was in the snapshot
@@ -440,6 +481,11 @@ def undo(change, actor) -> None:
     item.coins_min_cp = before_fields.get("coins_min_cp")
     item.coins_max_cp = before_fields.get("coins_max_cp")
     item.coins_round_cp = before_fields.get("coins_round_cp")
+    # Restore leaves-behind only if the snapshot recorded it
+    if "leaves_behind_item_id" in before_fields:
+        item.leaves_behind_id = before_fields["leaves_behind_item_id"]
+    if "leaves_behind_qty" in before_fields:
+        item.leaves_behind_qty = before_fields["leaves_behind_qty"]
 
     # Restore slots
     replace_slots(item, change.before.get("slots", []))
@@ -493,6 +539,14 @@ def diff(change) -> list[DiffRow]:
                 after_str = f"{format_coins(after_val)} ({after_val} cp)"
             else:
                 after_str = "—"
+        elif field == "leaves_behind_item_id":
+            names = item_names(change.club, [v for v in (before_val, after_val) if v])
+            before_str = (
+                names.get(before_val, f"item:{before_val}") if before_val not in (None, "") else "—"
+            )
+            after_str = (
+                names.get(after_val, f"item:{after_val}") if after_val not in (None, "") else "—"
+            )
         else:
             before_str = fmt_value(before_val)
             after_str = fmt_value(after_val)

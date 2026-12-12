@@ -9,5 +9,5 @@
 {% block body %}{% include "shops/sell/_junk_body.html" with form_url=form_url %}{% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-{% if character and rows %}<button class="btn btn-primary" type="submit">Sell ticked items</button>{% endif %}
+{% if character and rows and not locked %}<button class="btn btn-primary" type="submit">Sell ticked items</button>{% endif %}
 {% endblock %}

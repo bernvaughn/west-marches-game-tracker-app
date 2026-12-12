@@ -2,6 +2,7 @@
 
 from django.core.management import BaseCommand, CommandError
 
+from accounts.features import feature_enabled
 from accounts.models import Club
 from shops.seeding import seed_default_general_store
 
@@ -18,6 +19,10 @@ class Command(BaseCommand):
             club = Club.objects.get(slug=slug)
         except Club.DoesNotExist as err:
             raise CommandError(f"Club '{slug}' does not exist") from err
+
+        if not feature_enabled(club, "shops"):
+            self.stdout.write("Shops are off for this club; skipped")
+            return
 
         summary = seed_default_general_store(club)
 

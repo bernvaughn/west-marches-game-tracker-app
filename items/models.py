@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
@@ -5,8 +6,9 @@ from django.db.models.functions import Lower
 from accounts.scoping import ClubScopedManager
 from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
 
+from .leaves_behind import validate_leaves_behind_qty, validate_leaves_behind_target
 from .magic_types import MagicType
-from .rarity import GROUPS
+from .rarity import GROUPS, MAGIC
 
 
 class Item(models.Model):
@@ -40,7 +42,13 @@ class Item(models.Model):
     weight_hundredth_lb = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text="Weight of one unit in hundredths of a pound. Leave blank if unknown.",
+        help_text=(
+            "Weight of `weight_units` units in hundredths of a pound. Leave blank if unknown."
+        ),
+    )
+    weight_units = models.PositiveIntegerField(
+        default=1,
+        help_text="How many units the weight covers. 1 for a normal item.",
     )
     coins_min_cp = models.PositiveIntegerField(
         null=True,
@@ -62,6 +70,46 @@ class Item(models.Model):
         blank=True,
         related_name="items",
     )
+    base_item = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="generated_items",
+        help_text="Set when this item was generated from a base item plus an enchantment.",
+    )
+    enchantment = models.ForeignKey(
+        "Enchantment",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="generated_items",
+        help_text="Set when this item was generated from a base item plus an enchantment.",
+    )
+    enchantment_choice = models.CharField(
+        max_length=200,
+        blank=True,
+        help_text="Chosen option of the enchantment, such as Fire. Blank when it has no choices.",
+    )
+    leaves_behind = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="left_behind_by",
+        help_text="Item left behind when this item is consumed, for example an empty vial.",
+    )
+    leaves_behind_qty = models.PositiveIntegerField(
+        default=1,
+        help_text="How many of the leaves-behind item each consumed unit leaves (1-99).",
+    )
+    sync_warning = models.TextField(
+        blank=True,
+        help_text=(
+            "Warning from the last generated-item sync, such as a name clash. "
+            "Cleared on a clean sync."
+        ),
+    )
 
     objects = ClubScopedManager()
 
@@ -75,6 +123,10 @@ class Item(models.Model):
             models.CheckConstraint(
                 condition=Q(value_units__gte=1),
                 name="item_value_units_ge_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(weight_units__gte=1),
+                name="item_weight_units_ge_1",
             ),
             models.CheckConstraint(
                 condition=Q(is_stacked=False) | ~Q(unit_name=""),
@@ -101,16 +153,59 @@ class Item(models.Model):
                 condition=Q(coins_round_cp__isnull=True) | Q(coins_max_cp__isnull=False),
                 name="item_coins_round_needs_range",
             ),
+            models.CheckConstraint(
+                condition=Q(base_item__isnull=True, enchantment__isnull=True)
+                | Q(base_item__isnull=False, enchantment__isnull=False),
+                name="item_base_and_enchantment_together",
+            ),
+            models.UniqueConstraint(
+                fields=["base_item", "enchantment", "enchantment_choice"],
+                condition=Q(base_item__isnull=False),
+                name="item_generated_unique",
+            ),
+            models.CheckConstraint(
+                condition=Q(leaves_behind_qty__gte=1, leaves_behind_qty__lte=99),
+                name="item_leaves_behind_qty_1_99",
+            ),
+            models.CheckConstraint(
+                condition=Q(leaves_behind__isnull=True) | ~Q(leaves_behind=F("id")),
+                name="item_not_leave_itself",
+            ),
         ]
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        super().clean()
+        if self.leaves_behind_id is not None and self.club_id is not None:
+            try:
+                validate_leaves_behind_target(self, self.leaves_behind)
+            except ValidationError as exc:
+                raise ValidationError({"leaves_behind": exc.messages}) from exc
+        try:
+            validate_leaves_behind_qty(self.leaves_behind_qty)
+        except ValidationError as exc:
+            raise ValidationError({"leaves_behind_qty": exc.messages}) from exc
 
     @property
     def is_coin_bag(self):
         """True when this container has a coin range."""
 
         return self.is_container and self.coins_max_cp is not None
+
+    @property
+    def sorted_tags(self):
+        """Tags sorted by name, ignoring case.
+
+        Uses the prefetch cache when the queryset was prefetched with
+        ``prefetch_related("tags")``. Returns ``[]`` for an unsaved item
+        (no pk), whose many-to-many relation cannot be used yet.
+        """
+
+        if self.pk is None:
+            return []
+        return sorted(self.tags.all(), key=lambda tag: tag.name.lower())
 
 
 class ContainerSlot(models.Model):
@@ -249,6 +344,114 @@ class ItemTag(models.Model):
     def save(self, *args, **kwargs):
         self.name = self.name.strip()
         super().save(*args, **kwargs)
+
+
+class Enchantment(models.Model):
+    """A club-level enchantment definition (U207-U211).
+
+    A generated item is an ``Item`` whose ``base_item`` and ``enchantment``
+    point at a base item and one of these rows. ``items/enchanting.py`` is the
+    single entry point that makes such items.
+    """
+
+    club_path = "club"
+
+    club = models.ForeignKey(
+        "accounts.Club",
+        on_delete=models.CASCADE,
+        related_name="enchantments",
+    )
+    name_pattern = models.CharField(
+        max_length=200,
+        help_text="Name of the generated item. Must contain {base} exactly once.",
+    )
+    flat_cp = models.PositiveIntegerField(
+        default=0,
+        help_text="Flat price added per unit of the base item (U209).",
+    )
+    rarity = models.CharField(
+        max_length=16,
+        choices=[(r.value, r.label) for r in MAGIC],
+        blank=True,
+        help_text="Magic rarity of the generated item. Blank means no rarity.",
+    )
+    description = models.TextField(blank=True)
+    traits = models.TextField(blank=True)
+    gm_details = models.TextField(
+        blank=True,
+        verbose_name="GM-only details",
+        help_text="Only game masters and club admins see this.",
+    )
+    no_starting_equipment = models.BooleanField(
+        default=False,
+        verbose_name="Not allowed as starting equipment",
+    )
+    cannot_be_removed = models.BooleanField(
+        default=False,
+        help_text="Read from the enchantment; generated items carry no own column for it.",
+    )
+    choice_label = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Label for the choice, such as 'Resistance type'. Required when choices exist.",
+    )
+    choices = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of choice strings, such as ['Fire', 'Cold']. Empty means no choice.",
+    )
+    retired = models.BooleanField(
+        default=False,
+        help_text="A retired enchantment cannot be used for new generated items (U213).",
+    )
+    tags_added = models.ManyToManyField(ItemTag, blank=True, related_name="enchantments_adding")
+    tags_removed = models.ManyToManyField(ItemTag, blank=True, related_name="enchantments_removing")
+    require_all = models.ManyToManyField(
+        ItemTag, blank=True, related_name="enchantments_requiring_all"
+    )
+    require_any = models.ManyToManyField(
+        ItemTag, blank=True, related_name="enchantments_requiring_any"
+    )
+    require_none = models.ManyToManyField(
+        ItemTag, blank=True, related_name="enchantments_excluding"
+    )
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = [Lower("name_pattern")]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name_pattern"),
+                "club",
+                name="enchantment_unique_club_pattern_ci",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name_pattern
+
+    def save(self, *args, **kwargs):
+        self.name_pattern = self.name_pattern.strip()
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        super().clean()
+        pattern = self.name_pattern or ""
+        if pattern.count("{base}") != 1:
+            raise ValidationError({"name_pattern": "The pattern must contain {base} exactly once."})
+        choices = self.choices or []
+        if not isinstance(choices, list) or any(
+            not isinstance(c, str) or not c.strip() for c in choices
+        ):
+            raise ValidationError({"choices": "Choices must be a list of non-blank strings."})
+        if len({c.strip().lower() for c in choices}) != len(choices):
+            raise ValidationError({"choices": "Choices must be unique, ignoring case."})
+        if choices and not (self.choice_label or "").strip():
+            raise ValidationError(
+                {"choice_label": "A choice label is required when choices are set."}
+            )
+        # The tag sets are M2M, so same-club membership is checked in the form layer.
 
 
 class ContainerOpening(AppendOnlyModel):
