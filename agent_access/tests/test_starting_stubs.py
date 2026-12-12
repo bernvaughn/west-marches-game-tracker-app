@@ -37,19 +37,9 @@ STARTING_LABELS = {
 
 STARTING_TEMPLATE = "agent_access/changes/preview/starting_equipment.html"
 
-# C5 (level grant/remove) and C6 (magic entitlement) are built, so only the
-# other four kinds still refuse.
-STUB_KINDS = [
-    key
-    for key in STARTING_KINDS
-    if key
-    not in {
-        "starting_level_grant",
-        "starting_level_remove",
-        "starting_magic_entitlement",
-        "starting_magic_remove",
-    }
-]
+# Kinds that are already built refuse with their own messages; the stub test
+# skips them dynamically so parallel slices can land in any order.
+STUB_KINDS = [key for key in STARTING_KINDS if get(key).validate.__name__ == "_not_built_yet"]
 
 
 @pytest.mark.django_db
@@ -65,7 +55,7 @@ def test_all_eight_stub_kinds_registered(club):
 def test_stub_refuses_not_built_yet(club, key):
     kind = get(key)
     if kind.validate.__name__ != "_not_built_yet":
-        pytest.skip("built")
+        pytest.skip("kind is built; it has its own tests")
     with pytest.raises(ChangeInvalid, match="not built yet"):
         kind.validate(club, {})
     with pytest.raises(ChangeInvalid, match="not built yet"):
