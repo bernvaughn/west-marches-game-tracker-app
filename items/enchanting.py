@@ -42,10 +42,26 @@ class Retired(EnchantingError):
     """The base item or the enchantment is retired for new use (U213)."""
 
 
+class GeneratedItemLocked(EnchantingError):
+    """A generated item cannot be hand-edited. The message names its base and enchantment."""
+
+
 def is_generated(item):
     """True when ``item`` was generated from a base plus an enchantment."""
 
     return item.base_item_id is not None
+
+
+def ensure_hand_editable(item):
+    """Raise GeneratedItemLocked if ``item`` is generated, naming its base and enchantment."""
+
+    if is_generated(item):
+        base = item.base_item
+        enchantment = item.enchantment
+        raise GeneratedItemLocked(
+            f'"{item.name}" is generated from "{base.name}" and "{enchantment.name_pattern}". '
+            "Edit the base item or the enchantment instead."
+        )
 
 
 def eligible_for(base, enchantment):
@@ -256,11 +272,115 @@ def get_or_create_generated_item(base, enchantment, choice="", actor=None):
         return item
 
 
-def sync_generated_items(base=None, enchantment=None):
-    """Rewrite the generated items made from ``base`` and/or ``enchantment``.
+def _synced_fields():
+    """Scalar fields that sync copies from ``generated_fields`` onto the row.
 
-    Documented stub: the lifecycle child (edit-on-base/enchantment, U211) fills
-    this in. It is deliberately not implemented in the contract change.
+    Excludes the identity links (club, base_item, enchantment, enchantment_choice),
+    ``magic_type`` (copied from the base, never re-synced), and ``retired`` (a
+    transition handled separately). Tags are set through the m2m relation.
     """
 
-    raise NotImplementedError("sync_generated_items is filled in by the lifecycle child")
+    return [
+        "name",
+        "value_cp",
+        "rarity",
+        "is_stacked",
+        "unit_name",
+        "value_units",
+        "weight_hundredth_lb",
+        "weight_units",
+        "symbol",
+        "is_container",
+        "description",
+        "traits",
+        "gm_details",
+        "details",
+        "no_starting_equipment",
+    ]
+
+
+def _sync_row(row, base, enchantment, retire_changed):
+    """Rewrite one generated row from its parts; return the changed field names."""
+
+    ench = enchantment if enchantment is not None else row.enchantment
+    item_base = base if base is not None else row.base_item
+    fields = generated_fields(item_base, ench, row.enchantment_choice)
+
+    changed = []
+    new_name = fields["name"]
+    clash = Item.objects.filter(club=row.club, name__iexact=new_name).exclude(pk=row.pk).exists()
+    for field in _synced_fields():
+        value = fields[field]
+        if field == "name":
+            # A name clash keeps the old name; otherwise copy the new name.
+            if not clash and row.name != new_name:
+                row.name = new_name
+                changed.append("name")
+            continue
+        if getattr(row, field) != value:
+            setattr(row, field, value)
+            changed.append(field)
+
+    # Name clash: keep the old name, record a visible warning. Clear the warning
+    # on the next clean sync when the new name is free.
+    if clash:
+        message = f'"{new_name}" clashes with an existing item in this club; keeping "{row.name}".'
+        if row.sync_warning != message:
+            row.sync_warning = message
+            changed.append("sync_warning")
+    else:
+        if row.sync_warning:
+            row.sync_warning = ""
+            changed.append("sync_warning")
+
+    # Tags: base tags plus added minus removed, set through the m2m relation.
+    tag_ids = generated_tag_ids(item_base, ench)
+    current_tag_ids = set(row.tags.values_list("id", flat=True))
+    if tag_ids != current_tag_ids:
+        row.tags.set(tag_ids)
+
+    # Retired: a transition only, flipped when retire_changed is True.
+    # Set when either part is retired; cleared only when both are active.
+    if retire_changed:
+        new_retired = item_base.retired or ench.retired
+        if row.retired != new_retired:
+            row.retired = new_retired
+            changed.append("retired")
+
+    if changed:
+        row.save(update_fields=changed)
+    return changed
+
+
+def sync_generated_items(base=None, enchantment=None, *, retire_changed=False):
+    """Rewrite the generated items made from ``base`` and/or ``enchantment``.
+
+    Runs in one transaction and locks the rows. Rewrites name, value, rarity,
+    text, tags, flags and the stacked/weight fields from ``generated_fields``.
+    Re-reads base, enchantment and generated rows from the DB, so signal
+    receivers may pass instances captured mid-form-save. Never touches ledger,
+    stock or inventory rows: held items stay, and eligibility is not re-checked.
+    ``retired`` only changes when ``retire_changed`` is True.
+    """
+
+    if base is None and enchantment is None:
+        raise ValueError("sync_generated_items needs a base item or an enchantment.")
+    with transaction.atomic():
+        if base is not None:
+            base = Item.objects.select_for_update().get(pk=base.pk)
+        if enchantment is not None:
+            enchantment = Enchantment.objects.select_for_update().get(pk=enchantment.pk)
+
+        filters = Q()
+        if base is not None:
+            filters &= Q(base_item=base)
+        if enchantment is not None:
+            filters &= Q(enchantment=enchantment)
+        rows = (
+            Item.objects.select_for_update()
+            .filter(filters)
+            .select_related("base_item", "enchantment")
+            .order_by("pk")
+        )
+        for row in rows:
+            _sync_row(row, base, enchantment, retire_changed)
