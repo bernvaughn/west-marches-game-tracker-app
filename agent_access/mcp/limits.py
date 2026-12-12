@@ -25,6 +25,14 @@ MAX_SLOTS = 50
 MAX_SLOT_OPTIONS = 20
 MAX_BUNDLE_CHILDREN = 25
 
+# Starting equipment limits
+MAX_STARTING_LINES = 50
+MAX_LINE_QUANTITY = 99
+MAX_CHOICE_GROUP = 50
+STARTING_LEVEL_MIN = 2
+STARTING_LEVEL_MAX = 20
+MAGIC_BANDS = ((2, 4), (5, 10), (11, 16), (17, 20))
+
 MIN_COST = 1
 
 # Cost is a whole number of downtime points, 1 or more. There is no cost unit:
@@ -70,6 +78,28 @@ COIN_UNIT_SENTENCE = (
 STARTING_EQUIPMENT_RULE = (
     "Items flagged with no_starting_equipment=true cannot be picked as magic "
     "starting items. The flag is off by default. Admins can set it on any item."
+)
+
+# Stacked price rule: value_cp is the price of value_units units, not of one unit.
+STACKED_PRICE_RULE = (
+    "value_cp is the price of value_units units, not of one unit (value_units "
+    "defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100, "
+    "value_units=20, unit_name=arrow. Weight works the same way: weight_lb is "
+    "the weight of weight_units units."
+)
+
+# What each weight field returned by the item read tools means.
+WEIGHT_FIELDS_RULE = (
+    "Item reads return several weight fields, and none of them is the weight of a "
+    "single unit. weight_hundredth_lb is the stored weight in hundredths of a pound "
+    "for weight_units units (None means not listed). weight_units says how many "
+    "units that weight covers (default 1). weight_lb (get_item only) is the same "
+    'weight in pounds as a two-decimal string (for example "0.50"), or None when '
+    'not listed. weight is a display string: for a stacked item "0.50 lb per 1,000 '
+    'ball bearings" (the bundle rate for weight_units units), for a non-stacked '
+    'item "1.3 lb", or "not listed" when no weight is set. weight_per_unit '
+    "(search_items, stacked rows only) is the same display string as weight, so it "
+    "is the bundle rate per weight_units units, not the weight of one single unit."
 )
 
 COIN_RANGE_SENTENCE = "Coin range amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp."

@@ -369,6 +369,8 @@ EXCLUDED = {
     # C1 death and archive stub views
     "characters:death": "C1 stub view returning 404.",
     "characters:death_undo": "C1 stub view returning 404.",
+    "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
+    "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # archive and unarchive are implemented (U144), archived is implemented (U145)
     "play_sessions:report_csv": "CSV export; no HTML page to screenshot.",
     "mail_public:email_rsvp": "Requires a valid RSVP token; not a demo page.",
@@ -423,6 +425,9 @@ EXCLUDED = {
     "mail:clear_flag": "POST only; club admin clears do-not-email flag for an address.",
     "mail_public:webhook_resend": "POST only; Resend webhook endpoint.",
     "items:picker_search": "HTMX partial endpoint for item picker search results; not a full page.",
+    "items:picker_enchantments": "JSON endpoint for the enchanted-item picker; not a full page.",
+    "items:picker_enchantment_bases": "JSON endpoint of the enchanted-item picker; not a page.",
+    "items:picker_enchantment_resolve": "POST-only JSON of the enchanted picker; not a page.",
     "player_items:add": "HTMX add-item modal fragment from character sheet.",
     "player_items:edit": "HTMX edit-item modal fragment from character sheet.",
     "player_items:remove": "HTMX remove confirm modal from character sheet.",

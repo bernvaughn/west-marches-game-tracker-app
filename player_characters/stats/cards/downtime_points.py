@@ -35,4 +35,5 @@ CARD = Card(
     position=90,
     build=build,
     template="player_characters/stats/cards/downtime_points.html",
+    feature="downtime",
 )

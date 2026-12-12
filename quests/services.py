@@ -35,7 +35,13 @@ class QuestNotAllowed(QuestError):
 
 
 class CharacterBlocked(QuestError):
-    pass
+    """A character cannot turn in because their inventory is locked.
+
+    Carries the user-facing lock text and, when the inventory lock is the
+    active reason, a URL to the next open starting-items step.
+    """
+
+    url = ""
 
 
 def completions_left(quest):
@@ -68,6 +74,10 @@ def turn_in(quest, character, actor, today=None):
         locked = Character.objects.select_for_update().get(pk=character.pk)
         try:
             life.require_can_buy(locked)
+        except life.InventoryLocked as exc:
+            blocked = CharacterBlocked(str(exc))
+            blocked.url = exc.url
+            raise blocked from exc
         except life.LifeError as exc:
             raise CharacterBlocked(str(exc)) from exc
         if quest.club_id != character.club_id:

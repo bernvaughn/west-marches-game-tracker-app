@@ -767,6 +767,7 @@ def diff(change) -> list[DiffRow]:
 shop_stock_update = ChangeKind(
     key="shop_stock_update",
     label="Update shop stock",
+    feature="shops",
     validate=validate,
     snapshot=snapshot,
     apply=apply,

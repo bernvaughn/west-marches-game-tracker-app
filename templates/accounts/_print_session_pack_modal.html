@@ -1,5 +1,5 @@
 {% comment %}Print session pack options modal{% endcomment %}
-{% load coins %}
+{% load coins accounts_tags %}
 <div class="modal-header">
   <h5 class="modal-title">{% include "components/icon.html" with name="printer" %} Print session pack</h5>
   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -24,15 +24,19 @@
       <label class="form-check-label" for="opt-items"><strong>Item Cards (all, grid)</strong> &mdash; 9 cards per sheet, one per item type</label>
     </div>
 
+    {% feature_on "quests" %}
     <div class="form-check form-switch mb-2">
       <input class="form-check-input" type="checkbox" name="quests" id="opt-quests" value="1" checked>
       <label class="form-check-label" for="opt-quests"><strong>Ready Quests</strong> &mdash; Quests you can turn in right now</label>
     </div>
+    {% endfeature_on %}
 
+    {% feature_on "map" %}
     <div class="form-check form-switch mb-2">
       <input class="form-check-input" type="checkbox" name="map" id="opt-map" value="1">
       <label class="form-check-label" for="opt-map"><strong>Map</strong> &mdash; Your view of each club map, with the legend</label>
     </div>
+    {% endfeature_on %}
 
     {% if diff %}
     <hr class="my-3">
@@ -61,7 +65,7 @@
         </ul>
       </div>
       {% endif %}
-      {% if diff.quests %}
+      {% feature_on "quests" %}{% if diff.quests %}
       <div class="mb-2">
         <strong>Quests:</strong>
         <ul class="mb-0 mt-1 small">
@@ -70,8 +74,8 @@
           {% endfor %}
         </ul>
       </div>
-      {% endif %}
-      {% if diff.downtime %}
+      {% endif %}{% endfeature_on %}
+      {% feature_on "downtime" %}{% if diff.downtime %}
       <div class="mb-2">
         <strong>Downtime:</strong>
         <ul class="mb-0 mt-1 small">
@@ -90,7 +94,7 @@
           {% endfor %}
         </ul>
       </div>
-      {% endif %}
+      {% endif %}{% endfeature_on %}
       {% if diff.coins == 0 and not diff.items and not diff.quests and not diff.downtime %}
       <p class="text-muted small mb-0">No changes since last print.</p>
       {% endif %}

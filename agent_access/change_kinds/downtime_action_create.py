@@ -141,6 +141,7 @@ def diff(change) -> list[DiffRow]:
 downtime_action_create = ChangeKind(
     key="downtime_action_create",
     label="Create downtime action",
+    feature="downtime",
     validate=validate,
     snapshot=snapshot,
     apply=apply,

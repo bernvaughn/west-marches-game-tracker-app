@@ -9,6 +9,21 @@ from agent_access.change_kinds.quest_update import SUMMARY_LABELS as _QUEST_LABE
 from items.weights import format_weight
 from ledger.coins import format_coins
 
+# Starting equipment summaries - dispatch to each kind module's summary function
+STARTING_SUMMARIES = {
+    "starting_class_entry": "agent_access.change_kinds.starting_class_entry.summary",
+    "starting_class_entry_remove": "agent_access.change_kinds.starting_class_entry_remove.summary",
+    "starting_background_entry": "agent_access.change_kinds.starting_background_entry.summary",
+    "starting_background_entry_remove": (
+        "agent_access.change_kinds.starting_background_entry_remove.summary"
+    ),
+    "starting_level_grant": "agent_access.change_kinds.starting_level_grant.summary",
+    "starting_level_remove": "agent_access.change_kinds.starting_level_remove.summary",
+    "starting_magic_entitlement": "agent_access.change_kinds.starting_magic_entitlement.summary",
+    "starting_magic_remove": "agent_access.change_kinds.starting_magic_remove.summary",
+}
+
+
 _COIN_LABELS = {
     "coins_min_cp": "smallest amount",
     "coins_max_cp": "largest amount",
@@ -51,6 +66,26 @@ def _format_value(key: str, value) -> str:
     return str(value)
 
 
+def _call_summary(kind: str, change) -> str | None:
+    """Call the summary function for a starting equipment kind.
+
+    Returns None if the module or function cannot be imported.
+    """
+    import importlib
+
+    module_path = STARTING_SUMMARIES.get(kind)
+    if not module_path:
+        return None
+    try:
+        module = importlib.import_module(module_path.rsplit(".", 1)[0])
+        fn = getattr(module, "summary", None)
+        if fn:
+            return fn(change)
+    except Exception:
+        pass
+    return None
+
+
 def change_summary(change) -> str:
     """Short summary of a change for the list view.
 
@@ -86,6 +121,12 @@ def change_summary(change) -> str:
         if remaining > 0:
             result += f", +{remaining} more"
         return result
+
+    # Starting equipment kinds - dispatch to kind module
+    if kind in STARTING_SUMMARIES:
+        result = _call_summary(kind, change)
+        if result is not None:
+            return result
 
     # Other kinds keep today's summary.
     if payload.get("name"):

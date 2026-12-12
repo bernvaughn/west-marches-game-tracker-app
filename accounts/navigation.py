@@ -10,6 +10,7 @@ from typing import NamedTuple
 from django.urls import reverse
 
 from .apps import is_admin, is_gm, is_gm_or_admin
+from .features import feature_enabled, feature_for_url_name
 
 GROUPS = (
     "primary",
@@ -155,6 +156,12 @@ def _visible_entries(request):
         # Skip club-required entries when there's no club
         if entry.club_required and not has_club:
             continue
+        # Hide entries whose feature is off for this club. Account entries
+        # (club_required=False) have no club, so they stay.
+        if has_club:
+            key = feature_for_url_name(entry.url_name)
+            if key is not None and not feature_enabled(club, key):
+                continue
         # A label may be a callable(request) -> str (dynamic label).
         label = entry.label(request) if callable(entry.label) else entry.label
         if entry.club_required:

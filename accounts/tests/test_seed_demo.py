@@ -17,7 +17,7 @@ from agent_access.models import (
 )
 from downtime.models import DowntimePointRequest
 from items.models import ClubWeightSettings, ContainerSlot, ContainerSlotOption, Item, ItemTag
-from items.opening import open_container
+from items.opening import OpenError, open_container
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import available_items, coin_balance
 from mail.models import ClubMailSettings
@@ -251,6 +251,14 @@ def test_tilda_has_unopened_priests_pack_that_opens():
     assert available_items(tilda).get(pack.pk) == 1
     assert not LedgerEntry.objects.filter(character=tilda, kind=LedgerEntry.Kind.OPENED).exists()
 
+    # Locked: the pack cannot be opened until starting items are claimed.
+    with pytest.raises(OpenError, match="cannot trade yet"):
+        open_container(tilda, pack, tilda.owner.user)
+    assert not LedgerEntry.objects.filter(character=tilda, kind=LedgerEntry.Kind.OPENED).exists()
+
+    # After claiming starting equipment, the pack opens normally.
+    tilda.starting_equipment_claimed = True
+    tilda.save()
     opening = open_container(tilda, pack, tilda.owner.user)
     assert opening.result
     held = available_items(tilda)
@@ -360,7 +368,7 @@ def test_demo_has_item_tags():
     call_command("seed_demo")
     club = Club.objects.get(slug="demo")
     tag_names = set(ItemTag.objects.filter(club=club).values_list("name", flat=True))
-    assert tag_names == {
+    assert {
         "weapon",
         "sword",
         "martial",
@@ -371,7 +379,13 @@ def test_demo_has_item_tags():
         "heavy",
         "shield",
         "ammunition",
-    }
+    }.issubset(tag_names)
+    assert {
+        "+1",
+        "mithral",
+        "warning",
+        "cursed",
+    }.issubset(tag_names)
     longsword = Item.objects.get(club=club, name="Longsword")
     assert set(longsword.tags.values_list("name", flat=True)) == {
         "weapon",

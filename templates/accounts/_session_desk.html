@@ -1,11 +1,12 @@
 {% comment %}Session desk: GM/admin action center on club home.
    Context: session_desk (dict with keys: waiting, after, after_tools, wrapup,
    wrapup_title, before, dashboard_url, coming_up, club, membership,
-   can_manage_sessions)
+   can_manage_sessions, sessions_on)
    Pair with: accounts/session_desk.py::build_session_desk
 {% endcomment %}
 {% load play_sessions_tags %}
 <div class="wm-session-desk wm-card" id="session-desk">
+  {% if session_desk.sessions_on %}
   <section class="wm-session-desk__coming-up">
     {% include "play_sessions/_coming_up.html" with coming_up=session_desk.coming_up club=session_desk.club membership=session_desk.membership can_manage_sessions=session_desk.can_manage_sessions %}
     {% if session_desk.coming_up %}
@@ -14,6 +15,7 @@
     </p>
     {% endif %}
   </section>
+  {% endif %}
   {% if session_desk.waiting %}
   <section class="wm-session-desk__waiting">
     <h3>Waiting for you</h3>

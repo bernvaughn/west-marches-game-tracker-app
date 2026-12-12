@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.test import Client
 from django.utils import timezone
 
 from items.models import Item
@@ -79,3 +80,28 @@ def give():
         return record(character, "award", [Line(item=item, quantity=qty)], note="test award")
 
     return _give
+
+
+# --- Shared HTMX / modal fixtures (from accounts/tests/conftest.py) ---
+
+
+@pytest.fixture
+def modal_response():
+    """GET a URL with HX-Request header, assert 200, and return the response."""
+
+    def _get(client: Client, url: str):
+        response = client.get(url, HTTP_HX_REQUEST="true")
+        assert response.status_code == 200, f"Expected 200, got {response.status_code}"
+        return response
+
+    return _get
+
+
+@pytest.fixture
+def modal_form_submit():
+    """POST form data with HX-Request header and return the response."""
+
+    def _post(client: Client, url: str, data: dict):
+        return client.post(url, data, HTTP_HX_REQUEST="true")
+
+    return _post

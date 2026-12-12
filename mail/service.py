@@ -8,6 +8,7 @@ sending the password change notice email. This is used by the password reset flo
 sets their password for the first time.
 """
 
+import logging
 from datetime import timedelta
 
 from django.conf import settings
@@ -16,8 +17,11 @@ from django.utils import timezone
 
 from . import dispatch
 from .builders import club_reply_to
+from .feature_gate import blocked_feature
 from .models import EmailMessage, EmailPayload, QueueResult
 from .suppression import is_suppressed
+
+logger = logging.getLogger(__name__)
 
 
 def email_enabled() -> bool:
@@ -99,6 +103,13 @@ def queue_email(
 
     # Check suppression
     if is_suppressed(normalized_to):
+        return QueueResult(status="refused", message=None)
+
+    # Check feature gate: mail for an off feature is not queued
+    off_feature = blocked_feature(kind, club)
+    if off_feature is not None:
+        slug = club.slug if club else None
+        logger.info("mail dropped: feature off kind=%s club=%s feature=%s", kind, slug, off_feature)
         return QueueResult(status="refused", message=None)
 
     # Check if email is enabled

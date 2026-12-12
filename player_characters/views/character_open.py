@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect
+from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import is_htmx, render_modal_or_page, set_hx_headers
@@ -31,6 +32,7 @@ def open_container_view(request, club_slug, pk, item_pk):
     try:
         opening = open_container(character, container, request.user)
     except OpenError as exc:
+        lock_url = getattr(exc, "url", "")
         if is_htmx(request):
             return render_modal_or_page(
                 request,
@@ -40,9 +42,13 @@ def open_container_view(request, club_slug, pk, item_pk):
                     "character": character,
                     "container": container,
                     "error": str(exc),
+                    "lock_url": lock_url,
                 },
             )
-        messages.error(request, str(exc))
+        if lock_url:
+            messages.error(request, format_html('{} <a href="{}">Claim now</a>', exc, lock_url))
+        else:
+            messages.error(request, str(exc))
         return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
 
     rows = opening_view_model(opening)

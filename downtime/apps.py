@@ -10,7 +10,7 @@ class DowntimeConfig(AppConfig):
 
         from .approvals import pending_point_requests
 
-        approvals.register(pending_point_requests)
+        approvals.register(pending_point_requests, feature="downtime")
 
         reg = navigation.register
         reg("downtime", "Downtime points", "downtime:points_award", is_gm_or_admin, 85, icon="coin")

@@ -6,7 +6,16 @@ Registers the admin nav entry, signal receivers, and ensures the job is register
 from django.db.models.signals import post_save, pre_save
 
 from accounts.apps import is_admin
+from accounts.features import feature_enabled
 from accounts.navigation import register as nav_register
+
+
+def _nav_check(request):
+    """Show Reminders nav entry only for admins when sessions is on."""
+    club = getattr(request, "club", None)
+    if club is None:
+        return False
+    return is_admin(request) and feature_enabled(club, "sessions")
 
 
 def register():
@@ -17,7 +26,7 @@ def register():
         label="Reminders",
         url_name="mail:reminder_settings",
         icon="bell",
-        check=is_admin,
+        check=_nav_check,
         order=55,
     )
 
@@ -58,6 +67,11 @@ def _send_session_notices(sender, instance, created, **kwargs):
     """Send cancel/change notices after session save."""
     if created:
         return  # No notices on creation
+
+    club = instance.club
+    # Skip if sessions feature is off for this club
+    if not feature_enabled(club, "sessions"):
+        return
 
     old_cancelled = getattr(instance, "_mail_old_cancelled", False)
     old_starts_at = getattr(instance, "_mail_old_starts_at", None)

@@ -21,7 +21,20 @@ from mcp.types import ToolAnnotations
 
 from agent_access.auth import authenticate_bearer
 
-__all__ = ["AgentContext", "ToolError", "agent_tool", "get_agent_context", "mcp_view", "server"]
+__all__ = [
+    "AgentContext",
+    "ToolError",
+    "agent_tool",
+    "get_agent_context",
+    "mcp_view",
+    "server",
+    "TOOL_FEATURES",
+]
+
+# Tool name -> feature key (or None when the tool is always on).
+# The call-time gate in agent_tool refuses a call when the tool's feature
+# is off for the calling club. describe_mcp reads this dict to filter tools.
+TOOL_FEATURES: dict[str, str | None] = {}
 
 server = MCPServer(
     "west-marches",
@@ -46,7 +59,7 @@ def get_agent_context() -> AgentContext:
     return _current.get()
 
 
-def agent_tool(fn=None, *, read_only: bool = False):
+def agent_tool(fn=None, *, read_only: bool = False, feature: str | None = None):
     """Register `fn(ctx, **args)` as an MCP tool. Returns `fn` so tests can call it directly.
 
     `fn` is a sync function. Its first argument is the AgentContext; the client never sees it.
@@ -59,14 +72,30 @@ def agent_tool(fn=None, *, read_only: bool = False):
     `read_only`: when True, the tool is annotated with `readOnlyHint=true`,
     `destructiveHint=false`, `openWorldHint=false`. Default is False (write tool).
     A bare `@agent_tool` is a WRITE tool; opt in to `read_only=True` for reads.
+
+    `feature`: optional feature key this tool belongs to. When the feature is
+    off for the calling club, calling the tool raises `ToolError` naming the
+    feature. None means the tool is always on (characters, inventory,
+    catalogue, describe_mcp, ...).
     """
 
     def decorator(fn):
         signature = inspect.signature(fn)
         params = list(signature.parameters.values())[1:]
+        TOOL_FEATURES[fn.__name__] = feature
+
+        def run_with_feature_gate(ctx, **kwargs):
+            """Sync body: gate the call on the feature toggle before running fn."""
+            if feature is not None:
+                from agent_access.change_kinds import feature_off_message
+
+                message = feature_off_message(ctx.club, feature)
+                if message is not None:
+                    raise ToolError(message)
+            return fn(ctx, **kwargs)
 
         async def wrapper(**kwargs):
-            return await sync_to_async(fn)(get_agent_context(), **kwargs)
+            return await sync_to_async(run_with_feature_gate)(get_agent_context(), **kwargs)
 
         functools.update_wrapper(wrapper, fn)
         del wrapper.__wrapped__  # keep the SDK from reading fn's signature (it has ctx)
@@ -197,5 +226,10 @@ from . import (  # noqa: E402,F401
     tools_rotations,
     tools_shops,
     tools_site_feedback,
+    tools_starting_background,
+    tools_starting_class,
+    tools_starting_level,
+    tools_starting_magic,
+    tools_starting_read,
     tools_validate,
 )

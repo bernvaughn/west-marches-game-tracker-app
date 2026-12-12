@@ -347,6 +347,7 @@ def diff(change) -> list[DiffRow]:
 shop_create = ChangeKind(
     key="shop_create",
     label="Create shop",
+    feature="shops",
     validate=validate,
     snapshot=snapshot,
     apply=apply,

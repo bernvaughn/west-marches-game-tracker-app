@@ -11,7 +11,11 @@
 {% load coins %}
 <div data-wm-open-result>
 {% if error %}
-  {% include "components/alert.html" with level="danger" title="Could not open" text=error %}
+  {% if lock_url %}
+    {% include "player_characters/characters/_inventory_lock_notice.html" with reason=error url=lock_url %}
+  {% else %}
+    {% include "components/alert.html" with level="danger" title="Could not open" text=error %}
+  {% endif %}
 {% else %}
   <h2>You opened {{ container.name }}</h2>
 

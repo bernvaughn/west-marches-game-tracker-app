@@ -25,7 +25,7 @@ from .server import ToolError, agent_tool
 _serialize_change = partial(serialize_change, before_applied=True, format_coins_flag=True)
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="downtime")
 def list_downtime_actions(ctx) -> dict[str, Any]:
     """List all downtime actions in this club, with their current status (live, upcoming, ended).
 
@@ -51,7 +51,7 @@ def list_downtime_actions(ctx) -> dict[str, Any]:
     }
 
 
-@agent_tool(read_only=True)
+@agent_tool(read_only=True, feature="downtime")
 def get_downtime_action(ctx, action_id: int) -> dict[str, Any]:
     """Get a single downtime action by id with its reward entries and chances. Club scoped only."""
     from agent_access.mcp.tools_lookup import action_detail
@@ -59,7 +59,7 @@ def get_downtime_action(ctx, action_id: int) -> dict[str, Any]:
     return action_detail(ctx, action_id)
 
 
-@agent_tool
+@agent_tool(feature="downtime")
 def propose_downtime_action(
     ctx,
     mcp_ctx: Context,
@@ -136,7 +136,7 @@ def propose_downtime_action(
     )
 
 
-@agent_tool
+@agent_tool(feature="downtime")
 def propose_downtime_action_update(
     ctx,
     mcp_ctx: Context,
@@ -217,7 +217,7 @@ def propose_downtime_action_update(
     )
 
 
-@agent_tool
+@agent_tool(feature="downtime")
 def propose_downtime_action_retire(
     ctx,
     mcp_ctx: Context,

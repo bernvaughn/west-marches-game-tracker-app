@@ -58,6 +58,8 @@ def _repoint_fk(source: Item, target: Item, log: Callable[[str], None]) -> dict[
         ("startingequipmentrequest_set", StartingEquipmentRequest, "item", None),
         ("junk_marks", JunkMark, "item", ["character"]),
         ("recent_picks", RecentItemPick, "item", ["membership"]),
+        # Generated items made from the merged item follow the survivor.
+        ("generated_items", Item, "base_item", ["enchantment", "enchantment_choice"]),
     ]
 
     for accessor, model, fk_field, unique_with in relations:
@@ -117,5 +119,12 @@ def _repoint_fk(source: Item, target: Item, log: Callable[[str], None]) -> dict[
     if pi_updated:
         log(f"    Repointed {pi_updated} ProposedItem.approved_item")
     counts["proposeditem_approved_item"] = pi_updated
+
+    # Bulk repoint skips signals, so sync the generated items made from the
+    # survivor so they stay in step with their base.
+    if counts.get("generated_items"):
+        from items.enchanting import sync_generated_items
+
+        sync_generated_items(base=target)
 
     return counts

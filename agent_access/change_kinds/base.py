@@ -24,6 +24,13 @@ class ChangeKind:
     apply: Callable[[Any, Any], Any]
     undo: Callable[[Any, Any], None]
     diff: Callable[[Any], list[DiffRow]]
+    feature: str | None = None
+    """Feature key this kind belongs to, or None when the kind is always on.
+
+    When the named feature is off for a club, proposals of this kind are
+    refused and the kind stays pending ("feature off"). Always-on kinds
+    (item_*, feature_request, bundle) leave this unset.
+    """
 
 
 class ChangeInvalid(Exception):

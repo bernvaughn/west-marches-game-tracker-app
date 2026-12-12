@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins downtime_points %}
+{% load coins downtime_points accounts_tags %}
 {% block title %}{% if no_character %}Ledger{% else %}Club ledger{% endif %}{% endblock %}
 {% block content %}
 {% if no_character %}
@@ -41,7 +41,7 @@
     <td>{% include "ledger/_note.html" %}</td>
     <td>{% if e.created_by %}{{ e.created_by.display_name|default:e.created_by.email }}{% else %}System{% endif %}{% if e.via_agent %} {% include "components/badge.html" with text="agent" %}{% endif %}</td>
     <td>
-      {% if e.shop_id %}<a href="{% url 'shops:detail' club.slug e.shop_id %}">{{ e.shop.name }}</a>{% endif %}
+      {% if e.shop_id %}{% feature_on "shops" %}<a href="{% url 'shops:detail' club.slug e.shop_id %}">{{ e.shop.name }}</a>{% else %}{{ e.shop.name }}{% endfeature_on %}{% endif %}
       {% if e.agent_batch_id %}{% if is_gm %}<a href="{% url 'agent_access:batch_detail' club.slug e.agent_batch_id %}">Batch #{{ e.agent_batch_id }}</a>{% else %}Batch #{{ e.agent_batch_id }}{% endif %}{% endif %}
       {% if e.source_message_id %}{% if is_admin %}<a href="{% url 'accounts:message_inbox' club.slug %}?status=all">Message</a>{% else %}Message{% endif %}{% endif %}
       {% if e.reverses_id %}Reverses #{{ e.reverses_id }}{% endif %}

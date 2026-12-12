@@ -29,7 +29,7 @@ COIN_UNIT_SENTENCE = (
 _serialize_change = partial(serialize_change, before_applied=True)
 
 
-@agent_tool
+@agent_tool(feature="quests")
 def propose_quest(
     ctx,
     mcp_ctx: Context,
@@ -119,7 +119,7 @@ def propose_quest(
     )
 
 
-@agent_tool
+@agent_tool(feature="quests")
 def propose_quest_update(
     ctx,
     mcp_ctx: Context,
@@ -218,7 +218,7 @@ def propose_quest_update(
     )
 
 
-@agent_tool
+@agent_tool(feature="quests")
 def propose_quest_retire(
     ctx,
     mcp_ctx: Context,

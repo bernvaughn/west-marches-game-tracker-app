@@ -1,8 +1,8 @@
-{% load static character_tags %}
+{% load static character_tags accounts_tags %}
 <tr id="inventory-row-{{ r.item.pk }}">
   <td><span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}</span>{% if r.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}
     {% for pk, qty in junk.items %}{% if pk == r.item.pk %} {% include "components/badge.html" with text="Junk" %} &times;{{ qty }}{% endif %}{% endfor %}
-    {% for pk, quests in quest_needs.items %}{% if pk == r.item.pk %}<div class="wm-sheet-note">Needed for quest: {% for q in quests %}{{ q.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endfor %}
+    {% feature_on "quests" %}{% for pk, quests in quest_needs.items %}{% if pk == r.item.pk %}<div class="wm-sheet-note">Needed for quest: {% for q in quests %}{{ q.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endfor %}{% endfeature_on %}
     {% if not is_owner %}{% for pk, note in notes.items %}{% if pk == r.item.pk and note.text %}<div class="wm-sheet-note">{{ note.text|linebreaksbr }}</div>{% endif %}{% endfor %}{% endif %}
     <small class="wm-sheet-owned-inline">{% if r.item.is_stacked %}{{ r.owned }} {{ r.item.unit_name }}{% else %}&times; {{ r.owned }}{% endif %}{% if r.available != r.owned %}&middot; {% if r.item.is_stacked %}{{ r.available }} {{ r.item.unit_name }}{% else %}{{ r.available }}{% endif %} available{% endif %}</small></td>
   <td class="num wm-col-value"{% if r.item.is_stacked %} data-wm-tooltip title="{{ r.value_per_unit_text }} per {{ r.item.unit_name }}"{% endif %}>{{ r.value_text }}</td>

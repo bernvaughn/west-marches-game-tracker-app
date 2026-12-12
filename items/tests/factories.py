@@ -4,7 +4,8 @@ Content items are created with ``get_or_create`` by name inside a club so the
 same fixture can be reused across tests without duplicates.
 """
 
-from items.models import ContainerSlot, ContainerSlotOption, Item, ItemTag
+from items.enchanting import get_or_create_generated_item
+from items.models import ContainerSlot, ContainerSlotOption, Enchantment, Item, ItemTag
 
 
 class ItemTagFactory:
@@ -137,3 +138,42 @@ def make_arrows(club):
 def make_item_tag(club, name=None, **kw):
     """Thin alias for ``ItemTagFactory.create``."""
     return ItemTagFactory.create(club, name=name, **kw)
+
+
+def make_enchantment(
+    club,
+    name_pattern="{base} +1",
+    flat_cp=0,
+    rarity="uncommon",
+    tags_added=None,
+    tags_removed=None,
+    require_all=None,
+    require_any=None,
+    require_none=None,
+    **kw,
+):
+    """Create an enchantment in ``club``; tag sets are applied after create."""
+
+    enchantment = Enchantment.objects.create(
+        club=club,
+        name_pattern=name_pattern,
+        flat_cp=flat_cp,
+        rarity=rarity,
+        **kw,
+    )
+    for field, tags in (
+        ("tags_added", tags_added),
+        ("tags_removed", tags_removed),
+        ("require_all", require_all),
+        ("require_any", require_any),
+        ("require_none", require_none),
+    ):
+        if tags:
+            getattr(enchantment, field).set(tags)
+    return enchantment
+
+
+def make_generated_item(base, enchantment, choice="", actor=None):
+    """Create (or fetch) the generated item for base plus enchantment via the service."""
+
+    return get_or_create_generated_item(base, enchantment, choice=choice, actor=actor)

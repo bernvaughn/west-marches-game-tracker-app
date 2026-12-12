@@ -21,6 +21,7 @@ class SheetSection:
     template: str
     context_fn: Callable[..., dict | None]  # (request, character) -> dict | None
     visible_fn: Callable[..., bool] | None = None  # (request, character) -> bool
+    feature: str | None = None  # feature key from accounts.features.FEATURES
 
 
 _sections: dict[str, SheetSection] = {}
@@ -34,6 +35,7 @@ def register_sheet_section(
     template: str,
     context_fn: Callable[..., dict | None],
     visible_fn: Callable[..., bool] | None = None,
+    feature: str | None = None,
 ) -> None:
     """Register a sheet section.
 
@@ -53,6 +55,8 @@ def register_sheet_section(
             Returning ``None`` skips the section.
         visible_fn: Optional callable ``(request, character) -> bool``.
             A falsy result skips the section.
+        feature: Optional feature key from accounts.features.FEATURES.
+            When set, the section is hidden when the feature is off for the club.
     """
     section = SheetSection(
         key=key,
@@ -60,6 +64,7 @@ def register_sheet_section(
         template=template,
         context_fn=context_fn,
         visible_fn=visible_fn,
+        feature=feature,
     )
     _sections[key] = section
     if not _cleared:
@@ -72,13 +77,22 @@ def get_sheet_sections(request, character) -> list[dict]:
     Sections are sorted by ``(order, key)``. Sections whose ``visible_fn``
     returns falsy, whose ``context_fn`` returns ``None``, or whose
     callbacks raise an exception are skipped (the exception is logged).
+    Sections whose ``feature`` is off for the club are also skipped.
     A broken plugin must not break the sheet.
 
     Returns:
         List of dicts with keys ``key``, ``template``, ``context``.
     """
+    from accounts.features import feature_enabled
+
+    club = getattr(request, "club", None)
     result = []
     for section in sorted(_sections.values(), key=lambda s: (s.order, s.key)):
+        # Check feature toggle
+        if section.feature is not None:
+            if not feature_enabled(club, section.feature):
+                continue
+
         # Check visibility
         if section.visible_fn is not None:
             try:
@@ -124,6 +138,7 @@ def restore_app_defaults() -> None:
             section.template,
             section.context_fn,
             section.visible_fn,
+            section.feature,
         )
 
 
