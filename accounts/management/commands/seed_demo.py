@@ -17,6 +17,7 @@ from player_items import demo as player_items_demo
 from quests import demo as quests_demo
 from shops import demo as shops_demo
 from starting_equipment import demo as starting_equipment_demo
+from enchantment_seed import seed_club_enchantments
 
 
 class Command(BaseCommand):
@@ -53,6 +54,9 @@ class Command(BaseCommand):
             # tag_srd_items can tag seeded SRD items such as Longsword.
             seed_club_tags(club)
             tag_srd_items(club)
+
+            # Seed example enchantments and their tags.
+            seed_club_enchantments(club)
 
             for module in (
                 characters_demo,

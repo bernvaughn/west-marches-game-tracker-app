@@ -6,7 +6,7 @@ Keep this page current: when a story adds seed data or changes what a new club g
 
 ## Which clubs need what
 
-New clubs are seeded with the data below from the date shown. A club created **on or after** that date already has it and does not need the catch-up command. A club created before it does.
+New clubs are seeded with the data below from the date shown. A club that already exists does not get seed data that was added later. Clubs created **on or after** that date already have it and do not need the catch-up command. A club created before it does.
 
 Dates are the day the change merged to `main` (UTC), taken from the pull request. A club only has the new seed data if the site was deployed with that change before the club was created, so if your deploy came later, use your deploy date instead.
 
@@ -22,42 +22,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Coin bags for starting equipment level rows | 2026-12-10 ([#953](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/953)) | `seed_coin_bags` |
 | Item tags (ten SRD tags and tagged SRD items) | 2026-12-11 ([#964](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/964)) | `seed_item_tags` |
 | Bundle weights for stacked items and corrected ammunition and gear weights | 2026-12-11 ([#912](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/912)) | `seed_item_weights --all --apply` |
-
-Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
-
-## Running a command
-
-Locally:
-
-```bash
-DJANGO_DEBUG=1 uv run python manage.py <command> --club <club-slug>
-```
-
-On the server, use the same wrapper as the other commands in [DEPLOY.md](DEPLOY.md#3-first-deploy-and-first-admin):
-
-```bash
-ssh dm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py <command> --club <club-slug>'"
-```
-
-Every command acts on one club (`--club <slug>`) unless the table says it has `--all`. Run `manage.py <command> --help` for the exact options.
-
-## Dry runs and writes
-
-The commands are not all the same, so check this column before you run one:
-
-| Command | Without a flag | To write |
-| --- | --- | --- |
-| `seed_item_weights` | Dry run | `--apply` |
-| `seed_coin_bags` | Dry run | `--apply` |
-| `seed_item_tags` | Dry run | `--apply` |
-| `convert_seeded_bundles` | Dry run | `--apply` |
-| `rename_seeded_items` | Dry run | `--apply` |
-| `convert_to_stacked` | **Writes** | Use `--dry-run` to preview |
-| `seed_pack_containers` | **Writes** | Use `--dry-run` to preview |
-| `seed_starting_equipment` | **Writes** | No preview. See the warning on `--force`. |
-| `seed_general_store` | **Writes** | No preview |
-
-The seed and convert commands are safe to run twice, and a second run changes nothing. `convert_to_stacked` refuses an item that is already stacked.
+| Owner's example enchantments | 2026-12-11 ([#964](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/964)) | `seed_enchantments` |
 
 ## The commands
 
@@ -131,3 +96,11 @@ Preview each dry run before you apply it.
 
 - `seed_demo` creates the local demo club with known logins and a known agent token. Never run it on a hosted site.
 - The mail and prune commands (`send_queued_email`, `run_mail_jobs`, `prune_email`, `prune_notices`) are operations, not seeding. See [DEPLOY.md](DEPLOY.md#9-sending-email).
+
+## seed_enchantments
+
+Needed for clubs created before 2026-12-11.
+
+Creates example enchantments and their required tags. Runs after `seed_item_tags` so the tags exist. It is idempotent: a second run creates nothing new.
+
+Dry run by default; use `--apply` to write. Exactly one of `--club` or `--all` is required.
