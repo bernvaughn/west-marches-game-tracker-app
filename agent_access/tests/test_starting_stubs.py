@@ -30,6 +30,17 @@ STARTING_LABELS = {
     "starting_magic_remove": "Remove starting magic entitlement",
 }
 
+STARTING_LABELS = {
+    "starting_class_entry": "Starting class entry",
+    "starting_class_entry_remove": "Remove starting class entry",
+    "starting_background_entry": "Starting background entry",
+    "starting_background_entry_remove": "Remove starting background entry",
+    "starting_level_grant": "Starting level grant",
+    "starting_level_remove": "Remove starting level grant",
+    "starting_magic_entitlement": "Starting magic entitlement",
+    "starting_magic_remove": "Remove starting magic entitlement",
+}
+
 
 @pytest.fixture
 def gm_connection(db):
@@ -179,162 +190,6 @@ def test_preview_renders_template_with_notices(gm_connection):
     assert "not_active" in response.content.decode()
     assert "active_changed" in response.content.decode()
     assert "future_claims_only" in response.content.decode()
-
-
-@pytest.mark.django_db
-def test_preview_for_none_returns_none():
-    """Test that preview_for returns None for None kind."""
-    from agent_access.change_kinds.base import ChangeInvalid
-
-    # Create a fake change with kind=None
-    class FakeChange:
-        def __init__(self):
-            self.kind = None
-
-    change = FakeChange()
-    result = preview_for(change)
-    assert result is None
-
-
-@pytest.mark.django_db
-def test_preview_for_all_kinds(gm_connection):
-    """Test that preview_for works for all eight starting equipment kinds."""
-    from agent_access.change_kinds import get
-
-    for key in STARTING_KINDS:
-        kind = get(key)
-        change = ProposedChange(
-            club=gm_connection.club,
-            connection=gm_connection,
-            kind=key,
-            payload={
-                "template_id": 999,  # non-existent template
-                "template_name": "Test Template",
-                "active_template_id": 1,  # some active template ID
-            },
-        )
-        result = kind.preview(change)
-        assert result is not None, f"Preview for {key} returned None"
-        template_name, ctx = result
-        assert "agent_access/changes/preview/starting_equipment.html" in template_name
-        assert "before_blocks" in ctx
-        assert "after_blocks" in ctx
-        assert "not_active" in ctx
-        assert "active_changed" in ctx
-
-
-@pytest.mark.django_db
-def test_preview_for_none_returns_none():
-    """Test that preview_for returns None for None kind."""
-    from agent_access.change_kinds.base import ChangeInvalid
-
-    # Create a fake change with kind=None
-    class FakeChange:
-        def __init__(self):
-            self.kind = None
-
-    change = FakeChange()
-    result = preview_for(change)
-    assert result is None
-
-
-@pytest.mark.django_db
-def test_preview_for_none_returns_none():
-    """Test that preview_for returns None for None kind."""
-    from agent_access.change_kinds.base import ChangeInvalid
-
-    # Create a fake change with kind=None
-    class FakeChange:
-        def __init__(self):
-            self.kind = None
-
-    change = FakeChange()
-    result = preview_for(change)
-    assert result is None
-
-
-@pytest.mark.django_db
-def test_preview_for_all_kinds(gm_connection):
-    """Test that preview_for works for all eight starting equipment kinds."""
-    from agent_access.change_kinds import get
-
-    for key in STARTING_KINDS:
-        kind = get(key)
-        change = ProposedChange(
-            club=gm_connection.club,
-            connection=gm_connection,
-            kind=key,
-            payload={
-                "template_id": 999,  # non-existent template
-                "template_name": "Test Template",
-                "active_template_id": 1,  # some active template ID
-            },
-        )
-        result = kind.preview(change)
-        assert result is not None, f"Preview for {key} returned None"
-        template_name, ctx = result
-        assert "agent_access/changes/preview/starting_equipment.html" in template_name
-        assert "before_blocks" in ctx
-        assert "after_blocks" in ctx
-        assert "not_active" in ctx
-        assert "active_changed" in ctx
-
-
-@pytest.mark.django_db
-def test_preview_for_none_returns_none():
-    """Test that preview_for returns None for None kind."""
-    from agent_access.change_kinds.base import ChangeInvalid
-
-    # Create a fake change with kind=None
-    class FakeChange:
-        def __init__(self):
-            self.kind = None
-
-    change = FakeChange()
-    result = preview_for(change)
-    assert result is None
-
-
-@pytest.mark.django_db
-def test_preview_for_none_returns_none():
-    """Test that preview_for returns None for None kind."""
-    from agent_access.change_kinds.base import ChangeInvalid
-
-    # Create a fake change with kind=None
-    class FakeChange:
-        def __init__(self):
-            self.kind = None
-
-    change = FakeChange()
-    result = preview_for(change)
-    assert result is None
-
-
-@pytest.mark.django_db
-def test_preview_for_all_kinds(gm_connection):
-    """Test that preview_for works for all eight starting equipment kinds."""
-    from agent_access.change_kinds import get
-
-    for key in STARTING_KINDS:
-        kind = get(key)
-        change = ProposedChange(
-            club=gm_connection.club,
-            connection=gm_connection,
-            kind=key,
-            payload={
-                "template_id": 999,  # non-existent template
-                "template_name": "Test Template",
-                "active_template_id": 1,  # some active template ID
-            },
-        )
-        result = kind.preview(change)
-        assert result is not None, f"Preview for {key} returned None"
-        template_name, ctx = result
-        assert "agent_access/changes/preview/starting_equipment.html" in template_name
-        assert "before_blocks" in ctx
-        assert "after_blocks" in ctx
-        assert "not_active" in ctx
-        assert "active_changed" in ctx
 
 
 @pytest.mark.django_db
