@@ -5,6 +5,8 @@ from django.utils import timezone
 
 from accounts.scoping import ClubScopedManager, ClubScopedQuerySet
 from ledger.models import AppendOnlyManager, AppendOnlyModel
+from shops.buildings import Building
+from shops.street_positions import next_street_position
 
 
 class DowntimePointEntry(AppendOnlyModel):
@@ -59,6 +61,10 @@ class DowntimeAction(models.Model):
     cost = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
+    building = models.CharField(max_length=24, choices=Building.choices, default=Building.INN)
+    street_position = models.PositiveSmallIntegerField(
+        default=0, help_text="Lower numbers stand first on the street."
+    )
 
     objects = models.Manager.from_queryset(DowntimeActionQuerySet)()
 
@@ -67,6 +73,13 @@ class DowntimeAction(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(cost__gte=1), name="downtime_action_cost_min"),
         ]
+
+    def save(self, *args, **kwargs):
+        # A new action appends after the club's last place on the street (U243).
+        # An explicit non-zero position wins.
+        if self._state.adding and not self.street_position:
+            self.street_position = next_street_position(self.club)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

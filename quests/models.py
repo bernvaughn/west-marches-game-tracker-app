@@ -2,6 +2,8 @@ from django.db import models
 from django.db.models import Q
 
 from accounts.scoping import ClubScopedManager, ClubScopedQuerySet
+from shops.buildings import Building
+from shops.street_positions import next_street_position
 
 
 class QuestQuerySet(ClubScopedQuerySet):
@@ -22,11 +24,24 @@ class Quest(models.Model):
     end_date = models.DateField(null=True, blank=True)
     max_completions = models.PositiveIntegerField(null=True, blank=True)
     max_per_character = models.PositiveIntegerField(null=True, blank=True)
+    building = models.CharField(
+        max_length=24, choices=Building.choices, default=Building.GUILD_HALL
+    )
+    street_position = models.PositiveSmallIntegerField(
+        default=0, help_text="Lower numbers stand first on the street."
+    )
 
     objects = models.Manager.from_queryset(QuestQuerySet)()
 
     class Meta:
         ordering = ["name"]
+
+    def save(self, *args, **kwargs):
+        # A new quest appends after the club's last place on the street (U243).
+        # An explicit non-zero position wins.
+        if self._state.adding and not self.street_position:
+            self.street_position = next_street_position(self.club)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

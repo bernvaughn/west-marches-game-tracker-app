@@ -5,6 +5,7 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 
 from accounts.scoping import ClubScopedManager
+from shops.buildings import Building
 
 MAX_DEPARTMENTS = 12
 
@@ -30,17 +31,8 @@ class Shop(models.Model):
         WANDERING_BARD = "wandering_bard", "Wandering bard"
         VEILED_MERCHANT = "veiled_merchant", "Veiled merchant"
 
-    class Building(models.TextChoices):
-        INN = "inn", "Timber inn"
-        SMITHY = "smithy", "Smithy"
-        TOWER = "tower", "Mage's tower"
-        STALL = "stall", "Market stall"
-        TENT = "tent", "Tent"
-        APOTHECARY = "apothecary", "Apothecary"
-        GENERAL_STORE = "general_store", "General store"
-        GUILD_HALL = "guild_hall", "Guild hall"
-        CHAPEL = "chapel", "Chapel"
-        STABLE = "stable", "Stable"
+    # Shared catalog alias: shops.buildings.Building (Round 46 Town contract).
+    Building = Building
 
     club_path = "club"
 
@@ -74,6 +66,45 @@ class Shop(models.Model):
     def ordered_departments(self):
         """Return the shop's departments as a list, ordered by position (1 is highest)."""
         return list(self.departments.select_related("tag").order_by("position"))
+
+
+class TownFixture(models.Model):
+    """A fixed place on the street: the cartographer or the graveyard (U247/U248).
+
+    One row per club and kind. It carries its own building and street position
+    like any other place, but it cannot be deleted or duplicated.
+    """
+
+    class Kind(models.TextChoices):
+        CARTOGRAPHER = "cartographer", "Cartographer"
+        GRAVEYARD = "graveyard", "Graveyard"
+
+    club_path = "club"
+
+    club = models.ForeignKey(
+        "accounts.Club", on_delete=models.CASCADE, related_name="town_fixtures"
+    )
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    building = models.CharField(
+        max_length=24, choices=Building.choices, default=Building.TOWER
+    )
+    street_position = models.PositiveSmallIntegerField(
+        default=0, help_text="Lower numbers stand first on the street."
+    )
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["street_position", "kind"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["club", "kind"],
+                name="unique_town_fixture_club_kind",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} in {self.club}"
 
 
 class ShopDepartment(models.Model):
