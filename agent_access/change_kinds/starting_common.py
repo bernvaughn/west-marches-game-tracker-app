@@ -195,13 +195,18 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
     if len(lines) > MAX_STARTING_LINES:
         raise ChangeInvalid(f"At most {MAX_STARTING_LINES} lines allowed per proposal")
 
-    # Collect item_ids for batch lookup
-    item_ids = [line.get("item_id") for line in lines if line.get("item_id") is not None]
+    # Collect item_ids for batch lookup. Only real ints go into the query;
+    # non-integer values are refused per-line below before any lookup.
+    item_ids = [
+        line["item_id"]
+        for line in lines
+        if isinstance(line.get("item_id"), int) and not isinstance(line["item_id"], bool)
+    ]
     if item_ids:
         items = Item.objects.for_club(club).filter(pk__in=item_ids)
         item_map = {item.pk: item for item in items}
 
-    seen_groups: dict[str, set[int]] = {}  # choice_group -> set of item_ids
+    seen_groups: dict[str, set[tuple]] = {}  # choice_group -> set of ("id", pk) / ("ref", ref)
     cleaned = []
 
     for idx, line in enumerate(lines):
@@ -223,19 +228,22 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
         if qty < 1 or qty > MAX_LINE_QUANTITY:
             raise ChangeInvalid(f"Line {idx}: quantity must be between 1 and {MAX_LINE_QUANTITY}")
 
-        # choice_group: optional string, max 50 chars
-        choice_group = line.get("choice_group", "")
-        if choice_group is not None:
-            choice_group = str(choice_group).strip()
+        # choice_group: optional string, max 50 chars; null counts as blank
+        choice_group = line.get("choice_group")
+        if choice_group is None:
+            choice_group = ""
+        if not isinstance(choice_group, str):
+            raise ChangeInvalid(f"Line {idx}: choice_group must be a string")
+        choice_group = choice_group.strip()
         if len(choice_group) > MAX_CHOICE_GROUP:
             raise ChangeInvalid(
                 f"Line {idx}: choice_group must be at most {MAX_CHOICE_GROUP} characters"
             )
 
-        # item_id validation
+        # item_id validation (int check happens before any DB lookup)
         if has_id:
             item_id = line["item_id"]
-            if not isinstance(item_id, int):
+            if not isinstance(item_id, int) or isinstance(item_id, bool):
                 raise ChangeInvalid(f"Line {idx}: item_id must be an integer")
             if item_id not in item_map:
                 raise ChangeInvalid(f"Line {idx}: unknown item id {item_id}")
@@ -248,19 +256,18 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
             if not isinstance(item_ref, str) or not TEMP_ID_RE.match(item_ref):
                 raise ChangeInvalid(f"Line {idx}: item_ref must match ^\\$[a-z][a-z0-9_]{{0,38}}$")
 
-        # choice_group rules
+        # choice_group rules: count and dedupe over item_id AND item_ref lines
         if choice_group:
-            # Track items per group for duplicate check
             if has_id:
-                item_id = line["item_id"]
-                group_items = seen_groups.setdefault(choice_group, set())
-                if item_id in group_items:
-                    item = item_map[item_id]
-                    raise ChangeInvalid(
-                        f"Line {idx}: item {item.name} appears twice in choice group "
-                        f"'{choice_group}'"
-                    )
-                group_items.add(item_id)
+                line_key = ("id", line["item_id"])
+            else:
+                line_key = ("ref", line["item_ref"])
+            group_items = seen_groups.setdefault(choice_group, set())
+            if line_key in group_items:
+                raise ChangeInvalid(
+                    f"Line {idx}: item appears twice in choice group '{choice_group}'"
+                )
+            group_items.add(line_key)
 
         cleaned_line = {"quantity": qty}
         if has_id:
@@ -271,9 +278,8 @@ def validate_lines(club, lines: list[dict], *, allow_refs: bool = True) -> list[
             cleaned_line["choice_group"] = choice_group
         cleaned.append(cleaned_line)
 
-    # Verify each choice group has 2+ lines
-    for group_name, _items_in_group in seen_groups.items():
-        # Count lines in this group
+    # Verify each choice group has 2+ lines (id or ref lines both count)
+    for group_name in seen_groups:
         count = sum(1 for line in cleaned if line.get("choice_group") == group_name)
         if count < 2:
             raise ChangeInvalid(f"Choice group '{group_name}' needs at least 2 lines (has {count})")
@@ -494,7 +500,9 @@ def group_level_bands(rows: list[dict]) -> list[Band]:
 
 
 def format_cp(cp: int) -> str:
-    """Format copper as 'X cp (Y gp Z sp)' or '0 cp'.
+    """Format copper as 'X cp (Y gp Z sp)' or plain 'X cp'.
+
+    The bracketed breakdown is skipped when it repeats the raw value.
 
     Examples:
         0 -> "0 cp"
@@ -510,11 +518,11 @@ def format_cp(cp: int) -> str:
         return f"-{format_cp(-cp)}"
 
     # Use ledger.coins.format_coins for the gp/sp/cp breakdown
+    raw = f"{cp:,} cp"
     formatted = format_coins(cp)
-    if cp < 100:  # Under 1 gp, just show cp and sp
-        return f"{cp:,} cp ({formatted})"
-    else:
-        return f"{cp:,} cp ({formatted})"
+    if formatted == raw:
+        return raw
+    return f"{raw} ({formatted})"
 
 
 # --- Review template context ----------------------------------------------------

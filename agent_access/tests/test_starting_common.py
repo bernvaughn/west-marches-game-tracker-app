@@ -236,6 +236,63 @@ def test_validate_lines_bad_ref_refused(se_club):
     assert "must match" in str(exc.value)
 
 
+@pytest.mark.django_db
+def test_validate_lines_choice_group_null_is_blank(se_club, se_item_sword):
+    # choice_group: null is treated as blank (no group), not a TypeError
+    lines = [{"item_id": se_item_sword.pk, "quantity": 1, "choice_group": None}]
+    cleaned = validate_lines(se_club, lines)
+    assert cleaned == [{"item_id": se_item_sword.pk, "quantity": 1}]
+
+
+@pytest.mark.django_db
+def test_validate_lines_choice_group_non_string_refused(se_club, se_item_sword):
+    lines = [{"item_id": se_item_sword.pk, "quantity": 1, "choice_group": 5}]
+    with pytest.raises(ChangeInvalid) as exc:
+        validate_lines(se_club, lines)
+    assert "must be a string" in str(exc.value)
+
+
+@pytest.mark.django_db
+def test_validate_lines_group_of_one_ref_refused(se_club):
+    # A choice group made of a single item_ref line is still too small
+    lines = [{"item_ref": "$weapon", "quantity": 1, "choice_group": "weapon"}]
+    with pytest.raises(ChangeInvalid) as exc:
+        validate_lines(se_club, lines)
+    assert "needs at least 2 lines" in str(exc.value)
+
+
+@pytest.mark.django_db
+def test_validate_lines_duplicate_ref_in_group_refused(se_club, se_item_sword):
+    # The same item_ref twice in one group is a duplicate
+    lines = [
+        {"item_ref": "$weapon", "quantity": 1, "choice_group": "weapon"},
+        {"item_ref": "$weapon", "quantity": 2, "choice_group": "weapon"},
+    ]
+    with pytest.raises(ChangeInvalid) as exc:
+        validate_lines(se_club, lines)
+    assert "appears twice" in str(exc.value)
+
+
+@pytest.mark.django_db
+def test_validate_lines_mixed_id_and_ref_group_ok(se_club, se_item_sword):
+    # A group with one item_id line and one item_ref line has 2 lines: valid
+    lines = [
+        {"item_id": se_item_sword.pk, "quantity": 1, "choice_group": "weapon"},
+        {"item_ref": "$other", "quantity": 1, "choice_group": "weapon"},
+    ]
+    cleaned = validate_lines(se_club, lines)
+    assert len(cleaned) == 2
+
+
+@pytest.mark.django_db
+def test_validate_lines_string_item_id_refused_before_lookup(se_club):
+    # A non-numeric item_id must be refused as an int error, never reach pk__in
+    lines = [{"item_id": "abc", "quantity": 1}]
+    with pytest.raises(ChangeInvalid) as exc:
+        validate_lines(se_club, lines)
+    assert "item_id must be an integer" in str(exc.value)
+
+
 # --- Entry snapshot / equality / restore ----------------------------------------
 
 
@@ -449,8 +506,8 @@ def test_format_cp_zero():
 def test_format_cp_under_1_gp():
     # 50 cp = 5 sp
     assert format_cp(50) == "50 cp (5 sp)"
-    # 1 cp
-    assert format_cp(1) == "1 cp (1 cp)"
+    # 1 cp: breakdown repeats the raw value, so no bracket
+    assert format_cp(1) == "1 cp"
 
 
 def test_format_cp_exact_gp():
