@@ -16,6 +16,7 @@ from .models import (
     ContainerOpening,
     ContainerSlot,
     ContainerSlotOption,
+    Enchantment,
     Item,
     ItemTag,
     RecentItemPick,
@@ -142,6 +143,22 @@ class ItemTagAdmin(admin.ModelAdmin):
     search_fields = ["name"]
     autocomplete_fields = ["club"]
     ordering = ["club", "name"]
+
+
+@admin.register(Enchantment)
+class EnchantmentAdmin(admin.ModelAdmin):
+    list_display = ["name_pattern", "club", "rarity", "flat_cp", "retired"]
+    list_filter = ["club", "rarity", "retired"]
+    search_fields = ["name_pattern", "description"]
+    autocomplete_fields = ["club"]
+    filter_horizontal = [
+        "tags_added",
+        "tags_removed",
+        "require_all",
+        "require_any",
+        "require_none",
+    ]
+    ordering = ["club", "name_pattern"]
 
 
 @admin.register(Item)
