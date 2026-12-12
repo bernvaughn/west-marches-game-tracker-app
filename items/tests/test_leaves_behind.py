@@ -186,21 +186,26 @@ def test_item_form_refuses_self_and_loop(club):
     vial = make_item(club, "Empty vial")
     potion.leaves_behind = vial
     potion.save()
-    vial.leaves_behind = potion
-    vial.save()
-    # Now potion -> vial -> potion would be a loop if we set vial as target of vial? no:
-    # setting potion's target to vial is the existing link (unchanged, allowed).
+    # Keeping the existing link (potion -> vial) is allowed.
     form = ItemForm(
         data=_form_data(name="Healing potion", leaves_behind=str(vial.pk)),
         club=club,
         instance=potion,
     )
     assert form.is_valid(), form.errors
-    # But vial cannot point at potion (loop with potion -> vial).
+    # Pointing vial back at potion would close a loop (potion -> vial -> potion).
     form = ItemForm(
         data=_form_data(name="Empty vial", leaves_behind=str(potion.pk)),
         club=club,
         instance=vial,
+    )
+    assert not form.is_valid()
+    assert "leaves_behind" in form.errors
+    # Self-reference is refused too.
+    form = ItemForm(
+        data=_form_data(name="Healing potion", leaves_behind=str(potion.pk)),
+        club=club,
+        instance=potion,
     )
     assert not form.is_valid()
     assert "leaves_behind" in form.errors

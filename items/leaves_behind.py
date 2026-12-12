@@ -45,7 +45,14 @@ def validate_leaves_behind_target(item, target):
         raise ValidationError("An item cannot leave behind itself.")
     if item.club_id is not None and target.club_id != item.club_id:
         raise ValidationError("Can only leave behind an item from the same club.")
-    if target.retired and not (item.pk is not None and item.leaves_behind_id == target.pk):
+    # Retired targets are refused unless the stored link already is this
+    # target (unchanged). Compare against the DB value, not the in-memory one.
+    stored_target_id = None
+    if item.pk is not None:
+        stored_target_id = (
+            type(item).objects.filter(pk=item.pk).values_list("leaves_behind_id", flat=True).first()
+        )
+    if target.retired and stored_target_id != target.pk:
         raise ValidationError("Cannot leave behind a retired item.")
     # Loop check: walk the leaves-behind chain from the target. Reaching the
     # item itself means the links form a cycle, which is refused.
