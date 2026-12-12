@@ -22,7 +22,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Coin bags for starting equipment level rows | 2026-12-10 ([#953](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/953)) | `seed_coin_bags` |
 | Item tags (ten SRD tags and tagged SRD items) | 2026-12-11 ([#964](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/964)) | `seed_item_tags` |
 | Bundle weights for stacked items and corrected ammunition and gear weights | 2026-12-11 ([#912](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/912)) | `seed_item_weights --all --apply` |
-| Owner's example enchantments | 2026-12-12 ([#PR](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/PR)) | `seed_enchantments` |
+| Owner's example enchantments | 2026-12-12 ([#1005](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/1005)) | `seed_enchantments` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
@@ -106,6 +106,26 @@ Creates the ten SRD item tags (weapon, sword, martial, light, metal, armor, medi
 Needed for clubs created before 2026-12-12.
 
 Seeds the owner's example enchantments (the U216 table) and any tags they need, such as `+1`, `mithral`, `flame_tongue`, and `cursed`. It matches by lower-case name and never renames or removes an admin's enchantment or tag. Dry run by default; `--apply` writes. Exactly one of `--club` or `--all` is required. Idempotent: a second run creates nothing new.
+
+The U216 table lists `{base} +1` four times (weapon, armor, shield, ammunition), and the same for +2 and +3. Enchantment patterns are unique per club (ignoring case), so the seeder creates **one row per bonus** whose `require_any` is "one of weapon, armor, shield, ammunition". That keeps the eligibility the same as the table. The remaining ten rows are the named enchantments.
+
+Default rarity and flat amount (1 gp = 100 cp) for each seeded row. These are club-editable defaults; the seeder never overwrites an existing row:
+
+| Name pattern | Rarity | Flat amount |
+| --- | --- | --- |
+| `{base} +1` | uncommon | 100 gp |
+| `{base} +2` | rare | 500 gp |
+| `{base} +3` | very rare | 2,000 gp |
+| `Mithral {base}` | uncommon | 500 gp |
+| `Adamantine {base}` | uncommon | 500 gp |
+| `{base} of Warning` | uncommon | 500 gp |
+| `{base} of Wounding` | rare | 2,000 gp |
+| `{base} of Vicious` | rare | 2,000 gp |
+| `{base} of Giant Slaying` | rare | 2,000 gp |
+| `{base} of Dragon Slaying` | rare | 2,000 gp |
+| `Flame Tongue {base}` | rare | 2,000 gp |
+| `{base} of Resistance` | rare | 2,000 gp |
+| `{base} of the Berserker` | rare | 2,000 gp |
 
 ### `convert_seeded_bundles --club <slug> [--apply]`
 
