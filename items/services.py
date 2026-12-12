@@ -195,7 +195,11 @@ def convert_to_stacked(item, factor, unit_name, actor=None):
         item.is_stacked = True
         item.unit_name = unit_name
         item.value_units = factor
-        item.save(update_fields=["is_stacked", "unit_name", "value_units"])
+        if item.weight_hundredth_lb is not None:
+            item.weight_units = factor
+            item.save(update_fields=["is_stacked", "unit_name", "value_units", "weight_units"])
+        else:
+            item.save(update_fields=["is_stacked", "unit_name", "value_units"])
 
         if factor > 1:
             specs = []

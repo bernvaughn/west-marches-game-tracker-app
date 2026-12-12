@@ -1,5 +1,6 @@
 """Tests for email RSVP (E6)."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -354,7 +355,7 @@ def test_get_does_not_consume_token(client, rsvp_setup):
     assert "RSVP Confirmed" in response.content.decode()
 
 
-def test_extra_adds_three_buttons_per_member(rsvp_setup):
+def test_extra_adds_three_buttons_per_member(rsvp_setup, monkeypatch):
     """The email extra adds one set of Yes/Maybe/No buttons for the member."""
     player_user = rsvp_setup["player_user"]
     player_membership = rsvp_setup["player_membership"]
@@ -369,21 +370,22 @@ def test_extra_adds_three_buttons_per_member(rsvp_setup):
         "site_url": "http://testserver",
     }
 
+    # Guard against the flake: every token URL holds all three words,
+    # so assertions that scan the whole body would fail every run.
+    # The assertions below check button labels only, never token content.
+    monkeypatch.setattr("mail.builders_rsvp.issue", lambda **kw: "YesMaybeNo")
+
     text, html = build_rsvp_extra(context)
 
     # Member name no longer appears in the card (single card, no repetition)
     # But check the text has the expected structure
     assert "Will you come?" in text
-    # One set of three links
-    assert text.count("Yes") == 1
-    assert text.count("Maybe") == 1
-    assert text.count("No") == 1
+    # One set of three links: labels only, never the random token URLs
+    assert re.findall(r"^  (\w+): http\S+$", text, re.M) == ["Yes", "Maybe", "No"]
 
-    # HTML has one card with three buttons
+    # HTML has one card with three buttons: link text only
     assert html.count("Will you come?") == 1
-    assert html.count("Yes") == 1
-    assert html.count("Maybe") == 1
-    assert html.count("No") == 1
+    assert re.findall(r'<a href="[^"]+"[^>]*>([^<]+)</a>', html) == ["Yes", "Maybe", "No"]
     # Only one card (table)
     assert html.count('<table role="presentation"') == 1
 

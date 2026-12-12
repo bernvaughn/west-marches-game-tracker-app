@@ -17,6 +17,7 @@ from shops.services import get_healing_potion_stock, is_open, open_shops, sell_p
 from shops.services.junk_selling import build_junk_rows, parse_sell_form, rows_total, sell_junk_post
 
 
+@feature_required("shops")
 @club_member_required
 @feature_required("shops")
 def quick_action_sell_junk(request, club_slug):
@@ -64,6 +65,7 @@ def quick_action_sell_junk(request, club_slug):
     )
 
 
+@feature_required("shops")
 @club_member_required
 @feature_required("shops")
 def quick_action_buy_potions(request, club_slug):

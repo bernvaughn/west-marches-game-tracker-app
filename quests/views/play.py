@@ -303,7 +303,7 @@ def turn_in_all(request, club_slug):
             labels = [row["label"] for row in rows]
             reward_summary = ", ".join(labels) if labels else "no reward"
             parts.append(f"{quest.name} ({reward_summary})")
-        toast_message = f"✦ {character.name} turned in {len(completed)} quests: " + "; ".join(parts)
+        toast_message = f"✦ {character.name} turned in {len(completed)} quests: " + ", ".join(parts)
         messages.success(request, toast_message, extra_tags="toast-success")
 
         # Set ONE celebration for the fanfare panel.

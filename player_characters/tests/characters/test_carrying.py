@@ -65,6 +65,40 @@ def test_calculate_carried_weight_sums_correctly(club):
     assert unweighted_names == []
 
 
+def test_calculate_carried_weight_rounds_once_for_mixed_items(club):
+    """Mixed items round once at the end, avoiding per-row rounding drift.
+
+    7 sling bullets (1.5 lb per 20 = 0.075 lb each) + 3 ball bearings
+    (2 lb per 1000 = 0.002 lb each) + 1 arrow (1 lb per 20 = 0.05 lb).
+    Per-row rounding would give 7*0.08=0.56 + 3*0.00=0.00 + 1*0.05=0.05 = 0.61 lb.
+    Exact then round once: 7*0.075 + 3*0.002 + 1*0.05 = 0.525 + 0.006 +
+    0.05 = 0.581 -> 0.58 lb = 58 hundredths.
+    """
+    sling_bullets = _item(club, "Sling Bullets", weight=150, stacked=True, value_cp=10)
+    sling_bullets.unit_name = "sling bullet"
+    sling_bullets.weight_units = 20
+    sling_bullets.save()
+
+    ball_bearings = _item(club, "Ball Bearings", weight=200, stacked=True, value_cp=10)
+    ball_bearings.unit_name = "ball bearing"
+    ball_bearings.weight_units = 1000
+    ball_bearings.save()
+
+    arrow = _item(club, "Arrow", weight=100, stacked=True, value_cp=10)
+    arrow.unit_name = "arrow"
+    arrow.weight_units = 20
+    arrow.save()
+
+    rows = [
+        _row(sling_bullets, 7),
+        _row(ball_bearings, 3),
+        _row(arrow, 1),
+    ]
+    total, _, _ = calculate_carried_weight(rows)
+    # 7 * 150/20 + 3 * 200/1000 + 1 * 100/20 = 52.5 + 0.6 + 5 = 58.1 -> 58 hundredths
+    assert total == 58  # 0.58 lb
+
+
 def test_stacked_items_use_units(club):
     arrow = _item(club, "Arrow", weight=15, stacked=True)  # 0.15 lb per unit
     rows = [_row(arrow, 20)]

@@ -47,6 +47,8 @@ class AccountsConfig(AppConfig):
     name = "accounts"
 
     def ready(self):
+        from wishlist.providers import WishlistDashboardProvider
+
         from . import approvals, navigation
         from .approval_providers import open_messages
         from .dashboard_providers import (
@@ -123,3 +125,4 @@ class AccountsConfig(AppConfig):
         register_provider(MyMessagesDashboardProvider())
         register_provider(PlayerShopDashboardProvider())
         register_provider(ConsumablesDashboardProvider())
+        register_provider(WishlistDashboardProvider())

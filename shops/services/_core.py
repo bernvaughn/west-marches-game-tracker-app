@@ -109,17 +109,105 @@ def set_street_order(club, ordered_shop_ids):
     can never be reordered through this call. Shops missing from the list
     keep their current position.
     """
-    shops = {str(shop.pk): shop for shop in club.shops.all()}
+    set_street_layout(club, ordered_shop_ids, gaps=None, min_gap=0, max_gap=0)
+
+
+def set_street_layout(club, ordered_shop_ids, gaps=None, *, min_gap, max_gap):
+    """Write street_position values that produce the given gaps.
+
+    Rules:
+    - Only the club's own shops are written; unknown/foreign/duplicate ids are skipped.
+    - gaps is a list of ints, one per ordered shop (gap before that shop).
+    - If gaps is missing or short, fall back to the current effective gap at that SLOT.
+    - First shop gap is clamped to 0..max_gap; others to min_gap..max_gap.
+    - pos0 = g0; pos_i = pos_{i-1} + 1 + g_i.
+    - Only changed rows are saved.
+    - No-op: if posted order and clamped gaps equal current effective layout, write nothing.
+    """
+    # Map of shop_id -> Shop for this club
+    club_shops = {str(shop.pk): shop for shop in club.shops.all()}
+
+    # Build valid ordered list (de-duplicated, club-scoped)
+    valid_ordered = []
+    seen = set()
+    for shop_id in ordered_shop_ids:
+        shop_id_str = str(shop_id)
+        if shop_id_str not in club_shops or shop_id_str in seen:
+            continue
+        seen.add(shop_id_str)
+        valid_ordered.append(shop_id_str)
+
+    # Build current effective layout (street order)
+    current_ordered = ordered_shops(club.shops.all())
+    current_ordered_ids = [str(s.pk) for s in current_ordered]
+    current_gaps = []  # gap at each slot in street order
+    prev = -1
+    for s in current_ordered:
+        if prev < 0:
+            gap = max(0, min(s.street_position, max_gap))
+        else:
+            gap = max(min_gap, min(s.street_position - prev - 1, max_gap))
+        current_gaps.append(gap)
+        prev = s.street_position
+
+    # Build posted gaps aligned with valid_ordered by position index
+    posted_gaps = []
+    for idx in range(len(valid_ordered)):
+        if gaps is not None and idx < len(gaps):
+            try:
+                posted_gaps.append(int(gaps[idx]))
+            except (TypeError, ValueError):
+                posted_gaps.append(None)
+        else:
+            posted_gaps.append(None)
+
+    # No-op check: posted order matches current order AND all clamped gaps match
+    if valid_ordered == current_ordered_ids:
+        all_match = True
+        for idx in range(len(valid_ordered)):
+            gap = posted_gaps[idx]
+            if gap is None:
+                gap = current_gaps[idx]
+            if idx == 0:
+                gap = max(0, min(gap, max_gap))
+            else:
+                gap = max(min_gap, min(gap, max_gap))
+            if gap != current_gaps[idx]:
+                all_match = False
+                break
+        if all_match:
+            return
+
     with transaction.atomic():
         position = 0
-        for shop_id in ordered_shop_ids:
-            shop = shops.get(str(shop_id))
+        valid_idx = 0  # Index among valid (non-skipped) shops
+        for shop_id_str in valid_ordered:
+            shop = club_shops.get(shop_id_str)
             if shop is None:
                 continue
+
+            # Determine gap for this slot (position-based fallback)
+            gap = posted_gaps[valid_idx]
+            if gap is None:
+                gap = current_gaps[valid_idx] if valid_idx < len(current_gaps) else 0
+
+            # Clamp
+            if valid_idx == 0:
+                gap = max(0, min(gap, max_gap))
+            else:
+                gap = max(min_gap, min(gap, max_gap))
+
+            # First shop: position = gap (blanks before it)
+            # Others: position = previous_position + 1 + gap (THIS shop's gap)
+            if valid_idx == 0:
+                position = gap
+            else:
+                position = position + 1 + gap
+
             if shop.street_position != position:
                 shop.street_position = position
                 shop.save(update_fields=["street_position"])
-            position += 1
+            valid_idx += 1
 
 
 CLOSING_SOON_DAYS = 3
