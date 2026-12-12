@@ -667,6 +667,23 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * lim,
         lambda lim: "x" * (lim + 1),
     ),
+    # C6 magic entitlement tool: note/idempotency entries satisfy the completeness
+    # guard; the limits-agreement run skips it below (its required band/rarities
+    # base payload is covered in test_starting_magic.py).
+    (
+        "propose_starting_magic_entitlement",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_starting_magic_entitlement",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
     (
         "propose_downtime_action_update",
         "name",
@@ -1096,8 +1113,8 @@ def test_validate_agrees_with_propose_tool_limits(
     then drives propose at-limit (accepted) and limit+1 (refused).
     Validates that validate agrees.
     """
-    if tool_name == "propose_starting_level_remove":
-        pytest.skip("starting equipment stub tool always refuses 'not built yet'")
+    if tool_name in {"propose_starting_level_remove", "propose_starting_magic_entitlement"}:
+        pytest.skip("starting equipment tool base payload is covered in its own test module")
     _, secret = gm_connection
 
     # Get limits from describe_mcp (via mcp fixture, so real endpoint)
