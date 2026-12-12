@@ -1,6 +1,14 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 
+from accounts.permissions import is_club_admin
 from core.admin_safety import DeleteBlockedByHistoryMixin
+from starting_equipment.lock import (
+    StartingItemsMarkError,
+    mark_starting_items_done,
+    starting_items_done,
+    undo_starting_items_done,
+)
 from starting_equipment.models import MagicStartingSlot
 
 from .models import (
@@ -41,10 +49,19 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
         "class_option",
         "background_option",
     ]
-    readonly_fields = ["last_printed_at", "created", "magic_slots_summary", "magic_claim_done"]
+    readonly_fields = [
+        "last_printed_at",
+        "created",
+        "magic_slots_summary",
+        "magic_claim_done",
+        "inventory_locked",
+        "starting_items_marked_done_by",
+        "starting_items_marked_done_at",
+    ]
     inlines = [MagicStartingSlotInline]
     date_hierarchy = "created"
     ordering = ["-created"]
+    actions = ["mark_starting_items_done_action", "undo_starting_items_mark_action"]
 
     def delete_block_reason(self, obj):
         if obj.ledger_entries.exists() or obj.status_changes.exists():
@@ -85,6 +102,9 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
                     "starting_equipment_claimed",
                     "magic_slots_summary",
                     "magic_claim_done",
+                    "inventory_locked",
+                    "starting_items_marked_done_by",
+                    "starting_items_marked_done_at",
                     "died_on",
                     "death_note",
                     "archived_at",
@@ -116,6 +136,101 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
 
     magic_claim_done.boolean = True
     magic_claim_done.short_description = "Magic claim done"
+
+    def inventory_locked(self, obj):
+        """Whether the character's inventory is locked (starting items not done)."""
+        return not starting_items_done(obj)
+
+    inventory_locked.boolean = True
+    inventory_locked.short_description = "Inventory locked"
+
+    def mark_starting_items_done_action(self, request, queryset):
+        """Admin action to mark starting items done for selected characters."""
+        success_count = 0
+        for character in queryset:
+            if not is_club_admin(request.user, character.club):
+                self.message_user(
+                    request,
+                    f"{character.name}: You must be a club admin to mark starting items done.",
+                    messages.ERROR,
+                )
+                continue
+            try:
+                mark_starting_items_done(character, by=request.user)
+            except PermissionDenied:
+                self.message_user(
+                    request,
+                    f"{character.name}: You must be a club admin to mark starting items done.",
+                    messages.ERROR,
+                )
+                continue
+            except StartingItemsMarkError as exc:
+                self.message_user(
+                    request,
+                    f"{character.name}: {exc}",
+                    messages.WARNING,
+                )
+                continue
+            except Exception as exc:
+                self.message_user(
+                    request,
+                    f"{character.name}: {exc}",
+                    messages.ERROR,
+                )
+                continue
+            success_count += 1
+        if success_count:
+            self.message_user(
+                request,
+                f"Marked starting items done for {success_count} character(s).",
+                messages.SUCCESS,
+            )
+
+    mark_starting_items_done_action.short_description = "Mark starting items done"
+
+    def undo_starting_items_mark_action(self, request, queryset):
+        """Admin action to undo starting items mark for selected characters."""
+        success_count = 0
+        for character in queryset:
+            if not is_club_admin(request.user, character.club):
+                self.message_user(
+                    request,
+                    f"{character.name}: You must be a club admin to undo starting items mark.",
+                    messages.ERROR,
+                )
+                continue
+            try:
+                undo_starting_items_done(character, by=request.user)
+            except PermissionDenied:
+                self.message_user(
+                    request,
+                    f"{character.name}: You must be a club admin to undo starting items mark.",
+                    messages.ERROR,
+                )
+                continue
+            except StartingItemsMarkError as exc:
+                self.message_user(
+                    request,
+                    f"{character.name}: {exc}",
+                    messages.WARNING,
+                )
+                continue
+            except Exception as exc:
+                self.message_user(
+                    request,
+                    f"{character.name}: {exc}",
+                    messages.ERROR,
+                )
+                continue
+            success_count += 1
+        if success_count:
+            self.message_user(
+                request,
+                f"Undid starting items mark for {success_count} character(s).",
+                messages.SUCCESS,
+            )
+
+    undo_starting_items_mark_action.short_description = "Undo starting items mark"
 
 
 @admin.register(CharacterStatusChange)

@@ -26,6 +26,8 @@ class Card:
         build: Function ``(club, viewer) -> dict | None``. Returns template
             context for the card, or ``None`` to hide the card entirely.
         template: Template path (e.g. "player_characters/stats/cards/richest_coins.html").
+        feature: Optional feature key from accounts.features.FEATURES.
+            When set, the card is hidden when the feature is off for the club.
     """
 
     key: str
@@ -35,6 +37,7 @@ class Card:
     position: int
     build: Callable[[Club, Viewer], dict[str, Any] | None]
     template: str
+    feature: str | None = None
 
 
 def discover(include_private: bool = False) -> list[Card]:
@@ -88,7 +91,8 @@ def cards_for(
     Returns:
         List of ``{"card": Card, "data": dict}`` for cards that are visible
         and have non-None data. Staff-only cards are dropped for non-staff
-        viewers BEFORE calling ``build``.
+        viewers BEFORE calling ``build``. Cards whose feature is off for the
+        club are also skipped.
 
     Raises:
         ValueError: If duplicate keys are found in the provided card list.
@@ -103,11 +107,18 @@ def cards_for(
             raise ValueError(f"Duplicate card key: {card.key}")
         seen.add(card.key)
 
+    from accounts.features import feature_enabled
+
     result: list[dict[str, Any]] = []
     for card in cards:
         # Drop staff cards for non-staff viewers BEFORE calling build
         if card.audience == "staff" and not viewer.is_staff:
             continue
+        # Drop cards whose feature is off for the club
+        if card.feature is not None:
+            enabled = feature_enabled(club, card.feature)
+            if not enabled:
+                continue
         data = card.build(club, viewer)
         if data is not None:
             result.append({"card": card, "data": data})
