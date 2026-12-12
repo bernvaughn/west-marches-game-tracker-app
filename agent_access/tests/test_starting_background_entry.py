@@ -1,20 +1,17 @@
 """Tests for starting background entry change kinds."""
 
 import pytest
-from django.db import transaction
 
 from agent_access.change_kinds import get
 from agent_access.change_kinds.base import ChangeInvalid, ChangeNotUndoable
 from agent_access.models import ProposedChange
 from agent_access.previews import preview_for
 from character_options.models import Background
-from items.models import Item
 from starting_equipment.models import (
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
     StartingEquipmentTemplate,
 )
-
 
 # --- Validate tests ---
 
@@ -166,7 +163,9 @@ def test_validate_inactive_background(se_club, se_active_template, se_item_sword
 
 
 @pytest.mark.django_db
-def test_validate_active_template_default(se_club, se_active_template, se_bg_acolyte, se_item_sword):
+def test_validate_active_template_default(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
     kind = get("starting_background_entry")
     payload = {
         "background": se_bg_acolyte.name,
@@ -178,7 +177,9 @@ def test_validate_active_template_default(se_club, se_active_template, se_bg_aco
 
 
 @pytest.mark.django_db
-def test_validate_named_template_case_insensitive(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_inactive_template):
+def test_validate_named_template_case_insensitive(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_inactive_template
+):
     kind = get("starting_background_entry")
     payload = {
         "template": se_active_template.name.upper(),
@@ -191,7 +192,9 @@ def test_validate_named_template_case_insensitive(se_club, se_active_template, s
 
 
 @pytest.mark.django_db
-def test_validate_unknown_template_lists_names(se_club, se_active_template, se_bg_acolyte, se_item_sword):
+def test_validate_unknown_template_lists_names(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
     kind = get("starting_background_entry")
     payload = {
         "template": "Unknown Template",
@@ -204,8 +207,9 @@ def test_validate_unknown_template_lists_names(se_club, se_active_template, se_b
 
 
 @pytest.mark.django_db
-def test_preview_inactive_template_shows_not_active(se_club, se_inactive_template, se_bg_acolyte, se_item_sword):
-    from agent_access.previews import preview_for
+def test_preview_inactive_template_shows_not_active(
+    se_club, se_inactive_template, se_bg_acolyte, se_item_sword
+):
     payload = {
         "template_id": se_inactive_template.pk,
         "template_name": se_inactive_template.name,
@@ -225,8 +229,8 @@ def test_preview_inactive_template_shows_not_active(se_club, se_inactive_templat
 @pytest.mark.django_db
 def test_validate_other_club_background(se_club, se_other_club, se_bg_acolyte, se_item_sword):
     # background from other club
-    from starting_equipment.models import StartingEquipmentTemplate
     from character_options.models import Background
+
     # Create a template in other_club
     other_template = StartingEquipmentTemplate.objects.create(
         club=se_other_club, name="Other Template", is_active=True
@@ -247,7 +251,6 @@ def test_validate_other_club_background(se_club, se_other_club, se_bg_acolyte, s
 @pytest.mark.django_db
 def test_validate_other_club_item(se_club, se_other_club, se_bg_acolyte, se_item_sword):
     # item from other club
-    from starting_equipment.models import StartingEquipmentTemplate
     # Create a template in other_club
     other_template = StartingEquipmentTemplate.objects.create(
         club=se_other_club, name="Other Template", is_active=True
@@ -264,7 +267,9 @@ def test_validate_other_club_item(se_club, se_other_club, se_bg_acolyte, se_item
 
 
 @pytest.mark.django_db
-def test_validate_other_club_template(se_club, se_other_club, se_active_template, se_bg_acolyte, se_item_sword):
+def test_validate_other_club_template(
+    se_club, se_other_club, se_active_template, se_bg_acolyte, se_item_sword
+):
     # template from other club
     kind = get("starting_background_entry")
     payload = {
@@ -316,7 +321,9 @@ def test_apply_create(se_club, se_active_template, se_bg_acolyte, se_item_sword,
 
 
 @pytest.mark.django_db
-def test_apply_replace(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_item_armor, se_connection):
+def test_apply_replace(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_item_armor, se_connection
+):
     # Create existing entry
     existing = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,
@@ -356,7 +363,9 @@ def test_apply_replace(se_club, se_active_template, se_bg_acolyte, se_item_sword
 
 
 @pytest.mark.django_db
-def test_apply_stale_changed_entry(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_item_armor, se_connection):
+def test_apply_stale_changed_entry(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_item_armor, se_connection
+):
     existing = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,
         background_option=se_bg_acolyte,
@@ -396,7 +405,9 @@ def test_apply_stale_changed_entry(se_club, se_active_template, se_bg_acolyte, s
 
 
 @pytest.mark.django_db
-def test_apply_stale_entry_created_after_proposal(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection):
+def test_apply_stale_entry_created_after_proposal(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection
+):
     kind = get("starting_background_entry")
     payload = {
         "template": se_active_template.name,
@@ -430,7 +441,9 @@ def test_apply_stale_entry_created_after_proposal(se_club, se_active_template, s
 
 
 @pytest.mark.django_db
-def test_apply_stale_template_deleted(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection):
+def test_apply_stale_template_deleted(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection
+):
     kind = get("starting_background_entry")
     payload = {
         "template": se_active_template.name,
@@ -490,7 +503,9 @@ def test_undo_create(se_club, se_active_template, se_bg_acolyte, se_item_sword, 
 
 
 @pytest.mark.django_db
-def test_undo_replace(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_item_armor, se_connection):
+def test_undo_replace(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_item_armor, se_connection
+):
     existing = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,
         background_option=se_bg_acolyte,
@@ -532,7 +547,9 @@ def test_undo_replace(se_club, se_active_template, se_bg_acolyte, se_item_sword,
 
 
 @pytest.mark.django_db
-def test_undo_refusal_after_edit(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_item_armor, se_connection):
+def test_undo_refusal_after_edit(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_item_armor, se_connection
+):
     existing = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,
         background_option=se_bg_acolyte,
@@ -605,7 +622,6 @@ def test_diff_rows(se_club, se_active_template, se_bg_acolyte, se_item_sword):
 
 @pytest.mark.django_db
 def test_preview_and_summary(se_club, se_active_template, se_bg_acolyte, se_item_sword):
-    from agent_access.previews import preview_for
     kind = get("starting_background_entry")
     payload = {
         "template": se_active_template.name,
@@ -637,8 +653,10 @@ def test_preview_and_summary(se_club, se_active_template, se_bg_acolyte, se_item
 
 
 @pytest.mark.django_db
-def test_admin_edit_revalidates(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection, club_admin):
-    from agent_access.services.changes import edit, approve
+def test_admin_edit_revalidates(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection, club_admin
+):
+    from agent_access.services.changes import approve, edit
 
     kind = get("starting_background_entry")
     payload = {
@@ -670,7 +688,9 @@ def test_admin_edit_revalidates(se_club, se_active_template, se_bg_acolyte, se_i
 
 
 @pytest.mark.django_db
-def test_remove_validate_good(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection):
+def test_remove_validate_good(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection
+):
     entry = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,
         background_option=se_bg_acolyte,
@@ -695,7 +715,9 @@ def test_remove_validate_unknown_entry(se_club, se_active_template, se_bg_acolyt
 
 
 @pytest.mark.django_db
-def test_remove_validate_other_club_entry(se_club, se_other_club, se_active_template, se_bg_acolyte, se_item_sword):
+def test_remove_validate_other_club_entry(
+    se_club, se_other_club, se_active_template, se_bg_acolyte, se_item_sword
+):
     entry = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,
         background_option=se_bg_acolyte,
@@ -739,7 +761,9 @@ def test_remove_apply(se_club, se_active_template, se_bg_acolyte, se_item_sword,
 
 
 @pytest.mark.django_db
-def test_remove_stale_refusal(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection):
+def test_remove_stale_refusal(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection
+):
     entry = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,
         background_option=se_bg_acolyte,
@@ -806,7 +830,9 @@ def test_remove_undo(se_club, se_active_template, se_bg_acolyte, se_item_sword, 
 
 
 @pytest.mark.django_db
-def test_remove_undo_refusal_when_entry_recreated(se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection):
+def test_remove_undo_refusal_when_entry_recreated(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection
+):
     entry = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,
         background_option=se_bg_acolyte,
@@ -847,7 +873,9 @@ def test_remove_undo_refusal_when_entry_recreated(se_club, se_active_template, s
 
 
 @pytest.mark.django_db
-def test_propose_starting_background_entry_mcp(mcp, gm_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword):
+def test_propose_starting_background_entry_mcp(
+    mcp, gm_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
     _conn, secret = gm_connection
     payload = {
         "background": se_bg_acolyte.name,
@@ -862,7 +890,9 @@ def test_propose_starting_background_entry_mcp(mcp, gm_connection, se_club, se_a
 
 
 @pytest.mark.django_db
-def test_propose_starting_background_entry_idempotency(mcp, gm_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword):
+def test_propose_starting_background_entry_idempotency(
+    mcp, gm_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
     _conn, secret = gm_connection
     payload = {
         "background": se_bg_acolyte.name,
@@ -882,9 +912,10 @@ def test_propose_starting_background_entry_idempotency(mcp, gm_connection, se_cl
 
 
 @pytest.mark.django_db
-def test_propose_starting_background_entry_pending_cap(mcp, gm_connection, se_club, se_connection, se_active_template, se_bg_acolyte, se_item_sword):
+def test_propose_starting_background_entry_pending_cap(
+    mcp, gm_connection, se_club, se_connection, se_active_template, se_bg_acolyte, se_item_sword
+):
     from agent_access.models import ProposedChange
-    from agent_access.change_kinds.base import ChangeInvalid
 
     _conn, secret = gm_connection
     # Create 20 pending proposals
@@ -893,7 +924,12 @@ def test_propose_starting_background_entry_pending_cap(mcp, gm_connection, se_cl
             club=se_club,
             connection=se_connection,
             kind="starting_background_entry",
-            payload={"template_id": se_active_template.pk, "background": se_bg_acolyte.name, "coins_cp": 1000, "lines": [{"item_id": se_item_sword.pk, "quantity": 1}]},
+            payload={
+                "template_id": se_active_template.pk,
+                "background": se_bg_acolyte.name,
+                "coins_cp": 1000,
+                "lines": [{"item_id": se_item_sword.pk, "quantity": 1}],
+            },
             before={},
             status="pending",
         )
@@ -911,7 +947,9 @@ def test_propose_starting_background_entry_pending_cap(mcp, gm_connection, se_cl
 
 
 @pytest.mark.django_db
-def test_propose_starting_background_entry_remove_mcp(mcp, gm_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword):
+def test_propose_starting_background_entry_remove_mcp(
+    mcp, gm_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
     _conn, secret = gm_connection
 
     entry = StartingEquipmentBackgroundEntry.objects.create(

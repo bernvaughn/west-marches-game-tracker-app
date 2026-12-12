@@ -1,25 +1,26 @@
 """Agent tools: propose background entry changes."""
 
 from functools import partial
+from typing import Any
+
+from mcp.server.mcpserver import Context
 
 from agent_access.mcp._common import serialize_change, submit_proposal
-from agent_access.mcp.limits import MAX_NOTE, MAX_IDEMPOTENCY_KEY
+from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY, MAX_NOTE
 from agent_access.mcp.server import ToolError, agent_tool
-from agent_access.change_kinds.base import ChangeInvalid
-from agent_access.change_kinds.starting_common import MAX_STARTING_LINES
 
 
 @agent_tool
 def propose_starting_background_entry(
     ctx,
-    mcp_ctx,
+    mcp_ctx: Context,
     background: str = "",
     coins_cp: int = 0,
     lines: list = None,
     template: str = "",
     note: str = "",
     idempotency_key: str = "",
-):
+) -> dict[str, Any]:
     """
     Propose a starting equipment background entry.
 
@@ -42,9 +43,9 @@ def propose_starting_background_entry(
     """
     # Validate note and key lengths
     if len(note) > MAX_NOTE:
-        raise ChangeInvalid(f"Note exceeds {MAX_NOTE} characters")
+        raise ToolError(f"Note exceeds {MAX_NOTE} characters")
     if len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ChangeInvalid(f"Idempotency key exceeds {MAX_IDEMPOTENCY_KEY} characters")
+        raise ToolError(f"Idempotency key exceeds {MAX_IDEMPOTENCY_KEY} characters")
 
     raw = {
         "background": background,
@@ -55,7 +56,7 @@ def propose_starting_background_entry(
 
     return submit_proposal(
         ctx,
-        None,  # mcp_ctx not used by submit_proposal in this codebase
+        mcp_ctx,
         "starting_background_entry",
         "starting background entry",
         raw,
@@ -69,11 +70,11 @@ def propose_starting_background_entry(
 @agent_tool
 def propose_starting_background_entry_remove(
     ctx,
-    mcp_ctx,
+    mcp_ctx: Context,
     entry_id: int = None,
     note: str = "",
     idempotency_key: str = "",
-):
+) -> dict[str, Any]:
     """
     Propose removal of a starting equipment background entry.
 
@@ -90,12 +91,12 @@ def propose_starting_background_entry_remove(
     """
     # Validate note and key lengths
     if len(note) > MAX_NOTE:
-        raise ChangeInvalid(f"Note exceeds {MAX_NOTE} characters")
+        raise ToolError(f"Note exceeds {MAX_NOTE} characters")
     if len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ChangeInvalid(f"Idempotency key exceeds {MAX_IDEMPOTENCY_KEY} characters")
+        raise ToolError(f"Idempotency key exceeds {MAX_IDEMPOTENCY_KEY} characters")
 
     if entry_id is None:
-        raise ChangeInvalid("entry_id is required")
+        raise ToolError("entry_id is required")
 
     raw = {
         "entry_id": entry_id,
@@ -103,7 +104,7 @@ def propose_starting_background_entry_remove(
 
     return submit_proposal(
         ctx,
-        None,
+        mcp_ctx,
         "starting_background_entry_remove",
         "starting background entry",
         raw,

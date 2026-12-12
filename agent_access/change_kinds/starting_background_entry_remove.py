@@ -1,19 +1,19 @@
 """Remove starting background entry change kind."""
 
+from character_options.models import Background
+from items.models import Item
+from starting_equipment.models import StartingEquipmentBackgroundEntry, StartingEquipmentTemplate
+
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable
 from .starting_common import (
-    template_for_apply,
-    entry_snapshot,
+    BACKGROUND_SPEC,
     entries_equal,
+    entry_snapshot,
+    format_cp,
     restore_entry,
     review_context,
-    format_cp,
-    BACKGROUND_SPEC,
 )
-from starting_equipment.models import StartingEquipmentBackgroundEntry, StartingEquipmentTemplate
-from character_options.models import Background
-from items.models import Item
 
 KIND_KEY = "starting_background_entry_remove"
 LABEL = "Remove starting background entry"
@@ -22,51 +22,51 @@ LABEL = "Remove starting background entry"
 def validate(club, payload):
     """Validate payload for removal proposal."""
     errors = {}
-    entry_id = payload.get('entry_id')
+    entry_id = payload.get("entry_id")
     if entry_id is None:
-        errors['entry_id'] = 'entry_id is required'
+        errors["entry_id"] = "entry_id is required"
     else:
         try:
             entry_id = int(entry_id)
         except (TypeError, ValueError):
-            errors['entry_id'] = 'entry_id must be an integer'
+            errors["entry_id"] = "entry_id must be an integer"
     if errors:
-        raise ChangeInvalid('Validation failed', errors=errors)
+        raise ChangeInvalid("Validation failed", errors=errors)
     # Check existence and club scoping
     try:
         entry = StartingEquipmentBackgroundEntry.objects.for_club(club).get(pk=entry_id)
     except StartingEquipmentBackgroundEntry.DoesNotExist:
-        raise ChangeInvalid(f'No starting background entry with id {entry_id} in this club.')
-    return {'entry_id': entry_id}
+        raise ChangeInvalid(f"No starting background entry with id {entry_id} in this club.")
+    return {"entry_id": entry_id}
 
 
 def snapshot(club, cleaned):
     """Snapshot of the entry to be removed."""
-    entry_id = cleaned['entry_id']
+    entry_id = cleaned["entry_id"]
     try:
         entry = StartingEquipmentBackgroundEntry.objects.for_club(club).get(pk=entry_id)
     except StartingEquipmentBackgroundEntry.DoesNotExist:
-        raise ChangeInvalid(f'No starting background entry with id {entry_id} in this club.')
+        raise ChangeInvalid(f"No starting background entry with id {entry_id} in this club.")
     return entry_snapshot(entry, BACKGROUND_SPEC)
 
 
 def apply(change, actor=None):
     """Apply the removal: delete the entry."""
     payload = change.effective_payload or {}
-    entry_id = payload.get('entry_id')
+    entry_id = payload.get("entry_id")
     if entry_id is None:
-        raise ChangeInvalid('entry_id required for apply')
+        raise ChangeInvalid("entry_id required for apply")
 
     # Find entry by id (club-scoped)
     try:
         entry = StartingEquipmentBackgroundEntry.objects.for_club(change.club).get(pk=entry_id)
     except StartingEquipmentBackgroundEntry.DoesNotExist:
-        raise ChangeInvalid(f'No starting background entry with id {entry_id} in this club.')
+        raise ChangeInvalid(f"No starting background entry with id {entry_id} in this club.")
 
     # Stale check: compare current content with snapshot
     current_snap = entry_snapshot(entry, BACKGROUND_SPEC)
     if not entries_equal(current_snap, change.before):
-        raise ChangeInvalid('changed since proposed')
+        raise ChangeInvalid("changed since proposed")
 
     template = entry.template
     background_name = entry.background_option.name
@@ -75,49 +75,54 @@ def apply(change, actor=None):
     entry.delete()
 
     change.applied = {
-        'entry_id': entry_id,
-        'removed': True,
-        'background': background_name,
-        'template_id': template.pk,
-        'template_name': template.name,
+        "entry_id": entry_id,
+        "removed": True,
+        "background": background_name,
+        "template_id": template.pk,
+        "template_name": template.name,
     }
-    change.status = 'approved'
+    change.status = "approved"
     return template
 
 
 def undo(change, actor=None):
     """Undo the removal: recreate the entry."""
-    if change.status != 'approved':
-        raise ChangeNotUndoable('undo requires approved status')
+    if change.status != "approved":
+        raise ChangeNotUndoable("undo requires approved status")
 
     applied = change.applied
-    entry_id = applied.get('entry_id')
-    background_name = applied.get('background')
-    template_id = applied.get('template_id')
+    entry_id = applied.get("entry_id")
+    background_name = applied.get("background")
+    template_id = applied.get("template_id")
     if not entry_id or not background_name or not template_id:
-        raise ChangeInvalid('Insufficient data for undo')
+        raise ChangeInvalid("Insufficient data for undo")
 
     # Refuse if an entry for that background now exists
-    template = StartingEquipmentTemplate.objects.for_club(change.club).filter(pk=template_id).first()
+    template = (
+        StartingEquipmentTemplate.objects.for_club(change.club).filter(pk=template_id).first()
+    )
     if template is None:
-        raise ChangeNotUndoable('template no longer exists')
+        raise ChangeNotUndoable("template no longer exists")
 
     existing = StartingEquipmentBackgroundEntry.objects.filter(
-        template=template,
-        background_option__name__iexact=background_name
+        template=template, background_option__name__iexact=background_name
     ).first()
     if existing:
-        raise ChangeNotUndoable('an entry for this background already exists')
+        raise ChangeNotUndoable("an entry for this background already exists")
 
     # Refuse if background is no longer active
-    bg = Background.objects.filter(club=change.club, name__iexact=background_name, is_active=True).first()
+    bg = Background.objects.filter(
+        club=change.club, name__iexact=background_name, is_active=True
+    ).first()
     if bg is None:
-        raise ChangeInvalid(f'There is no active background "{background_name}" in this club. Add it first on the Character options page.')
+        raise ChangeInvalid(
+            f'There is no active background "{background_name}" in this club. Add it first on the Character options page.'
+        )
 
     # Restore entry from before snapshot
     restore_entry(template, BACKGROUND_SPEC, change.before)
 
-    change.status = 'reversed'
+    change.status = "reversed"
     change.applied = {}
 
 
@@ -131,26 +136,26 @@ def diff(change):
     rows = []
 
     # Template
-    template_name_before = before.get('template_name', '—')
-    template_name_after = applied.get('template_name', '—')
-    rows.append(DiffRow('Template', template_name_before, template_name_after))
+    template_name_before = before.get("template_name", "—")
+    template_name_after = applied.get("template_name", "—")
+    rows.append(DiffRow("Template", template_name_before, template_name_after))
 
     # Background
-    bg_before = before.get('background', '—')
-    bg_after = applied.get('background', '—')
-    rows.append(DiffRow('Background', bg_before, bg_after))
+    bg_before = before.get("background", "—")
+    bg_after = applied.get("background", "—")
+    rows.append(DiffRow("Background", bg_before, bg_after))
 
     # Coins
-    coins_before = format_cp(before.get('coins_cp', 0)) if before else '—'
-    rows.append(DiffRow('Coins', coins_before, 'Removed'))
+    coins_before = format_cp(before.get("coins_cp", 0)) if before else "—"
+    rows.append(DiffRow("Coins", coins_before, "Removed"))
 
     # Items
     def items_text(lines):
         if not lines:
-            return '—'
+            return "—"
         groups = {}
         for line in lines:
-            cg = line.get('choice_group', '')
+            cg = line.get("choice_group", "")
             groups.setdefault(cg, []).append(line)
         parts = []
         for cg, group_lines in groups.items():
@@ -162,10 +167,10 @@ def diff(change):
             else:
                 for l in group_lines:
                     parts.append(f"{l['quantity']}× item#{l['item_id']}")
-        return '; '.join(parts) if parts else '—'
+        return "; ".join(parts) if parts else "—"
 
-    items_before = items_text(before.get('lines', [])) if before else '—'
-    rows.append(DiffRow('Items', items_before, 'Removed'))
+    items_before = items_text(before.get("lines", [])) if before else "—"
+    rows.append(DiffRow("Items", items_before, "Removed"))
 
     return rows
 
@@ -174,31 +179,33 @@ def preview(change):
     """Build before entry (from entry) and after empty."""
     before_entries = []
     if change.before:
-        template_id = change.before.get('template_id')
-        bg_name = change.before.get('background')
+        template_id = change.before.get("template_id")
+        bg_name = change.before.get("background")
         if template_id and bg_name:
             template = StartingEquipmentTemplate.objects.filter(pk=template_id).first()
             if template:
-                bg = Background.objects.filter(club=change.club, name__iexact=bg_name, is_active=True).first()
+                bg = Background.objects.filter(
+                    club=change.club, name__iexact=bg_name, is_active=True
+                ).first()
                 if bg:
                     entry = StartingEquipmentBackgroundEntry(
                         template=template,
                         background_option=bg,
-                        coins_cp=change.before.get('coins_cp', 0),
+                        coins_cp=change.before.get("coins_cp", 0),
                     )
                     lines = []
-                    for line_data in change.before.get('lines', []):
+                    for line_data in change.before.get("lines", []):
                         item = None
                         try:
-                            item = Item.objects.get(pk=line_data['item_id'])
+                            item = Item.objects.get(pk=line_data["item_id"])
                         except Item.DoesNotExist:
                             continue
                         line = StartingEquipmentBackgroundLine(
                             background_entry=entry,
                             item=item,
-                            quantity=line_data['quantity'],
-                            is_choice=bool(line_data.get('choice_group')),
-                            choice_group=line_data.get('choice_group', ''),
+                            quantity=line_data["quantity"],
+                            is_choice=bool(line_data.get("choice_group")),
+                            choice_group=line_data.get("choice_group", ""),
                         )
                         lines.append(line)
                     before_entries.append((entry, lines))
@@ -213,8 +220,8 @@ def preview(change):
 def summary(change):
     """Human-readable summary."""
     payload = change.effective_payload or {}
-    template_name = payload.get('template_name', 'unknown template')
-    background = payload.get('background', 'unknown background')
+    template_name = payload.get("template_name", "unknown template")
+    background = payload.get("background", "unknown background")
     return f"Remove background entry: {background} from {template_name}"
 
 
