@@ -424,29 +424,52 @@ def test_item_usage_query_count_stays_flat(club, item):
     """Query count stays flat as references grow (1 vs 5 rows)."""
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
-
     from items.tests.factories import add_slot, make_container
     from items.where_used import item_usage
+    from items.models import Item
 
-    # 1 reference
+    # Warm up: use a separate item to initialize caches
+    warmup_item = Item.objects.create(club=club, name="Warmup Item", value_cp=1)
+    container = make_container(club, name="Warmup")
+    add_slot(container, [(warmup_item, 1, 1, 1)], chance_pct=100)
+    with CaptureQueriesContext(connection):
+        item_usage(club, warmup_item, can_see_gm=True)
+
+    # 1 reference - measure twice to get stable count after warmup
     container = make_container(club, name="Crate 1")
     add_slot(container, [(item, 1, 1, 1)], chance_pct=100)
 
-    with CaptureQueriesContext(connection) as ctx1:
+    with CaptureQueriesContext(connection) as ctx1a:
         report = item_usage(club, item, can_see_gm=True)
     assert report["container_slots_total"] == 1
-    count_1 = len(ctx1.captured_queries)
+
+    with CaptureQueriesContext(connection) as ctx1b:
+        report = item_usage(club, item, can_see_gm=True)
+    assert report["container_slots_total"] == 1
+
+    # Stable count for 1 reference
+    count_1 = len(ctx1b.captured_queries)
+    assert len(ctx1a.captured_queries) == count_1, "First call after warmup should be stable"
 
     # 5 references
     for i in range(1, 5):
         container = make_container(club, name=f"Crate {i + 1}")
         add_slot(container, [(item, 1, 1, 1)], chance_pct=100, position=i)
 
-    with CaptureQueriesContext(connection) as ctx2:
+    # Measure twice for 5 references
+    with CaptureQueriesContext(connection) as ctx2a:
         report = item_usage(club, item, can_see_gm=True)
     assert report["container_slots_total"] == 5
-    count_2 = len(ctx2.captured_queries)
+
+    with CaptureQueriesContext(connection) as ctx2b:
+        report = item_usage(club, item, can_see_gm=True)
+    assert report["container_slots_total"] == 5
+
+    # Stable count for 5 references
+    count_5 = len(ctx2b.captured_queries)
+    assert len(ctx2a.captured_queries) == count_5, "First call for 5 refs should be stable"
 
     # Query count should stay flat (bounded, not scaling with rows)
     assert count_1 < 25, f"Query count too high for 1 reference: {count_1}"
-    assert count_2 < 25, f"Query count too high for 5 references: {count_2}"
+    assert count_5 < 25, f"Query count too high for 5 references: {count_5}"
+

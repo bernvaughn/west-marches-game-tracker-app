@@ -323,3 +323,95 @@ def test_usage_warnings_empty_name(club):
     """An empty name returns empty warnings."""
     result = usage_warnings(club, "item_retire", {"name": ""}, can_see_gm=False)
     assert result == []
+
+
+def test_item_usage_downtime_reward_and_starting_equipment_rows(club, item):
+    """Downtime reward, class line, background line, and magic option rows
+    appear with names and ids."""
+    from django.utils import timezone
+    from character_options.models import CharacterClass, Background
+    from downtime.models import DowntimeAction, DowntimeEntry, DowntimeEntryItem
+    from starting_equipment.models import (
+        StartingEquipmentTemplate,
+        StartingEquipmentClassEntry,
+        StartingEquipmentClassLine,
+        StartingEquipmentBackgroundEntry,
+        StartingEquipmentBackgroundLine,
+        MagicItemStartingOption,
+    )
+
+    # Downtime reward
+    action = DowntimeAction.objects.create(
+        club=club, name="Work", description="", cost=1, start_date=None, end_date=None
+    )
+    entry = DowntimeEntry.objects.create(action=action, label="Good", weight=1, coins=0, order=0)
+    DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=2)
+
+    # Starting equipment: class line
+    template = StartingEquipmentTemplate.objects.create(club=club, name="Template", is_active=True)
+    char_class = CharacterClass.objects.create(club=club, name="Fighter")
+    class_entry = StartingEquipmentClassEntry.objects.create(
+        template=template, class_option=char_class, min_level=1, max_level=20, coins_cp=100
+    )
+    StartingEquipmentClassLine.objects.create(
+        class_entry=class_entry, item=item, quantity=1, is_choice=False
+    )
+
+    # Starting equipment: background line
+    bg = Background.objects.create(club=club, name="Soldier")
+    bg_entry = StartingEquipmentBackgroundEntry.objects.create(
+        template=template, background_option=bg, coins_cp=50
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=bg_entry, item=item, quantity=1, is_choice=True, choice_group="A"
+    )
+
+    # Starting equipment: magic option
+    MagicItemStartingOption.objects.create(
+        template=template, item=item, max_per_character=1
+    )
+
+    report = item_usage(club, item, can_see_gm=True)
+
+    # Downtime reward row
+    assert report["downtime_rewards_total"] == 1
+    assert len(report["downtime_rewards"]) == 1
+    dr = report["downtime_rewards"][0]
+    assert dr["action_id"] == action.pk
+    assert dr["action_name"] == "Work"
+    assert dr["entry_id"] == entry.pk
+    assert dr["entry_label"] == "Good"
+    assert dr["quantity"] == 2
+
+    # Starting equipment rows (class, background, magic_option)
+    assert report["starting_equipment_total"] == 3
+    assert len(report["starting_equipment"]) == 3
+
+    # Find each type
+    types_found = {se["type"] for se in report["starting_equipment"]}
+    assert types_found == {"class", "background", "magic_option"}
+
+    # Class line
+    class_row = next(se for se in report["starting_equipment"] if se["type"] == "class")
+    assert class_row["template_id"] == template.pk
+    assert class_row["template_name"] == "Template"
+    assert class_row["class_or_background_name"] == "Fighter"
+    assert class_row["quantity"] == 1
+    assert class_row["is_choice"] is False
+
+    # Background line
+    bg_row = next(se for se in report["starting_equipment"] if se["type"] == "background")
+    assert bg_row["template_id"] == template.pk
+    assert bg_row["template_name"] == "Template"
+    assert bg_row["class_or_background_name"] == "Soldier"
+    assert bg_row["quantity"] == 1
+    assert bg_row["is_choice"] is True
+    assert bg_row["choice_group"] == "A"
+
+    # Magic option
+    magic_row = next(se for se in report["starting_equipment"] if se["type"] == "magic_option")
+    assert magic_row["template_id"] == template.pk
+    assert magic_row["template_name"] == "Template"
+    assert magic_row["class_or_background_name"] is None
+    assert magic_row["quantity"] == 1
+    assert magic_row["is_choice"] is False
