@@ -95,15 +95,17 @@ def lock_world_claim(locked_character, club, player):
 
 
 @pytest.fixture
-def lock_world_magic_pick(club, player, item):
+def lock_world_magic_pick(club, player):
     """Magic pick route: level 3, claimed regular, open magic slot."""
     from character_options.models import CharacterClass
-    from starting_equipment.magic import active_template
+    from items.rarity import Rarity
 
     owner = Membership.objects.get(user=player, club=club)
     fighter, _ = CharacterClass.objects.get_or_create(club=club, name="Fighter")
 
-    template = StartingEquipmentTemplate.objects.get(club=club, name="Default")
+    template, _ = StartingEquipmentTemplate.objects.get_or_create(
+        club=club, name="Default", defaults={"is_active": True}
+    )
     MagicEntitlement.objects.create(
         template=template, min_level=2, max_level=4, rarity="common", count=1
     )
@@ -122,14 +124,17 @@ def lock_world_magic_pick(club, player, item):
     assert slots[0].state == MagicStartingSlot.State.OPEN
     assert slots[0].rarity == "common"
 
+    # Create a common item for the magic pick
+    common_item = Item.objects.create(club=club, name="Common Sword", value_cp=500, rarity=Rarity.COMMON)
+
     def unlock():
-        pick_item_for_slot(slots[0], item, player)
+        pick_item_for_slot(slots[0], common_item, player)
 
     return c, unlock
 
 
 @pytest.fixture
-def lock_world_magic_request(club, player, item):
+def lock_world_magic_request(club, player):
     """Magic request route: level 3, claimed regular, open magic slot."""
     from character_options.models import CharacterClass
     from starting_equipment.magic import active_template
@@ -137,7 +142,9 @@ def lock_world_magic_request(club, player, item):
     owner = Membership.objects.get(user=player, club=club)
     fighter, _ = CharacterClass.objects.get_or_create(club=club, name="Fighter")
 
-    template = StartingEquipmentTemplate.objects.get(club=club, name="Default")
+    template, _ = StartingEquipmentTemplate.objects.get_or_create(
+        club=club, name="Default", defaults={"is_active": True}
+    )
     MagicEntitlement.objects.create(
         template=template, min_level=2, max_level=4, rarity="common", count=1
     )
@@ -186,14 +193,15 @@ ROUTE_FIXTURES = {
 
 
 def _prep_while_locked(character, actor, item):
-    """Award 10000 cp, 10x item, 2 containers while locked."""
+    """Award 10000 cp, 10x item, 2 coin bags while locked."""
     # 10000 cp
     record(character, "award", [Line(coins=10000)], note="Test prep coins", actor=actor)
     # 10x item
     record(character, "award", [Line(item=item, quantity=10)], note="Test prep items", actor=actor)
-    # 2 containers
-    container1 = make_container(club=character.club, name="Container 1")
-    container2 = make_container(club=character.club, name="Container 2")
+    # 2 coin bags (containers with coin range)
+    from items.tests.factories import make_coin_bag
+    container1 = make_coin_bag(club=character.club, name="Coin Bag 1")
+    container2 = make_coin_bag(club=character.club, name="Coin Bag 2")
     record(character, "award", [Line(item=container1, quantity=1)], note="Test prep container", actor=actor)
     record(character, "award", [Line(item=container2, quantity=1)], note="Test prep container", actor=actor)
 
@@ -219,8 +227,7 @@ def _do_shop_buy(character, actor, item):
 def _do_shop_sell(character, actor, item):
     """Shop sell via shops.selling.sell."""
     shop = _make_open_shop(character.club)
-    # Give the character the item first
-    record(character, "award", [Line(item=item, quantity=5)], actor=actor)
+    # Character already has 10x item from _prep_while_locked
     try:
         shop_sell(character, shop, item, 1, actor=actor)
         return Outcome(ok=True)
@@ -233,10 +240,10 @@ def _do_shop_sell(character, actor, item):
 def _do_sell_junk(character, actor, item):
     """Sell junk via shops.services.junk_selling.execute_sell_junk."""
     shop = _make_open_shop(character.club)
-    # Give the character the item and mark as junk
-    record(character, "award", [Line(item=item, quantity=5)], actor=actor)
-    from player_characters.junk import set_junk
-    set_junk(character, item, 5, actor)
+    # Character already has 10x item from _prep_while_locked
+    # Use direct DB insert to bypass lock check in set_junk
+    from player_characters.models import JunkMark
+    JunkMark.objects.get_or_create(character=character, item=item, defaults={"quantity": 5})
     try:
         execute_sell_junk(character, shop, [(item, 1)], actor)
         return Outcome(ok=True)
@@ -312,9 +319,14 @@ def _do_player_shop_sell(character, actor, item):
             "starting_equipment_claimed": True,
         },
     )
+    # Give buyer enough coins to buy the item (base value = item.value_cp)
+    from ledger.services import Line, record
+    record(buyer, "award", [Line(coins=item.value_cp + 100)], actor=actor)
     # Locked character has the item and shop open
-    record(character, "award", [Line(item=item, quantity=5)], actor=actor)
-    set_junk(character, item, 5, actor)
+    # Character already has 10x item from _prep_while_locked
+    # Use direct DB insert to bypass lock check in set_junk
+    from player_characters.models import JunkMark
+    JunkMark.objects.get_or_create(character=character, item=item, defaults={"quantity": 5})
     character.shop_open = True
     character.save()
 
@@ -330,16 +342,18 @@ def _do_player_shop_sell(character, actor, item):
 
 def _do_quest_turn_in(character, actor, item):
     """Quest turn-in via quests.services.turn_in."""
-    # Create a quest requiring the item
+    from django.utils import timezone
+    # Create a quest requiring the item (live today)
+    today = timezone.localdate()
     quest = Quest.objects.create(
         club=character.club,
         name="Test Quest",
-        is_active=True,
+        start_date=today,
+        end_date=today,
     )
     QuestRequirement.objects.create(quest=quest, item=item, quantity=1)
     QuestReward.objects.create(quest=quest, coins=100)
-    # Give character the required item
-    record(character, "award", [Line(item=item, quantity=5)], actor=actor)
+    # Character already has 10x item from _prep_while_locked
     try:
         turn_in(quest, character, actor)
         return Outcome(ok=True)
@@ -355,10 +369,15 @@ def _do_open_container(character, actor, item):
     """Open container via items.opening.open_container."""
     from items.opening import open_container
 
-    # Give character the container
-    record(character, "award", [Line(item=item, quantity=5)], actor=actor)
+    # Character already has 2 containers from _prep_while_locked
+    # Use one of those containers (the prep creates Container 1 and Container 2)
+    # We need to use the actual container item that was awarded
+    from items.models import Item
+    container = Item.objects.filter(club=character.club, is_container=True).first()
+    if not container:
+        return Outcome(ok=False, text="No container available")
     try:
-        open_container(character, item, actor)
+        open_container(character, container, actor)
         return Outcome(ok=True)
     except Exception as exc:
         from items.opening import OpenError
@@ -372,9 +391,7 @@ def _do_player_consume(character, actor, item):
     from django.test import Client
     from django.urls import reverse
 
-    # Give character the item
-    record(character, "award", [Line(item=item, quantity=5)], actor=actor)
-
+    # Character already has 10x item from _prep_while_locked
     client = Client()
     client.force_login(actor)
     url = reverse("characters:player_consume", args=[character.club.slug, character.pk, item.pk])
@@ -383,8 +400,8 @@ def _do_player_consume(character, actor, item):
         {"quantity": "1"},
         HTTP_HX_REQUEST="true",
     )
-    # Locked: returns modal with lock_reason in context
-    # Unlocked: 302 redirect or 200 with success
+    # Locked: returns modal with lock_reason in context (200 with lock text)
+    # Unlocked: 204 HTMX redirect (htmx_or_redirect)
     if response.status_code == 200:
         content = response.content.decode()
         if "cannot trade yet" in content:
@@ -393,9 +410,9 @@ def _do_player_consume(character, actor, item):
             lock_url = inventory_lock_url(character)
             return Outcome(ok=False, text=lock_reason, url=lock_url)
         return Outcome(ok=True)
-    elif response.status_code == 302:
-        # Redirect - might be success or lock redirect
-        if "cannot trade yet" in response.url:
+    elif response.status_code in (204, 302):
+        # HTMX redirect (204) or normal redirect (302) - might be success
+        if response.status_code == 302 and "cannot trade yet" in response.url:
             lock_reason = inventory_lock_reason(character)
             lock_url = inventory_lock_url(character)
             return Outcome(ok=False, text=lock_reason, url=lock_url)
@@ -447,7 +464,7 @@ def test_inventory_lock_blocks_and_unblocks(request, route, action_name, club, p
     # Prep while locked (also proves awards work while locked)
     _prep_while_locked(character, player, item)
 
-    # Count ledger entries before action
+    # Count ledger entries before action (after prep)
     before_count = LedgerEntry.objects.filter(character=character).count()
 
     # Execute action while locked
@@ -456,12 +473,15 @@ def test_inventory_lock_blocks_and_unblocks(request, route, action_name, club, p
 
     # Assert refused
     assert outcome.ok is False, f"Expected refusal for {action_name} on {route}, got ok"
-    assert outcome.text == inventory_lock_reason(character), (
-        f"Lock text mismatch for {action_name} on {route}: "
-        f"got '{outcome.text}', expected '{inventory_lock_reason(character)}'"
-    )
-    if action_name != "player_shop_sell":
+    if action_name == "player_shop_sell":
         # player_shop_sell refuses with "shop is closed" (no link), per design
+        assert "shop is closed" in outcome.text.lower()
+        assert outcome.url == ""
+    else:
+        assert outcome.text == inventory_lock_reason(character), (
+            f"Lock text mismatch for {action_name} on {route}: "
+            f"got '{outcome.text}', expected '{inventory_lock_reason(character)}'"
+        )
         assert outcome.url == inventory_lock_url(character), (
             f"Lock URL mismatch for {action_name} on {route}: "
             f"got '{outcome.url}', expected '{inventory_lock_url(character)}'"
