@@ -4023,6 +4023,11 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - Approving one child alone is refused while a child it depends on is pending, and the refusal names that child.
 - At most one update or retire child may target the same item name; a bundle still holds at most 25 children.
 
+**A67 An item leaves an empty container behind when consumed.** As a player, I want consuming a potion to offer "Keep the empty vial", ticked by default, so the empty item lands in my inventory in the same action. *(items, player_characters)*
+- An item can set what it leaves behind (another item of the same club) and how many per unit (1–99, default 1), on the item form, in the admin, and via `propose_item` / `propose_item_update` (`leaves_behind_item_id`, `leaves_behind_qty`; blank clears on update; bundles use `leaves_behind_ref`).
+- An item cannot point to itself or another club's item; retired targets and loops are refused. Enchanted (generated) items inherit both fields from the base.
+- The Consume action shows the keep box when the empty item is set and not retired. Ticked, the same ledger entry adds `qty × units` of the empty item; unticked adds nothing. GM/admin consume is unchanged. Retiring or renaming an empty item others point at shows a where-used warning.
+
 ## Database and feature notes
 
 - **Trade/Transfer models removed from database.** The `Trade` and `TradeLine` models were dropped (player_characters migration 0010) and `LedgerEntry.Kind.TRADE`/`TRANSFER` were dropped (ledger migration 0004). `JunkMark` remains. Old ledger notes stay as text.

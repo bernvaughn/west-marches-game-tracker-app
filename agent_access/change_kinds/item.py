@@ -742,7 +742,9 @@ def validate_leaves_behind_fields(club, raw, item=None, current=None):
     if not 1 <= qty <= MAX_LEAVES_BEHIND_QTY:
         raise ChangeInvalid(
             f"leaves_behind_qty must be from 1 to {MAX_LEAVES_BEHIND_QTY}.",
-            errors={"leaves_behind_qty": f"leaves_behind_qty must be from 1 to {MAX_LEAVES_BEHIND_QTY}."},
+            errors={
+                "leaves_behind_qty": f"leaves_behind_qty must be from 1 to {MAX_LEAVES_BEHIND_QTY}."
+            },
         )
 
     # Target: blank/None clears; otherwise an item id in this club.

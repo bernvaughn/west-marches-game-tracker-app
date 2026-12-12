@@ -117,9 +117,7 @@ def test_propose_item_update_refuses_self_and_loop(call, gm_connection, club, it
     err, _ = call(secret, "propose_item_update", name=item.name, leaves_behind_item_id=item.pk)
     assert err
     # Loop: vial -> item while item -> vial.
-    err, _ = call(
-        secret, "propose_item_update", name="Empty vial", leaves_behind_item_id=item.pk
-    )
+    err, _ = call(secret, "propose_item_update", name="Empty vial", leaves_behind_item_id=item.pk)
     assert err
     assert ProposedChange.objects.count() == 0
 
@@ -129,9 +127,7 @@ def test_diff_shows_leaves_behind_name(call, gm_connection, club, item):
 
     vial = Item.objects.create(club=club, name="Empty vial", value_cp=5)
     _, secret = gm_connection
-    err, _ = call(
-        secret, "propose_item_update", name=item.name, leaves_behind_item_id=vial.pk
-    )
+    err, _ = call(secret, "propose_item_update", name=item.name, leaves_behind_item_id=vial.pk)
     assert not err
     change = _get_change()
     rows = get_kind("item_update").diff(change)

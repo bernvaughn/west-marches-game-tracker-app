@@ -16,12 +16,12 @@ from .item import (
     replace_slots,
     saved_payload_to_raw,
     validate_coin_fields,
+    validate_leaves_behind_fields,
     validate_magic_type,
     validate_name,
     validate_rarity,
     validate_slots,
     validate_stack_rules,
-    validate_leaves_behind_fields,
     validate_symbol,
     validate_text_field,
     validate_unit_name,
@@ -530,8 +530,12 @@ def diff(change) -> list[DiffRow]:
                 after_str = "—"
         elif field == "leaves_behind_item_id":
             names = item_names(change.club, [v for v in (before_val, after_val) if v])
-            before_str = names.get(before_val, f"item:{before_val}") if before_val not in (None, "") else "—"
-            after_str = names.get(after_val, f"item:{after_val}") if after_val not in (None, "") else "—"
+            before_str = (
+                names.get(before_val, f"item:{before_val}") if before_val not in (None, "") else "—"
+            )
+            after_str = (
+                names.get(after_val, f"item:{after_val}") if after_val not in (None, "") else "—"
+            )
         else:
             before_str = fmt_value(before_val)
             after_str = fmt_value(after_val)

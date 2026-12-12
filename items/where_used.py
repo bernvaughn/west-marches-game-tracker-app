@@ -532,11 +532,7 @@ def _get_starting_equipment(club, item: Item) -> dict[str, Any]:
 
 def _get_leaves_behind_from(club, item: Item) -> dict[str, Any]:
     """Find items that leave ``item`` behind when consumed."""
-    qs = (
-        Item.objects.for_club(club)
-        .filter(leaves_behind=item)
-        .order_by("name", "id")
-    )
+    qs = Item.objects.for_club(club).filter(leaves_behind=item).order_by("name", "id")
 
     rows = []
     total = 0

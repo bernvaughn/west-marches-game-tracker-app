@@ -26,9 +26,7 @@ def validate_leaves_behind_qty(qty):
             f"Quantity left behind must be a whole number from 1 to {MAX_LEAVES_BEHIND_QTY}."
         ) from err
     if not 1 <= value <= MAX_LEAVES_BEHIND_QTY:
-        raise ValidationError(
-            f"Quantity left behind must be from 1 to {MAX_LEAVES_BEHIND_QTY}."
-        )
+        raise ValidationError(f"Quantity left behind must be from 1 to {MAX_LEAVES_BEHIND_QTY}.")
     return value
 
 

@@ -76,7 +76,8 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "leaves_behind_item_id": (
         "Leaves behind (item id)",
-        "Item left behind when this item is consumed. Same club, not itself, not retired, no loops. Blank clears it.",
+        "Item left behind when this item is consumed. Same club, not itself, "
+        "not retired, no loops. Blank clears it.",
         None,
     ),
     "leaves_behind_qty": (
