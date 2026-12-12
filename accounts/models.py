@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -104,6 +105,12 @@ class Club(models.Model):
         default=list,
         blank=True,
         help_text="List of feature keys that are disabled for this club.",
+    )
+    pet_sale_percent = models.PositiveSmallIntegerField(
+        "Pet sale percentage",
+        default=50,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text="Percent of a pet's value paid to the owner when it is sold (0 to 100).",
     )
 
     class Meta:
