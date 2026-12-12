@@ -2,7 +2,11 @@
 
 from character_options.models import Background
 from items.models import Item
-from starting_equipment.models import StartingEquipmentBackgroundEntry, StartingEquipmentTemplate
+from starting_equipment.models import (
+    StartingEquipmentBackgroundEntry,
+    StartingEquipmentBackgroundLine,
+    StartingEquipmentTemplate,
+)
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable
@@ -77,7 +81,8 @@ def _validate_payload(club, payload, *, for_apply=False):
         ).first()
         if bg is None:
             errors["background"] = (
-                f'There is no active background "{background_name}" in this club. Add it first on the Character options page.'
+                f'There is no active background "{background_name}" in this club. '
+                "Add it first on the Character options page."
             )
 
     # Coins
@@ -151,8 +156,6 @@ def apply(change, actor=None):
     except StartingEquipmentBackgroundEntry.DoesNotExist:
         pass
 
-    before_snapshot = entry_snapshot(current_entry, BACKGROUND_SPEC) if current_entry else {}
-
     # Stale checks
     if change.before == {}:
         # Create proposal: refuse if entry now exists
@@ -173,7 +176,7 @@ def apply(change, actor=None):
     }
 
     # Ensure background is still active (validate already did, but double-check)
-    bg = Background.objects.get(club=change.club, name__iexact=background_name, is_active=True)
+    Background.objects.get(club=change.club, name__iexact=background_name, is_active=True)
 
     # Restore or create entry in one transaction
     entry = restore_entry(template, BACKGROUND_SPEC, new_snap, entry=current_entry)
@@ -207,7 +210,7 @@ def undo(change, actor=None):
             template=template, background_option__name__iexact=background_name
         )
     except StartingEquipmentBackgroundEntry.DoesNotExist:
-        raise ChangeNotUndoable("entry not found for undo")
+        raise ChangeNotUndoable("entry not found for undo") from None
 
     # Check if entry changed after approval
     current_snap = entry_snapshot(entry, BACKGROUND_SPEC)
@@ -264,15 +267,13 @@ def diff(change):
             if cg:
                 # Choice group
                 item_names = []
-                for l in group_lines:
-                    # Need item name; we only have item_id in snapshot
-                    # For diff we can't fetch item names without DB; we'll use item_id placeholder
-                    # In real preview we have full objects; here we'll just show item_id
-                    item_names.append(f"{l['quantity']}× item#{l['item_id']}")
+                for line in group_lines:
+                    # Use item_id placeholder in diff text
+                    item_names.append(f"{line['quantity']}× item#{line['item_id']}")
                 parts.append(f"Pick one ({cg}): {' or '.join(item_names)}")
             else:
-                for l in group_lines:
-                    parts.append(f"{l['quantity']}× item#{l['item_id']}")
+                for line in group_lines:
+                    parts.append(f"{line['quantity']}× item#{line['item_id']}")
         return "; ".join(parts) if parts else "—"
 
     items_before = items_text(before.get("lines", [])) if before else "—"
@@ -366,7 +367,10 @@ def summary(change):
     background = payload.get("background", "unknown background")
     coins_cp = payload.get("coins_cp", 0)
     lines_count = len(payload.get("lines", []))
-    return f"Background entry: {background} in {template_name}, {format_cp(coins_cp)}, {lines_count} lines"
+    return (
+        f"Background entry: {background} in {template_name}, "
+        f"{format_cp(coins_cp)}, {lines_count} lines"
+    )
 
 
 kind = ChangeKind(

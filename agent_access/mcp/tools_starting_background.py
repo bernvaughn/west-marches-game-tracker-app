@@ -31,12 +31,12 @@ def propose_starting_background_entry(
     Args:
         background: Background name (must be active in this club).
         coins_cp: Coins in copper pieces (non-negative integer).
-        lines: List of item lines. Each line: {"item_id": int, "quantity": 1-99, "choice_group": str?}.
-            Max {MAX_STARTING_LINES} lines. At least one line required.
+        lines: List of item lines. Each line: {"item_id": int, "quantity": 1-99}.
+            Optional "choice_group" groups lines. Max {MAX_STARTING_LINES} lines.
             Retired items are refused. Choice group needs 2+ lines.
         template: Template name (case-insensitive). Defaults to active template.
         note: Optional note for the admin (max {MAX_NOTE} chars).
-        idempotency_key: Optional key to prevent duplicate proposals (max {MAX_IDEMPOTENCY_KEY} chars).
+        idempotency_key: Optional key (max {MAX_IDEMPOTENCY_KEY} chars).
 
     Returns:
         {"proposal_id": int, "created": bool} or error.
@@ -84,7 +84,7 @@ def propose_starting_background_entry_remove(
     Args:
         entry_id: ID of the background entry to remove.
         note: Optional note for the admin (max {MAX_NOTE} chars).
-        idempotency_key: Optional key to prevent duplicate proposals (max {MAX_IDEMPOTENCY_KEY} chars).
+        idempotency_key: Optional key (max {MAX_IDEMPOTENCY_KEY} chars).
 
     Returns:
         {"proposal_id": int, "created": bool} or error.

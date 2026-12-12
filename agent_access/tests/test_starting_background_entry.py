@@ -147,7 +147,7 @@ def test_validate_missing_background(se_club, se_active_template, se_item_sword)
 
 @pytest.mark.django_db
 def test_validate_inactive_background(se_club, se_active_template, se_item_sword):
-    bg = Background.objects.create(club=se_club, name="Inactive BG", is_active=False)
+    Background.objects.create(club=se_club, name="Inactive BG", is_active=False)
     kind = get("starting_background_entry")
     payload = {
         "template": se_active_template.name,
@@ -533,7 +533,7 @@ def test_undo_replace(
         before=before,
         status="pending",
     )
-    entry = kind.apply(change)
+    kind.apply(change)
     change.status = "approved"
 
     kind.undo(change)
@@ -677,10 +677,11 @@ def test_admin_edit_revalidates(
         status="pending",
     )
 
-    # Edit: change coins_cp
-    edit(change, club_admin, {"coins_cp": 20000})
+    # Edit: change coins_cp (full payload re-post, as the admin edit form does)
+    edited = {**cleaned, "coins_cp": 20000}
+    edit(change, club_admin, edited)
     # Approve with edited payload
-    approve(change, club_admin, edited_raw={"coins_cp": 20000})
+    approve(change, club_admin, edited_raw=edited)
     assert change.applied["coins_cp"] == 20000
 
 
@@ -874,9 +875,9 @@ def test_remove_undo_refusal_when_entry_recreated(
 
 @pytest.mark.django_db
 def test_propose_starting_background_entry_mcp(
-    mcp, gm_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+    mcp, se_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
 ):
-    _conn, secret = gm_connection
+    _conn, secret = se_connection
     payload = {
         "background": se_bg_acolyte.name,
         "coins_cp": 15000,
@@ -891,9 +892,9 @@ def test_propose_starting_background_entry_mcp(
 
 @pytest.mark.django_db
 def test_propose_starting_background_entry_idempotency(
-    mcp, gm_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+    mcp, se_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
 ):
-    _conn, secret = gm_connection
+    _conn, secret = se_connection
     payload = {
         "background": se_bg_acolyte.name,
         "coins_cp": 15000,
@@ -913,13 +914,13 @@ def test_propose_starting_background_entry_idempotency(
 
 @pytest.mark.django_db
 def test_propose_starting_background_entry_pending_cap(
-    mcp, gm_connection, se_club, se_connection, se_active_template, se_bg_acolyte, se_item_sword
+    mcp, se_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
 ):
     from agent_access.models import ProposedChange
 
-    _conn, secret = gm_connection
+    _conn, secret = se_connection
     # Create 20 pending proposals
-    for i in range(20):
+    for _i in range(20):
         ProposedChange.objects.create(
             club=se_club,
             connection=se_connection,
@@ -948,9 +949,9 @@ def test_propose_starting_background_entry_pending_cap(
 
 @pytest.mark.django_db
 def test_propose_starting_background_entry_remove_mcp(
-    mcp, gm_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
+    mcp, se_connection, se_club, se_active_template, se_bg_acolyte, se_item_sword
 ):
-    _conn, secret = gm_connection
+    _conn, secret = se_connection
 
     entry = StartingEquipmentBackgroundEntry.objects.create(
         template=se_active_template,

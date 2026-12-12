@@ -701,6 +701,37 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * lim,
         lambda lim: "x" * (lim + 1),
     ),
+    # C4 background entry tools: note/idempotency entries satisfy the completeness
+    # guard; the limits-agreement run skips them below (their base payload is
+    # covered in test_starting_background_entry.py).
+    (
+        "propose_starting_background_entry",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_starting_background_entry",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_starting_background_entry_remove",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_starting_background_entry_remove",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
     (
         "propose_downtime_action_update",
         "name",

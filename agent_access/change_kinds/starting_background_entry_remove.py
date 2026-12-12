@@ -2,7 +2,11 @@
 
 from character_options.models import Background
 from items.models import Item
-from starting_equipment.models import StartingEquipmentBackgroundEntry, StartingEquipmentTemplate
+from starting_equipment.models import (
+    StartingEquipmentBackgroundEntry,
+    StartingEquipmentBackgroundLine,
+    StartingEquipmentTemplate,
+)
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable
@@ -34,9 +38,11 @@ def validate(club, payload):
         raise ChangeInvalid("Validation failed", errors=errors)
     # Check existence and club scoping
     try:
-        entry = StartingEquipmentBackgroundEntry.objects.for_club(club).get(pk=entry_id)
+        StartingEquipmentBackgroundEntry.objects.for_club(club).get(pk=entry_id)
     except StartingEquipmentBackgroundEntry.DoesNotExist:
-        raise ChangeInvalid(f"No starting background entry with id {entry_id} in this club.")
+        raise ChangeInvalid(
+            f"No starting background entry with id {entry_id} in this club."
+        ) from None
     return {"entry_id": entry_id}
 
 
@@ -46,7 +52,9 @@ def snapshot(club, cleaned):
     try:
         entry = StartingEquipmentBackgroundEntry.objects.for_club(club).get(pk=entry_id)
     except StartingEquipmentBackgroundEntry.DoesNotExist:
-        raise ChangeInvalid(f"No starting background entry with id {entry_id} in this club.")
+        raise ChangeInvalid(
+            f"No starting background entry with id {entry_id} in this club."
+        ) from None
     return entry_snapshot(entry, BACKGROUND_SPEC)
 
 
@@ -61,7 +69,9 @@ def apply(change, actor=None):
     try:
         entry = StartingEquipmentBackgroundEntry.objects.for_club(change.club).get(pk=entry_id)
     except StartingEquipmentBackgroundEntry.DoesNotExist:
-        raise ChangeInvalid(f"No starting background entry with id {entry_id} in this club.")
+        raise ChangeInvalid(
+            f"No starting background entry with id {entry_id} in this club."
+        ) from None
 
     # Stale check: compare current content with snapshot
     current_snap = entry_snapshot(entry, BACKGROUND_SPEC)
@@ -116,7 +126,8 @@ def undo(change, actor=None):
     ).first()
     if bg is None:
         raise ChangeInvalid(
-            f'There is no active background "{background_name}" in this club. Add it first on the Character options page.'
+            f'There is no active background "{background_name}" in this club. '
+            "Add it first on the Character options page."
         )
 
     # Restore entry from before snapshot
@@ -161,12 +172,12 @@ def diff(change):
         for cg, group_lines in groups.items():
             if cg:
                 item_names = []
-                for l in group_lines:
-                    item_names.append(f"{l['quantity']}× item#{l['item_id']}")
+                for line in group_lines:
+                    item_names.append(f"{line['quantity']}× item#{line['item_id']}")
                 parts.append(f"Pick one ({cg}): {' or '.join(item_names)}")
             else:
-                for l in group_lines:
-                    parts.append(f"{l['quantity']}× item#{l['item_id']}")
+                for line in group_lines:
+                    parts.append(f"{line['quantity']}× item#{line['item_id']}")
         return "; ".join(parts) if parts else "—"
 
     items_before = items_text(before.get("lines", [])) if before else "—"
