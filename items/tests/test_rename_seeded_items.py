@@ -307,6 +307,9 @@ def test_every_foreign_key_repointed(club):
     enchantment = make_enchantment(club)
     make_generated_item(source, enchantment)
 
+    # Create an item that leaves the source behind when consumed
+    Item.objects.create(club=club, name="Potion", value_cp=50, leaves_behind=source)
+
     # Run merge
     run(club, apply=True)
 

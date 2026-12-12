@@ -74,6 +74,21 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Container slots and options. Each slot has a chance % and item opts.",
         None,
     ),
+    "leaves_behind_item_id": (
+        "Leaves behind (item id)",
+        "Item left behind when this item is consumed. Same club, not itself, not retired, no loops. Blank clears it.",
+        None,
+    ),
+    "leaves_behind_qty": (
+        "Leaves behind quantity",
+        "How many of the empty item each consumed unit leaves (1-99).",
+        None,
+    ),
+    "leaves_behind_ref": (
+        "Leaves behind (temp)",
+        "Temp id of an earlier item_create in the same bundle; becomes leaves_behind_item_id.",
+        None,
+    ),
     # Shops
     "shop_id": ("Shop", "Existing shop ID in this club.", None),
     "shop_ref": (

@@ -277,6 +277,9 @@ def search_items(
             "coins_min": format_coins(item.coins_min_cp) or None,
             "coins_max": format_coins(item.coins_max_cp) or None,
             "coins_round": format_coins(item.coins_round_cp) or None,
+            "leaves_behind_item_id": item.leaves_behind_id,
+            "leaves_behind_name": item.leaves_behind.name if item.leaves_behind_id else None,
+            "leaves_behind_qty": item.leaves_behind_qty,
         }
         # Additive fields: kept separate so in-progress output tasks merge cleanly.
         item_data["rarity"] = item.rarity
@@ -540,6 +543,9 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "coins_min": format_coins(item.coins_min_cp) or None,
         "coins_max": format_coins(item.coins_max_cp) or None,
         "coins_round": format_coins(item.coins_round_cp) or None,
+        "leaves_behind_item_id": item.leaves_behind_id,
+        "leaves_behind_name": item.leaves_behind.name if item.leaves_behind_id else None,
+        "leaves_behind_qty": item.leaves_behind_qty,
         "retired": item.retired,
     }
     if can_see_gm:

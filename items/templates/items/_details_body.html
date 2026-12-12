@@ -6,6 +6,7 @@
 {% if item.no_starting_equipment %}<dt>Starting equipment</dt><dd>Not allowed</dd>{% endif %}
 <dt>Weight</dt><dd>{{ item|item_weight_display }}</dd>
 {% with r=item|coin_range %}{% if r %}<dt>Coins</dt><dd>{{ r }}</dd>{% endif %}{% endwith %}
+{% if item.leaves_behind %}<dt>Leaves behind</dt><dd>{{ item.leaves_behind_qty }} × {{ item.leaves_behind.name }}</dd>{% endif %}
 {% if item.description %}<dt>Description</dt><dd>{{ item.description|linebreaks }}</dd>{% endif %}
 {% if item.traits %}<dt>Traits</dt><dd>{{ item.traits|linebreaks }}</dd>{% endif %}
 {% if item.details %}<dt>Details</dt><dd>{{ item.details|linebreaks }}</dd>{% endif %}</dl>

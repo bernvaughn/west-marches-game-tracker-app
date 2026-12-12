@@ -40,7 +40,7 @@ class ItemAdminForm(forms.ModelForm):
     leaves_behind_qty = forms.IntegerField(
         min_value=1,
         max_value=MAX_LEAVES_BEHIND_QTY,
-        required=True,
+        required=False,
         initial=1,
         label="Leaves behind quantity",
         help_text="How many of the empty item each consumed unit leaves (1-99).",
@@ -146,7 +146,7 @@ class ItemAdminForm(forms.ModelForm):
                 validate_leaves_behind_target(self.instance, target)
             except ValidationError as exc:
                 self.add_error("leaves_behind", exc.messages)
-        if not target:
+        if not target or not cleaned.get("leaves_behind_qty"):
             cleaned["leaves_behind_qty"] = 1
         return cleaned
 

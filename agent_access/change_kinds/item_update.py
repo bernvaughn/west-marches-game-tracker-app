@@ -11,6 +11,7 @@ from .item import (
     comparable_fields,
     format_slots_text,
     item_fields,
+    item_names,
     item_slots,
     replace_slots,
     saved_payload_to_raw,
@@ -20,6 +21,7 @@ from .item import (
     validate_rarity,
     validate_slots,
     validate_stack_rules,
+    validate_leaves_behind_fields,
     validate_symbol,
     validate_text_field,
     validate_unit_name,
@@ -49,6 +51,8 @@ EDITABLE_FIELDS = [
     "coins_min_cp",
     "coins_max_cp",
     "coins_round_cp",
+    "leaves_behind_item_id",
+    "leaves_behind_qty",
 ]
 
 # Lowercase labels for the Summary column of the Proposed changes list.
@@ -61,6 +65,8 @@ SUMMARY_LABELS = {
     "coins_min_cp": "coins min",
     "coins_max_cp": "coins max",
     "coins_round_cp": "coins round",
+    "leaves_behind_item_id": "leaves behind",
+    "leaves_behind_qty": "leaves behind qty",
 }
 
 
@@ -135,6 +141,15 @@ def validate(club, raw: dict) -> dict:
         cleaned["slots"] = raw["slots"]
     if has_new_name:
         cleaned["new_name"] = validate_name(raw["new_name"])
+
+    # Leaves-behind fields: validate with effective (current) values when given.
+    lb_keys = {"leaves_behind_item_id", "leaves_behind_qty"}
+    if lb_keys & set(raw.keys()):
+        lb_current = {
+            "leaves_behind_item_id": item.leaves_behind_id,
+            "leaves_behind_qty": item.leaves_behind_qty,
+        }
+        cleaned.update(validate_leaves_behind_fields(club, raw, item=item, current=lb_current))
 
     # Coin fields: validate via validate_coin_fields with effective values.
     # Also validate when is_container changes, so a stored range on a
@@ -274,6 +289,10 @@ def apply_payload_to_item(item, payload):
             item.coins_max_cp = value
         elif field == "coins_round_cp":
             item.coins_round_cp = value
+        elif field == "leaves_behind_item_id":
+            item.leaves_behind_id = value
+        elif field == "leaves_behind_qty":
+            item.leaves_behind_qty = value or 1
 
     # Handle rename
     if "new_name" in payload:
@@ -451,6 +470,11 @@ def undo(change, actor) -> None:
     item.coins_min_cp = before_fields.get("coins_min_cp")
     item.coins_max_cp = before_fields.get("coins_max_cp")
     item.coins_round_cp = before_fields.get("coins_round_cp")
+    # Restore leaves-behind only if the snapshot recorded it
+    if "leaves_behind_item_id" in before_fields:
+        item.leaves_behind_id = before_fields["leaves_behind_item_id"]
+    if "leaves_behind_qty" in before_fields:
+        item.leaves_behind_qty = before_fields["leaves_behind_qty"]
 
     # Restore slots
     replace_slots(item, change.before.get("slots", []))
@@ -504,6 +528,10 @@ def diff(change) -> list[DiffRow]:
                 after_str = f"{format_coins(after_val)} ({after_val} cp)"
             else:
                 after_str = "—"
+        elif field == "leaves_behind_item_id":
+            names = item_names(change.club, [v for v in (before_val, after_val) if v])
+            before_str = names.get(before_val, f"item:{before_val}") if before_val not in (None, "") else "—"
+            after_str = names.get(after_val, f"item:{after_val}") if after_val not in (None, "") else "—"
         else:
             before_str = fmt_value(before_val)
             after_str = fmt_value(after_val)

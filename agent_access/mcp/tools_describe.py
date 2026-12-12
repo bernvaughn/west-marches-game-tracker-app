@@ -12,6 +12,7 @@ from agent_access.change_kinds import all_kinds, feature_off_message
 from agent_access.field_help import field_unit
 from agent_access.mcp.limits import (
     FIELD_LIMITS,
+    LEAVES_BEHIND_RULE,
     LIMITS,
     STACKED_PRICE_RULE,
     STARTING_EQUIPMENT_RULE,
@@ -357,6 +358,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
     # 13. Stacked price rule (value_cp is the price of value_units units)
     price_rule = STACKED_PRICE_RULE
 
+    # 13b. Leaves-behind rule (what an item leaves behind when consumed)
+    leaves_behind_rule = LEAVES_BEHIND_RULE
+
     # 14. What each weight field returned by the item reads means
     weight_fields_rule = WEIGHT_FIELDS_RULE
 
@@ -396,5 +400,6 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "routing_rule": routing_rule,
         "price_rule": price_rule,
         "weight_fields_rule": weight_fields_rule,
+        "leaves_behind_rule": leaves_behind_rule,
         "bundle_rule": bundle_rule,
     }
