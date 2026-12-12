@@ -3,6 +3,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
+from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 
@@ -10,7 +11,7 @@ from core.admin_safety import DeleteBlockedByHistoryMixin
 from ledger.models import LedgerLine
 
 from .coin_range import validate_coin_range
-from accounts.models import (
+from .models import (
     ClubWeightSettings,
     ContainerOpening,
     ContainerSlot,
@@ -59,8 +60,6 @@ class ItemAdminForm(forms.ModelForm):
             "coins_min_cp",
             "coins_max_cp",
             "coins_round_cp",
-            "leaves_behind",
-            "leaves_behind_qty",
             "tags",
         ]
 
@@ -214,6 +213,21 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
             action=False,
         )
         return TemplateResponse(request, "admin/items/convert_to_stacked.html", context)
+
+    @admin.action(description="Convert selected item to stacked")
+    def convert_selected(self, request, queryset):
+        if not (request.user.is_superuser or request.user.has_perm("items.change_item")):
+            self.message_user(
+                request,
+                "Only a superuser or a user with items.change_item can convert items.",
+                level=messages.ERROR,
+            )
+            return None
+        if queryset.count() != 1:
+            self.message_user(request, "Select exactly one item to convert.", level=messages.ERROR)
+            return None
+        item = queryset.first()
+        return HttpResponseRedirect(reverse("admin:items_item_convert", args=[item.pk]))
 
 
 @admin.register(ContainerSlot)
