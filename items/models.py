@@ -1,4 +1,7 @@
-@property
+from django.db import models
+
+class Item(models.Model):
+    @property
     def sorted_tags(self):
         """Tags sorted by name, ignoring case.
 
@@ -10,7 +13,6 @@
         if self.pk is None:
             return []
         return sorted(self.tags.all(), key=lambda tag: tag.name.lower())
-
 
     def clean(self):
         """Validate item constraints including leaves_behind fields."""
