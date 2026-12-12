@@ -29,6 +29,14 @@ def act_block_reason_filter(character):
     return act_block_reason(character)
 
 
+@register.filter(name="inventory_lock_url")
+def inventory_lock_url_filter(character):
+    """Return the next open starting-items step URL, or empty string for None/unlocked."""
+    if character is None:
+        return ""
+    return inventory_lock_url(character)
+
+
 @register.filter
 def is_dead(character):
     """Return True if the character is dead, False for None or living."""
