@@ -1,11 +1,14 @@
-This session has been cancelled for {{ club.name|safe }}.
+{% autoescape off %}
+{% load play_sessions_tags %}
+Session cancelled: {{ session.title }}
 
-{{ session.title|safe }}
+The following session has been cancelled:
 
-{% include "mail/email/_details.txt" with rows=detail_rows %}
+Date: {{ local_start|date:"l, F j, Y" }} at {{ local_start|session_time:club }}{% if local_end %} - {{ local_end|session_time:club }}{% endif %}
 
-The session is no longer active.
+Location: {{ location }}
 
-Session cancelled.
-
-{{ extra_text }}
+---
+This email was sent by {{ club.name }}.
+{% if club.mail_settings.contact_email %}Replies go to {{ club.mail_settings.contact_email }}.{% else %}Replies to this email are not read.{% endif %}
+{% endautoescape %}

@@ -1,30 +1,80 @@
+<!DOCTYPE html>
 <html>
-  <head>
-    <title>{{ subject|default:"Email from Downtime Market" }}</title>
-  </head>
-  <body style="margin:0;padding:0;background:#f5f0e8;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;line-height:1.5;color:#2b2622;">
-    <div class="container" style="max-width:600px;margin:0 auto;background:#fbf8f3;border:1px solid #2b2622;">
-      <div class="header" style="padding:24px 24px 16px 24px;background:#f3ede3;border-bottom:1px solid #2b2622;">
-        <p class="kicker" style="margin:0 0 8px 0;font-family:Georgia,'Times New Roman',serif;font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#6b625a;">Adventurer</p>
-        {% if club %}
-          <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#2b2622;">{{ club.name }}</h1>
-        {% else %}
-          <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#2b2622;">Downtime Market</h1>
-        {% endif %}
-      </div>
-      <div class="content" style="padding:24px;">
-        {% block content %}{% endblock %}
-      </div>
-      {% if extra_html %}
-      <div class="extra" style="padding:0 24px 24px 24px;">
-        {{ extra_html|safe }}
-      </div>
-      {% endif %}
-      <div class="footer" style="padding:16px 24px 24px 24px;background:#f3ede3;border-top:1px solid #e2d9cc;">
-        {% for line in footer_lines %}
-          <p style="margin:0 0 8px 0;font-size:12px;line-height:1.5;color:#6b625a;">{{ line }}</p>
-        {% endfor %}
-      </div>
-    </div>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>{{ subject|default:"Email from Downtime Market" }}</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      body { background:#1f1b18 !important; }
+      .wm-email-outer { background:#1f1b18 !important; }
+      .wm-email-card { background:#2b2622 !important; border-color:#5a5047 !important; }
+      .wm-email-header { background:#2b2622 !important; border-color:#5a5047 !important; }
+      .wm-email-kicker { color:#c9b99c !important; }
+      .wm-email-heading { color:#f1ebe2 !important; }
+      .wm-email-content { color:#f1ebe2 !important; }
+      .wm-email-detail-label { color:#c9b99c !important; }
+      .wm-email-detail-value { color:#f1ebe2 !important; }
+      .wm-email-divider { background:#5a5047 !important; }
+      .wm-email-button { background:#e0605b !important; color:#1f1b18 !important; }
+      .wm-email-notice { background:#2b2622 !important; border-color:#5a5047 !important; }
+      .wm-email-notice-success { background:#1e3a2a !important; border-color:#1e7a3c !important; color:#d4edda !important; }
+      .wm-email-notice-warning { background:#3a2a00 !important; border-color:#8a5a00 !important; color:#fbf0d9 !important; }
+      .wm-email-notice-danger { background:#3a1a1a !important; border-color:#9e1f1f !important; color:#f9e4e2 !important; }
+      .wm-email-notice-info { background:#1a2a3a !important; border-color:#1f5d8a !important; color:#d4edf7 !important; }
+      .wm-email-copy-box { background:#2b2622 !important; border-color:#5a5047 !important; }
+      .wm-email-copy-box p:first-child { color:#c9b99c !important; }
+      .wm-email-copy-box p:last-child { color:#f1ebe2 !important; }
+      .wm-email-footer { background:#2b2622 !important; border-color:#5a5047 !important; color:#c9b99c !important; }
+      .wm-email-outer-table { background:#1f1b18 !important; }
+    }
+    @media (max-width: 480px) {
+      .wm-email-card { width:100% !important; max-width:none !important; border-radius:0 !important; border-left:none !important; border-right:none !important; }
+      .wm-email-header, .wm-email-content, .wm-email-footer { padding-left:16px !important; padding-right:16px !important; }
+      .wm-email-button { display:block !important; width:100% !important; text-align:center !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#f3ede3;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;line-height:1.5;color:#2b2622;-webkit-text-size-adjust:100%;">
+  <table class="wm-email-outer-table" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3ede3;padding:24px 16px;">
+    <tr>
+      <td align="center">
+        <table class="wm-email-card" width="100%" style="max-width:600px;background:#fbf8f3;border:1px solid #2b2622;border-radius:8px;overflow:hidden;" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td class="wm-email-header" style="padding:24px 24px 16px 24px;background:#f3ede3;border-bottom:1px solid #e2d9cc;border-top-left-radius:8px;border-top-right-radius:8px;">
+              <p class="wm-email-kicker" style="margin:0 0 8px 0;font-family:Georgia,'Times New Roman',serif;font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#6b625a;">✦ Adventurer's Pass ✦</p>
+              <hr class="wm-email-divider" style="margin:8px 0;border:0;border-top:1px dashed #e2d9cc;">
+              {% if club %}
+                <h1 class="wm-email-heading" style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#2b2622;">{{ club.name }}</h1>
+              {% else %}
+                <h1 class="wm-email-heading" style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:600;color:#2b2622;">Downtime Market</h1>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td class="wm-email-content" style="padding:24px;color:#2b2622;">
+              {% block content %}{% endblock %}
+            </td>
+          </tr>
+          {% if extra_html %}
+          <tr>
+            <td class="wm-email-extra" style="padding:0 24px 24px 24px;">
+              {{ extra_html|safe }}
+            </td>
+          </tr>
+          {% endif %}
+          <tr>
+            <td class="footer" style="padding:16px 24px 24px 24px;background:#f3ede3;border-top:1px solid #e2d9cc;border-bottom-left-radius:8px;border-bottom-right-radius:8px;">
+              {% for line in footer_lines %}
+                <p style="margin:0 0 8px 0;font-size:12px;line-height:1.5;color:#6b625a;">{{ line }}</p>
+              {% endfor %}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
 </html>

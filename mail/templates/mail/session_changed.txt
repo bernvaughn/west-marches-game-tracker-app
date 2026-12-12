@@ -1,20 +1,17 @@
 {% autoescape off %}
-This session has been changed for {{ club.name|safe }}.
+{% load play_sessions_tags %}
+Session changed: {{ session.title }}
 
-{{ session.title|safe }}
+The following session has been rescheduled:
 
-{% include "mail/email/_details.txt" with rows=detail_rows %}
+Old date: {{ local_old_start|date:"l, F j, Y" }} at {{ local_old_start|session_time:club }}
+New date: {{ local_new_start|date:"l, F j, Y" }} at {{ local_new_start|session_time:club }}{% if local_new_end %} - {{ local_new_end|session_time:club }}{% endif %}
 
-The session details have been updated.
+Location: {{ location }}
 
 If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.
 
-Session details changed.
-
 ---
-{% for line in footer_lines %}
-{{ line }}
-{% endfor %}
-
-{{ extra_text }}
+This email was sent by {{ club.name }}.
+{% if club.mail_settings.contact_email %}Replies go to {{ club.mail_settings.contact_email }}.{% else %}Replies to this email are not read.{% endif %}
 {% endautoescape %}
