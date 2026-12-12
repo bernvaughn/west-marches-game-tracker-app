@@ -3,6 +3,8 @@
 Kinds are registered at import time. Tests can monkeypatch `_KINDS` to add fake kinds.
 """
 
+from accounts.features import FEATURES_BY_KEY, feature_enabled
+
 from .base import (
     ChangeInvalid,
     ChangeKind,
@@ -32,6 +34,65 @@ def get(key: str) -> ChangeKind:
 def all_kinds() -> list[ChangeKind]:
     """Return all registered kinds."""
     return list(_KINDS.values())
+
+
+def feature_off_message(club, feature_key: str) -> str | None:
+    """Return a plain sentence naming the off feature, or None if it is on.
+
+    Re-reads the club from the database so a toggle takes effect on the next
+    call even when the passed club instance is stale.
+    """
+    from accounts.models import Club
+
+    club = Club.objects.get(pk=club.pk)
+    if not feature_enabled(club, feature_key):
+        feature = FEATURES_BY_KEY[feature_key]
+        return (
+            f"{feature.label} is turned off for this club. "
+            "Ask a club admin to turn it on in Settings > Features."
+        )
+    return None
+
+
+def refuse_if_off(club, kind: ChangeKind) -> None:
+    """Raise ChangeInvalid with the off-feature sentence when the kind's feature is off.
+
+    Does nothing when the kind has no feature or the feature is on.
+    """
+    feature = getattr(kind, "feature", None)
+    if feature is not None:
+        message = feature_off_message(club, feature)
+        if message is not None:
+            raise ChangeInvalid(message)
+
+
+def kind_feature_off(change) -> str | None:
+    """Return the off-feature sentence for a change's kind, or None if it can proceed."""
+    try:
+        kind = get(change.kind)
+    except ChangeInvalid:
+        return None
+    feature = getattr(kind, "feature", None)
+    if feature is None:
+        return None
+    return feature_off_message(change.club, feature)
+
+
+def off_feature_label(change) -> str | None:
+    """Return the feature label for a change's kind when the feature is off, else None.
+
+    Used for display: "Waiting: <Feature> is off."
+    """
+    try:
+        kind = get(change.kind)
+    except ChangeInvalid:
+        return None
+    feature = getattr(kind, "feature", None)
+    if feature is None:
+        return None
+    if feature_off_message(change.club, feature) is None:
+        return None
+    return FEATURES_BY_KEY[feature].label
 
 
 # Import shop_create to register it
@@ -76,4 +137,8 @@ __all__ = [
     "register",
     "get",
     "all_kinds",
+    "feature_off_message",
+    "refuse_if_off",
+    "kind_feature_off",
+    "off_feature_label",
 ]

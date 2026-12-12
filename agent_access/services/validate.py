@@ -10,7 +10,7 @@ from datetime import date
 from django.db import transaction
 
 from accounts.permissions import can_see_gm_details
-from agent_access.change_kinds import ChangeInvalid, all_kinds
+from agent_access.change_kinds import ChangeInvalid, all_kinds, feature_off_message
 from agent_access.change_kinds import get as get_kind
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.models import ProposedChange
@@ -61,6 +61,14 @@ def validate_proposal(
             except ChangeInvalid:
                 known = [k.key for k in all_kinds()]
                 errors.append(f"Unknown kind: {kind_key}. Known kinds: {', '.join(known)}")
+
+            # Feature off: the proposal is invalid and waits; validate reports it.
+            # For bundles, child off-feature errors flow in from bundle.validate below.
+            feature = getattr(kind, "feature", None) if kind is not None else None
+            if feature is not None:
+                off_message = feature_off_message(connection.club, feature)
+                if off_message is not None:
+                    errors.append(off_message)
 
         # Pending cap info (even if kind unknown, we can count)
         pending_count = ProposedChange.objects.filter(

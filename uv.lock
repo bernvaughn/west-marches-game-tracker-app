@@ -1625,7 +1625,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "django", specifier = ">=6.1,<6.2" },
+    { name = "django", specifier = ">=6.1.4,<6.2" },
     { name = "django-csp", specifier = ">=4.0,<5" },
     { name = "django-oauth-toolkit", specifier = ">=3.4,<4" },
     { name = "djangorestframework", specifier = ">=3.15" },

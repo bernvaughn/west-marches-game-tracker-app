@@ -39,8 +39,8 @@ from ..models import ProposedChange, TokenAuditLog
 from ..services import changes as changes_service
 from ..services.audit import write_audit
 from ..services.pending import PendingCapExceeded, check_pending_cap
+from . import feature_off_message, kind_feature_off, register
 from . import get as get_kind
-from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotApplicable, ChangeNotUndoable, DiffRow
 from .shop_create import rotation_summary
 
@@ -501,6 +501,16 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 f"Allowed: {', '.join(sorted(CHILD_KINDS))}."
             )
             continue
+        # A child of an off feature reports and waits: it is not applied,
+        # but the error is collected with every other problem at once.
+        kind = get_kind(kind_key)
+        child_feature = getattr(kind, "feature", None)
+        if child_feature is not None:
+            off_message = feature_off_message(club, child_feature)
+            if off_message is not None:
+                errors[temp_id] = f"{temp_id}: {off_message}"
+                failed.add(temp_id)
+                continue
         if not isinstance(payload, dict):
             errors[where] = f"{where}: payload must be an object."
             continue
@@ -848,6 +858,10 @@ def approve_child(child, actor):
             raise ChangeNotApplicable(
                 f"Only pending children can be approved (current: {child.status})."
             )
+        # Feature off: the child waits; it is not approved.
+        child_off = kind_feature_off(child)
+        if child_off is not None:
+            raise ChangeNotApplicable(child_off)
         approved_temp_ids = {
             c.temp_id for c in parent.children.filter(status=ProposedChange.Status.APPROVED)
         }

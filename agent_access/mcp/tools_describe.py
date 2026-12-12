@@ -7,10 +7,11 @@ from typing import Any
 
 from asgiref.sync import async_to_sync
 
-from agent_access.change_kinds import all_kinds
+from accounts.features import FEATURES_BY_KEY
+from agent_access.change_kinds import all_kinds, feature_off_message
 from agent_access.field_help import field_unit
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS, STARTING_EQUIPMENT_RULE
-from agent_access.mcp.server import agent_tool, server
+from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
 from agent_access.mcp.tools_features import ROUTING_RULE
 
 
@@ -41,10 +42,16 @@ def describe_mcp(ctx) -> dict[str, Any]:
     - paging_rule: how to page through the read lists that support it
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     """
-    # 1. Tools from the MCP server registry
+    # 1. Tools from the MCP server registry. Tools whose feature is off for
+    # this club are hidden here (the call-time gate in agent_tool refuses
+    # them too).
     tools = async_to_sync(server.list_tools)()
     tools_out = []
     for tool in tools:
+        name = getattr(tool, "name", "")
+        feature = TOOL_FEATURES.get(name)
+        if feature is not None and feature_off_message(ctx.club, feature) is not None:
+            continue
         # tool is a Tool object with name, description, input_schema
         schema = getattr(tool, "input_schema", {}) or {}
         props = schema.get("properties", {}) or {}
@@ -98,8 +105,34 @@ def describe_mcp(ctx) -> dict[str, Any]:
             }
         )
 
-    # 2. Kinds from the registry
-    kinds_out = [{"key": k.key, "label": k.label} for k in all_kinds()]
+    # 2. Kinds from the registry. Kinds whose feature is off for this club
+    # are hidden here.
+    kinds_out = []
+    for kind in all_kinds():
+        if kind.feature is not None and feature_off_message(ctx.club, kind.feature) is not None:
+            continue
+        kinds_out.append({"key": kind.key, "label": kind.label})
+
+    # 3. MCP feature flags for the toggled features (shops, quests, downtime).
+    # Always present so clients that read them do not break.
+    MCP_FEATURES = ("shops", "quests", "downtime")
+    features_out = []
+    off_labels = []
+    for key in MCP_FEATURES:
+        off_message = feature_off_message(ctx.club, key)
+        enabled = off_message is None
+        features_out.append({"key": key, "label": FEATURES_BY_KEY[key].label, "enabled": enabled})
+        if off_message is not None:
+            off_labels.append(FEATURES_BY_KEY[key].label)
+
+    if len(off_labels) == 1:
+        features_off_rule = f"{off_labels[0]} is turned off for this club."
+    elif off_labels:
+        features_off_rule = (
+            f"{', '.join(off_labels[:-1])} and {off_labels[-1]} are turned off for this club."
+        )
+    else:
+        features_off_rule = ""
 
     # 3. Limits and allowed_values split by type
     limits_out = {}
@@ -119,12 +152,18 @@ def describe_mcp(ctx) -> dict[str, Any]:
             else:
                 allowed_values_out[key] = value
 
-    # 4. Cost rule in words
-    cost_rule = (
-        "Downtime actions cost a whole number of downtime points (1 or more). "
-        'There is no cost unit: no "days" unit, no coin cost, no item cost. '
-        "Points are spent at downtime actions; items and coins are spent elsewhere (quests, shops)."
-    )
+    # 4. Cost rule in words. Dropped when downtime is off for this club
+    # (key stays present but empty so clients that read it do not break).
+    downtime_off = feature_off_message(ctx.club, "downtime") is not None
+    if downtime_off:
+        cost_rule = ""
+    else:
+        cost_rule = (
+            "Downtime actions cost a whole number of downtime points (1 or more). "
+            'There is no cost unit: no "days" unit, no coin cost, no item cost. '
+            "Points are spent at downtime actions; items and coins are spent "
+            "elsewhere (quests, shops)."
+        )
 
     # 5. Coin rule in words
     coin_rule = (
@@ -140,20 +179,25 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "and an explicit blank clears it."
     )
 
-    # 7. Rotation rule in words
-    rotation_rule = (
-        "A rotation has a name, a start date (start_date) and an optional end date "
-        "(end_date), which map to the rotation's open_date and close_date. No end "
-        "date means the rotation never closes. At least one shop is required on "
-        "create and on update; the shop list replaces the whole list on update. "
-        "Shops are named by shop_id, or by shop_ref (a temp id of a shop in the "
-        "same bundle) when the rotation is a bundle child. Retire sets the end "
-        "date (defaults to today) and never deletes a rotation. Update and retire "
-        "name a rotation by rotation_id and are refused if the rotation changed "
-        "since the proposal (stale check). Past dates are allowed. In a bundle, "
-        "the rotation waits for its shops and a bundle may hold at most one "
-        "rotation."
-    )
+    # 7. Rotation rule in words. Dropped when shops is off for this club
+    # (key stays present but empty so clients that read it do not break).
+    shops_off = feature_off_message(ctx.club, "shops") is not None
+    if shops_off:
+        rotation_rule = ""
+    else:
+        rotation_rule = (
+            "A rotation has a name, a start date (start_date) and an optional end date "
+            "(end_date), which map to the rotation's open_date and close_date. No end "
+            "date means the rotation never closes. At least one shop is required on "
+            "create and on update; the shop list replaces the whole list on update. "
+            "Shops are named by shop_id, or by shop_ref (a temp id of a shop in the "
+            "same bundle) when the rotation is a bundle child. Retire sets the end "
+            "date (defaults to today) and never deletes a rotation. Update and retire "
+            "name a rotation by rotation_id and are refused if the rotation changed "
+            "since the proposal (stale check). Past dates are allowed. In a bundle, "
+            "the rotation waits for its shops and a bundle may hold at most one "
+            "rotation."
+        )
 
     # 7. Weight rule in words
     weight_rule = (
@@ -186,18 +230,22 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "buy_percent": "percent",
     }
 
-    # 9. Shop dates rule
-    shop_dates_rule = (
-        "propose_shop and bundle shops accept optional start_date and end_date "
-        "(ISO YYYY-MM-DD). When start_date is given, approval creates the shop "
-        "plus a one-shop rotation named after the shop, open from start_date "
-        "through end_date (inclusive). end_date requires start_date and must "
-        "not be before it. With no dates, no rotation is made, so the shop will "
-        "not show on the street or agenda until a rotation holds it. "
-        "A shop with start_date or end_date must not also appear in the "
-        "rotation's shops by shop_ref; the bundle is refused and the message "
-        "names both."
-    )
+    # 9. Shop dates rule. Dropped when shops is off for this club
+    # (key stays present but empty so clients that read it do not break).
+    if shops_off:
+        shop_dates_rule = ""
+    else:
+        shop_dates_rule = (
+            "propose_shop and bundle shops accept optional start_date and end_date "
+            "(ISO YYYY-MM-DD). When start_date is given, approval creates the shop "
+            "plus a one-shop rotation named after the shop, open from start_date "
+            "through end_date (inclusive). end_date requires start_date and must "
+            "not be before it. With no dates, no rotation is made, so the shop will "
+            "not show on the street or agenda until a rotation holds it. "
+            "A shop with start_date or end_date must not also appear in the "
+            "rotation's shops by shop_ref; the bundle is refused and the message "
+            "names both."
+        )
 
     # 10. Starting equipment rule
     starting_equipment_rule = STARTING_EQUIPMENT_RULE
@@ -245,6 +293,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "kinds": kinds_out,
         "limits": limits_out,
         "allowed_values": allowed_values_out,
+        "features": features_out,
+        "features_off_rule": features_off_rule,
         "cost_rule": cost_rule,
         "coin_rule": coin_rule,
         "coin_range_rule": coin_range_rule,
