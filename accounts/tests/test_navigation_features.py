@@ -407,6 +407,140 @@ def registry_empty(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# Template sweep tests
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.story("U228")
+def test_ledger_shop_entry_plain_text_when_shops_off(
+    login, club, player, game_master, club_features_off
+):
+    """Ledger renders shop name as plain text (no link) when shops off."""
+    from ledger.models import LedgerEntry
+    from shops.models import Shop
+    from player_characters.models import Character
+    from accounts.models import Membership
+
+    # Create a shop and a ledger entry referencing it
+    shop = Shop.objects.create(club=club, name="Test Shop", keeper_name="Bob")
+    owner = Membership.objects.get(user=game_master, club=club)
+    character = Character.objects.create(club=club, owner=owner, name="Test Char")
+    LedgerEntry.objects.create(
+        club=club,
+        character=character,
+        shop=shop,
+        kind=LedgerEntry.Kind.SALE,
+    )
+
+    client = login(game_master)
+    # With shops off
+    club_features_off(club, "shops")
+    url = reverse("ledger:index", args=[club.slug])
+    response = client.get(url)
+    assert response.status_code == 200
+    body = response.content.decode()
+    # Shop name should be plain text, not a link
+    assert "Test Shop" in body
+    assert f'/c/{club.slug}/shops/{shop.pk}/' not in body
+    assert f'href="/c/{club.slug}/shops/{shop.pk}/"' not in body
+
+    # With shops on, it should be a link
+    from accounts.features import set_feature
+    set_feature(club, "shops", True)
+    response = client.get(url)
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert f'href="/c/{club.slug}/shops/{shop.pk}/"' in body
+
+
+@pytest.mark.story("U228")
+def test_downtime_agenda_add_choices_hides_shops_quests_when_off(
+    login, club, club_admin, club_features_off
+):
+    """Downtime agenda _add_choices fragment hides shops/quests buttons when off."""
+    client = login(club_admin)
+
+    def get_fragment(**params):
+        url = reverse("downtime:agenda_add", args=[club.slug])
+        query = "&".join(f"{k}={v}" for k, v in params.items())
+        if query:
+            url += "?" + query
+        return client.get(url, HTTP_HX_REQUEST="true")
+
+    # Test with shops off
+    club_features_off(club, "shops")
+    response = get_fragment(date="2030-03-04")
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Shop rotation" not in body
+    assert "Quest" in body  # quests still on
+    assert "Downtime action" in body
+
+    # Test with quests off
+    club_features_off(club, "quests")
+    response = get_fragment(date="2030-03-04")
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Shop rotation" in body  # shops on
+    assert "Quest" not in body
+    assert "Downtime action" in body
+
+    # Test with both off
+    club_features_off(club, "shops", "quests")
+    response = get_fragment(date="2030-03-04")
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Shop rotation" not in body
+    assert "Quest" not in body
+    assert "Downtime action" in body
+
+    # Test with both on (default)
+    from accounts.features import set_feature
+    set_feature(club, "shops", True)
+    set_feature(club, "quests", True)
+    response = get_fragment(date="2030-03-04")
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Shop rotation" in body
+    assert "Quest" in body
+    assert "Downtime action" in body
+
+
+# ---------------------------------------------------------------------------
+# Link sweep extended
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "url_name",
+    ["downtime:agenda_add"],
+)
+def test_link_sweep_downtime_agenda_add_choices(
+    login, club, club_admin, club_features_off, url_name
+):
+    """Link sweep for downtime agenda add-choices fragment."""
+    club_features_off(club, *FEATURE_KEYS)
+    client = login(club_admin)
+    url = reverse(url_name, args=[club.slug]) + "?date=2030-03-04"
+    response = client.get(url, HTTP_HX_REQUEST="true")
+    assert response.status_code == 200, f"{url_name} returned {response.status_code}"
+
+    body = response.content.decode()
+    hrefs = _collect_hrefs(body)
+    prefixes = _off_prefixes(club)
+
+    offending = []
+    for href in hrefs:
+        if href.startswith(("http:", "https:", "//")):
+            continue
+        for feature_key, prefix in prefixes:
+            if href.startswith(prefix):
+                offending.append((href, feature_key, prefix))
+
+    assert not offending, f"Links to off features in add-choices: {offending}"
+
+
+# ---------------------------------------------------------------------------
 # feature_for_url_name unit tests
 # ---------------------------------------------------------------------------
 

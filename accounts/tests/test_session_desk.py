@@ -668,3 +668,82 @@ def test_next_session_block_unit(club, game_master):
     # No sessions at all: None.
     PlaySession.objects.all().delete()
     assert next_session_block(club, now) is None
+
+
+# --- Feature toggle tests (U228) ---------------------------------------------
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_sessions_off_hides_all(rf, club, game_master, club_features_off):
+    """With sessions off, coming_up/wrapup/before are None, no play_sessions URLs."""
+    club_features_off(club, "sessions")
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    assert desk["sessions_on"] is False
+    assert desk["coming_up"] == []
+    assert desk["wrapup"] is None
+    assert desk["before"] is None
+
+    # No play_sessions URLs in after or after_tools
+    after_urls = [url for _label, url in desk["after"]]
+    after_tools_urls = [url for _label, url in desk["after_tools"]]
+    for url in after_urls + after_tools_urls:
+        assert "play_sessions:" not in url, f"play_sessions URL {url} present with sessions off"
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_sessions_on_no_upcoming_shows_empty_state(
+    rf, club, game_master
+):
+    """With sessions on and no upcoming sessions, coming_up is empty list (not None),
+    wrapup/before are None, and the template will render the empty state."""
+    # Don't disable sessions, and don't create any sessions
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    assert desk["sessions_on"] is True
+    assert desk["coming_up"] == []
+    assert desk["wrapup"] is None
+    assert desk["before"] is None
+    # The template will show "No sessions are scheduled yet." and "Add a session"
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_downtime_off_hides_downtime_points(rf, club, game_master, club_features_off):
+    """With downtime off, Downtime points is not in after."""
+    club_features_off(club, "downtime")
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _url in desk["after"]]
+    after_tools_labels = [label for label, _url in desk["after_tools"]]
+    assert "Downtime points" not in after_labels
+    assert "Downtime points" not in after_tools_labels
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_map_off_hides_map(rf, club, game_master, club_features_off):
+    """With map off, Map is not in after or after_tools."""
+    club_features_off(club, "map")
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _url in desk["after"]]
+    after_tools_labels = [label for label, _url in desk["after_tools"]]
+    assert "Map" not in after_labels
+    assert "Map" not in after_tools_labels
+
+
+@pytest.mark.story("U228")
+def test_build_session_desk_downtime_and_map_on_shows_both(rf, club, game_master):
+    """With both on, Downtime points and Map are in after."""
+    # Default: both are on
+    req = _req(rf, game_master, club)
+    desk = build_session_desk(req)
+
+    after_labels = [label for label, _url in desk["after"]]
+    after_tools_labels = [label for label, _url in desk["after_tools"]]
+    assert "Downtime points" in after_labels
+    assert "Map" in after_labels
+    assert "Map" in after_tools_labels

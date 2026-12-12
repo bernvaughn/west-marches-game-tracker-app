@@ -98,4 +98,5 @@ def build_session_desk(request):
         "membership": membership,
         "can_manage_sessions": can_manage_sessions(request.user, club),
         "wrapup_session": wrapup_session_obj,
+        "sessions_on": sessions_on,
     }
