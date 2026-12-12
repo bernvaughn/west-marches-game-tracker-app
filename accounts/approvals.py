@@ -14,13 +14,17 @@ class Approval(NamedTuple):
     url: str
 
 
-# Each entry: (provider_callable, feature_key_or_None)
 _providers = []
+
+# Optional feature key per provider, filled by register(provider, feature=...).
+_provider_features = {}
 
 
 def register(provider, feature=None):
-    if provider not in [p for p, _ in _providers]:
-        _providers.append((provider, feature))
+    if provider not in _providers:
+        _providers.append(provider)
+    if feature is not None:
+        _provider_features[provider] = feature
     return provider
 
 
@@ -30,7 +34,8 @@ def pending_approvals(request):
         return []
     club = request.club
     items = []
-    for provider, feature in list(_providers):
+    for provider in list(_providers):
+        feature = _provider_features.get(provider)
         if feature is not None and not feature_enabled(club, feature):
             continue
         result = provider(request)
