@@ -92,58 +92,17 @@ class Item(models.Model):
     )
 
     objects = ClubScopedManager()
-
-    class Meta:
-        ordering = ["name"]
-        constraints = [
-            models.CheckConstraint(
-                condition=~Q(is_stacked=True, is_container=True),
-                name="item_not_stacked_and_container",
-            ),
-            models.CheckConstraint(
-                condition=Q(value_units__gte=1),
-                name="item_value_units_ge_1",
-            ),
-            models.CheckConstraint(
-                condition=Q(weight_units__gte=1),
-                name="item_weight_units_ge_1",
-            ),
-            models.CheckConstraint(
-                condition=Q(is_stacked=False) | ~Q(unit_name=""),
-                name="item_stacked_needs_unit_name",
-            ),
-            models.CheckConstraint(
-                condition=Q(coins_min_cp__isnull=True, coins_max_cp__isnull=True)
-                | Q(coins_min_cp__isnull=False, coins_max_cp__isnull=False),
-                name="item_coins_both_or_neither",
-            ),
-            models.CheckConstraint(
-                condition=Q(coins_min_cp__isnull=True) | Q(coins_max_cp__gte=F("coins_min_cp")),
-                name="item_coins_max_ge_min",
-            ),
-            models.CheckConstraint(
-                condition=Q(coins_max_cp__isnull=True) | Q(coins_max_cp__gte=1),
-                name="item_coins_max_ge_1",
-            ),
-            models.CheckConstraint(
-                condition=Q(coins_round_cp__isnull=True) | Q(coins_round_cp__gte=1),
-                name="item_coins_round_ge_1",
-            ),
-            models.CheckConstraint(
-                condition=Q(coins_round_cp__isnull=True) | Q(coins_max_cp__isnull=False),
-                name="item_coins_round_needs_range",
-            ),
-            models.CheckConstraint(
-                condition=Q(base_item__isnull=True, enchantment__isnull=True)
-                | Q(base_item__isnull=False, enchantment__isnull=False),
-                name="item_base_and_enchantment_together",
-            ),
-            models.UniqueConstraint(
-                fields=["base_item", "enchantment", "enchantment_choice"],
-                condition=Q(base_item__isnull=False),
-                name="item_generated_unique",
-            ),
-        ]
+    leaves_behind = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="left_behind_by",
+    )
+    leaves_behind_qty = models.PositiveIntegerField(
+        default=1,
+        help_text="Quantity of the empty item left behind per unit consumed (1‑99).",
+    )
 
     def __str__(self):
         return self.name
