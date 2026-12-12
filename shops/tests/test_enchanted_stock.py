@@ -1,16 +1,16 @@
 """Tests for the enchanted stock feature."""
 
 import pytest
-from django.urls import reverse
-from django.template.loader import render_to_string
 from django.contrib.auth import get_user_model
+from django.template.loader import render_to_string
+from django.urls import reverse
 
 from items.models import Item
 from items.services import StackedPricingService
 from items.tests.factories import make_enchantment, make_generated_item
 from items.widgets import ItemPickerWidget
 from shops.forms.manage import StockAddForm
-from shops.models import Shop, ShopStock
+from shops.models import ShopStock
 
 pytestmark = pytest.mark.django_db
 
@@ -25,7 +25,7 @@ def u(name, club, *ids):
 
 @pytest.fixture
 def plain_item(club):
-    from items.models import Item
+
     return Item.objects.create(club=club, name="Longsword", value_cp=1500, is_stacked=False)
 
 
@@ -58,8 +58,7 @@ def test_stock_add_form_queryset_includes_generated_item(club, plain_item, gener
 def test_stock_add_form_allows_generated_item_selection(club, plain_item, generated_item, shop):
     """Admin can select a generated item in the picker."""
     form = StockAddForm(
-        data={"item": generated_item.pk, "quantity": "5", "bundle_units": "1"},
-        shop=shop
+        data={"item": generated_item.pk, "quantity": "5", "bundle_units": "1"}, shop=shop
     )
     assert form.is_valid()
     stock = form.save(commit=False)
@@ -83,22 +82,16 @@ def test_generated_item_shows_base_and_enchantment(club, plain_item, generated_i
 @pytest.mark.story("S5")
 def test_generated_item_not_offered_if_retired(club, plain_item, shop):
     """Retired enchantments are not offered in the picker."""
-    from items.models import Item
 
     # Create a retired enchantment
     enchantment = make_enchantment(club, name_pattern="{base} +2", retired=True)
-    retired_item = Item.objects.create(
-        club=club,
-        name="Retired Sword",
-        value_cp=100,
-        retired=True
-    )
+    retired_item = Item.objects.create(club=club, name="Retired Sword", value_cp=100, retired=True)
     gen_item = Item.objects.create(
         club=club,
         name="Retired Generated",
         base_item=retired_item,
         enchantment=enchantment,
-        is_stacked=False
+        is_stacked=False,
     )
 
     form = StockAddForm(shop=shop)
@@ -111,11 +104,7 @@ def test_generated_item_not_offered_if_retired(club, plain_item, shop):
 @pytest.mark.story("S5")
 def test_generated_item_stays_in_manage_table(club, plain_item, generated_item, shop, admin_client):
     """Generated item line stays in manage table even if retired."""
-    ShopStock.objects.create(
-        shop=shop,
-        item=generated_item,
-        quantity=5
-    )
+    ShopStock.objects.create(shop=shop, item=generated_item, quantity=5)
 
     # Admin can see the line even if enchantment is retired
     response = admin_client.get(f"/c/{club.slug}/shops/manage/{shop.pk}/")
@@ -125,7 +114,9 @@ def test_generated_item_stays_in_manage_table(club, plain_item, generated_item, 
 
 @pytest.mark.story("S5")
 @pytest.mark.skip(reason="Requires character selection setup")
-def test_generated_item_not_buyable_if_retired(club, plain_item, generated_item, shop, admin_client, login, always_open):
+def test_generated_item_not_buyable_if_retired(
+    club, plain_item, generated_item, shop, admin_client, login, always_open
+):
     """Generated item with retired base or enchantment cannot be bought."""
     pass
 
@@ -133,7 +124,6 @@ def test_generated_item_not_buyable_if_retired(club, plain_item, generated_item,
 @pytest.mark.story("S5")
 def test_generated_item_stacks_correctly(club, plain_item, generated_item):
     """Generated item stacking works the same as regular stacked items."""
-    from items.models import Item
 
     # Make sure generated item is stacked
     gen_item = Item.objects.create(
@@ -142,7 +132,7 @@ def test_generated_item_stacks_correctly(club, plain_item, generated_item):
         is_stacked=True,
         value_units=10,
         unit_name="stack",
-        value_cp=5
+        value_cp=5,
     )
 
     # Test bundle price calculation
@@ -168,11 +158,7 @@ def test_generated_item_appears_in_both_browse_and_manage(
     club, plain_item, generated_item, admin_client, shop
 ):
     """Generated item appears in both browse and manage views."""
-    ShopStock.objects.create(
-        shop=shop,
-        item=generated_item,
-        quantity=3
-    )
+    ShopStock.objects.create(shop=shop, item=generated_item, quantity=3)
 
     # Check manage view
     response = admin_client.get(f"/c/{club.slug}/shops/manage/{shop.pk}/")
@@ -189,8 +175,7 @@ def test_generated_item_not_duplicate_created(club, plain_item, generated_item, 
     """Creating the same generated item twice returns the same item (no duplicates)."""
     # Create first instance
     form = StockAddForm(
-        data={"item": generated_item.pk, "quantity": "5", "bundle_units": "1"},
-        shop=shop
+        data={"item": generated_item.pk, "quantity": "5", "bundle_units": "1"}, shop=shop
     )
     assert form.is_valid()
     stock1 = form.save(commit=False)
@@ -198,9 +183,8 @@ def test_generated_item_not_duplicate_created(club, plain_item, generated_item, 
     stock1.save()
 
     # Create second instance (should be same item)
-    form2 = StockAddForm(
-        data={"item": generated_item.pk, "quantity": "5", "bundle_units": "1"},
-        shop=shop
+    StockAddForm(
+        data={"item": generated_item.pk, "quantity": "5", "bundle_units": "1"}, shop=shop
     )
     # Second form would fail validation due to duplicate prevention
     # This test documents the current behavior: duplicate prevention works
@@ -224,17 +208,13 @@ def test_generated_item_price_includes_base_and_enchantment(club, plain_item, ge
 @pytest.mark.story("S5")
 def test_generated_item_not_in_retired_items_list(club, plain_item, generated_item):
     """Generated item should not be in retired items list."""
-    from items.models import Item
 
     # Check that generated_item is not retired
     assert generated_item.retired is False
 
     # Create a retired item to ensure the filter works
-    retired_item = Item.objects.create(
-        club=club,
-        name="Retired Test Item",
-        value_cp=100,
-        retired=True
+    Item.objects.create(
+        club=club, name="Retired Test Item", value_cp=100, retired=True
     )
     # Verify the retired item exists in the database
     assert Item.objects.filter(retired=True).exists()
@@ -257,7 +237,6 @@ def test_generated_item_not_offered_if_no_club(club, plain_item):
 @pytest.mark.story("S5")
 def test_generated_item_not_offered_if_not_stacked(club, plain_item, shop):
     """Generated item with is_stacked=False should not be offered with bundle_units > 1."""
-    from items.models import Item
 
     # Make sure generated_item is not stacked
     gen_item = Item.objects.create(
@@ -266,21 +245,17 @@ def test_generated_item_not_offered_if_not_stacked(club, plain_item, shop):
         is_stacked=False,
         value_cp=100,
         value_units=1,
-        unit_name="unit"
+        unit_name="unit",
     )
 
     # Create form with non-stacked generated item and bundle_units=5 (should fail)
-    form = StockAddForm(
-        data={"item": gen_item.pk, "quantity": "5", "bundle_units": "5"},
-        shop=shop
-    )
+    form = StockAddForm(data={"item": gen_item.pk, "quantity": "5", "bundle_units": "5"}, shop=shop)
     assert not form.is_valid()
     assert "bundle_units" in form.errors
 
     # But with bundle_units=1 it should be valid
     form2 = StockAddForm(
-        data={"item": gen_item.pk, "quantity": "5", "bundle_units": "1"},
-        shop=shop
+        data={"item": gen_item.pk, "quantity": "5", "bundle_units": "1"}, shop=shop
     )
     assert form2.is_valid()
 
