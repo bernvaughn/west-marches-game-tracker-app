@@ -4,7 +4,7 @@ import pytest
 
 from items.models import Item
 from items.tests.factories import make_enchantment, make_generated_item
-from items.weights import weight_per_unit_key, format_item_weight, item_weight_total
+from items.weights import format_item_weight, item_weight_total, weight_per_unit_key
 
 pytestmark = [pytest.mark.django_db]
 
@@ -12,6 +12,7 @@ pytestmark = [pytest.mark.django_db]
 def test_generated_stacked_item_value_per_unit():
     """Generated stacked item value_cp = base.value_cp + flat_cp * base.value_units."""
     from accounts.models import Club
+
     club = Club.objects.create(name="Test Club", slug="test-club")
     base = Item.objects.create(
         club=club,
@@ -33,6 +34,7 @@ def test_generated_stacked_item_value_per_unit():
 def test_generated_stacked_item_weight_per_unit():
     """Generated stacked item weight is base weight per unit."""
     from accounts.models import Club
+
     club = Club.objects.create(name="Test Club 2", slug="test-club-2")
     base = Item.objects.create(
         club=club,
@@ -57,6 +59,7 @@ def test_generated_stacked_item_weight_per_unit():
 def test_generated_stacked_item_weight_display():
     """Weight display for generated stacked item shows per-unit rate."""
     from accounts.models import Club
+
     club = Club.objects.create(name="Test Club 3", slug="test-club-3")
     base = Item.objects.create(
         club=club,
@@ -80,6 +83,7 @@ def test_generated_stacked_item_weight_display():
 def test_generated_non_stacked_item_weight():
     """Generated non-stacked item weight equals base weight."""
     from accounts.models import Club
+
     club = Club.objects.create(name="Test Club 4", slug="test-club-4")
     base = Item.objects.create(
         club=club,
@@ -99,6 +103,7 @@ def test_generated_non_stacked_item_weight():
 def test_weight_total_for_quantity():
     """Weight total for multiple units of generated stacked item."""
     from accounts.models import Club
+
     club = Club.objects.create(name="Test Club 5", slug="test-club-5")
     base = Item.objects.create(
         club=club,
@@ -125,6 +130,7 @@ def test_weight_total_for_quantity():
 def test_sell_value_generated_stacked():
     """Sell value for generated stacked item is correct."""
     from accounts.models import Club
+
     club = Club.objects.create(name="Test Club 6", slug="test-club-6")
     base = Item.objects.create(
         club=club,

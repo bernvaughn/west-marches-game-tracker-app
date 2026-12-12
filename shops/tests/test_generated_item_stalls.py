@@ -4,7 +4,8 @@ import pytest
 
 from items.models import Item
 from items.tests.factories import make_enchantment, make_generated_item
-from ledger.services import Line, record as record_ledger
+from ledger.services import Line
+from ledger.services import record as record_ledger
 from player_characters.models import JunkMark
 
 pytestmark = [pytest.mark.django_db]
@@ -12,8 +13,9 @@ pytestmark = [pytest.mark.django_db]
 
 def test_stall_with_generated_item():
     """Player stall (character with shop_open) can sell a generated item."""
-    from accounts.models import Club, User, Membership
+    from accounts.models import Club, Membership, User
     from player_characters.models import Character
+
     club = Club.objects.create(name="Test Club", slug="test-club")
 
     base = Item.objects.create(club=club, name="Longsword", value_cp=1500)
@@ -45,9 +47,10 @@ def test_stall_with_generated_item():
 
 def test_available_item_ids_includes_generated_item():
     """available_item_ids includes generated items in open stalls."""
-    from accounts.models import Club, User, Membership
-    from player_characters.models import Character
+    from accounts.models import Club, Membership, User
     from items.availability import available_item_ids
+    from player_characters.models import Character
+
     club = Club.objects.create(name="Test Club 2", slug="test-club-2")
 
     base = Item.objects.create(club=club, name="Potion", value_cp=500)
@@ -71,16 +74,19 @@ def test_available_item_ids_includes_generated_item():
 
     # Check available_item_ids
     from django.utils import timezone
+
     available = available_item_ids(club, timezone.localdate())
     assert gen.pk in available
 
 
 def test_where_to_buy_includes_generated_item():
     """where_to_buy finds generated items in stalls."""
-    from accounts.models import Club, User, Membership
-    from player_characters.models import Character
-    from items.availability import where_to_buy
     from django.utils import timezone
+
+    from accounts.models import Club, Membership, User
+    from items.availability import where_to_buy
+    from player_characters.models import Character
+
     club = Club.objects.create(name="Test Club 3", slug="test-club-3")
 
     base = Item.objects.create(club=club, name="Scroll", value_cp=300)
@@ -110,9 +116,10 @@ def test_where_to_buy_includes_generated_item():
 
 def test_second_club_generated_item_not_in_stall():
     """Generated items from other club cannot be sold in stalls (ledger prevents)."""
-    from accounts.models import Club, User, Membership
-    from player_characters.models import Character
+    from accounts.models import Club, Membership, User
     from ledger.services import LedgerError
+    from player_characters.models import Character
+
     club = Club.objects.create(name="Test Club 4", slug="test-club-4")
     other_club = Club.objects.create(name="Other Club", slug="other-club")
 
@@ -135,6 +142,6 @@ def test_second_club_generated_item_not_in_stall():
             note="Crafted",
             actor=user,
         )
-    
+
     # Verify the item is from a different club
     assert gen.club_id != club.id

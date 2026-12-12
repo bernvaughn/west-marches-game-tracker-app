@@ -54,9 +54,7 @@ def test_loot_cards_print_shows_merged_traits_details(login, club, game_master):
     assert "Cursed" in gen.gm_details
 
     # Print cards
-    resp = login(game_master).get(
-        f"{_loot_cards_print_url(club)}?qty_{gen.pk}=1"
-    )
+    resp = login(game_master).get(f"{_loot_cards_print_url(club)}?qty_{gen.pk}=1")
     assert resp.status_code == 200
     content = resp.content.decode()
     assert gen.name in content
@@ -85,18 +83,14 @@ def test_loot_cards_print_stacked_generated_item(login, club, game_master):
     assert gen.value_units == 20
     assert gen.value_cp == 200  # 100 + 5*20
 
-    resp = login(game_master).get(
-        f"{_loot_cards_print_url(club)}?qty_{gen.pk}=1"
-    )
+    resp = login(game_master).get(f"{_loot_cards_print_url(club)}?qty_{gen.pk}=1")
     assert resp.status_code == 200
     content = resp.content.decode()
     assert gen.name in content
     assert "arrow" in content
 
 
-def test_loot_cards_character_card_shows_generated_item(
-    login, club, game_master, character
-):
+def test_loot_cards_character_card_shows_generated_item(login, club, game_master, character):
     """Character card (U44 style) shows generated item with merged traits."""
     # This tests that the character sheet/item card rendering works
     # with generated items - similar to player_characters/tests/characters/test_u44_cards.py

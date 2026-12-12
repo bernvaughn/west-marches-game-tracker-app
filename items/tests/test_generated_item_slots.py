@@ -1,13 +1,13 @@
 """Tests for generated items in container slots (U212)."""
 
 import pytest
-from django.core.exceptions import ValidationError
 
-from items.models import ContainerSlot, ContainerSlotOption, Item
-from items.tests.factories import make_container, make_enchantment, make_generated_item
 from items.containers import loot_preview
+from items.models import ContainerSlot, ContainerSlotOption, Item
 from items.opening import open_container
-from ledger.services import Line, record as record_ledger
+from items.tests.factories import make_container, make_enchantment, make_generated_item
+from ledger.services import Line
+from ledger.services import record as record_ledger
 
 pytestmark = [pytest.mark.django_db]
 
@@ -15,6 +15,7 @@ pytestmark = [pytest.mark.django_db]
 def test_generated_item_as_container_slot_option():
     """Generated item can be used as a ContainerSlotOption."""
     from accounts.models import Club
+
     club = Club.objects.create(name="Test Club", slug="test-club")
 
     base = Item.objects.create(club=club, name="Longsword", value_cp=1500)
@@ -32,6 +33,7 @@ def test_generated_item_as_container_slot_option():
 def test_loot_preview_includes_generated_items():
     """loot_preview includes generated items in container slots."""
     from accounts.models import Club
+
     club = Club.objects.create(name="Test Club 2", slug="test-club-2")
 
     base = Item.objects.create(club=club, name="Dagger", value_cp=200)
@@ -49,8 +51,9 @@ def test_loot_preview_includes_generated_items():
 
 def test_open_container_produces_generated_item():
     """open_container can produce a generated item without error."""
-    from accounts.models import Club, User, Membership
+    from accounts.models import Club, Membership, User
     from player_characters.models import Character
+
     club = Club.objects.create(name="Test Club 3", slug="test-club-3")
 
     base = Item.objects.create(club=club, name="Potion", value_cp=500)
@@ -79,13 +82,14 @@ def test_open_container_produces_generated_item():
     opening = open_container(character, container, actor=user)
     result = opening.result
     assert len(result) == 1
-    assert result[0]['item_id'] == gen.pk
-    assert result[0]['qty'] == 1
+    assert result[0]["item_id"] == gen.pk
+    assert result[0]["qty"] == 1
 
 
 def test_second_club_generated_item_in_slot_fails():
     """Generated item from other club cannot be used as slot option (club scoping)."""
     from accounts.models import Club
+
     club = Club.objects.create(name="Test Club 4", slug="test-club-4")
     other_club = Club.objects.create(name="Other Club", slug="other-club")
 
@@ -94,7 +98,7 @@ def test_second_club_generated_item_in_slot_fails():
     gen = make_generated_item(base, enchantment)
 
     container = make_container(club, name="Chest")
-    slot = ContainerSlot.objects.create(container=container, chance_pct=100, position=0)
+    ContainerSlot.objects.create(container=container, chance_pct=100, position=0)
 
     # The club-scoped manager should prevent cross-club assignment
     # This may raise ValidationError or the item won't be visible in the queryset

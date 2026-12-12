@@ -5,9 +5,9 @@ from django.urls import reverse
 
 from items.models import Item
 from items.tests.factories import make_enchantment, make_generated_item
-from ledger.services import Line, record as record_ledger
-from player_characters.junk import set_junk, reduce_junk
-from player_characters.models import Character
+from ledger.services import Line
+from ledger.services import record as record_ledger
+from player_characters.junk import reduce_junk, set_junk
 from player_characters.sheet import inventory_rows
 
 pytestmark = [pytest.mark.django_db]
@@ -36,6 +36,7 @@ def test_generated_item_awarded_via_ledger(login, club, game_master, character):
     # Check item notes work (ItemNote model) - use character owner
     from player_characters.models import ItemNote
     from player_characters.notes import set_note
+
     owner = character.owner.user
     set_note(character, gen, "Found in dragon hoard", owner)
     note = ItemNote.objects.filter(character=character, item=gen).first()
@@ -63,6 +64,7 @@ def test_generated_item_junk_mark(login, club, game_master, character):
     character.refresh_from_db()
     # Check junk status via junk property or query
     from player_characters.models import JunkMark
+
     junk = JunkMark.objects.filter(character=character, item=gen).first()
     assert junk is not None
 
@@ -99,6 +101,7 @@ def test_generated_item_inventory_print_render(login, club, game_master, charact
 
     # Get the character print view (HTML)
     from django.test import Client
+
     client = Client()
     client.force_login(game_master)
     url = reverse("characters:print_items", args=[club.slug, character.pk])

@@ -53,9 +53,7 @@ def test_generated_item_detail_page_shows_base_link_enchantment_choice(
     assert "Fire" in content
 
 
-def test_generated_item_modal_shows_base_link_enchantment_choice(
-    login, club, game_master
-):
+def test_generated_item_modal_shows_base_link_enchantment_choice(login, club, game_master):
     """Details modal shows base item link, enchantment pattern, and choice."""
     base = Item.objects.create(club=club, name="Armor", value_cp=1000)
     enchantment = make_enchantment(
@@ -93,9 +91,7 @@ def test_plain_item_detail_shows_no_enchantment_fields(login, club, game_master)
 
 def test_generated_item_gm_details_hidden_for_player(login, club, player):
     """GM-only details from base+enchantment are hidden from players."""
-    base = Item.objects.create(
-        club=club, name="Sword", value_cp=100, gm_details="Base secret"
-    )
+    base = Item.objects.create(club=club, name="Sword", value_cp=100, gm_details="Base secret")
     enchantment = make_enchantment(club, gm_details="Enchant secret")
     gen = make_generated_item(base, enchantment)
 
@@ -109,9 +105,7 @@ def test_generated_item_gm_details_hidden_for_player(login, club, player):
 
 def test_generated_item_gm_details_shown_for_gm(login, club, game_master):
     """GM-only details from base+enchantment are shown for GM."""
-    base = Item.objects.create(
-        club=club, name="Sword", value_cp=100, gm_details="Base secret"
-    )
+    base = Item.objects.create(club=club, name="Sword", value_cp=100, gm_details="Base secret")
     enchantment = make_enchantment(club, gm_details="Enchant secret")
     gen = make_generated_item(base, enchantment)
 
