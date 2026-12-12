@@ -37,6 +37,13 @@ STARTING_LABELS = {
 
 STARTING_TEMPLATE = "agent_access/changes/preview/starting_equipment.html"
 
+# C6 (magic entitlement) is built, so only the other six kinds still refuse.
+STUB_KINDS = [
+    key
+    for key in STARTING_KINDS
+    if key not in {"starting_magic_entitlement", "starting_magic_remove"}
+]
+
 
 @pytest.mark.django_db
 def test_all_eight_stub_kinds_registered(club):
@@ -47,7 +54,7 @@ def test_all_eight_stub_kinds_registered(club):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("key", STARTING_KINDS)
+@pytest.mark.parametrize("key", STUB_KINDS)
 def test_stub_refuses_not_built_yet(club, key):
     kind = get(key)
     with pytest.raises(ChangeInvalid, match="not built yet"):
@@ -130,16 +137,12 @@ def test_router_refuses_unknown_table(mcp, gm_connection):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "table,kind_key",
-    [("coins", "starting_level_remove"), ("magic", "starting_magic_remove")],
-)
-def test_router_routes_to_the_right_kind(mcp, gm_connection, table, kind_key):
-    """coins/magic route to their kind; the stub then refuses 'not built yet'."""
+def test_router_routes_to_the_coins_stub(mcp, gm_connection):
+    """The coins remove kind is still a stub and refuses 'not built yet'."""
     _conn, secret = gm_connection
-    status, result = mcp(secret, "propose_starting_level_remove", table=table)
+    status, result = mcp(secret, "propose_starting_level_remove", table="coins")
     assert status == 200
     assert result.get("isError") is True
     text = result["content"][0]["text"]
     assert "not built yet" in text
-    assert STARTING_LABELS[kind_key] in text
+    assert STARTING_LABELS["starting_level_remove"] in text
