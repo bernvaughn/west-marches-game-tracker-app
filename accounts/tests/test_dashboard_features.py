@@ -112,25 +112,24 @@ def test_dashboard_hides_downtime_card_when_downtime_off(
 @pytest.mark.story("U229")
 def test_dashboard_hides_map_card_when_map_off(club, player, character, login, club_features_off):
     """Map card absent from dashboard when map off; present when on."""
-    from map.models import HexMap, Tile, TileVisit
+    from map.models import HexMap, Location, Tile, TileVisit
 
     hex_map = HexMap.objects.create(club=club, name="Test Map")
-    Tile.objects.create(map=hex_map, q=5, r=3)
+    tile = Tile.objects.create(map=hex_map, q=5, r=3)
     TileVisit.objects.create(map=hex_map, q=5, r=3, character=character)
+    Location.objects.create(tile=tile, name="Test Location")
 
     club_features_off(club, "map")
     client = login(player)
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "dashboard-card-map" not in resp.content.decode()
+    assert "Request map credit" not in resp.content.decode()
 
     set_feature(club, "map", True)
     club.refresh_from_db()
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert 'id="dashboard-card-map"' not in resp.content.decode()
-    # Map card renders by header text instead of an id attribute
-    assert "Map" in resp.content.decode()
+    assert "Request map credit" in resp.content.decode()
 
 
 @pytest.mark.story("U229")
@@ -145,7 +144,7 @@ def test_dashboard_hides_player_shop_when_shops_off(
     client = login(player)
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "dashboard-card-player_shop" not in resp.content.decode()
+    assert "Your stall" not in resp.content.decode()
 
     set_feature(club, "shops", True)
     club.refresh_from_db()
@@ -188,7 +187,7 @@ def test_dashboard_hides_next_session_when_sessions_off(
     client = login(player)
     resp = client.get(reverse("accounts:player_dashboard", args=[club.slug]))
     assert resp.status_code == 200
-    assert "dashboard-card-next_session" not in resp.content.decode()
+    assert "Upcoming sessions" not in resp.content.decode()
 
     set_feature(club, "sessions", True)
     club.refresh_from_db()
