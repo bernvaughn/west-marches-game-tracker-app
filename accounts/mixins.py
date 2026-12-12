@@ -28,8 +28,15 @@ class ClubScopedMixin:
         """Return a queryset filtered to the current club."""
         return _club_queryset(self.request, model)
 
-    def get_club_object_or_404(self, model, **kwargs):
-        """Return a club-scoped object or raise Http404."""
+    def get_club_object_or_404(self, model, *, queryset=None, **kwargs):
+        """Return a club-scoped object or raise Http404.
+        
+        If queryset is provided, it is used instead of the default club-scoped queryset.
+        The queryset must already be filtered to the current club.
+        """
+        if queryset is not None:
+            from django.shortcuts import get_object_or_404
+            return get_object_or_404(queryset, **kwargs)
         return _club_get_object_or_404(self.request, model, **kwargs)
 
 
