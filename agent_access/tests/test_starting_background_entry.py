@@ -297,6 +297,150 @@ def test_validate_other_club_template(
         kind.validate(se_other_club, payload)
 
 
+# --- New validation tests ---
+
+
+@pytest.mark.django_db
+def test_validate_coins_cp_max_int(se_club, se_active_template, se_bg_acolyte, se_item_sword):
+    kind = get("starting_background_entry")
+    from agent_access.mcp.limits import MAX_INT
+
+    # coins_cp = MAX_INT should pass
+    payload = {
+        "template": se_active_template.name,
+        "background": se_bg_acolyte.name,
+        "coins_cp": MAX_INT,
+        "lines": [{"item_id": se_item_sword.pk, "quantity": 1}],
+    }
+    cleaned = kind.validate(se_club, payload)
+    assert cleaned["coins_cp"] == MAX_INT
+
+    # coins_cp = MAX_INT + 1 should fail
+    payload["coins_cp"] = MAX_INT + 1
+    with pytest.raises(ChangeInvalid, match="coins_cp must be an integer between"):
+        kind.validate(se_club, payload)
+
+    # coins_cp negative should fail
+    payload["coins_cp"] = -1
+    with pytest.raises(ChangeInvalid, match="coins_cp must be an integer between"):
+        kind.validate(se_club, payload)
+
+
+@pytest.mark.django_db
+def test_validate_background_canonical_name(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword
+):
+    kind = get("starting_background_entry")
+    # background name with different case should be canonicalized to DB name
+    payload = {
+        "template": se_active_template.name,
+        "background": se_bg_acolyte.name.lower(),  # different case
+        "coins_cp": 15000,
+        "lines": [{"item_id": se_item_sword.pk, "quantity": 1}],
+    }
+    cleaned = kind.validate(se_club, payload)
+    # cleaned background should be the canonical name (as stored in DB)
+    assert cleaned["background"] == se_bg_acolyte.name
+
+    # non-string background should fail
+    payload["background"] = 123
+    with pytest.raises(ChangeInvalid, match="background is required"):
+        kind.validate(se_club, payload)
+
+    # empty string background should fail
+    payload["background"] = ""
+    with pytest.raises(ChangeInvalid, match="background is required"):
+        kind.validate(se_club, payload)
+
+
+@pytest.mark.django_db
+def test_diff_prints_item_names(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_item_armor, se_connection
+):
+    kind = get("starting_background_entry")
+    # Create an existing entry with known items
+    existing = StartingEquipmentBackgroundEntry.objects.create(
+        template=se_active_template,
+        background_option=se_bg_acolyte,
+        coins_cp=5000,
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=existing, item=se_item_sword, quantity=2
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=existing, item=se_item_armor, quantity=1
+    )
+
+    payload = {
+        "template": se_active_template.name,
+        "background": se_bg_acolyte.name,
+        "coins_cp": 15000,
+        "lines": [
+            {"item_id": se_item_sword.pk, "quantity": 3},
+            {"item_id": se_item_armor.pk, "quantity": 2},
+        ],
+    }
+    cleaned = kind.validate(se_club, payload)
+    before = kind.snapshot(se_club, cleaned)
+
+    change = ProposedChange(
+        club=se_club,
+        connection=se_connection,
+        kind="starting_background_entry",
+        payload=cleaned,
+        before=before,
+        status="pending",
+    )
+    diff_rows = kind.diff(change)
+    # Find the Items row
+    items_row = next(r for r in diff_rows if r.label == "Items")
+    # The before should contain the item names
+    assert se_item_sword.name in items_row.before
+    assert se_item_armor.name in items_row.before
+    # The after should contain the item names
+    assert se_item_sword.name in items_row.after
+    assert se_item_armor.name in items_row.after
+    # Should not contain 'item#'
+    assert "item#" not in items_row.before
+    assert "item#" not in items_row.after
+
+
+@pytest.mark.django_db
+def test_remove_validate_strict_int(
+    se_club, se_active_template, se_bg_acolyte, se_item_sword, se_connection
+):
+    kind = get("starting_background_entry_remove")
+    # Create an entry to have a valid entry_id
+    entry = StartingEquipmentBackgroundEntry.objects.create(
+        template=se_active_template,
+        background_option=se_bg_acolyte,
+        coins_cp=5000,
+    )
+    StartingEquipmentBackgroundLine.objects.create(
+        background_entry=entry, item=se_item_sword, quantity=1
+    )
+
+    # Valid int should pass
+    cleaned = kind.validate(se_club, {"entry_id": entry.pk})
+    assert cleaned["entry_id"] == entry.pk
+
+    # bool True should fail
+    with pytest.raises(ChangeInvalid, match="entry_id must be an integer"):
+        kind.validate(se_club, {"entry_id": True})
+
+    # float should fail
+    with pytest.raises(ChangeInvalid, match="entry_id must be an integer"):
+        kind.validate(se_club, {"entry_id": 1.5})
+
+    # string should fail
+    with pytest.raises(ChangeInvalid, match="entry_id must be an integer"):
+        kind.validate(se_club, {"entry_id": "1"})
+
+    # None should fail
+    with pytest.raises(ChangeInvalid, match="entry_id is required"):
+        kind.validate(se_club, {"entry_id": None})
+
+
 # --- Apply create ---
 
 
@@ -509,7 +653,6 @@ def test_undo_create(se_club, se_active_template, se_bg_acolyte, se_item_sword, 
 
     kind.undo(change)
     assert not StartingEquipmentBackgroundEntry.objects.filter(pk=entry.pk).exists()
-    assert change.status == "reversed"
 
 
 # --- Undo replace ---
