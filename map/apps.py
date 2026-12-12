@@ -23,8 +23,6 @@ class MapConfig(AppConfig):
             None,
             10,
             icon="map",
-            shortcut_order=50,
-            shortcut_label="Map",
         )
         reg("map", "XP table", "map:xp", None, 120, icon="table")
         reg("map", "Map requests", "map:requests", None, 70, icon="pin-map")

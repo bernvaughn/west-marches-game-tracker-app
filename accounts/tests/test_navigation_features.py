@@ -157,16 +157,15 @@ def test_other_links_stay_when_feature_off(
 
 
 @pytest.mark.parametrize(
-    "feature_key,shortcut_id",
-    [("shops", "shops"), ("quests", "quests"), ("map", "map"), ("downtime", "downtime")],
+    "feature_key,label",
+    [("shops", "Town"), ("sessions", "Sessions"), ("stats", "Stats")],
 )
 def test_top_bar_shortcut_gone_when_feature_off(
-    login, club, player, club_features_off, feature_key, shortcut_id
+    login, club, player, club_features_off, feature_key, label
 ):
     """Top bar shortcut icon link is gone when its feature is off."""
     club_features_off(club, feature_key)
     body = bar_html(page(login, player, club))
-    label = shortcut_id.capitalize()
     assert f'aria-label="{label}"' not in body, (
         f"{label} shortcut still present with {feature_key} off"
     )
