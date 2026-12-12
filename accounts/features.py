@@ -97,10 +97,10 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         key="pets",
         label="Pets",
-        hides="Pet features (not yet shipped)",
-        namespaces=(),
+        hides="Corral, shared pets page, pet awards, selling pets, and the sheet pet panel",
+        namespaces=("pets",),
         url_names=(),
-        depends_on="Toggle applies when pets ships",
+        depends_on="Pets, histories and sale percentage are kept when off",
     ),
     Feature(
         key="graveyard",

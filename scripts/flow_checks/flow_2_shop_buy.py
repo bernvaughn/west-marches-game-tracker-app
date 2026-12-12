@@ -355,7 +355,7 @@ def check_sheet_baseline(w: Walker) -> dict:
 def check_shop_index(w: Walker) -> dict | None:
     """Use every control on the shop index. Returns the first shop lot's detail path + name."""
     page = w.page
-    w.nav_to("Shops", re.compile(re.escape(SHOP_INDEX)), "Shops")
+    w.nav_to("Town", re.compile(re.escape(SHOP_INDEX)), "Town")
     page.get_by_role("heading", name="Shops", exact=True).first.wait_for()
     w.ck(
         "index heading",
@@ -425,7 +425,7 @@ def check_shop_index(w: Walker) -> dict | None:
             page.locator("h1").first.inner_text().strip(),
             stall_name.split(" ")[0] in page.locator("h1").first.inner_text(),
         )
-        w.nav_to("Shops", re.compile(re.escape(SHOP_INDEX)), "Shops")
+        w.nav_to("Town", re.compile(re.escape(SHOP_INDEX)), "Town")
     else:
         w.ck("player-stall lot link", "a stall lot exists on the street", "0 found", True)
 
@@ -2252,18 +2252,18 @@ def check_unaffordable_buy(w: Walker, rows: list[dict], after: dict, shop_path: 
 
 
 def check_header_and_menu_shops(w: Walker) -> None:
-    """Header/side menu: open menu, Shops link goes to the index."""
+    """Header/side menu: open menu, Town link goes to the shops index."""
     page = w.page
-    w.open_menu("hamburger opens menu for Shops")
+    w.open_menu("hamburger opens menu for Town")
     links = page.locator("#site-menu a").all_inner_texts()
-    has_shops = any(t.strip() == "Shops" for t in links)
-    w.ck("side menu lists Shops", "Shops link present", has_shops, has_shops)
-    if has_shops:
-        # Click the Shops link while the menu is still open (navigation closes it).
-        shop_link = page.locator('#site-menu a:text-is("Shops")').first
-        w.click_nav(shop_link, 'side menu link "Shops"', re.compile(re.escape(SHOP_INDEX)))
+    has_town = any(t.strip() == "Town" for t in links)
+    w.ck("side menu lists Town", "Town link present", has_town, has_town)
+    if has_town:
+        # Click the Town link while the menu is still open (navigation closes it).
+        town_link = page.locator('#site-menu a:text-is("Town")').first
+        w.click_nav(town_link, 'side menu link "Town"', re.compile(re.escape(SHOP_INDEX)))
         w.ck(
-            "Shops link reaches the index",
+            "Town link reaches the index",
             SHOP_INDEX,
             page.evaluate("location.pathname"),
             page.evaluate("location.pathname") == SHOP_INDEX,

@@ -4,7 +4,9 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect
 from django.utils import timezone
+from django.utils.decorators import method_decorator
 
+from accounts.features import feature_required
 from accounts.htmx import is_htmx, set_hx_headers
 from accounts.views.dashboard_base import DashboardHTMXView
 from downtime import services
@@ -22,6 +24,7 @@ class DowntimeSpendView(DashboardHTMXView):
 
     http_method_names = ["get", "post"]
 
+    @method_decorator(feature_required("downtime"))
     def dispatch(self, request, *args, **kwargs):
         self.club = request.club
         self.character = self.get_character_or_404(request)

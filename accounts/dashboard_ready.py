@@ -16,6 +16,7 @@ from accounts.dashboard_providers import (
     DowntimeDashboardProvider,
     QuestsDashboardProvider,
 )
+from accounts.features import enabled_features
 from downtime.models import DowntimePointEntry
 from ledger.models import LedgerEntry
 from play_sessions.last_session import latest_ended_session
@@ -180,8 +181,10 @@ def build_ready(request, club, character, membership, now):
     if character is None:
         return _empty()
 
-    session = _next_session(club, now, membership)
-    since_date = _since_date(club, now)
+    enabled = set(enabled_features(club))
+
+    session = _next_session(club, now, membership) if "sessions" in enabled else None
+    since_date = _since_date(club, now) if "sessions" in enabled else None
 
     rows = []
 
@@ -199,49 +202,53 @@ def build_ready(request, club, character, membership, now):
         )
 
     # --- Quests to turn in -----------------------------------------------
-    ready_quests = QuestsDashboardProvider().get_context(request, club, character, membership)[
-        "ready_quests"
-    ]
-    has_pending_quests = bool(ready_quests)
-    quests_done = (
-        since_date is not None
-        and not has_pending_quests
-        and _quests_done_since(character, since_date)
-    )
-    if has_pending_quests or quests_done:
-        n = len(ready_quests) if has_pending_quests else 0
-        rows.append(
-            {
-                "key": "quests",
-                "label": f"Turn in {n} quest{'s' if n != 1 else ''}"
-                if has_pending_quests
-                else "Turned in quests",
-                "detail": None,
-                "url": "#dashboard-card-quests",
-                "done": quests_done,
-            }
+    if "quests" in enabled:
+        ready_quests = QuestsDashboardProvider().get_context(request, club, character, membership)[
+            "ready_quests"
+        ]
+        has_pending_quests = bool(ready_quests)
+        quests_done = (
+            since_date is not None
+            and not has_pending_quests
+            and _quests_done_since(character, since_date)
         )
+        if has_pending_quests or quests_done:
+            n = len(ready_quests) if has_pending_quests else 0
+            rows.append(
+                {
+                    "key": "quests",
+                    "label": f"Turn in {n} quest{'s' if n != 1 else ''}"
+                    if has_pending_quests
+                    else "Turned in quests",
+                    "detail": None,
+                    "url": "#dashboard-card-quests",
+                    "done": quests_done,
+                }
+            )
 
     # --- Downtime points to spend ----------------------------------------
-    downtime_ctx = DowntimeDashboardProvider().get_context(request, club, character, membership)
-    affordable = [a for a in downtime_ctx["actions"] if a["affordable"]]
-    has_affordable = bool(affordable)
-    downtime_done = (
-        since_date is not None
-        and not has_affordable
-        and _downtime_done_since(character, since_date)
-    )
-    if has_affordable or downtime_done:
-        n = len(affordable) if has_affordable else 0
-        rows.append(
-            {
-                "key": "downtime",
-                "label": "Spend points on a downtime action" if has_affordable else "Spent points",
-                "detail": f"{n} you can afford" if has_affordable else None,
-                "url": "#dashboard-card-downtime",
-                "done": downtime_done,
-            }
+    if "downtime" in enabled:
+        downtime_ctx = DowntimeDashboardProvider().get_context(request, club, character, membership)
+        affordable = [a for a in downtime_ctx["actions"] if a["affordable"]]
+        has_affordable = bool(affordable)
+        downtime_done = (
+            since_date is not None
+            and not has_affordable
+            and _downtime_done_since(character, since_date)
         )
+        if has_affordable or downtime_done:
+            n = len(affordable) if has_affordable else 0
+            rows.append(
+                {
+                    "key": "downtime",
+                    "label": (
+                        "Spend points on a downtime action" if has_affordable else "Spent points"
+                    ),
+                    "detail": f"{n} you can afford" if has_affordable else None,
+                    "url": "#dashboard-card-downtime",
+                    "done": downtime_done,
+                }
+            )
 
     # --- Level up (U135) -------------------------------------------------
     progress = xp_progress(character)
@@ -257,43 +264,47 @@ def build_ready(request, club, character, membership, now):
         )
 
     # --- Sell junk -------------------------------------------------------
-    junk_rows = get_junk_summary(character)["rows"]
-    has_junk = bool(junk_rows)
+    if "shops" in enabled:
+        junk_rows = get_junk_summary(character)["rows"]
+        has_junk = bool(junk_rows)
 
-    # What the open stall lists (empty list when stall is closed)
-    listed = {r.item.pk: r.quantity for r in listed_rows(character)}
+        # What the open stall lists (empty list when stall is closed)
+        listed = {r.item.pk: r.quantity for r in listed_rows(character)}
 
-    # Junk item types that are not fully listed in the open stall
-    pending = [r for r in junk_rows if listed.get(r.item.pk, 0) < r.quantity]
+        # Junk item types that are not fully listed in the open stall
+        pending = [r for r in junk_rows if listed.get(r.item.pk, 0) < r.quantity]
 
-    # Done via stall: all junk exists and every item type is fully listed
-    stall_done = has_junk and not pending
+        # Done via stall: all junk exists and every item type is fully listed
+        stall_done = has_junk and not pending
 
-    # Done via sale: no junk left and a sale happened since last session
-    sold_done = since_date is not None and not has_junk and _junk_done_since(character, since_date)
-
-    if pending or stall_done or sold_done:
-        if pending:
-            label = f"Sell {len(pending)} junk item{'s' if len(pending) != 1 else ''}"
-            done = False
-        elif stall_done:
-            listed_total = sum(listed.values())
-            label = (
-                f"Listed {listed_total} junk item{'s' if listed_total != 1 else ''} in your stall"
-            )
-            done = True
-        else:  # sold_done
-            label = "Sold junk"
-            done = True
-        rows.append(
-            {
-                "key": "junk",
-                "label": label,
-                "detail": None,
-                "url": "#dashboard-card-quick_actions",
-                "done": done,
-            }
+        # Done via sale: no junk left and a sale happened since last session
+        sold_done = (
+            since_date is not None and not has_junk and _junk_done_since(character, since_date)
         )
+
+        if pending or stall_done or sold_done:
+            if pending:
+                label = f"Sell {len(pending)} junk item{'s' if len(pending) != 1 else ''}"
+                done = False
+            elif stall_done:
+                listed_total = sum(listed.values())
+                label = (
+                    f"Listed {listed_total} junk item"
+                    f"{'s' if listed_total != 1 else ''} in your stall"
+                )
+                done = True
+            else:  # sold_done
+                label = "Sold junk"
+                done = True
+            rows.append(
+                {
+                    "key": "junk",
+                    "label": label,
+                    "detail": None,
+                    "url": "#dashboard-card-quick_actions",
+                    "done": done,
+                }
+            )
 
     # --- Character info rows ---------------------------------------------
     rows.extend(_character_info_rows(character))

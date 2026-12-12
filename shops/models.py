@@ -6,6 +6,8 @@ from django.db.models.functions import Lower
 
 from accounts.scoping import ClubScopedManager
 
+MAX_DEPARTMENTS = 12
+
 
 class Shop(models.Model):
     class Color(models.TextChoices):
@@ -68,6 +70,52 @@ class Shop(models.Model):
 
     def __str__(self):
         return self.name
+
+    def ordered_departments(self):
+        """Return the shop's departments as a list, ordered by position (1 is highest)."""
+        return list(self.departments.select_related("tag").order_by("position"))
+
+
+class ShopDepartment(models.Model):
+    """One department of a shop: a club item tag at a priority position (1 is highest)."""
+
+    club_path = "shop__club"
+
+    shop = models.ForeignKey(
+        Shop,
+        on_delete=models.CASCADE,
+        related_name="departments",
+    )
+    tag = models.ForeignKey(
+        "items.ItemTag",
+        on_delete=models.CASCADE,
+        related_name="shop_departments",
+    )
+    position = models.PositiveSmallIntegerField(
+        help_text="1 is the highest-ranked department.",
+    )
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop", "tag"],
+                name="unique_shop_department_tag",
+            ),
+            models.UniqueConstraint(
+                fields=["shop", "position"],
+                name="unique_shop_department_position",
+            ),
+            models.CheckConstraint(
+                condition=Q(position__gte=1),
+                name="shop_department_position_ge_1",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.tag} in {self.shop} (position {self.position})"
 
 
 class ShopStock(models.Model):

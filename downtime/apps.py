@@ -10,7 +10,7 @@ class DowntimeConfig(AppConfig):
 
         from .approvals import pending_point_requests
 
-        approvals.register(pending_point_requests)
+        approvals.register(pending_point_requests, feature="downtime")
 
         reg = navigation.register
         reg("downtime", "Downtime points", "downtime:points_award", is_gm_or_admin, 85, icon="coin")
@@ -21,7 +21,6 @@ class DowntimeConfig(AppConfig):
             None,
             35,
             icon="hourglass-split",
-            shortcut_order=35,
         )
         reg("downtime", "Agenda", "downtime:agenda", is_admin, 90, icon="calendar-event")
         reg("downtime", "Downtime actions", "downtime:actions", is_admin, 95, icon="list-task")

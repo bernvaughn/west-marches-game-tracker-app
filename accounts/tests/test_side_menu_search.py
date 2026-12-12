@@ -136,8 +136,19 @@ def test_desktop_focus_and_filtering(transactional_db, live_server, club, game_m
             )
             _wait_for(page, in_map + '.includes("XP table")')
 
-            # Case insensitive, matches anywhere in link text: "shops" shows
-            # Request stock and Shops in the Items and shops section.
+            # Matches anywhere in link text: "town" shows Town in the
+            # Items and shops section.
+            box.fill("")
+            box.type("town")
+            count1 = 'document.querySelectorAll(".wm-menu-link:not([hidden])").length === 1'
+            _wait_for(page, count1)
+            links = page.locator(".wm-menu-link:not([hidden])")
+            assert [link.text_content().strip() for link in links.all()] == [
+                "Town",
+            ]
+
+            # "shops" matches the "Items and shops" heading, so the whole
+            # section shows: Items, Town, Request stock.
             box.fill("")
             box.type("shops")
             count3 = 'document.querySelectorAll(".wm-menu-link:not([hidden])").length === 3'
@@ -145,13 +156,13 @@ def test_desktop_focus_and_filtering(transactional_db, live_server, club, game_m
             links = page.locator(".wm-menu-link:not([hidden])")
             assert [link.text_content().strip() for link in links.all()] == [
                 "Items",
-                "Shops",
+                "Town",
                 "Request stock",
             ]
 
             box.fill("")
-            box.type("SHOPS")
-            _wait_for(page, count3)
+            box.type("TOWN")
+            _wait_for(page, count1)
 
             # The GM/Admin marks never match: links that carry a GM mark but
             # contain no "gm" in their label stay hidden.
@@ -228,7 +239,7 @@ def test_highlight_arrows_and_enter(transactional_db, live_server, club, game_ma
             box.press("ArrowDown")
             _wait_for(page, moved)
 
-            # Enter navigates to the highlighted link ("Shops").
+            # Enter navigates to the highlighted link ("Town").
             box.press("Enter")
             page.wait_for_load_state("networkidle")
             assert reverse("shops:index", args=[club.slug]) in page.url
