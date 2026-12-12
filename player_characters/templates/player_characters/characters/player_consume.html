@@ -6,7 +6,9 @@
 <form method="post" class="wm-form">
   {% csrf_token %}
   {% include "player_characters/characters/_consume_body.html" %}
+  {% if not lock_reason %}
   <div class="wm-form-actions"><button class="btn btn-primary" type="submit">Consume</button></div>
+  {% endif %}
 </form>
 {% include "components/card_close.html" %}
 {% endblock %}
