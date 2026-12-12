@@ -11,6 +11,13 @@ def _character(club, user, name):
     return Character.objects.create(club=club, owner=owner, name=name)
 
 
+def _session_id(user):
+    # Log in before Playwright starts: its event loop blocks sync ORM calls.
+    client = Client()
+    client.force_login(user)
+    return client.cookies["sessionid"].value
+
+
 @pytest.fixture
 def second_character(club, player):
     return _character(club, player, "Brannoc")

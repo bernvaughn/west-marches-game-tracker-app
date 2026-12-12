@@ -282,14 +282,12 @@
 .wm-use-circle { display: inline-block; width: 0.9em; height: 0.9em; border: 1px solid currentColor; border-radius: 50%; background: transparent; }
 .wm-inline-number { display: inline-block; width: 5em !important; vertical-align: baseline; }
 /* Phone inventory: actions drop below the name instead of sticking right */
+/* Phone inventory: actions drop below the name instead of sticking right */
 @media (max-width: 575.98px) {
-  .wm-sheet-inventory .wm-row-actions-cell {
+  .wm-table-scroll .wm-sheet-inventory .wm-row-actions-cell,
+  .wm-sheet-inventory .wm-sheet-item-name {
     display: block;
     width: auto;
-    position: static;
-    border-left: 0;
-    white-space: normal;
-    padding-top: 0;
   }
   .wm-sheet-inventory .wm-row-actions {
     display: flex;
@@ -299,4 +297,14 @@
   .wm-sheet-inventory .wm-row-actions .btn {
     min-width: var(--wm-size-touch);
   }
+  .wm-sheet-inventory .wm-row-actions-cell {
+    position: static;
+    border-left: 0;
+    white-space: normal;
+    padding-top: 0;
+  }
+  .wm-sheet-inventory .wm-sheet-item-name {
+    overflow-wrap: break-word;
+  }
+}
 }
