@@ -200,7 +200,20 @@ def describe_mcp(ctx) -> dict[str, Any]:
     # 10. Starting equipment rule
     starting_equipment_rule = STARTING_EQUIPMENT_RULE
 
-    # 11. Routing rule for site feedback vs club proposals
+    # 11. Item usage rule
+    item_usage_rule = (
+        "get_item_usage(item_id) returns a full report of where an item is used: "
+        "container loot slots, shop stock, quest requirements/rewards, downtime rewards, "
+        "starting equipment lines, plus aggregate counts (characters holding, stalls, "
+        "starting requests, magic slots, pending batch lines). Each list is capped at "
+        "25 rows with a total count. GM-only unknown slots are hidden for non-GM callers. "
+        "Warn-only: propose_item_retire and propose_item_update (when renaming) include "
+        "a 'warnings' list summarizing references. validate also returns warnings for "
+        "these kinds. Admin review page shows a 'Where this item is used' card. "
+        "Approval is never blocked; references are not changed automatically."
+    )
+
+    # 12. Routing rule for site feedback vs club proposals
     routing_rule = (
         f"{ROUTING_RULE} "
         "Example report_to_site_admins: "
@@ -223,5 +236,6 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "units": units,
         "shop_dates_rule": shop_dates_rule,
         "starting_equipment_rule": starting_equipment_rule,
+        "item_usage_rule": item_usage_rule,
         "routing_rule": routing_rule,
     }
