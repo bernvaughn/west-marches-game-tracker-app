@@ -21,13 +21,13 @@ import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
-from django.test import Client
 from django.urls import reverse
 
 from accounts.features import set_feature
 from accounts.models import Club, Membership, User
 from mail.feature_gate import blocked_feature, pref_blocked_feature
 from mail.models import ClubMailSettings, EmailMessage, EmailPreference
+from mail.sending import send_message
 from mail.service import queue_email
 
 pytestmark = [pytest.mark.django_db]
@@ -48,8 +48,15 @@ def club_off(db):
     """Club with all nine features off."""
     club = Club.objects.create(name="Club Off", slug="club-off", timezone="UTC")
     for key in (
-        "shops", "quests", "downtime", "map", "sessions",
-        "stats", "newsletter", "pets", "graveyard",
+        "shops",
+        "quests",
+        "downtime",
+        "map",
+        "sessions",
+        "stats",
+        "newsletter",
+        "pets",
+        "graveyard",
     ):
         set_feature(club, key, False)
     club.refresh_from_db()
@@ -160,8 +167,7 @@ class TestQueueEmailFeatureGate:
         assert result.message is None
         assert EmailMessage.objects.count() == 0
         assert any(
-            "mail dropped: feature off" in rec.getMessage()
-            and "kind=reminder" in rec.getMessage()
+            "mail dropped: feature off" in rec.getMessage() and "kind=reminder" in rec.getMessage()
             for rec in caplog.records
         )
 
@@ -287,9 +293,10 @@ class TestSendTimeDrop:
         assert message.last_error == "feature_off: sessions"
         assert message.next_attempt_at is None
         # Payload should be deleted
-        assert not hasattr(message, "payload") or EmailMessage.objects.filter(
-            pk=message.pk
-        ).first().payload is None
+        assert (
+            not hasattr(message, "payload")
+            or EmailMessage.objects.filter(pk=message.pk).first().payload is None
+        )
 
     def test_send_due_messages_drops_queued_reminder(self, club_off):
         """send_due_messages drops queued reminder when sessions is off."""
@@ -318,8 +325,11 @@ class TestSendTimeDrop:
         # No HTTP call was made
         mock_client_class.assert_not_called()
 
-    def test_welcome_still_sends_with_all_features_off(self, club_off):
+    def test_welcome_still_sends_with_all_features_off(self, club_off, settings):
         """Welcome email still sends even with all nine features off."""
+        settings.RESEND_API_KEY = "test_key"
+        settings.EMAIL_FROM = "from@test.com"
+
         result = queue_email(
             kind="welcome",
             to="user@example.com",
@@ -394,9 +404,7 @@ class TestPreferencesPage:
         url = reverse("mail:preferences", kwargs={"club_slug": club_off.slug})
         client.post(url, {"kind": "reminder", "enabled": "off"})
 
-        assert not EmailPreference.objects.filter(
-            membership=membership, kind="reminder"
-        ).exists()
+        assert not EmailPreference.objects.filter(membership=membership, kind="reminder").exists()
 
 
 # =============================================================================
@@ -414,7 +422,7 @@ class TestNavEntry:
         request.club = club_off
         request.membership = gm_membership
         nav = navigation.entries_for(request)
-        reminder_links = [l for l in nav["mail"] if l.label == "Reminders"]
+        reminder_links = [link for link in nav["mail"] if link.label == "Reminders"]
         assert len(reminder_links) == 0
 
     def test_reminders_nav_shown_when_sessions_on(self, club, gm_membership, rf):
@@ -426,5 +434,5 @@ class TestNavEntry:
         request.club = club
         request.membership = gm_membership
         nav = navigation.entries_for(request)
-        reminder_links = [l for l in nav["mail"] if l.label == "Reminders"]
+        reminder_links = [link for link in nav["mail"] if link.label == "Reminders"]
         assert len(reminder_links) == 1

@@ -9,8 +9,8 @@ from django.shortcuts import redirect, render
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
-from accounts.features import pref_blocked_feature
 from accounts.permissions import club_member_required
+from mail.feature_gate import pref_blocked_feature
 from mail.models import EmailPreference
 from mail.suppression import is_suppressed
 from mail.tokens import consume, peek
