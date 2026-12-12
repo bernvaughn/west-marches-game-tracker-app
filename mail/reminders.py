@@ -9,7 +9,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from accounts.features import clubs_with_feature, feature_enabled
+from accounts.features import clubs_with_feature
 from accounts.models import Membership
 from mail.builders_sessions import build_reminder
 from mail.jobs import register_job
@@ -28,9 +28,6 @@ def send_reminders() -> None:
     now = timezone.now()
 
     for club in clubs_with_feature("sessions"):
-        # Skip clubs where sessions is off
-        if not feature_enabled(club, "sessions"):
-            continue
         settings_obj = ClubMailSettings.objects.filter(club=club).first()
         if settings_obj is None:
             continue

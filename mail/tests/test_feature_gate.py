@@ -27,7 +27,7 @@ from accounts.features import set_feature
 from accounts.models import Club, Membership, User
 from mail.feature_gate import blocked_feature, pref_blocked_feature
 from mail.models import ClubMailSettings, EmailMessage, EmailPreference
-from mail.sending import send_message
+from mail.sending import send_due_messages, send_message, send_now
 from mail.service import queue_email
 
 pytestmark = [pytest.mark.django_db]
@@ -253,12 +253,265 @@ class TestRemindersJob:
         assert club.pk in [c.pk for c in clubs]
         assert club_off.pk not in [c.pk for c in clubs]
 
+    def test_send_reminders_queues_nothing_when_sessions_off(self, club_off, club, player):
+        """send_reminders queues no reminders for a club with sessions off."""
+        from mail.models import NoticeSent
+        from mail.reminders import send_reminders
+        from play_sessions.models import PlaySession
+
+        ClubMailSettings.objects.create(club=club_off)
+        ClubMailSettings.objects.create(club=club)
+
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        now = timezone.now()
+        PlaySession.objects.create(
+            club=club_off,
+            title="Off Session",
+            starts_at=now + timedelta(days=3),
+            ends_at=now + timedelta(days=3, hours=3),
+            cancelled=False,
+        )
+        PlaySession.objects.create(
+            club=club,
+            title="On Session",
+            starts_at=now + timedelta(days=3),
+            ends_at=now + timedelta(days=3, hours=3),
+            cancelled=False,
+        )
+
+        send_reminders()
+
+        messages = EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER)
+        assert messages.count() == 1  # only the sessions-on club
+        assert {m.club_id for m in messages} == {club.pk}
+        assert NoticeSent.objects.filter(kind=NoticeSent.Kind.REMINDER).count() == 1
+
+    def test_send_reminders_queues_after_switch_on(self, club_off, club, player):
+        """send_reminders queues reminders again after sessions is switched on."""
+        from mail.models import EmailPreference
+        from mail.reminders import send_reminders
+        from play_sessions.models import PlaySession
+
+        ClubMailSettings.objects.create(club=club_off)
+        ClubMailSettings.objects.create(club=club)
+
+        # Add a member to club_off so reminders have someone to send to
+        off_user = User.objects.create_user(
+            "offuser@club-off.example.com", password="pw", display_name="Off User"
+        )
+        off_membership = Membership.objects.create(user=off_user, club=club_off)
+        EmailPreference.objects.create(
+            membership=off_membership, kind=EmailPreference.Kind.REMINDER, enabled=True
+        )
+
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        now = timezone.now()
+        PlaySession.objects.create(
+            club=club_off,
+            title="Off Session",
+            starts_at=now + timedelta(days=3),
+            ends_at=now + timedelta(days=3, hours=3),
+            cancelled=False,
+        )
+
+        # First run: sessions off, nothing queued
+        send_reminders()
+        assert EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER).count() == 0
+
+        # Turn sessions back on
+        set_feature(club_off, "sessions", True)
+
+        # Second run: reminders queued
+        send_reminders()
+        assert EmailMessage.objects.filter(kind=EmailMessage.Kind.REMINDER).count() > 0
+
     def test_send_reminders_no_members_no_crash(self, club_off):
         """send_reminders doesn't crash when there are no members."""
         from mail.reminders import send_reminders
 
         ClubMailSettings.objects.create(club=club_off)
         send_reminders()  # Should not raise
+
+
+# =============================================================================
+# Session cancel/change hooks tests
+# =============================================================================
+
+
+class TestSessionNotices:
+    def test_cancel_no_mail_when_sessions_off(self, club_off, player, caplog):
+        """Cancelling a session queues no cancel notice when sessions is off."""
+        import logging
+
+        from mail.hooks_reminders import _send_session_notices
+        from mail.models import EmailMessage
+        from play_sessions.models import PlaySession
+
+        caplog.set_level(logging.INFO)
+
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        now = timezone.now()
+        session = PlaySession.objects.create(
+            club=club_off,
+            title="Session to cancel",
+            starts_at=now + timedelta(days=3),
+            ends_at=now + timedelta(days=3, hours=3),
+            cancelled=False,
+        )
+
+        # Capture old state (simulating pre_save)
+        session._mail_old_cancelled = False
+        session._mail_old_starts_at = session.starts_at
+
+        # Cancel the session
+        session.cancelled = True
+        session.save()
+
+        # Run the post_save handler directly
+        _send_session_notices(
+            type(session),
+            session,
+            created=False,
+        )
+
+        assert EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL).count() == 0
+
+    def test_cancel_queues_mail_when_sessions_on(self, club, player, caplog):
+        """Cancelling a session queues a cancel notice when sessions is on."""
+        import logging
+
+        from accounts.models import Membership
+        from mail.hooks_reminders import _send_session_notices
+        from mail.models import EmailMessage
+        from play_sessions.models import PlayerRSVP, PlaySession
+
+        caplog.set_level(logging.INFO)
+
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        now = timezone.now()
+        session = PlaySession.objects.create(
+            club=club,
+            title="Session to cancel",
+            starts_at=now + timedelta(days=3),
+            ends_at=now + timedelta(days=3, hours=3),
+            cancelled=False,
+        )
+
+        # A YES RSVP makes the member eligible for cancel notice
+        membership = Membership.objects.get(user=player, club=club)
+        PlayerRSVP.objects.create(session=session, member=membership, answer=PlayerRSVP.Answer.YES)
+
+        # Capture old state
+        session._mail_old_cancelled = False
+        session._mail_old_starts_at = session.starts_at
+
+        # Cancel the session
+        session.cancelled = True
+        session.save()
+
+        _send_session_notices(
+            type(session),
+            session,
+            created=False,
+        )
+
+        assert EmailMessage.objects.filter(kind=EmailMessage.Kind.CANCEL).count() == 1
+
+    def test_change_no_mail_when_sessions_off(self, club_off, player, caplog):
+        """Changing a session start time queues no change notice when sessions is off."""
+        import logging
+
+        from mail.hooks_reminders import _send_session_notices
+        from mail.models import EmailMessage
+        from play_sessions.models import PlaySession
+
+        caplog.set_level(logging.INFO)
+
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        now = timezone.now()
+        old_start = now + timedelta(days=3)
+        new_start = now + timedelta(days=4)
+        session = PlaySession.objects.create(
+            club=club_off,
+            title="Session to change",
+            starts_at=old_start,
+            ends_at=old_start + timedelta(hours=3),
+            cancelled=False,
+        )
+
+        # Capture old state
+        session._mail_old_cancelled = False
+        session._mail_old_starts_at = old_start
+
+        # Change the start time (and keep ends_at after starts_at)
+        session.starts_at = new_start
+        session.ends_at = new_start + timedelta(hours=3)
+        session.save()
+
+        _send_session_notices(
+            type(session),
+            session,
+            created=False,
+        )
+
+        assert EmailMessage.objects.filter(kind=EmailMessage.Kind.CHANGE).count() == 0
+
+    def test_change_queues_mail_when_sessions_on(self, club, player, caplog):
+        """Changing a session start time queues a change notice when sessions is on."""
+        import logging
+
+        from mail.hooks_reminders import _send_session_notices
+        from mail.models import EmailMessage
+        from play_sessions.models import PlaySession
+
+        caplog.set_level(logging.INFO)
+
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        now = timezone.now()
+        old_start = now + timedelta(days=3)
+        new_start = now + timedelta(days=4)
+        session = PlaySession.objects.create(
+            club=club,
+            title="Session to change",
+            starts_at=old_start,
+            ends_at=old_start + timedelta(hours=3),
+            cancelled=False,
+        )
+
+        # Capture old state
+        session._mail_old_cancelled = False
+        session._mail_old_starts_at = old_start
+
+        # Change the start time (and keep ends_at after starts_at)
+        session.starts_at = new_start
+        session.ends_at = new_start + timedelta(hours=3)
+        session.save()
+
+        _send_session_notices(
+            type(session),
+            session,
+            created=False,
+        )
+
+        assert EmailMessage.objects.filter(kind=EmailMessage.Kind.CHANGE).count() == 1
 
 
 # =============================================================================
@@ -300,7 +553,6 @@ class TestSendTimeDrop:
 
     def test_send_due_messages_drops_queued_reminder(self, club_off):
         """send_due_messages drops queued reminder when sessions is off."""
-        from mail.sending import send_due_messages
 
         set_feature(club_off, "sessions", True)
         result = queue_email(
@@ -324,6 +576,46 @@ class TestSendTimeDrop:
         assert message.last_error == "feature_off: sessions"
         # No HTTP call was made
         mock_client_class.assert_not_called()
+
+    def test_send_message_sent_row_stays_sent(self, club_off):
+        """send_message leaves an already-SENT row untouched when sessions is off."""
+        message = EmailMessage.objects.create(
+            club=club_off,
+            kind="reminder",
+            to_address="user@example.com",
+            subject="Test",
+            status=EmailMessage.Status.SENT,
+            provider_id="p1",
+        )
+
+        # Turn sessions off
+        set_feature(club_off, "sessions", False)
+
+        send_message(message)
+
+        message.refresh_from_db()
+        assert message.status == EmailMessage.Status.SENT
+        assert message.provider_id == "p1"
+
+    def test_send_now_sent_row_stays_sent(self, club_off):
+        """send_now leaves an already-SENT row untouched when sessions is off."""
+        message = EmailMessage.objects.create(
+            club=club_off,
+            kind="reminder",
+            to_address="user@example.com",
+            subject="Test",
+            status=EmailMessage.Status.SENT,
+            provider_id="p1",
+        )
+
+        # Turn sessions off
+        set_feature(club_off, "sessions", False)
+
+        result = send_now(message)
+
+        message.refresh_from_db()
+        assert message.status == EmailMessage.Status.SENT
+        assert result.ok is True
 
     def test_welcome_still_sends_with_all_features_off(self, club_off, settings):
         """Welcome email still sends even with all nine features off."""
