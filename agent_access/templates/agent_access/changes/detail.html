@@ -194,7 +194,15 @@
 
 {% if change.status == "pending" %}
 {% include "components/card_open.html" with title="Edit" %}
-  {% if editable and fields is not None %}
+  {% if change.feature_off %}
+    <p>Waiting: {{ change.feature_off_label }} is off.</p>
+    <form class="wm-form d-inline mt-2" method="post" action="{% url 'agent_access:change_reject' club.slug change.pk %}">
+      {% csrf_token %}
+      <label class="form-label me-2">Reject reason</label>
+      <textarea class="form-control" name="reason" rows="2" placeholder="Optional reason"></textarea>
+      <button class="btn btn-outline-danger ms-2" type="submit">Reject</button>
+    </form>
+  {% elif editable and fields is not None %}
     {% if edit_errors %}
       <div class="alert alert-danger wm-alert wm-alert--danger" role="alert">
         {% for field, message in edit_errors.items %}

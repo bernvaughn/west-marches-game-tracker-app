@@ -1,0 +1,22 @@
+{% load loot_tags %}
+<div class="mb-3">
+  <h6>{{ block.heading }}</h6>
+  <small class="text-muted">{{ block.coins_text }}</small>
+  {% if block.note %}<small class="text-muted d-block">{{ block.note }}</small>{% endif %}
+  {% if block.lines %}
+    <ul class="list-unstyled mb-0">
+    {% for line in block.lines %}
+      <li>
+        {{ line.quantity }}× {{ line.item.name }}
+        {% if line.is_choice %} <span class="badge bg-secondary">choice: {{ line.choice_group }}</span> {% endif %}
+        {% if line.item.is_container %}
+          {% loot_preview line.item as rows %}
+          {% include "components/loot_rows.html" with rows=rows %}
+        {% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+  {% else %}
+    <p class="text-muted">No items</p>
+  {% endif %}
+</div>

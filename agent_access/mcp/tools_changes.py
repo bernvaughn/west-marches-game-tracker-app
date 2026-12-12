@@ -9,7 +9,7 @@ from typing import Any
 
 from mcp.server.mcpserver import Context
 
-from agent_access.change_kinds import all_kinds
+from agent_access.change_kinds import all_kinds, off_feature_label
 from agent_access.mcp.limits import CHANGE_STATUSES, LIST_STATUS_ALL
 from agent_access.models import ProposedChange
 
@@ -155,6 +155,10 @@ def _serialize_change_full(change: ProposedChange, mcp_ctx: Context) -> dict[str
             for child in child_list
         ]
 
+    # Feature off: the proposal waits while its feature is off for the club.
+    feature_off_label = off_feature_label(change)
+    feature_off = feature_off_label is not None
+
     base = serialize_change(
         change, mcp_ctx, before_applied=True, note_created=True, format_coins_flag=True
     )
@@ -171,6 +175,8 @@ def _serialize_change_full(change: ProposedChange, mcp_ctx: Context) -> dict[str
             "target_id": change.target_id,
             "created_id": created_id,
             "children": children,
+            "feature_off": feature_off,
+            "feature_off_label": feature_off_label,
         }
     )
     return base

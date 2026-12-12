@@ -233,6 +233,9 @@ def propose_item_update(
 
     Refused if the item changed since the proposal (stale) at approval time.
 
+    To retire one item and rename another to its freed name in one approved
+    step, use propose_bundle with `item_retires` and `item_updates`.
+
     A similar name only warns: it does not block proposing.
 
     Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
@@ -362,6 +365,10 @@ def propose_item_retire(
 
     Identifies the item by name (case-insensitive). Refused if the item's
     retired status changed since the proposal (stale) at approval time.
+
+    To retire an item and let another child of the same bundle take its name
+    (a rename or a new item), use propose_bundle with `item_retires` plus
+    `item_updates` or `items`.
 
     Limits: name 200 chars, note 2000 chars.
     At most 20 pending item_retire proposals per connection.

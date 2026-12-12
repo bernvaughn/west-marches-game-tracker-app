@@ -1,9 +1,10 @@
-"""Agent tools: propose bundles of items, shops, stock, one action and
-one quest approved in one step.
+"""Agent tools: propose bundles of items, item updates and retires, shops,
+stock, one action and one quest approved in one step.
 
-A bundle is a single proposal whose children (items, shops, stock, at most one
-downtime action and at most one quest) are approved, rejected or undone together.
-Nothing changes until a club admin approves it.
+A bundle is a single proposal whose children (new items, item updates, item
+retires, shops, stock, at most one downtime action and at most one quest) are
+approved, rejected or undone together. Nothing changes until a club admin
+approves it.
 """
 
 from typing import Any
@@ -64,6 +65,8 @@ def _serialize_children(change: ProposedChange) -> list[dict[str, Any]]:
 def propose_bundle(
     ctx,
     mcp_ctx: Context,
+    item_retires: list[dict] | None = None,
+    item_updates: list[dict] | None = None,
     items: list[dict] | None = None,
     shops: list[dict] | None = None,
     stock: list[dict] | None = None,
@@ -74,8 +77,15 @@ def propose_bundle(
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
-    """Propose a bundle: items, shops, stock, at most one rotation, one
-    downtime action and one quest approved in one step.
+    """Propose a bundle: item retires, item updates, items, shops, stock, at
+    most one rotation, one downtime action and one quest approved in one step.
+
+    Each ``item_retires`` entry retires an existing catalogue item: it takes the
+    ``propose_item_retire`` fields (``name``) plus an optional ``temp_id``
+    (default ``$retire1``, ``$retire2``...). Each ``item_updates`` entry changes
+    an existing item: it takes the ``propose_item_update`` fields (``name`` plus
+    the fields to change, ``new_name`` to rename) plus an optional ``temp_id``
+    (default ``$update1``, ``$update2``...).
 
     Each item takes the ``propose_item`` fields plus a required ``temp_id``
     (for example ``$rope``). Each shop takes the ``propose_shop`` fields plus a
@@ -101,8 +111,16 @@ def propose_bundle(
     ``item_ref`` (temp id of an item in this bundle) in place of ``item_id``.
     A bundle may hold at most one quest.
 
-    Children are created in order: items first, then shops, then stock, then
-    the rotation, then the action, then the quest. An action's reward items and
+    Children are created in order: item retires first, then item updates, then
+    items, then shops, then stock, then the rotation, then the action, then the
+    quest. Validation runs in the same order, so a name freed by an earlier
+    retire or rename can be reused by a later update or new item: retiring
+    "Rope" and renaming "Hempen rope (50 ft)" to "Rope" in one bundle validates
+    and approves in one step. Only one update or retire child may target the
+    same item name. Approving one child alone is refused while a child it
+    depends on is still pending, and the refusal names that child.
+
+    An action's reward items and
     a container's slot options can reference earlier items via
     ``item_ref: "$temp_id"`` in place of ``item_id`` (for example
     ``entries[*].items[*].item_ref`` or ``slots[*].options[*].item_ref``).
@@ -142,6 +160,10 @@ def propose_bundle(
     """
     # Build flat dict and validate via shared helper
     flat = {}
+    if item_retires is not None:
+        flat["item_retires"] = item_retires
+    if item_updates is not None:
+        flat["item_updates"] = item_updates
     if items is not None:
         flat["items"] = items
     if shops is not None:
@@ -162,8 +184,8 @@ def propose_bundle(
 
     if not children_raw:
         raise ToolError(
-            "A bundle needs 1 or more children: provide items, shops, "
-            "stock, a rotation, an action and/or a quest."
+            "A bundle needs 1 or more children: provide item_retires, item_updates, "
+            "items, shops, stock, a rotation, an action and/or a quest."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")
@@ -203,6 +225,22 @@ def propose_bundle(
         if matches:
             warnings.append(f"{temp_id}: {format_similar_warning(matches)}")
             similar_items.append({"temp_id": temp_id, "name": child_name, "matches": matches})
+
+    # Where-used warnings for item_retire children and renames (never blocks)
+    from accounts.permissions import can_see_gm_details
+    from items.where_used import usage_warnings
+
+    can_see_gm = can_see_gm_details(connection.user, club)
+    for child_raw in children_raw:
+        kind = child_raw.get("kind")
+        if kind not in ("item_retire", "item_update"):
+            continue
+        payload = child_raw.get("payload", {})
+        if kind == "item_update" and not payload.get("new_name"):
+            continue
+        temp_id = child_raw.get("temp_id", "")
+        for warn in usage_warnings(club, kind, payload, can_see_gm=can_see_gm):
+            warnings.append(f"{temp_id}: {warn}")
 
     return _serialize(
         change, mcp_ctx, created=created, warnings=warnings, similar_items=similar_items
