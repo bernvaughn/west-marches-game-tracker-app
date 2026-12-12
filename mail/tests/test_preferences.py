@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from accounts.models import Club, Membership
 from mail.models import DoNotEmail, EmailPreference, OneTimeToken
-from mail.preferences import unsubscribe_link, unsubscribe_extra, wants
+from mail.preferences import unsubscribe_extra, unsubscribe_link, wants
 from mail.tokens import peek
 
 

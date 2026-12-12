@@ -236,7 +236,6 @@ def test_session_changed_email_layout():
 
     from datetime import timedelta
 
-
     old_start = session.starts_at - timedelta(days=1)
     new_start = session.starts_at
 

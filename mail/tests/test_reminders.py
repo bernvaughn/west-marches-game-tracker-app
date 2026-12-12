@@ -521,16 +521,16 @@ def test_change_notice_has_calendar_note():
             loc_idx = html.index("Location:")
             note_idx = html.index(note)
             footer_idx = html.index('class="footer"')
-            print(f'DEBUG: Location at {loc_idx}, note at {note_idx}, footer at {footer_idx}')
+            print(f"DEBUG: Location at {loc_idx}, note at {note_idx}, footer at {footer_idx}")
             assert loc_idx < note_idx < footer_idx
         except ValueError as e:
-            print(f'DEBUG: ValueError: {e}')
-            print(f'DEBUG: Location in html: {"Location:" in html}')
-            print(f'DEBUG: Note in html: {note in html}')
-            print(f'DEBUG: Footer in html: {"class=\"footer\"" in html}')
-            if 'footer' in html.lower():
-                idx = html.lower().index('footer')
-                print(f'DEBUG: Found footer at {idx}: {html[max(0,idx-100):idx+100]}')
+            print(f"DEBUG: ValueError: {e}")
+            print(f"DEBUG: Location in html: {'Location:' in html}")
+            print(f"DEBUG: Note in html: {note in html}")
+            print(f"DEBUG: Footer in html: {'class="footer"' in html}")
+            if "footer" in html.lower():
+                idx = html.lower().index("footer")
+                print(f"DEBUG: Found footer at {idx}: {html[max(0, idx - 100) : idx + 100]}")
             raise
 
 
@@ -1415,7 +1415,7 @@ def test_changed_email_no_html_entities_in_text():
 
     msg = EmailMessage.objects.get(kind=EmailMessage.Kind.CHANGE, user=member_user)
     text = msg.payload.text
-    print(f'DEBUG TEXT: {repr(text[:500])}')
+    print(f"DEBUG TEXT: {repr(text[:500])}")
     assert "&amp;" not in text
     assert "&#x27;" not in text
     assert "&lt;" not in text
