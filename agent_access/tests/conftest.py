@@ -174,5 +174,3 @@ def se_coin_bag(se_club):
         coins_max_cp=1000,
         coins_round_cp=10,
     )
-
-
