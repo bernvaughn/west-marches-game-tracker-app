@@ -1,7 +1,11 @@
-This session has been cancelled.
+This session has been cancelled for {{ club.name|safe }}.
 
-{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
+{{ session.title|safe }}
+
+{% include "mail/email/_details.txt" with rows=detail_rows %}
 
 The session is no longer active.
 
 Session cancelled.
+
+{{ extra_text }}

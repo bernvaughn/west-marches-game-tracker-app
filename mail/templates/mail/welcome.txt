@@ -1,7 +1,9 @@
-Welcome to the club!
+Welcome to {{ club.name|safe }}!
 
-{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
+{% include "mail/email/_details.txt" with rows=detail_rows %}
 
 You can now participate in all club activities.
 
 Welcome to the club!
+
+{{ extra_text }}

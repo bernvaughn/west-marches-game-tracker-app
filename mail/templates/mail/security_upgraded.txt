@@ -1,7 +1,9 @@
 Your account has been upgraded to premium status.
 
-{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
+{% include "mail/email/_details.txt" with rows=detail_rows %}
 
 You now have access to all premium features.
 
 Account upgraded to premium.
+
+{{ extra_text }}

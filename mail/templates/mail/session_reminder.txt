@@ -1,11 +1,13 @@
-Reminder: This session is coming up in {{ days }} day{{ days|pluralize }}.
+Reminder: This session is coming up in {{ days }} day{{ days|pluralize }} for {{ club.name|safe }}.
 
-{{ session.title }}
+{{ session.title|safe }}
 
-{% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
+{% include "mail/email/_details.txt" with rows=detail_rows %}
 
 This reminder was sent {{ days }} day{{ days|pluralize }} before the session.
 
 Please make sure you can attend.
 
 Reminder: Session approaching.
+
+{{ extra_text }}

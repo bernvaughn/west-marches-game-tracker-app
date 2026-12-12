@@ -4,6 +4,8 @@
 {% block content %}
 <p style="margin:0 0 16px 0;">This session has been cancelled.</p>
 
+<p style="margin:0 0 16px 0;"><strong>{{ session.title }}</strong></p>
+
 {% include "mail/email/_details.html" with rows=detail_rows margin="16px 0" %}
 
 <p style="margin:16px 0 0 0;">The session is no longer active.</p>
