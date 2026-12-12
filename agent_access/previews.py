@@ -183,6 +183,8 @@ def _item_from_fields(fields):
         coins_min_cp=fields.get("coins_min_cp"),
         coins_max_cp=fields.get("coins_max_cp"),
         coins_round_cp=fields.get("coins_round_cp"),
+        leaves_behind_id=fields.get("leaves_behind_item_id"),
+        leaves_behind_qty=fields.get("leaves_behind_qty", 1) or 1,
     )
 
 
@@ -228,6 +230,8 @@ def _item_changed_fields(base_item, effective_item, payload):
         "coins_min_cp": "coins_min_cp",
         "coins_max_cp": "coins_max_cp",
         "coins_round_cp": "coins_round_cp",
+        "leaves_behind_item_id": "leaves_behind_id",
+        "leaves_behind_qty": "leaves_behind_qty",
     }
     for key, attr in field_attrs.items():
         if key in payload:

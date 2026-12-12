@@ -375,6 +375,8 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "coins_min_cp",
         "coins_max_cp",
         "coins_round_cp",
+        "leaves_behind_item_id",
+        "leaves_behind_qty",
         "note",
         "idempotency_key",
     }

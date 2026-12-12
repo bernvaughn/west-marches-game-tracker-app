@@ -19,6 +19,7 @@ NO_STARTING_EQUIPMENT = {"Moonstone amulet"}
 ITEMS = [
     ("Rope", 100, "🪢", "standard", "", ""),
     ("Healing potion", 5000, "🧪", "common", "potion", ""),
+    ("Empty vial", 5, "🫙", "trivial", "", ""),
     ("Torch", 1, "🔥", "trivial", "", ""),
     ("Longsword", 1500, "🗡️", "fine", "", ""),
     ("Wolf pelt", 200, "🐺", "standard", "", ""),
@@ -126,6 +127,15 @@ def seed(club):
             updated.append("value_units")
         if updated:
             item.save(update_fields=updated)
+
+    # A healing potion leaves an empty vial behind when consumed (filled only
+    # while blank, so an admin change survives a re-run).
+    potion = Item.objects.filter(club=club, name="Healing potion").first()
+    vial = Item.objects.filter(club=club, name="Empty vial").first()
+    if potion is not None and vial is not None and potion.leaves_behind_id is None:
+        potion.leaves_behind = vial
+        potion.leaves_behind_qty = 1
+        potion.save(update_fields=["leaves_behind", "leaves_behind_qty"])
 
     # Fill blank weights on demo items (only while blank).
     for name, weight_hundredths in DEMO_WEIGHTS.items():

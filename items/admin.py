@@ -12,6 +12,7 @@ from ledger.models import LedgerLine
 
 from .coin_range import validate_coin_range
 from .enchanting import GeneratedItemLocked, ensure_hand_editable, is_generated
+from .leaves_behind import MAX_LEAVES_BEHIND_QTY
 from .models import (
     ClubWeightSettings,
     ContainerOpening,
@@ -37,6 +38,14 @@ class ItemAdminForm(forms.ModelForm):
         label="Weight units",
         help_text="How many units the weight covers. 1 for a normal item.",
     )
+    leaves_behind_qty = forms.IntegerField(
+        min_value=1,
+        max_value=MAX_LEAVES_BEHIND_QTY,
+        required=False,
+        initial=1,
+        label="Leaves behind quantity",
+        help_text="How many of the empty item each consumed unit leaves (1-99).",
+    )
 
     class Meta:
         model = Item
@@ -61,6 +70,8 @@ class ItemAdminForm(forms.ModelForm):
             "coins_min_cp",
             "coins_max_cp",
             "coins_round_cp",
+            "leaves_behind",
+            "leaves_behind_qty",
             "tags",
             "sync_warning",
         ]
@@ -70,6 +81,18 @@ class ItemAdminForm(forms.ModelForm):
         # Limit tag choices to the item's club
         if self.instance and self.instance.club_id:
             self.fields["tags"].queryset = ItemTag.objects.filter(club=self.instance.club)
+            # Leaves-behind choices: active items of this club, never the item
+            # itself, plus the current target so saving keeps it selected. A
+            # generated item shows every field read-only, so the field is absent.
+            if "leaves_behind" in self.fields:
+                target_qs = Item.objects.filter(club=self.instance.club, retired=False)
+                if self.instance.pk:
+                    target_qs = target_qs.exclude(pk=self.instance.pk)
+                    if self.instance.leaves_behind_id:
+                        target_qs = target_qs | Item.objects.filter(
+                            pk=self.instance.leaves_behind_id
+                        )
+                self.fields["leaves_behind"].queryset = target_qs.order_by("name")
         if self.instance and self.instance.pk and is_generated(self.instance):
             self.fields["sync_warning"].widget.attrs["readonly"] = True
             self.fields["sync_warning"].required = False
@@ -126,6 +149,18 @@ class ItemAdminForm(forms.ModelForm):
         # Validate weight_units for non-stacked items
         if not cleaned.get("is_stacked") and cleaned.get("weight_units", 1) != 1:
             self.add_error("weight_units", "A non-stacked item must have weight_units = 1.")
+        # Leaves-behind target: same club, not itself, not retired, no loops.
+        # The model clean() also covers this; the form error names the field.
+        target = cleaned.get("leaves_behind")
+        if target is not None and "leaves_behind" not in self.errors:
+            from .leaves_behind import validate_leaves_behind_target
+
+            try:
+                validate_leaves_behind_target(self.instance, target)
+            except ValidationError as exc:
+                self.add_error("leaves_behind", exc.messages)
+        if not target or not cleaned.get("leaves_behind_qty"):
+            cleaned["leaves_behind_qty"] = 1
         return cleaned
 
 

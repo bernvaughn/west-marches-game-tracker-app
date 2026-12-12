@@ -68,6 +68,9 @@ ITEM_CHANGE_KINDS = {"item_update", "item_retire"}
 REF_SPECS = {
     "item_create": [
         ("slots", "options", "item_ref", "item_id", "item"),
+        # Top-level ref: a bundle can create the potion and the vial it leaves
+        # behind together (leaves_behind_ref points at an earlier item_create).
+        (None, None, "leaves_behind_ref", "leaves_behind_item_id", "item"),
     ],
     "downtime_action_create": [
         ("entries", "items", "item_ref", "item_id", "item"),
