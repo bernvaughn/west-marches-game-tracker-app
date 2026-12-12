@@ -128,6 +128,7 @@ def test_retired_base_not_linked_for_player(login, club, player, character):
     base.save()
     # Player holds the generated item
     from ledger.services import Line, record
+
     record(character, "award", [Line(item=gen, quantity=1)])
 
     resp = login(player).get(_detail_url(club, gen.pk))

@@ -215,17 +215,18 @@ class WhereToBuyView(ClubScopedMixin, PermissionMixin, View):
 def _membership_holds_item(membership, item):
     """True if ``membership`` has a positive quantity of ``item`` in the ledger."""
     from django.db import models
+
     from ledger.models import LedgerLine
 
-    return (
+    total = (
         LedgerLine.objects.filter(
             entry__character__owner=membership,
             item=item,
         )
         .aggregate(total=models.Sum("quantity"))
-        .get("total", 0)
-        > 0
+        .get("total")
     )
+    return (total or 0) > 0
 
 
 def _loot_rows(request, item):
