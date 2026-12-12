@@ -12,21 +12,49 @@
   {% csrf_token %}
   {{ form.non_field_errors }}
 
-  <!-- Datalist for item autocomplete -->
-  <datalist id="item-catalogue">
-    {% for item in items %}
-    <option value="{{ item.pk }}" data-name="{{ item.name }}" data-value="{{ item.value_cp }}" {% if item.is_stacked %}data-unit="{{ item.unit_name }}"{% endif %}>
-      {% if item.symbol %}{{ item.symbol }} {% endif %}{% if item.is_stacked %}{{ item.name }} ({{ item.value_cp|coins }} per {{ item.value_units }} {{ item.unit_name }}){% else %}{{ item.name }} ({{ item.value_cp|coins }}){% endif %}
-    </option>
-    {% endfor %}
-  </datalist>
-
   <!-- Hidden loot preview templates for container items -->
   {% for item_pk, rows in loot_previews.items %}
     <template id="loot-preview-{{ item_pk }}">
       {% include "components/loot_rows.html" with rows=rows %}
     </template>
   {% endfor %}
+
+  <!-- Template for a new item row with the shared picker widget -->
+  <template id="item-picker-row-template">
+    <div class="wm-form-row wm-form-row--wide-first wm-item-row">
+      <div class="col-md-5">
+        <label class="form-label mb-1" for="__ID__">Item</label>
+        <div class="wm-item-picker" data-item-picker data-multi="false"
+             data-enchantments-url="{{ enchantments_url }}"
+             data-enchantment-bases-url="{{ enchantment_bases_url }}"
+             data-enchantment-resolve-url="{{ enchantment_resolve_url }}"
+             data-enchanted-rarity=""
+             data-enchanted-starting="0">
+          <input type="hidden" name="__NAME__" id="__ID__" value="">
+          <div class="wm-item-picker-search">
+            <input type="search" name="q" id="__ID___search" class="form-control" placeholder="Search items by name...">
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label mb-1" for="__ID_QTY__">Quantity (units for stacked)</label>
+        <input type="number" class="form-control form-control-sm" name="__NAME_QTY__" id="__ID_QTY__" min="1" value="">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label mb-1" for="__ID_VAL__">Value (cp)</label>
+        <input type="number" class="form-control form-control-sm" name="__NAME_VAL__" id="__ID_VAL__" min="0" value="" placeholder="Override value (optional)">
+      </div>
+      <div class="col-12 wm-loot-slot" hidden></div>
+    </div>
+  </template>
+
+  <script id="wm-bulk-award-config" type="application/json">
+    {
+      "enchantmentsUrl": "{{ enchantments_url|escapejs }}",
+      "enchantmentBasesUrl": "{{ enchantment_bases_url|escapejs }}",
+      "enchantmentResolveUrl": "{{ enchantment_resolve_url|escapejs }}"
+    }
+  </script>
 
   <h2 class="h6">Characters</h2>
   {{ form.characters.errors }}
@@ -97,11 +125,7 @@
       <div class="wm-form-row wm-form-row--wide-first wm-item-row">
         <div class="col-md-5">
           <label class="form-label mb-1" for="id_items_{{ c.pk }}-{{ row.index }}-item">Item</label>
-          <input type="text" class="form-control form-control-sm" name="items_{{ c.pk }}-{{ row.index }}-item"
-                 id="id_items_{{ c.pk }}-{{ row.index }}-item" list="item-catalogue"
-                 placeholder="Search items by name..." value="{{ row.item }}">
-          <input type="hidden" name="items_{{ c.pk }}-{{ row.index }}-item_id"
-                 id="id_items_{{ c.pk }}-{{ row.index }}-item_id" value="{{ row.item_id }}">
+          {{ row.picker_html|safe }}
         </div>
         <div class="col-md-3">
           <label class="form-label mb-1" for="id_items_{{ c.pk }}-{{ row.index }}-quantity">Quantity (units for stacked)</label>

@@ -9,11 +9,13 @@ class ItemLineForm(forms.Form):
     item = forms.ModelChoiceField(queryset=None, required=False)
     quantity = forms.IntegerField(min_value=1, required=False)
 
-    def __init__(self, *args, items, club=None, **kwargs):
+    def __init__(self, *args, items, club=None, allow_enchanted=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["item"].queryset = items
-        if club is not None:
-            self.fields["item"].widget = ItemPickerWidget(club=club)
+        self.fields["item"].widget = ItemPickerWidget(
+            club=club,
+            allow_enchanted=allow_enchanted,
+        )
 
     def clean(self):
         data = super().clean()

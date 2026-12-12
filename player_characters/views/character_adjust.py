@@ -10,6 +10,7 @@ from accounts.scoping import club_get_object_or_404
 from items.containers import loot_preview
 from items.models import Item
 from items.unit_notes import with_unit_summary
+from items.widgets import ItemPickerWidget, _pk_url_template
 from ledger.coins import CoinsField
 from ledger.services import (
     LedgerError,
@@ -168,11 +169,16 @@ def _render_bulk_award(
                 total_forms = 3
 
         item_rows = []
+        # Create a picker widget for this character (club-scoped, allow enchanted)
+        picker_widget = ItemPickerWidget(club=club, allow_enchanted=True)
         for i in range(total_forms):
             item_id = post.get(f"{prefix}-{i}-item_id", "")
             item_text = post.get(f"{prefix}-{i}-item", "")
             quantity = post.get(f"{prefix}-{i}-quantity", "")
             value_override = post.get(f"{prefix}-{i}-value_override", "")
+            # Render the picker widget for this row
+            name = f"{prefix}-{i}-item_id"
+            picker_html = picker_widget.render(name, item_id)
             item_rows.append(
                 {
                     "index": i,
@@ -180,6 +186,7 @@ def _render_bulk_award(
                     "item": item_text,
                     "quantity": quantity,
                     "value_override": value_override,
+                    "picker_html": picker_html,
                 }
             )
 
@@ -206,6 +213,16 @@ def _render_bulk_award(
     for item in items:
         if item.is_container:
             loot_previews[item.pk] = loot_preview(item, True)
+
+    # Compute enchantment URLs for the picker template (used by JS when adding rows)
+    enchantments_url = ""
+    enchantment_bases_url = ""
+    enchantment_resolve_url = ""
+    if club:
+        enchantments_url = reverse("items:picker_enchantments", args=[club.slug])
+        enchantment_bases_url = _pk_url_template("items:picker_enchantment_bases", club)
+        enchantment_resolve_url = _pk_url_template("items:picker_enchantment_resolve", club)
+
     return render(
         request,
         "player_characters/characters/bulk_award.html",
@@ -216,6 +233,9 @@ def _render_bulk_award(
             "club": club,
             "loot_previews": loot_previews,
             "prefill_session": prefill_session,
+            "enchantments_url": enchantments_url,
+            "enchantment_bases_url": enchantment_bases_url,
+            "enchantment_resolve_url": enchantment_resolve_url,
         },
         status=status,
     )
@@ -288,7 +308,7 @@ def bulk_award(request, club_slug):
                     if item_id:
                         formset_data[f"{prefix}-{i}-item"] = item_id
                 item_formset = bulk_item_line_formset(
-                    items, data=formset_data, prefix=prefix, club=request.club
+                    items, data=formset_data, prefix=prefix, club=request.club, allow_enchanted=True
                 )
                 if not item_formset.is_valid():
                     formset_messages = list(item_formset.non_form_errors())
