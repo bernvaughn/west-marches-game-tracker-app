@@ -22,6 +22,7 @@ from starting_equipment.models import (
     StartingEquipmentRequest,
 )
 
+from .enchanting import is_generated
 from .models import ContainerSlotOption, Item
 from .stacked import bundle_label, bundle_price, sale_price, unit_label
 
@@ -175,6 +176,10 @@ def convert_to_stacked(item, factor, unit_name, actor=None):
     """
     if factor < 1:
         raise StackedConversionError("Factor must be at least 1.")
+    if is_generated(item):
+        raise StackedConversionError(
+            f'"{item.name}" is a generated item; edit the base item or the enchantment instead.'
+        )
     unit_name = (unit_name or "").strip()
     if not unit_name:
         raise StackedConversionError("A stacked item needs a unit name.")
