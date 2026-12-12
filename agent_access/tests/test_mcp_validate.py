@@ -667,6 +667,23 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * lim,
         lambda lim: "x" * (lim + 1),
     ),
+    # C5 level grant tool: note/idempotency entries satisfy the completeness
+    # guard; the limits-agreement run skips it below (its base payload is
+    # covered in test_starting_level_kinds.py).
+    (
+        "propose_starting_level_grant",
+        "note",
+        "max_note",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_starting_level_grant",
+        "idempotency_key",
+        "max_idempotency_key",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
     # C6 magic entitlement tool: note/idempotency entries satisfy the completeness
     # guard; the limits-agreement run skips it below (its required band/rarities
     # base payload is covered in test_starting_magic.py).
@@ -1113,7 +1130,11 @@ def test_validate_agrees_with_propose_tool_limits(
     then drives propose at-limit (accepted) and limit+1 (refused).
     Validates that validate agrees.
     """
-    if tool_name in {"propose_starting_level_remove", "propose_starting_magic_entitlement"}:
+    if tool_name in {
+        "propose_starting_level_remove",
+        "propose_starting_magic_entitlement",
+        "propose_starting_level_grant",
+    }:
         pytest.skip("starting equipment tool base payload is covered in its own test module")
     _, secret = gm_connection
 
