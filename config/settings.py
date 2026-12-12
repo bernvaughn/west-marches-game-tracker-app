@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "map",
     "quests",
     "downtime",
+    "wishlist",
     "agent_access",
     "starting_equipment",
     "mail",

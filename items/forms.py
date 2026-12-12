@@ -1,5 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.db.models.functions import Lower
 from django.forms import BaseInlineFormSet, inlineformset_factory
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
@@ -9,7 +11,7 @@ from ledger.coins import CoinsField
 from . import rarity
 from .coin_range import validate_coin_range
 from .magic_types import NONE_LABEL, MagicType
-from .models import ContainerSlot, ContainerSlotOption, Item
+from .models import ContainerSlot, ContainerSlotOption, Item, ItemTag
 from .services import can_toggle_stacked
 from .widgets import ItemPickerWidget
 
@@ -73,7 +75,17 @@ class ItemForm(forms.ModelForm):
         min_value=0,
         label="Weight (hundredths of lb)",
         widget=forms.NumberInput(attrs={"min": 0, "class": "form-control"}),
-        help_text="Weight of one unit in hundredths of a pound. Leave blank if unknown.",
+        help_text=(
+            "Weight of the number of units in 'Weight units' (default 1). Leave blank if unknown."
+        ),
+    )
+    weight_units = forms.IntegerField(
+        required=False,
+        min_value=1,
+        initial=1,
+        label="Weight units",
+        widget=forms.NumberInput(attrs={"min": 1, "class": "form-control"}),
+        help_text="How many units the weight covers. 1 for a normal item.",
     )
     no_starting_equipment = forms.BooleanField(
         required=False,
@@ -93,11 +105,13 @@ class ItemForm(forms.ModelForm):
             "gm_details",
             "rarity",
             "magic_type",
+            "tags",
             "value",
             "is_stacked",
             "unit_name",
             "value_units",
             "weight",
+            "weight_units",
             "coins_min",
             "coins_max",
             "coins_round",
@@ -111,20 +125,43 @@ class ItemForm(forms.ModelForm):
             "gm_details",
             "rarity",
             "magic_type",
+            "tags",
             "value",
             "is_stacked",
             "unit_name",
             "value_units",
             "weight",
+            "weight_units",
             "coins_min",
             "coins_max",
             "coins_round",
         ]
-        widgets = {"rarity": forms.Select(attrs={"data-rarity-select": ""})}
+        widgets = {
+            "rarity": forms.Select(attrs={"data-rarity-select": ""}),
+            "tags": forms.CheckboxSelectMultiple,
+        }
 
     def __init__(self, *args, club, locked_rarity=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
+        # Tags: the club's active tags, plus any retired tag already on the item
+        # (so saving does not drop it silently). A foreign-club id is rejected
+        # by the club-filtered queryset ("Select a valid choice").
+        tag_qs = ItemTag.objects.for_club(club)
+        if self.instance.pk:
+            tag_qs = tag_qs.filter(Q(retired=False) | Q(pk__in=self.instance.tags.values("pk")))
+        else:
+            tag_qs = tag_qs.filter(retired=False)
+        self.fields["tags"].queryset = tag_qs.order_by(Lower("name"))
+        self.fields["tags"].label = "Tags"
+        if self.fields["tags"].queryset.exists():
+            self.fields["tags"].help_text = "Pick any tags that describe this item."
+        else:
+            self.fields[
+                "tags"
+            ].help_text = (
+                "This club has no tags yet. A club admin can add them on the manage tags page."
+            )
         self.fields["rarity"].choices = [("", "—"), *rarity.GROUPS]
         if locked_rarity:
             self.fields["rarity"].initial = locked_rarity
@@ -155,6 +192,7 @@ class ItemForm(forms.ModelForm):
             self.initial["unit_name"] = self.instance.unit_name
             self.initial["value_units"] = self.instance.value_units
             self.initial["weight"] = self.instance.weight_hundredth_lb
+            self.initial["weight_units"] = self.instance.weight_units
             self.initial["coins_min"] = self.instance.coins_min_cp
             self.initial["coins_max"] = self.instance.coins_max_cp
             self.initial["coins_round"] = self.instance.coins_round_cp
@@ -239,10 +277,12 @@ class ItemForm(forms.ModelForm):
             self.instance.is_stacked = True
             self.instance.unit_name = self.cleaned_data.get("unit_name") or ""
             self.instance.value_units = self.cleaned_data.get("value_units") or 1
+            self.instance.weight_units = self.cleaned_data.get("weight_units") or 1
         else:
             self.instance.is_stacked = False
             self.instance.unit_name = ""
             self.instance.value_units = 1
+            self.instance.weight_units = 1
         if "is_container" in self.cleaned_data:
             self.instance.is_container = self.cleaned_data["is_container"]
             is_container = self.cleaned_data["is_container"]

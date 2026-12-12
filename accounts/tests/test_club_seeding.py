@@ -381,6 +381,30 @@ def test_seed_failure_rolls_back_via_direct_call(club, monkeypatch):
     assert Item.objects.filter(club=club).count() == 0
 
 
+def test_tag_srd_items_failure_rolls_back_club(club, monkeypatch):
+    """A failure in tag_srd_items rolls back the whole club seeding."""
+
+    def boom(club, **kwargs):
+        raise StartingEquipmentSeedError("tagging failed")
+
+    monkeypatch.setattr("accounts.club_seeding.tag_srd_items", boom)
+
+    # Nothing seeded yet
+    assert Item.objects.filter(club=club).count() == 0
+    assert ItemTag.objects.filter(club=club).count() == 0
+
+    with pytest.raises(StartingEquipmentSeedError):
+        with transaction.atomic():
+            seed_new_club(club)
+
+    # All rolled back: options, items, tags, starting equipment, general store
+    assert Species.objects.filter(club=club).count() == 0
+    assert CharacterClass.objects.filter(club=club).count() == 0
+    assert Background.objects.filter(club=club).count() == 0
+    assert Item.objects.filter(club=club).count() == 0
+    assert ItemTag.objects.filter(club=club).count() == 0
+
+
 def test_demo_new_club_parity():
     """Demo club and a new club have the same pack names, choice-group
     slugs, General Store stock names, and weighted items."""
@@ -454,6 +478,18 @@ def test_demo_new_club_parity():
         assert demo_weights[name] == weight, (
             f"{name} weight differs: demo={demo_weights[name]} new={weight}"
         )
+
+    # Item tags: demo club and new club carry the same ten SRD tags, and the
+    # same tagged items (e.g. Longsword) carry the same tags on both.
+    demo_tag_names = set(ItemTag.objects.filter(club=demo_club).values_list("name", flat=True))
+    new_tag_names = set(ItemTag.objects.filter(club=new_club).values_list("name", flat=True))
+    assert demo_tag_names == new_tag_names == set(SRD_TAG_NAMES)
+
+    demo_longsword = Item.objects.get(club=demo_club, name="Longsword")
+    new_longsword = Item.objects.get(club=new_club, name="Longsword")
+    assert set(demo_longsword.tags.values_list("name", flat=True)) == set(
+        new_longsword.tags.values_list("name", flat=True)
+    )
 
 
 def test_demo_weighted_items_are_not_on_new_club():
