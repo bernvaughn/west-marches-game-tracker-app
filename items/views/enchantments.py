@@ -2,6 +2,7 @@
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.db.models import Count
+from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -26,13 +27,19 @@ class EnchantmentListView(ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        return Enchantment.objects.filter(club=self.request.club).annotate(
+        # By default, hide retired enchantments
+        show_retired = self.request.GET.get("show_retired") == "true"
+        queryset = Enchantment.objects.filter(club=self.request.club)
+        if not show_retired:
+            queryset = queryset.filter(retired=False)
+        return queryset.annotate(
             generated_count=Count("generated_items")
         ).order_by("retired", "name_pattern")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["club"] = self.request.club
+        context["show_retired"] = self.request.GET.get("show_retired") == "true"
         return context
 
 
@@ -129,43 +136,46 @@ class EnchantmentEditView(UpdateView):
 @method_decorator(club_admin_required, name="dispatch")
 class EnchantmentRetireView(View):
     """Retire an enchantment."""
-    @require_POST
-    def post(self, request, pk):
+    def post(self, request, pk, **kwargs):
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
         enchantment = get_object_or_404(Enchantment.objects.filter(club=request.club), pk=pk)
         enchantment.retired = True
         enchantment.save(update_fields=["retired"])
         messages.success(request, "Enchantment retired.")
         if is_htmx(request):
             return hx_response(trigger={"enchantmentsChanged": True})
-        return redirect("items:enchantments")
+        return redirect("items:enchantments", club_slug=request.club.slug)
 
 
 @method_decorator(club_admin_required, name="dispatch")
 class EnchantmentRestoreView(View):
     """Restore a retired enchantment."""
-    @require_POST
-    def post(self, request, pk):
+    def post(self, request, pk, **kwargs):
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
         enchantment = get_object_or_404(Enchantment.objects.filter(club=request.club), pk=pk)
         enchantment.retired = False
         enchantment.save(update_fields=["retired"])
         messages.success(request, "Enchantment restored.")
         if is_htmx(request):
             return hx_response(trigger={"enchantmentsChanged": True})
-        return redirect("items:enchantments")
+        return redirect("items:enchantments", club_slug=request.club.slug)
 
 
 @method_decorator(club_admin_required, name="dispatch")
 class EnchantmentDeleteView(View):
     """Delete an enchantment."""
-    @require_POST
-    def post(self, request, pk):
+    def post(self, request, pk, **kwargs):
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
         enchantment = get_object_or_404(Enchantment.objects.filter(club=request.club), pk=pk)
         item_count = enchantment.generated_count
         enchantment.delete()
         messages.success(request, f"Deleted {enchantment.name_pattern}. Removed from {item_count} generated items.")
         if is_htmx(request):
             return hx_response(trigger={"enchantmentsChanged": True, "appModalClose": True})
-        return redirect("items:enchantments")
+        return redirect("items:enchantments", club_slug=request.club.slug)
 
 
 def _sync_enchantment(enchantment):
@@ -179,7 +189,7 @@ def _sync_enchantment(enchantment):
 
 
 @club_admin_required
-def enchantment_preview(request):
+def enchantment_preview(request, **kwargs):
     """Preview view for enchantment form values."""
     if request.method == "POST":
         form = EnchantmentForm(request.POST, club=request.club)

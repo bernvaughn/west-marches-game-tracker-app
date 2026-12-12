@@ -133,7 +133,7 @@ def test_enchantment_create_form_valid(club_admin_user, client, club):
     response = client.post(url, {
         "name_pattern": "{base} +1",
         "flat_cp": 100,
-        "rarity": "Common",
+        "rarity": "common",
         "description": "Test enchantment",
         "choices": "Choice1\nChoice2",
         "choice_label": "Choice Type",
@@ -151,7 +151,7 @@ def test_enchantment_create_form_invalid(club_admin_user, client, club):
     response = client.post(url, {
         "name_pattern": "",  # Missing name pattern
         "flat_cp": 100,
-        "rarity": "Common",
+        "rarity": "common",
         "description": "Test enchantment",
         "choices": "",
         "choice_label": "",
@@ -185,7 +185,8 @@ def test_enchantment_list_shows_generated_count(club_admin_user, client, club, e
     """Test that the generated count is displayed correctly."""
     # Create some items for this enchantment
     for i in range(5):
-        ItemFactory.create(club=club, enchantment=enchantment)
+        base_item = ItemFactory.create(club=club, name=f"Base Item {i}")
+        make_generated_item(base_item, enchantment)
     
     client.force_login(club_admin_user)
     url = reverse("items:enchantments", args=[club.slug])
@@ -205,11 +206,11 @@ def test_enchantment_preview_shows_correct_info(club_admin_user, client, club, e
     
     # Simulate form submission for preview
     response = client.post(
-        reverse("items:enchantment_preview"),
+        reverse("items:enchantment_preview", args=[club.slug]),
         {
             "name_pattern": "{base} +1",
             "flat_cp": 100,
-            "rarity": "Common",
+            "rarity": "common",
             "description": "Test enchantment",
             "choices": "Choice1\nChoice2",
             "choice_label": "Choice Type",
