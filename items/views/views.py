@@ -1,3 +1,4 @@
+from fractions import Fraction
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.contrib import messages
@@ -40,6 +41,7 @@ from ..services import (
     delete_or_retire,
 )
 from ..usage import ownership_counts
+from ..weights import weight_per_unit_key
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -109,12 +111,22 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
             own = counts.get(i.pk)
             i.owner_count = own.characters if own else 0
             i.held_total = own.held if own else 0
-        # Sort by weight
+        # Sort by weight (per-unit for stacked items)
         weight_sort = request.GET.get("weight", "")
         if weight_sort == "asc":
-            items.sort(key=lambda i: (i.weight_hundredth_lb is None, i.weight_hundredth_lb or 0))
+            items.sort(
+                key=lambda i: (
+                    weight_per_unit_key(i) is None,
+                    weight_per_unit_key(i) or Fraction(0),
+                )
+            )
         elif weight_sort == "desc":
-            items.sort(key=lambda i: (i.weight_hundredth_lb is None, -(i.weight_hundredth_lb or 0)))
+            items.sort(
+                key=lambda i: (
+                    weight_per_unit_key(i) is None,
+                    -(weight_per_unit_key(i) or Fraction(0)),
+                )
+            )
         # Build filter parts: magic_type, no_weight, validated tags, q
         filter_parts = []
         if magic_type:
