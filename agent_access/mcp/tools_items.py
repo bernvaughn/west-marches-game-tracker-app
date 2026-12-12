@@ -107,6 +107,10 @@ def propose_item(
 
     Units: weight_lb is the weight of weight_units units in pounds
     (e.g., 2.0 for 1,000 ball bearings).
+    value_cp is the price of value_units units, not of one unit (value_units
+    defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
+    value_units=20, unit_name=arrow. Weight works the same way: weight_lb is
+    the weight of weight_units units.
     value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
@@ -238,6 +242,10 @@ def propose_item_update(
 
     Units: weight_lb is the weight of weight_units units in pounds
     (e.g., 2.0 for 1,000 ball bearings).
+    value_cp is the price of value_units units, not of one unit (value_units
+    defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
+    value_units=20, unit_name=arrow. Weight works the same way: weight_lb is
+    the weight of weight_units units.
     value_cp is in copper pieces.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.

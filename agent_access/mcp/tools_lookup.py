@@ -185,6 +185,25 @@ def search_items(
     `rarity` and `weight` (no `gm_details`, `loot` or `description`).
     Use the returned `id` in `propose_awards`. If no catalogue item fits the
     loot, call `propose_item` instead of guessing.
+
+    Price and weight fields: value_cp is the price of value_units units, not
+    of one unit (value_units defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
+    value_units=20, unit_name=arrow. Weight works the same way: weight_lb is
+    the weight of weight_units units.
+    Item reads return several weight fields, and none of them is the weight of a
+    single unit. weight_hundredth_lb is the stored weight in hundredths of a
+    pound for weight_units units (None means not listed). weight_units says how
+    many units that weight covers (default 1). weight_lb (get_item only) is the
+    same weight in pounds as a two-decimal string (for example "0.50"), or None
+    when not listed. weight is a display string: for a stacked item
+    "0.50 lb per 1,000 ball bearings" (the bundle rate for weight_units units),
+    for a non-stacked item "1.3 lb", or "not listed" when no weight is set.
+    weight_per_unit (search_items, stacked rows only) is the same display string
+    as weight, so it is the bundle rate per weight_units units, not the weight of
+    one single unit.
+    Compact rows return only `weight`; full rows also return
+    `weight_hundredth_lb`, `weight_units` and, for stacked items,
+    `weight_per_unit`. `weight_lb` is not returned here (use `get_item`).
     """
     rarity = (rarity or "").strip()
     if rarity and rarity not in RARITIES:
@@ -471,6 +490,22 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
     `coin_range` (formatted range text, "" when none) and formatted
     `coins_min`, `coins_max`, `coins_round` (None when unset). The range is
     never GM-masked.
+
+    Price and weight fields: value_cp is the price of value_units units, not
+    of one unit (value_units defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
+    value_units=20, unit_name=arrow. Weight works the same way: weight_lb is
+    the weight of weight_units units.
+    Item reads return several weight fields, and none of them is the weight of a
+    single unit. weight_hundredth_lb is the stored weight in hundredths of a
+    pound for weight_units units (None means not listed). weight_units says how
+    many units that weight covers (default 1). weight_lb (get_item only) is the
+    same weight in pounds as a two-decimal string (for example "0.50"), or None
+    when not listed. weight is a display string: for a stacked item
+    "0.50 lb per 1,000 ball bearings" (the bundle rate for weight_units units),
+    for a non-stacked item "1.3 lb", or "not listed" when no weight is set.
+    weight_per_unit (search_items, stacked rows only) is the same display string
+    as weight, so it is the bundle rate per weight_units units, not the weight of
+    one single unit.
     """
     item = Item.objects.for_club(ctx.club).filter(pk=item_id).first()
     if not item:

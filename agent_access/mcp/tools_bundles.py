@@ -120,6 +120,10 @@ def propose_bundle(
     Units: item weight_lb in pounds, value_cp in copper; downtime cost in points,
     entry weight is relative chance; shop percents are percent (100 = 100%);
     quest reward coins in copper.
+    value_cp is the price of value_units units, not of one unit (value_units
+    defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
+    value_units=20, unit_name=arrow. Weight works the same way: weight_lb is
+    the weight of weight_units units. This applies to each item in the bundle.
     Coin amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp.
     Each item accepts coins_min_cp, coins_max_cp, coins_round_cp (all in copper)
     for an optional coin range on a container.
