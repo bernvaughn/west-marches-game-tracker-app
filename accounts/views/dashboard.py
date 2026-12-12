@@ -6,7 +6,12 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 
-from accounts.dashboard_providers import build_header_stats, get_provider, get_providers
+from accounts.dashboard_providers import (
+    build_header_stats,
+    get_provider,
+    get_providers,
+    provider_enabled,
+)
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_get_object_or_404
 from downtime.models import DowntimePointEntry
@@ -30,6 +35,8 @@ def _get_dashboard_context(request, club, character, membership):
     providers = []
     for provider in get_providers():
         if provider.key == "header":
+            continue
+        if not provider_enabled(provider, club):
             continue
         if provider.should_show(request, club, character, membership):
             ctx = provider.get_context(request, club, character, membership)
@@ -166,6 +173,9 @@ def dashboard_partial(request, club_slug, provider_key):
     if provider is None:
         raise Http404(f"Provider '{provider_key}' not found.")
 
+    if not provider_enabled(provider, club):
+        raise Http404(f"Provider '{provider_key}' not available.")
+
     if not provider.should_show(request, club, character, membership):
         raise Http404(f"Provider '{provider_key}' not available.")
 
@@ -190,7 +200,7 @@ def character_preview(request, club_slug, pk):
         raise Http404("Not your character.")
 
     # Build preview data using shared helper
-    stats = build_header_stats(character)
+    stats = build_header_stats(character, club=request.club)
 
     return JsonResponse(
         {
