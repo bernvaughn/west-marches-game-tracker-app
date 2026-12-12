@@ -16,6 +16,15 @@ from .views import (
     RetireView,
     WhereToBuyView,
 )
+from .enchantments import (
+    EnchantmentListView,
+    EnchantmentCreateView,
+    EnchantmentEditView,
+    EnchantmentRetireView,
+    EnchantmentRestoreView,
+    EnchantmentDeleteView,
+    enchantment_preview,
+)
 
 __all__ = [
     "IndexView",
@@ -32,4 +41,11 @@ __all__ = [
     "LootCardsPickerView",
     "LootCardsPrintView",
     "PickerSearchView",
+    "EnchantmentListView",
+    "EnchantmentCreateView",
+    "EnchantmentEditView",
+    "EnchantmentRetireView",
+    "EnchantmentRestoreView",
+    "EnchantmentDeleteView",
+    "enchantment_preview",
 ]

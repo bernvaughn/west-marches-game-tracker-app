@@ -12,57 +12,59 @@ def client():
 
 
 @pytest.fixture
-def club_admin_user(db):
-    from accounts.models import User
-    return User.objects.create_user(
-        username="clubadmin",
-        password="testpass123",
-        is_club_admin=True,
-    )
-
-
-@pytest.fixture
-def player_user(db):
-    from accounts.models import User
-    return User.objects.create_user(
-        username="player",
-        password="testpass123",
-    )
-
-
-@pytest.fixture
-def other_club_admin_user(db):
-    from accounts.models import User
-    return User.objects.create_user(
-        username="otherclubadmin",
-        password="testpass123",
-        is_club_admin=True,
-    )
-
-
-@pytest.fixture
-def other_club_user(db):
-    from accounts.models import User
-    return User.objects.create_user(
-        username="otherclubuser",
-        password="testpass123",
-    )
-
-
-@pytest.fixture
 def club(db):
     from accounts.models import Club
     return Club.objects.create(slug="testclub")
 
 
 @pytest.fixture
-def enchantment(db):
-    return EnchantmentFactory.create(club=db, name_pattern="{base} +1")
+def club_admin_user(db, club):
+    from accounts.models import User, Membership
+    user = User.objects.create_user(
+        email="clubadmin@test.com",
+        password="testpass123",
+        display_name="Club Admin",
+    )
+    Membership.objects.create(user=user, club=club, is_club_admin=True)
+    return user
 
 
 @pytest.fixture
-def item(db):
-    return ItemFactory.create(club=db, name="Base Item")
+def player_user(db, club):
+    from accounts.models import User, Membership
+    user = User.objects.create_user(
+        email="player@test.com",
+        password="testpass123",
+        display_name="Player",
+    )
+    Membership.objects.create(user=user, club=club, is_club_admin=False)
+    return user
+
+
+@pytest.fixture
+def other_club_admin_user(db):
+    from accounts.models import User, Membership, Club
+    user = User.objects.create_user(
+        email="otherclubadmin@test.com",
+        password="testpass123",
+        display_name="Other Club Admin",
+    )
+    club = Club.objects.create(slug="otherclub")
+    Membership.objects.create(user=user, club=club, is_club_admin=True)
+    return user
+
+
+@pytest.fixture
+def other_club_user(db):
+    from accounts.models import User, Membership, Club
+    user = User.objects.create_user(
+        email="otherclubuser@test.com",
+        password="testpass123",
+        display_name="Other Club User",
+    )
+    club = Club.objects.create(slug="otherclub")
+    Membership.objects.create(user=user, club=club, is_club_admin=False)
+    return user
 
 
 def test_enchantment_list_url(club_admin_user, client, club):

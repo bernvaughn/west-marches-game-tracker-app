@@ -21,6 +21,36 @@ class ItemTagFactory:
         return ItemTag.objects.create(club=club, name=name, **kw)
 
 
+class ItemFactory:
+    """Create items with unique default names per call."""
+
+    _counter = 0
+
+    @classmethod
+    def create(cls, club, name=None, **kw):
+        if name is None:
+            cls._counter += 1
+            name = f"item-{cls._counter}"
+        defaults = {"club": club, "value_cp": 0, "retired": False, "is_container": False}
+        defaults.update(kw)
+        return Item.objects.create(club=club, name=name, **defaults)
+
+
+class EnchantmentFactory:
+    """Create enchantments with unique default names per call."""
+
+    _counter = 0
+
+    @classmethod
+    def create(cls, club, name_pattern=None, **kw):
+        if name_pattern is None:
+            cls._counter += 1
+            name_pattern = f"{base} +{cls._counter}"
+        defaults = {"club": club, "name_pattern": name_pattern, "flat_cp": 0, "rarity": "common"}
+        defaults.update(kw)
+        return Enchantment.objects.create(**defaults)
+
+
 def _get_or_create_item(club, name, **kw):
     defaults = {"club": club, "value_cp": 0, "retired": False, "is_container": False}
     defaults.update(kw)

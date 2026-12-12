@@ -1,8 +1,10 @@
 """Enchantment views for club admins."""
 from django.contrib import messages
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.http import require_POST
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView
@@ -11,9 +13,11 @@ from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
 from items.models import Enchantment, Item
 from items.enchantment_forms import EnchantmentForm
+from items.enchanting import generated_name
 from items.models import ItemTag
 
 
+@method_decorator(club_admin_required, name="dispatch")
 class EnchantmentListView(ListView):
     """List all enchantments for the club, with retired toggle."""
     model = Enchantment
@@ -32,6 +36,7 @@ class EnchantmentListView(ListView):
         return context
 
 
+@method_decorator(club_admin_required, name="dispatch")
 class EnchantmentCreateView(CreateView):
     """Create a new enchantment."""
     model = Enchantment
@@ -39,9 +44,17 @@ class EnchantmentCreateView(CreateView):
     template_name = "items/enchantments/form.html"
     success_url = "items:enchantments"
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["club"] = self.request.club
+        return kwargs
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["club"] = self.request.club
+        context["enchantments_url"] = reverse("items:enchantments", kwargs={"club_slug": self.request.club.slug})
+        # Eligible bases for preview: items that can be enchanted
+        context["eligible_bases"] = Item.objects.filter(club=self.request.club).order_by("name")
         return context
 
     def form_valid(self, form):
@@ -66,6 +79,7 @@ class EnchantmentCreateView(CreateView):
         return self.form_invalid(form)
 
 
+@method_decorator(club_admin_required, name="dispatch")
 class EnchantmentEditView(UpdateView):
     """Edit an enchantment."""
     model = Enchantment
@@ -73,9 +87,17 @@ class EnchantmentEditView(UpdateView):
     template_name = "items/enchantments/form.html"
     success_url = "items:enchantments"
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["club"] = self.request.club
+        return kwargs
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["club"] = self.request.club
+        context["enchantments_url"] = reverse("items:enchantments", kwargs={"club_slug": self.request.club.slug})
+        # Eligible bases for preview: items that can be enchanted
+        context["eligible_bases"] = Item.objects.filter(club=self.request.club).order_by("name")
         return context
 
     def form_valid(self, form):
@@ -100,6 +122,7 @@ class EnchantmentEditView(UpdateView):
         return self.form_invalid(form)
 
 
+@method_decorator(club_admin_required, name="dispatch")
 class EnchantmentRetireView(View):
     """Retire an enchantment."""
     @require_POST
@@ -113,6 +136,7 @@ class EnchantmentRetireView(View):
         return redirect("items:enchantments")
 
 
+@method_decorator(club_admin_required, name="dispatch")
 class EnchantmentRestoreView(View):
     """Restore a retired enchantment."""
     @require_POST
@@ -126,6 +150,7 @@ class EnchantmentRestoreView(View):
         return redirect("items:enchantments")
 
 
+@method_decorator(club_admin_required, name="dispatch")
 class EnchantmentDeleteView(View):
     """Delete an enchantment."""
     @require_POST
@@ -149,10 +174,11 @@ def _sync_enchantment(enchantment):
         pass
 
 
+@club_admin_required
 def enchantment_preview(request):
     """Preview view for enchantment form values."""
     if request.method == "POST":
-        form = EnchantmentForm(request.POST, club=request.POST.get('club'))
+        form = EnchantmentForm(request.POST, club=request.club)
         if form.is_valid():
             # Create a temporary enchantment to preview
             unsaved_enchantment = form.save(commit=False)
@@ -161,7 +187,7 @@ def enchantment_preview(request):
                 try:
                     base_item = Item.objects.filter(club=request.club, pk=int(sample_base)).first()
                     if base_item:
-                        generated_name = items.enchanting.generated_name(
+                        generated_name = generated_name(
                             base_item, unsaved_enchantment, 
                             request.POST.get('first_choice', '') if request.POST.get('first_choice') else ''
                         )
