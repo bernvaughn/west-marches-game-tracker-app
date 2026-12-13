@@ -62,9 +62,7 @@ def enchantment_create(request, club_slug):
 @club_admin_required
 def enchantment_edit(request, club_slug, pk):
     """Edit an existing enchantment."""
-    enchantment = get_object_or_404(
-        Enchantment.objects.filter(club=request.club), pk=pk
-    )
+    enchantment = get_object_or_404(Enchantment.objects.filter(club=request.club), pk=pk)
     if request.method == "POST":
         form = EnchantmentForm(request.club, data=request.POST, instance=enchantment)
         if form.is_valid():

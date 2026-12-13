@@ -346,13 +346,13 @@ def test_enchantment_edit_page(client, db, club, club_admin, login):
     assert "Edit EditPattern{base}" in response.context["page_title"]
     form = response.context["form"]
     # Verify fields are populated
-    assert form["name_pattern"].value == "EditPattern{base}"
-    assert form["flat"].value == 100
-    assert form["rarity"].value == "common"
-    assert form["description"].value == "Original description"
-    assert form["choices"].value == "Fire\nCold"
-    assert form["choice_label"].value == "Damage type"
-    assert form["tags_added"].value.count(tag_a) == 1
+    assert form["name_pattern"].value() == "EditPattern{base}"
+    assert form["flat"].value() == 100
+    assert form["rarity"].value() == "common"
+    assert form["description"].value() == "Original description"
+    assert form["choices"].value() == "Fire\nCold"
+    assert form["choice_label"].value() == "Damage type"
+    assert tag_a.pk in form["tags_added"].value()
 
 
 @pytest.mark.story("U215")
@@ -410,7 +410,7 @@ def test_enchantment_edit_duplicate_pattern(client, db, club, club_admin, login)
         flat_cp=100,
     )
     # Create another enchantment with a different pattern
-    enc2 = Enchantment.objects.create(
+    Enchantment.objects.create(
         club=club,
         name_pattern="Other{base}Pattern",
         flat_cp=150,
@@ -430,7 +430,7 @@ def test_enchantment_edit_duplicate_pattern(client, db, club, club_admin, login)
 
 
 @pytest.mark.story("U215")
-def test_enchantment_edit_access_controls(client, db, club, club_admin, game_master, player):
+def test_enchantment_edit_access_controls(client, db, club, club_admin, game_master, player, login):
     """Only club admin can access edit page."""
     # Create an enchantment to test with
     enc = Enchantment.objects.create(
@@ -438,7 +438,8 @@ def test_enchantment_edit_access_controls(client, db, club, club_admin, game_mas
         name_pattern="Test{base}",
         flat_cp=100,
     )
-    # Admin can access
+    # Admin can access - need to log in as admin first
+    client = login(club_admin)
     resp = client.get(reverse("items:enchantment_edit", args=[club.slug, enc.pk]))
     assert resp.status_code == 200
 
