@@ -4,36 +4,30 @@ This module provides functions to build email contexts for the newsletter remind
 """
 
 from django.urls import reverse
+from django.utils import timezone
 
-from accounts.models import Club
+from accounts.models import Membership
+from mail.builders import render_email
 from newsletter.access import newsletter_available
-from newsletter.notice_sent import NoticeSent
 from newsletter.models import NewsletterIssue
-from play_sessions.core import can_manage_sessions
 from play_sessions.models import PlaySession
 
 
-def build_email_context(session: PlaySession, user) -> dict:
+def build_email_context(session: PlaySession, user, issue: NewsletterIssue) -> dict:
     """Build email context for newsletter reminder.
 
     Args:
         session: The PlaySession instance
         user: The recipient user
+        issue: The NewsletterIssue instance
 
     Returns:
         dict with 'subject', 'text', 'html', 'issue_url', 'club', 'session', 'issue', 'document', 'membership', 'user', 'subject', 'kind'
+        or empty dict if any check fails
     """
     # Get the club and check if newsletter is available
     club = session.club
     if not newsletter_available(club):
-        return {}
-
-    # Get the post-session issue for this session
-    try:
-        issue = NewsletterIssue.objects.get(
-            session=session, kind=NewsletterIssue.Kind.POST
-        )
-    except NewsletterIssue.DoesNotExist:
         return {}
 
     # Check if user has permission to manage sessions (GM or admin or superuser)
@@ -42,33 +36,24 @@ def build_email_context(session: PlaySession, user) -> dict:
 
     # Build absolute issue URL
     issue_url = reverse(
-        "newsletter:issue", 
+        "newsletter:issue",
         kwargs={"club_slug": club.slug, "pk": issue.pk}
     )
 
     # Build subject
     subject = f"{club.name} newsletter: {session.title} (post)"
 
-    # Build email bodies
+    # Check if session is within 2-14 days ago and effective end is after cutoff
     from newsletter.utils import get_release_cutoff
-    from play_sessions.core import Coalesce
+    cutoff = get_release_cutoff()
 
     # Get effective end of session (after ends_at or starts_at)
-    effective_end = Coalesce("ends_at", "starts_at")
-    cutoff = get_release_cutoff()
-    
-    # Check if session is within 2-14 days ago and effective end is after cutoff
-    now = timezone.now()
-    if not (effective_end > cutoff):
+    effective_end = session.ends_at or session.starts_at
+    if effective_end <= cutoff:
         return {}
 
     # Get membership for deduping
-    membership = None
-    for m in Membership.objects.filter(club=club):
-        if m.user.id == user.id:
-            membership = m
-            break
-    
+    membership = Membership.objects.filter(club=club, user=user).first()
     if not membership:
         return {}
 
@@ -78,11 +63,26 @@ def build_email_context(session: PlaySession, user) -> dict:
         "session": session,
         "issue": issue,
         "issue_url": issue_url,
-        "document": issue.frozen if issue.frozen else issue.selection,  # simplified
+        "document": issue.frozen if issue.frozen else issue.selection,
         "membership": membership,
         "user": user,
         "subject": subject,
         "kind": "post",
     }
-    
-    return context
+
+    # Render email using mail's render_email (includes base context, extras, unsubscribe)
+    subject, text, html = render_email("newsletter_reminder", "newsletter_reminder/newsletter_reminder", context, club)
+
+    return {
+        "subject": subject,
+        "text": text,
+        "html": html,
+        "issue_url": issue_url,
+        "club": club,
+        "session": session,
+        "issue": issue,
+        "document": context["document"],
+        "membership": membership,
+        "user": user,
+        "kind": "post",
+    }

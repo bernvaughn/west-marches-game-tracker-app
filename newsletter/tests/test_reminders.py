@@ -1,15 +1,15 @@
 """Tests for newsletter reminder functionality."""
 
 from datetime import timedelta
-from unittest.mock import MagicMock, patch
 
 import pytest
-from django.core.management import call_command
 from django.utils import timezone
 
 from accounts.models import Club, Membership, User
+from mail.models import EmailPreference
 from mail.models import NoticeSent
 from newsletter.models import NewsletterIssue
+from newsletter.reminders import send_newsletter_reminders
 from newsletter.utils import get_release_cutoff
 from play_sessions.models import PlaySession
 
@@ -38,50 +38,55 @@ def test_send_newsletter_reminders_sends_emails():
         status=NewsletterIssue.Status.DRAFT,
     )
     
-    # Create a GM user
+    # Create a GM user with membership
     gm_user = User.objects.create_user(
         email="gm@example.com",
         password="testpassword123",
-        is_superuser=False
+        is_superuser=False,
     )
-    # Set username manually since it's derived from email
     gm_user.username = "gm_user"
     gm_user.save()
     
-    # Create a regular user (not GM/admin)
+    gm_membership = Membership.objects.create(
+        user=gm_user,
+        club=club,
+        is_game_master=True,
+    )
+    
+    # Create a regular user (not GM/admin) with membership
     regular_user = User.objects.create_user(
         email="regular@example.com",
         password="testpassword123",
     )
-    # Set username manually since it's derived from email
     regular_user.username = "regular_user"
     regular_user.save()
+    
+    Membership.objects.create(
+        user=regular_user,
+        club=club,
+    )
     
     # Create another GM user who is opted out of newsletter
     opt_out_user = User.objects.create_user(
         email="opt_out@example.com",
         password="testpassword123",
     )
-    # Set username manually since it's derived from email
     opt_out_user.username = "opt_out_user"
     opt_out_user.save()
     
-    # Opt out of newsletter
-    membership = Membership.objects.create(
+    opt_out_membership = Membership.objects.create(
         user=opt_out_user,
         club=club,
+        is_game_master=True,
     )
-    newsletter_pref = EmailPreference.objects.create(
-        membership=membership,
+    EmailPreference.objects.create(
+        membership=opt_out_membership,
         kind="newsletter",
         enabled=False,
     )
     
-    # Get the release cutoff (should be now - 2 days)
-    cutoff = get_release_cutoff()
-    
-    # Call the function
-    sent_count = call_command("run_mail_jobs")
+    # Call the function directly
+    sent_count = send_newsletter_reminders()
     
     # Should send 1 email (only to GM user who is opted in)
     assert sent_count == 1
@@ -93,12 +98,6 @@ def test_send_newsletter_reminders_sends_emails():
         key=key, 
         user=gm_user
     ).exists()
-    
-    # Check that no email was sent to regular user (not GM/admin)
-    # This would require additional checks in the test
-    
-    # Check that no email was sent to opted-out user
-    # (would require checking that they're not in the eligible_users set)
 
 
 @pytest.mark.django_db
@@ -124,18 +123,23 @@ def test_send_newsletter_reminders_excludes_published_issues():
         status=NewsletterIssue.Status.PUBLISHED,
     )
     
-    # Create a GM user
+    # Create a GM user with membership
     gm_user = User.objects.create_user(
         email="gm@example.com",
         password="testpassword123",
-        is_superuser=False
+        is_superuser=False,
     )
-    # Set username manually since it's derived from email
     gm_user.username = "gm_user"
     gm_user.save()
     
-    # Call the function
-    sent_count = call_command("run_mail_jobs")
+    Membership.objects.create(
+        user=gm_user,
+        club=club,
+        is_game_master=True,
+    )
+    
+    # Call the function directly
+    sent_count = send_newsletter_reminders()
     
     # Should send 0 emails since the issue is already published
     assert sent_count == 0
@@ -182,18 +186,23 @@ def test_send_newsletter_reminders_respects_time_window():
         status=NewsletterIssue.Status.DRAFT,
     )
     
-    # Create a GM user
+    # Create a GM user with membership
     gm_user = User.objects.create_user(
         email="gm@example.com",
         password="testpassword123",
-        is_superuser=False
+        is_superuser=False,
     )
-    # Set username manually since it's derived from email
     gm_user.username = "gm_user"
     gm_user.save()
     
-    # Call the function
-    sent_count = call_command("run_mail_jobs")
+    Membership.objects.create(
+        user=gm_user,
+        club=club,
+        is_game_master=True,
+    )
+    
+    # Call the function directly
+    sent_count = send_newsletter_reminders()
     
     # Should only send 1 email (to valid_session)
     assert sent_count == 1
