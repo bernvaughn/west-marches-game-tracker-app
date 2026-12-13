@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Remove Confirmation · {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-6">
+      <div class="card wm-card">
+        <div class="card-body">
+          <h2 class="h4 mb-4">Remove Confirmation</h2>
+
+          <p class="text-danger">
+            Are you sure you want to remove <strong>{{ pet.name }}</strong>?
+          </p>
+
+          <p class="mt-3">
+            This will mark the pet as <strong>removed</strong>. It will no longer be active, shown to others, or editable.
+          </p>
+
+          <p class="mt-3">
+            <strong>Note:</strong> A removed pet keeps its history and award information.
+          </p>
+
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'pets:detail' club_slug pet.id %}">
+            <button type="submit" class="btn btn-danger">
+              Confirm Remove
+            </button>
+            <a href="{% url 'pets:detail' club_slug pet.id %}" class="btn btn-secondary ms-2">
+              Cancel
+            </a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

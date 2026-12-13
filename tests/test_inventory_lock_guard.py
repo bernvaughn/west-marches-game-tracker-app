@@ -711,6 +711,8 @@ SITES: dict[str, str] = {
     "agent_access/services/confirm::confirm_batch": "exempt:MCP agent batch confirm",
     "agent_access/services/reversal::reverse_batch": "exempt:admin reversal",
     "downtime/services::spend": "exempt:downtime stays unlocked",
+    "downtime/services::choose": "exempt:downtime stays unlocked",
+    "downtime/services::finish": "exempt:downtime stays unlocked",
     "items/services::convert_to_stacked": "exempt:admin item conversion",
     "items/services_rename/merge_items::_merge_items": "exempt:admin merge items",
     "player_items/resolve::resolve": "exempt:player item resolve",

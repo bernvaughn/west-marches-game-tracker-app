@@ -18,10 +18,31 @@ from agent_access.mcp.limits import (
     MAX_INT,
     MAX_NAME,
 )
+from shops.buildings import Building
 
 from .base import ChangeInvalid, DiffRow, validate_name  # noqa: F401 (re-exported)
 
 FIELDS = ["name", "description", "cost", "start_date", "end_date"]
+
+
+BUILDING_LABELS = dict(Building.choices)
+
+
+def validate_building(value, *, default=None):
+    if default is not None and value in (None, ""):
+        return default
+    if value not in Building.values:
+        message = f"{value!r} is not a valid building. Valid values: {', '.join(Building.values)}."
+        raise ChangeInvalid(message, errors={"building": message})
+    return value
+
+
+def fields_match(current, recorded, *, details=()):
+    """Compare snapshots, allowing older records to omit building."""
+    recorded_fields = {key: value for key, value in recorded.items() if key not in details}
+    if "building" not in recorded_fields:
+        current = {key: value for key, value in current.items() if key != "building"}
+    return current == recorded_fields
 
 
 def _parse_date(value):
@@ -40,10 +61,15 @@ def _date_iso(value):
     return value.isoformat() if isinstance(value, date) else str(value)
 
 
+CREATE_FIELDS = [*FIELDS, "building"]
+DEFAULT_BUILDING = Building.INN
+
+
 def action_fields(action) -> dict:
     """Read a DowntimeAction's proposal fields as JSON-safe values."""
     return {
         "name": action.name,
+        "building": action.building,
         "description": action.description,
         "cost": action.cost,
         "start_date": _date_iso(action.start_date),
@@ -204,7 +230,7 @@ def validate_entries(club, entries):
 def entries_snapshot(action):
     """Return the action's reward table as JSON-safe rows, ordered by order, id."""
     rows = []
-    for entry in action.entries.all().order_by("order", "id"):
+    for entry in action.plain_entries().order_by("order", "id"):
         rows.append(
             {
                 "label": entry.label,
@@ -239,7 +265,7 @@ def replace_entries(action, entries):
     item_rows = Item.objects.for_club(action.club).in_bulk(item_ids) if item_ids else {}
 
     with transaction.atomic():
-        action.entries.all().delete()
+        action.plain_entries().delete()
         for index, entry in enumerate(entries):
             entry_obj = DowntimeEntry.objects.create(
                 action=action,

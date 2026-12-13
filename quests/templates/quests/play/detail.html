@@ -2,7 +2,8 @@
 {% block title %}{{ quest.name }}{% endblock %}
 {% block content %}
 {% url 'quests:index' club.slug as index_url %}
-{% if is_admin %}{% url 'quests:edit' club.slug quest.pk as edit_url %}{% include "components/page_header.html" with title=quest.name back_url=index_url back_label="Back to quests" action_url=edit_url action_label="Edit quest" action_icon="pencil" %}{% else %}{% include "components/page_header.html" with title=quest.name back_url=index_url back_label="Back to quests" %}{% endif %}
-{% include "quests/_notice.html" with large=True hide_title=True %}
+{% url 'shops:index' club.slug as town_url %}
+{% if is_admin %}{% url 'quests:edit' club.slug quest.pk as edit_url %}{% include "components/page_header.html" with title=quest.name back_url=town_url back_label="Back to Town" action_url=edit_url action_label="Edit quest" action_icon="pencil" %}{% else %}{% include "components/page_header.html" with title=quest.name back_url=town_url back_label="Back to Town" %}{% endif %}
+{% include "quests/_notice.html" with large=True hide_title=True find_in_town_url=find_in_town_url club_left=club_left %}
 {% include "quests/play/_turn_in_card.html" %}
 {% endblock %}

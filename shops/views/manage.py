@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -7,8 +8,14 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.services import StackedPricingService
-from shops.forms.manage import ShopForm, StockAddForm, StockEditForm, StreetSettingsForm
-from shops.models import Shop, ShopStock
+from shops.forms.manage import (
+    FixtureBuildingForm,
+    ShopForm,
+    StockAddForm,
+    StockEditForm,
+    StreetSettingsForm,
+)
+from shops.models import Shop, ShopStock, TownFixture
 from shops.services import (
     open_shops,
     ordered_shops,
@@ -17,7 +24,10 @@ from shops.services import (
     set_street_layout,
 )
 from shops.street_kinds import street_kind_enabled
+from shops.town import town_places
 from shops.views.browse import STREET_ROW, effective_gaps, street_lots, street_stalls
+
+PLACE_KINDS = ("shop", "quest", "downtime", "cartographer", "graveyard")
 
 
 def _back(club_slug, shop):
@@ -50,8 +60,10 @@ def street_settings(request, club_slug):
 
 @club_admin_required
 def street_editor(request, club_slug):
-    """Drag-and-drop grid to set the club's shop street order visually.
-    Admin can add/remove blank lots before each club shop.
+    """Drag-and-drop grid to set the club's place street order visually.
+
+    Lists shops, quests, downtime actions, cartographer and graveyard in one
+    list. Admin can add/remove blank lots before each place.
     """
     club = request.club
     min_gap = club.street_min_gap
@@ -59,7 +71,6 @@ def street_editor(request, club_slug):
     stall_gap = club.street_stall_gap
 
     # Determine if gap controls are disabled (max_gap=0 or min==max).
-    # Save button is always enabled so admins can still reorder when max_gap=0.
     gap_controls_disabled = max_gap == 0
     if gap_controls_disabled:
         gap_controls_disabled_reason = "Maximum gap is 0, so no blank lots are allowed."
@@ -69,79 +80,124 @@ def street_editor(request, club_slug):
     else:
         gap_controls_disabled_reason = ""
 
+    today = timezone.localdate()
+
     if request.method == "POST":
-        # Parse ordered shop IDs
-        raw = request.POST.getlist("shop_order")
+        # Parse ordered place keys (shop:12, quest:3, downtime:5, cartographer, graveyard)
+        # Backward compatibility: shop_order uses bare shop IDs
+        raw = request.POST.getlist("place_order")
+        if not raw:
+            raw = request.POST.getlist("shop_order")
         ordered = []
         for value in raw:
             ordered.extend([part.strip() for part in value.split(",") if part.strip()])
 
-        # Build gaps list aligned with valid, de-duplicated shop ids
+        # Build gaps map keyed by place key
         gap_map = {}
-        for shop_id in ordered:
-            gap_val = request.POST.get(f"gap_{shop_id}")
+        for place_key in ordered:
+            gap_val = request.POST.get(f"gap_{place_key}")
             if gap_val is not None:
                 try:
-                    gap_map[shop_id] = int(gap_val)
+                    gap_map[place_key] = int(gap_val)
                 except (TypeError, ValueError):
-                    gap_map[shop_id] = None
+                    gap_map[place_key] = None
             else:
-                gap_map[shop_id] = None
+                gap_map[place_key] = None
 
-        # Build ordered list of valid, de-duplicated shop ids and their gaps
-        club_shop_ids = {str(s.pk) for s in club.shops.all()}
+        # Build ordered list of valid, de-duplicated place keys and their gaps
         valid_ordered = []
         valid_gaps = []
         seen = set()
-        for shop_id in ordered:
-            if shop_id not in club_shop_ids or shop_id in seen:
+        for place_key in ordered:
+            if place_key in seen:
                 continue
-            seen.add(shop_id)
-            valid_ordered.append(shop_id)
-            valid_gaps.append(gap_map.get(shop_id))
+            seen.add(place_key)
+            valid_ordered.append(place_key)
+            valid_gaps.append(gap_map.get(place_key))
 
         # set_street_layout handles no-op internally (skips write if layout unchanged)
         set_street_layout(club, valid_ordered, valid_gaps, min_gap=min_gap, max_gap=max_gap)
-        messages.success(request, "Street layout saved.")
 
+        # Save fixture building changes
+        for kind in ("cartographer", "graveyard"):
+            building = request.POST.get(f"{kind}-building")
+            if building:
+                fixture, _created = TownFixture.objects.get_or_create(
+                    club=club,
+                    kind=kind,
+                    defaults={
+                        "building": building,
+                        "street_position": 0,
+                    },
+                )
+                if fixture.building != building:
+                    fixture.building = building
+                    fixture.save(update_fields=["building"])
+
+        messages.success(request, "Street layout saved.")
         return redirect("shops:street_editor", club_slug=club_slug)
 
-    shops = ordered_shops(club_queryset(request, Shop))
+    # GET: build gap rows for all place types
+    places = town_places(club, today)
 
     # Belt and braces: if the shop building kind is off, show no shops.
-    # The URL middleware already 404s the shops namespace when shops are
-    # off, but this also covers direct calls.
     if not street_kind_enabled(club, "shop"):
-        shops = shops.none()
+        places = [p for p in places if p.kind != "shop"]
 
     stalls = street_stalls(club)
 
-    # Build gap_rows for template: (shop, gap, is_open, min_gap_for_slot)
-    today = timezone.localdate()
-    open_shop_ids = set(open_shops(club, today).values_list("pk", flat=True))
-    gaps = effective_gaps(shops, min_gap=min_gap, max_gap=max_gap)
+    # Build gap_rows for template: one row per place (all kinds)
+    shop_places = [p.obj for p in places if p.kind == "shop"]
+    gaps = effective_gaps(
+        shop_places,
+        min_gap=min_gap,
+        max_gap=max_gap,
+    )
+    gap_index = 0
     gap_rows = []
-    is_open_by_shop_id = {}
-    for idx, (shop, gap) in enumerate(zip(shops, gaps, strict=False)):
-        slot_min_gap = 0 if idx == 0 else min_gap
+    fixture_forms = {}
+
+    for place in places:
+        if place.kind == "shop":
+            gap = gaps[gap_index] if gap_index < len(gaps) else 0
+            slot_min_gap = 0 if gap_index == 0 else min_gap
+            gap_index += 1
+        else:
+            # For non-shop places, use their current position-based gap
+            gap = place.position if place.position is not None else 0
+            slot_min_gap = 0
+
         gap_rows.append(
             {
-                "shop": shop,
+                "place_key": f"{place.kind}:{place.id}" if place.id is not None else place.kind,
+                "place_id": place.id,
+                "place_kind": place.kind,
+                "place_name": place.name,
+                "place_visible": place.visible,
+                "place_hidden_reason": place.hidden_reason,
                 "gap": gap,
-                "is_open": shop.pk in open_shop_ids,
                 "slot_min_gap": slot_min_gap,
             }
         )
-        is_open_by_shop_id[str(shop.pk)] = shop.pk in open_shop_ids
+
+    # Fixture building forms for cartographer and graveyard
+    fixtures = {f.kind: f for f in TownFixture.objects.for_club(club)}
+    for kind in ("cartographer", "graveyard"):
+        fixture = fixtures.get(kind)
+        fixture_forms[kind] = FixtureBuildingForm(fixture=fixture) if fixture else None
 
     lots = street_lots(
-        shops,
+        shop_places,
         stalls,
         min_gap=min_gap,
         max_gap=max_gap,
         stall_gap=stall_gap,
         per_row=STREET_ROW,
     )
+
+    open_shop_ids = set(open_shops(club, today).values_list("pk", flat=True))
+    is_open_by_shop_id = {str(pk): pk in open_shop_ids for pk in open_shop_ids}
+
     # Annotate each shop lot with its open flag so the template can mark closed shops.
     for lot in lots:
         if lot.get("shop"):
@@ -152,7 +208,7 @@ def street_editor(request, club_slug):
         "shops/manage/street_editor.html",
         {
             "lots": lots,
-            "shops": shops,
+            "places": places,
             "stalls": stalls,
             "gap_rows": gap_rows,
             "min_gap": min_gap,
@@ -163,17 +219,20 @@ def street_editor(request, club_slug):
             "gap_controls_disabled_reason": gap_controls_disabled_reason,
             "is_open_by_shop_id": is_open_by_shop_id,
             "building_keys": [v for v, _ in Shop.Building.choices],
+            "fixture_forms": fixture_forms,
         },
     )
 
 
 @club_admin_required
 def shop_create(request, club_slug):
-    form = ShopForm(request.POST or None)
+    form = ShopForm(request.POST or None, club=request.club)
     if request.method == "POST" and form.is_valid():
-        shop = form.save(commit=False)
-        shop.club = request.club
-        shop.save()
+        with transaction.atomic():
+            shop = form.save(commit=False)
+            shop.club = request.club
+            shop.save()
+            form.save_departments(shop)
         messages.success(request, "Shop created.")
         return _back(club_slug, shop)
     return render(request, "shops/manage/shop_form.html", {"form": form})
@@ -182,9 +241,11 @@ def shop_create(request, club_slug):
 @club_admin_required
 def shop_edit(request, club_slug, shop_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
-    form = ShopForm(request.POST or None, instance=shop)
+    form = ShopForm(request.POST or None, instance=shop, club=request.club)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        with transaction.atomic():
+            form.save()
+            form.save_departments(shop)
         messages.success(request, "Shop saved.")
         return _back(club_slug, shop)
     rows = []
@@ -231,7 +292,7 @@ def stock_edit(request, club_slug, shop_id, stock_id):
     stock = club_get_object_or_404(request, ShopStock, pk=stock_id, shop=shop)
     form = StockEditForm(request.POST or None, instance=stock)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        stock = form.save()
         messages.success(request, "Stock saved.")
         return _back(club_slug, shop)
     return render(

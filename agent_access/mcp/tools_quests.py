@@ -43,6 +43,7 @@ def propose_quest(
     rewards: list[dict] | None = None,
     note: str = "",
     idempotency_key: str = "",
+    building: str | None = None,
 ) -> dict[str, Any]:
     """Propose a new quest. It is not usable until a club admin approves it.
 
@@ -62,6 +63,9 @@ def propose_quest(
 
     `item_ref` is a temporary id (e.g., "$sword") that resolves to an item created
     earlier in the same bundle. Outside a bundle, only `item_id` works.
+
+    Use a building key from describe_mcp allowed_values.buildings.
+    An omitted or blank building uses guild_hall.
 
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending quest_create proposals per connection.
@@ -91,6 +95,8 @@ def propose_quest(
             raise ToolError("max_per_character must be a whole number.") from err
 
     raw = {"name": name}
+    if building is not None:
+        raw["building"] = building
     if description:
         raw["description"] = description
     if start_date:
@@ -133,11 +139,12 @@ def propose_quest_update(
     rewards: list[dict] | None = None,
     note: str = "",
     idempotency_key: str = "",
+    building: str | None = None,
 ) -> dict[str, Any]:
     """Change named fields of one quest.
 
     Identifies the quest by name (case-insensitive). At least one of
-    description, start_date, end_date, max_completions, max_per_character,
+    building, description, start_date, end_date, max_completions, max_per_character,
     requirements or rewards must be provided.
     Nothing changes until a club admin approves it.
 
@@ -154,6 +161,9 @@ def propose_quest_update(
     earlier in the same bundle. Outside a bundle, only `item_id` works.
 
     Refused if the quest changed since the proposal (stale) at approval time.
+
+    Use a building key from describe_mcp allowed_values.buildings.
+    Omit building to keep the current value.
 
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending quest_update proposals per connection.
@@ -183,6 +193,8 @@ def propose_quest_update(
             raise ToolError("max_per_character must be a whole number.") from err
 
     raw = {"name": name}
+    if building is not None:
+        raw["building"] = building
     if description is not None:
         raw["description"] = description
     if start_date is not None:
@@ -200,7 +212,7 @@ def propose_quest_update(
 
     if len(raw) == 1:
         raise ToolError(
-            "At least one of description, start_date, end_date, "
+            "At least one of building, description, start_date, end_date, "
             "max_completions, max_per_character, requirements or rewards "
             "must be provided."
         )

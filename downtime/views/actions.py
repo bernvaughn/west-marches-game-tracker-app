@@ -2,7 +2,7 @@
 
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.urls import path
 from django.utils import timezone
@@ -19,7 +19,7 @@ def actions(request, club_slug):
     rows = [
         {"action": a, "status": a.status_on(today), "count": a.entry_count}
         for a in DowntimeAction.objects.for_club(request.club).annotate(
-            entry_count=Count("entries")
+            entry_count=Count("entries", filter=Q(entries__outcome__isnull=True))
         )
     ]
     return render(request, "downtime/manage/list.html", {"rows": rows})

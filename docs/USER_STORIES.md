@@ -3567,6 +3567,9 @@ This round adds user stories for pets. It is docs only: it changes no code, no t
 - `docs/USER_STORIES.md`: adds Round 49, stories U270 to U289.
 - `docs/DATA_MODEL.md`: adds a pets note under player_characters (pet, pet history) and a club sale percentage note under accounts.
 
+### Build status
+The pet feature is now built. Demo pets, admin registration, separation tests, and documentation updates are complete.
+
 ### Out of scope
 1. Code, templates, migrations; the build story.
 2. Trading, gifting, or lending between players.

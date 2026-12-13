@@ -3,7 +3,7 @@
 from django.contrib import messages
 from django.db.models import Q
 from django.http import Http404
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -45,8 +45,8 @@ def _reward_type(action):
     entries), or neither.
     Entries are expected to be prefetched by the caller.
     """
-    can_coins = any(entry.coins > 0 for entry in action.entries.all())
-    can_items = any(entry.items.exists() for entry in action.entries.all())
+    can_coins = any(entry.coins > 0 for entry in action.plain_rows())
+    can_items = any(entry.items.exists() for entry in action.plain_rows())
     if can_coins and can_items:
         return "mixed"
     if can_coins:
@@ -54,6 +54,40 @@ def _reward_type(action):
     if can_items:
         return "items"
     return "mixed"
+
+
+def _get_awards_summary(action, character, *, holdings=None):
+    from downtime.adventure.awards import action_awards
+
+    return action_awards(action, character, holdings=holdings)
+
+
+def _result_context(res, spin=False):
+    entry = res.entry
+    items = list(entry.items.select_related("item")) if entry else []
+    return {
+        "result": res,
+        "entry": entry,
+        "items": items,
+        "wheel": wheel_payload(res) if spin else None,
+        "spin": spin,
+        "balance": services.balance(res.character),
+        "coin_balance": ledger_services.coin_balance(res.character),
+    }
+
+
+def _result_response(request, res, spin=False):
+    return render_modal_or_page(
+        request,
+        "downtime/play/_result_modal.html",
+        "downtime/play/result.html",
+        _result_context(res, spin),
+    )
+
+
+def _back_to_play(request):
+    url = reverse("downtime:play", args=[request.club.slug])
+    return htmx_or_redirect(request, url)
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -68,22 +102,24 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         reward_types = request.GET.getlist("reward")
         avails = request.GET.getlist("availability")
 
-        qs = (
-            self.get_club_queryset(DowntimeAction)
-            .filter(entries__isnull=False)
-            .distinct()
-            .prefetch_related("entries__items__item")
+        # Get actions with plain entries OR adventure (root prompt)
+        plain_qs = self.get_club_queryset(DowntimeAction).with_plain_entries().prefetch_plain()
+        adventure_qs = (
+            self.get_club_queryset(DowntimeAction).filter(prompts__is_root=True).distinct()
         )
+
         if avails:
             cond = Q()
             if "now" in avails:
                 cond |= _live_q(today)
             if "upcoming" in avails:
                 cond |= Q(start_date__gt=today)
-            qs = qs.filter(cond)
+            plain_qs = plain_qs.filter(cond)
+            adventure_qs = adventure_qs.filter(cond)
         else:
             # No availability chip: keep the current behavior (live actions only).
-            qs = qs.live_on(today)
+            plain_qs = plain_qs.live_on(today)
+            adventure_qs = adventure_qs.live_on(today)
 
         if costs:
             cond = Q()
@@ -93,19 +129,59 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 cond |= Q(cost=2)
             if "3+" in costs:
                 cond |= Q(cost__gte=3)
-            qs = qs.filter(cond)
+            plain_qs = plain_qs.filter(cond)
+            adventure_qs = adventure_qs.filter(cond)
 
-        actions = list(qs)
         if reward_types:
-            wanted = set(reward_types)
-            actions = [a for a in actions if _reward_type(a) in wanted]
+            # Reward type filter only applies to plain actions
+            plain_actions = list(plain_qs)
+            filtered_plain = []
+            for action in plain_actions:
+                rtype = _reward_type(action)
+                if rtype in reward_types:
+                    filtered_plain.append(action)
+            plain_qs = filtered_plain
+        else:
+            plain_actions = list(plain_qs)
+            filtered_plain = plain_actions
+
+        adventure_actions = list(adventure_qs)
+
+        # Combine, avoiding duplicates (action with both plain entries and adventure)
+        seen = set()
+        actions = []
+        for action in filtered_plain + adventure_actions:
+            if action.pk not in seen:
+                seen.add(action.pk)
+                actions.append(action)
 
         cards = []
         for action in actions:
-            rewards = [
-                {"entry": e, "percent": p, "items": list(e.items.all())}
-                for e, p in services.chances(action.entries.all())
-            ]
+            is_adventure = action.is_adventure
+            has_plain = action.plain_entries().exists()
+
+            if has_plain and not is_adventure:
+                # Pure plain action - show D10 table
+                rewards = [
+                    {"entry": e, "percent": p, "items": list(e.items.all())}
+                    for e, p in services.chances(action.plain_rows())
+                ]
+                awards_summary = None
+            elif is_adventure:
+                # Adventure action - show awards summary, no D10 table
+                rewards = []
+                if character:
+                    from ledger.services import item_quantities
+
+                    holdings = item_quantities(character)
+                else:
+                    holdings = None
+                awards_summary = _get_awards_summary(action, character, holdings=holdings)
+            else:
+                # Should not happen, but fallback
+                rewards = []
+                awards_summary = None
+
             reason = ""
             if character is None:
                 reason = "You have no character."
@@ -113,7 +189,19 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 reason = life.act_block_reason(character)
             elif balance < action.cost:
                 reason = "Not enough downtime points."
-            cards.append({"action": action, "rewards": rewards, "reason": reason})
+            cards.append(
+                {
+                    "action": action,
+                    "rewards": rewards,
+                    "reason": reason,
+                    "awards_summary": awards_summary,
+                    "is_adventure": is_adventure,
+                    "has_plain": has_plain,
+                    "is_live": action.is_live_on(today),
+                    "find_in_town_url": reverse("shops:index", args=[request.club.slug])
+                    + f"#town-downtime-{action.pk}",
+                }
+            )
         ctx = {
             "cards": cards,
             "character": character,
@@ -135,33 +223,6 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "downtime/play/index.html",
             ctx,
         )
-
-
-def _result_context(res, spin=False):
-    entry = res.entry
-    items = list(entry.items.select_related("item")) if entry else []
-    return {
-        "result": res,
-        "entry": entry,
-        "items": items,
-        "wheel": wheel_payload(res) if spin else None,
-        "balance": services.balance(res.character),
-        "coin_balance": ledger_services.coin_balance(res.character),
-    }
-
-
-def _result_response(request, res, spin=False):
-    return render_modal_or_page(
-        request,
-        "downtime/play/_result_modal.html",
-        "downtime/play/result.html",
-        _result_context(res, spin),
-    )
-
-
-def _back_to_play(request):
-    url = reverse("downtime:play", args=[request.club.slug])
-    return htmx_or_redirect(request, url)
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -191,6 +252,11 @@ class ResultView(ClubScopedMixin, PermissionMixin, View):
         res = self.get_club_object_or_404(DowntimeResult, pk=pk)
         if not self.can_view_inventory(request.user, res.character):
             raise Http404
+        if is_htmx(request) and request.GET.get("fragment") == "body":
+            # Spin completion fetches this URL and swaps in only the result panel.
+            return render(
+                request, "downtime/play/_result_body.html", _result_context(res, spin=False)
+            )
         return _result_response(request, res)
 
 

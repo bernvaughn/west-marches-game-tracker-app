@@ -3,11 +3,16 @@
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .downtime_action import (
+    BUILDING_LABELS,
+    fields_match,
+    validate_building,
     validate_dates,
     validate_description,
     validate_name,
 )
 from .quest import (
+    CREATE_FIELDS,
+    DEFAULT_BUILDING,
     FIELDS,
     _date_iso,
     open_name_clash,
@@ -40,7 +45,7 @@ def validate(club, raw: dict) -> dict:
     """
     errors = {}
 
-    unknown = set(raw.keys()) - set(FIELDS) - {"requirements", "rewards"}
+    unknown = set(raw.keys()) - set(CREATE_FIELDS) - {"requirements", "rewards"}
     if unknown:
         errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
 
@@ -75,6 +80,12 @@ def validate(club, raw: dict) -> dict:
         else:
             errors["limits"] = str(exc)
         max_completions = max_per_character = None
+
+    try:
+        building = validate_building(raw.get("building"), default=DEFAULT_BUILDING)
+    except ChangeInvalid as exc:
+        errors["building"] = str(exc)
+        building = None
 
     # Validate requirements and rewards - they now collect their own errors
     try:
@@ -116,6 +127,7 @@ def validate(club, raw: dict) -> dict:
 
     return {
         "name": name,
+        "building": building,
         "description": description or "",
         "start_date": _date_iso(start_date) if start_date else None,
         "end_date": _date_iso(end_date) if end_date else None,
@@ -140,6 +152,7 @@ def apply(change, actor):
     from quests.models import Quest
 
     fields = {k: change.effective_payload[k] for k in FIELDS}
+    fields["building"] = change.effective_payload.get("building", DEFAULT_BUILDING)
 
     clash = open_name_clash(change.club, fields["name"])
     if clash is not None:
@@ -174,7 +187,7 @@ def undo(change, actor) -> None:
     if quest is None:
         raise ChangeNotUndoable("The quest no longer exists")
 
-    if quest_fields(quest) != {k: change.applied[k] for k in FIELDS}:
+    if not fields_match(quest_fields(quest), change.applied, details=("requirements", "rewards")):
         raise ChangeNotUndoable("The quest was edited after it was created")
 
     if requirements_snapshot(quest) != change.applied.get("requirements", []):
@@ -196,14 +209,17 @@ def diff(change) -> list[DiffRow]:
     payload = change.effective_payload or {}
     labels = {
         "name": "Name",
+        "building": "Building",
         "description": "Description",
         "start_date": "Start date",
         "end_date": "End date",
         "max_completions": "Max completions",
         "max_per_character": "Max per character",
     }
-    for field in FIELDS:
+    for field in CREATE_FIELDS:
         value = payload.get(field)
+        if field == "building":
+            value = BUILDING_LABELS.get(value or DEFAULT_BUILDING)
         rows.append(DiffRow(label=labels[field], before="—", after=fmt_value(value)))
     rows.extend(requirement_diff_rows(change.club, [], payload.get("requirements", [])))
     rows.extend(reward_diff_rows(change.club, [], payload.get("rewards", [])))

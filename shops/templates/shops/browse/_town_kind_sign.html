@@ -1,0 +1,6 @@
+{% comment %}wm-kind-sign: the kind label with a decorative icon for one Town building.
+The label is rendered as text, so the sign reads with images off. {% endcomment %}
+<span class="wm-kind-sign wm-kind-sign--{{ sign_color }}">
+  {% include "components/icon.html" with name=kind_icon %}
+  <span class="wm-kind-sign-label">{{ kind_label }}</span>
+</span>

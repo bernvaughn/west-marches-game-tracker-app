@@ -64,21 +64,44 @@ NOT_BUILT = [n for n in EXPECTED_NAMES if n not in ("corral", "activate", "renam
 
 
 def test_member_get_returns_not_built(club, player, login):
-    """A GET by a member returns 200 with 'Not built yet' for every stubbed view.
+    """A GET by a member returns 200 with 'Not built yet' for stub views.
 
-    ``pets:corral``, ``activate``, ``rename`` and ``show`` are built in this
-    slice and render real pages, so they are excluded here and covered by
-    ``pets/tests/test_corral.py``. ``shared`` is built by the shared-view
-    slice and is also excluded.
+    The corral slice (corral, activate, rename, show) is built and renders real
+    pages. The detail slice (detail, edit, remove, reassign) is built and
+    returns 404 for non-existent pet ID 1. The shared/manage/create/copy
+    views are also built (return 403 for players). Skip all of these.
     """
     client = login(player)
-    for name in NOT_BUILT:
-        if name == "shared":
-            continue  # U280: shared view is built
+    skip_names = {
+        "corral",
+        "activate",
+        "rename",
+        "show",
+        "detail",
+        "edit",
+        "remove",
+        "reassign",
+        "shared",
+        "manage",
+        "create",
+        "copy",
+    }
+    stub_names = [n for n in EXPECTED_NAMES if n not in skip_names]
+    for name in stub_names:
         url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
         response = client.get(url)
         assert response.status_code == 200, f"{name}: {response.status_code}"
         assert "Not built yet" in response.content.decode()
+
+
+def test_built_views_refuse_players(club, player, login):
+    """manage, create and copy are built: a player gets 403, not 'Not built yet'."""
+    client = login(player)
+    for name, args in (("manage", []), ("create", []), ("copy", [1])):
+        url = reverse(f"pets:{name}", args=[club.slug, *args])
+        response = client.get(url)
+        assert response.status_code == 403, f"{name}: {response.status_code}"
+        assert "Not built yet" not in response.content.decode()
 
 
 def test_anonymous_redirects_to_login(club):

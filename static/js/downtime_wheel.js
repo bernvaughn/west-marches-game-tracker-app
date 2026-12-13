@@ -18,6 +18,16 @@
     result.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
   }
 
+  function fetchResult(result) {
+    if (!result) return;
+    result.hidden = false;
+    result.focus({ preventScroll: true });
+    revealResult(result);
+    var url = result.dataset.resultUrl;
+    if (!url) return;
+    htmx.ajax("GET", url, { target: "[data-wheel-result]", swap: "outerHTML" });
+  }
+
   function soundOn() {
     try { return localStorage.getItem(SOUND_KEY) === "on"; } catch (e) { return false; }
   }
@@ -59,9 +69,7 @@
     function finish() {
       if (done) return;
       done = true;
-      result.hidden = false;
-      result.focus({ preventScroll: true });
-      revealResult(result);
+      fetchResult(result);
       nearMiss(data);
       burst(data);
       playDing();
@@ -169,9 +177,9 @@
         // Reveal result after modal has layout.
         var modal = fig.closest(".modal");
         if (modal && !modal.classList.contains("show")) {
-          modal.addEventListener("shown.bs.modal", function () { revealResult(result); }, { once: true });
+          modal.addEventListener("shown.bs.modal", function () { fetchResult(result); }, { once: true });
         } else {
-          requestAnimationFrame(function () { revealResult(result); });
+          fetchResult(result);
         }
         return;
       }

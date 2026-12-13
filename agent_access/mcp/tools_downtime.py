@@ -71,6 +71,7 @@ def propose_downtime_action(
     entries: list[dict] | None = None,
     note: str = "",
     idempotency_key: str = "",
+    building: str | None = None,
 ) -> dict[str, Any]:
     """Propose a new downtime action. It is not usable until a club admin approves it.
 
@@ -87,6 +88,9 @@ def propose_downtime_action(
     At most 25 entries and 20 items per entry. An entry with no coins and no
     items is allowed (it pays nothing). Unknown item ids are refused.
     Weight is a relative chance, not a percent.
+
+    Use a building key from describe_mcp allowed_values.buildings.
+    An omitted or blank building uses inn.
 
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending downtime action proposals per connection.
@@ -112,6 +116,8 @@ def propose_downtime_action(
             raise ToolError("cost must be a whole number.") from err
 
     raw = {"name": name}
+    if building is not None:
+        raw["building"] = building
     if description:
         raw["description"] = description
     if cost is not None:
@@ -148,11 +154,12 @@ def propose_downtime_action_update(
     entries: list[dict] | None = None,
     note: str = "",
     idempotency_key: str = "",
+    building: str | None = None,
 ) -> dict[str, Any]:
     """Change named fields of one downtime action.
 
     Identifies the action by name (case-insensitive). At least one of
-    description, cost, start_date, end_date or entries must be provided.
+    building, description, cost, start_date, end_date or entries must be provided.
     Nothing changes until a club admin approves it.
 
     `entries` replaces the whole reward table when provided; omit it to leave
@@ -163,6 +170,9 @@ def propose_downtime_action_update(
     Weight is a relative chance, not a percent.
 
     Refused if the action changed since the proposal (stale) at approval time.
+
+    Use a building key from describe_mcp allowed_values.buildings.
+    Omit building to keep the current value.
 
     Limits: name 200 chars, description 5000 chars, note 2000 chars.
     At most 20 pending downtime_action_update proposals per connection.
@@ -188,6 +198,8 @@ def propose_downtime_action_update(
             raise ToolError("cost must be a whole number.") from err
 
     raw = {"name": name}
+    if building is not None:
+        raw["building"] = building
     if description is not None:
         raw["description"] = description
     if cost is not None:
@@ -201,7 +213,8 @@ def propose_downtime_action_update(
 
     if len(raw) == 1:
         raise ToolError(
-            "At least one of description, cost, start_date, end_date or entries must be provided."
+            "At least one of building, description, cost, start_date, end_date or entries "
+            "must be provided."
         )
 
     return submit_proposal(

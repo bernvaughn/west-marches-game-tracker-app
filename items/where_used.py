@@ -8,8 +8,8 @@ the can_see_gm flag.
 from typing import Any
 
 from accounts.scoping import club_queryset
-from downtime.models import DowntimeEntryItem
-from items.models import ContainerSlotOption, Item
+from downtime.models import AdventureChoice, DowntimeEntryItem
+from items.models import ContainerSlotOption, Item, ItemTag
 from player_characters.models import JunkMark
 from quests.models import QuestRequirement, QuestReward
 from shops.models import ShopStock
@@ -87,7 +87,7 @@ def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
     quest_reward_data = _get_quest_rewards(club, item)
 
     # 5. Downtime rewards (DowntimeEntryItem.item)
-    downtime_data = _get_downtime_rewards(club, item)
+    downtime_data = _get_downtime_rewards(club, item, can_see_gm=can_see_gm)
 
     # 6. Starting equipment (class lines, background lines, magic options)
     starting_eq_data = _get_starting_equipment(club, item)
@@ -95,7 +95,10 @@ def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
     # 6b. Items that leave this one behind when consumed
     leaves_behind_data = _get_leaves_behind_from(club, item)
 
-    # 7. Counts only
+    # 7. Adventure gates (AdventureChoice.gate_item)
+    adventure_gates_data = _get_adventure_gates(club, item)
+
+    # 8. Counts only
     counts_data = _get_counts(club, item)
 
     # Calculate totals
@@ -107,6 +110,7 @@ def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
         + downtime_data["total"]
         + starting_eq_data["total"]
         + leaves_behind_data["total"]
+        + adventure_gates_data["total"]
     )
     total_references = list_totals
 
@@ -125,6 +129,8 @@ def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
         "starting_equipment_total": starting_eq_data["total"],
         "leaves_behind_from": leaves_behind_data["rows"],
         "leaves_behind_from_total": leaves_behind_data["total"],
+        "adventure_gates": adventure_gates_data["rows"],
+        "adventure_gates_total": adventure_gates_data["total"],
         "counts": counts_data,
         "total_references": total_references,
     }
@@ -227,6 +233,14 @@ def usage_warnings(club, kind_key: str, payload: dict, *, can_see_gm: bool) -> l
             f"leaving it behind ({leaver_names})"
         )
 
+    if usage["adventure_gates_total"]:
+        gate_names = _format_names(usage["adventure_gates"], "choice_label")
+        sections.append(
+            f"{usage['adventure_gates_total']} adventure gate"
+            f"{'s' if usage['adventure_gates_total'] != 1 else ''} "
+            f"({gate_names})"
+        )
+
     counts = usage["counts"]
     if counts["characters_holding"]:
         sections.append(
@@ -285,6 +299,8 @@ def _empty_report() -> dict[str, Any]:
         "starting_equipment_total": 0,
         "leaves_behind_from": [],
         "leaves_behind_from_total": 0,
+        "adventure_gates": [],
+        "adventure_gates_total": 0,
         "counts": {
             "characters_holding": 0,
             "units_held": 0,
@@ -420,14 +436,21 @@ def _get_quest_rewards(club, item: Item) -> dict[str, Any]:
     return {"rows": rows, "total": total}
 
 
-def _get_downtime_rewards(club, item: Item) -> dict[str, Any]:
-    """Find DowntimeEntryItem rows referencing the item."""
+def _get_downtime_rewards(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:
+    """Find DowntimeEntryItem rows referencing the item.
+
+    Secret outcome entries (``shown=False``) are hidden from non-GM callers.
+    """
     qs = (
         DowntimeEntryItem.objects.for_club(club)
         .filter(item=item)
         .select_related("entry__action")
         .order_by("entry__action__name", "entry__order", "id")
     )
+
+    # Filter secret adventure outcome rewards from non-GM callers.
+    if not can_see_gm:
+        qs = qs.filter(entry__shown=True)
 
     rows = []
     total = 0
@@ -444,6 +467,43 @@ def _get_downtime_rewards(club, item: Item) -> dict[str, Any]:
                 "entry_id": entry.pk,
                 "entry_label": entry.label,
                 "quantity": entry_item.quantity,
+            }
+        )
+
+    return {"rows": rows, "total": total}
+
+
+def _get_adventure_gates(club, item: Item) -> dict[str, Any]:
+    """Find AdventureChoice rows that gate on this item (gate_kind='item')."""
+    qs = (
+        AdventureChoice.objects.filter(
+            prompt__action__club=club,
+            gate_kind=AdventureChoice.GateKind.ITEM,
+            gate_item=item,
+        )
+        .select_related("prompt", "prompt__action", "gate_item")
+        .order_by("prompt__action__name", "prompt__order", "order", "id")
+    )
+
+    rows = []
+    total = 0
+    for choice in qs:
+        total += 1
+        if len(rows) >= MAX_ROWS:
+            continue
+        prompt = choice.prompt
+        action = prompt.action
+        rows.append(
+            {
+                "action_id": action.pk,
+                "action_name": action.name,
+                "choice_id": choice.pk,
+                "choice_label": choice.label,
+                "prompt_text": prompt.text,
+                "prompt_order": prompt.order,
+                "gate_kind": choice.gate_kind,
+                "gate_item_id": item.pk,
+                "gate_item_name": item.name,
             }
         )
 
@@ -600,3 +660,53 @@ def _format_names(rows: list[dict], name_key: str) -> str:
         if val and val not in names:
             names.append(val)
     return ", ".join(names) if names else "—"
+
+
+def tag_usage(club, tag: ItemTag, *, can_see_gm: bool) -> dict[str, Any]:
+    """Find all adventure gate references to a tag within the club.
+
+    Returns:
+        A dict with keys:
+        - rows: list of {action_id, action_name, choice_id, choice_label,
+          prompt_text, prompt_order, gate_tag_id, gate_tag_name} (capped)
+        - total: total count of gate references
+    """
+    if tag.club_id != club.pk:
+        return _empty_tag_report()
+
+    qs = (
+        AdventureChoice.objects.filter(
+            prompt__action__club=club,
+            gate_kind=AdventureChoice.GateKind.TAG,
+            gate_tag=tag,
+        )
+        .select_related("prompt", "prompt__action")
+        .order_by("prompt__action__name", "prompt__order", "order", "id")
+    )
+
+    rows = []
+    total = 0
+    for choice in qs:
+        total += 1
+        if len(rows) >= MAX_ROWS:
+            continue
+        prompt = choice.prompt
+        action = prompt.action
+        rows.append(
+            {
+                "action_id": action.pk,
+                "action_name": action.name,
+                "choice_id": choice.pk,
+                "choice_label": choice.label,
+                "prompt_text": prompt.text,
+                "prompt_order": prompt.order,
+                "gate_tag_id": tag.pk,
+                "gate_tag_name": tag.name,
+            }
+        )
+
+    return {"rows": rows, "total": total}
+
+
+def _empty_tag_report() -> dict[str, Any]:
+    return {"rows": [], "total": 0}

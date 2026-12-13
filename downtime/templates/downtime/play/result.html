@@ -2,7 +2,8 @@
 {% load static %}
 {% block title %}Downtime result{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title=result.action.name subtitle="Downtime result" %}
+{% url 'shops:index' club.slug as town_url %}
+{% include "components/page_header.html" with title=result.action.name subtitle="Downtime result" back_url=town_url back_label="Back to Town" %}
 <section class="card mb-3" id="downtime-result">
   <div class="card-body">{% include "downtime/play/_result_body.html" %}</div>
 </section>

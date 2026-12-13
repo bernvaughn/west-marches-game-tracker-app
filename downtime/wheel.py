@@ -16,6 +16,7 @@ COLOURS = [
 RADIUS = 100
 SHORT_MAX = 12
 LABEL_RADIUS = 62
+NEUTRAL = "var(--wm-neutral)"
 
 
 def label_font_size(n):
@@ -75,7 +76,10 @@ def wheel_payload(result):
     """Return the wheel for `result`, or None if the chosen entry is gone."""
     if result.entry_id is None:
         return None
-    entries = list(result.action.entries.all())
+    entry = result.entry
+    entries = list(
+        entry.outcome.entries.all() if entry.outcome_id else result.action.plain_entries()
+    )
     ids = [e.pk for e in entries]
     if result.entry_id not in ids:
         return None
@@ -86,17 +90,19 @@ def wheel_payload(result):
         angle = e.weight * 360 / total
         end = 360.0 if i == len(entries) - 1 else start + angle
         mid = math.radians((start + end) / 2)
+        secret = not e.shown
         slices.append(
             {
-                "label": e.label,
-                "short": _short(e.label),
+                "label": "?" if secret else e.label,
+                "short": "?" if secret else _short(e.label),
                 "weight": e.weight,
                 "percent": round(e.weight * 100 / total, 1),
                 "start": start,
                 "end": end,
                 "angle": angle,
                 "colour_index": colour_indexes[i],
-                "colour": COLOURS[colour_indexes[i]],
+                "colour": NEUTRAL if secret else COLOURS[colour_indexes[i]],
+                "secret": secret,
                 "path": _path(start, end),
                 "label_x": round(62 * math.sin(mid), 2),
                 "label_y": round(-62 * math.cos(mid), 2),

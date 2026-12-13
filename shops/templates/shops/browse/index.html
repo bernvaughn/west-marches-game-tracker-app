@@ -7,17 +7,27 @@
 
 {% if character %}
   <nav class="wm-shop-tabs" aria-label="Town filters">
-    <a class="wm-shop-tab{% if active_tab == 'all' %} active{% endif %}"
-       href="{% url 'shops:index' club.slug %}?tab=all">All</a>
-    <a class="wm-shop-tab{% if active_tab == 'my_shops' %} active{% endif %}"
-       href="{% url 'shops:index' club.slug %}?tab=my_shops">Player Shops</a>
-    <a class="wm-shop-tab{% if active_tab == 'favorites' %} active{% endif %}"
-       href="{% url 'shops:index' club.slug %}?tab=favorites">Favorites</a>
+    <a class="wm-shop-tab{% if active_tab == 'all' %} active{% endif %}" href="{{ tab_urls.all }}">All</a>
+    <a class="wm-shop-tab{% if active_tab == 'my_shops' %} active{% endif %}" href="{{ tab_urls.my_shops }}">Player Shops</a>
+    <a class="wm-shop-tab{% if active_tab == 'favorites' %} active{% endif %}" href="{{ tab_urls.favorites }}">Favorites</a>
+  </nav>
+
+  <nav class="wm-kind-chips" aria-label="Filter by kind">
+    {% for chip in kind_chips %}
+    <a class="wm-kind-chip{% if chip.selected %} wm-kind-chip--selected{% endif %}"
+       href="{{ chip.url }}"
+       aria-checked="{% if chip.selected %}true{% else %}false{% endif %}">
+      {% include "components/icon.html" with name=chip.kind.icon %}
+      <span>{{ chip.kind.label }}</span>
+    </a>
+    {% endfor %}
   </nav>
 {% endif %}
 
 {% if has_buildings %}
 {% include "shops/browse/_street.html" %}
+{% elif selected_kinds %}
+{% include "components/empty_state.html" with text="No buildings match these filters." icon="buildings" %}
 {% else %}
 {% include "components/empty_state.html" with text="Nothing is open in town today." icon="buildings" %}
 {% endif %}
