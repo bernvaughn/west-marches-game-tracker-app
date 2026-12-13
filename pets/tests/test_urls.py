@@ -61,12 +61,22 @@ def test_member_get_returns_not_built(club, player, login):
     """A GET by a member returns 200 with 'Not built yet' for slices not yet built."""
     client = login(player)
     for name in EXPECTED_NAMES:
-        if name == "shared":
-            continue  # U280: shared view is built
+        if name in {"shared", "manage", "create", "copy"}:
+            continue  # shared (U280) and manage/create/copy (U271-U273) are built
         url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
         response = client.get(url)
         assert response.status_code == 200, f"{name}: {response.status_code}"
         assert "Not built yet" in response.content.decode()
+
+
+def test_built_views_refuse_players(club, player, login):
+    """manage, create and copy are built: a player gets 403, not 'Not built yet'."""
+    client = login(player)
+    for name, args in (("manage", []), ("create", []), ("copy", [1])):
+        url = reverse(f"pets:{name}", args=[club.slug, *args])
+        response = client.get(url)
+        assert response.status_code == 403, f"{name}: {response.status_code}"
+        assert "Not built yet" not in response.content.decode()
 
 
 def test_anonymous_redirects_to_login(club):
