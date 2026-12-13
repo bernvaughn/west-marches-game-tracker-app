@@ -9,9 +9,11 @@ from agent_access.change_kinds.downtime_action import entries_snapshot, replace_
 from downtime import services
 from downtime.ev import expected_value_cp
 from downtime.models import DowntimeAction, DowntimeEntry, DowntimeResult
-from downtime.wheel import wheel_payload
+from downtime.wheel import NEUTRAL, wheel_payload
 from items.services import item_is_referenced
 from items.where_used import item_usage
+from ledger.services import Line, record
+from tests.html_utils import visible_text
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("D12")]
 
@@ -105,9 +107,8 @@ def test_plain_spend_and_wheel_use_only_plain_table(
     adventure_result = DowntimeResult.objects.create(
         action=action, character=character, entry=outcome_entry
     )
-    assert [row["label"] for row in wheel_payload(adventure_result)["slices"]] == [
-        outcome_entry.label
-    ]
+    # A secret entry reads "?" on the wheel until it is won and revealed.
+    assert [row["label"] for row in wheel_payload(adventure_result)["slices"]] == ["?"]
 
 
 def test_admin_counts_and_edits_only_plain_rows(login, club_admin, action, entries, outcome_entry):
@@ -159,3 +160,204 @@ def test_dashboard_confirmation_uses_plain_table(
     assert response.status_code == 200
     assert entries[0].label in response.content.decode()
     assert outcome_entry.label not in response.content.decode()
+
+
+def _make_outcome_action(action, make_adventure, secret_labels):
+    """Build an adventure action whose single outcome shows `secret_labels` in secret."""
+    root = make_adventure(
+        action,
+        {
+            "text": "Enter the woods",
+            "choices": [
+                {
+                    "label": "Follow",
+                    "goes_to": {
+                        "outcome": {
+                            "entries": [
+                                {"label": "Shown pelt", "shown": True, "weight": 1},
+                                *[
+                                    {"label": label, "shown": False, "weight": 1}
+                                    for label in secret_labels
+                                ],
+                            ]
+                        }
+                    },
+                }
+            ],
+        },
+    )
+    return root.choices.get().outcome
+
+
+@pytest.mark.story("D20")
+def test_wheel_payload_redacts_secret_slices(character, action, make_adventure):
+    outcome = _make_outcome_action(action, make_adventure, ["Secret pelt", "Secret coin"])
+    secret = outcome.entries.filter(shown=False).first()
+    result = DowntimeResult.objects.create(action=action, character=character, entry=secret)
+    payload = wheel_payload(result)
+    labels = [row["label"] for row in payload["slices"]]
+    assert labels.count("?") == 2
+    assert labels.count("Shown pelt") == 1
+    assert secret.label not in labels
+    assert all(row["colour"] == NEUTRAL for row in payload["slices"] if row["label"] == "?")
+
+
+@pytest.mark.story("D20")
+def test_spinning_response_hides_secret_label(
+    login, club, player, character, action, make_adventure
+):
+    outcome = _make_outcome_action(action, make_adventure, ["Secret pelt"])
+    secret = outcome.entries.filter(shown=False).first()
+    result = DowntimeResult.objects.create(action=action, character=character, entry=secret)
+    body = (
+        login(player)
+        .get(reverse("downtime:replay", args=[club.slug, result.pk]), HTTP_HX_REQUEST="true")
+        .content.decode()
+    )
+    assert "data-downtime-wheel" in body
+    assert result.entry.label not in body
+    assert secret.label not in body
+    assert "?" in body
+    assert reverse("downtime:result", args=[club.slug, result.pk]) in body
+
+
+@pytest.mark.story("D20")
+def test_result_get_reveals_only_saved_winner(
+    login, club, player, character, action, make_adventure
+):
+    outcome = _make_outcome_action(action, make_adventure, ["Secret pelt"])
+    secret = outcome.entries.filter(shown=False).first()
+    shown = outcome.entries.get(shown=True)
+    # A secret winner is revealed on the result page (full page / after the fetch).
+    secret_result = DowntimeResult.objects.create(action=action, character=character, entry=secret)
+    page = (
+        login(player)
+        .get(reverse("downtime:result", args=[club.slug, secret_result.pk]))
+        .content.decode()
+    )
+    assert secret.label in page
+    assert shown.label not in page
+    # A shown winner is revealed too.
+    shown_result = DowntimeResult.objects.create(action=action, character=character, entry=shown)
+    page = (
+        login(player)
+        .get(reverse("downtime:result", args=[club.slug, shown_result.pk]))
+        .content.decode()
+    )
+    assert shown.label in page
+
+
+@pytest.mark.story("D21")
+def test_result_modal_lists_path_in_order(login, club, player, character, action, make_adventure):
+    root = make_adventure(
+        action,
+        {
+            "text": "At the fork",
+            "choices": [
+                {
+                    "label": "Follow the tracks",
+                    "goes_to": {
+                        "prompt": {
+                            "text": "At the ford",
+                            "choices": [
+                                {
+                                    "label": "Wait at the ford",
+                                    "goes_to": {
+                                        "outcome": {"entries": [{"label": "Pelts", "shown": True}]}
+                                    },
+                                }
+                            ],
+                        }
+                    },
+                }
+            ],
+        },
+    )
+    choice = root.choices.get()
+    entry = choice.next_prompt.choices.get().outcome.entries.get()
+    result = DowntimeResult.objects.create(
+        action=action,
+        character=character,
+        entry=entry,
+        path=[
+            {"prompt_text": "At the fork", "choice_label": "Follow the tracks"},
+            {"prompt_text": "At the ford", "choice_label": "Wait at the ford"},
+        ],
+    )
+    body = (
+        login(player)
+        .get(reverse("downtime:replay", args=[club.slug, result.pk]), HTTP_HX_REQUEST="true")
+        .content.decode()
+    )
+    text = visible_text(body)
+    assert text.index("At the fork") < text.index("At the ford")
+    assert "Follow the tracks" in text
+    assert "Wait at the ford" in text
+    assert "Pelts" in text
+    assert "Your path" in body
+
+
+@pytest.mark.story("D21")
+def test_replay_shows_same_result(login, club, player, character, action, make_adventure):
+    outcome = _make_outcome_action(action, make_adventure, ["Secret pelt"])
+    secret = outcome.entries.filter(shown=False).first()
+    result = DowntimeResult.objects.create(action=action, character=character, entry=secret)
+    url = reverse("downtime:replay", args=[club.slug, result.pk])
+    bodies = [login(player).get(url, HTTP_HX_REQUEST="true").content.decode() for _ in range(2)]
+    assert bodies[0] == bodies[1]
+    assert secret.label not in bodies[0]
+    # The chosen slice is stable across replays.
+    chosen = [b.split('data-chosen="', 1)[1].split('"', 1)[0] for b in bodies]
+    assert chosen[0] == chosen[1]
+
+
+@pytest.mark.story("D21")
+def test_ledger_note_shows_saved_path_for_award(
+    login, club, game_master, character, action, make_adventure
+):
+    outcome = _make_outcome_action(action, make_adventure, [])
+    shown = outcome.entries.get(shown=True)
+    result = DowntimeResult.objects.create(
+        action=action,
+        character=character,
+        entry=shown,
+        path=[{"prompt_text": "At the fork", "choice_label": "Follow the tracks"}],
+    )
+    ledger_entry = record(
+        character,
+        "award",
+        [Line(coins=5)],
+        note="Downtime: Hunt the wolves - Follow the tracks, Wait at the ford - Wolf pelts",
+        actor=game_master,
+    )
+    result.ledger_entry = ledger_entry
+    result.save(update_fields=["ledger_entry"])
+    body = (
+        login(game_master)
+        .get(reverse("ledger:character_history", args=[club.slug, character.pk]))
+        .content.decode()
+    )
+    assert "Downtime: Hunt the wolves - Follow the tracks, Wait at the ford - Wolf pelts" in body
+    assert reverse("downtime:result", args=[club.slug, result.pk]) not in body
+
+
+@pytest.mark.story("D21")
+def test_character_history_pages_path_only_result(
+    login, club, player, character, action, make_adventure
+):
+    outcome = _make_outcome_action(action, make_adventure, [])
+    shown = outcome.entries.get(shown=True)
+    DowntimeResult.objects.create(
+        action=action,
+        character=character,
+        entry=shown,
+        path=[{"prompt_text": "At the fork", "choice_label": "Follow the tracks"}],
+    )
+    body = (
+        login(player)
+        .get(reverse("ledger:character_history", args=[club.slug, character.pk]))
+        .content.decode()
+    )
+    text = visible_text(body)
+    assert "At the fork" in text
+    assert "Follow the tracks" in text

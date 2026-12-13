@@ -35,6 +35,14 @@ def validate(club, raw: dict) -> dict:
             errors={"name": f"No active catalogue item with name {name!r} in this club."},
         )
 
+    # Block retiring an item that gates an adventure choice.
+    from items.services import _gate_choices
+
+    if _gate_choices(item).exists():
+        from items.services import _gate_refusal_message
+
+        raise ChangeInvalid(_gate_refusal_message(item, "item"))
+
     return {"name": name}
 
 
@@ -65,6 +73,12 @@ def apply(change, actor):
         raise ChangeInvalid(
             "This item changed since it was proposed. Open it again and re-propose.",
         )
+
+    # Check again at the mutation: a gate may have been added after proposal.
+    from items.services import _gate_choices, _gate_refusal_message
+
+    if _gate_choices(item).exists():
+        raise ChangeInvalid(_gate_refusal_message(item, "item"))
 
     item.retired = True
     item.save(update_fields=["retired"])

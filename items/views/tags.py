@@ -11,7 +11,9 @@ from django.views.decorators.http import require_POST
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
 from items.models import ItemTag
+from items.services import _gate_choices_for_tag, _gate_refusal_message
 from items.tag_forms import ItemTagForm
+from items.where_used import tag_usage
 
 
 @club_admin_required
@@ -22,9 +24,22 @@ def tag_list(request, club_slug=None):
         .annotate(item_count=Count("items"))
         .order_by("retired", Lower("name"))
     )
+    # Warn about retired tags that still gate adventure choices.
+    gated_retired_tags = []
+    for tag in tags.filter(retired=True):
+        if _gate_choices_for_tag(tag).exists():
+            usage = tag_usage(request.club, tag, can_see_gm=True)
+            gated_retired_tags.append(
+                {
+                    "tag": tag,
+                    "gate_total": usage["total"],
+                    "gate_rows": usage["rows"],
+                }
+            )
     ctx = {
         "club": request.club,
         "tags": tags,
+        "gated_retired_tags": gated_retired_tags,
     }
     return render(request, "items/tags/list.html", ctx)
 
@@ -91,6 +106,11 @@ def tag_rename(request, pk, club_slug=None):
 def tag_retire(request, pk, club_slug=None):
     """Retire a tag (POST only)."""
     tag = get_object_or_404(ItemTag.objects.filter(club=request.club), pk=pk)
+    if _gate_choices_for_tag(tag).exists():
+        messages.error(request, _gate_refusal_message(tag, "tag"))
+        if is_htmx(request):
+            return hx_response(trigger={"tagsChanged": True}, status=400)
+        return redirect("items:tags", club_slug=request.club.slug)
     tag.retired = True
     tag.save(update_fields=["retired"])
     messages.success(request, "Tag retired.")
@@ -137,6 +157,12 @@ def tag_delete(request, pk, club_slug=None):
         )
 
     # POST - re-count and delete
+    if _gate_choices_for_tag(tag).exists():
+        messages.error(request, _gate_refusal_message(tag, "tag"))
+        if is_htmx(request):
+            return hx_response(trigger={"tagsChanged": True}, status=400)
+        return redirect("items:tags", club_slug=request.club.slug)
+
     item_count = tag.items.count()
     tag_name = str(tag)
     tag.delete()

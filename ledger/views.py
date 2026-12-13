@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.apps import is_gm_or_admin
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404, club_queryset
+from downtime.models import DowntimeResult
 from player_characters.access import require_inventory_access
 from player_characters.models import Character, CharacterStatusChange
 from player_characters.selection import selected_character
@@ -114,6 +115,26 @@ def index(request, club_slug):
     )
 
 
+def _result_lines(result):
+    """Reward lines for a downtime result, shaped like ledger lines."""
+    lines = []
+    entry = result.entry
+    if entry is None:
+        return lines
+    if entry.coins:
+        lines.append({"coins": entry.coins, "item": None, "quantity": 0, "signed_units": ""})
+    for ei in entry.items.select_related("item"):
+        lines.append(
+            {
+                "item": ei.item,
+                "quantity": ei.quantity,
+                "coins": 0,
+                "signed_units": f"{ei.quantity:+d}",
+            }
+        )
+    return lines
+
+
 @club_member_required
 def character_history(request, club_slug, pk):
     character = club_get_object_or_404(request, Character, pk=pk)
@@ -128,7 +149,49 @@ def character_history(request, club_slug, pk):
         )
         .order_by("-date", "-id")
     )
-    page_obj = Paginator(entries, PAGE_SIZE).get_page(request.GET.get("page"))
+    # Completed adventure results with a saved path but no ledger award are
+    # paged into the character's history so the saved choices are recorded.
+    results = [
+        r
+        for r in DowntimeResult.objects.filter(character=character, ledger_entry__isnull=True)
+        .select_related("action", "entry")
+        .order_by("-created", "-id")
+        if r.path
+    ]
+
+    timeline = []
+    for e in entries:
+        timeline.append(
+            {
+                "kind": "ledger",
+                "date": e.date,
+                "id": e.pk,
+                "kind_display": e.get_kind_display(),
+                "reverses_id": e.reverses_id,
+                "entry": e,
+                "lines": list(e.lines.all()),
+                "created_by": e.created_by,
+                "via_agent": e.via_agent,
+            }
+        )
+    for r in results:
+        timeline.append(
+            {
+                "kind": "result",
+                "date": r.created,
+                "id": r.pk,
+                "kind_display": "Downtime",
+                "reverses_id": None,
+                "entry": None,
+                "lines": _result_lines(r),
+                "created_by": None,
+                "via_agent": False,
+                "path": r.path,
+                "action": r.action,
+            }
+        )
+    timeline.sort(key=lambda row: row["date"], reverse=True)
+    page_obj = Paginator(timeline, PAGE_SIZE).get_page(request.GET.get("page"))
 
     # Status changes for this character (separate pagination)
     sc_qs = _status_changes_for(request, character=character)

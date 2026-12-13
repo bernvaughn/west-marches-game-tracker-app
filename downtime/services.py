@@ -8,7 +8,16 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from downtime.adventure.awards import action_awards, choice_awards
-from downtime.models import DowntimePointEntry, DowntimeResult
+from downtime.adventure.gates import gate_state
+from downtime.models import (
+    AdventureChoice,
+    AdventureOutcome,
+    AdventurePrompt,
+    AdventureRun,
+    AdventureRunStep,
+    DowntimePointEntry,
+    DowntimeResult,
+)
 from ledger.services import Line
 from ledger.services import record as ledger_record
 from player_characters import life
@@ -22,6 +31,9 @@ __all__ = [
     "award",
     "chances",
     "spend",
+    "start_run",
+    "choose",
+    "finish",
     "action_awards",
     "choice_awards",
 ]
@@ -149,3 +161,233 @@ def spend(character, action, by, rng=None, *, today=None):
         return DowntimeResult.objects.create(
             character=character, action=action, entry=entry, ledger_entry=ledger_entry
         )
+
+
+def start_run(character, action, by, *, today=None):
+    """Start a new adventure run, spending points and creating the run.
+
+    In one transaction: lock the character, check life, action availability,
+    balance, and that the action has an adventure tree. Create a spend entry
+    and an AdventureRun with the root prompt selected.
+    """
+    if action.club_id != character.club_id:
+        raise DowntimeError("That action is not available in this club.")
+    today = today or timezone.localdate()
+    with transaction.atomic():
+        locked = Character.objects.select_for_update().get(pk=character.pk)
+        try:
+            life.require_can_act(locked)
+        except life.LifeError as exc:
+            raise CharacterBlocked(str(exc)) from exc
+        if not action.is_live_on(today):
+            raise DowntimeError(f"{action.name} is not available today.")
+        if balance(character) < action.cost:
+            raise InsufficientPoints(f"{character} does not have enough downtime points.")
+        # Check that the action has an adventure tree (at least one root prompt)
+        if not action.is_adventure:
+            raise DowntimeError(f"{action.name} does not have an adventure tree.")
+        # Find the root prompt (is_root=True)
+        root_prompt = action.prompts.get(is_root=True)
+        if not root_prompt:
+            raise DowntimeError(f"{action.name} has no root prompt.")
+        # Create spend entry
+        DowntimePointEntry.objects.create(
+            character=character,
+            delta=-action.cost,
+            note=f"{action.name}: {root_prompt.text}",
+            date=today,
+            kind=DowntimePointEntry.Kind.SPEND,
+            created_by=by,
+            source=f"downtime_adventure_run:{action.pk}",
+        )
+        # Create the run
+        run = AdventureRun.objects.create(
+            character=character,
+            action=action,
+            current_prompt=root_prompt,
+        )
+        return run
+
+
+def choose(character, run_id, prompt_id, choice_id, by, rng=None):
+    """Choose a prompt or outcome for a run.
+
+    Locks the character, re-checks life state and gate status, appends a step
+    with snapshots, and handles outcomes with weighted picks and ledger notes.
+    """
+    if rng is None:
+        rng = secrets.SystemRandom()
+    with transaction.atomic():
+        # Lock character
+        locked = Character.objects.select_for_update().get(pk=character.pk)
+        try:
+            life.require_can_act(locked)
+        except life.LifeError as exc:
+            raise CharacterBlocked(str(exc)) from exc
+
+        # Load run
+        run = AdventureRun.objects.select_for_update().get(pk=run_id)
+        if run.character_id != character.pk:
+            raise DowntimeError("That run is not for this character.")
+        action = run.action
+        # Refuse a finished run
+        if run.result_id is not None:
+            raise DowntimeError("That run has already finished.")
+        # Check prompt matches current_prompt
+        if run.current_prompt_id != prompt_id:
+            raise DowntimeError("Prompt ID does not match current prompt.")
+        # Load choice
+        choice = AdventureChoice.objects.get(pk=choice_id)
+        if choice.prompt_id != prompt_id:
+            raise DowntimeError("Choice does not belong to the prompt.")
+        # Check gate state
+        gate_state_obj = gate_state(character, choice)
+        if gate_state_obj.state != "open":
+            raise DowntimeError("Choice is not available.")
+        # Append step with snapshots
+        prompt_text = run.current_prompt.text
+        choice_label = choice.label
+        AdventureRunStep.objects.create(
+            run=run,
+            prompt=run.current_prompt,
+            choice=choice,
+            order=run.steps.count() + 1,
+            prompt_text=prompt_text,
+            choice_label=choice_label,
+        )
+        # Update current_prompt if this choice leads to another prompt
+        if choice.next_prompt_id:
+            run.current_prompt = AdventurePrompt.objects.get(pk=choice.next_prompt_id)
+            run.save(update_fields=["current_prompt"])
+            return run
+
+        # Handle outcome
+        if choice.outcome_id:
+            outcome = AdventureOutcome.objects.get(pk=choice.outcome_id)
+            entries = list(outcome.entries.all())
+            if not entries:
+                raise DowntimeError("Outcome has no entries.")
+            # Weighted pick
+            entry = rng.choices(entries, weights=[e.weight for e in entries], k=1)[0]
+            # Build path from saved steps
+            path = []
+            for s in run.steps.all():
+                path.append(
+                    {
+                        "prompt_text": s.prompt_text,
+                        "choice_label": s.choice_label,
+                    }
+                )
+            # Create DowntimeResult
+            ledger_note = f"Downtime: {action.name} - {entry.label}"
+            ledger_lines = []
+            if entry.coins:
+                ledger_lines.append(Line(coins=entry.coins))
+            ledger_lines.extend(Line(ei.item, ei.quantity) for ei in entry.items.all())
+            ledger_entry = None
+            if ledger_lines:
+                ledger_entry = ledger_record(
+                    character,
+                    "award",
+                    ledger_lines,
+                    note=ledger_note,
+                    actor=by,
+                )
+            result = DowntimeResult.objects.create(
+                character=character,
+                action=action,
+                entry=entry,
+                ledger_entry=ledger_entry,
+                path=path,
+            )
+            # Clear current_prompt
+            run.current_prompt = None
+            run.result = result
+            run.save(update_fields=["current_prompt", "result"])
+            return result
+
+        return run
+
+
+def finish(character, run_id, prompt_id, choice_id, by, rng=None):
+    """Finish a run after choosing an outcome.
+
+    Same as ``choose`` but requires an outcome choice and clears the current prompt.
+    """
+    if rng is None:
+        rng = secrets.SystemRandom()
+    with transaction.atomic():
+        # Lock character
+        locked = Character.objects.select_for_update().get(pk=character.pk)
+        try:
+            life.require_can_act(locked)
+        except life.LifeError as exc:
+            raise CharacterBlocked(str(exc)) from exc
+
+        # Load run
+        run = AdventureRun.objects.select_for_update().get(pk=run_id)
+        if run.character_id != character.pk:
+            raise DowntimeError("That run is not for this character.")
+        # Check prompt matches current_prompt
+        if run.current_prompt_id != prompt_id:
+            raise DowntimeError("Prompt ID does not match current prompt.")
+        # Load choice
+        choice = AdventureChoice.objects.get(pk=choice_id)
+        if choice.prompt_id != prompt_id:
+            raise DowntimeError("Choice does not belong to the prompt.")
+        # Check gate state
+        gate_state_obj = gate_state(character, choice)
+        if gate_state_obj.state != "open":
+            raise DowntimeError("Choice is not available.")
+        # Check that choice leads to outcome
+        if not choice.outcome_id:
+            raise DowntimeError("Choice must lead to an outcome.")
+        outcome = AdventureOutcome.objects.get(pk=choice.outcome_id)
+        entries = list(outcome.entries.all())
+        if not entries:
+            raise DowntimeError("Outcome has no entries.")
+        # Weighted pick
+        entry = rng.choices(entries, weights=[e.weight for e in entries], k=1)[0]
+        # Build path
+        path = []
+        for s in run.steps.all():
+            path.append(
+                {
+                    "prompt_text": s.prompt_text,
+                    "choice_label": s.choice_label,
+                }
+            )
+        # Add current step
+        path.append(
+            {
+                "prompt_text": run.current_prompt.text,
+                "choice_label": choice.label,
+            }
+        )
+        # Create DowntimeResult
+        ledger_note = f"Downtime: {run.action.name} - {entry.label}"
+        ledger_lines = []
+        if entry.coins:
+            ledger_lines.append(Line(coins=entry.coins))
+        ledger_lines.extend(Line(ei.item, ei.quantity) for ei in entry.items.all())
+        ledger_entry = None
+        if ledger_lines:
+            ledger_entry = ledger_record(
+                character,
+                "award",
+                ledger_lines,
+                note=ledger_note,
+                actor=by,
+            )
+        result = DowntimeResult.objects.create(
+            character=character,
+            action=run.action,
+            entry=entry,
+            ledger_entry=ledger_entry,
+            path=path,
+        )
+        # Clear current_prompt
+        run.current_prompt = None
+        run.save(update_fields=["current_prompt"])
+
+        return result
