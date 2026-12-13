@@ -1,10 +1,11 @@
 """Tests for the post-issue edit view and document builder."""
 
 import pytest
+from datetime import timedelta
 from django.urls import reverse
+from django.test import Client
 
 from newsletter.access import get_or_create_draft
-from newsletter.models import NewsletterIssue
 from play_sessions.models import PlaySession
 
 
@@ -19,10 +20,13 @@ def test_post_edit_get_shows_form(issue, nl_club, nl_gm, nl_session):
     issue, _ = get_or_create_draft(session, "post")
 
     # Login as GM
-    client = nl_gm.user.client
+    client = Client()
     client.force_login(nl_gm.user)
 
-    url = reverse("newsletter:post_edit", kwargs={"club_slug": nl_club.slug, "session_pk": session.pk})
+    url = reverse(
+        "newsletter:post_edit",
+        kwargs={"club_slug": nl_club.slug, "session_pk": session.pk},
+    )
     response = client.get(url)
     assert response.status_code == 200
     assert "recap_form" in response.context
@@ -34,10 +38,13 @@ def test_post_edit_post_updates_recap_and_selection(issue, nl_club, nl_gm, nl_se
     """Test that POST updates recap and custom lines."""
     session = nl_session
     # Update recap via form
-    client = nl_gm.user.client
+    client = Client()
     client.force_login(nl_gm.user)
 
-    url = reverse("newsletter:post_edit", kwargs={"club_slug": nl_club.slug, "session_pk": session.pk})
+    url = reverse(
+        "newsletter:post_edit",
+        kwargs={"club_slug": nl_club.slug, "session_pk": session.pk},
+    )
     response = client.post(
         url,
         data={
@@ -51,7 +58,6 @@ def test_post_edit_post_updates_recap_and_selection(issue, nl_club, nl_gm, nl_se
 
     # Check that custom lines were saved
     issue.refresh_from_db()
-    selection = issue.selection
     custom_entries = issue.selection["custom"]
     assert len(custom_entries) == 2
     assert any("First custom line" in entry["text"] for entry in custom_entries)
@@ -59,18 +65,30 @@ def test_post_edit_post_updates_recap_and_selection(issue, nl_club, nl_gm, nl_se
 
 
 @pytest.mark.django_db
-def test_post_edit_ death_appears_only_same_day(issue, nl_club, nl_gm, nl_session, nl_member):
+def test_post_edit_death_appears_only_same_day(issue, nl_club, nl_gm, nl_session, nl_member):
     """Test that death appears only on the session day."""
     session = nl_session
-    from player_characters.models import Character, CharacterStatusChange
-    from datetime import date, timedelta
+    from datetime import timedelta
 
-    # Create a character
+    from player_characters.models import Character, CharacterStatusChange
+    from accounts.models import User, Membership
+
+    # Create a character with owner (membership)
+    owner_user = User.objects.create_user(
+        email="char_owner@example.com",
+        password="pw",
+        display_name="Char Owner",
+    )
+    owner_membership = Membership.objects.create(
+        user=owner_user,
+        club=session.club,
+    )
     character = Character.objects.create(
         name="Test Character",
         level=1,
-        class="fighter",
+        class_option=None,
         club=session.club,
+        owner=owner_membership,
     )
 
     # Create a status change for the session day
@@ -96,8 +114,9 @@ def test_post_edit_ death_appears_only_same_day(issue, nl_club, nl_gm, nl_sessio
 
     # Check that only same-day death appears in the document
     from newsletter.post_content import build
+
     doc = build(issue)
-    sections = doc["sections"]
+    sections = doc.get("sections", [])
     deaths_section = next((s for s in sections if s["key"] == "deaths"), None)
     assert deaths_section is not None
 
@@ -110,31 +129,54 @@ def test_post_edit_ death_appears_only_same_day(issue, nl_club, nl_gm, nl_sessio
 def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl_session):
     """Test that rare award appears only on the session day."""
     session = nl_session
-    from ledger.models import LedgerLine, LedgerEntry
-    from datetime import date, timedelta
+    from datetime import timedelta
+
+    from ledger.models import LedgerEntry, LedgerLine
+    from player_characters.models import Character
+    from accounts.models import User, Membership
+
+    # Create a character for the ledger entry
+    owner_user = User.objects.create_user(
+        email="char_owner2@example.com",
+        password="pw",
+        display_name="Char Owner 2",
+    )
+    owner_membership = Membership.objects.create(
+        user=owner_user,
+        club=session.club,
+    )
+    character = Character.objects.create(
+        name="Test Character 2",
+        level=1,
+        class_option=None,
+        club=session.club,
+        owner=owner_membership,
+    )
 
     # Create a ledger entry and line for the session day
     entry = LedgerEntry.objects.create(
         club=session.club,
         date=session.starts_at.date(),
+        character=character,
+        kind=LedgerEntry.Kind.AWARD,
     )
     ll = LedgerLine.objects.create(
         entry=entry,
-        kind=LedgerLine.Kind.AWARD,
         quantity=2,
     )
 
-    # Create a reversed award on a different day
+    # Create a reversed award on a different day (reversal via entry.reverses)
     other_day = session.starts_at.date() + timedelta(days=1)
     other_entry = LedgerEntry.objects.create(
         club=session.club,
         date=other_day,
+        character=character,
+        kind=LedgerEntry.Kind.AWARD,
+        reverses=entry,  # This entry is reversed by entry
     )
     other_ll = LedgerLine.objects.create(
         entry=other_entry,
-        kind=LedgerLine.Kind.AWARD,
         quantity=1,
-        reverses=ll,  # This line is reversed by ll
     )
 
     # Reload issue
@@ -142,8 +184,9 @@ def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl
 
     # Build document
     from newsletter.post_content import build
+
     doc = build(issue)
-    sections = doc["sections"]
+    sections = doc.get("sections", [])
     awards_section = next((s for s in sections if s["key"] == "awards"), None)
     assert awards_section is not None
 

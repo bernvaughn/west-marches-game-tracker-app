@@ -1,4 +1,5 @@
 """Post-issue edit view: GM or admin only, with form handling."""
+
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -7,11 +8,11 @@ from django.utils import timezone
 from accounts.permissions import admin_or_gm_required
 from django.core.exceptions import ValidationError
 
-from .access import get_or_create_draft, newsletter_available_decorator
-from .models import NewsletterIssue
-from .document import apply_selection
+from newsletter.access import get_or_create_draft, newsletter_available_decorator
+from newsletter.models import NewsletterIssue
+from newsletter.document import apply_selection
 from play_sessions.models import PlaySession
-from .forms import RecapForm  # we'll create this form
+from newsletter.forms import RecapForm
 
 
 @newsletter_available_decorator
@@ -19,9 +20,7 @@ from .forms import RecapForm  # we'll create this form
 def post_edit(request, club_slug, session_pk):
     """GM or admin only view to edit the post-issue draft."""
     # Get the session and ensure it's not cancelled
-    session = get_object_or_404(
-        PlaySession, pk=session_pk, club__slug=club_slug, cancelled=False
-    )
+    session = get_object_or_404(PlaySession, pk=session_pk, club__slug=club_slug, cancelled=False)
 
     # Get or create the draft issue
     issue, created = get_or_create_draft(session, "post")
@@ -33,17 +32,15 @@ def post_edit(request, club_slug, session_pk):
     # Filter CharacterStatusChange: kind = DIED, date = start_date, club = session.club
     starts_at_local = None
     from newsletter.core import to_club_local
+
     starts_at_local = to_club_local(session.club, session.starts_at)
     start_date = starts_at_local.date()
 
-    cs_changes = (
-        CharacterStatusChange.objects.filter(
-            kind=CharacterStatusChange.Kind.DIED,
-            date=start_date,
-            character__club=session.club,
-        )
-        .order_by("-at")
-    )
+    cs_changes = CharacterStatusChange.objects.filter(
+        kind=CharacterStatusChange.Kind.DIED,
+        date=start_date,
+        character__club=session.club,
+    ).order_by("-at")
     for cs in cs_changes:
         character = cs.character
         detail = f"Level {character.level} {character.get_class_display()}: {cs.note}"
@@ -69,14 +66,11 @@ def post_edit(request, club_slug, session_pk):
         if line.reverses is not None:
             reversed_lines.add(line.pk)
 
-    award_lines = (
-        LedgerLine.objects.filter(
-            kind=LedgerLine.Kind.AWARD,
-            date=start_date,
-            club=session.club,
-        )
-        .exclude(pk__in=reversed_lines)
-    )
+    award_lines = LedgerLine.objects.filter(
+        kind=LedgerLine.Kind.AWARD,
+        date=start_date,
+        club=session.club,
+    ).exclude(pk__in=reversed_lines)
     for ll in award_lines:
         recipient = ll.character
         detail = f"{recipient.name} received {ll.quantity}"
@@ -101,14 +95,18 @@ def post_edit(request, club_slug, session_pk):
             # Validate custom lines: max 20, each max 300 chars
             if len(custom_lines) > 20:
                 messages.error(request, "You can only submit up to 20 custom lines.")
-                return render(request, "newsletter/post_edit.html", {
-                    "issue": issue,
-                    "session": session,
-                    "recap_form": recap_form,
-                    "custom_lines": custom_lines_data,
-                    "deaths": death_items,
-                    "awards": award_items,
-                })
+                return render(
+                    request,
+                    "newsletter/post_edit.html",
+                    {
+                        "issue": issue,
+                        "session": session,
+                        "recap_form": recap_form,
+                        "custom_lines": custom_lines_data,
+                        "deaths": death_items,
+                        "awards": award_items,
+                    },
+                )
 
             # Update the issue's selection with custom lines
             selection = issue.selection

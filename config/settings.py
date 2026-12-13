@@ -27,19 +27,32 @@ def load_app_version(base_dir: Path = BASE_DIR, environ: dict | None = None) -> 
 
 
 INSTALLED_APPS = [
-    # Django
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # Third-party
-    "crispy_forms",
-    "crispy_bootstrap5",
-    # Local apps
+    "django.contrib.humanize",
+    "rest_framework",
+    "oauth2_provider",
+    "csp",
     "accounts",
+    "character_options",
+    "player_characters",
+    "items",
+    "core",
+    "shops",
+    "ledger",
+    "map",
+    "quests",
+    "downtime",
+    "wishlist",
+    "agent_access",
+    "starting_equipment",
+    "mail",
     "play_sessions",
     "newsletter",
-    "config",
+    "player_items",
+    "pets",
 ]

@@ -11,6 +11,7 @@ def setup_django():
     """Setup Django before tests run."""
     if not settings.configured:
         import django
+
         django.setup()
 
 

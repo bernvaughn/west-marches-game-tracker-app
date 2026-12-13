@@ -29,17 +29,15 @@ def build(issue):
     from player_characters.models import CharacterStatusChange
 
     # Filter CharacterStatusChange: kind = DIED, date = start_date, club = session.club
-    cs_changes = (
-        CharacterStatusChange.objects.filter(
-            kind=CharacterStatusChange.Kind.DIED,
-            date=start_date,
-            character__club=club,
-        )
-        .order_by("-at")
-    )
+    cs_changes = CharacterStatusChange.objects.filter(
+        kind=CharacterStatusChange.Kind.DIED,
+        date=start_date,
+        character__club=club,
+    ).order_by("-at")
     for cs in cs_changes:
         character = cs.character
-        detail = f"Level {character.level} {character.get_class_display()}: {cs.note}"
+        char_class = character.char_class or "Unknown"
+        detail = f"Level {character.level} {char_class}: {cs.note}"
         death_items.append(
             item(
                 f"death:{cs.pk}",
@@ -50,24 +48,24 @@ def build(issue):
 
     # Build award items
     award_items = []
-    from ledger.models import LedgerLine
+    from ledger.models import LedgerEntry, LedgerLine
 
     # Get reversed lines first
     reversed_lines = set()
     for line in LedgerLine.objects.filter(
-        kind=LedgerLine.Kind.AWARD,
-        date=start_date,
-        club=club,
+        entry__kind=LedgerEntry.Kind.AWARD,
+        entry__date=start_date,
+        entry__club=club,
     ):
-        if line.reverses is not None:
+        if line.entry.reverses is not None:
             reversed_lines.add(line.pk)
 
     # Now get award lines that are not reversed and have rarity in (RARE, VERY_RARE, LEGENDARY)
     award_lines = (
         LedgerLine.objects.filter(
-            kind=LedgerLine.Kind.AWARD,
-            date=start_date,
-            club=club,
+            entry__kind=LedgerEntry.Kind.AWARD,
+            entry__date=start_date,
+            entry__club=club,
         )
         .exclude(pk__in=reversed_lines)
         .filter(item__rarity__in=[Rarity.RARE, Rarity.VERY_RARE, Rarity.LEGENDARY])
@@ -90,8 +88,8 @@ def build(issue):
         )
 
     # Add sections
-    doc = section("deaths", "The fallen", death_items)
-    doc = section("awards", "Notable awards", award_items)
+    doc["sections"].append(section("deaths", "The fallen", death_items))
+    doc["sections"].append(section("awards", "Notable awards", award_items))
 
     # Apply selection (drops and custom lines)
     doc = apply_selection(doc, issue.selection)

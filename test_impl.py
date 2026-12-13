@@ -4,7 +4,7 @@ import os
 import django
 
 # Set up Django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
 
 print("Testing post_content implementation...")
@@ -21,7 +21,7 @@ session = PlaySession.objects.create(
     starts_at="2023-12-01T10:00:00",
     location="Test Location",
     notes="Test notes",
-    cancelled=False
+    cancelled=False,
 )
 
 # Create a draft issue

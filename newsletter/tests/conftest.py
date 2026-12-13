@@ -11,6 +11,7 @@ def setup_django():
     """Setup Django before tests run."""
     if not settings.configured:
         import django
+
         django.setup()
 
 
@@ -18,6 +19,68 @@ def setup_django():
 def client():
     """Django test client."""
     return Client()
+
+
+@pytest.fixture
+def nl_club():
+    """Create a test club."""
+    from accounts.models import Club
+    return Club.objects.create(
+        name="Test Club",
+        slug="test-club",
+    )
+
+
+@pytest.fixture
+def nl_gm(nl_club):
+    """Create a test GM user and membership."""
+    from accounts.models import User, Membership
+    user = User.objects.create_user(
+        email="gm@example.com",
+        password="pw",
+        display_name="Test GM",
+    )
+    membership = Membership.objects.create(
+        user=user,
+        club=nl_club,
+        is_game_master=True,
+        is_club_admin=True,
+    )
+    return membership
+
+
+@pytest.fixture
+def nl_member(nl_club):
+    """Create a test member user and membership."""
+    from accounts.models import User, Membership
+    user = User.objects.create_user(
+        email="member@example.com",
+        password="pw",
+        display_name="Test Member",
+    )
+    membership = Membership.objects.create(
+        user=user,
+        club=nl_club,
+        is_game_master=False,
+        is_club_admin=False,
+    )
+    return membership
+
+
+@pytest.fixture
+def nl_session(nl_club, nl_gm):
+    """Create a test play session."""
+    from datetime import timedelta
+    from django.utils import timezone
+    from play_sessions.models import PlaySession
+
+    session = PlaySession.objects.create(
+        club=nl_club,
+        title="Test Session",
+        starts_at=timezone.now() + timedelta(days=1),
+        ends_at=timezone.now() + timedelta(days=1, hours=4),
+    )
+    return session
 
 
 @pytest.fixture
