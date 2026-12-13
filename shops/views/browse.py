@@ -25,7 +25,6 @@ from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
 from shops.buildings import FILLER_SHAPES
 from shops.models import FavoriteShop, Shop, ShopStock
-from shops.shelves import group_rows
 from shops.services import (
     closing_soon_on,
     is_open,
@@ -39,6 +38,7 @@ from shops.services import (
     sold_out_shop_ids,
 )
 from shops.services import open_shops as open_shops
+from shops.shelves import group_rows
 from shops.street_kinds import street_kind_enabled
 from shops.town import KINDS, STREET_ROW, slot_gap, town_lots, town_places
 from shops.view_mode import DEFAULT_VIEW, SHELVES, current_view, remember_view
@@ -310,6 +310,7 @@ def _stock_context(character, shop, rows=None, view_mode=None):
     Dead/archived characters get no balance, no cue, no afford annotation.
     In shelves mode ``shelves`` is the grouped ``Shelves`` result; ``rows`` stays
     the flat list so the table view and ``all_sold_out`` keep working.
+    The buy block reason and claim link are computed once per render.
     """
     if rows is None:
         rows = _visible_rows(shop)
@@ -323,8 +324,13 @@ def _stock_context(character, shop, rows=None, view_mode=None):
             "stock_character": None,
             "stock_coins": None,
             "view_mode": view_mode,
+            "buy_block_reason": "",
+            "buy_block_link": "",
         }
+    from django.utils.html import format_html
+
     from player_characters.inventory import coin_summary
+    from player_characters.life import buy_block_reason, inventory_lock_reason, inventory_lock_url
 
     coins = coin_summary(character)
     available = coins.available
@@ -336,12 +342,23 @@ def _stock_context(character, shop, rows=None, view_mode=None):
         else:
             stock.need_more = max(0, price - available)
             stock.affordable = price <= available
+    # Compute buy block reason and claim link once per render
+    reason = buy_block_reason(character)
+    link = ""
+    if reason and reason == inventory_lock_reason(character):
+        url = inventory_lock_url(character)
+        if url:
+            link = format_html(
+                '<a class="wm-lock-link" href="{}">Claim your starting items</a>', url
+            )
     return {
         "rows": rows,
         "shelves": shelves,
         "stock_character": character,
         "stock_coins": coins,
         "view_mode": view_mode,
+        "buy_block_reason": reason,
+        "buy_block_link": link,
     }
 
 
