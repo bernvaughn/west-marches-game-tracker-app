@@ -717,7 +717,7 @@ SITES: dict[str, str] = {
     "player_characters/views/character_adjust::_handle": "exempt:admin/GM adjust",
     "player_characters/views/character_adjust::bulk_award": "exempt:admin/GM bulk award",
     "starting_equipment/magic::pick_item_for_slot": "exempt:magic claim step",
-    "starting_equipment/magic::_grant_into_slot": "exempt:magic claim step",
+    "starting_equipment/magic::_commit_grant": "exempt:magic claim step",
     "starting_equipment/services::apply_starting_equipment": "exempt:starting equipment claim step",
     "starting_equipment/views/requests::request_decide": "exempt:magic request decide (admin)",
     "ledger/demo::seed": "exempt:demo seeder",
