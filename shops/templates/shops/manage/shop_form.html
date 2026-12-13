@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins units %}
+{% load coins units static %}
 {% block title %}{% if shop %}Edit {{ shop.name }}{% else %}New shop{% endif %}{% endblock %}
 {% block content %}
 {% url 'shops:manage_list' club.slug as back_url %}
@@ -31,4 +31,7 @@
 </table></div>
 </section>
 {% endif %}
+{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'js/shop_departments.js' %}"></script>
 {% endblock %}
