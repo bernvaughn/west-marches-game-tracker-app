@@ -9,6 +9,10 @@ from accounts.permissions import can_see_gm_details
 from pets.models import Pet
 
 
+class SaleRefused(Exception):
+    """Raised when a pet cannot be sold (e.g., already sold, dead owner)."""
+
+
 def _owning_membership(user, pet):
     """Return the user's membership when they own the pet's character, else None."""
     if not user.is_authenticated:

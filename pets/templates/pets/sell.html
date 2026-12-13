@@ -1,0 +1,37 @@
+{% extends "components/modal_frame.html" %}
+{% load static %}
+
+{% block title %}Sell {{ pet.name }}{% endblock %}
+
+{% block body %}
+<div class="row">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-body">
+        <h5 class="card-title">{{ pet.name }}</h5>
+        <p class="card-text"><strong>Kind:</strong> {{ pet.kind }}</p>
+        <p class="card-text"><strong>Value:</strong> {{ pet.value_cp }} cp</p>
+        <p class="card-text"><strong>Club Sale %:</strong> {{ pet.sale_percent }}%</p>
+        <p class="card-text"><strong>Coins to receive:</strong> {{ pet.sale_coins_cp }} cp (if sold)</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-body">
+        {% if quote %}
+          <p class="card-text"><strong>Coins offered:</strong> {{ quote.coins_cp }} cp</p>
+          <p class="card-text"><strong>Reason:</strong> {{ quote.reason }}</p>
+          <form method="post" hx-post="{% url 'pets:sell' club_slug pet.id %}" hx-target="#app-modal .modal-content" hx-swap="outerHTML">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary w-100">Confirm Sale</button>
+            <button type="button" class="btn btn-secondary w-100" data-bs-dismiss="modal">Cancel</button>
+          </form>
+        {% else %}
+          <p>Pet cannot be sold.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
