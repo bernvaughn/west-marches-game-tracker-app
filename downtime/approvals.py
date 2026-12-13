@@ -11,9 +11,5 @@ def pending_point_requests(request):
     club = getattr(request, "club", None)
     if club is None or not is_gm_or_admin(request):
         return None
-    count = (
-        DowntimePointRequest.objects.for_club(club)
-        .filter(status="pending")
-        .count()
-    )
+    count = DowntimePointRequest.objects.for_club(club).filter(status="pending").count()
     return ("Downtime point requests", count, reverse("downtime:requests", args=[club.slug]))

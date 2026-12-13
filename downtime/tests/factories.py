@@ -1,14 +1,13 @@
 """Test factories for the adventure contract."""
 
 from ..models import (
-    AdventurePrompt,
     AdventureChoice,
     AdventureOutcome,
+    AdventurePrompt,
     AdventureRun,
     AdventureRunStep,
     DowntimeAction,
     DowntimeEntry,
-    AdventureRun,
 )
 
 
@@ -22,7 +21,19 @@ def make_adventure_prompt(club, action, text, order, is_root=False):
     )
 
 
-def make_adventure_choice(prompt, label="Choice", hint="", order=1, gate_kind="", gate_item=None, gate_tag=None, gate_ability="", gate_min=None, next_prompt=None, outcome=None):
+def make_adventure_choice(
+    prompt,
+    label="Choice",
+    hint="",
+    order=1,
+    gate_kind="",
+    gate_item=None,
+    gate_tag=None,
+    gate_ability="",
+    gate_min=None,
+    next_prompt=None,
+    outcome=None,
+):
     """Create an AdventureChoice."""
     return AdventureChoice.objects.create(
         prompt=prompt,

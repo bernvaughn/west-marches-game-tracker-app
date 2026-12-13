@@ -1,18 +1,17 @@
-import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from django.test import Client
 
 from accounts.models import Club, Membership, User
-from agent_access.tokens import create_token
-from character_options.models import Background, CharacterClass, Species
+from downtime.models import (
+    AdventureChoice,
+    AdventureOutcome,
+    AdventurePrompt,
+    DowntimeAction,
+)
 from items.models import Item
-from items.tests.factories import make_container as _make_container
-from items.tests.factories import make_diplomats_pack
-from play_sessions.core import club_zone, to_club_local
 from player_characters.models import Character
 
 # Configure shared browser environment for all browser tests
@@ -60,7 +59,9 @@ def club_admin(club, db):
 
 @pytest.fixture
 def site_admin(db):
-    return User.objects.create_superuser("siteadmin@example.com", password="pw", display_name="Site Admin")
+    return User.objects.create_superuser(
+        "siteadmin@example.com", password="pw", display_name="Site Admin"
+    )
 
 
 @pytest.fixture
@@ -147,26 +148,25 @@ def outcome_for_adventure(db, action_for_adventure):
 @pytest.fixture
 def character_for_adventure(db, club_for_adventure):
     owner = Membership.objects.get(user=club_for_adventure.membership_set.first())
-    return Character.objects.create(club=club_for_adventure, owner=owner, name="Adventure Character")
+    return Character.objects.create(
+        club=club_for_adventure, owner=owner, name="Adventure Character"
+    )
 
 
 @pytest.fixture
 def character_with_items(db, club_for_adventure):
     """Create a character with items for gate testing."""
-    from player_characters.models import Character
-    from items.models import Item
-    
     character = Character.objects.create(
         name="Test Character",
         club=club_for_adventure,
         owner=club_for_adventure.membership_set.get(),
     )
-    
+
     # Create test items
     item1 = Item.objects.create(name="Required Item", club=club_for_adventure)
     item2 = Item.objects.create(name="Tag Item", club=club_for_adventure)
     item3 = Item.objects.create(name="Another Item", club=club_for_adventure)
-    
+
     # Assign items to character (simplified for test)
     # In real implementation, this would be handled by ledger.services
     return character, {item1.id: 2, item2.id: 1, item3.id: 0}  # holdings dict

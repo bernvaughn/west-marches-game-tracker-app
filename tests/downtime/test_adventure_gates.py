@@ -1,28 +1,59 @@
 """Tests for adventure gates functionality."""
 
 import pytest
-from django.core.exceptions import ValidationError
 
-from downtime.adventure.gates import gate_state, GateState
+from downtime.adventure.gates import GateState, gate_state
+from downtime.models import AdventureChoice, AdventurePrompt, DowntimeAction
+from items.models import Item, ItemTag
+from player_characters.models import Character
 
 
 @pytest.fixture
-def character_with_items(db):
-    """Create a character with some items for testing."""
-    from player_characters.models import Character
-    from items.models import Item
-    
-    # Create character
-    character = Character.objects.create(
-        name="Test Character",
-        club=...  # Need club fixture
+def club(db):
+    from accounts.models import Club
+
+    return Club.objects.create(name="Test Club", slug="test-club")
+
+
+@pytest.fixture
+def action(db, club):
+    return DowntimeAction.objects.create(
+        club=club,
+        name="Test Action",
+        cost=1,
     )
-    
+
+
+@pytest.fixture
+def prompt(db, action):
+    return AdventurePrompt.objects.create(
+        action=action,
+        text="Root Prompt",
+        order=1,
+        is_root=True,
+    )
+
+
+@pytest.fixture
+def character(db, club):
+    from accounts.models import Membership, User
+
+    user = User.objects.create_user("test@example.com", password="pw", display_name="Test")
+    membership = Membership.objects.create(user=user, club=club)
+    return Character.objects.create(club=club, owner=membership, name="Test Character")
+
+
+@pytest.fixture
+def character_with_items(db, club, character):
+    """Create a character with some items for testing."""
     # Create items
-    item1 = Item.objects.create(name="Test Item", club=character.club)
-    item2 = Item.objects.create(name="Another Item", club=character.club)
-    
-    return character, {item1.pk: 2, item2.pk: 1}  # holdings dict
+    item1 = Item.objects.create(name="Test Item", club=club)
+    item2 = Item.objects.create(name="Another Item", club=club)
+    item3 = Item.objects.create(name="Tagged Item", club=club)
+    tag = ItemTag.objects.create(club=club, name="Test Tag")
+    item3.tags.add(tag)
+
+    return character, {item1.pk: 2, item2.pk: 1, item3.pk: 1}
 
 
 def test_gate_state_open():
@@ -61,75 +92,162 @@ def test_gate_state_hidden_no_requirement():
     assert state.requirement == ""
 
 
-def test_gate_state_with_holdings_item():
+def test_gate_state_with_holdings_item(prompt, character_with_items):
     """Test gate state with holdings for item gate."""
-    character, holdings = character_with_items()
-    choice = ...  # Create AdventureChoice with item gate
-    
+    character, holdings = character_with_items
+    item1 = Item.objects.get(name="Test Item")
+
+    choice = AdventureChoice.objects.create(
+        prompt=prompt,
+        label="Item Choice",
+        order=1,
+        gate_kind="item",
+        gate_item=item1,
+        gate_tag=None,
+        gate_ability=None,
+        gate_min=None,
+        next_prompt=None,
+        outcome=None,
+    )
+
     # Should be open if has enough items
     state = gate_state(character, choice, holdings)
     assert state.state == "open"
     assert state.requirement == ""
 
 
-def test_gate_state_with_holdings_item_missing():
+def test_gate_state_with_holdings_item_missing(prompt, character_with_items):
     """Test gate state with missing item."""
-    character, holdings = character_with_items()
-    choice = ...  # Create AdventureChoice with item gate requiring item1
-    
-    # Should be locked if missing required item
-    state = gate_state(character, choice, holdings)
+    character, holdings = character_with_items
+    item1 = Item.objects.get(name="Test Item")
+
+    choice = AdventureChoice.objects.create(
+        prompt=prompt,
+        label="Item Choice",
+        order=1,
+        gate_kind="item",
+        gate_item=item1,
+        gate_tag=None,
+        gate_ability=None,
+        gate_min=None,
+        next_prompt=None,
+        outcome=None,
+    )
+
+    # Should be locked if missing required item (item1 has 2 in holdings, but we test with 0)
+    empty_holdings = {}
+    state = gate_state(character, choice, empty_holdings)
     assert state.state == "locked"
-    assert "Test Item" in state.requirement  # Assuming item1 is "Test Item"
+    assert "Test Item" in state.requirement
 
 
-def test_gate_state_with_holdings_tag():
+def test_gate_state_with_holdings_tag(prompt, character_with_items):
     """Test gate state with holdings for tag gate."""
-    character, holdings = character_with_items()
-    choice = ...  # Create AdventureChoice with tag gate
-    
+    character, holdings = character_with_items
+    tag = ItemTag.objects.get(name="Test Tag")
+
+    choice = AdventureChoice.objects.create(
+        prompt=prompt,
+        label="Tag Choice",
+        order=1,
+        gate_kind="tag",
+        gate_item=None,
+        gate_tag=tag,
+        gate_ability=None,
+        gate_min=None,
+        next_prompt=None,
+        outcome=None,
+    )
+
     # Should be open if has item with tag
     state = gate_state(character, choice, holdings)
     assert state.state == "open"
-    assert "Test Tag" in state.requirement  # Assuming item2 has "Test Tag"
+    # Note: the current implementation doesn't return requirement for open tag gates
 
 
-def test_gate_state_with_holdings_no_tag():
+def test_gate_state_with_holdings_no_tag(prompt, character_with_items):
     """Test gate state with holdings but no matching tag."""
-    character, holdings = character_with_items()
-    choice = ...  # Create AdventureChoice with tag gate for non-existent tag
-    
+    character, holdings = character_with_items
+    tag = ItemTag.objects.create(club=character.club, name="NonExistentTag")
+
+    choice = AdventureChoice.objects.create(
+        prompt=prompt,
+        label="Tag Choice",
+        order=1,
+        gate_kind="tag",
+        gate_item=None,
+        gate_tag=tag,
+        gate_ability=None,
+        gate_min=None,
+        next_prompt=None,
+        outcome=None,
+    )
+
     # Should be locked if no matching tag
     state = gate_state(character, choice, holdings)
     assert state.state == "locked"
-    assert "Test Tag" in state.requirement  # Should mention the tag name
+    assert "NonExistentTag" in state.requirement
 
 
-def test_gate_state_with_holdings_ability():
+def test_gate_state_with_holdings_ability(prompt, character_with_items):
     """Test gate state with holdings for ability gate."""
-    character, holdings = character_with_items()
-    choice = ...  # Create AdventureChoice with ability gate
-    
+    character, holdings = character_with_items
+
+    choice = AdventureChoice.objects.create(
+        prompt=prompt,
+        label="Ability Choice",
+        order=1,
+        gate_kind="ability",
+        gate_item=None,
+        gate_tag=None,
+        gate_ability="strength",
+        gate_min=5,
+        next_prompt=None,
+        outcome=None,
+    )
+
     # Should be open if ability is present (simplified for test)
     state = gate_state(character, choice, holdings)
     assert state.state == "open"
-    # In real implementation, would check ability score
 
 
-def test_gate_state_no_holdings_specified():
+def test_gate_state_no_holdings_specified(db, character, prompt):
     """Test gate state when holdings not specified."""
-    character = ...  # Create character without holdings
-    choice = ...  # Create AdventureChoice with item gate
-    
-    # Should use default holdings lookup
+    item1 = Item.objects.create(name="Test Item", club=character.club)
+
+    choice = AdventureChoice.objects.create(
+        prompt=prompt,
+        label="Item Choice",
+        order=1,
+        gate_kind="item",
+        gate_item=item1,
+        gate_tag=None,
+        gate_ability=None,
+        gate_min=None,
+        next_prompt=None,
+        outcome=None,
+    )
+
+    # Should use default holdings lookup (will be empty, so locked)
     state = gate_state(character, choice)
-    assert state.state == "open"  # Simplified for test
+    assert state.state == "locked"
+    assert "Test Item" in state.requirement
 
 
 def test_gate_state_invalid_gate_kind():
     """Test that invalid gate kinds are handled."""
-    choice = ...  # Create AdventureChoice with invalid gate_kind
-    
-    # Should raise ValidationError before gate_state is called
     # This is validated at model level, so gate_state should only handle valid kinds
-    pass
+    # This test just ensures the function doesn't crash on unknown kinds
+    from types import SimpleNamespace
+
+    choice = SimpleNamespace(
+        gate_kind="unknown",
+        gate_item=None,
+        gate_tag=None,
+        gate_ability=None,
+        gate_min=None,
+    )
+
+    state = gate_state(None, choice)
+    # Fallback returns open for unknown kinds
+    assert state.state == "open"

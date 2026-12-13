@@ -1,17 +1,17 @@
 from django.contrib import admin
 
 from .models import (
+    AdventureChoice,
+    AdventureOutcome,
+    AdventurePrompt,
+    AdventureRun,
+    AdventureRunStep,
     DowntimeAction,
     DowntimeEntry,
     DowntimeEntryItem,
     DowntimePointEntry,
     DowntimePointRequest,
     DowntimeResult,
-    AdventurePrompt,
-    AdventureChoice,
-    AdventureOutcome,
-    AdventureRun,
-    AdventureRunStep,
 )
 
 
@@ -103,7 +103,6 @@ class AdventurePromptAdmin(admin.ModelAdmin):
     list_display = ["action", "text", "order", "is_root"]
     list_filter = ["action__club", "is_root"]
     search_fields = ["text"]
-    date_hierarchy = "order"
     ordering = ["order"]
 
 
@@ -121,7 +120,6 @@ class AdventureOutcomeAdmin(admin.ModelAdmin):
     list_display = ["action", "text", "weight", "order"]
     list_filter = ["action__club"]
     search_fields = ["text"]
-    date_hierarchy = "order"
     ordering = ["order"]
 
 

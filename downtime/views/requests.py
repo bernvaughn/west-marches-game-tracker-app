@@ -21,7 +21,7 @@ from player_characters.selection import own_characters, selected_character
 from player_items.notices import decision_text
 
 # Status choices for DowntimePointRequest
-Status = type('Status', (), {'PENDING': 'pending', 'APPROVED': 'approved', 'DECLINED': 'declined'})
+Status = type("Status", (), {"PENDING": "pending", "APPROVED": "approved", "DECLINED": "declined"})
 
 
 @club_member_required
