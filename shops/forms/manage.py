@@ -6,6 +6,7 @@ from django.db.models import Q
 from accounts.models import Club
 from items.models import Item, ItemTag
 from items.widgets import ItemPickerWidget
+from shops.buildings import Building
 from shops.departments import MAX_DEPARTMENTS, validate_department_tags
 from shops.models import Shop, ShopStock
 from shops.widgets import BuildingSelect
@@ -178,6 +179,17 @@ class ShopForm(forms.ModelForm):
         departments = self.cleaned_data.get("departments")
         if departments is not None:
             set_departments(shop, departments)
+
+
+class FixtureBuildingForm(forms.Form):
+    """Form to change a TownFixture's building (cartographer/graveyard)."""
+
+    building = forms.ChoiceField(choices=Building.choices, widget=BuildingSelect)
+
+    def __init__(self, *args, fixture=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["building"].initial = fixture.building if fixture else Building.GENERAL_STORE
+        self.fixture = fixture
 
 
 class _StockPercentMixin:

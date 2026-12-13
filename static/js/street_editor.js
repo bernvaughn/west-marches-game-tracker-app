@@ -1,8 +1,8 @@
-/* Street editor: drag club shops to reorder them, add/remove blank lots. */
+/* Street editor: drag club places to reorder them, add/remove blank lots. */
 (function () {
   var form = document.getElementById("street-editor-form");
   var grid = document.getElementById("street-editor-grid");
-  var orderInput = document.getElementById("shop-order-input");
+  var orderInput = document.getElementById("place-order-input");
   var gapInputs = document.getElementById("gap-inputs");
   var gapPanel = document.getElementById("street-gap-controls");
   var statusEl = document.getElementById("gap-status");
@@ -19,14 +19,15 @@
   var controlsDisabled = maxGap === 0 || minGap === maxGap;
 
   // State: arrays parallel by slot index
-  var order = [];   // shop IDs in visual order
-  var gaps = [];    // gap before each shop
-  var openFlags = []; // is_open for each shop
-  var shopNames = {}; // shop_id -> name
-  var shopColors = {}; // shop_id -> color
-  var shopBuildings = {}; // shop_id -> building key
-  var shopSymbols = {}; // shop_id -> symbol
-var shopHrefs = {}; // shop_id -> href from server-rendered link
+  var order = [];   // place keys in visual order
+  var gaps = [];    // gap before each place
+  var openFlags = []; // is_open for each place
+  var placeNames = {}; // place_key -> name
+  var placeColors = {}; // place_key -> color
+  placeBuildings = {}; // place_key -> building key
+  placeSymbols = {}; // place_key -> symbol
+  placeHrefs = {}; // place_key -> href from server-rendered link
+  placeKinds = {}; // place_key -> kind
 
   // Filler building keys cycle (same as server: (i*7+3) % n)
   var fillerKeys = [];
@@ -61,46 +62,55 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     order = [];
     gaps = [];
     openFlags = [];
-    shopNames = {};
-    shopColors = {};
-    shopBuildings = {};
-    shopSymbols = {};
+    placeNames = {};
+    placeColors = {};
+    placeBuildings = {};
+    placeSymbols = {};
+    placeHrefs = {};
+    placeKinds = {};
 
+    // Read gap panel rows
     var rows = gapPanel.querySelectorAll(".wm-gap-row");
     rows.forEach(function (row, idx) {
-      var shopId = row.dataset.shopId;
+      var placeKey = row.dataset.placeKey;
       var gapVal = parseInt(row.querySelector(".wm-gap-count").textContent, 10);
       var isOpen = row.dataset.isOpen === "1";
-      // Read the name from the visible text node so escaped HTML attributes
-      // (e.g. apostrophes) round-trip correctly.
       var nameEl = row.querySelector(".wm-gap-name");
       var name = nameEl ? nameEl.textContent.trim() : "";
 
-      order.push(shopId);
+      order.push(placeKey);
       gaps.push(isNaN(gapVal) ? 0 : gapVal);
       openFlags.push(isOpen);
-      shopNames[shopId] = name;
+      placeNames[placeKey] = name;
     });
 
-    // Also read from grid for colors, buildings, symbols, hrefs
-    var shopLots = grid.querySelectorAll("[data-lot='shop']");
-    shopLots.forEach(function (lot) {
-      var shopId = lot.dataset.shopId;
+    // Also read from grid for colors, buildings, symbols, hrefs, kinds
+    var placeLots = grid.querySelectorAll("[data-lot='place']");
+    placeLots.forEach(function (lot) {
+      var placeKey = lot.dataset.placeKey;
+      var kind = lot.dataset.placeKind;
+      placeKinds[placeKey] = kind;
       var colorCls = Array.from(lot.classList).find(function (c) {
-        return c.startsWith("wm-shop-card--");
+        return c.startsWith("wm-shop-card--") || c.startsWith("wm-place-card--");
       });
-      if (colorCls) shopColors[shopId] = colorCls.replace("wm-shop-card--", "");
+      if (colorCls) {
+        var baseClass = colorCls.replace("wm-", "").replace("--", "");
+        placeColors[placeKey] = baseClass;
+      }
+
       var building = lot.querySelector(".wm-building");
       if (building) {
         var bCls = Array.from(building.classList).find(function (c) {
           return c.startsWith("wm-building--");
         });
-        if (bCls) shopBuildings[shopId] = bCls.replace("wm-building--", "");
+        if (bCls) placeBuildings[placeKey] = bCls.replace("wm-building--", "");
       }
+
       var symbol = lot.querySelector(".wm-street-symbol");
-      if (symbol) shopSymbols[shopId] = symbol.textContent;
+      if (symbol) placeSymbols[placeKey] = symbol.textContent;
+
       var link = lot.querySelector("a.wm-street-link");
-      if (link) shopHrefs[shopId] = link.getAttribute("href");
+      if (link) placeHrefs[placeKey] = link.getAttribute("href");
     });
   }
 
@@ -115,21 +125,22 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
   // Render the grid from state
   function renderGrid() {
     grid.innerHTML = "";
-    var items = []; // each: {type: 'shop'|'stall'|'filler', ...}
+    var items = []; // each: {type: 'place'|'stall'|'filler', ...}
 
-    // Shops with their gaps
-    order.forEach(function (shopId, idx) {
+    // Places with their gaps
+    order.forEach(function (placeKey, idx) {
       var gap = gaps[idx];
       for (var g = 0; g < gap; g++) {
         items.push({ type: "filler", index: items.length });
       }
       items.push({
-        type: "shop",
-        shopId: shopId,
-        name: shopNames[shopId],
-        color: shopColors[shopId] || "parchment",
-        building: shopBuildings[shopId] || "general_store",
-        symbol: shopSymbols[shopId] || "",
+        type: "place",
+        placeKey: placeKey,
+        name: placeNames[placeKey],
+        color: placeColors[placeKey] || "parchment",
+        building: placeBuildings[placeKey] || "general_store",
+        symbol: placeSymbols[placeKey] || "",
+        kind: placeKinds[placeKey] || "shop",
         isOpen: openFlags[idx],
       });
     });
@@ -161,18 +172,19 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     var docFrag = document.createDocumentFragment();
     items.forEach(function (item, i) {
       var li;
-      if (item.type === "shop") {
+      if (item.type === "place") {
         li = document.createElement("li");
-        li.className = "wm-street-lot wm-shop-card--" + item.color;
+        li.className = "wm-street-lot wm-place-card--" + item.color;
         if (!item.isOpen) li.classList.add("wm-street-lot--closed");
-        li.dataset.lot = "shop";
-        li.dataset.shopId = item.shopId;
+        li.dataset.lot = "place";
+        li.dataset.placeKey = item.placeKey;
+        li.dataset.placeKind = item.kind;
         li.dataset.open = item.isOpen ? "1" : "0";
         li.draggable = true;
 
         var a = document.createElement("a");
         a.className = "wm-street-link";
-        a.href = shopHrefs[item.shopId] || ("/" + clubSlug + "/shops/" + item.shopId + "/");
+        a.href = placeHrefs[item.placeKey] || ("/" + clubSlug + "/places/" + item.placeKey + "/");
 
         var building = document.createElement("span");
         building.className = "wm-building wm-building--" + item.building;
@@ -219,28 +231,25 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
   }
 
   // Re-order the server-rendered gap panel rows to match `order`.
-  // Moves existing DOM nodes (icons, focus survive). Then updates
-  // each row's count and disabled state from `gaps` by slot index.
   function syncGapPanelOrder() {
     var rowsById = {};
     var rows = gapPanel.querySelectorAll(".wm-gap-row");
     rows.forEach(function (row) {
-      rowsById[row.dataset.shopId] = row;
+      rowsById[row.dataset.placeKey] = row;
     });
-    order.forEach(function (shopId) {
-      var row = rowsById[shopId];
+    order.forEach(function (placeKey) {
+      var row = rowsById[placeKey];
       if (row) gapPanel.appendChild(row);
     });
-    // Update every row's count/disabled from its slot index
-    order.forEach(function (shopId, idx) {
-      updateGapRowById(shopId, idx);
+    // Update every row's count/disabled states from its slot index
+    order.forEach(function (placeKey, idx) {
+      updateGapRowById(placeKey, idx);
     });
   }
 
-  // Update a single gap row's count and disabled states by shop id.
-  // Finds the row by data-shop-id so it works after rows have been reordered.
-  function updateGapRowById(shopId, idx) {
-    var row = gapPanel.querySelector(".wm-gap-row[data-shop-id='" + shopId + "']");
+  // Update a single gap row's count and disabled states by place key.
+  function updateGapRowById(placeKey, idx) {
+    var row = gapPanel.querySelector(".wm-gap-row[data-place-key='" + placeKey + "']");
     if (!row) return;
     var gap = gaps[idx];
     var output = row.querySelector(".wm-gap-count");
@@ -255,10 +264,10 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
   function syncHiddenInputs() {
     orderInput.value = order.join(",");
     gapInputs.innerHTML = "";
-    order.forEach(function (shopId, idx) {
+    order.forEach(function (placeKey, idx) {
       var input = document.createElement("input");
       input.type = "hidden";
-      input.name = "gap_" + shopId;
+      input.name = "gap_" + placeKey;
       input.value = gaps[idx];
       gapInputs.appendChild(input);
     });
@@ -267,8 +276,11 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
   // Announce change to screen readers
   function announce(message) {
     statusEl.textContent = message;
-    // Clear after a moment so repeated announcements work
     setTimeout(function () { statusEl.textContent = ""; }, 1000);
+  }
+
+  function nameForPlace(placeKey) {
+    return placeNames[placeKey] || placeKey;
   }
 
   // Handle plus/minus buttons
@@ -277,8 +289,8 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     if (!btn) return;
     var row = btn.closest(".wm-gap-row");
     if (!row) return;
-    var shopId = row.dataset.shopId;
-    var idx = order.indexOf(shopId);
+    var placeKey = row.dataset.placeKey;
+    var idx = order.indexOf(placeKey);
     if (idx === -1) return;
 
     var currentGap = gaps[idx];
@@ -294,41 +306,34 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
       renderGrid();
       syncGapPanelOrder();
       syncHiddenInputs();
-      announce(nameForShop(shopId) + " now has " + newGap + " blank lot" + (newGap !== 1 ? "s" : "") + " before it");
+      announce(nameForPlace(placeKey) + " now has " + newGap + " blank lot" + (newGap !== 1 ? "s" : "") + " before it");
     }
-    // Keep focus on the pressed button for keyboard users
     btn.focus();
   });
 
-  function nameForShop(shopId) {
-    return shopNames[shopId] || shopId;
-  }
-
-  // Drag and drop (only reorders shops, keeps gaps with their slots)
+  // Drag and drop (reorders all places, keeps gaps with their slots)
   var dragged = null;
   var draggedIdx = -1;
   var dropped = false;
 
   grid.addEventListener("dragstart", function (evt) {
-    var lot = evt.target.closest("[data-lot='shop']");
+    var lot = evt.target.closest("[data-lot]");
     if (!lot) {
       evt.preventDefault();
       return;
     }
     dragged = lot;
-    draggedIdx = Array.from(grid.querySelectorAll("[data-lot='shop']")).indexOf(lot);
+    draggedIdx = Array.from(grid.querySelectorAll("[data-lot]")).indexOf(lot);
     dropped = false;
     lot.classList.add("wm-dragging");
     evt.dataTransfer.effectAllowed = "move";
-    evt.dataTransfer.setData("text/plain", lot.dataset.shopId);
+    evt.dataTransfer.setData("text/plain", lot.dataset.placeKey);
   });
 
   grid.addEventListener("dragend", function () {
     if (dragged) {
       dragged.classList.remove("wm-dragging");
     }
-    // If the drag was cancelled (no drop), re-render the grid and gap panel
-    // from state so DOM order matches state order.
     if (!dropped) {
       renderGrid();
       syncGapPanelOrder();
@@ -340,8 +345,8 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
 
   grid.addEventListener("dragover", function (evt) {
     evt.preventDefault();
-    var over = evt.target.closest(".wm-street-lot");
-    if (!over || over === dragged || over.dataset.lot !== "shop") {
+    var over = evt.target.closest("[data-lot]");
+    if (!over || over === dragged || over.dataset.lot !== "place") {
       return;
     }
     var rect = over.getBoundingClientRect();
@@ -354,19 +359,18 @@ var shopHrefs = {}; // shop_id -> href from server-rendered link
     if (!dragged) return;
     dropped = true;
 
-    // Determine new index
-    var shopLots = Array.from(grid.querySelectorAll("[data-lot='shop']"));
-    var newIdx = shopLots.indexOf(dragged);
+    var placeLots = Array.from(grid.querySelectorAll("[data-lot='place']"));
+    var newIdx = placeLots.indexOf(dragged);
     if (newIdx === -1 || newIdx === draggedIdx) return;
 
-    // Move the shop in order array, keep gaps at their slots
-    var movedShopId = order.splice(draggedIdx, 1)[0];
-    var movedName = shopNames[movedShopId];
+    // Move the place in order array, keep gaps at their slots
+    var movedPlaceKey = order.splice(draggedIdx, 1)[0];
+    var movedName = placeNames[movedPlaceKey];
     var movedIsOpen = openFlags.splice(draggedIdx, 1)[0];
-    order.splice(newIdx, 0, movedShopId);
-    shopNames[movedShopId] = movedName; // redundant but safe
+    order.splice(newIdx, 0, movedPlaceKey);
+    placeNames[movedPlaceKey] = movedName;
     openFlags.splice(newIdx, 0, movedIsOpen);
-    // gaps array stays the same (gaps belong to slots, not shops)
+    // gaps array stays the same (gaps belong to slots, not places)
 
     renderGrid();
     syncGapPanelOrder();
