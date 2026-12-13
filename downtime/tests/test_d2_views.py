@@ -2,7 +2,13 @@ import pytest
 from django.urls import reverse
 
 from downtime import services
-from downtime.models import DowntimeAction, DowntimeEntry, DowntimeEntryItem, DowntimeResult
+from downtime.models import (
+    AdventureRun,
+    DowntimeAction,
+    DowntimeEntry,
+    DowntimeEntryItem,
+    DowntimeResult,
+)
 from ledger import services as ledger
 from tests.html_utils import strip_tokens
 
@@ -276,3 +282,115 @@ def test_find_in_town_link_on_action_card(login, club, player, character, action
     body = login(player).get(url("play", club)).content.decode()
     assert "#town-downtime-" in body
     assert "Find in town" in body
+
+
+def test_player_page_shows_ended_action_with_unfinished_run(
+    login, club, player, character, club_admin
+):
+    """Test that ended actions with unfinished runs are shown on the player board."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from downtime.models import (
+        AdventureChoice,
+        AdventureOutcome,
+        AdventurePrompt,
+        DowntimeEntry,
+    )
+
+    # Create an adventure action
+    adventure_action = DowntimeAction.objects.create(
+        club=club,
+        name="Test Adventure",
+        cost=1,
+        end_date=timezone.localdate() - timedelta(days=1),
+    )
+
+    # Create a root prompt
+    root_prompt = AdventurePrompt.objects.create(
+        action=adventure_action,
+        text="Test prompt",
+        order=0,
+        is_root=True,
+    )
+
+    # Create an outcome
+    outcome = AdventureOutcome.objects.create(action=adventure_action)
+
+    # Create a choice leading to the outcome
+    AdventureChoice.objects.create(
+        prompt=root_prompt,
+        label="Test choice",
+        order=0,
+        outcome=outcome,
+        gate_kind="",
+    )
+
+    # Create an entry for the outcome
+    DowntimeEntry.objects.create(
+        action=adventure_action,
+        outcome=outcome,
+        label="Test reward",
+        weight=1,
+        coins=100,
+    )
+
+    # Create an unfinished run for this character on the ended action
+    AdventureRun.objects.create(
+        character=character,
+        action=adventure_action,
+        current_prompt=root_prompt,
+        result=None,
+    )
+
+    # Give the character enough points
+    services.award(character, 1)
+
+    # Debug: check action properties
+    assert adventure_action.is_adventure, (
+        f"is_adventure should be True, got {adventure_action.is_adventure}"
+    )
+    assert not adventure_action.plain_entries().exists(), "plain_entries should be empty"
+    assert adventure_action.prompts.filter(is_root=True).exists(), "should have root prompt"
+
+    # The player page should show the ended action because of the unfinished run
+    # Need to disable HTMX for the test to get full page context
+    client = login(player)
+    client.defaults["HTTP_HX_REQUEST"] = "false"
+    response = client.get(url("play", club))
+    body = response.content.decode()
+
+    # Debug: check context
+    cards = response.context.get("cards", [])
+    for card in cards:
+        if card["action"].name == adventure_action.name:
+            # Use assert with message to see values
+            assert card["is_adventure"] is True, (
+                f"is_adventure should be True but got {card['is_adventure']}"
+            )
+            assert card["awards_summary"] is not None, "awards_summary should not be None"
+            break
+    else:
+        card_names = [c["action"].name for c in cards]
+        raise AssertionError(f"Adventure card not found in context. Cards: {card_names}")
+
+    # Use a more robust extraction that handles nested divs
+    start = body.find('<div id="downtime-jobs"')
+    assert start != -1, "downtime-jobs div not found"
+    # Find the matching closing div by counting
+    depth = 0
+    end = start
+    for i, _ch in enumerate(body[start:], start):
+        if body[i : i + 5] == "<div " or body[i : i + 4] == "<div>":
+            depth += 1
+        elif body[i : i + 6] == "</div>":
+            depth -= 1
+            if depth == 0:
+                end = i + 6
+                break
+    jobs = body[start:end]
+    assert adventure_action.name in jobs
+    # Check that the action is shown with adventure controls (Start Adventure or Continue)
+    # The action should have adventure controls since it's an adventure action
+    assert "adventure-controls" in jobs or "Continue" in jobs
