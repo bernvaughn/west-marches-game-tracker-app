@@ -8,6 +8,7 @@ from django.utils import timezone
 from accounts.models import Membership, User
 from pets.models import Pet
 from player_characters.models import Character
+from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U280")]
 
@@ -63,7 +64,7 @@ def test_value_never_shown(club, player, login):
     _make_pet(aria, "Nibbles", value_cp=123456)
 
     client = login(player)
-    content = client.get(_url(club)).content.decode()
+    content = strip_tokens(client.get(_url(club)))
     assert "Nibbles" in content
     assert "123456" not in content
     assert "cp" not in content
