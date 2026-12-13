@@ -4,6 +4,10 @@ from django.urls import reverse
 from django.test import Client
 from items.models import Enchantment, Item, ItemTag
 from items.tests.factories import EnchantmentFactory, ItemFactory, ItemTagFactory, make_generated_item
+import uuid
+import time
+import os
+import threading
 
 
 @pytest.fixture
@@ -128,7 +132,12 @@ def test_enchantment_create_form_valid(club_admin_user, client, club):
     """Test that the enchantment create form works when valid."""
     client.force_login(club_admin_user)
     url = reverse("items:enchantment_create", args=[club.slug])
-    unique_pattern = f"{{base}} +{next(_enchantment_test_counter)}"
+    # Use a unique pattern with a random UUID, timestamp, process ID, and thread ID to guarantee uniqueness
+    import uuid
+    import time
+    import os
+    import threading
+    unique_pattern = f"{{base}} +{uuid.uuid4().hex}_{time.time_ns()}_{os.getpid()}_{threading.get_ident()}"
     response = client.post(url, {
         "name_pattern": unique_pattern,
         "flat_cp": 100,
