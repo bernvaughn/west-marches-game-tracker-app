@@ -89,7 +89,9 @@ def propose_bundle(
 
     Each item takes the ``propose_item`` fields plus a required ``temp_id``
     (for example ``$rope``). Each shop takes the ``propose_shop`` fields plus a
-    required ``temp_id`` (for example ``$shop1``). Each stock entry takes:
+    required ``temp_id`` (for example ``$shop1``). A shop may also carry an
+    optional ``departments`` list: ordered club item tag names, same rules as
+    ``propose_shop``. Each stock entry takes:
     - ``shop_ref`` (temp id of a shop in this bundle) or ``shop_id`` (existing shop id)
     - ``lines``: list of stock lines, each with ``item_ref`` (temp id of an item
       in this bundle) or ``item_id`` (catalogue item id), plus optional

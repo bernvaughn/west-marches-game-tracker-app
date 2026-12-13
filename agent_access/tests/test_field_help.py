@@ -394,6 +394,7 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "street_position",
         "sell_percent",
         "buy_percent",
+        "departments",
         "start_date",
         "end_date",
         "note",
