@@ -3,7 +3,7 @@
 from django.contrib import messages
 from django.db.models import Q
 from django.http import Http404
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -140,6 +140,7 @@ def _result_context(res, spin=False):
         "entry": entry,
         "items": items,
         "wheel": wheel_payload(res) if spin else None,
+        "spin": spin,
         "balance": services.balance(res.character),
         "coin_balance": ledger_services.coin_balance(res.character),
     }
@@ -186,6 +187,11 @@ class ResultView(ClubScopedMixin, PermissionMixin, View):
         res = self.get_club_object_or_404(DowntimeResult, pk=pk)
         if not self.can_view_inventory(request.user, res.character):
             raise Http404
+        if is_htmx(request) and request.GET.get("fragment") == "body":
+            # Spin completion fetches this URL and swaps in only the result panel.
+            return render(
+                request, "downtime/play/_result_body.html", _result_context(res, spin=False)
+            )
         return _result_response(request, res)
 
 
