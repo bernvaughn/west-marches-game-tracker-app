@@ -89,7 +89,7 @@ def build_rsvp_extra(context: dict) -> tuple[str, str]:
     # Using the exact string "<table role=\"presentation\"" for test compatibility
     card_style = (
         "margin: 16px 0; padding: 0; border: 1px solid #2b2622; "
-        "border-radius: 0; background: #fbf8f3; overflow: hidden;"
+        "border-radius: 6px; overflow: hidden; background: #fbf8f3;"
     )
     html_parts.append(
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="{card_style}">'  # noqa: E501
