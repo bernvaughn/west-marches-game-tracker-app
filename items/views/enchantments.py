@@ -55,6 +55,7 @@ def enchantment_create(request, club_slug):
         "club": request.club,
         "form": form,
         "page_title": "New enchantment",
+        "is_create": True,
     }
     return render(request, "items/enchantments/form.html", ctx)
 
@@ -83,5 +84,7 @@ def enchantment_edit(request, club_slug, pk):
         "club": request.club,
         "form": form,
         "page_title": f"Edit {enchantment}",
+        "is_create": False,
+        "enchantment": enchantment,
     }
     return render(request, "items/enchantments/form.html", ctx)
