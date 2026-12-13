@@ -248,8 +248,8 @@ def test_preferences_always_on_kinds_have_no_button(club, player, login):
         assert card is not None
         assert card.find("span", class_="badge").get_text(strip=True) == "Always on"
         assert card.find("button") is None
-    # Only the two optional kinds have toggle buttons (inside their cards).
-    assert len(soup.select(".wm-card button[type=submit]")) == 2
+    # Only the three optional kinds have toggle buttons (inside their cards).
+    assert len(soup.select(".wm-card button[type=submit]")) == 3
 
 
 # ---------------------------------------------------------------------------

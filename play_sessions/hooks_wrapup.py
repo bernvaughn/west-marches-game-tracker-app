@@ -9,6 +9,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ledger.models import LedgerEntry
+from newsletter.access import newsletter_available
+from newsletter.models import NewsletterIssue
 
 from . import core
 from .models import PlaySession
@@ -45,9 +47,11 @@ def wrapup_status(club, session):
     the club-home desk both call it and show identical done states.
 
     Returns:
-        dict with rows (attendance, recap, loot, points), done_count, total,
-        all_done, downtime_url, bulk_award_url, attendance_url,
-        recap_edit_url. Points has done=None and never shows Done.
+        dict with rows (attendance, recap, loot, newsletter, points),
+        done_count, total, all_done, downtime_url, bulk_award_url,
+        attendance_url, recap_edit_url. Points has done=None and never
+        shows Done. Newsletter row only appears when newsletter feature
+        is available for the club.
     """
     attendance_rows = list(session.attendance.values_list("character_id", "played"))
     attendance_done = bool(attendance_rows)
@@ -78,6 +82,21 @@ def wrapup_status(club, session):
         ).exists()
     )
 
+    # Newsletter row - only when newsletter feature is available
+    newsletter_done = False
+    newsletter_url = None
+    if newsletter_available(club):
+        newsletter_issue = NewsletterIssue.objects.filter(
+            club=club,
+            session=session,
+            kind=NewsletterIssue.Kind.POST,
+            status=NewsletterIssue.Status.PUBLISHED,
+        ).first()
+        newsletter_done = newsletter_issue is not None
+        newsletter_url = reverse(
+            "newsletter:post_edit", kwargs={"club_slug": club.slug, "session_pk": session.pk}
+        )
+
     rows = [
         {
             "key": "attendance",
@@ -103,6 +122,22 @@ def wrapup_status(club, session):
             "link_done": "Award loot",
             "link_todo": "Award loot",
         },
+    ]
+
+    # Add newsletter row if feature is available
+    if newsletter_available(club):
+        rows.append(
+            {
+                "key": "newsletter",
+                "label": "Newsletter published",
+                "done": newsletter_done,
+                "url": newsletter_url,
+                "link_done": "Edit post-session issue",
+                "link_todo": "Publish post-session issue",
+            }
+        )
+
+    rows.append(
         {
             "key": "points",
             "label": "Downtime points",
@@ -110,10 +145,12 @@ def wrapup_status(club, session):
             "url": downtime_url,
             "link_done": "Award downtime points",
             "link_todo": "Award downtime points",
-        },
-    ]
-    done_count = sum(1 for row in rows[:3] if row["done"])
-    total = 3
+        }
+    )
+
+    # Count done rows excluding points (which has done=None)
+    done_count = sum(1 for row in rows if row["done"] is True)
+    total = len([row for row in rows if row["done"] is not None])
     all_done = done_count == total
 
     return {
