@@ -114,18 +114,27 @@ class TestMiddlewareRefusal:
     def test_both_on_runs_issue_view(self, client, nl_club, nl_member, nl_issue):
         """Both on: the issue URL is no longer refused (the reader stub answers 501)."""
         from accounts.features import feature_enabled
+        from django.urls import resolve
 
         # Verify both features are enabled (default for new clubs)
         assert feature_enabled(nl_club, "newsletter") is True
         assert feature_enabled(nl_club, "sessions") is True
 
+        # Verify URL resolves to the correct view
+        url = _issue_url(nl_club, nl_issue)
+        resolver_match = resolve(url)
+        assert resolver_match.view_name == "newsletter:issue"
+        assert resolver_match.kwargs["pk"] == nl_issue.pk
+        assert resolver_match.kwargs["club_slug"] == nl_club.slug
+
         client.force_login(nl_member.user)
-        response = client.get(_issue_url(nl_club, nl_issue))
+        response = client.get(url)
         # The stub view returns 501 Not Implemented with "Not built yet" content.
         # The middleware's feature_off page returns 404 with "turned off" content.
+        # A plain 404 means the URL didn't resolve to a view.
         assert response.status_code == 501, (
             f"Expected 501 from stub view, got {response.status_code}. "
-            f"Response: {response.content.decode()[:200]}"
+            f"URL: {url}. Response: {response.content.decode()[:500]}"
         )
         assert "Not built yet" in response.content.decode()
 
