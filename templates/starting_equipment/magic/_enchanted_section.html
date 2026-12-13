@@ -1,0 +1,50 @@
+{% comment %}
+_enchanted_section: base plus enchantment section for the magic pick modal.
+
+Context:
+- enchantments: queryset of pickable Enchantment objects for the slot's rarity
+- bases: list of base Items (filled by HTMX after enchantment selection)
+- enchantment: the selected Enchantment (when bases are shown)
+- query: search query string
+- pick_url: URL to POST to when picking
+- csrf_token: available via context processors
+{% endcomment %}
+{% load accounts_tags loot_tags %}
+
+<div class="enchanted-section mb-3">
+    <h6 class="text-muted small mb-2">Base plus enchantment</h6>
+
+    <!-- Enchantment selector -->
+    <div class="mb-3">
+        <label class="form-label small">Enchantment</label>
+        <div class="list-group list-group-flush" id="enchantment-list">
+            {% for enchantment in enchantments %}
+                <button
+                    type="button"
+                    class="list-group-item list-group-item-action"
+                    hx-get="{{ pick_url }}?enchantment={{ enchantment.pk }}"
+                    hx-target="#base-results"
+                    hx-trigger="click"
+                >
+                    {{ enchantment.name_pattern }}
+                    <span class="badge bg-secondary ms-2">{{ enchantment.get_rarity_display }}</span>
+                </button>
+            {% empty %}
+                <div class="list-group-item text-muted">
+                    No enchantments available for this rarity.
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Base results (loaded via HTMX after enchantment selection) -->
+    <div id="base-results">
+        {% if bases %}
+            {% include "starting_equipment/magic/_enchanted_results.html" with bases=bases enchantment=enchantment %}
+        {% else %}
+            <div class="text-muted small p-3">
+                Select an enchantment to see eligible bases.
+            </div>
+        {% endif %}
+    </div>
+</div>

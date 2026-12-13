@@ -20,6 +20,7 @@ from player_characters.life import can_buy, sell_block_reason
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
+from shops.buildings import FILLER_SHAPES
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.services import (
     closing_soon_on,
@@ -106,7 +107,7 @@ def _load_shop(view, shop_id, is_club_admin):
 def _visible_rows(shop):
     stocks = (
         ShopStock.objects.filter(shop=shop, item__retired=False)
-        .select_related("item", "shop")
+        .select_related("item__base_item", "item__enchantment", "shop")
         .order_by("item__name", "bundle_units")
     )
     rows = list(stocks)
@@ -116,19 +117,10 @@ def _visible_rows(shop):
     return rows
 
 
-STREET_ROW = 8
-SHAPE_KEYS = [v for v, _ in Shop.Building.choices]
-
-
-def slot_gap(position, prev_position, *, min_gap, max_gap):
-    """Gap before a shop at `position` given the previous shop's position.
-
-    First shop (prev_position < 0): clamp(position, 0, max_gap).
-    Others: clamp(position - prev_position - 1, min_gap, max_gap).
-    """
-    if prev_position < 0:
-        return max(0, min(position, max_gap))
-    return max(min_gap, min(position - prev_position - 1, max_gap))
+# STREET_ROW and slot_gap are re-exported from shops.town.
+# Blank-lot filler shapes keep the original ten building keys (U253), so
+# adding new building keys never changes an existing club's filler art.
+SHAPE_KEYS = FILLER_SHAPES
 
 
 def effective_gaps(shops, *, min_gap, max_gap):
