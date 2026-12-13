@@ -265,14 +265,15 @@ def test_missing_active_template_is_refused_with_template_names(
 def test_archived_options_are_excluded_from_active_lists(
     se_club, se_secret, se_active_template, call
 ):
-    CharacterClass.objects.create(club=se_club, name="Barbarian", is_active=False)
-    Background.objects.create(club=se_club, name="Criminal", is_active=False)
+    # Use names not in the seeded defaults to avoid unique constraint conflict
+    CharacterClass.objects.create(club=se_club, name="CustomClass", is_active=False)
+    Background.objects.create(club=se_club, name="CustomBackground", is_active=False)
 
     err, result = call(se_secret, "list_starting_equipment")
     assert not err
     content = _content(result)
-    assert "Barbarian" not in content["active_classes"]
-    assert "Criminal" not in content["active_backgrounds"]
+    assert "CustomClass" not in content["active_classes"]
+    assert "CustomBackground" not in content["active_backgrounds"]
     assert "Fighter" in content["active_classes"]
     assert "Acolyte" in content["active_backgrounds"]
 
@@ -281,7 +282,7 @@ def test_club_isolation_in_payloads_and_errors(
     se_club,
     se_other_club,
     se_secret,
-    other_club_gm_connection,
+    se_other_club_gm_connection,
     se_active_template,
     se_class_fighter,
     se_item_sword,
@@ -306,7 +307,7 @@ def test_club_isolation_in_payloads_and_errors(
         template=other_template, background_option=other_sage, coins_cp=75
     )
 
-    _other_conn, other_secret = other_club_gm_connection
+    _other_conn, other_secret = se_other_club_gm_connection
 
     # The other club sees only its own template and entry.
     err, result = call(other_secret, "list_starting_equipment")
