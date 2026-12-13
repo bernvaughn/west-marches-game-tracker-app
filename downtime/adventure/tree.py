@@ -171,7 +171,7 @@ def validate_tree(club_or_action: Club | DowntimeAction, payload: Any) -> list[s
     return validate_keyed_tree(club_or_action, payload)
 
 
-def _validate_legacy_tree(action: DowntimeAction, payload: dict[str, Any]) -> list[str]:
+def _validate_legacy_tree(action: Any, payload: dict[str, Any]) -> list[str]:
     """Validate the adventure payload against the D13 rules.
 
     Args:
