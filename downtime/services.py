@@ -7,7 +7,16 @@ from django.db.models import Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from downtime.models import DowntimePointEntry, DowntimeResult, AdventureRun, AdventureRunStep
+from downtime.adventure.gates import gate_state
+from downtime.models import (
+    AdventureChoice,
+    AdventureOutcome,
+    AdventurePrompt,
+    AdventureRun,
+    AdventureRunStep,
+    DowntimePointEntry,
+    DowntimeResult,
+)
 from ledger.services import Line
 from ledger.services import record as ledger_record
 from player_characters import life
@@ -204,10 +213,10 @@ def choose(character, run_id, prompt_id, choice_id, by, rng=None):
         run = AdventureRun.objects.select_for_update().get(pk=run_id)
         if run.character_id != character.pk:
             raise DowntimeError("That run is not for this character.")
-        if run.action_id != run_id:  # This is wrong; let's fix
-            # Actually, we need to check that the run belongs to the correct action
-            # Let's get the action from the run
-            action = run.action
+        action = run.action
+        # Refuse a finished run
+        if run.result_id is not None:
+            raise DowntimeError("That run has already finished.")
         # Check prompt matches current_prompt
         if run.current_prompt_id != prompt_id:
             raise DowntimeError("Prompt ID does not match current prompt.")
@@ -222,7 +231,7 @@ def choose(character, run_id, prompt_id, choice_id, by, rng=None):
         # Append step with snapshots
         prompt_text = run.current_prompt.text
         choice_label = choice.label
-        step = AdventureRunStep.objects.create(
+        AdventureRunStep.objects.create(
             run=run,
             prompt=run.current_prompt,
             choice=choice,
@@ -234,6 +243,7 @@ def choose(character, run_id, prompt_id, choice_id, by, rng=None):
         if choice.next_prompt_id:
             run.current_prompt = AdventurePrompt.objects.get(pk=choice.next_prompt_id)
             run.save(update_fields=["current_prompt"])
+            return run
 
         # Handle outcome
         if choice.outcome_id:
@@ -243,7 +253,7 @@ def choose(character, run_id, prompt_id, choice_id, by, rng=None):
                 raise DowntimeError("Outcome has no entries.")
             # Weighted pick
             entry = rng.choices(entries, weights=[e.weight for e in entries], k=1)[0]
-            # Build path
+            # Build path from saved steps
             path = []
             for s in run.steps.all():
                 path.append(
@@ -252,21 +262,12 @@ def choose(character, run_id, prompt_id, choice_id, by, rng=None):
                         "choice_label": s.choice_label,
                     }
                 )
-            # Add current step
-            path.append(
-                {
-                    "prompt_text": prompt_text,
-                    "choice_label": choice_label,
-                }
-            )
             # Create DowntimeResult
             ledger_note = f"Downtime: {action.name} - {entry.label}"
             ledger_lines = []
             if entry.coins:
                 ledger_lines.append(Line(coins=entry.coins))
-            ledger_lines.extend(
-                Line(ei.item, ei.quantity) for ei in entry.items.all()
-            )
+            ledger_lines.extend(Line(ei.item, ei.quantity) for ei in entry.items.all())
             ledger_entry = None
             if ledger_lines:
                 ledger_entry = ledger_record(
@@ -276,7 +277,7 @@ def choose(character, run_id, prompt_id, choice_id, by, rng=None):
                     note=ledger_note,
                     actor=by,
                 )
-            DowntimeResult.objects.create(
+            result = DowntimeResult.objects.create(
                 character=character,
                 action=action,
                 entry=entry,
@@ -285,7 +286,9 @@ def choose(character, run_id, prompt_id, choice_id, by, rng=None):
             )
             # Clear current_prompt
             run.current_prompt = None
-            run.save(update_fields=["current_prompt"])
+            run.result = result
+            run.save(update_fields=["current_prompt", "result"])
+            return result
 
         return run
 
@@ -350,9 +353,7 @@ def finish(character, run_id, prompt_id, choice_id, by, rng=None):
         ledger_lines = []
         if entry.coins:
             ledger_lines.append(Line(coins=entry.coins))
-        ledger_lines.extend(
-            Line(ei.item, ei.quantity) for ei in entry.items.all()
-        )
+        ledger_lines.extend(Line(ei.item, ei.quantity) for ei in entry.items.all())
         ledger_entry = None
         if ledger_lines:
             ledger_entry = ledger_record(
@@ -362,7 +363,7 @@ def finish(character, run_id, prompt_id, choice_id, by, rng=None):
                 note=ledger_note,
                 actor=by,
             )
-        DowntimeResult.objects.create(
+        result = DowntimeResult.objects.create(
             character=character,
             action=run.action,
             entry=entry,
@@ -373,4 +374,4 @@ def finish(character, run_id, prompt_id, choice_id, by, rng=None):
         run.current_prompt = None
         run.save(update_fields=["current_prompt"])
 
-        return DowntimeResult
+        return result
