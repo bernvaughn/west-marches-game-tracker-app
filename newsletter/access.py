@@ -1,8 +1,9 @@
 """Access control for the newsletter app."""
 
+from functools import wraps
+
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from functools import wraps
 
 from mail.models import JobRun
 from play_sessions.core import can_manage_sessions
@@ -24,6 +25,7 @@ def newsletter_available_decorator(view_func):
 
     If the feature is off, returns the feature-off page (HTTP 404).
     """
+
     @wraps(view_func)
     def _wrapped_view(request, *args, **kwargs):
         club = getattr(request, "club", None)
@@ -41,6 +43,7 @@ def newsletter_available_decorator(view_func):
 
             feature = FEATURES_BY_KEY["newsletter"]
             from django.shortcuts import render
+
             return render(
                 request,
                 "accounts/feature_off.html",

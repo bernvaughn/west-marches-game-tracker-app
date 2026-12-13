@@ -69,7 +69,9 @@ class TestStubAccess:
             response = client.get(url)
             assert response.status_code == 501, name
 
-    def test_gm_gets_proper_response_on_implemented_views(self, client, issue, nl_club, nl_gm, nl_session):
+    def test_gm_gets_proper_response_on_implemented_views(
+        self, client, issue, nl_club, nl_gm, nl_session
+    ):
         client.force_login(nl_gm.user)
         # These views are implemented and should not return 501
         IMPLEMENTED_VIEWS = (

@@ -1,19 +1,19 @@
-{% extends "newsletter/base.html" %}
+{% extends "base.html" %}
 
 {% block title %}Correct Newsletter Issue{% endblock %}
 
 {% block content %}
 <h1>Correct Newsletter Issue</h1>
 
-<form method="post" action="{% url 'newsletter:correct' issue.pk %}">
+<form method="post" action="{% url 'newsletter:correct' club_slug=issue.club.slug pk=issue.pk %}">
     {% csrf_token %}
 
     <div class="mb-3">
         <label for="recap">Recap</label>
         <textarea name="recap" id="recap" class="form-control" rows="5" placeholder="Enter the session recap...">{{ recap }}</textarea>
-        {% if errors %}
+        {% if error %}
             <div class="text-danger">
-                {{ errors }}
+                {{ error }}
             </div>
         {% endif %}
     </div>
@@ -21,14 +21,14 @@
     <div class="mb-3">
         <label for="custom_lines">Custom Lines (max 20, 300 characters each)</label>
         <textarea name="custom_lines" id="custom_lines" class="form-control" rows="10" placeholder="One line per custom item...">{{ custom_lines }}</textarea>
-        {% if errors %}
+        {% if error %}
             <div class="text-danger">
-                {{ errors }}
+                {{ error }}
             </div>
         {% endif %}
     </div>
 
     <button type="submit" class="btn btn-primary">Save Changes</button>
-    <a href="{% url 'newsletter:issue' issue.pk %}" class="btn btn-secondary">Cancel</a>
+    <a href="{% url 'newsletter:issue' club_slug=issue.club.slug pk=issue.pk %}" class="btn btn-secondary">Cancel</a>
 </form>
 {% endblock %}

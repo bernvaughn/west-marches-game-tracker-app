@@ -2,12 +2,10 @@
 
 import pytest
 from django.urls import reverse
-from django.test import Client
 from django.utils import timezone
 
 from newsletter.access import get_or_create_draft
 from newsletter.models import NewsletterIssue
-from accounts.models import User
 
 
 def _kwargs(name, nl_club, issue, nl_session):
@@ -15,6 +13,8 @@ def _kwargs(name, nl_club, issue, nl_session):
         return {"club_slug": nl_club.slug}
     if name in ("newsletter:pre_edit", "newsletter:post_edit"):
         return {"club_slug": nl_club.slug, "session_pk": nl_session.pk}
+    if isinstance(issue, int):
+        return {"club_slug": nl_club.slug, "pk": issue}
     return {"club_slug": nl_club.slug, "pk": issue.pk}
 
 
@@ -31,14 +31,16 @@ class TestPublish:
 
         # Publish the issue
         response = client.post(
-            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session)),
+            reverse(
+                "newsletter:publish",
+                kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session),
+            ),
             data={"email_issue": "on"},  # Check the email box
-            follow=True
         )
 
         # Should redirect to issue page
         assert response.status_code == 302
-        assert "issue" in response.url
+        assert "newsletter" in response.url and str(issue.pk) in response.url
 
         # Check that the issue is now published
         issue.refresh_from_db()
@@ -60,18 +62,22 @@ class TestPublish:
 
         # First publish
         response = client.post(
-            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session)),
-            follow=True
+            reverse(
+                "newsletter:publish",
+                kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session),
+            ),
         )
         assert response.status_code == 302
 
         # Second publish should redirect to the already published issue
         response = client.post(
-            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session)),
-            follow=True
+            reverse(
+                "newsletter:publish",
+                kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session),
+            ),
         )
         assert response.status_code == 302
-        assert "issue" in response.url
+        assert "newsletter" in response.url and str(issue.pk) in response.url
 
     def test_publish_not_allowed_on_draft_without_post(self, client, nl_session, nl_gm, nl_club):
         """Test that GET requests are not allowed on publish view."""
@@ -83,7 +89,10 @@ class TestPublish:
         client.force_login(user)
 
         response = client.get(
-            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session))
+            reverse(
+                "newsletter:publish",
+                kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session),
+            )
         )
         assert response.status_code == 405  # Method Not Allowed
 
@@ -94,8 +103,9 @@ class TestPublish:
         client.force_login(user)
 
         response = client.post(
-            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, 999, nl_session)),
-            follow=True
+            reverse(
+                "newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, 999, nl_session)
+            ),
         )
         assert response.status_code == 404
 
@@ -118,7 +128,10 @@ class TestCorrect:
 
         # GET the correction form
         response = client.get(
-            reverse("newsletter:correct", kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session))
+            reverse(
+                "newsletter:correct",
+                kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session),
+            )
         )
         assert response.status_code == 200
         assert "Custom Lines" in response.content.decode()
@@ -133,26 +146,38 @@ class TestCorrect:
         client.force_login(user)
 
         response = client.post(
-            reverse("newsletter:correct", kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session)),
-            follow=True
+            reverse(
+                "newsletter:correct",
+                kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session),
+            ),
         )
         assert response.status_code == 302
-        assert "issue" in response.url
+        assert "newsletter" in response.url and str(issue.pk) in response.url
 
-    def test_correct_invalid_post_returns_form_with_errors(self, client, nl_session, nl_gm, nl_club):
+    def test_correct_invalid_post_returns_form_with_errors(
+        self, client, nl_session, nl_gm, nl_club
+    ):
         """Test that invalid POST data returns form with errors."""
-        # Create a draft issue
+        # Create a draft issue and publish it
         issue, _ = get_or_create_draft(nl_session, "post")
+        issue.status = NewsletterIssue.Status.PUBLISHED
+        issue.published_by = nl_gm.user
+        issue.published_at = timezone.now()
+        issue.frozen = {"recap": "", "sections": []}
+        issue.save()
 
         # Login as GM
         user = nl_gm.user
         client.force_login(user)
 
-        # Submit invalid data
+        # Submit invalid data - line over 300 chars
+        long_line = "x" * 301
         response = client.post(
-            reverse("newsletter:correct", kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session)),
-            data={"recap": "short", "custom_lines": "this line is too long" * 10},
-            follow=True
+            reverse(
+                "newsletter:correct",
+                kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session),
+            ),
+            data={"recap": "short", "custom_lines": long_line},
         )
         assert response.status_code == 200
         assert "Custom line too long" in response.content.decode()

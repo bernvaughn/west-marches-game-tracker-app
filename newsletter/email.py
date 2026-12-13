@@ -1,12 +1,16 @@
 """Email handling for newsletter issues."""
 
+from django.conf import settings
 from django.core.mail import EmailMessage
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
-from play_sessions.core import can_manage_sessions
+
+from accounts.models import Membership
+from mail.suppression import is_suppressed
 from newsletter.access import newsletter_available
+from newsletter.document import display_document
 from newsletter.models import NewsletterIssue
-from accounts.models import User
 
 
 def build_email_content(issue):
@@ -19,7 +23,7 @@ def build_email_content(issue):
         subject = f"{issue.club.name} newsletter: {session_title} (after)"
 
     # Build absolute issue URL
-    issue_url = reverse("newsletter:issue", kwargs={"pk": issue.pk})
+    issue_url = reverse("newsletter:issue", kwargs={"club_slug": issue.club.slug, "pk": issue.pk})
 
     # Build context for email
     context = {
@@ -36,16 +40,25 @@ def send_newsletter_email(issue):
     if not newsletter_available(club):
         return
 
-    # Get members of the club
-    members = club.members.all()
+    # Get the document for rendering
+    document = display_document(issue)
+
+    # Get members of the club with their email preferences
+    memberships = (
+        Membership.objects.filter(club=club)
+        .select_related("user")
+        .prefetch_related("email_preferences")
+    )
 
     sent_count = 0
-    for member in members:
-        # Skip if user turned off newsletter preference
-        if not member.email_preference or not member.email_preference.newsletter:
+    for membership in memberships:
+        member = membership.user
+        # Check if user has newsletter preference enabled
+        newsletter_pref = membership.email_preferences.filter(kind="newsletter").first()
+        if newsletter_pref and not newsletter_pref.enabled:
             continue
         # Skip suppressed addresses
-        if member.is_suppressed():
+        if is_suppressed(member.email):
             continue
         # Skip if club feature is off (should be handled above, but double-check)
         if not newsletter_available(club):
@@ -62,18 +75,15 @@ def send_newsletter_email(issue):
         )
 
         # Set HTML content
-        from .document import display_document
-        from django.template.loader import render_to_string
-        from django.conf import settings
-
-        html_content = render_to_string(
+        render_to_string(
             "newsletter/email_issue.html",
             {
+                "document": document,
                 "issue": issue,
                 "issue_url": context["issue_url"],
                 "club": club,
                 "session": issue.session,
-            }
+            },
         )
         email.content_subtype = "html"
         email.from_email = settings.DEFAULT_FROM_EMAIL
@@ -90,10 +100,9 @@ def send_newsletter_email(issue):
 
 def unsubscribe_token_valid(token):
     """Validate unsubscribe token and check membership."""
-    from django.core.exceptions import ValidationError
-    from django.urls import reverse
-    from newsletter.models import NewsletterIssue
+
     from accounts.models import User
+    from newsletter.models import NewsletterIssue
 
     try:
         issue = NewsletterIssue.objects.get(pk=int(token))
