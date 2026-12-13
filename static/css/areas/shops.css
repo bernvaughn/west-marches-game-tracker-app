@@ -13,7 +13,7 @@
 @media (min-width: 576px) { .wm-player-shop-figure .wm-building { width: 160px; height: 160px; } }
 .wm-street-lot--filler .wm-street-link:hover { transform: none; }
 @media (min-width: 768px) { .wm-street { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
-.wm-street-lot { position: relative; margin: 0; padding: 0; min-width: 0; }
+.wm-street-lot { position: relative; margin: 0; padding: 0; min-width: 0; scroll-margin-top: var(--wm-space-8); }
 /* Each lot paints its own road segment; with no column gap they join into one band per row. */
 .wm-street-lot::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--wm-street-road-height);
@@ -62,6 +62,30 @@
 .wm-street-name { overflow-wrap: break-word; hyphens: auto; min-width: 0; max-width: 100%; }
 .wm-building-swatch .wm-building { width: 64px; height: 64px; color: var(--wm-shop-parchment-deep); }
 @media (prefers-reduced-motion: reduce) { .wm-street-link { transition: none; } .wm-street-link:hover { transform: none; } }
+
+/* :target highlight for "Find in town" links (U242).
+   When a building is targeted via fragment, it lifts and gets a visible ring.
+   Reduced motion keeps the static highlight but suppresses transitions. */
+.wm-street-lot:target .wm-street-link {
+  transform: translateY(-6px);
+  box-shadow: 0 0 0 3px var(--wm-accent), 0 8px 24px rgba(0,0,0,.15);
+  z-index: 10;
+}
+.wm-street-lot:target .wm-building {
+  filter: drop-shadow(0 0 6px var(--wm-accent));
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-street-lot:target .wm-street-link {
+    transform: translateY(-3px);
+    box-shadow: 0 0 0 3px var(--wm-accent);
+    transition: none;
+  }
+  .wm-street-lot:target .wm-building {
+    filter: drop-shadow(0 0 4px var(--wm-accent));
+    transition: none;
+  }
+}
+
 @media (max-width: 1199px) {
   .wm-street-link { padding-left: var(--wm-space-1); padding-right: var(--wm-space-1); }
   .wm-street-sign { font-size: var(--wm-text-xs); }
@@ -356,6 +380,7 @@
     font-size: var(--wm-text-xs);
     line-height: 1.2;
     margin: 0;
+   แม
     max-width: 6rem;
   }
 }
@@ -419,7 +444,7 @@
 }
 @media (max-width: 575.98px) {
   .wm-gap-row {
-    justify-content: center;
+    justify_content: center;
   }
   .wm-gap-name {
     width: 100%;
@@ -545,7 +570,7 @@
 
 .wm-department-slot {
   display: flex;
-  align-items: center;
+  align_items: center;
   gap: var(--wm-space-2);
   flex-wrap: wrap;
 }
