@@ -108,6 +108,10 @@ def index(request, club_slug):
             elif q.stamp == "ready" and lock_active:
                 q.lock_reason = blocked
                 q.lock_url = lock_url
+            # Add Find in town URL for quests
+            q.find_in_town_url = (
+                reverse("shops:index", args=[request.club.slug]) + f"#town-quest-{q.pk}"
+            )
             board.append(q)
             continue
         if status == "ended":

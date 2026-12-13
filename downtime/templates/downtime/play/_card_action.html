@@ -1,0 +1,5 @@
+{% if card.action.pk %}
+  <a href="{% url 'shops:index' club.slug %}#town-downtime-{{ card.action.pk }}" class="wm-chalk-button wm-chalk-button--small wm-chalk-button--icon" title="Find in town">
+    {% include "components/icon.html" with name="search" %}
+  </a>
+{% endif %}

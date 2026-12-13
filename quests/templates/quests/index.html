@@ -3,7 +3,7 @@
 {% block title %}Quests{% endblock %}
 {% block content %}
 {% url 'quests:manage' club.slug as manage_url %}
-{% if is_admin %}{% include "components/page_header.html" with title="Quests" subtitle="Bring the items on a notice to claim its reward." action_url=manage_url action_label="Manage quests" %}{% else %}{% include "components/page_header.html" with title="Quests" subtitle="Bring the items on a notice to claim its reward." %}{% endif %}
+{% include "components/page_header.html" with title="Quests" subtitle="Bring the items on a notice to claim its reward." back_url="{% url 'shops:index' club.slug %}" back_label="Back to Town" action_url=manage_url action_label="Manage quests" %}
 {% if celebration %}
 <section class="wm-quest-celebration" aria-labelledby="quest-celebration-title">
   <div data-fanfare data-container-icon="📜">
@@ -37,7 +37,7 @@
   {% if board %}
   <ul class="wm-board-grid">
     {% for quest in board %}
-    <li>{% url 'quests:detail' club.slug quest.pk as detail_url %}{% include "quests/_notice.html" with link_url=detail_url stamp=quest.stamp heading="h2" progress=quest.progress turn_in_url=quest.turn_in_url character=character %}</li>
+    <li>{% url 'quests:detail' club.slug quest.pk as detail_url %}{% include "quests/_notice.html" with link_url=detail_url find_in_town_url=quest.find_in_town_url stamp=quest.stamp heading="h2" progress=quest.progress turn_in_url=quest.turn_in_url character=character %}</li>
     {% endfor %}
   </ul>
   {% else %}
@@ -50,7 +50,7 @@
   <ul class="wm-board-grid">
     {% for quest in taken_down %}
     <li>
-      {% include "quests/_notice.html" with link_url=quest.notice_url stamp=quest.stamp faded=True label=quest.notice_label heading="h3" %}
+      {% include "quests/_notice.html" with link_url=quest.notice_url find_in_town_url=quest.find_in_town_url stamp=quest.stamp faded=True label=quest.notice_label heading="h3" %}
     </li>
     {% endfor %}
   </ul>

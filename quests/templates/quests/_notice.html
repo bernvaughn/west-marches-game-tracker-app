@@ -7,7 +7,16 @@
   <span class="wm-notice-pin" aria-hidden="true"></span>
   {% if stamp %}<span class="wm-stamp wm-stamp--{{ stamp }}"><span class="visually-hidden">Status for {{ character.name }}: </span>{% if stamp == "done" %}Done{% else %}Ready to turn in{% endif %}</span>{% endif %}
   {% if label %}<p class="wm-notice-label">{% include "components/badge.html" with status="neutral" text=label %}</p>{% endif %}
-  {% if not hide_title %}<{{ heading|default:"h2" }} class="wm-notice-title">{% if link_url %}<a href="{{ link_url }}">{{ quest.name }}</a>{% else %}{{ quest.name }}{% endif %}</{{ heading|default:"h2" }}>{% endif %}
+  {% if not hide_title %}
+    <{{ heading|default:"h2" }} class="wm-notice-title">
+      {% if link_url %}
+        <a href="{{ link_url }}">{{ quest.name }}</a>
+      {% endif %}
+      {% if quest.find_in_town_url %}
+        <a href="{{ quest.find_in_town_url }}" class="wm-notice-find-in-town" title="Find in town">{{ quest.name }}</a>
+      {% endif %}
+    <{{ heading|default:"h2" }}>
+  {% endif %}
   {% if quest.description %}<p class="wm-notice-desc">{% if large %}{{ quest.description|linebreaksbr }}{% else %}{{ quest.description|truncatechars:140 }}{% endif %}</p>{% endif %}
   <dl class="wm-notice-info">
     <dt>Reward</dt>
