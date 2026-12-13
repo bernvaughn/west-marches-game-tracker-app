@@ -499,3 +499,7 @@ main:focus { outline: none; }
 .wm-col-w-100px { width: 100px; }
 .wm-col-w-120px { width: 120px; }
 .wm-col-w-2rem { width: 2rem; }
+
+/* Pets (P1) */
+.wm-pet-symbol { font-size: 1.5rem; }
+.wm-field input[maxlength="80"] { max-width: 12rem; }
