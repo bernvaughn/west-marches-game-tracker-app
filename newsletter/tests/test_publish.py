@@ -2,7 +2,6 @@
 
 import pytest
 from django.urls import reverse
-from django.utils import timezone
 
 from newsletter.access import get_or_create_draft
 from newsletter.models import NewsletterIssue
@@ -114,13 +113,11 @@ class TestPublish:
 class TestCorrect:
     def test_correct_published_issue(self, client, nl_session, nl_gm, nl_club):
         """Test that a published issue can be corrected."""
-        # Create a draft issue and publish it
+        # Create a draft issue and publish it properly using freeze
+        from newsletter.document import freeze
+
         issue, _ = get_or_create_draft(nl_session, "post")
-        issue.status = NewsletterIssue.Status.PUBLISHED
-        issue.published_by = nl_gm.user
-        issue.published_at = timezone.now()
-        issue.frozen = issue.frozen  # This should be set by the freeze view
-        issue.save()
+        freeze(issue, nl_gm.user)
 
         # Login as GM
         user = nl_gm.user
@@ -158,13 +155,11 @@ class TestCorrect:
         self, client, nl_session, nl_gm, nl_club
     ):
         """Test that invalid POST data returns form with errors."""
-        # Create a draft issue and publish it
+        # Create a draft issue and publish it properly using freeze
+        from newsletter.document import freeze
+
         issue, _ = get_or_create_draft(nl_session, "post")
-        issue.status = NewsletterIssue.Status.PUBLISHED
-        issue.published_by = nl_gm.user
-        issue.published_at = timezone.now()
-        issue.frozen = {"recap": "", "sections": []}
-        issue.save()
+        freeze(issue, nl_gm.user)
 
         # Login as GM
         user = nl_gm.user
@@ -181,3 +176,26 @@ class TestCorrect:
         )
         assert response.status_code == 200
         assert "Custom line too long" in response.content.decode()
+
+    def test_correct_max_20_custom_lines(self, client, nl_session, nl_gm, nl_club):
+        """Test that correction enforces max 20 custom lines."""
+        from newsletter.document import freeze
+
+        issue, _ = get_or_create_draft(nl_session, "post")
+        freeze(issue, nl_gm.user)
+
+        # Login as GM
+        user = nl_gm.user
+        client.force_login(user)
+
+        # Submit 21 custom lines
+        lines = "\n".join([f"Line {i}" for i in range(21)])
+        response = client.post(
+            reverse(
+                "newsletter:correct",
+                kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session),
+            ),
+            data={"recap": "test", "custom_lines": lines},
+        )
+        assert response.status_code == 200
+        assert "Maximum 20 custom lines allowed" in response.content.decode()

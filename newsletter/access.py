@@ -3,8 +3,11 @@
 from functools import wraps
 
 from django.db import IntegrityError, transaction
+from django.shortcuts import render
 from django.utils import timezone
 
+from accounts.features import FEATURES_BY_KEY, feature_enabled
+from accounts.models import Club
 from mail.models import JobRun
 from play_sessions.core import can_manage_sessions
 
@@ -15,8 +18,6 @@ def newsletter_available(club):
     Requires both the newsletter and sessions features to be on. club=None is
     True (all features on), matching feature_enabled.
     """
-    from accounts.features import feature_enabled
-
     return feature_enabled(club, "newsletter") and feature_enabled(club, "sessions")
 
 
@@ -31,19 +32,13 @@ def newsletter_available_decorator(view_func):
         club = getattr(request, "club", None)
         if club is None:
             # Public URLs: resolve club from the request path
-            from accounts.models import Club
-
             slug = kwargs.get("club_slug")
             if slug:
                 club = Club.objects.filter(slug=slug).first()
 
         if club is not None and not newsletter_available(club):
             # Feature is off for this club
-            from accounts.features import FEATURES_BY_KEY
-
             feature = FEATURES_BY_KEY["newsletter"]
-            from django.shortcuts import render
-
             return render(
                 request,
                 "accounts/feature_off.html",

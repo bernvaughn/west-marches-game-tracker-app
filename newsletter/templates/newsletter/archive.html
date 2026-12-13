@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Newsletter archive - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url 'play_sessions:calendar' club.slug as calendar_url %}
+{% url 'newsletter:archive' club.slug as archive_url %}
+{% include "components/page_header.html" with title="Newsletter archive" back_url=calendar_url back_label="Back to Sessions" %}
+
+<section class="wm-section" id="archive-filters">
+  <h2>Filter by kind</h2>
+  <div class="wm-toolbar">
+    <a class="btn btn-outline-secondary{% if not selected_kind %} active{% endif %}" href="{{ archive_url }}" aria-current="{% if not selected_kind %}page{% endif %}">All issues</a>
+    <a class="btn btn-outline-secondary{% if selected_kind == "pre" %} active{% endif %}" href="{{ archive_url }}?kind=pre" aria-current="{% if selected_kind == "pre" %}page{% endif %}">Pre-session</a>
+    <a class="btn btn-outline-secondary{% if selected_kind == "post" %} active{% endif %}" href="{{ archive_url }}?kind=post" aria-current="{% if selected_kind == "post" %}page{% endif %}">Post-session</a>
+  </div>
+</section>
+
+<h2 class="wm-section">Published issues</h2>
+
+{% if page_obj %}
+<ul class="wm-card-grid" id="issue-cards" role="list">
+  {% for issue in page_obj %}
+  <li>
+    <a class="wm-card" href="{% url 'newsletter:issue' club.slug issue.pk %}">
+      <div class="wm-card-body">
+        <div>
+          {% if issue.frozen and issue.frozen.session.title %}
+            {{ issue.frozen.session.title }}
+          {% elif issue.session.title %}
+            {{ issue.session.title }}
+          {% else %}
+            {{ issue.get_kind_display }}
+          {% endif %}
+        </div>
+        <br>
+        <span class="wm-badge wm-badge--neutral">{{ issue.get_kind_display }}</span>
+      </div>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="text-muted">No published issues yet.</p>
+{% endif %}
+
+{% if page_obj.has_other_pages %}
+<nav class="mt-3" aria-label="Archive pagination">
+  <ul class="pagination justify-content-center">
+    {% if page_obj.has_previous %}
+    <li class="page-item">
+      <a class="page-link" href="{{ archive_url }}?kind={{ selected_kind }}&page={{ page_obj.previous_page_number }}" aria-label="Previous">
+        <span aria-hidden="true">&laquo;</span>
+      </a>
+    </li>
+    {% else %}
+    <li class="page-item disabled">
+      <span class="page-link" aria-label="Previous"><span aria-hidden="true">&laquo;</span></span>
+    </li>
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+      {% if page_obj.number == num %}
+      <li class="page-item active" aria-current="page">
+        <span class="page-link">{{ num }}</span>
+      </li>
+      {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
+      <li class="page-item">
+        <a class="page-link" href="{{ archive_url }}?kind={{ selected_kind }}&page={{ num }}">{{ num }}</a>
+      </li>
+      {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+    <li class="page-item">
+      <a class="page-link" href="{{ archive_url }}?kind={{ selected_kind }}&page={{ page_obj.next_page_number }}" aria-label="Next">
+        <span aria-hidden="true">&raquo;</span>
+      </a>
+    </li>
+    {% else %}
+    <li class="page-item disabled">
+      <span class="page-link" aria-label="Next"><span aria-hidden="true">&raquo;</span></span>
+    </li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+
+{% endblock %}

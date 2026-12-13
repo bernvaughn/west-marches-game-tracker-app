@@ -1,47 +1,46 @@
-"""Email handling for newsletter issues."""
+"""Email handling for newsletter issues.
 
-from django.conf import settings
-from django.core.mail import EmailMessage
-from django.template.loader import render_to_string
+Uses the mail app's queue_email and render_email system for proper queuing,
+suppression handling, and after-commit delivery.
+"""
+
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.models import Membership
-from mail.suppression import is_suppressed
+from mail.builders import register_email_extra, render_email
+from mail.models import EmailMessage
+from mail.preferences import unsubscribe_extra
+from mail.service import queue_email
 from newsletter.access import newsletter_available
 from newsletter.document import display_document
 from newsletter.models import NewsletterIssue
 
-
-def build_email_content(issue):
-    """Build subject, text, and HTML content for the newsletter email."""
-    # Build subject
-    session_title = issue.session.title
-    if issue.kind == NewsletterIssue.Kind.PRE:
-        subject = f"{issue.club.name} newsletter: {session_title} (before)"
-    else:
-        subject = f"{issue.club.name} newsletter: {session_title} (after)"
-
-    # Build absolute issue URL
-    issue_url = reverse("newsletter:issue", kwargs={"club_slug": issue.club.slug, "pk": issue.pk})
-
-    # Build context for email
-    context = {
-        "issue_url": issue_url,
-        "issue": issue,
-    }
-    return subject, context
+# Register unsubscribe extra for newsletter kind
+# This uses the newsletter kind directly (not mapped to reminder/notice)
+register_email_extra("newsletter", unsubscribe_extra("newsletter"), order=900)
 
 
 def send_newsletter_email(issue):
-    """Send newsletter email to eligible club members."""
-    # Check if newsletter feature is available
+    """Queue newsletter emails for eligible club members.
+
+    Uses queue_email which handles:
+    - Suppression check (DoNotEmail + .invalid)
+    - Feature gate (blocked_feature)
+    - Email enabled check
+    - After-commit delivery via dispatch.after_queue
+    - Proper payload storage
+
+    Returns the count of emails queued.
+    """
     club = issue.club
     if not newsletter_available(club):
-        return
+        return 0
 
-    # Get the document for rendering
+    # Get the frozen document for rendering
     document = display_document(issue)
+
+    # Build absolute issue URL
+    issue_url = reverse("newsletter:issue", kwargs={"club_slug": club.slug, "pk": issue.pk})
 
     # Get members of the club with their email preferences
     memberships = (
@@ -52,55 +51,57 @@ def send_newsletter_email(issue):
 
     sent_count = 0
     for membership in memberships:
-        member = membership.user
         # Check if user has newsletter preference enabled
         newsletter_pref = membership.email_preferences.filter(kind="newsletter").first()
         if newsletter_pref and not newsletter_pref.enabled:
             continue
-        # Skip suppressed addresses
-        if is_suppressed(member.email):
-            continue
-        # Skip if club feature is off (should be handled above, but double-check)
-        if not newsletter_available(club):
-            continue
 
-        # Build email content
-        subject, context = build_email_content(issue)
+        user = membership.user
+        member = user
 
-        # Create email message
-        email = EmailMessage(
+        # Build email content using mail builders
+        kind_display = "pre" if issue.kind == NewsletterIssue.Kind.PRE else "post"
+        before_after = "before" if issue.kind == NewsletterIssue.Kind.PRE else "after"
+        subject = f"{club.name} newsletter: {issue.session.title} ({before_after})"
+
+        context = {
+            "club": club,
+            "session": issue.session,
+            "issue": issue,
+            "issue_url": issue_url,
+            "document": document,
+            "membership": membership,
+            "user": user,
+            "subject": subject,
+            "kind": kind_display,
+        }
+
+        # Render email using mail's render_email (includes base context, extras, unsubscribe)
+        _, text, html = render_email("newsletter", "newsletter_issue", context, club)
+
+        # Queue the email
+        result = queue_email(
+            kind=EmailMessage.Kind.NEWSLETTER,
+            to=member.email,
+            club=club,
             subject=subject,
-            body=context["issue_url"],  # This is just a placeholder - real content should be built
-            to=[member.email],
+            text=text,
+            html=html,
+            user=user,
         )
 
-        # Set HTML content
-        render_to_string(
-            "newsletter/email_issue.html",
-            {
-                "document": document,
-                "issue": issue,
-                "issue_url": context["issue_url"],
-                "club": club,
-                "session": issue.session,
-            },
-        )
-        email.content_subtype = "html"
-        email.from_email = settings.DEFAULT_FROM_EMAIL
+        if result.status == "queued":
+            sent_count += 1
 
-        # Send the email
-        email.send()
-        sent_count += 1
-
-    # Update emailed_at if any emails were sent
-    if sent_count > 0:
-        issue.emailed_at = timezone.now()
-        issue.save(update_fields=["emailed_at"])
+    return sent_count
 
 
 def unsubscribe_token_valid(token):
-    """Validate unsubscribe token and check membership."""
+    """Validate unsubscribe token and check membership.
 
+    This is kept for backward compatibility but the actual unsubscribe
+    is handled by mail.views.unsubscribe via OneTimeToken.
+    """
     from accounts.models import User
     from newsletter.models import NewsletterIssue
 

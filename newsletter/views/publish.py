@@ -10,6 +10,7 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.template import loader
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from accounts.permissions import admin_or_gm_required
@@ -45,7 +46,7 @@ def publish(request, pk, club_slug=None):
             reverse("newsletter:issue", kwargs={"club_slug": request.club.slug, "pk": pk})
         )
 
-    # Use transaction to lock the issue and queue mail
+    # Use transaction to lock the issue and freeze it
     with transaction.atomic():
         # Lock the issue row
         issue_locked = NewsletterIssue.objects.select_for_update().get(pk=pk)
@@ -60,15 +61,24 @@ def publish(request, pk, club_slug=None):
         # Freeze the issue
         freeze(issue_locked, request.user)
 
-        # Queue email if requested
-        email_requested = request.POST.get("email_issue", "off") == "on"
-        if email_requested:
-            send_newsletter_email(issue_locked)
-
+    # Queue email if requested and not already emailed
+    email_requested = request.POST.get("email_issue", "off") == "on"
     if email_requested:
-        messages.success(request, "Newsletter issue published and email queued.")
+        if issue_locked.emailed_at is not None:
+            messages.info(request, "Newsletter issue already emailed.")
+        else:
+            # Queue emails outside transaction (queue_email handles after-commit)
+            sent_count = send_newsletter_email(issue_locked)
+            if sent_count > 0:
+                # Set emailed_at if at least one email was queued
+                issue_locked.emailed_at = timezone.now()
+                issue_locked.save(update_fields=["emailed_at"])
+                messages.success(request, "Newsletter issue published and email queued.")
+            else:
+                messages.warning(request, "Newsletter issue published but no emails were queued.")
     else:
         messages.success(request, "Newsletter issue published.")
+
     return redirect("newsletter:issue", club_slug=request.club.slug, pk=issue_locked.pk)
 
 
@@ -106,6 +116,15 @@ def correct(request, pk, club_slug=None):
             custom_lines = request.POST.get("custom_lines", "").splitlines()
             # Keep existing custom items
             existing_custom_items = issue_locked.selection.get("custom", [])
+
+            # Check max 20 custom lines total
+            new_lines = [ln for ln in custom_lines if ln.strip()]
+            if len(existing_custom_items) + len(new_lines) > 20:
+                return render_correct_form(
+                    request,
+                    issue_locked,
+                    error="Maximum 20 custom lines allowed",
+                )
 
             # Process new custom lines
             new_custom_items = []
