@@ -52,4 +52,9 @@ urlpatterns = [
         name="picker_enchantment_resolve",
     ),
     path("enchantments/new/", enchantment_views.enchantment_create, name="enchantment_create"),
+    path(
+        "picker/enchantments/",
+        picker_views.EnchantmentListView.as_view(),
+        name="picker_enchantments",
+    ),
 ]

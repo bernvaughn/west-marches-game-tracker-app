@@ -415,7 +415,7 @@ def test_enchantment_edit_duplicate_pattern(client, db, club, club_admin, login)
         name_pattern="Other{base}Pattern",
         flat_cp=150,
     )
-    # Try to edit enc to have the same pattern as enc2
+    # Try to edit enc to have the same pattern as the other enchantment
     response = post(
         client,
         reverse("items:enchantment_edit", args=[club.slug, enc.pk]),
