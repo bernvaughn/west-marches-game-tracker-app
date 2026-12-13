@@ -3,11 +3,15 @@
 Reads only ``change.effective_payload`` — no database queries.
 """
 
+import logging
+
 from agent_access.change_kinds.downtime_action_update import SUMMARY_LABELS as _DOWNTIME_LABELS
 from agent_access.change_kinds.item_update import SUMMARY_LABELS as _ITEM_LABELS
 from agent_access.change_kinds.quest_update import SUMMARY_LABELS as _QUEST_LABELS
 from items.weights import format_weight
 from ledger.coins import format_coins
+
+logger = logging.getLogger(__name__)
 
 # Starting equipment summaries - dispatch to each kind module's summary function
 STARTING_SUMMARIES = {
@@ -69,7 +73,9 @@ def _format_value(key: str, value) -> str:
 def _call_summary(kind: str, change) -> str | None:
     """Call the summary function for a starting equipment kind.
 
-    Returns None if the module or function cannot be imported.
+    Returns None if the module or function cannot be imported or the summary
+    itself fails. A failing summary is logged (with the traceback) and falls
+    back to the kind key so the failure is visible instead of silent.
     """
     import importlib
 
@@ -82,7 +88,7 @@ def _call_summary(kind: str, change) -> str | None:
         if fn:
             return fn(change)
     except Exception:
-        pass
+        logger.exception("Starting equipment summary failed for kind %s", kind)
     return None
 
 

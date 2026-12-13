@@ -76,7 +76,7 @@ Additional demo data:
 - **Item tags**: the ten SRD item tags, with Longsword and other SRD items tagged (for example weapon, martial, sword, metal).
 - **Magic starting items**: Aria (level 5) has an open common slot and an uncommon slot with a pending request for "Cloak of the Wandering Star"; Wren (level 2) has an open common slot.
 - **Favorites**: Aria favorites her Rope and The Rusty Lantern shop.
-- **Pending proposals**: the demo agent has a pending `quest_create` ("Wolves on the Ridge") and a pending `rotation_create` ("Summer season" for The Rusty Lantern).
+- **Pending proposals**: the demo agent has a pending `quest_create` ("Wolves on the Ridge"), a pending `rotation_create` ("Summer season" for The Rusty Lantern), and eight pending starting equipment proposals — one per starting equipment kind.
 
 ### Trying the MCP endpoint
 
@@ -89,6 +89,14 @@ Additional demo data:
 5. Connect and call the `whoami` tool.
 
 The demo token is for local use only and must never exist on a hosted site. OAuth sign-in also works: pick **OAuth** in the Inspector, add no header, then sign in and approve a club where you are a game master.
+
+The demo club has eight pending starting equipment proposals, one per starting equipment kind. The starting equipment MCP tools are:
+
+- `list_starting_equipment(template="")` — read a template's class entries, background entries, level grants and magic entitlements.
+- `propose_starting_class_entry` / `propose_starting_class_entry_remove` — replace or remove a class entry.
+- `propose_starting_background_entry` / `propose_starting_background_entry_remove` — replace or remove a background entry.
+- `propose_starting_level_grant` / `propose_starting_level_remove(table="coins"|"magic")` — set or remove a level band's coins and coin bag.
+- `propose_starting_magic_entitlement` / `propose_starting_magic_remove` — set or remove a magic band's rarity counts.
 
 ## Credits
 

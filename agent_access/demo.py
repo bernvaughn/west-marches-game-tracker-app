@@ -4,9 +4,16 @@ from accounts.models import User
 from items.models import Item
 from player_characters.models import Character
 from shops.models import Shop
+from starting_equipment.models import (
+    StartingEquipmentBackgroundEntry,
+    StartingEquipmentClassEntry,
+    StartingEquipmentLevelCoins,
+    StartingEquipmentTemplate,
+)
 
 from .change_kinds import ChangeInvalid
 from .change_kinds.bundle import propose_bundle
+from .change_kinds.starting_common import group_level_bands
 from .models import AgentConnection, ProposedBatch, ProposedChange, ProposedItem, ProposedLine
 from .services import changes as changes_service
 from .tokens import create_token, hash_secret
@@ -23,6 +30,170 @@ def _propose(connection, kind, payload, key, note):
         payload,
         note=note,
         idempotency_key=f"demo-{key}",
+    )
+
+
+def _seed_starting_equipment(connection, club):
+    """Seed one pending demo proposal per starting equipment kind.
+
+    Idempotent: each proposal uses a stable idempotency key, so re-runs add
+    nothing. Returns early when the club has no active template or the rows a
+    proposal needs are missing.
+    """
+    template = StartingEquipmentTemplate.objects.for_club(club).filter(is_active=True).first()
+    if template is None:
+        return
+
+    torch = Item.objects.for_club(club).filter(name="Torch").first()
+    healing_potion = Item.objects.for_club(club).filter(name="Healing potion").first()
+    if torch is None or healing_potion is None:
+        return
+
+    # Coin purse: use as the level-grant bag only if it is a coin bag.
+    coin_purse = Item.objects.for_club(club).filter(name="Coin purse").first()
+    if coin_purse is not None and not coin_purse.is_coin_bag:
+        coin_purse = None
+
+    # 1. starting_class_entry: Barbarian (levels 1-20), current lines plus a Torch x5 line.
+    barbarian = (
+        StartingEquipmentClassEntry.objects.for_club(club)
+        .filter(template=template, class_option__name__iexact="Barbarian")
+        .first()
+    )
+    if barbarian is not None:
+        lines = []
+        for line in barbarian.lines.order_by("id"):
+            line_data = {"item_id": line.item_id, "quantity": line.quantity}
+            if line.choice_group:
+                line_data["choice_group"] = line.choice_group
+            lines.append(line_data)
+        lines.append({"item_id": torch.pk, "quantity": 5})
+        _propose(
+            connection,
+            "starting_class_entry",
+            {
+                "class_name": "Barbarian",
+                "min_level": 1,
+                "max_level": 20,
+                "coins_cp": barbarian.coins_cp,
+                "lines": lines,
+                "template": template.name,
+            },
+            "demo-starting-class_entry",
+            "Agent proposes the Barbarian starting entry with an added torch.",
+        )
+
+    # 2. starting_class_entry_remove: the Wizard entry id. Skip when missing.
+    wizard = (
+        StartingEquipmentClassEntry.objects.for_club(club)
+        .filter(template=template, class_option__name__iexact="Wizard")
+        .first()
+    )
+    if wizard is not None:
+        _propose(
+            connection,
+            "starting_class_entry_remove",
+            {"entry_id": wizard.pk},
+            "demo-starting-class_entry_remove",
+            "Agent proposes removing the Wizard starting entry.",
+        )
+
+    # 3. starting_background_entry: Acolyte, coins 15000, Torch and a Healing potion.
+    _propose(
+        connection,
+        "starting_background_entry",
+        {
+            "template": template.name,
+            "background": "Acolyte",
+            "coins_cp": 15000,
+            "lines": [
+                {"item_id": torch.pk, "quantity": 1},
+                {"item_id": healing_potion.pk, "quantity": 1},
+            ],
+        },
+        "demo-starting-background_entry",
+        "Agent proposes the Acolyte background entry.",
+    )
+
+    # 4. starting_background_entry_remove: the Sage entry id. Skip when missing.
+    sage = (
+        StartingEquipmentBackgroundEntry.objects.for_club(club)
+        .filter(template=template, background_option__name__iexact="Sage")
+        .first()
+    )
+    if sage is not None:
+        _propose(
+            connection,
+            "starting_background_entry_remove",
+            {"entry_id": sage.pk},
+            "demo-starting-background_entry_remove",
+            "Agent proposes removing the Sage background entry.",
+        )
+
+    # 5. starting_level_grant: the first level band, coins_cp 5000, same bag.
+    #    Never cuts a band: the grant covers a whole existing band.
+    level_rows = StartingEquipmentLevelCoins.objects.for_club(club).filter(template=template)
+    bands = group_level_bands(level_rows)
+    if bands:
+        first_band = bands[0]
+        bag_id = coin_purse.pk if coin_purse is not None else first_band.coin_bag_id
+        _propose(
+            connection,
+            "starting_level_grant",
+            {
+                "template": template.name,
+                "min_level": first_band.min_level,
+                "max_level": first_band.max_level,
+                "coins_cp": 5000,
+                "coin_bag_item_id": bag_id,
+            },
+            "demo-starting-level_grant",
+            "Agent proposes a level grant for the first level band.",
+        )
+
+    # 6. starting_level_remove: the last level band.
+    if bands:
+        last_band = bands[-1]
+        _propose(
+            connection,
+            "starting_level_remove",
+            {
+                "template": template.name,
+                "min_level": last_band.min_level,
+                "max_level": last_band.max_level,
+            },
+            "demo-starting-level_remove",
+            "Agent proposes removing the last level band.",
+        )
+
+    # 7. starting_magic_entitlement: band 5-10, common x2 and uncommon x1.
+    _propose(
+        connection,
+        "starting_magic_entitlement",
+        {
+            "template": template.name,
+            "min_level": 5,
+            "max_level": 10,
+            "rarities": [
+                {"rarity": "common", "count": 2},
+                {"rarity": "uncommon", "count": 1},
+            ],
+        },
+        "demo-starting-magic_entitlement",
+        "Agent proposes magic entitlements for levels 5-10.",
+    )
+
+    # 8. starting_magic_remove: band 17-20.
+    _propose(
+        connection,
+        "starting_magic_remove",
+        {
+            "template": template.name,
+            "min_level": 17,
+            "max_level": 20,
+        },
+        "demo-starting-magic_remove",
+        "Agent proposes removing magic entitlements for levels 17-20.",
     )
 
 
@@ -348,3 +519,6 @@ def seed(club):
             gm,
             "Torches are essential adventuring gear; keep them in the catalogue.",
         )
+
+    # Starting equipment demo proposals: one pending proposal per kind.
+    _seed_starting_equipment(connection, club)

@@ -142,6 +142,16 @@ def validate_proposal(
                     "Propose would return the existing proposal with created: false."
                 )
 
+        # A proposal for a non-active template is valid but not live yet.
+        template_id = cleaned.get("template_id")
+        active_template_id = cleaned.get("active_template_id")
+        if (
+            template_id is not None
+            and active_template_id is not None
+            and template_id != active_template_id
+        ):
+            warnings.append("This is not the active template. It is not live.")
+
         name = cleaned.get("name")
         if kind is not None and name:
             pending_same_name = (
