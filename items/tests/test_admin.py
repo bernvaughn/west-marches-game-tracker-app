@@ -1,10 +1,13 @@
 """Test items admin changelists."""
 
 import pytest
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.widgets import ForeignKeyRawIdWidget
 from django.urls import reverse
 
 from accounts.models import Club
+from downtime.models import DowntimeAction
+from downtime.tests.factories import make_adventure
 from items.admin import ItemAdminForm
 from items.models import (
     ClubWeightSettings,
@@ -12,8 +15,10 @@ from items.models import (
     ContainerSlot,
     ContainerSlotOption,
     Item,
+    ItemTag,
     RecentItemPick,
 )
+from items.tests.factories import make_enchantment, make_generated_item
 
 
 @pytest.mark.django_db
@@ -537,3 +542,109 @@ def test_admin_form_refuses_blank_weight_units(club, item):
     )
     assert not form.is_valid()
     assert "weight_units" in form.errors
+
+
+GATE_CHOICE = "Open the sealed door"
+
+
+def _add_adventure_gate(obj):
+    action = DowntimeAction.objects.create(club=obj.club, name="Explore the vault", cost=1)
+    gate = {"item_id": obj.pk} if isinstance(obj, Item) else {"tag": obj}
+    make_adventure(
+        action,
+        {
+            "text": "The vault is dark.",
+            "choices": [{"label": GATE_CHOICE, "gate": gate, "goes_to": {"outcome": {}}}],
+        },
+    )
+
+
+def _post_retirement(client, obj):
+    url = reverse(f"admin:items_{obj._meta.model_name}_change", args=[obj.pk])
+    if isinstance(obj, Item):
+        data = {"name": obj.name, "value_units": 1, "weight_units": 1, "value_cp": obj.value_cp}
+    elif isinstance(obj, ItemTag):
+        data = {"club": obj.club_id, "name": obj.name}
+    else:
+        data = {"club": obj.club_id, "name_pattern": obj.name_pattern, "flat_cp": obj.flat_cp}
+    return client.post(url, {**data, "retired": "on", "_save": "Save"})
+
+
+def _assert_gate_refusal(response, obj, *, retirement=False):
+    assert response.status_code == 200
+    if retirement:
+        (reason,) = response.context["adminform"].form.errors["retired"]
+    else:
+        reason = response.context["protected"][0]
+        assert GATE_CHOICE.encode() in response.content
+    assert str(obj) in reason
+    assert GATE_CHOICE in reason
+    assert "Remove or change the gate first." in reason
+
+
+@pytest.mark.django_db
+@pytest.mark.story("D16")
+@pytest.mark.parametrize("model", [Item, ItemTag])
+def test_admin_refuses_retirement_of_adventure_gate(site_admin, login, club, model):
+    obj = model.objects.create(club=club, name="Vault key")
+    _add_adventure_gate(obj)
+
+    response = _post_retirement(login(site_admin), obj)
+
+    _assert_gate_refusal(response, obj, retirement=True)
+    obj.refresh_from_db()
+    assert not obj.retired
+
+
+@pytest.mark.django_db
+@pytest.mark.story("D16")
+@pytest.mark.parametrize("model", [Item, ItemTag])
+@pytest.mark.parametrize("bulk", [False, True], ids=["single", "bulk"])
+def test_admin_refuses_deletion_of_adventure_gate(site_admin, login, club, model, bulk):
+    client = login(site_admin)
+    gated = model.objects.create(club=club, name="Vault key")
+    unused = model.objects.create(club=club, name="Spare key")
+    _add_adventure_gate(gated)
+    admin_url = f"admin:items_{model._meta.model_name}"
+
+    if bulk:
+        response = client.post(
+            reverse(f"{admin_url}_changelist"),
+            {
+                "action": "delete_selected",
+                "post": "yes",
+                ACTION_CHECKBOX_NAME: [unused.pk, gated.pk],
+            },
+        )
+    else:
+        response = client.post(reverse(f"{admin_url}_delete", args=[gated.pk]), {"post": "yes"})
+
+    _assert_gate_refusal(response, gated)
+    assert model.objects.filter(pk__in=[gated.pk, unused.pk]).count() == 2
+
+
+@pytest.mark.django_db
+@pytest.mark.story("D16")
+@pytest.mark.parametrize("parent_kind", ["base", "enchantment"])
+@pytest.mark.parametrize("generated_retired", [False, True], ids=["active", "already-retired"])
+def test_admin_retirement_respects_generated_item_gate(
+    site_admin, login, club, parent_kind, generated_retired
+):
+    base = Item.objects.create(club=club, name="Vault key")
+    enchantment = make_enchantment(club)
+    generated = make_generated_item(base, enchantment)
+    if generated_retired:
+        Item.objects.filter(pk=generated.pk).update(retired=True)
+    _add_adventure_gate(generated)
+    parent = base if parent_kind == "base" else enchantment
+
+    response = _post_retirement(login(site_admin), parent)
+
+    if generated_retired:
+        assert response.status_code == 302
+    else:
+        _assert_gate_refusal(response, generated, retirement=True)
+    parent.refresh_from_db()
+    generated.refresh_from_db()
+    assert parent.retired is generated_retired
+    assert generated.retired is generated_retired
