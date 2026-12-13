@@ -317,6 +317,21 @@ def _stock_context(character, shop, rows=None, view_mode=None):
     if view_mode is None:
         view_mode = DEFAULT_VIEW
     shelves = group_rows(rows, shop.ordered_departments()) if view_mode == SHELVES else None
+
+    from django.utils.html import format_html
+
+    from player_characters.life import buy_block_reason, inventory_lock_reason, inventory_lock_url
+
+    # Compute buy block reason and claim link once per render (for all characters)
+    reason = buy_block_reason(character) if character else ""
+    link = ""
+    if reason and reason == inventory_lock_reason(character):
+        url = inventory_lock_url(character)
+        if url:
+            link = format_html(
+                '<a class="wm-lock-link" href="{}">Claim your starting items</a>', url
+            )
+
     if character is None or not can_buy(character):
         return {
             "rows": rows,
@@ -324,13 +339,11 @@ def _stock_context(character, shop, rows=None, view_mode=None):
             "stock_character": None,
             "stock_coins": None,
             "view_mode": view_mode,
-            "buy_block_reason": "",
-            "buy_block_link": "",
+            "buy_block_reason": reason,
+            "buy_block_link": link,
         }
-    from django.utils.html import format_html
 
     from player_characters.inventory import coin_summary
-    from player_characters.life import buy_block_reason, inventory_lock_reason, inventory_lock_url
 
     coins = coin_summary(character)
     available = coins.available
@@ -342,15 +355,6 @@ def _stock_context(character, shop, rows=None, view_mode=None):
         else:
             stock.need_more = max(0, price - available)
             stock.affordable = price <= available
-    # Compute buy block reason and claim link once per render
-    reason = buy_block_reason(character)
-    link = ""
-    if reason and reason == inventory_lock_reason(character):
-        url = inventory_lock_url(character)
-        if url:
-            link = format_html(
-                '<a class="wm-lock-link" href="{}">Claim your starting items</a>', url
-            )
     return {
         "rows": rows,
         "shelves": shelves,

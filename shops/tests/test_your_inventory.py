@@ -95,7 +95,8 @@ def test_query_count_flat(login, player, club, open_shop, character, django_asse
         record(character, "award", [Line(item=it, quantity=1)])
     # Base ~46 + ~10 for todo_count + 3 for inventory lock lookups
     # + 1 for sell_block_reason.
-    with django_assert_max_num_queries(62):
+    # +2 for item tags prefetch and view-mode helper in stock fragment.
+    with django_assert_max_num_queries(64):
         card(client, club, open_shop)
 
 
