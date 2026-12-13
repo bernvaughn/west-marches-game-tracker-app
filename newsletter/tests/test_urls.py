@@ -80,7 +80,6 @@ class TestStubAccess:
         STUB_VIEWS = (
             "newsletter:issue",
             "newsletter:preview",
-            "newsletter:pre_edit",
             "newsletter:post_edit",
         )
         for name in STUB_VIEWS:
@@ -96,11 +95,12 @@ class TestStubAccess:
         IMPLEMENTED_VIEWS = (
             "newsletter:publish",
             "newsletter:correct",
+            "newsletter:pre_edit",
         )
         for name in IMPLEMENTED_VIEWS:
             url = reverse(name, kwargs=_kwargs(name, nl_club, issue, nl_session))
             response = client.get(url)
-            # publish is POST-only, so GET returns 405; correct returns 200
+            # publish is POST-only, so GET returns 405; correct returns 200; pre_edit returns 200
             assert response.status_code != 501, name
 
 
