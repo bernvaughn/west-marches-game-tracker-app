@@ -492,3 +492,59 @@ def test_batch_ledger_error_shows_on_confirm(
     assert r.status_code == 200
     assert "cannot grant" in body
     assert not CreditGrant.objects.exists()
+
+
+@pytest.mark.story("U28")
+def test_batch_ledger_error_keeps_review_context(
+    club, club_admin, character, msg, item, login, monkeypatch
+):
+    """A failed batch confirm keeps the review title and both summary lines (U28)."""
+    from accounts.views import inbox
+    from ledger.services import LedgerError
+
+    real_record = inbox.record
+
+    def fail_item_lines(char, action, lines, **kwargs):
+        if any(line.item is not None for line in lines):
+            raise LedgerError("forced ledger error")
+        return real_record(char, action, lines, **kwargs)
+
+    c = login(club_admin)
+    # Queue a coins grant and an items grant.
+    c.post(give_url(club, msg, "coins"), payload(character, coins_gp=10, action="add"))
+    c.post(
+        give_url(club, msg, "items"),
+        payload(character, **{"items-0-item": item.pk, "items-0-quantity": 2}, action="add"),
+    )
+
+    # The review step shows the batch title and both summary lines.
+    r = c.post(give_url(club, msg, "items"), {"action": "review"}, **HX)
+    body = r.content.decode()
+    assert r.status_code == 200
+    assert "Review batch for Give items" in body
+    assert "Coins: 10 gp" in body
+    assert "Items: Item × 2" in body
+
+    # A ledger error on confirm keeps the error, the title and both lines.
+    monkeypatch.setattr(inbox, "record", fail_item_lines)
+    r = c.post(give_url(club, msg, "items"), {"confirmed": "1"}, **HX)
+    body = r.content.decode()
+    assert r.status_code == 200
+    assert "forced ledger error" in body
+    assert "Review batch for Give items" in body
+    assert "Coins: 10 gp" in body
+    assert "Items: Item × 2" in body
+
+    # The failed POST wrote nothing, kept the message open and kept the batch.
+    assert nothing_written()
+    msg.refresh_from_db()
+    assert msg.status == "open"
+
+    # Retrying the confirm without a fresh GET applies the queued batch.
+    monkeypatch.setattr(inbox, "record", real_record)
+    r = c.post(give_url(club, msg, "items"), {"confirmed": "1"}, **HX)
+    assert r.status_code == 204
+    assert coin_balance(character) == 1000
+    assert item_quantities(character) == {item.pk: 2}
+    msg.refresh_from_db()
+    assert msg.status == "handled"
