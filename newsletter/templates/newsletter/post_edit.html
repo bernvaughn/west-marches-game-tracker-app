@@ -28,7 +28,7 @@
     {% for death in deaths %}
     <li>
         <strong>{{ death.title }}</strong> - {{ death.detail }}
-        <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" style="display:inline;">
+        <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" class="d-inline">
             {% comment %} Hidden input to indicate keep/drop {% endcomment %}
             <input type="hidden" name="drop_death" value="{{ death.key }}" />
             <button type="submit" class="btn btn-sm btn-outline-danger">Drop</button>
@@ -44,7 +44,7 @@
     {% for award in awards %}
     <li>
         <strong>{{ award.title }}</strong> - {{ award.detail }}
-        <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" style="display:inline;">
+        <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" class="d-inline">
             {% comment %} Hidden input to indicate keep/drop {% endcomment %}
             <input type="hidden" name="drop_award" value="{{ award.key }}" />
             <button type="submit" class="btn btn-sm btn-outline-danger">Drop</button>
