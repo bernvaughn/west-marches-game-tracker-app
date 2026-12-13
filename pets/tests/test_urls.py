@@ -62,11 +62,22 @@ def test_member_get_returns_not_built(club, player, login):
 
     The detail slice (detail, edit, remove, reassign) is now implemented
     and returns 404 for non-existent pet ID 1, so skip those.
-    The shared/manage/create/copy views are also built (return 403 for players),
-    so skip those too. The sell slice is built (U281), so skip it as well.
+    The shared/manage/create/copy views are also built (return 403 for
+    players), so skip those too. The sell slice is built (U281), so skip it as
+    well.
     """
     client = login(player)
-    skip_names = {"detail", "edit", "remove", "reassign", "shared", "manage", "create", "copy", "sell"}
+    skip_names = {
+        "detail",
+        "edit",
+        "remove",
+        "reassign",
+        "shared",
+        "manage",
+        "create",
+        "copy",
+        "sell",
+    }
     stub_names = [n for n in EXPECTED_NAMES if n not in skip_names]
     for name in stub_names:
         url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
