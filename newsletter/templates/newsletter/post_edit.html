@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Post-Session Issue Editor{% endblock %}
+
+{% block content %}
+<h1>Post-Session Issue Editor</h1>
+
+<form method="post">
+    {% csrf_token %}
+
+    <div class="mb-3">
+        <label for="recap">Session Recap</label>
+        {{ recap_form.recap }}
+    </div>
+
+    <div class="mb-3">
+        <label for="custom_lines">Custom Lines (max 20, max 300 chars each)</label>
+        <textarea name="custom_lines" id="custom_lines" rows="6" class="form-control">{{ custom_lines|default_if_none:'' }}</textarea>
+        <small class="text-muted">Enter up to 20 lines, each no longer than 300 characters.</small>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save Changes</button>
+    <a href="{% url 'newsletter:preview' club_slug=club_slug pk=issue.pk %}" class="btn btn-secondary ms-2">Preview</a>
+</form>
+
+<h2>Suggested Deaths</h2>
+<ul>
+    {% for death in deaths %}
+    <li>
+        <strong>{{ death.title }}</strong> - {{ death.detail }}
+        <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" style="display:inline;">
+            {% comment %} Hidden input to indicate keep/drop {% endcomment %}
+            <input type="hidden" name="drop_death" value="{{ death.key }}" />
+            <button type="submit" class="btn btn-sm btn-outline-danger">Drop</button>
+        </form>
+    </li>
+    {% empty %}
+    <li>No suggested deaths for this session.</li>
+    {% endfor %}
+</ul>
+
+<h2>Suggested Awards</h2>
+<ul>
+    {% for award in awards %}
+    <li>
+        <strong>{{ award.title }}</strong> - {{ award.detail }}
+        <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" style="display:inline;">
+            {% comment %} Hidden input to indicate keep/drop {% endcomment %}
+            <input type="hidden" name="drop_award" value="{{ award.key }}" />
+            <button type="submit" class="btn btn-sm btn-outline-danger">Drop</button>
+        </form>
+    </li>
+    {% empty %}
+    <li>No suggested awards for this session.</li>
+    {% endfor %}
+</ul>
+
+{% if messages %}
+    <div class="mt-3">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    </div>
+    </div>
+{% endif %}
+{% endblock %}
