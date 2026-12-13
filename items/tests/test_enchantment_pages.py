@@ -81,7 +81,10 @@ def test_enchantment_create_success(client, db, club, club_admin, login):
         reverse("items:enchantment_create", args=[club.slug]),
         data={
             "name_pattern": "New{base}Pattern",
-            "flat_cp": 250,
+            "flat_pp": 0,
+            "flat_gp": 2,
+            "flat_sp": 5,
+            "flat_cp": 0,
             "rarity": "common",
             "description": "A test enchantment",
         },
