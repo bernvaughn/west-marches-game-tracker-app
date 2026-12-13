@@ -40,23 +40,35 @@ def slot_gap(position, prev_position, *, min_gap, max_gap):
 
 @dataclass(frozen=True)
 class PlaceKind:
-    """One kind of place on the street: label, icon, feature gate, default building."""
+    """One kind of place on the street: label, icon, feature gate, default building.
+
+    `sign_color` is the CSS class suffix for the kind sign's colour pair
+    (defined in static/css/areas/shops.css). Text and background are set
+    together so the sign never relies on colour alone.
+    """
 
     key: str
     label: str
     icon: str
     feature: str
     default_building: str
+    sign_color: str
 
 
 # Kind registry in default street order. Colours belong to the signs story (T9).
 KINDS = {
-    "shop": PlaceKind("shop", "Shop", "shop", "shops", Building.GENERAL_STORE),
-    "quest": PlaceKind("quest", "Quest", "journal-text", "quests", Building.GUILD_HALL),
-    "downtime": PlaceKind("downtime", "Downtime", "hourglass-split", "downtime", Building.INN),
-    "cartographer": PlaceKind("cartographer", "Cartographer", "map", "map", Building.TOWER),
-    "graveyard": PlaceKind("graveyard", "Graveyard", "flower1", "graveyard", Building.CHAPEL),
-    "stall": PlaceKind("stall", "Player stall", "basket", "shops", "player_stall"),
+    "shop": PlaceKind("shop", "Shop", "shop", "shops", Building.GENERAL_STORE, "warning"),
+    "quest": PlaceKind("quest", "Quest", "journal-text", "quests", Building.GUILD_HALL, "ocean"),
+    "downtime": PlaceKind(
+        "downtime", "Downtime", "hourglass-split", "downtime", Building.INN, "stall"
+    ),
+    "cartographer": PlaceKind(
+        "cartographer", "Cartographer", "map", "map", Building.TOWER, "violet"
+    ),
+    "graveyard": PlaceKind(
+        "graveyard", "Graveyard", "flower1", "graveyard", Building.CHAPEL, "slate"
+    ),
+    "stall": PlaceKind("stall", "Player stall", "basket", "shops", "player_stall", "rose"),
 }
 KIND_ORDER = tuple(KINDS)
 PLACE_COLORS = {
@@ -120,6 +132,11 @@ class Lot:
     @property
     def color(self):
         return self.shop.color if self.shop is not None else PLACE_COLORS.get(self.kind, "")
+
+    @property
+    def place_kind(self):
+        """The ``PlaceKind`` for this lot's kind; blank lots have none."""
+        return KINDS.get(self.kind)
 
     @property
     def is_blank(self):
