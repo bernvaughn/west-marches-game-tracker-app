@@ -16,7 +16,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 
 from accounts import navigation
-from accounts.features import FEATURE_KEYS, feature_for_url_name
+from accounts.features import FEATURE_KEYS, TOWN_FEATURES, feature_for_url_name
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U228")]
 
@@ -126,7 +126,7 @@ def test_entries_for_hides_off_feature(
     login, club, player, club_features_off, feature_key, url_name
 ):
     """With a feature off, entries_for has no link whose url_name maps to it."""
-    club_features_off(club, feature_key)
+    club_features_off(club, *(TOWN_FEATURES if feature_key == "shops" else (feature_key,)))
     request = _make_request(player, club)
     nav = navigation.entries_for(request)
 
@@ -157,16 +157,15 @@ def test_other_links_stay_when_feature_off(
 
 
 @pytest.mark.parametrize(
-    "feature_key,shortcut_id",
-    [("shops", "shops"), ("quests", "quests"), ("map", "map"), ("downtime", "downtime")],
+    "feature_key,label",
+    [("shops", "Town"), ("sessions", "Sessions"), ("stats", "Stats")],
 )
 def test_top_bar_shortcut_gone_when_feature_off(
-    login, club, player, club_features_off, feature_key, shortcut_id
+    login, club, player, club_features_off, feature_key, label
 ):
     """Top bar shortcut icon link is gone when its feature is off."""
-    club_features_off(club, feature_key)
+    club_features_off(club, *(TOWN_FEATURES if feature_key == "shops" else (feature_key,)))
     body = bar_html(page(login, player, club))
-    label = shortcut_id.capitalize()
     assert f'aria-label="{label}"' not in body, (
         f"{label} shortcut still present with {feature_key} off"
     )
@@ -182,7 +181,7 @@ def test_side_menu_no_href_under_off_feature(
     login, club, player, club_features_off, feature_key, url_name
 ):
     """Side menu HTML has no href under the off feature's URL prefix."""
-    club_features_off(club, feature_key)
+    club_features_off(club, *(TOWN_FEATURES if feature_key == "shops" else (feature_key,)))
     body = page(login, player, club)
     prefix = f"/c/{club.slug}{FEATURE_PREFIX[feature_key]}"
     assert not hrefs_in(body, prefix), f"href under {prefix} still present with {feature_key} off"
@@ -198,7 +197,7 @@ def test_club_home_no_tile_for_off_feature(
     login, club, player, club_features_off, feature_key, url_name
 ):
     """Club home shows no tile whose link points to an off feature."""
-    club_features_off(club, feature_key)
+    club_features_off(club, *(TOWN_FEATURES if feature_key == "shops" else (feature_key,)))
     body = page(login, player, club)
     prefix = f"/c/{club.slug}{FEATURE_PREFIX[feature_key]}"
     assert not hrefs_in(body, prefix), (
@@ -235,7 +234,7 @@ def test_shortcuts_for_omits_off_feature(
     login, club, player, club_features_off, feature_key, shortcut_id
 ):
     """shortcuts_for omits the off feature's shortcut."""
-    club_features_off(club, feature_key)
+    club_features_off(club, *(TOWN_FEATURES if feature_key == "shops" else (feature_key,)))
     request = _make_request(player, club)
     from accounts.keyboard_shortcuts import shortcuts_for
 
@@ -266,7 +265,7 @@ def test_menu_search_no_off_feature_link(
     login, club, player, club_features_off, feature_key, url_name
 ):
     """Rendered menu contains no off-feature link (menu search reads this DOM)."""
-    club_features_off(club, feature_key)
+    club_features_off(club, *(TOWN_FEATURES if feature_key == "shops" else (feature_key,)))
     body = page(login, player, club)
     prefix = f"/c/{club.slug}{FEATURE_PREFIX[feature_key]}"
     assert not hrefs_in(body, prefix), (
@@ -311,7 +310,7 @@ def test_registry_driven_fake_entry_hidden_without_registration(
     registry_empty, rf, club, player, club_features_off
 ):
     """A fake nav entry with a shops: url name is hidden without any registration change."""
-    club_features_off(club, "shops")
+    club_features_off(club, *TOWN_FEATURES)
     navigation.register("items", "Fake Shop", "shops:index", None, 1)
     request = rf.get("/")
     request.user = player

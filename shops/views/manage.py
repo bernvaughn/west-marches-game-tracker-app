@@ -193,7 +193,9 @@ def shop_edit(request, club_slug, shop_id):
         messages.success(request, "Shop saved.")
         return _back(club_slug, shop)
     rows = []
-    for stock in shop.stock.select_related("item").order_by("item__name", "bundle_units"):
+    for stock in shop.stock.select_related("item__base_item", "item__enchantment").order_by(
+        "item__name", "bundle_units"
+    ):
         buy = stock.buy_percent if stock.buy_percent is not None else shop.buy_percent
         if stock.item.is_stacked:
             buy_price = StackedPricingService.sale_price(stock.item, stock.bundle_units, buy)

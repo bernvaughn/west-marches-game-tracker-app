@@ -8,6 +8,7 @@ from items.models import Item, ItemTag
 from items.widgets import ItemPickerWidget
 from shops.departments import MAX_DEPARTMENTS, validate_department_tags
 from shops.models import Shop, ShopStock
+from shops.widgets import BuildingSelect
 
 PERCENT = [MinValueValidator(0), MaxValueValidator(1000)]
 
@@ -246,7 +247,9 @@ class StockAddForm(_StockBundleMixin, _StockPercentMixin, forms.ModelForm):
             .filter(retired=False)
             .exclude(Q(is_stacked=False) & Q(stock_entries__shop=shop))
         )
-        self.fields["item"].widget = ItemPickerWidget(club=shop.club)
+        self.fields["item"].widget = ItemPickerWidget(
+            club=shop.club, allow_enchanted=True
+        )  # the generated item exists once picked, so the queryset accepts it.
         self._setup_percent()
         self._setup_bundle(shop)
         # Default bundle_units to 1

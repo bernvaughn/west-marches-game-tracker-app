@@ -9,7 +9,7 @@ class QuestsConfig(AppConfig):
         from accounts.apps import is_admin
 
         reg = navigation.register
-        reg("quests", "Quests", "quests:index", None, 10, icon="journal-text", shortcut_order=30)
+        reg("quests", "Quests", "quests:index", None, 10, icon="journal-text")
         reg("quests", "Manage quests", "quests:manage", is_admin, 20, icon="journal-check")
 
         # Pay held quest downtime points when downtime is switched back on.

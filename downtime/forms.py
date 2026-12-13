@@ -7,6 +7,8 @@ from items.models import Item
 from items.widgets import ItemPickerWidget
 from ledger.coins import CoinsField
 from player_characters.models import Character
+from shops.buildings import Building
+from shops.widgets import BuildingSelect
 
 from .models import DowntimeAction, DowntimeEntry, DowntimeEntryItem
 
@@ -38,15 +40,21 @@ class PointsForm(forms.Form):
 class DowntimeActionForm(forms.ModelForm):
     class Meta:
         model = DowntimeAction
-        fields = ["name", "description", "cost", "start_date", "end_date"]
+        fields = ["name", "description", "cost", "start_date", "end_date", "building"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "building": BuildingSelect,
         }
 
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
+        # Left out of a post, this keeps the model default.
+        self.fields["building"].required = False
+
+    def clean_building(self):
+        return self.cleaned_data.get("building") or Building.INN
 
     def clean(self):
         cleaned = super().clean()

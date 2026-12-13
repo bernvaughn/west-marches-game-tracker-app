@@ -210,20 +210,29 @@ def test_admin_nav_entry_only_for_admins(login, club, player, club_admin):
 
 
 def test_topbar_quests_before_downtime(login, club, player):
-    # Follow redirect for players (dashboard)
+    # Quests and Downtime left the top bar (U238/U239); Town sits between
+    # Character and Sessions now.
     body = login(player).get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
     bar = body[body.index('<nav class="site-header') :]
     bar = bar[: bar.index("</nav>")]
-    assert bar.index('aria-label="Quests"') < bar.index('aria-label="Downtime"')
+    assert 'aria-label="Quests"' not in bar
+    assert 'aria-label="Downtime"' not in bar
+    assert 'aria-label="Town"' in bar
+    assert (
+        bar.index('aria-label="Character"')
+        < bar.index('aria-label="Town"')
+        < bar.index('aria-label="Sessions"')
+    )
 
 
-def test_topbar_css_has_nine_ranks():
+def test_topbar_css_has_five_ranks():
     from pathlib import Path
 
     css = Path("static/css/components.css").read_text()
-    # Ranks 2-9 each hide at a width; Dashboard (rank 1) always stays (U121).
-    # Ranks 2-6 hide at progressively smaller widths.
-    # Ranks 7-9 (Sessions, The Fallen, Stats) hide at 768px along with rank 6.
-    for i in range(2, 10):
+    # Ranks 2-5 each hide at a width; Dashboard (rank 1) always stays (U121).
+    # Ranks 2-5 hide at progressively smaller widths: Stats, Sessions, Town,
+    # Character leave the bar as it narrows.
+    for i in range(2, 6):
         assert f".wm-shortcut-rank-{i} {{ display: none; }}" in css
     assert ".wm-shortcut-rank-1 { display: none; }" not in css
+    assert ".wm-shortcut-rank-6 { display: none; }" not in css

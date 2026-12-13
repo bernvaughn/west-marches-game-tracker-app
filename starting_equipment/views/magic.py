@@ -1,7 +1,7 @@
 """Views for the magic starting items step and pick flow."""
 
 from django.contrib import messages as flash
-from django.http import Http404
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods
 from accounts.htmx import hx_response, is_htmx
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
-from items.models import Item
+from items.models import Enchantment, Item
 from player_characters import life
 from player_characters.models import Character
 from starting_equipment.forms import MagicItemRequestForm
@@ -19,7 +19,10 @@ from starting_equipment.magic import (
     SlotNotOpen,
     ensure_slots,
     magic_step_open,
+    pick_enchanted_for_slot,
     pick_item_for_slot,
+    pickable_bases,
+    pickable_enchantments,
     pickable_items,
     request_item_for_slot,
 )
@@ -129,6 +132,56 @@ def magic_pick(request, club_slug, character_pk, slot_pk):
 
     if request.method == "POST":
         item_pk = request.POST.get("item")
+        base_pk = request.POST.get("base")
+        enchantment_pk = request.POST.get("enchantment")
+        choice = request.POST.get("choice", "").strip()
+
+        # Base plus enchantment pick
+        if base_pk and enchantment_pk:
+            try:
+                base = Item.objects.for_club(request.club).get(pk=base_pk)
+            except Item.DoesNotExist:
+                flash.error(request, "Base item not found.")
+                if is_htmx(request):
+                    return hx_response(refresh=True)
+                return redirect(
+                    "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+                )
+            try:
+                enchantment = Enchantment.objects.for_club(request.club).get(pk=enchantment_pk)
+            except Enchantment.DoesNotExist:
+                flash.error(request, "Enchantment not found.")
+                if is_htmx(request):
+                    return hx_response(refresh=True)
+                return redirect(
+                    "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+                )
+
+            try:
+                pick_enchanted_for_slot(slot, base, enchantment, choice, request.user)
+            except SlotNotOpen:
+                flash.error(request, "This slot has already been filled.")
+                if is_htmx(request):
+                    return hx_response(refresh=True)
+                return redirect(
+                    "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+                )
+            except ItemNotPickable as exc:
+                flash.error(request, str(exc))
+                if is_htmx(request):
+                    return hx_response(refresh=True)
+                return redirect(
+                    "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+                )
+
+            flash.success(request, f"Picked {base.name} + {enchantment.name_pattern}.")
+            if is_htmx(request):
+                return hx_response(refresh=True)
+            return redirect(
+                "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
+            )
+
+        # Regular item pick
         if not item_pk:
             flash.error(request, "No item selected.")
             if is_htmx(request):
@@ -174,6 +227,40 @@ def magic_pick(request, club_slug, character_pk, slot_pk):
     # GET request
     query = request.GET.get("q", "").strip()
     results_only = request.GET.get("results") == "1"
+    enchantment_pk = request.GET.get("enchantment")
+
+    pick_url = reverse(
+        "starting_equipment:magic_pick",
+        kwargs={"club_slug": club_slug, "character_pk": character.pk, "slot_pk": slot.pk},
+    )
+
+    # Enchantment-selected partial: return eligible bases for HTMX
+    if enchantment_pk:
+        try:
+            enchantment = Enchantment.objects.for_club(request.club).get(pk=enchantment_pk)
+        except Enchantment.DoesNotExist:
+            return HttpResponseBadRequest("Enchantment not found.")
+
+        bases = pickable_bases(request.club, enchantment, query)
+        from items.values import format_item_value
+
+        for base in bases:
+            base.display_value = format_item_value(base)
+
+        context = {
+            "character": character,
+            "club": request.club,
+            "slot": slot,
+            "enchantment": enchantment,
+            "bases": bases,
+            "query": query,
+            "pick_url": pick_url,
+            "results_only": results_only,
+            "sheet_url": reverse(
+                "characters:detail", kwargs={"club_slug": club_slug, "pk": character.pk}
+            ),
+        }
+        return render(request, "starting_equipment/magic/_enchanted_results.html", context)
 
     # Get pickable items for this slot's rarity
     items = pickable_items(request.club, request.membership, slot.rarity, query)
@@ -184,16 +271,15 @@ def magic_pick(request, club_slug, character_pk, slot_pk):
     for item in items:
         item.display_value = format_item_value(item)
 
-    pick_url = reverse(
-        "starting_equipment:magic_pick",
-        kwargs={"club_slug": club_slug, "character_pk": character.pk, "slot_pk": slot.pk},
-    )
+    # Get pickable enchantments for this slot's rarity (for base+enchantment section)
+    enchantments = pickable_enchantments(request.club, slot.rarity)
 
     context = {
         "character": character,
         "club": request.club,
         "slot": slot,
         "items": items,
+        "enchantments": enchantments,
         "query": query,
         "pick_url": pick_url,
         "rarity_label": slot.get_rarity_display().lower(),

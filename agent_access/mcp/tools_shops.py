@@ -15,7 +15,8 @@ from agent_access.mcp.limits import (
     MAX_STOCK_LINES,
     MAX_TEXT,
 )
-from shops.models import Shop
+from shops.departments import department_tag_names
+from shops.models import MAX_DEPARTMENTS, Shop
 
 from ._common import (
     serialize_change,
@@ -131,10 +132,12 @@ def propose_shop(
     With no dates, no rotation is made, so the shop will not show on the street
     or agenda until a rotation holds it.
 
-    Optionally pass departments: an ordered list of club item tag names (max 12).
-    Items go in the first department whose tag they have. Everything else goes
-    in General, shown last. Unknown, retired, or repeated tag names are refused.
-    Department validation is case-insensitive.
+<<<<<<< HEAD
+    Optionally pass ``departments``, an ordered list of club item tag names
+    (at most 12), matched case-insensitively after trimming. Unknown, retired,
+    repeated or too many names are refused with a clear message. Nothing is
+    stored until a club admin approves the proposal; approval writes the
+    department rows.
 
     Refused if an active shop in this club already has this name (case-insensitive).
     If you already proposed this name and it is still pending, that proposal is
@@ -179,6 +182,14 @@ def propose_shop(
             if not isinstance(d, str):
                 raise ToolError(f"departments[{idx}] must be a string.")
 
+    if departments is not None:
+        if not isinstance(departments, list) or any(
+            not isinstance(name, str) for name in departments
+        ):
+            raise ToolError("departments must be a list of names.")
+        if len(departments) > MAX_DEPARTMENTS:
+            raise ToolError(f"A shop can have at most {MAX_DEPARTMENTS} departments.")
+
     # Build raw from only non-empty/non-None args so ShopForm and model defaults fill the rest
     raw = {"name": name}
     if description:
@@ -205,7 +216,7 @@ def propose_shop(
         raw["start_date"] = start_date
     if end_date:
         raw["end_date"] = end_date
-    if departments is not None:
+    if departments:
         raw["departments"] = departments
 
     return submit_proposal(
