@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ club.name }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title=title subtitle="Award a pet to a character of {{ club.name }}" cancel_url=manage_url %}
+{% include "components/form_error_summary.html" with error_summary=error_summary %}
+{% include "components/form_layout.html" with form=form submit_label="Create pet" cancel_url=manage_url %}
+{% endblock %}
