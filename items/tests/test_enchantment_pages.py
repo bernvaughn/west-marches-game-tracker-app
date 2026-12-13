@@ -131,9 +131,9 @@ def test_enchantment_create_form_valid(club_admin_user, client, club):
     """Test that the enchantment create form works when valid."""
     client.force_login(club_admin_user)
     url = reverse("items:enchantment_create", args=[club.slug])
-    # Use a unique pattern to avoid conflicts with existing enchantments
-    import uuid
-    unique_pattern = f"{{base}} +{uuid.uuid4().hex[:8]}"
+    # Use a unique pattern with timestamp to avoid conflicts with existing enchantments
+    import time
+    unique_pattern = f"{{base}} +{int(time.time() * 1000000)}"
     response = client.post(url, {
         "name_pattern": unique_pattern,
         "flat_cp": 100,
