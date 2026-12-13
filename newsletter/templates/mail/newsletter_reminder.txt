@@ -1,0 +1,10 @@
+{% autoescape off %}
+The post-session newsletter for {{ session.title }} has yet to be published.
+
+Edit the post-session newsletter: {{ editor_url }}
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}

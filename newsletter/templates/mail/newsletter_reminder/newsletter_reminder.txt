@@ -1,7 +1,0 @@
-{{ club.name }} Newsletter Reminder
-
-Session: {{ session.title }}
-
-This is a reminder to publish the post-session issue for {{ session.title }}.
-
-Issue URL: {{ issue_url }}

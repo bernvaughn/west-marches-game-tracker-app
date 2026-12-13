@@ -1,103 +1,25 @@
-"""Builders for newsletter reminder emails.
+"""Render a reminder with a link to the post-session newsletter editor."""
 
-This module provides functions to build email contexts for the newsletter reminder job.
-"""
-
-from datetime import timedelta
-
+from django.conf import settings
 from django.urls import reverse
 
-from accounts.models import Membership
 from mail.builders import render_email
-from newsletter.access import newsletter_available
-from newsletter.models import NewsletterIssue
+from mail.models import EmailMessage
 from play_sessions.models import PlaySession
 
 
-def build_email_context(session: PlaySession, user, issue: NewsletterIssue) -> dict:
-    """Build email context for newsletter reminder.
-
-    Args:
-        session: The PlaySession instance
-        user: The recipient user
-        issue: The NewsletterIssue instance
-
-    Returns:
-        dict with 'subject', 'text', 'html', 'issue_url', 'club', 'session',
-        'issue', 'document', 'membership', 'user', 'subject', 'kind'
-        or empty dict if any check fails
-    """
-    # Get the club and check if newsletter is available
+def build_reminder_email(session: PlaySession) -> tuple[str, str, str]:
     club = session.club
-    if not newsletter_available(club):
-        return {}
-
-    # Get membership for permission check and context
-    membership = Membership.objects.filter(club=club, user=user).first()
-    if not membership:
-        return {}
-
-    # Check if user has permission to manage sessions (GM or admin or superuser)
-    if not (membership.is_game_master or membership.is_club_admin or user.is_superuser):
-        return {}
-
-    # Build absolute issue URL
-    issue_url = reverse(
-        "newsletter:issue",
-        kwargs={"club_slug": club.slug, "pk": issue.pk}
+    editor_path = reverse(
+        "newsletter:post_edit", kwargs={"club_slug": club.slug, "session_pk": session.pk}
     )
-
-    # Build subject
-    subject = f"{club.name} newsletter: {session.title} (post)"
-
-    # Check if session effective end is within 2-14 day window:
-    # - effective end must be at or before cutoff (2 days ago) i.e., at least 2 days old
-    #   (inclusive of 2)
-    # - effective end must be strictly after (cutoff - 12 days) i.e., less than 14 days old
-    #   (exclusive of 14)
-    from newsletter.utils import get_release_cutoff
-    cutoff = get_release_cutoff()
-
-    # Get effective end of session (after ends_at or starts_at)
-    effective_end = session.ends_at or session.starts_at
-    # The 2-14 day window: session ended between 2 and 14 days ago
-    # cutoff = now - 2 days, so:
-    #   effective_end <= cutoff means ended at least 2 days ago (inclusive)
-    #   effective_end > cutoff - 12 days means ended less than 14 days ago (exclusive)
-    if effective_end > cutoff or effective_end <= cutoff - timedelta(days=12):
-        return {}
-
-    # Build context for email rendering
-    context = {
-        "club": club,
-        "session": session,
-        "issue": issue,
-        "issue_url": issue_url,
-        "document": issue.frozen if issue.frozen else issue.selection,
-        "membership": membership,
-        "user": user,
-        "subject": subject,
-        "kind": "post",
-    }
-
-    # Render email using mail's render_email (includes base context, extras, unsubscribe)
-    subject, text, html = render_email(
+    return render_email(
+        EmailMessage.Kind.NEWSLETTER_REMINDER,
         "newsletter_reminder",
-        "newsletter_reminder/newsletter_reminder",
-        context,
+        {
+            "session": session,
+            "editor_url": f"{settings.SITE_URL.rstrip('/')}{editor_path}",
+            "subject": f"{club.name} newsletter reminder: {session.title}",
+        },
         club,
     )
-
-    return {
-        "subject": subject,
-        "text": text,
-        "html": html,
-        "issue_url": issue_url,
-        "club": club,
-        "session": session,
-        "issue": issue,
-        "document": context["document"],
-        "membership": membership,
-        "user": user,
-        "kind": "post",
-    }
