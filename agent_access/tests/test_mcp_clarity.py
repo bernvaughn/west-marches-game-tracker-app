@@ -478,3 +478,116 @@ def test_propose_bundle_description_has_coin_range_conversion(gm_connection):
     desc = tools["propose_bundle"].description
     assert "5 gp = 500 cp" in desc
     assert "1 pp = 1,000 cp" in desc
+
+
+@pytest.mark.story("A62")
+def test_town_building_catalog_and_shop_proposal(gm_connection):
+    from shops.buildings import Building
+
+    ctx = _make_context(gm_connection)
+    allowed = describe_mcp(ctx)["allowed_values"]
+    assert len(allowed["buildings"]) == 18
+    assert allowed["buildings"] == [
+        {"value": value, "label": label} for value, label in Building.choices
+    ]
+    assert allowed["shop_buildings"] == allowed["buildings"]
+    result = propose_shop(ctx, None, name="Traveling merchant", building="caravan")
+    assert result["payload"]["building"] == "caravan"
+
+
+@pytest.fixture(params=["quest", "downtime_action"])
+def building_proposal_tools(request, item):
+    from agent_access.mcp.tools_downtime import propose_downtime_action_update
+    from agent_access.mcp.tools_quests import propose_quest, propose_quest_update
+
+    if request.param == "quest":
+        options = {
+            "requirements": [{"item_id": item.pk}],
+            "rewards": [{"coins": 1}],
+        }
+        return propose_quest, propose_quest_update, "guild_hall", options
+    return propose_downtime_action, propose_downtime_action_update, "inn", {}
+
+
+@pytest.mark.story("A62")
+def test_create_building_validation(gm_connection, building_proposal_tools):
+    create, _, default, options = building_proposal_tools
+    ctx = _make_context(gm_connection)
+    omitted = create(ctx, None, name="Omitted building", **options)
+    blank = create(ctx, None, name="Blank building", building="", **options)
+    assert omitted["payload"]["building"] == blank["payload"]["building"] == default
+    with pytest.raises(ToolError, match="'cave' is not a valid building.*caravan"):
+        create(ctx, None, name="Unknown building", building="cave", **options)
+
+
+@pytest.mark.story("A62")
+def test_building_proposal_review_and_undo(
+    gm_connection,
+    building_proposal_tools,
+    club_admin,
+    client,
+):
+    from agent_access.services.changes import approve, undo
+
+    create, update, _, options = building_proposal_tools
+    ctx = _make_context(gm_connection)
+    client.force_login(club_admin)
+
+    created = create(ctx, None, name="Town job", building="caravan", **options)
+    change = ProposedChange.objects.get(pk=created["proposed_change_id"])
+    url = f"/c/{ctx.club.slug}/agent/proposed-changes/{change.pk}/"
+    response = client.get(url)
+    assert response.status_code == 200
+    assert "<dt>Building</dt><dd>Caravan leaving</dd>" in response.content.decode()
+    change = approve(change, club_admin)
+    assert change.target.building == "caravan"
+
+    for invalid in ("", "cave"):
+        with pytest.raises(ToolError, match="is not a valid building.*caravan"):
+            update(ctx, None, name="Town job", building=invalid)
+    updated = update(ctx, None, name="Town job", building="pack_train")
+    change = ProposedChange.objects.get(pk=updated["proposed_change_id"])
+    response = client.get(f"/c/{ctx.club.slug}/agent/proposed-changes/{change.pk}/")
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Caravan leaving" in content
+    assert "<dt>Building</dt><dd>Pack train</dd>" in content
+    change = approve(change, club_admin)
+    assert change.target.building == "pack_train"
+    undo(change, club_admin)
+    change.target.refresh_from_db()
+    assert change.target.building == "caravan"
+
+
+@pytest.mark.story("A62")
+def test_legacy_building_snapshots_can_be_approved_and_undone(
+    gm_connection,
+    building_proposal_tools,
+    club_admin,
+):
+    from agent_access.services.changes import approve, undo
+
+    create, update, default, options = building_proposal_tools
+    ctx = _make_context(gm_connection)
+    result = create(ctx, None, name="Legacy job", **options)
+    create_change = ProposedChange.objects.get(pk=result["proposed_change_id"])
+    create_change.payload.pop("building")
+    create_change.save(update_fields=["payload"])
+    create_change = approve(create_change, club_admin)
+    assert create_change.target.building == default
+    create_change.applied.pop("building")
+    create_change.save(update_fields=["applied"])
+
+    result = update(ctx, None, name="Legacy job", description="New description")
+    change = ProposedChange.objects.get(pk=result["proposed_change_id"])
+    change.before.pop("building")
+    change.save(update_fields=["before"])
+    change = approve(change, club_admin)
+    assert change.target.description == "New description"
+    change.applied.pop("building")
+    change.save(update_fields=["applied"])
+    undo(change, club_admin)
+    change.target.refresh_from_db()
+    assert change.target.description == ""
+    assert change.target.building == default
+    undo(create_change, club_admin)

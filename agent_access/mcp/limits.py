@@ -8,6 +8,7 @@ from items.leaves_behind import MAX_LEAVES_BEHIND_QTY  # noqa: F401 (re-exported
 from items.magic_types import MagicType
 from items.rarity import GROUPS
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
+from shops.buildings import Building
 from shops.models import Shop
 
 MAX_NAME = 200
@@ -59,7 +60,8 @@ SHOP_COLORS = tuple({"value": value, "label": label} for value, label in Shop.Co
 SHOP_SILHOUETTES = tuple(
     {"value": value, "label": label} for value, label in Shop.Silhouette.choices
 )
-SHOP_BUILDINGS = tuple({"value": value, "label": label} for value, label in Shop.Building.choices)
+BUILDINGS = tuple({"value": value, "label": label} for value, label in Building.choices)
+SHOP_BUILDINGS = BUILDINGS
 
 # Coin unit. Amounts are stored in copper: 1 pp = 10 gp = 100 sp = 1000 cp.
 COIN_UNITS = {
@@ -141,6 +143,7 @@ LIMITS = {
     "max_bundle_children": MAX_BUNDLE_CHILDREN,
     "shop_colors": SHOP_COLORS,
     "shop_silhouettes": SHOP_SILHOUETTES,
+    "buildings": BUILDINGS,
     "shop_buildings": SHOP_BUILDINGS,
     "coin_units": COIN_UNITS,
 }

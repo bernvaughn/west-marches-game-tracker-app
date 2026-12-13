@@ -168,6 +168,7 @@ def test_limits_table_contains_all_keys():
         "shop_colors",
         "shop_silhouettes",
         "shop_buildings",
+        "buildings",
         "coin_units",
     }
     assert set(LIMITS.keys()) == expected
@@ -339,6 +340,7 @@ def test_limits_keys_unchanged_no_coin_range_key_added():
         "shop_colors",
         "shop_silhouettes",
         "shop_buildings",
+        "buildings",
         "coin_units",
     }
     assert set(LIMITS.keys()) == expected

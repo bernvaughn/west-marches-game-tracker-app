@@ -111,7 +111,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
     - kinds: list of {key, label} from the change kind registry
     - limits: all integer values from LIMITS (e.g., max_name, min_cost)
     - allowed_values: all non-integer values from LIMITS (e.g., statuses, magic_types,
-      shop_colors, shop_silhouettes, shop_buildings, coin_units)
+      shop_colors, shop_silhouettes, buildings, shop_buildings, coin_units)
     - cost_rule: human-readable rule for downtime action cost
     - coin_rule: human-readable rule for the coin unit (copper pieces)
     - rotation_rule: human-readable rule for rotation fields (start_date/end_date map
