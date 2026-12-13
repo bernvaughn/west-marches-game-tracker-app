@@ -1,4 +1,7 @@
-"""View and permission tests for the corral page and owner actions."""
+"""View and permission tests for the corral page and owner actions.
+
+Covers U275, U276, U278, U279 and U285.
+"""
 
 import json
 
@@ -47,7 +50,8 @@ def test_three_pets_show_three_cards(club, player, character, login):
     content = response.content.decode()
     for name in ("Nibbles", "Mittens", "Tigger"):
         assert name in content
-    assert content.count("wm-pet-symbol") == 3
+    # One card per pet: one symbol span per pet.
+    assert content.count('aria-hidden="true" style="font-size: 1.5rem;"') == 3
 
 
 def test_no_pets_shows_empty_message(club, player, character, login):
@@ -200,6 +204,21 @@ def test_show_htmx_returns_204_with_toast(club, player, character, login):
     assert response.status_code == 204
     trigger = json.loads(response["HX-Trigger"])
     assert trigger["toast"]["type"] == "success"
+
+
+def test_show_checkbox_wins_when_both_values_posted(club, player, character, login):
+    """A ticked box turns the pet on even if a stray shown=0 is also posted.
+
+    A real browser sending the old form (checkbox + hidden 0) posts
+    shown=1&shown=0. The view reads getlist, so "1" wins and the pet is shown.
+    """
+    pet = _pet(character, "Nibbles")
+    client = login(player)
+    url = reverse("pets:show", args=[club.slug, pet.pk])
+    response = client.post(url, {"shown": ["1", "0"]}, HTTP_HX_REQUEST="true")
+    assert response.status_code == 204
+    pet.refresh_from_db()
+    assert pet.shown_to_others is True
 
 
 # ---------------------------------------------------------------------------

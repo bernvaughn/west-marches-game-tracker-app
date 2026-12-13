@@ -31,10 +31,10 @@ def corral(request, club_slug):
     user = request.user
     membership = request.membership
 
-    character = selected_character(request)
     can_manage = can_manage_pets(user, club)
 
-    if character is None and can_manage:
+    character = selected_character(request)
+    if character is None or can_manage:
         wanted = request.GET.get("character", "")
         if wanted.isdigit():
             character = get_object_or_404(Character.objects.for_club(club), pk=int(wanted))
@@ -193,12 +193,7 @@ def show(request, club_slug, pet_id):
         return _refused(request, result.content.decode())
     pet = result
 
-    shown = request.POST.get("shown")
-    if shown not in ("0", "1"):
-        if is_htmx(request):
-            return hx_response()
-        return _corral_redirect(request, club_slug)
-    wanted = shown == "1"
+    wanted = "1" in request.POST.getlist("shown")
     if pet.shown_to_others == wanted:
         if is_htmx(request):
             return hx_response()

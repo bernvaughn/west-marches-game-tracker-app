@@ -2,7 +2,7 @@
 <div class="wm-card">
   <div class="wm-card-body d-flex flex-column gap-2">
     <div class="d-flex align-items-start gap-2">
-      <span class="wm-pet-symbol" aria-hidden="true">{{ pet.symbol }}</span>
+      <span aria-hidden="true" style="font-size: 1.5rem;">{{ pet.symbol }}</span>
       <div>
         <div class="d-flex align-items-baseline gap-1 flex-wrap">
           <strong>{{ pet.name }}</strong>
@@ -12,10 +12,10 @@
         <div class="text-muted small">{{ pet.kind }}</div>
       </div>
     </div>
-    {% if pet.description %}<p class="wm-pet-description small">{{ pet.description }}</p>{% endif %}
-    {% if pet.boon %}<p class="wm-pet-boon small"><strong>Boon:</strong> {{ pet.boon }}</p>{% endif %}
-    <div class="d-flex justify-content-between align-items-start mt-auto wm-pet-actions">
-      <span class="wm-pet-value small">{{ pet.value_cp|coins }}</span>
+    {% if pet.description %}<p class="small">{{ pet.description }}</p>{% endif %}
+    {% if pet.boon %}<p class="small"><strong>Boon:</strong> {{ pet.boon }}</p>{% endif %}
+    <div class="d-flex justify-content-between align-items-start mt-auto">
+      <span class="small">{{ pet.value_cp|coins }}</span>
       {% if can_act %}
         <div class="d-flex flex-wrap gap-1">
           <form method="post" action="{% url 'pets:activate' club_slug pet.pk %}"
@@ -41,7 +41,6 @@
             {% csrf_token %}
             <input type="checkbox" name="shown" id="shown-{{ pet.pk }}" value="1" class="form-check-input"
                    {% if pet.shown_to_others %}checked{% endif %}>
-            <input type="hidden" name="shown" value="0">
             <label class="form-check-label small" for="shown-{{ pet.pk }}">Shown to others</label>
             <noscript>
               <button type="submit" class="btn btn-sm btn-outline-secondary mt-1">Save</button>
