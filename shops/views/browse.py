@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.contrib.contenttypes.models import ContentType
 from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse
@@ -7,6 +9,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 
+from accounts.features import feature_enabled
 from accounts.htmx import render_modal_or_page, set_hx_headers
 from accounts.mixins import (
     CharacterContextMixin,
@@ -36,7 +39,7 @@ from shops.services import (
 )
 from shops.services import open_shops as open_shops
 from shops.street_kinds import street_kind_enabled
-from shops.town import STREET_ROW, slot_gap, town_lots, town_places
+from shops.town import KINDS, STREET_ROW, slot_gap, town_lots, town_places
 from shops.view_mode import current_view, remember_view
 
 MAX_RECENT_SHOPS = 10
@@ -235,6 +238,39 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         if active_tab == "favorites":
             stalls = [stall for stall in stalls if stall.pk in favorite_stall_ids]
 
+        # Kind filter (T9): enabled kinds for this club, then the union of the
+        # kinds the player selected with repeated ?kind= values, deduped in
+        # request order. Unknown, disabled and stale keys are ignored.
+        enabled_kinds = [
+            kind for kind in KINDS.values() if feature_enabled(self.club, kind.feature)
+        ]
+        enabled_keys = {kind.key for kind in enabled_kinds}
+        selected_keys = []
+        for key in request.GET.getlist("kind"):
+            if key in enabled_keys and key not in selected_keys:
+                selected_keys.append(key)
+        if selected_keys:
+            places = [place for place in places if place.kind in selected_keys]
+            stalls = [stall for stall in stalls if "stall" in selected_keys]
+
+        town_url = reverse("shops:index", args=[self.club.slug])
+
+        def _query(tab, keys):
+            params = [("tab", tab)]
+            params.extend(("kind", key) for key in keys)
+            return f"{town_url}?{urlencode(params, doseq=True)}"
+
+        tab_urls = {name: _query(name, selected_keys) for name in ("all", "my_shops", "favorites")}
+        kind_chips = []
+        for kind in enabled_kinds:
+            on = kind.key in selected_keys
+            toggled = (
+                [key for key in selected_keys if key != kind.key]
+                if on
+                else [*selected_keys, kind.key]
+            )
+            kind_chips.append({"kind": kind, "url": _query(active_tab, toggled), "selected": on})
+
         lots = town_lots(
             places,
             stalls,
@@ -256,6 +292,10 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 "recent_shop_ids": recent_shop_ids,
                 "active_tab": active_tab,
                 "character": character,
+                "enabled_kinds": enabled_kinds,
+                "selected_kinds": [kind for kind in enabled_kinds if kind.key in selected_keys],
+                "kind_chips": kind_chips,
+                "tab_urls": tab_urls,
             },
         )
 
