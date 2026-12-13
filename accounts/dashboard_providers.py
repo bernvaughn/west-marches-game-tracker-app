@@ -25,7 +25,6 @@ from player_characters.junk import get_junk_summary
 from player_characters.life import inventory_lock_reason, inventory_lock_url
 from player_characters.player_shop import listed_rows
 from player_characters.sheet import coin_summary
-from player_items.models import PlayerNotice
 from quests.models import Quest, QuestCompletion
 from shops.services import has_healing_potions
 
@@ -43,6 +42,7 @@ PROVIDER_FEATURES: dict[str, str] = {
     "map": "map",
     "next_session": "sessions",
     "last_session": "sessions",
+    "downtime_adventure": "downtime",  # New provider for adventure actions
 }
 
 
@@ -103,7 +103,7 @@ def build_header_stats(character: "Character", club=None) -> dict:
     }
 
 
-class BaseDashboardProvider(ABC):
+class BaseDashboardProvider(BaseDashboardProvider):
     """Base class for dashboard providers with common utilities."""
 
     key: str
@@ -203,7 +203,7 @@ class DowntimeDashboardProvider(BaseDashboardProvider):
         for action in live_actions:
             reason = ""
             if downtime_balance < action.cost:
-                reason = "Not enough downtime points."
+            reason = "Not enough downtime points."
             spend_url = reverse("accounts:dashboard_downtime_spend", args=[club.slug, action.pk])
             actions.append(
                 {
@@ -486,7 +486,6 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
 
     def _get_admin_note_preview(self, message):
         """Get a preview of admin response from the message."""
-        # Check if there are granted entries (admin responses)
         if message.granted_entries.exists():
             return "Admin response: items/coins granted"
         if message.granted_visits.exists():
@@ -496,53 +495,6 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
         if message.granted_found_marks.exists():
             return "Admin response: map discovery granted"
         return "Admin handled this message"
-
-
-# =============================================================================
-# Providers migrated from dashboard_shop.py
-# =============================================================================
-
-
-class PlayerShopDashboardProvider(BaseDashboardProvider):
-    """Player shop status (conditional)."""
-
-    key = "player_shop"
-    order = 7
-    template = "accounts/_dashboard_player_shop.html"
-
-    def get_context(self, request: HttpRequest, club, character, membership) -> dict:
-        # Only show if character has shop_open = True
-        if not character.shop_open:
-            return {"shop_open": False}
-
-        # Count listed items
-        listed = listed_rows(character)
-        listed_count = len(listed)
-
-        # Count today's sales (player_shop ledger entries where character is the seller)
-        today = timezone.localdate()
-        recent_sales = (
-            LedgerEntry.objects.for_club(club)
-            .filter(
-                character=character,
-                kind=LedgerEntry.Kind.PLAYER_SHOP,
-                date=today,
-            )
-            .count()
-        )
-
-        # Manage link goes to character detail (where shop toggle lives)
-        manage_url = reverse("characters:detail", args=[club.slug, character.pk])
-
-        return {
-            "shop_open": True,
-            "listed_count": listed_count,
-            "recent_sales": recent_sales,
-            "manage_url": manage_url,
-        }
-
-    def should_show(self, request: HttpRequest, club, character, membership) -> bool:
-        return character.shop_open
 
 
 # =============================================================================

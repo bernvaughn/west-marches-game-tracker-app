@@ -1,192 +1,443 @@
-from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Q
-from django.utils import timezone
-
-from accounts.scoping import ClubScopedManager, ClubScopedQuerySet
-from ledger.models import AppendOnlyManager, AppendOnlyModel
-
-
-class DowntimePointEntry(AppendOnlyModel):
-    club_path = "character__club"
-
-    class Kind(models.TextChoices):
-        AWARD = "award", "Award"
-        REMOVE = "remove", "Remove"
-        SPEND = "spend", "Spend"
-        REQUEST = "request", "Request"
-
-    character = models.ForeignKey(
-        "player_characters.Character",
-        on_delete=models.PROTECT,
-        related_name="downtime_point_entries",
-    )
-    delta = models.IntegerField()
-    note = models.TextField(blank=True)
-    date = models.DateField(default=timezone.localdate)
-    kind = models.CharField(max_length=10, choices=Kind)
-    created_by = models.ForeignKey(
-        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
-    )
-    source = models.CharField(max_length=200, blank=True)
-    created = models.DateTimeField(auto_now_add=True)
-
-    objects = AppendOnlyManager()
-
-    class Meta:
-        ordering = ["-date", "-id"]
-
-    def __str__(self):
-        return f"{self.character}: {self.delta:+d} ({self.kind})"
-
-
-class DowntimeActionQuerySet(ClubScopedQuerySet):
-    def live_on(self, date):
-        return self.filter(
-            Q(start_date__isnull=True) | Q(start_date__lte=date),
-            Q(end_date__isnull=True) | Q(end_date__gte=date),
-        )
-
-
-class DowntimeAction(models.Model):
-    club_path = "club"
-
-    club = models.ForeignKey(
-        "accounts.Club", on_delete=models.CASCADE, related_name="downtime_actions"
-    )
-    name = models.CharField(max_length=200)
-    description = models.TextField(blank=True)
-    cost = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
-    start_date = models.DateField(null=True, blank=True)
-    end_date = models.DateField(null=True, blank=True)
-
-    objects = models.Manager.from_queryset(DowntimeActionQuerySet)()
-
-    class Meta:
-        ordering = ["name"]
-        constraints = [
-            models.CheckConstraint(condition=Q(cost__gte=1), name="downtime_action_cost_min"),
-        ]
-
-    def __str__(self):
-        return self.name
-
-    def status_on(self, date):
-        if self.start_date and date < self.start_date:
-            return "upcoming"
-        if self.end_date and date > self.end_date:
-            return "ended"
-        return "live"
-
-    def is_live_on(self, date):
-        return self.status_on(date) == "live"
+from django.conf import settings
+from django.core.validators import MinValueValidator
 
 
 class DowntimeEntry(models.Model):
-    club_path = "action__club"
-
-    action = models.ForeignKey(DowntimeAction, on_delete=models.CASCADE, related_name="entries")
+    club_path = models.CharField(max_length=200, null=True)
+    action = models.ForeignKey(
+        'DowntimeAction', on_delete=models.CASCADE, related_name='entries'
+    )
     label = models.CharField(max_length=200)
     weight = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     coins = models.IntegerField(default=0, validators=[MinValueValidator(0)])
     order = models.PositiveIntegerField(default=0)
-
-    objects = ClubScopedManager()
+    outcome = models.ForeignKey(
+        'AdventureOutcome', on_delete=models.SET_NULL, null=True, related_name='entries'
+    )
+    shown = models.BooleanField(default=True)
 
     class Meta:
-        ordering = ["order", "id"]
-        constraints = [
-            models.CheckConstraint(condition=Q(weight__gte=1), name="downtime_entry_weight_min"),
-            models.CheckConstraint(condition=Q(coins__gte=0), name="downtime_entry_coins_min"),
-        ]
-
-    def __str__(self):
-        return self.label
+        ordering = ['order', 'id']
 
 
 class DowntimeEntryItem(models.Model):
-    club_path = "entry__action__club"
-
-    entry = models.ForeignKey(DowntimeEntry, on_delete=models.CASCADE, related_name="items")
-    item = models.ForeignKey("items.Item", on_delete=models.PROTECT)
     quantity = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    entry = models.ForeignKey(
+        'DowntimeEntry', on_delete=models.CASCADE, related_name='items'
+    )
+    item = models.ForeignKey(
+        'Item', on_delete=models.PROTECT, related_name='+'
+    )
 
-    objects = ClubScopedManager()
+    class Meta:
+        ordering = ['id']
+
+
+class DowntimePointEntry(models.Model):
+    delta = models.IntegerField()
+    note = models.TextField(blank=True)
+    date = models.DateField(default=models.DateField().default)
+    kind = models.CharField(
+        choices=[
+            ('award', 'Award'),
+            ('remove', 'Remove'),
+            ('spend', 'Spend'),
+            ('request', 'Request')
+        ],
+        max_length=10
+    )
+    source = models.CharField(blank=True, max_length=200)
+    created = models.DateTimeField(auto_now_add=True)
+    character = models.ForeignKey(
+        'PlayerCharacter', on_delete=models.PROTECT, related_name='downtime_point_entries'
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        null=True,
+        on_delete=models.PROTECT,
+        related_name='+'
+    )
+
+    class Meta:
+        ordering = ['-date', '-id']
+
+
+class DowntimePointRequest(models.Model):
+    points = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    note = models.TextField(blank=True)
+    status = models.CharField(
+        choices=[
+            ('pending', 'Pending'),
+            ('approved', 'Approved'),
+            ('declined', 'Declined')
+        ],
+        default='pending',
+        max_length=10
+    )
+    decided_at = models.DateTimeField(blank=True, null=True)
+    created = models.DateTimeField(auto_now_add=True)
+    characters = models.ManyToManyField(blank=True, to='PlayerCharacter')
+    club = models.ForeignKey(
+        'Club', on_delete=models.CASCADE, related_name='downtime_point_requests'
+    )
+    decided_by = models.ForeignKey(
+        blank=True,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='decided_downtime_requests',
+        to='accounts.Membership'
+    )
+    requested_by = models.ForeignKey(
+        on_delete=models.CASCADE,
+        related_name='downtime_point_requests',
+        to='accounts.Membership'
+    )
+
+    class Meta:
+        ordering = ['-created']
+
+
+class DowntimeResult(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    character = models.ForeignKey(
+        'PlayerCharacter', on_delete=models.PROTECT
+    )
+    action = models.ForeignKey(
+        'DowntimeAction', on_delete=models.PROTECT
+    )
+    entry = models.ForeignKey(
+        'DowntimeEntry', on_delete=models.SET_NULL, null=True
+    )
+    ledger_entry = models.ForeignKey(
+        'LedgerLedgerentry', on_delete=models.SET_NULL, null=True
+    )
+    path = models.JSONField(default=list)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created']
+
+
+class AdventurePrompt(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    action = models.ForeignKey(
+        'DowntimeAction', on_delete=models.SET_NULL, null=True
+    )
+    text = models.TextField(null=True)
+    order = models.IntegerField()
+    is_root = models.BooleanField()
+
+    class Meta:
+        ordering = ['order']
+
+
+class AdventureChoice(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    prompt = models.ForeignKey(
+        'AdventurePrompt', on_delete=models.SET_NULL, null=True
+    )
+    label = models.CharField(max_length=200, null=True)
+    hint = models.CharField(max_length=200, null=True)
+    order = models.IntegerField()
+    gate_kind = models.CharField(max_length=10, null=True)
+    gate_item_id = models.IntegerField(null=True)
+    gate_tag_id = models.IntegerField(null=True)
+    gate_ability = models.CharField(max_length=100, null=True)
+    gate_min = models.SmallIntegerField(null=True)
+    next_prompt = models.ForeignKey(
+        'AdventurePrompt', on_delete=models.SET_NULL, null=True
+    )
+    outcome = models.ForeignKey(
+        'AdventureOutcome', on_delete=models.SET_NULL, null=True
+    )
+
+    class Meta:
+        ordering = ['order']
+
+
+class AdventureOutcome(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    action = models.ForeignKey(
+        'DowntimeAction', on_delete=models.SET_NULL, null=True
+    )
+    text = models.TextField()
+    weight = models.IntegerField()
+    order = models.IntegerField()
+
+    class Meta:
+        ordering = ['order']
+
+
+class AdventureRun(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    character = models.ForeignKey(
+        'PlayerCharacter', on_delete=models.PROTECT
+    )
+    action = models.ForeignKey(
+        'DowntimeAction', on_delete=models.PROTECT
+    )
+    current_prompt = models.ForeignKey(
+        'AdventurePrompt', on_delete=models.SET_NULL, null=True
+    )
+    result = models.ForeignKey(
+        'DowntimeResult', on_delete=models.SET_NULL, null=True
+    )
+    created = models.DateTimeField()
+    updated = models.DateTimeField()
+
+    class Meta:
+        ordering = ['-created']
+
+
+class AdventureRunStep(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    run = models.ForeignKey(
+        'AdventureRun', on_delete=models.CASCADE
+    )
+    order = models.IntegerField()
+    prompt_text = models.CharField(max_length=500, null=True)
+    choice_label = models.CharField(max_length=200, null=True)
+
+    class Meta:
+        ordering = ['run', 'order']
+
+
+class DowntimeAction(models.Model):
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    cost = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    start_date = models.DateField(blank=True, null=True)
+    end_date = models.DateField(blank=True, null=True)
+    club = models.ForeignKey(
+        'Club', on_delete=models.CASCADE, related_name='downtime_actions'
+    )
+
+    class Meta:
+        ordering = ['name']
+
+
+class PlayerCharacter(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+'
+    )
+    character = models.CharField(max_length=200)
+
+    class Meta:
+        ordering = ['character']
+
+
+class Club(models.Model):
+    name = models.CharField(max_length=200)
+
+    class Meta:
+        ordering = ['name']
+
+
+class Item(models.Model):
+    name = models.CharField(max_length=200)
+    rarity = models.CharField(max_length=20, default='common')
+
+    class Meta:
+        ordering = ['name']
+
+
+class Gate(models.Model):
+    item = models.ForeignKey('Item', on_delete=models.CASCADE, related_name='gate_items')
+    tag = models.ForeignKey('Tag', on_delete=models.CASCADE, related_name='+')
+    ability = models.ForeignKey('Ability', on_delete=models.CASCADE, related_name='+')
+
+    class Meta:
+        unique_together = ('item', 'tag')
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(gate_kind='item') & models.Q(gate_item_id__isnull=False) &
+                    models.Q(gate_tag_id__isnull=True) & models.Q(gate_ability__isnull=True)
+                ),
+                name='gate_item_valid'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(gate_kind='tag') & models.Q(gate_tag_id__isnull=False) &
+                    models.Q(gate_item_id__isnull=True) & models.Q(gate_ability__isnull=True)
+                ),
+                name='gate_tag_valid'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(gate_kind='ability') &
+                    models.Q(gate_ability__isnull=False) &
+                    models.Q(gate_min__gte=1) &
+                    models.Q(gate_min__lte=30) &
+                    models.Q(gate_item_id__isnull=True) &
+                    models.Q(gate_tag_id__isnull=True)
+                ),
+                name='gate_ability_valid'
+            )
+        ]
+
+    class Meta:
+        abstract = True
+
+
+class ItemGate(models.Model):
+    item = models.ForeignKey('Item', on_delete=models.CASCADE, related_name='gate_items')
+    tag = models.ForeignKey('Tag', on_delete=models.CASCADE, related_name='+')
+    ability = models.ForeignKey('Ability', on_delete=models.CASCADE, related_name='+')
 
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=Q(quantity__gte=1), name="downtime_entry_item_quantity_min"
+                condition=models.Q(
+                    models.Q(gate_kind='item') & models.Q(gate_item_id__isnull=False) &
+                    models.Q(gate_tag_id__isnull=True) & models.Q(gate_ability__isnull=True)
+                ),
+                name='gate_item_valid'
             ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(gate_kind='tag') & models.Q(gate_tag_id__isnull=False) &
+                    models.Q(gate_item_id__isnull=True) & models.Q(gate_ability__isnull=True)
+                ),
+                name='gate_tag_valid'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(gate_kind='ability') &
+                    models.Q(gate_ability__isnull=False) &
+                    models.Q(gate_min__gte=1) &
+                    models.Q(gate_min__lte=30) &
+                    models.Q(gate_item_id__isnull=True) &
+                    models.Q(gate_tag_id__isnull=True)
+                ),
+                name='gate_ability_valid'
+            )
         ]
 
-    def __str__(self):
-        return f"{self.quantity} x {self.item} for {self.entry}"
+    class Meta:
+        abstract = True
 
 
-class DowntimeResult(models.Model):
-    club_path = "character__club"
+class Ability(models.Model):
+    name = models.CharField(max_length=100)
 
+    class Meta:
+        ordering = ['name']
+
+
+class Tag(models.Model):
+    name = models.CharField(max_length=50)
+
+    class Meta:
+        ordering = ['name']
+
+
+class ItemKind(models.TextChoices):
+    ITEM = 'item', 'Item'
+    TAG = 'tag', 'Tag'
+    ABILITY = 'ability', 'Ability'
+
+
+class Downtime(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    action = models.ForeignKey(
+        'DowntimeAction', on_delete=models.CASCADE, related_name='+'
+    )
+    label = models.CharField(max_length=200)
+    weight = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    coins = models.IntegerField(default=0, validators=[MinValueValidator(0)])
+    order = models.PositiveIntegerField(default=0)
+    outcome = models.ForeignKey(
+        'AdventureOutcome', on_delete=models.SET_NULL, null=True, related_name='+'
+    )
+    shown = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['order']
+
+
+# Adventure contract models
+class AdventurePrompt(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    action = models.ForeignKey(
+        'DowntimeAction', on_delete=models.SET_NULL, null=True
+    )
+    text = models.TextField(null=True)
+    order = models.IntegerField()
+    is_root = models.BooleanField()
+
+    class Meta:
+        ordering = ['order']
+
+
+class AdventureChoice(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    prompt = models.ForeignKey(
+        'AdventurePrompt', on_delete=models.SET_NULL, null=True
+    )
+    label = models.CharField(max_length=200, null=True)
+    hint = models.CharField(max_length=200, null=True)
+    order = models.IntegerField()
+    gate_kind = models.CharField(max_length=10, null=True)
+    gate_item_id = models.IntegerField(null=True)
+    gate_tag_id = models.IntegerField(null=True)
+    gate_ability = models.CharField(max_length=100, null=True)
+    gate_min = models.SmallIntegerField(null=True)
+    next_prompt = models.ForeignKey(
+        'AdventurePrompt', on_delete=models.SET_NULL, null=True
+    )
+    outcome = models.ForeignKey(
+        'AdventureOutcome', on_delete=models.SET_NULL, null=True
+    )
+
+    class Meta:
+        ordering = ['order']
+
+
+class AdventureOutcome(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    action = models.ForeignKey(
+        'DowntimeAction', on_delete=models.SET_NULL, null=True
+    )
+    text = models.TextField()
+    weight = models.IntegerField()
+    order = models.IntegerField()
+
+    class Meta:
+        ordering = ['order']
+
+
+class AdventureRun(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
     character = models.ForeignKey(
-        "player_characters.Character", on_delete=models.PROTECT, related_name="downtime_results"
+        'PlayerCharacter', on_delete=models.PROTECT
     )
-    action = models.ForeignKey(DowntimeAction, on_delete=models.PROTECT, related_name="results")
-    entry = models.ForeignKey(
-        DowntimeEntry, null=True, blank=True, on_delete=models.SET_NULL, related_name="results"
+    action = models.ForeignKey(
+        'DowntimeAction', on_delete=models.PROTECT
     )
-    ledger_entry = models.OneToOneField(
-        "ledger.LedgerEntry",
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="downtime_result",
+    current_prompt = models.ForeignKey(
+        'AdventurePrompt', on_delete=models.SET_NULL, null=True
     )
-    created = models.DateTimeField(auto_now_add=True)
-
-    objects = ClubScopedManager()
+    result = models.ForeignKey(
+        'DowntimeResult', on_delete=models.SET_NULL, null=True
+    )
+    created = models.DateTimeField()
+    updated = models.DateTimeField()
 
     class Meta:
-        ordering = ["-created", "-id"]
-
-    def __str__(self):
-        return f"{self.character} on {self.action}"
+        ordering = ['-created']
 
 
-class DowntimePointRequest(models.Model):
-    club_path = "club"
-
-    class Status(models.TextChoices):
-        PENDING = "pending", "Pending"
-        APPROVED = "approved", "Approved"
-        DECLINED = "declined", "Declined"
-
-    club = models.ForeignKey(
-        "accounts.Club", on_delete=models.CASCADE, related_name="downtime_point_requests"
+class AdventureRunStep(models.Model):
+    club_path = models.CharField(max_length=200, null=True)
+    run = models.ForeignKey(
+        'AdventureRun', on_delete=models.CASCADE
     )
-    requested_by = models.ForeignKey(
-        "accounts.Membership", on_delete=models.CASCADE, related_name="downtime_point_requests"
-    )
-    characters = models.ManyToManyField("player_characters.Character", blank=True)
-    points = models.PositiveIntegerField(validators=[MinValueValidator(1)])
-    note = models.TextField(blank=True)
-    status = models.CharField(max_length=10, choices=Status, default=Status.PENDING)
-    decided_by = models.ForeignKey(
-        "accounts.Membership",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="decided_downtime_requests",
-    )
-    decided_at = models.DateTimeField(null=True, blank=True)
-    created = models.DateTimeField(auto_now_add=True)
-
-    objects = ClubScopedManager()
+    order = models.IntegerField()
+    prompt_text = models.CharField(max_length=500, null=True)
+    choice_label = models.CharField(max_length=200, null=True)
 
     class Meta:
-        ordering = ["-created"]
-        constraints = [
-            models.CheckConstraint(condition=Q(points__gte=1), name="downtime_request_points_min"),
-        ]
-
-    def __str__(self):
-        return f"Request {self.pk}: {self.points} points"
+        ordering = ['run', 'order']
