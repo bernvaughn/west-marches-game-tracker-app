@@ -121,8 +121,13 @@ class TestMiddlewareRefusal:
 
         client.force_login(nl_member.user)
         response = client.get(_issue_url(nl_club, nl_issue))
-        # The stub view returns 501 Not Implemented, not 404
-        assert response.status_code == 501
+        # The stub view returns 501 Not Implemented with "Not built yet" content.
+        # The middleware's feature_off page returns 404 with "turned off" content.
+        assert response.status_code == 501, (
+            f"Expected 501 from stub view, got {response.status_code}. "
+            f"Response: {response.content.decode()[:200]}"
+        )
+        assert "Not built yet" in response.content.decode()
 
     def test_sessions_off_keeps_other_sessions_urls_refused(
         self, client, nl_club, nl_member, nl_issue
