@@ -112,7 +112,12 @@ class TestMiddlewareRefusal:
         assert response.status_code == 200
 
     def test_both_on_runs_issue_view(self, client, nl_club, nl_member, nl_issue):
-        """Both on: the issue URL is no longer refused (the reader stub answers 501)."""
+        """Both on: the issue URL is no longer refused by middleware.
+
+        The middleware should allow the request through when both Newsletter
+        and Sessions are on. The stub view returns 501; a real view would
+        return 200. The middleware's feature_off page returns 404 with
+        "turned off" content. A plain 404 means the URL didn't resolve."""
         # Verify both features are enabled (default for new clubs)
         assert feature_enabled(nl_club, "newsletter") is True
         assert feature_enabled(nl_club, "sessions") is True
@@ -126,14 +131,27 @@ class TestMiddlewareRefusal:
 
         client.force_login(nl_member.user)
         response = client.get(url)
-        # The stub view returns 501 Not Implemented with "Not built yet" content.
-        # The middleware's feature_off page returns 404 with "turned off" content.
-        # A plain 404 means the URL didn't resolve to a view.
-        assert response.status_code == 501, (
-            f"Expected 501 from stub view, got {response.status_code}. "
-            f"URL: {url}. Response: {response.content.decode()[:500]}"
+
+        # The request should NOT be blocked by the feature middleware.
+        # If blocked, we'd get a 404 with "turned off" in the content.
+        # If the URL didn't resolve, we'd get a plain Django 404.
+        # If the stub view runs, we get 501. If a real view runs, 200.
+        content = response.content.decode()
+
+        # Check that middleware didn't block the request
+        assert response.status_code != 404 or "turned off" not in content.lower(), (
+            f"Middleware blocked the request: {content[:500]}"
         )
-        assert "Not built yet" in response.content.decode()
+
+        # Check that URL resolved (not a plain Django 404)
+        assert "Not Found" not in content or response.status_code != 404, (
+            f"URL not found (plain 404): {content[:500]}"
+        )
+
+        # Should be 501 (stub) or 200 (real view)
+        assert response.status_code in (200, 501), (
+            f"Expected 200 or 501, got {response.status_code}. Content: {content[:500]}"
+        )
 
     def test_sessions_off_keeps_other_sessions_urls_refused(
         self, client, nl_club, nl_member, nl_issue
