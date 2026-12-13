@@ -2,8 +2,7 @@
 
 from django.urls import path
 
-from .views.issue import issue
-from .views.preview import preview
+from .views.issue import issue, preview
 
 urlpatterns = [
     path("<int:pk>/", issue, name="issue"),
