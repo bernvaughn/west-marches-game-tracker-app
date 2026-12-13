@@ -19,7 +19,7 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required
 from downtime import services
-from downtime.models import DowntimeAction, DowntimeResult
+from downtime.models import AdventureRun, DowntimeAction, DowntimeResult
 from downtime.views.adventure import ContinueAdventureView, StartAdventureView
 from downtime.wheel import wheel_payload
 from ledger import services as ledger_services
@@ -109,6 +109,14 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             self.get_club_queryset(DowntimeAction).filter(prompts__is_root=True).distinct()
         )
 
+        # If the character has unfinished runs for ended actions, include those actions
+        unfinished_action_pks = set()
+        if character:
+            unfinished_runs = AdventureRun.objects.filter(
+                character=character, result_id=None
+            ).values_list("action_id", flat=True)
+            unfinished_action_pks = set(unfinished_runs)
+
         if avails:
             cond = Q()
             if "now" in avails:
@@ -118,9 +126,16 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             plain_qs = plain_qs.filter(cond)
             adventure_qs = adventure_qs.filter(cond)
         else:
-            # No availability chip: keep the current behavior (live actions only).
-            plain_qs = plain_qs.live_on(today)
-            adventure_qs = adventure_qs.live_on(today)
+            # No availability chip: keep the current behavior (live actions only),
+            # but also include actions with unfinished runs for this character.
+            if unfinished_action_pks:
+                # Include live actions OR actions with unfinished runs
+                live_or_unfinished = _live_q(today) | Q(pk__in=unfinished_action_pks)
+                plain_qs = plain_qs.filter(live_or_unfinished)
+                adventure_qs = adventure_qs.filter(live_or_unfinished)
+            else:
+                plain_qs = plain_qs.live_on(today)
+                adventure_qs = adventure_qs.live_on(today)
 
         if costs:
             cond = Q()

@@ -2,7 +2,7 @@ import pytest
 from django.urls import reverse
 
 from downtime import services
-from downtime.models import DowntimeAction, DowntimeEntry, DowntimeEntryItem, DowntimeResult
+from downtime.models import AdventureRun, DowntimeAction, DowntimeEntry, DowntimeEntryItem, DowntimeResult
 from ledger import services as ledger
 from tests.html_utils import strip_tokens
 
@@ -276,3 +276,79 @@ def test_find_in_town_link_on_action_card(login, club, player, character, action
     body = login(player).get(url("play", club)).content.decode()
     assert "#town-downtime-" in body
     assert "Find in town" in body
+
+
+def test_player_page_shows_ended_action_with_unfinished_run(
+    login, club, player, character, club_admin
+):
+    """Test that ended actions with unfinished runs are shown on the player board."""
+    from django.utils import timezone
+    from datetime import timedelta
+    from downtime.models import (
+        AdventureChoice,
+        AdventureOutcome,
+        AdventurePrompt,
+        DowntimeEntry,
+    )
+
+    # Create an adventure action
+    adventure_action = DowntimeAction.objects.create(
+        club=club,
+        name="Test Adventure",
+        cost=1,
+        end_date=timezone.localdate() - timedelta(days=1),
+    )
+
+    # Create a root prompt
+    root_prompt = AdventurePrompt.objects.create(
+        action=adventure_action,
+        text="Test prompt",
+        order=0,
+        is_root=True,
+    )
+
+    # Create an outcome
+    outcome = AdventureOutcome.objects.create(action=adventure_action)
+
+    # Create a choice leading to the outcome
+    AdventureChoice.objects.create(
+        prompt=root_prompt,
+        label="Test choice",
+        order=0,
+        outcome=outcome,
+        gate_kind="",
+    )
+
+    # Create an entry for the outcome
+    DowntimeEntry.objects.create(
+        action=adventure_action,
+        outcome=outcome,
+        label="Test reward",
+        weight=1,
+        coins=100,
+    )
+
+    # Create an unfinished run for this character on the ended action
+    AdventureRun.objects.create(
+        character=character,
+        action=adventure_action,
+        current_prompt=root_prompt,
+        result=None,
+    )
+
+    # Give the character enough points
+    services.award(character, 1)
+
+    # Debug: check action properties
+    assert adventure_action.is_adventure, f"is_adventure should be True, got {adventure_action.is_adventure}"
+    assert not adventure_action.plain_entries().exists(), f"plain_entries should be empty"
+    assert adventure_action.prompts.filter(is_root=True).exists(), f"should have root prompt"
+
+    # The player page should show the ended action because of the unfinished run
+    body = login(player).get(url("play", club)).content.decode()
+    import re as _re
+    jobs = _re.search(r'<div id="downtime-jobs".*?</div>', body, _re.S).group(0)
+    assert adventure_action.name in jobs
+    # Check that the action is shown with adventure controls (Start Adventure or Continue)
+    # The action should have adventure controls since it's an adventure action
+    assert "adventure-controls" in jobs or "Continue" in jobs
