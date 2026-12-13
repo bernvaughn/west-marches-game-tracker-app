@@ -160,7 +160,7 @@ def test_shop_stock_renders_star_form(login, club, character, item):
 
     c = login(character.owner.user)
     url = reverse("shops:stock_fragment", args=[club.slug, shop.pk])
-    response = c.get(url)
+    response = c.get(url + "?view=table")
     assert response.status_code == 200
     content = response.content.decode()
     assert 'class="wm-favorite-form wm-wish-form"' in content
