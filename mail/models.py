@@ -28,6 +28,8 @@ class EmailMessage(models.Model):
         DIGEST = "digest", "Digest"
         UNSUBSCRIBE = "unsubscribe", "Unsubscribe"
         EMAIL_CHANGE = "email_change", "Email change"
+        NEWSLETTER = "newsletter", "Newsletter"
+        NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
 
     club = models.ForeignKey(
         "accounts.Club",
@@ -145,6 +147,7 @@ class EmailPreference(models.Model):
     class Kind(models.TextChoices):
         REMINDER = "reminder", "Reminder"
         NOTICE = "notice", "Notice"
+        NEWSLETTER = "newsletter", "Newsletter"
 
     membership = models.ForeignKey(
         "accounts.Membership",
@@ -190,8 +193,9 @@ class NoticeSent(models.Model):
         REMINDER = "reminder", "Reminder"
         CANCEL = "cancel", "Cancelled"
         CHANGE = "change", "Changed"
+        NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
 
-    kind = models.CharField(max_length=10, choices=Kind.choices)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
     key = models.CharField(max_length=200)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
