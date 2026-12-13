@@ -9,6 +9,11 @@ from django.urls import reverse
 from agent_access.models import ProposedChange
 from agent_access.services.changes import approve, propose
 from items.models import Item
+from items.tests.factories import make_enchantment, make_generated_item
+from tests.html_utils import strip_tokens
+
+from agent_access.models import ProposedChange
+from items.models import Item
 from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
@@ -422,3 +427,78 @@ def test_item_modal_unchanged(club_admin, club, login, gm_connection):
     assert "Grandfather Clock" not in html  # shared body has no name row
     assert "300 gp" in html
     assert "120.0 lb" in html
+
+# ---------------------------------------------------------------------------
+# New tests for the bug fix
+# ---------------------------------------------------------------------------
+
+
+def test_item_preview_shows_base_item_link_for_retired_base(club_admin, club, login, gm_connection):
+    """A pending item_update on a generated item whose base is retired shows the base name as a link."""
+    # Create base item "Longsword"
+    base = _make_item(club, name="Longsword")
+    # Retire the base item (cascades to generated item)
+    base.retired = True
+    base.save()
+
+    # Create an enchantment to generate an item from the base
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+
+    # Create a generated item (this will also be retired because base is retired)
+    gen_item = make_generated_item(base, enchantment)
+
+    # Create a pending item_update on the generated item (not on the base)
+    change = _create_item_update_change(
+        club,
+        gm_connection,
+        {"symbol": "ENCH", "new_name": "Enchanted Longsword"},
+        name=gen_item.name,
+        status="pending",
+    )
+
+    # Log in as club admin and request the change detail page
+    client = login(club_admin)
+    response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
+    content = response.content.decode()
+
+    # The base item name should be a link to the item detail view
+    base_url = reverse("items:detail", args=[club.slug, base.pk])
+    assert f'href="{base_url}"' in content
+    # Ensure the link text is the base item's name
+    assert "Longsword" in content
+    # Ensure there is an <a> tag around the name
+    assert "<a" in content and "Longsword" in content
+
+
+def test_item_preview_shows_base_item_link_for_non_retired_base(club_admin, club, login, gm_connection):
+    """A pending item_update on a generated item whose base is not retired shows the base name as a link."""
+    # Create base item "Longsword" (not retired)
+    base = _make_item(club, name="Longsword")
+
+    # Create an enchantment to generate an item from the base
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+
+    # Create a generated item (not retired)
+    gen_item = make_generated_item(base, enchantment)
+
+    # Create a pending item_update on the generated item
+    change = _create_item_update_change(
+        club,
+        gm_connection,
+        {"symbol": "ENCH", "new_name": "Enchanted Longsword"},
+        name=gen_item.name,
+        status="pending",
+    )
+
+    # Log in as club admin and request the change detail page
+    client = login(club_admin)
+    response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
+    content = response.content.decode()
+
+    # The base item name should be a link to the item detail view
+    base_url = reverse("items:detail", args=[club.slug, base.pk])
+    assert f'href="{base_url}"' in content
+    # Ensure the link text is the base item's name
+    assert "Longsword" in content
+    # Ensure there is an <a> tag around the name
+    assert "<a" in content and "Longsword" in content
