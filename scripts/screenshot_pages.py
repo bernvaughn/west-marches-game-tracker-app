@@ -805,6 +805,7 @@ def _build_pages() -> list[Page]:
         P("shops-sell-modal", "alice", _c("shops:detail", "caravan.pk"), action="sell_modal"),
         # items
         P("items-references", "gm", _c("items:references")),
+        P("items-spell-scrolls", "club_admin", _c("items:spell_scrolls")),
         P(
             "items-where-to-buy-modal",
             "alice",

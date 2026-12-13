@@ -11,10 +11,16 @@
   {% include "components/page_header_open.html" with title="Items" %}
   <a class="btn btn-primary" href="{{ create_url }}">{% include "components/icon.html" with name="plus-lg" %} New item</a>
   <a class="btn btn-outline-secondary" href="{{ loot_url }}">Print loot cards</a>
+  {% if is_admin %}
+    <a class="btn btn-outline-secondary" href="{% url 'items:spell_scrolls' club.slug %}">Add spell scrolls</a>
+  {% endif %}
   {% include "components/page_header_close.html" %}
 {% elif is_game_master %}
   {% include "components/page_header_open.html" with title="Items" %}
   <a class="btn btn-outline-secondary" href="{{ loot_url }}">Print loot cards</a>
+  {% if is_admin %}
+    <a class="btn btn-outline-secondary" href="{% url 'items:spell_scrolls' club.slug %}">Add spell scrolls</a>
+  {% endif %}
   {% include "components/page_header_close.html" %}
 {% else %}
   {% include "components/page_header.html" with title="Items" %}
