@@ -25,12 +25,39 @@ from .models import (
 )
 from .services import (
     StackedConversionError,
+    _gate_choices,
+    _gate_choices_for_tag,
+    _gate_refusal_message,
     can_toggle_stacked,
     convert_to_stacked,
 )
 
 
-class ItemAdminForm(forms.ModelForm):
+def _gate_block_reason(obj):
+    if isinstance(obj, Item) and _gate_choices(obj).exists():
+        return _gate_refusal_message(obj, "item")
+    if isinstance(obj, ItemTag) and _gate_choices_for_tag(obj).exists():
+        return _gate_refusal_message(obj, "tag")
+    return ""
+
+
+class AdventureGateRetirementForm(forms.ModelForm):
+    def clean(self):
+        cleaned = super().clean()
+        obj = self.instance
+        if obj.pk and not obj.retired and cleaned.get("retired"):
+            reason = _gate_block_reason(obj)
+            if not reason and isinstance(obj, (Item, Enchantment)):
+                for generated in obj.generated_items.filter(retired=False):
+                    reason = _gate_block_reason(generated)
+                    if reason:
+                        break
+            if reason:
+                self.add_error("retired", reason)
+        return cleaned
+
+
+class ItemAdminForm(AdventureGateRetirementForm):
     weight_units = forms.IntegerField(
         min_value=1,
         required=True,
@@ -180,8 +207,18 @@ class ReadOnlyAdmin(admin.ModelAdmin):
         return False
 
 
+class AdventureGateDeleteMixin:
+    def get_deleted_objects(self, objs, request):
+        deleted, counts, permissions, protected = super().get_deleted_objects(objs, request)
+        if protected:
+            reasons = [reason for obj in objs if (reason := _gate_block_reason(obj))]
+            protected = reasons + protected
+        return deleted, counts, permissions, protected
+
+
 @admin.register(ItemTag)
-class ItemTagAdmin(admin.ModelAdmin):
+class ItemTagAdmin(AdventureGateDeleteMixin, admin.ModelAdmin):
+    form = AdventureGateRetirementForm
     list_display = ["name", "club", "retired", "created"]
     list_filter = ["club", "retired"]
     search_fields = ["name"]
@@ -191,6 +228,7 @@ class ItemTagAdmin(admin.ModelAdmin):
 
 @admin.register(Enchantment)
 class EnchantmentAdmin(admin.ModelAdmin):
+    form = AdventureGateRetirementForm
     list_display = ["name_pattern", "club", "rarity", "flat_cp", "retired"]
     list_filter = ["club", "rarity", "retired"]
     search_fields = ["name_pattern", "description"]
@@ -206,7 +244,7 @@ class EnchantmentAdmin(admin.ModelAdmin):
 
 
 @admin.register(Item)
-class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
+class ItemAdmin(DeleteBlockedByHistoryMixin, AdventureGateDeleteMixin, admin.ModelAdmin):
     form = ItemAdminForm
     list_display = ["name", "club", "rarity", "magic_type", "value_cp", "is_stacked"]
     list_filter = ["club", "rarity", "magic_type", "is_stacked", "no_starting_equipment"]

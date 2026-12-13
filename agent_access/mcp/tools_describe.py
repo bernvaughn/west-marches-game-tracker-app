@@ -396,16 +396,21 @@ def describe_mcp(ctx) -> dict[str, Any]:
     bundle_rule = (
         "propose_bundle takes one child list of at most 25 children: item_retires, "
         "item_updates, items (new items), shops, stock, at most one rotation, at most "
-        "one downtime action, at most one quest. Children apply in the order listed: "
+        "one downtime action, at most one quest, and starting_entries. Children apply in order: "
         "item retires, then item updates, then new items, then shops, stock, the "
-        "rotation, the action, the quest. Validation runs in the same order, so a name "
+        "rotation, the action, the quest, and starting entries. Validation checks that a name "
         "freed by an earlier retire or rename can be reused by a later update or new "
         'item: retiring "Rope" and renaming "Hempen rope (50 ft)" to "Rope" in one '
         "bundle validates and approves in one step. Only one update or retire child "
         "may target the same item name. Approving one child alone is refused while a "
         "child it depends on is still pending, and the refusal names that child. "
         "Approval applies all pending children in one transaction; undo reverses them "
-        "in reverse order."
+        "in reverse order. Each starting_entries entry has kind, optional temp_id, "
+        "and the fields for one of the eight starting equipment kinds. Each child "
+        "resolves its own template. Class and background entries accept "
+        "lines[*].item_ref instead of item_id. Level grants accept top-level "
+        "item_ref instead of coin_bag_item_id. These references point to earlier new "
+        "items. Starting children cannot overlap in the same template and table."
     )
 
     # 16. Starting equipment tables

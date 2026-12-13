@@ -365,6 +365,8 @@ EXCLUDED = {
     "downtime:spend": "POST only.",
     "downtime:request_approve": "POST only.",
     "downtime:request_decline": "POST only.",
+    "downtime:adventure_start": "Screenshot deferred to review stage (story A64).",
+    "downtime:adventure_continue": "Screenshot deferred to review stage (story A64).",
     "agent_access:connection_revoke": "POST only.",
     "agent_access:batch_confirm": "POST only.",
     "agent_access:batch_discard": "POST only.",

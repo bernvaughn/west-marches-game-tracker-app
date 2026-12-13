@@ -239,7 +239,7 @@ def test_browse_page_shows_bundle_label(shop, always_open, arrows, player, login
         shop=shop, item=arrows, bundle_units=100, quantity=2, sell_percent=100
     )
     client = login(player)
-    resp = client.get(reverse("shops:detail", args=[shop.club.slug, shop.pk]))
+    resp = client.get(reverse("shops:detail", args=[shop.club.slug, shop.pk]) + "?view=table")
     assert resp.status_code == 200
     html = resp.content.decode()
     # Both lines appear as separate rows

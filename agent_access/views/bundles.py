@@ -4,6 +4,8 @@ Everything is club-admin only. Children are decided on the bundle page, never
 on the generic change page.
 """
 
+from copy import copy, deepcopy
+
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -12,14 +14,43 @@ from django.views.decorators.http import require_POST
 from accounts.features import FEATURES_BY_KEY, feature_enabled
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404
+from items.models import Item
 
 from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
-from ..change_kinds.bundle import _child_name, approve_child, ordered_children, waiting_names
+from ..change_kinds.bundle import (
+    STARTING_TABLES,
+    _child_name,
+    _walk_refs,
+    approve_child,
+    ordered_children,
+    waiting_names,
+)
 from ..models import ProposedChange
 from ..previews import preview_for
 from ..services.changes import approve, reject, undo
 from ..similar_names import find_similar_item_names
+
+
+def _starting_preview(child, item_ids):
+    """Show real approved items and temporary IDs for outstanding dependencies."""
+    payload = deepcopy(child.effective_payload or {})
+
+    def resolve_item(item, ref_key, value, target_key, _family):
+        if value in item_ids and item_ids[value]:
+            item[target_key] = item_ids[value]
+            del item[ref_key]
+
+    _walk_refs(payload, child.kind, resolve_item)
+    probe = copy(child)
+    probe.edited_payload = payload
+    preview = preview_for(probe)
+    bag_ref = payload.get("item_ref") if child.kind == "starting_level_grant" else None
+    if bag_ref:
+        preview[1]["after_blocks"][0]["lines"].append(
+            {"item": Item(name=bag_ref), "quantity": 1, "choice_group": "", "is_choice": False}
+        )
+    return preview
 
 
 def _child_cards(parent, club):
@@ -28,6 +59,11 @@ def _child_cards(parent, club):
     children = ordered_children(parent)
     approved_temp_ids = {
         child.temp_id for child in children if child.status == ProposedChange.Status.APPROVED
+    }
+    item_ids = {
+        child.temp_id: child.target_id
+        for child in children
+        if child.kind == "item_create" and child.temp_id in approved_temp_ids
     }
     cards = []
     for child in children:
@@ -39,7 +75,10 @@ def _child_cards(parent, club):
             kind = None
         # _child_name also renders stock children and renames (old -> new)
         name = _child_name(child)
-        preview = preview_for(child)
+        if child.kind in STARTING_TABLES:
+            preview = _starting_preview(child, item_ids)
+        else:
+            preview = preview_for(child)
         waiting = None
         if child.status == ProposedChange.Status.PENDING:
             waiting = waiting_names(child, parent, approved_temp_ids)
@@ -66,7 +105,12 @@ def _child_cards(parent, club):
                     similar_warning = ", ".join(parts)
 
         created_url = None
-        if child.target_id:
+        template_id = (child.effective_payload or {}).get("template_id")
+        if child.kind in STARTING_TABLES and template_id:
+            created_url = reverse(
+                "starting_equipment:template_detail", args=[club_slug, template_id]
+            )
+        elif child.target_id:
             if child.kind in ("item_create", "item_update", "item_retire"):
                 created_url = reverse("items:detail", args=[club_slug, child.target_id])
             elif child.kind == "downtime_action_create":
@@ -97,6 +141,7 @@ def _child_cards(parent, club):
                 "similar": similar,
                 "similar_warning": similar_warning,
                 "created_url": created_url,
+                "starting_template": child.kind in STARTING_TABLES,
                 "replaced_edits": replaced,
                 "feature_off": off_label is not None,
                 "feature_off_label": off_label,

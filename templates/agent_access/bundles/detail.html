@@ -42,7 +42,7 @@
   {% endif %}
 {% endif %}
 {% if card.status == "approved" and card.created_url %}
-<a class="btn btn-outline-primary btn-sm" href="{{ card.created_url }}" role="button">View created {{ card.kind_label|lower }}</a>
+<a class="btn btn-outline-primary btn-sm" href="{{ card.created_url }}" role="button">{% if card.starting_template %}View starting equipment template{% else %}View created {{ card.kind_label|lower }}{% endif %}</a>
 {% endif %}
 {% include "components/card_close.html" %}
 {% empty %}
@@ -52,6 +52,7 @@
 
 {% if parent.status == "pending" %}
 {% include "components/card_open.html" with title="Decide the whole bundle" %}
+<p>Approve all applies each dependency before the changes that use it.</p>
 <form class="wm-form d-inline" method="post" action="{% url 'agent_access:bundle_approve' club.slug parent.pk %}">
   {% csrf_token %}
   <button class="btn btn-outline-success wm-agent-approve" type="submit">Approve all</button>
