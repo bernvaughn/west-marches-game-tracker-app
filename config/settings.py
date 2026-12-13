@@ -24,3 +24,22 @@ def load_app_version(base_dir: Path = BASE_DIR, environ: dict | None = None) -> 
         return version_file.read_text().strip()
 
     return ""
+
+
+INSTALLED_APPS = [
+    # Django
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    # Third-party
+    "crispy_forms",
+    "crispy_bootstrap5",
+    # Local apps
+    "accounts",
+    "play_sessions",
+    "newsletter",
+    "config",
+]
