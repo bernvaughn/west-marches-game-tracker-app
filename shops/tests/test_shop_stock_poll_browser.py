@@ -83,7 +83,7 @@ def test_expanded_preview_stays_open(live_server):
     with sync_playwright() as pw:
         sp = _ShopPage(pw, live_server, session_id)
         try:
-            sp.page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
+            sp.page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/?view=table")
             sp.page.wait_for_load_state("networkidle")
             # Expand the preview on the container row.
             sp.page.locator("details.wm-loot-stock-preview summary").first.click()
