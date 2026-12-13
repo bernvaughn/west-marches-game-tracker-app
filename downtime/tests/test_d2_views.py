@@ -2,7 +2,13 @@ import pytest
 from django.urls import reverse
 
 from downtime import services
-from downtime.models import AdventureRun, DowntimeAction, DowntimeEntry, DowntimeEntryItem, DowntimeResult
+from downtime.models import (
+    AdventureRun,
+    DowntimeAction,
+    DowntimeEntry,
+    DowntimeEntryItem,
+    DowntimeResult,
+)
 from ledger import services as ledger
 from tests.html_utils import strip_tokens
 
@@ -282,8 +288,10 @@ def test_player_page_shows_ended_action_with_unfinished_run(
     login, club, player, character, club_admin
 ):
     """Test that ended actions with unfinished runs are shown on the player board."""
-    from django.utils import timezone
     from datetime import timedelta
+
+    from django.utils import timezone
+
     from downtime.models import (
         AdventureChoice,
         AdventureOutcome,
@@ -340,14 +348,48 @@ def test_player_page_shows_ended_action_with_unfinished_run(
     services.award(character, 1)
 
     # Debug: check action properties
-    assert adventure_action.is_adventure, f"is_adventure should be True, got {adventure_action.is_adventure}"
-    assert not adventure_action.plain_entries().exists(), f"plain_entries should be empty"
-    assert adventure_action.prompts.filter(is_root=True).exists(), f"should have root prompt"
+    assert adventure_action.is_adventure, (
+        f"is_adventure should be True, got {adventure_action.is_adventure}"
+    )
+    assert not adventure_action.plain_entries().exists(), "plain_entries should be empty"
+    assert adventure_action.prompts.filter(is_root=True).exists(), "should have root prompt"
 
     # The player page should show the ended action because of the unfinished run
-    body = login(player).get(url("play", club)).content.decode()
-    import re as _re
-    jobs = _re.search(r'<div id="downtime-jobs".*?</div>', body, _re.S).group(0)
+    # Need to disable HTMX for the test to get full page context
+    client = login(player)
+    client.defaults["HTTP_HX_REQUEST"] = "false"
+    response = client.get(url("play", club))
+    body = response.content.decode()
+
+    # Debug: check context
+    cards = response.context.get("cards", [])
+    for card in cards:
+        if card["action"].name == adventure_action.name:
+            # Use assert with message to see values
+            assert card["is_adventure"] is True, (
+                f"is_adventure should be True but got {card['is_adventure']}"
+            )
+            assert card["awards_summary"] is not None, "awards_summary should not be None"
+            break
+    else:
+        card_names = [c["action"].name for c in cards]
+        raise AssertionError(f"Adventure card not found in context. Cards: {card_names}")
+
+    # Use a more robust extraction that handles nested divs
+    start = body.find('<div id="downtime-jobs"')
+    assert start != -1, "downtime-jobs div not found"
+    # Find the matching closing div by counting
+    depth = 0
+    end = start
+    for i, _ch in enumerate(body[start:], start):
+        if body[i : i + 5] == "<div " or body[i : i + 4] == "<div>":
+            depth += 1
+        elif body[i : i + 6] == "</div>":
+            depth -= 1
+            if depth == 0:
+                end = i + 6
+                break
+    jobs = body[start:end]
     assert adventure_action.name in jobs
     # Check that the action is shown with adventure controls (Start Adventure or Continue)
     # The action should have adventure controls since it's an adventure action
