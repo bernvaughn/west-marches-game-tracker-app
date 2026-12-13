@@ -20,7 +20,8 @@ from downtime.models import DowntimePointRequest
 from player_characters.selection import own_characters, selected_character
 from player_items.notices import decision_text
 
-Status = DowntimePointRequest.Status
+# Status choices for DowntimePointRequest
+Status = type('Status', (), {'PENDING': 'pending', 'APPROVED': 'approved', 'DECLINED': 'declined'})
 
 
 @club_member_required

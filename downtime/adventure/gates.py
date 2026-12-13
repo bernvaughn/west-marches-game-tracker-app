@@ -10,22 +10,18 @@ class GateState(NamedTuple):
     state: str  # 'open', 'locked', 'hidden'
     requirement: str  # Human-readable requirement text
 
-
-class GateState:
-    """Factory for creating GateState objects."""
-
     @staticmethod
-    def open() -> GateState:
+    def open() -> "GateState":
         return GateState(state="open", requirement="")
 
     @staticmethod
-    def locked(item_name: str = "") -> GateState:
+    def locked(item_name: str = "") -> "GateState":
         if item_name:
             return GateState(state="locked", requirement=f"Needs: {item_name}")
         return GateState(state="locked", requirement="Locked")
 
     @staticmethod
-    def hidden(ability_label: str = "", min_quantity: int = 0) -> GateState:
+    def hidden(ability_label: str = "", min_quantity: int = 0) -> "GateState":
         if ability_label:
             return GateState(
                 state="hidden",

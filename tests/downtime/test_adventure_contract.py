@@ -4,22 +4,22 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
-from accounts.scoping import club_get_object_or_404
+from accounts.models import Club
 from downtime.models import (
     AdventureChoice,
     AdventureOutcome,
     AdventurePrompt,
     AdventureRun,
+    AdventureRunStep,
     DowntimeAction,
     DowntimeEntry,
-    DowntimeRunStep,
-    player_characters,
 )
+from player_characters.models import Character
 
 
 @pytest.fixture
 def club(db):
-    return club_get_object_or_404("accounts.Club", slug="test-club")
+    return Club.objects.create(name="Test Club", slug="test-club")
 
 
 @pytest.fixture

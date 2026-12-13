@@ -47,11 +47,20 @@ def _user(email, name, **extra):
     return User.objects.create_user(email, password="pw", display_name=name, **extra)
 
 
-@pytest.fixture
+def _member(club, email, name, **flags):
+    user = User.objects.create_user(email, password="pw", display_name=name)
+    Membership.objects.create(user=user, club=club, **flags)
+    return user
+
 
 @pytest.fixture
-def club_admin(db):
+def club_admin(club, db):
     return _member(club, "admin@example.com", "Admin", is_club_admin=True)
+
+
+@pytest.fixture
+def site_admin(db):
+    return User.objects.create_superuser("siteadmin@example.com", password="pw", display_name="Site Admin")
 
 
 @pytest.fixture

@@ -13,7 +13,7 @@ def pending_point_requests(request):
         return None
     count = (
         DowntimePointRequest.objects.for_club(club)
-        .filter(status=DowntimePointRequest.Status.PENDING)
+        .filter(status="pending")
         .count()
     )
     return ("Downtime point requests", count, reverse("downtime:requests", args=[club.slug]))

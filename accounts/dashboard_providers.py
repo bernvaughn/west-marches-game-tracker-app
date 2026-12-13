@@ -103,7 +103,7 @@ def build_header_stats(character: "Character", club=None) -> dict:
     }
 
 
-class BaseDashboardProvider(BaseDashboardProvider):
+class BaseDashboardProvider(ABC):
     """Base class for dashboard providers with common utilities."""
 
     key: str
@@ -203,7 +203,7 @@ class DowntimeDashboardProvider(BaseDashboardProvider):
         for action in live_actions:
             reason = ""
             if downtime_balance < action.cost:
-            reason = "Not enough downtime points."
+                reason = "Not enough downtime points."
             spend_url = reverse("accounts:dashboard_downtime_spend", args=[club.slug, action.pk])
             actions.append(
                 {
@@ -495,6 +495,48 @@ class MyMessagesDashboardProvider(BaseDashboardProvider):
         if message.granted_found_marks.exists():
             return "Admin response: map discovery granted"
         return "Admin handled this message"
+
+
+class PlayerShopDashboardProvider(BaseDashboardProvider):
+    """Player shop status (conditional)."""
+
+    key = "player_shop"
+    order = 7
+    template = "accounts/_dashboard_player_shop.html"
+
+    def get_context(self, request: HttpRequest, club, character, membership) -> dict:
+        # Only show if character has shop_open = True
+        if not character.shop_open:
+            return {"shop_open": False}
+
+        # Count listed items
+        listed = listed_rows(character)
+        listed_count = len(listed)
+
+        # Count today's sales (player_shop ledger entries where character is the seller)
+        today = timezone.localdate()
+        recent_sales = (
+            LedgerEntry.objects.for_club(club)
+            .filter(
+                character=character,
+                kind=LedgerEntry.Kind.PLAYER_SHOP,
+                date=today,
+            )
+            .count()
+        )
+
+        # Manage link goes to character detail (where shop toggle lives)
+        manage_url = reverse("characters:detail", args=[club.slug, character.pk])
+
+        return {
+            "shop_open": True,
+            "listed_count": listed_count,
+            "recent_sales": recent_sales,
+            "manage_url": manage_url,
+        }
+
+    def should_show(self, request: HttpRequest, club, character, membership) -> bool:
+        return character.shop_open
 
 
 # =============================================================================
