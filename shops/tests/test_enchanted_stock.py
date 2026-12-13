@@ -183,9 +183,7 @@ def test_generated_item_not_duplicate_created(club, plain_item, generated_item, 
     stock1.save()
 
     # Create second instance (should be same item)
-    StockAddForm(
-        data={"item": generated_item.pk, "quantity": "5", "bundle_units": "1"}, shop=shop
-    )
+    StockAddForm(data={"item": generated_item.pk, "quantity": "5", "bundle_units": "1"}, shop=shop)
     # Second form would fail validation due to duplicate prevention
     # This test documents the current behavior: duplicate prevention works
     assert stock1.item.pk == generated_item.pk
@@ -213,9 +211,7 @@ def test_generated_item_not_in_retired_items_list(club, plain_item, generated_it
     assert generated_item.retired is False
 
     # Create a retired item to ensure the filter works
-    Item.objects.create(
-        club=club, name="Retired Test Item", value_cp=100, retired=True
-    )
+    Item.objects.create(club=club, name="Retired Test Item", value_cp=100, retired=True)
     # Verify the retired item exists in the database
     assert Item.objects.filter(retired=True).exists()
     # But the generated item should not be retired
