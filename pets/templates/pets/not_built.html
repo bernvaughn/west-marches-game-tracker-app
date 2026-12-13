@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Not built yet · {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="card wm-card">
+        <div class="card-body text-center py-5">
+          <h1 class="h3 mb-3">Not built yet</h1>
+          <p class="lead mb-4">
+            This pets page is part of the shared contract and has no logic yet.
+          </p>
+          <p class="mb-0">
+            <a href="{% if club %}{% url 'club_home' club.slug %}{% else %}{% url 'home' %}{% endif %}"
+               class="btn btn-primary">
+              {% include "components/icon.html" with name="arrow-left" %} Back
+            </a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

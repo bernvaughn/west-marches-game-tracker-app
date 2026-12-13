@@ -204,7 +204,7 @@ def validate_entries(club, entries):
 def entries_snapshot(action):
     """Return the action's reward table as JSON-safe rows, ordered by order, id."""
     rows = []
-    for entry in action.entries.all().order_by("order", "id"):
+    for entry in action.plain_entries().order_by("order", "id"):
         rows.append(
             {
                 "label": entry.label,
@@ -239,7 +239,7 @@ def replace_entries(action, entries):
     item_rows = Item.objects.for_club(action.club).in_bulk(item_ids) if item_ids else {}
 
     with transaction.atomic():
-        action.entries.all().delete()
+        action.plain_entries().delete()
         for index, entry in enumerate(entries):
             entry_obj = DowntimeEntry.objects.create(
                 action=action,

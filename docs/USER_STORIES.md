@@ -3780,6 +3780,18 @@ This round adds user stories for the club newsletter. It is docs only: it change
 11. Archive and issues go in the side menu; the top bar does not change.
 12. No MCP tools and no pictures.
 
+## Round 51: spell scrolls for the club catalogue (2026-12-12)
+
+**U313 Add spell scrolls to the catalogue.** As a club admin, I want to add spell scrolls to my club's item catalogue, one ordinary item per spell, tagged by spell level and school, so I can offer scrolls without typing each one in by hand. *(items)*
+- The import is opt-in: a club admin runs "Add spell scrolls"; nothing changes for clubs that do not.
+- The admin picks spell levels (cantrips to level 3 preselected) and sees an editable price per level before importing.
+- Each scroll is named "Spell Scroll: <spell>", priced and rated by level (SRD 5.2.1 scroll costs, doubled), is a scroll magic item, is "Not allowed as starting equipment", and is described by level and school only.
+- Re-running adds only the missing scrolls and never overwrites an edited item; added and skipped scrolls are reported.
+- Every scroll is tagged "spell scroll", its spell level and its school, reusing existing tags by lower-case name.
+- Only the admin's club is changed. The SRD 5.2.1 CC-BY-4.0 attribution is shown on the import page.
+- The import page works on a phone.
+- GET never writes; the admin guard covers GET and POST.
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*
@@ -4022,6 +4034,11 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - Approval applies all children in one transaction; undo reverses them in reverse order and restores both items.
 - Approving one child alone is refused while a child it depends on is pending, and the refusal names that child.
 - At most one update or retire child may target the same item name; a bundle still holds at most 25 children.
+
+**A67 An item leaves an empty container behind when consumed.** As a player, I want consuming a potion to offer "Keep the empty vial", ticked by default, so the empty item lands in my inventory in the same action. *(items, player_characters)*
+- An item can set what it leaves behind (another item of the same club) and how many per unit (1–99, default 1), on the item form, in the admin, and via `propose_item` / `propose_item_update` (`leaves_behind_item_id`, `leaves_behind_qty`; blank clears on update; bundles use `leaves_behind_ref`).
+- An item cannot point to itself or another club's item; retired targets and loops are refused. Enchanted (generated) items inherit both fields from the base.
+- The Consume action shows the keep box when the empty item is set and not retired. Ticked, the same ledger entry adds `qty × units` of the empty item; unticked adds nothing. GM/admin consume is unchanged. Retiring or renaming an empty item others point at shows a where-used warning.
 
 ## Database and feature notes
 

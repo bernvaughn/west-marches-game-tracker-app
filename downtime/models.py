@@ -1,146 +1,106 @@
-from django.conf import settings
-from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import Prefetch, Q
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from django.utils import timezone
+
+from accounts.scoping import ClubScopedManager, ClubScopedQuerySet
+from downtime.adventure.limits import GATE_MAX, GATE_MIN
+from ledger.models import AppendOnlyManager, AppendOnlyModel
+from player_characters.models import ABILITIES
+from shops.buildings import Building
+from shops.street_positions import next_street_position
 
 
-class DowntimeEntry(models.Model):
-    club_path = models.CharField(max_length=200, null=True, blank=True)
-    action = models.ForeignKey("DowntimeAction", on_delete=models.CASCADE, related_name="entries")
-    label = models.CharField(max_length=200)
-    weight = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
-    coins = models.IntegerField(default=0, validators=[MinValueValidator(0)])
-    order = models.PositiveIntegerField(default=0)
-    outcome = models.ForeignKey(
-        "AdventureOutcome", on_delete=models.SET_NULL, null=True, blank=True, related_name="entries"
-    )
-    shown = models.BooleanField(default=True)
+class DowntimePointEntry(AppendOnlyModel):
+    club_path = "character__club"
 
-    class Meta:
-        ordering = ["order", "id"]
-        constraints = [
-            models.CheckConstraint(condition=Q(weight__gte=1), name="downtime_entry_weight_min"),
-            models.CheckConstraint(condition=Q(coins__gte=0), name="downtime_entry_coins_min"),
-        ]
-
-    def clean(self):
-        super().clean()
-        if self.weight is not None and self.weight < 1:
-            raise ValidationError(
-                {"weight": ["Weight must be at least 1. (downtime_entry_weight_min)"]},
-                code="downtime_entry_weight_min",
-            )
-        if self.coins is not None and self.coins < 0:
-            raise ValidationError(
-                {"coins": ["Coins cannot be negative. (downtime_entry_coins_min)"]},
-                code="downtime_entry_coins_min",
-            )
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        super().save(*args, **kwargs)
-
-
-class DowntimeEntryItem(models.Model):
-    quantity = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
-    entry = models.ForeignKey("DowntimeEntry", on_delete=models.CASCADE, related_name="items")
-    item = models.ForeignKey("items.Item", on_delete=models.PROTECT, related_name="+")
-
-    class Meta:
-        ordering = ["id"]
-
-
-class DowntimePointEntry(models.Model):
     class Kind(models.TextChoices):
         AWARD = "award", "Award"
         REMOVE = "remove", "Remove"
         SPEND = "spend", "Spend"
         REQUEST = "request", "Request"
 
-    delta = models.IntegerField()
-    note = models.TextField(blank=True)
-    date = models.DateField(auto_now_add=True)
-    kind = models.CharField(choices=Kind.choices, max_length=10)
-    source = models.CharField(blank=True, max_length=200)
-    created = models.DateTimeField(auto_now_add=True)
     character = models.ForeignKey(
         "player_characters.Character",
         on_delete=models.PROTECT,
         related_name="downtime_point_entries",
     )
+    delta = models.IntegerField()
+    note = models.TextField(blank=True)
+    date = models.DateField(default=timezone.localdate)
+    kind = models.CharField(max_length=10, choices=Kind)
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, blank=True, null=True, on_delete=models.PROTECT, related_name="+"
+        "accounts.User", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
+    source = models.CharField(max_length=200, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    objects = AppendOnlyManager()
 
     class Meta:
         ordering = ["-date", "-id"]
 
-
-class DowntimePointRequestManager(models.Manager):
-    def for_club(self, club):
-        return self.filter(club=club)
+    def __str__(self):
+        return f"{self.character}: {self.delta:+d} ({self.kind})"
 
 
-class DowntimePointRequest(models.Model):
-    points = models.PositiveIntegerField(validators=[MinValueValidator(1)])
-    note = models.TextField(blank=True)
-    status = models.CharField(
-        choices=[("pending", "Pending"), ("approved", "Approved"), ("declined", "Declined")],
-        default="pending",
-        max_length=10,
-    )
-    decided_at = models.DateTimeField(blank=True, null=True)
-    created = models.DateTimeField(auto_now_add=True)
-    characters = models.ManyToManyField("player_characters.Character", blank=True)
-    club = models.ForeignKey(
-        "accounts.Club", on_delete=models.CASCADE, related_name="downtime_point_requests"
-    )
-    decided_by = models.ForeignKey(
-        "accounts.Membership",
-        blank=True,
-        null=True,
-        on_delete=models.SET_NULL,
-        related_name="decided_downtime_requests",
-    )
-    requested_by = models.ForeignKey(
-        "accounts.Membership", on_delete=models.CASCADE, related_name="downtime_point_requests"
-    )
+class DowntimeActionQuerySet(ClubScopedQuerySet):
+    def live_on(self, date):
+        return self.filter(
+            Q(start_date__isnull=True) | Q(start_date__lte=date),
+            Q(end_date__isnull=True) | Q(end_date__gte=date),
+        )
 
-    objects = DowntimePointRequestManager()
+    def with_plain_entries(self):
+        return self.filter(entries__isnull=False, entries__outcome__isnull=True).distinct()
 
-    class Meta:
-        ordering = ["-created"]
-
-
-class DowntimeResult(models.Model):
-    club_path = models.CharField(max_length=200, null=True)
-    character = models.ForeignKey("player_characters.Character", on_delete=models.PROTECT)
-    action = models.ForeignKey("DowntimeAction", on_delete=models.PROTECT)
-    entry = models.ForeignKey("DowntimeEntry", on_delete=models.SET_NULL, null=True)
-    ledger_entry = models.ForeignKey("ledger.LedgerEntry", on_delete=models.SET_NULL, null=True)
-    path = models.JSONField(default=list)
-    created = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-created"]
+    def prefetch_plain(self):
+        return self.prefetch_related(
+            Prefetch(
+                "entries",
+                queryset=DowntimeEntry.objects.filter(outcome__isnull=True).prefetch_related(
+                    "items__item"
+                ),
+                to_attr="plain_entry_rows",
+            )
+        )
 
 
 class DowntimeAction(models.Model):
-    name = models.CharField(max_length=200)
-    description = models.TextField(blank=True)
-    cost = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
-    start_date = models.DateField(blank=True, null=True)
-    end_date = models.DateField(blank=True, null=True)
+    club_path = "club"
+
     club = models.ForeignKey(
         "accounts.Club", on_delete=models.CASCADE, related_name="downtime_actions"
     )
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    cost = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    building = models.CharField(max_length=24, choices=Building.choices, default=Building.INN)
+    street_position = models.PositiveSmallIntegerField(
+        default=0, help_text="Lower numbers stand first on the street."
+    )
+
+    objects = models.Manager.from_queryset(DowntimeActionQuerySet)()
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.CheckConstraint(condition=Q(cost__gte=1), name="downtime_action_cost_min"),
+        ]
 
-    def is_live_on(self, date):
-        return self.status_on(date) == "live"
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        # A new action appends after the club's last place on the street (U243).
+        # An explicit non-zero position wins.
+        if self._state.adding and not self.street_position:
+            self.street_position = next_street_position(self.club)
+        super().save(*args, **kwargs)
 
     def status_on(self, date):
         if self.start_date and date < self.start_date:
@@ -149,246 +109,307 @@ class DowntimeAction(models.Model):
             return "ended"
         return "live"
 
-    def is_adventure(self):
-        return self.adventure_prompts.filter(is_root=True).exists()
+    def is_live_on(self, date):
+        return self.status_on(date) == "live"
 
-    def with_plain_entries(self):
+    def plain_entries(self):
         return self.entries.filter(outcome__isnull=True)
 
+    def plain_rows(self):
+        if hasattr(self, "plain_entry_rows"):
+            return self.plain_entry_rows
+        return list(self.plain_entries().prefetch_related("items__item"))
 
-class AdventurePrompt(models.Model):
-    club_path = models.CharField(max_length=200, null=True, blank=True)
-    action = models.ForeignKey(
-        "DowntimeAction", on_delete=models.SET_NULL, null=True, related_name="adventure_prompts"
-    )
-    text = models.TextField(null=True)
-    order = models.IntegerField()
-    is_root = models.BooleanField(default=False)
-
-    class Meta:
-        ordering = ["order"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["action", "is_root"],
-                condition=Q(is_root=True),
-                name="adventure_prompt_one_root_per_action",
-            ),
-            models.CheckConstraint(
-                condition=Q(is_root=False) | Q(action__isnull=False),
-                name="adventure_prompt_not_root",
-            ),
-        ]
-
-    def __str__(self):
-        return f"{self.action} - Prompt {self.order}"
-
-    def clean(self):
-        if self.is_root and self.action:
-            qs = AdventurePrompt.objects.filter(action=self.action, is_root=True)
-            if self.pk:
-                qs = qs.exclude(pk=self.pk)
-            if qs.exists():
-                raise ValidationError(
-                    {
-                        "is_root": [
-                            "Only one root prompt allowed per action."
-                            " (adventure_prompt_one_root_per_action)"
-                        ]
-                    },
-                    code="adventure_prompt_one_root_per_action",
-                )
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        super().save(*args, **kwargs)
+    @property
+    def is_adventure(self):
+        return self.prompts.filter(is_root=True).exists()
 
 
-class AdventureChoice(models.Model):
-    GATE_KIND_CHOICES = [
-        ("item", "Item"),
-        ("tag", "Tag"),
-        ("ability", "Ability"),
-    ]
+class DowntimeEntry(models.Model):
+    club_path = "action__club"
 
-    club_path = models.CharField(max_length=200, null=True, blank=True)
-    prompt = models.ForeignKey(
-        "AdventurePrompt", on_delete=models.SET_NULL, null=True, related_name="choices"
-    )
-    label = models.CharField(max_length=200, null=True, blank=True)
-    hint = models.CharField(max_length=200, null=True, blank=True)
-    order = models.IntegerField()
-    gate_kind = models.CharField(max_length=10, choices=GATE_KIND_CHOICES, null=True, blank=True)
-    gate_item = models.ForeignKey(
-        "items.Item", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
-    )
-    gate_tag = models.ForeignKey(
-        "items.ItemTag", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
-    )
-    gate_ability = models.CharField(max_length=100, null=True, blank=True)
-    gate_min = models.SmallIntegerField(
-        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(30)]
-    )
-    next_prompt = models.ForeignKey(
-        "AdventurePrompt",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="parent_choice",
-    )
+    action = models.ForeignKey(DowntimeAction, on_delete=models.CASCADE, related_name="entries")
     outcome = models.ForeignKey(
-        "AdventureOutcome", on_delete=models.SET_NULL, null=True, blank=True, related_name="choice"
+        "AdventureOutcome", on_delete=models.CASCADE, null=True, blank=True, related_name="entries"
     )
+    shown = models.BooleanField(default=True)
+    label = models.CharField(max_length=200)
+    weight = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+    coins = models.IntegerField(default=0, validators=[MinValueValidator(0)])
+    order = models.PositiveIntegerField(default=0)
+
+    objects = ClubScopedManager()
 
     class Meta:
-        ordering = ["order"]
+        ordering = ["order", "id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(weight__gte=1), name="downtime_entry_weight_min"),
+            models.CheckConstraint(condition=Q(coins__gte=0), name="downtime_entry_coins_min"),
+        ]
+
+    def __str__(self):
+        return self.label
+
+
+class DowntimeEntryItem(models.Model):
+    club_path = "entry__action__club"
+
+    entry = models.ForeignKey(DowntimeEntry, on_delete=models.CASCADE, related_name="items")
+    item = models.ForeignKey("items.Item", on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
+
+    objects = ClubScopedManager()
+
+    class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=(
-                    Q(gate_kind="item")
-                    & Q(gate_item__isnull=False)
-                    & Q(gate_tag__isnull=True)
-                    & Q(gate_ability__isnull=True)
-                    & Q(gate_min__isnull=True)
-                    | Q(gate_kind="tag")
-                    & Q(gate_tag__isnull=False)
-                    & Q(gate_item__isnull=True)
-                    & Q(gate_ability__isnull=True)
-                    & Q(gate_min__isnull=True)
-                    | Q(gate_kind="ability")
-                    & Q(gate_ability__isnull=False)
-                    & Q(gate_min__gte=1)
-                    & Q(gate_min__lte=30)
-                    & Q(gate_item__isnull=True)
-                    & Q(gate_tag__isnull=True)
-                    | (Q(gate_kind__isnull=True) | Q(gate_kind=""))
-                    & Q(gate_item__isnull=True)
-                    & Q(gate_tag__isnull=True)
-                    & Q(gate_ability__isnull=True)
-                    & Q(gate_min__isnull=True)
-                ),
-                name="adventure_choice_gate_valid",
-            ),
-            models.CheckConstraint(
-                condition=(
-                    Q(next_prompt__isnull=False) & Q(outcome__isnull=True)
-                    | Q(next_prompt__isnull=True) & Q(outcome__isnull=False)
-                    | Q(next_prompt__isnull=True) & Q(outcome__isnull=True)
-                ),
-                name="adventure_choice_exactly_one_target",
+                condition=Q(quantity__gte=1), name="downtime_entry_item_quantity_min"
             ),
         ]
 
     def __str__(self):
-        return f"{self.prompt} - Choice {self.order}"
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        super().save(*args, **kwargs)
-
-    def clean(self):
-        super().clean()
-        valid_gate_kinds = ["item", "tag", "ability", "", None]
-        if self.gate_kind not in valid_gate_kinds:
-            raise ValidationError(
-                {
-                    "gate_kind": [
-                        f"Invalid gate kind: {self.gate_kind}. (adventure_choice_gate_kind_valid)"
-                    ]
-                },
-                code="adventure_choice_gate_kind_valid",
-            )
+        return f"{self.quantity} x {self.item} for {self.entry}"
 
 
-class AdventureOutcome(models.Model):
-    club_path = models.CharField(max_length=200, null=True, blank=True)
-    action = models.ForeignKey(
-        "DowntimeAction",
-        on_delete=models.SET_NULL,
+class DowntimeResult(models.Model):
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.PROTECT, related_name="downtime_results"
+    )
+    action = models.ForeignKey(DowntimeAction, on_delete=models.PROTECT, related_name="results")
+    entry = models.ForeignKey(
+        DowntimeEntry, null=True, blank=True, on_delete=models.SET_NULL, related_name="results"
+    )
+    ledger_entry = models.OneToOneField(
+        "ledger.LedgerEntry",
         null=True,
         blank=True,
-        related_name="adventure_outcomes",
+        on_delete=models.PROTECT,
+        related_name="downtime_result",
     )
-    text = models.TextField()
-    weight = models.IntegerField()
-    order = models.IntegerField()
+    path = models.JSONField(default=list, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    objects = ClubScopedManager()
 
     class Meta:
-        ordering = ["order"]
+        ordering = ["-created", "-id"]
 
     def __str__(self):
-        return f"{self.action} - Outcome {self.order}"
+        return f"{self.character} on {self.action}"
 
 
-class AdventureRun(models.Model):
-    club_path = models.CharField(max_length=200, null=True, blank=True)
-    character = models.ForeignKey("player_characters.Character", on_delete=models.PROTECT)
-    action = models.ForeignKey("DowntimeAction", on_delete=models.PROTECT)
-    current_prompt = models.ForeignKey(
-        "AdventurePrompt", on_delete=models.SET_NULL, null=True, blank=True
+class DowntimePointRequest(models.Model):
+    club_path = "club"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+
+    club = models.ForeignKey(
+        "accounts.Club", on_delete=models.CASCADE, related_name="downtime_point_requests"
     )
-    result = models.ForeignKey("DowntimeResult", on_delete=models.SET_NULL, null=True, blank=True)
+    requested_by = models.ForeignKey(
+        "accounts.Membership", on_delete=models.CASCADE, related_name="downtime_point_requests"
+    )
+    characters = models.ManyToManyField("player_characters.Character", blank=True)
+    points = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    note = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status, default=Status.PENDING)
+    decided_by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="decided_downtime_requests",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
     created = models.DateTimeField(auto_now_add=True)
-    updated = models.DateTimeField(auto_now=True)
+
+    objects = ClubScopedManager()
 
     class Meta:
         ordering = ["-created"]
         constraints = [
-            models.CheckConstraint(
-                condition=~Q(current_prompt__isnull=False, result__isnull=False),
-                name="adventure_run_current_and_result",
+            models.CheckConstraint(condition=Q(points__gte=1), name="downtime_request_points_min"),
+        ]
+
+    def __str__(self):
+        return f"Request {self.pk}: {self.points} points"
+
+
+class AdventurePrompt(models.Model):
+    club_path = "action__club"
+
+    action = models.ForeignKey(DowntimeAction, on_delete=models.CASCADE, related_name="prompts")
+    text = models.TextField()
+    order = models.PositiveIntegerField(default=0)
+    is_root = models.BooleanField(default=False)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["action"], condition=Q(is_root=True), name="adventure_prompt_one_root"
             ),
+        ]
+
+    def __str__(self):
+        return self.text
+
+
+class AdventureOutcome(models.Model):
+    club_path = "action__club"
+
+    action = models.ForeignKey(DowntimeAction, on_delete=models.CASCADE, related_name="outcomes")
+
+    objects = ClubScopedManager()
+
+    def __str__(self):
+        return f"{self.action} outcome {self.pk}"
+
+
+class AdventureChoice(models.Model):
+    club_path = "prompt__action__club"
+
+    class GateKind(models.TextChoices):
+        ITEM = "item", "Item"
+        TAG = "tag", "Tag"
+        ABILITY = "ability", "Ability"
+
+    prompt = models.ForeignKey(AdventurePrompt, on_delete=models.CASCADE, related_name="choices")
+    label = models.CharField(max_length=200)
+    hint = models.CharField(max_length=200, blank=True)
+    order = models.PositiveIntegerField(default=0)
+    gate_kind = models.CharField(max_length=7, choices=GateKind, blank=True)
+    gate_item = models.ForeignKey("items.Item", on_delete=models.PROTECT, null=True, blank=True)
+    gate_tag = models.ForeignKey("items.ItemTag", on_delete=models.PROTECT, null=True, blank=True)
+    gate_ability = models.CharField(
+        max_length=12, choices=[(name, label) for name, _, label in ABILITIES], blank=True
+    )
+    gate_min = models.PositiveSmallIntegerField(null=True, blank=True)
+    next_prompt = models.OneToOneField(
+        AdventurePrompt,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="parent_choice",
+    )
+    outcome = models.OneToOneField(
+        AdventureOutcome, on_delete=models.CASCADE, null=True, blank=True, related_name="choice"
+    )
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["order", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(next_prompt__isnull=False, outcome__isnull=True)
+                | Q(next_prompt__isnull=True, outcome__isnull=False),
+                name="adventure_choice_exactly_one_target",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        gate_kind="",
+                        gate_item__isnull=True,
+                        gate_tag__isnull=True,
+                        gate_ability="",
+                        gate_min__isnull=True,
+                    )
+                    | Q(
+                        gate_kind="item",
+                        gate_item__isnull=False,
+                        gate_tag__isnull=True,
+                        gate_ability="",
+                        gate_min__isnull=True,
+                    )
+                    | Q(
+                        gate_kind="tag",
+                        gate_item__isnull=True,
+                        gate_tag__isnull=False,
+                        gate_ability="",
+                        gate_min__isnull=True,
+                    )
+                    | Q(
+                        gate_kind="ability",
+                        gate_item__isnull=True,
+                        gate_tag__isnull=True,
+                        gate_ability__in=[name for name, _, _ in ABILITIES],
+                        gate_min__isnull=False,
+                        gate_min__gte=GATE_MIN,
+                        gate_min__lte=GATE_MAX,
+                    )
+                ),
+                name="adventure_choice_gate_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return self.label
+
+
+@receiver(post_delete, sender=AdventureChoice)
+def delete_choice_target(sender, instance, using, **kwargs):
+    if instance.next_prompt_id is not None:
+        AdventurePrompt.objects.using(using).filter(pk=instance.next_prompt_id).delete()
+    else:
+        AdventureOutcome.objects.using(using).filter(pk=instance.outcome_id).delete()
+
+
+class AdventureRun(models.Model):
+    club_path = "action__club"
+
+    character = models.ForeignKey("player_characters.Character", on_delete=models.PROTECT)
+    action = models.ForeignKey(DowntimeAction, on_delete=models.PROTECT, related_name="runs")
+    current_prompt = models.ForeignKey(
+        AdventurePrompt, on_delete=models.PROTECT, null=True, blank=True
+    )
+    result = models.OneToOneField(DowntimeResult, on_delete=models.SET_NULL, null=True, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
             models.UniqueConstraint(
                 fields=["character", "action"],
                 condition=Q(result__isnull=True),
                 name="adventure_run_one_unfinished",
             ),
+            models.CheckConstraint(
+                condition=Q(result__isnull=True) | Q(current_prompt__isnull=True),
+                name="adventure_run_current_or_result",
+            ),
         ]
 
     def __str__(self):
-        return f"{self.character} - {self.action}"
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        super().save(*args, **kwargs)
-
-    def clean(self):
-        super().clean()
-        if self.current_prompt_id is not None and self.result_id is not None:
-            raise ValidationError(
-                {
-                    "current_prompt": [
-                        "Cannot have both current_prompt and result set."
-                        " (adventure_run_current_and_result)"
-                    ]
-                },
-                code="adventure_run_current_and_result",
-            )
+        return f"{self.character} on {self.action}"
 
 
 class AdventureRunStep(models.Model):
-    club_path = models.CharField(max_length=200, null=True, blank=True)
-    run = models.ForeignKey("AdventureRun", on_delete=models.CASCADE, related_name="steps")
-    order = models.IntegerField()
-    prompt_text = models.CharField(max_length=500, null=True, blank=True)
-    choice_label = models.CharField(max_length=200, null=True, blank=True)
+    club_path = "run__action__club"
+
+    run = models.ForeignKey(AdventureRun, on_delete=models.CASCADE, related_name="steps")
+    prompt = models.ForeignKey(AdventurePrompt, on_delete=models.SET_NULL, null=True, blank=True)
+    choice = models.ForeignKey(AdventureChoice, on_delete=models.SET_NULL, null=True, blank=True)
+    order = models.PositiveIntegerField()
+    prompt_text = models.TextField()
+    choice_label = models.CharField(max_length=200)
+
+    objects = ClubScopedManager()
 
     class Meta:
-        ordering = ["run", "order"]
+        ordering = ["order"]
         constraints = [
-            models.CheckConstraint(condition=Q(order__gte=1), name="adventure_run_step_order_min"),
+            models.UniqueConstraint(fields=["run", "order"], name="adventure_step_unique_order"),
         ]
 
     def __str__(self):
         return f"Step {self.order} for {self.run}"
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        super().save(*args, **kwargs)
-
-    def clean(self):
-        super().clean()
-        if self.order is not None and self.order < 1:
-            raise ValidationError(
-                {"order": ["Order must be at least 1. (adventure_run_step_order_min)"]},
-                code="adventure_run_step_order_min",
-            )

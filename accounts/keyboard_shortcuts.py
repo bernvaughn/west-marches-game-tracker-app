@@ -55,7 +55,7 @@ SHORTCUTS = (
     KeyboardShortcut(
         id="shops",
         keys=("s",),
-        label="Shops",
+        label="Town",
         action="nav",
         url_name="shops:index",
     ),

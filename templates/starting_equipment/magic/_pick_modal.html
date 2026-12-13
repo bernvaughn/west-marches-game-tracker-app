@@ -27,6 +27,10 @@
 <div id="picker-results">
     {% include "starting_equipment/magic/_picker_results.html" %}
 </div>
+
+<div id="enchanted-section">
+    {% include "starting_equipment/magic/_enchanted_section.html" with enchantments=enchantments %}
+</div>
 {% endblock %}
 
 {% block footer %}

@@ -7,7 +7,7 @@ from accounts.dashboard_providers import is_consumable
 from accounts.views.dashboard_base import DashboardHTMXView
 from items.models import Item
 from ledger.services import available_items
-from player_characters.forms_adjust import PlayerConsumeForm
+from player_characters.forms_consume import PlayerConsumeForm
 
 
 class ConsumableConsumeView(DashboardHTMXView):
@@ -33,8 +33,8 @@ class ConsumableConsumeView(DashboardHTMXView):
         if not is_consumable(item):
             raise Http404("This item is not a consumable.")
 
-        # Build form for GET request
-        form = PlayerConsumeForm(available=available)
+        # Build form for GET request (item-aware, so the keep-leftover box shows)
+        form = PlayerConsumeForm(item=item, available=available)
         ctx = {
             "character": character,
             "item": item,

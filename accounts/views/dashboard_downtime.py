@@ -49,7 +49,7 @@ class DowntimeSpendView(DashboardHTMXView):
             return redirect("downtime:play", club_slug=self.club.slug)
 
         # HTMX GET: return a confirm modal. The POST above spins the wheel and spends the point.
-        entries = list(self.action.entries.prefetch_related("items__item"))
+        entries = list(self.action.plain_entries().prefetch_related("items__item"))
         if not entries:
             raise Http404("Action has no rewards.")
         rewards = [

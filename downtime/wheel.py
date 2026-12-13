@@ -75,7 +75,10 @@ def wheel_payload(result):
     """Return the wheel for `result`, or None if the chosen entry is gone."""
     if result.entry_id is None:
         return None
-    entries = list(result.action.entries.all())
+    entry = result.entry
+    entries = list(
+        entry.outcome.entries.all() if entry.outcome_id else result.action.plain_entries()
+    )
     ids = [e.pk for e in entries]
     if result.entry_id not in ids:
         return None

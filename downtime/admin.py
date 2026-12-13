@@ -52,7 +52,7 @@ class DowntimeEntryAdmin(admin.ModelAdmin):
     list_display = ["action", "label", "weight", "coins", "outcome", "shown", "order"]
     list_filter = ["action__club"]
     search_fields = ["label"]
-    autocomplete_fields = ["action"]
+    autocomplete_fields = ["action", "outcome"]
     ordering = ["action", "order"]
 
 
@@ -97,12 +97,12 @@ class DowntimePointRequestAdmin(admin.ModelAdmin):
         )
 
 
-# Register the new adventure models
 @admin.register(AdventurePrompt)
 class AdventurePromptAdmin(admin.ModelAdmin):
     list_display = ["action", "text", "order", "is_root"]
     list_filter = ["action__club", "is_root"]
     search_fields = ["text"]
+    autocomplete_fields = ["action"]
     ordering = ["order"]
 
 
@@ -111,20 +111,32 @@ class AdventureChoiceAdmin(admin.ModelAdmin):
     list_display = ["prompt", "label", "hint", "order", "gate_kind"]
     list_filter = ["prompt__action__club", "gate_kind"]
     search_fields = ["label", "hint"]
-    autocomplete_fields = ["prompt"]
+    autocomplete_fields = ["prompt", "next_prompt", "outcome"]
     ordering = ["order"]
 
 
 @admin.register(AdventureOutcome)
 class AdventureOutcomeAdmin(admin.ModelAdmin):
-    list_display = ["action", "text", "weight", "order"]
+    list_display = ["action", "id"]
     list_filter = ["action__club"]
-    search_fields = ["text"]
-    ordering = ["order"]
+    search_fields = ["action__name"]
+    autocomplete_fields = ["action"]
+
+
+class AdventureRunStepInline(admin.TabularInline):
+    model = AdventureRunStep
+    fields = ["order", "prompt_text", "choice_label"]
+    readonly_fields = fields
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(AdventureRun)
-class AdventureRunAdmin(admin.ModelAdmin):
+class AdventureRunAdmin(ReadOnlyAdmin):
+    inlines = [AdventureRunStepInline]
     list_display = ["character", "action", "current_prompt", "result", "created"]
     list_filter = ["character__club", "action"]
     search_fields = ["character__name", "action__name"]
@@ -133,7 +145,7 @@ class AdventureRunAdmin(admin.ModelAdmin):
 
 
 @admin.register(AdventureRunStep)
-class AdventureRunStepAdmin(admin.ModelAdmin):
+class AdventureRunStepAdmin(ReadOnlyAdmin):
     list_display = ["run", "order", "prompt_text", "choice_label"]
     list_filter = ["run"]
     search_fields = ["prompt_text", "choice_label"]

@@ -102,9 +102,11 @@ class EntryForm(forms.ModelForm):
 
 
 class BaseEntryFormSet(BaseInlineFormSet):
-    def __init__(self, *args, club=None, **kwargs):
+    def __init__(self, *args, club=None, queryset=None, **kwargs):
         self.club = club
-        super().__init__(*args, **kwargs)
+        if queryset is None:
+            queryset = DowntimeEntry.objects.all()
+        super().__init__(*args, queryset=queryset.filter(outcome__isnull=True), **kwargs)
 
     def _construct_form(self, i, **kwargs):
         form = super()._construct_form(i, **kwargs)

@@ -6,12 +6,7 @@
   <ul class="wm-chalk-list">
     {% for card in cards %}
     <li class="wm-chalk-job">
-      <h3>{{ card.action.name }}</h3>
-      
-      <!-- Include empty card templates for future S3/S4 edits -->
-      {% include "downtime/play/_card_awards.html" %}
-      {% include "downtime/play/_card_action.html" %}
-      
+      <h3>{{ card.action.name }}</h3>{% include "downtime/play/_card_awards.html" %}{% include "downtime/play/_card_action.html" %}
       {% if card.action.description %}<p>{{ card.action.description|linebreaksbr }}</p>{% endif %}
       <p>Cost: <strong>{{ card.action.cost }}</strong> point{{ card.action.cost|pluralize }}</p>
       {% if reason %}
