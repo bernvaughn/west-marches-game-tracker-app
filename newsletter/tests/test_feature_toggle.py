@@ -113,9 +113,16 @@ class TestMiddlewareRefusal:
 
     def test_both_on_runs_issue_view(self, client, nl_club, nl_member, nl_issue):
         """Both on: the issue URL is no longer refused (the reader stub answers 501)."""
+        from accounts.features import feature_enabled
+
+        # Verify both features are enabled (default for new clubs)
+        assert feature_enabled(nl_club, "newsletter") is True
+        assert feature_enabled(nl_club, "sessions") is True
+
         client.force_login(nl_member.user)
         response = client.get(_issue_url(nl_club, nl_issue))
-        assert response.status_code != 404
+        # The stub view returns 501 Not Implemented, not 404
+        assert response.status_code == 501
 
     def test_sessions_off_keeps_other_sessions_urls_refused(
         self, client, nl_club, nl_member, nl_issue
