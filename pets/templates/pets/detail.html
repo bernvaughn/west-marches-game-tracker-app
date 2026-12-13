@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% load accounts_tags pets_tags %}
+
+{% block title %}{{ pet.name }} · {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="card wm-card">
+        <div class="card-body">
+          <h1 class="h3 mb-3">{{ pet.name }}</h1>
+
+          <!-- Pet status badge -->
+          {% if pet.status == pet.Status.OWNED %}
+            <span class="badge bg-primary me-2">{{ pet.get_status_display }}</span>
+          {% elif pet.status == pet.Status.REMOVED %}
+            <span class="badge bg-danger me-2">{{ pet.get_status_display }}</span>
+          {% elif pet.status == pet.Status.SOLD %}
+            <span class="badge bg-secondary me-2">{{ pet.get_status_display }}</span>
+          {% endif %}
+
+          <!-- Owner info -->
+          <p class="text-muted mb-2">
+            <strong>Owner:</strong> {{ pet.character.owner.display_name }}<br>
+            <strong>Character:</strong> {{ pet.character.display_name }}
+          </p>
+
+          <!-- Pet details -->
+          <dl class="row">
+            <dt class="col-sm-3">Kind</dt>
+            <dd class="col-sm-9">{{ pet.kind }}</dd>
+
+            <dt class="col-sm-3">Symbol</dt>
+            <dd class="col-sm-9">{{ pet.symbol }}</dd>
+
+            <dt class="col-sm-3">Value (cp)</dt>
+            <dd class="col-sm-9">{{ pet.value_cp }}</dd>
+
+            <dt class="col-sm-3">Boon</dt>
+            <dd class="col-sm-9">{{ pet.boon|default:"None" }}</dd>
+
+            <dt class="col-sm-3">Status</dt>
+            <dd class="col-sm-9">{{ pet.get_status_display }}</dd>
+          </dl>
+
+          {% if pet.status == pet.Status.SOLD %}
+            <p class="mt-3">
+              <strong>Sale:</strong> {{ pet.sale_coins_cp }} copper ({{ pet.sale_percent }}% of value)
+            </p>
+          {% endif %}
+
+          <!-- Action buttons (only for owned pets that user can manage) -->
+          {% if pet.status == pet.Status.OWNED and can_act %}
+            <div class="d-flex gap-2 mt-4">
+              <a href="{% url 'pets:edit' club_slug pet.id %}" class="btn btn-sm btn-outline-primary">
+                Edit
+              </a>
+
+              {% if can_copy %}
+                <a href="{% url 'pets:copy' club_slug pet.id %}" class="btn btn-sm btn-outline-secondary">
+                  Copy
+                </a>
+              {% endif %}
+
+              <a href="{% url 'pets:remove' club_slug pet.id %}" class="btn btn-sm btn-outline-danger">
+                Remove
+              </a>
+
+              <a href="{% url 'pets:reassign' club_slug pet.id %}" class="btn btn-sm btn-outline-success">
+                Reassign
+              </a>
+            </div>
+          {% endif %}
+
+          <!-- History table -->
+          {% if history %}
+            <h5 class="mt-5 mb-3">History</h5>
+            <table class="table table-hover wm-table-small">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Who</th>
+                  <th>Kind</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for entry in history %}
+                  <tr>
+                    <td>{{ entry.created|date:"M d, Y H:i" }}</td>
+                    <td>{{ entry.actor|default:"System" }}</td>
+                    <td>{{ entry.kind|title }}</td>
+                    <td>
+                      {% if entry.old_value or entry.new_value %}
+                        {% for key in entry.new_value|dictsort %}
+                          {% if entry.old_value|dictgetkey:key %}
+                            <strong>{{ key }}:</strong> {{ entry.old_value|dictgetkey:key }} → {{ entry.new_value|dictgetkey:key }}
+                          {% else %}
+                            <strong>{{ key }}:</strong> {{ entry.new_value|dictgetkey:key }}
+                          {% endif %}
+                        {% endfor %}
+                        {% for key in entry.old_value|dictsort %}
+                          {% if not entry.new_value|dictgetkey:key %}
+                            <strong>{{ key }}:</strong> {{ entry.old_value|dictgetkey:key }} → —
+                          {% endif %}
+                        {% endfor %}
+                      {% else %}
+                        {{ entry.kind }}
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% endif %}
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -58,11 +58,17 @@ def test_every_name_reverses(club):
 
 
 def test_member_get_returns_not_built(club, player, login):
-    """A GET by a member returns 200 with 'Not built yet' for slices not yet built."""
+    """A GET by a member returns 200 with 'Not built yet' for stub views.
+
+    The detail slice (detail, edit, remove, reassign) is now implemented
+    and returns 404 for non-existent pet ID 1, so skip those.
+    The shared/manage/create/copy views are also built (return 403 for players),
+    so skip those too.
+    """
     client = login(player)
-    for name in EXPECTED_NAMES:
-        if name in {"shared", "manage", "create", "copy"}:
-            continue  # shared (U280) and manage/create/copy (U271-U273) are built
+    skip_names = {"detail", "edit", "remove", "reassign", "shared", "manage", "create", "copy"}
+    stub_names = [n for n in EXPECTED_NAMES if n not in skip_names]
+    for name in stub_names:
         url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
         response = client.get(url)
         assert response.status_code == 200, f"{name}: {response.status_code}"
