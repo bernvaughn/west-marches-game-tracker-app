@@ -21,7 +21,6 @@ class DowntimeConfig(AppConfig):
             None,
             35,
             icon="hourglass-split",
-            shortcut_order=35,
         )
         reg("downtime", "Agenda", "downtime:agenda", is_admin, 90, icon="calendar-event")
         reg("downtime", "Downtime actions", "downtime:actions", is_admin, 95, icon="list-task")

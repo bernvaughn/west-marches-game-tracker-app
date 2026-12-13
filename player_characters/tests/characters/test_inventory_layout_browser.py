@@ -1,0 +1,99 @@
+"""Browser test: the sheet's inventory rows on a 390 px phone (and unchanged on desktop).
+
+Uses the demo character Aria Windrunner. On a phone the row actions sit on their own line
+under the item name, every action is a 44 px tap target, no name breaks inside a word and
+the page does not scroll sideways.
+"""
+
+import pytest
+from django.core.management import call_command
+from django.test import Client
+from django.urls import reverse
+
+from player_characters.models import Character
+from player_items.models import PlayerItem
+
+# For every inventory row: name box, actions box, action sizes and whether a word is split.
+MEASURE = """
+() => Array.from(document.querySelectorAll('.wm-sheet-inventory tbody tr')).map(row => {
+  const name = row.querySelector('.wm-sheet-item-name');
+  const cell = row.querySelector('.wm-row-actions-cell');
+  const split = [];
+  const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    for (const match of node.textContent.matchAll(/[^\\s-]+/g)) {
+      const range = document.createRange();
+      range.setStart(node, match.index);
+      range.setEnd(node, match.index + match[0].length);
+      const tops = new Set(Array.from(range.getClientRects(), r => Math.round(r.top)));
+      if (tops.size > 1) split.push(match[0]);
+    }
+  }
+  const actions = Array.from(row.querySelectorAll('.wm-row-actions .btn, .wm-favorite-btn'))
+    .map(el => el.getBoundingClientRect())
+    .map(r => ({width: r.width, height: r.height, left: r.left, right: r.right}));
+  return {
+    name: name.textContent.trim(),
+    nameBottom: name.getBoundingClientRect().bottom,
+    actionsTop: cell.getBoundingClientRect().top,
+    split, actions,
+  };
+})
+"""
+
+
+def _open_sheet(live_server, width, shot=None):
+    call_command("seed_demo", verbosity=0)
+    character = Character.objects.get(club__slug="demo", name="Aria Windrunner")
+    PlayerItem.objects.get_or_create(
+        club=character.club,
+        character=character,
+        name="Grandmother's embroidered handkerchief",
+        defaults={"quantity": 1},
+    )
+    client = Client()
+    client.force_login(character.owner.user)
+    session_id = client.cookies["sessionid"].value
+    url = live_server.url + reverse("characters:detail", args=["demo", character.pk])
+
+    # Everything that touches the database happens before Playwright starts its event loop.
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 844})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(url)
+            page.wait_for_load_state("networkidle")
+            if shot:
+                page.locator(".wm-sheet-inventory").screenshot(path=shot)
+            rows = page.evaluate(MEASURE)
+            scroll_width = page.evaluate("document.documentElement.scrollWidth")
+        finally:
+            browser.close()
+    return rows, scroll_width
+
+
+@pytest.mark.browser
+def test_phone_rows_put_actions_under_the_name(transactional_db, live_server):
+    rows, scroll_width = _open_sheet(live_server, 390)
+    assert rows
+    assert scroll_width <= 390
+    for row in rows:
+        assert row["split"] == [], f"{row['name']}: word broken inside {row['split']}"
+        assert row["actionsTop"] >= row["nameBottom"], f"{row['name']}: actions beside name"
+        assert row["actions"], f"{row['name']}: no actions"
+        for box in row["actions"]:
+            assert box["width"] >= 43.5 and box["height"] >= 43.5, f"{row['name']}: {box}"
+            assert box["left"] >= 0 and box["right"] <= 390, f"{row['name']}: off screen {box}"
+
+
+@pytest.mark.browser
+def test_desktop_rows_keep_actions_beside_the_name(transactional_db, live_server):
+    rows, scroll_width = _open_sheet(live_server, 1280)
+    assert rows
+    assert scroll_width <= 1280
+    for row in rows:
+        assert row["actionsTop"] < row["nameBottom"], f"{row['name']}: actions moved below"

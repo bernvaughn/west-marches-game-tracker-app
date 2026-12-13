@@ -26,6 +26,8 @@ LEFT_OUT_ON_PURPOSE = {
     # pets: P8 registers the admin for Pet and PetHistory
     "pets.Pet",
     "pets.PetHistory",
+    # newsletter: admin registered by a later slice; stubs only
+    "newsletter.NewsletterIssue",
 }
 
 

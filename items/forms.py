@@ -431,7 +431,6 @@ class SlotOptionForm(forms.ModelForm):
         model = ContainerSlotOption
         fields = ["item", "qty_min", "qty_max", "weight"]
         widgets = {
-            "item": ItemPickerWidget(),
             "qty_min": forms.NumberInput(attrs={"min": 1, "class": "form-control form-control-sm"}),
             "qty_max": forms.NumberInput(attrs={"min": 1, "class": "form-control form-control-sm"}),
             "weight": forms.NumberInput(attrs={"min": 1, "class": "form-control form-control-sm"}),
@@ -447,8 +446,7 @@ class SlotOptionForm(forms.ModelForm):
                 .exclude(pk=container.pk if container else None)
                 .order_by("name")
             )
-            # Give the picker widget the club so it can build the search URL.
-            self.fields["item"].widget.club = club
+            self.fields["item"].widget = ItemPickerWidget(club=club, allow_enchanted=True)
         self.fields["item"].label = "Item"
         self.fields["qty_min"].label = "Qty min"
         self.fields["qty_max"].label = "Qty max"

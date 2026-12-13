@@ -8,7 +8,7 @@ uses.
 
 from typing import NamedTuple
 
-from .features import feature_enabled, feature_for_url_name
+from .features import url_enabled
 
 
 class KeyboardShortcut(NamedTuple):
@@ -55,7 +55,7 @@ SHORTCUTS = (
     KeyboardShortcut(
         id="shops",
         keys=("s",),
-        label="Shops",
+        label="Town",
         action="nav",
         url_name="shops:index",
     ),
@@ -137,8 +137,7 @@ def shortcuts_for(request):
             # entry covers the url_name (belt and suspenders: link_url already
             # returns None for hidden entries, but this guards against shortcuts
             # with no matching nav entry).
-            key = feature_for_url_name(sc.url_name)
-            if key is not None and not feature_enabled(club, key):
+            if not url_enabled(club, sc.url_name):
                 continue
             url = navigation.link_url(request, sc.url_name)
             if url is None:

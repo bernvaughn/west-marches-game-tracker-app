@@ -66,11 +66,15 @@ NOT_BUILT = [n for n in EXPECTED_NAMES if n not in ("corral", "activate", "renam
 def test_member_get_returns_not_built(club, player, login):
     """A GET by a member returns 200 with 'Not built yet' for every stubbed view.
 
-    ``pets:corral`` is built in this slice and renders a real page, so it is
-    excluded here and covered by ``pets/tests/test_corral.py``.
+    ``pets:corral``, ``activate``, ``rename`` and ``show`` are built in this
+    slice and render real pages, so they are excluded here and covered by
+    ``pets/tests/test_corral.py``. ``shared`` is built by the shared-view
+    slice and is also excluded.
     """
     client = login(player)
     for name in NOT_BUILT:
+        if name == "shared":
+            continue  # U280: shared view is built
         url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
         response = client.get(url)
         assert response.status_code == 200, f"{name}: {response.status_code}"

@@ -117,6 +117,11 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Percent of value the shop pays (0-1000, 100 = 100%).",
         "percent",
     ),
+    "departments": (
+        "Departments",
+        "Ordered list of club item tag names (at most 12). Highest rank first.",
+        None,
+    ),
     # Stock lines
     "lines": (
         "Stock lines",
