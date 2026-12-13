@@ -30,7 +30,7 @@ def _session_id(user):
 
 
 def _shop_url(live_server, shop):
-    return f"{live_server.url}/c/{DEMO_CLUB_SLUG}/shops/{shop.pk}/"
+    return f"{live_server.url}/c/{DEMO_CLUB_SLUG}/shops/{shop.pk}/?view=table"
 
 
 @pytest.fixture
