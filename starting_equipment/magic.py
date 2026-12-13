@@ -8,6 +8,7 @@ from django.db import IntegrityError, transaction
 
 from accounts.models import Membership, Message
 from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
+from items.models import Item
 from items.rarity import Rarity
 from starting_equipment.models import (
     MagicEntitlement,
@@ -153,7 +154,7 @@ def pick_item_for_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlo
     from django.db import transaction
 
     from ledger.models import LedgerEntry, LedgerLine
-    from ledger.services import record as ledger_record
+    from ledger.services import Line, record as ledger_record
 
     with transaction.atomic():
         # Re-read the slot with a row lock
@@ -408,7 +409,7 @@ def _commit_grant(slot: MagicStartingSlot, item, actor, source_message=None) -> 
     source_message is typically the inbox message for admin grants.
     """
     from django.db import transaction
-    from ledger.services import record
+    from ledger.services import Line, record
 
     with transaction.atomic():
         slot = MagicStartingSlot.objects.select_for_update().get(pk=slot.pk)
