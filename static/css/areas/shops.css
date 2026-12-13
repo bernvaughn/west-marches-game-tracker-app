@@ -380,7 +380,6 @@
     font-size: var(--wm-text-xs);
     line-height: 1.2;
     margin: 0;
-   แม
     max-width: 6rem;
   }
 }
@@ -444,7 +443,7 @@
 }
 @media (max-width: 575.98px) {
   .wm-gap-row {
-    justify_content: center;
+    justify-content: center;
   }
   .wm-gap-name {
     width: 100%;
@@ -570,7 +569,7 @@
 
 .wm-department-slot {
   display: flex;
-  align_items: center;
+  align-items: center;
   gap: var(--wm-space-2);
   flex-wrap: wrap;
 }
