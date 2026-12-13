@@ -11,15 +11,40 @@ from accounts.features import FEATURES_BY_KEY
 from agent_access.change_kinds import all_kinds, feature_off_message
 from agent_access.field_help import field_unit
 from agent_access.mcp.limits import (
+    COIN_UNIT_SENTENCE,
     FIELD_LIMITS,
     LEAVES_BEHIND_RULE,
     LIMITS,
     STACKED_PRICE_RULE,
     STARTING_EQUIPMENT_RULE,
+    STARTING_KIND_TOOLS,
+    STARTING_LIMIT_KEYS,
+    STARTING_READ_TOOL,
+    STARTING_TABLES_RULE,
     WEIGHT_FIELDS_RULE,
 )
 from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
 from agent_access.mcp.tools_features import ROUTING_RULE
+
+# Fields in the stored proposal. Tool input fields come from the MCP schema below.
+_STARTING_TEMPLATE_FIELDS = ("template_id", "template_name", "active_template_id")
+_STARTING_LEVEL_FIELDS = ("min_level", "max_level")
+_STARTING_PAYLOAD_FIELDS = {
+    "starting_class_entry": (
+        "entry_id",
+        "class_name",
+        *_STARTING_LEVEL_FIELDS,
+        "coins_cp",
+        "lines",
+    ),
+    "starting_class_entry_remove": ("entry_id", "class_name", *_STARTING_LEVEL_FIELDS),
+    "starting_background_entry": ("background", "coins_cp", "lines"),
+    "starting_background_entry_remove": ("entry_id", "background"),
+    "starting_level_grant": (*_STARTING_LEVEL_FIELDS, "coins_cp", "coin_bag_item_id"),
+    "starting_level_remove": _STARTING_LEVEL_FIELDS,
+    "starting_magic_entitlement": (*_STARTING_LEVEL_FIELDS, "rarities"),
+    "starting_magic_remove": _STARTING_LEVEL_FIELDS,
+}
 
 
 def _is_int_value(value: Any) -> bool:
@@ -123,6 +148,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
     - paging_rule: how to page through the read lists that support it
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     - price_rule: value_cp is the price of value_units units, with an example
+    - starting_equipment_tables: read tool name and availability, proposal kinds,
+      stored payload fields, limits, magic bands, and coin unit
+    - starting_tables_rule: how to read and propose changes to starting tables
     - weight_fields_rule: what each weight field returned by the item read tools means
     """
     # 1. Tools from the MCP server registry. Tools whose feature is off for
@@ -346,7 +374,22 @@ def describe_mcp(ctx) -> dict[str, Any]:
         )
 
     # 11. Starting equipment rule
-    starting_equipment_rule = STARTING_EQUIPMENT_RULE
+    starting_equipment_tables = {
+        "read_tool": STARTING_READ_TOOL,
+        "read_tool_available": any(tool["name"] == STARTING_READ_TOOL for tool in tools_out),
+        "kinds": [
+            {
+                **kind,
+                "tool": STARTING_KIND_TOOLS[kind["key"]],
+                "fields": [*_STARTING_TEMPLATE_FIELDS, *_STARTING_PAYLOAD_FIELDS[kind["key"]]],
+            }
+            for kind in kinds_out
+            if kind["key"] in STARTING_KIND_TOOLS
+        ],
+        "limits": {key: limits_out[key] for key in STARTING_LIMIT_KEYS},
+        "magic_bands": allowed_values_out["magic_bands"],
+        "coin_rule": COIN_UNIT_SENTENCE,
+    }
 
     # 12. Item usage rule
     item_usage_rule = (
@@ -411,7 +454,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "units": units,
         "shop_dates_rule": shop_dates_rule,
         "shop_departments_rule": shop_departments_rule,
-        "starting_equipment_rule": starting_equipment_rule,
+        "starting_equipment_rule": STARTING_EQUIPMENT_RULE,
+        "starting_equipment_tables": starting_equipment_tables,
+        "starting_tables_rule": STARTING_TABLES_RULE,
         "item_usage_rule": item_usage_rule,
         "routing_rule": routing_rule,
         "price_rule": price_rule,

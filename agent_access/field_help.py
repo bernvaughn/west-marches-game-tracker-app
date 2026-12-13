@@ -122,12 +122,13 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Ordered list of club item tag names (at most 12). Highest rank first.",
         None,
     ),
-    # Stock lines
+    # Shared stock and starting equipment lines
     "lines": (
-        "Stock lines",
-        "List of stock changes. Each line: action (add/change/remove), "
-        "item_id or item_ref, bundle_units (>=1), quantity (0 = unlimited), "
-        "sell_percent (0-1000), buy_percent (0-1000).",
+        "Lines",
+        "For stock changes, use action (add/change/remove), item_id or item_ref, "
+        "bundle_units (>=1), quantity (0 = unlimited), sell_percent (0-1000), "
+        "and buy_percent (0-1000). For starting equipment, use item_id, "
+        "quantity (1-99), and an optional choice_group.",
         None,
     ),
     "action": ("Action", "Type of stock change: add, change, or remove.", None),
@@ -143,7 +144,53 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Number of units per bundle (>=1, non-stacked items must be 1).",
         None,
     ),
-    "quantity": ("Quantity", "How many in stock (0 or blank = unlimited).", None),
+    "quantity": (
+        "Quantity",
+        "Number of units. For stock, 0 or blank means unlimited. "
+        "For starting equipment, use 1 to 99.",
+        None,
+    ),
+    # Starting equipment proposals
+    "class_name": ("Class", "Name of an active class in this club.", None),
+    "background": ("Background", "Name of an active background in this club.", None),
+    "min_level": (
+        "Minimum level",
+        "First level included. The minimum is 1 for class entries and 2 for level grants.",
+        None,
+    ),
+    "max_level": ("Maximum level", "Last level included, up to level 20.", None),
+    "entry_id": ("Entry ID", "ID of the existing class or background entry.", None),
+    "template": (
+        "Template",
+        "Name of the target template. Use its ID with propose_starting_level_remove. "
+        "When omitted, the active template is used for tools that accept this field.",
+        None,
+    ),
+    "template_id": ("Template ID", "ID of the template resolved for the proposal.", None),
+    "template_name": ("Template name", "Name recorded for the target at proposal time.", None),
+    "active_template_id": (
+        "Active template ID",
+        "ID of the club's active template at proposal time.",
+        None,
+    ),
+    "coin_bag_item_id": ("Coin bag item", "ID of an optional active coin bag in this club.", None),
+    "rarities": (
+        "Rarities",
+        "Full list of rarity and count pairs for the magic band.",
+        None,
+    ),
+    "count": ("Count", "Number of magic items granted at this rarity, at least 1.", None),
+    "choice_group": (
+        "Choice group",
+        "Use up to 50 characters for two or more alternatives. Leave blank for fixed gear.",
+        None,
+    ),
+    "table": ("Table", "Use coins for a level grant or magic for a magic entitlement band.", None),
+    "idempotency_key": (
+        "Idempotency key",
+        "Optional key to reuse when retrying the same proposal.",
+        None,
+    ),
     # Downtime actions
     "cost": ("Cost (points)", "Downtime points to spend on this action (1 or more).", "points"),
     "start_date": (

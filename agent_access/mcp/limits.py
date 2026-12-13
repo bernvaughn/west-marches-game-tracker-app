@@ -34,6 +34,26 @@ STARTING_LEVEL_MIN = 2
 STARTING_LEVEL_MAX = 20
 MAGIC_BANDS = ((2, 4), (5, 10), (11, 16), (17, 20))
 
+STARTING_LIMIT_KEYS = (
+    "max_starting_lines",
+    "max_line_quantity",
+    "max_choice_group",
+    "starting_level_min",
+    "starting_level_max",
+)
+
+STARTING_READ_TOOL = "list_starting_equipment"
+STARTING_KIND_TOOLS = {
+    "starting_class_entry": "propose_starting_class_entry",
+    "starting_class_entry_remove": "propose_starting_class_entry_remove",
+    "starting_background_entry": "propose_starting_background_entry",
+    "starting_background_entry_remove": "propose_starting_background_entry_remove",
+    "starting_level_grant": "propose_starting_level_grant",
+    "starting_level_remove": "propose_starting_level_remove",
+    "starting_magic_entitlement": "propose_starting_magic_entitlement",
+    "starting_magic_remove": "propose_starting_level_remove",
+}
+
 MIN_COST = 1
 
 # Cost is a whole number of downtime points, 1 or more. There is no cost unit:
@@ -81,6 +101,22 @@ STARTING_EQUIPMENT_RULE = (
     "starting items. The flag is off by default. Admins can set it on any item."
 )
 
+STARTING_TABLES_RULE = (
+    f"Use {STARTING_READ_TOOL} to read a template where the tool is available. "
+    "Class and background entries, level grants, and magic entitlements each support "
+    "replacement and removal. "
+    "Send the whole entry for replacements. A club admin approves each proposal. "
+    "The optional template defaults to the active template and is resolved at proposal time. "
+    "Use a template name, or a template ID with propose_starting_level_remove. "
+    "Class entries cover levels 1 to 20. "
+    f"Level grants cover levels {STARTING_LEVEL_MIN} to {STARTING_LEVEL_MAX}. "
+    f"Magic bands are {', '.join(f'{lo} to {hi}' for lo, hi in MAGIC_BANDS)}. "
+    f"Send up to {MAX_STARTING_LINES} starting equipment lines with quantities "
+    f"from 1 to {MAX_LINE_QUANTITY}. "
+    f"Choice group names can have up to {MAX_CHOICE_GROUP} characters. "
+    f"{COIN_UNIT_SENTENCE}"
+)
+
 # Leaves-behind rule: what an item leaves behind when it is consumed.
 LEAVES_BEHIND_RULE = (
     "leaves_behind_item_id sets the empty item an item leaves behind when it is "
@@ -123,6 +159,12 @@ LIMITS = {
     "max_idempotency_key": MAX_IDEMPOTENCY_KEY,
     "max_pending_per_connection": MAX_PENDING_PER_CONNECTION,
     "max_stock_lines": MAX_STOCK_LINES,
+    "max_starting_lines": MAX_STARTING_LINES,
+    "max_line_quantity": MAX_LINE_QUANTITY,
+    "max_choice_group": MAX_CHOICE_GROUP,
+    "starting_level_min": STARTING_LEVEL_MIN,
+    "starting_level_max": STARTING_LEVEL_MAX,
+    "magic_bands": tuple({"min_level": lo, "max_level": hi} for lo, hi in MAGIC_BANDS),
     "max_limit": MAX_LIMIT,
     "default_list_limit": DEFAULT_LIST_LIMIT,
     "min_cost": MIN_COST,
