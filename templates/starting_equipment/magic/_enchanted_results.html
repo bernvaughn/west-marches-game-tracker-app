@@ -1,0 +1,46 @@
+{% comment %}
+_enchanted_results: partial showing base items eligible for the selected enchantment.
+
+Context:
+- bases: list of base Items
+- enchantment: the selected Enchantment
+- pick_url: URL to POST to when picking
+{% endcomment %}
+{% load accounts_tags loot_tags %}
+
+{% if bases %}
+  {% for base in bases %}
+    <form method="post" action="{{ pick_url }}" class="wm-item-picker-form" role="option">
+      {% csrf_token %}
+      <input type="hidden" name="base" value="{{ base.pk }}">
+      <input type="hidden" name="enchantment" value="{{ enchantment.pk }}">
+      <button
+        type="submit"
+        class="dropdown-item wm-item-picker-result d-flex align-items-center gap-2"
+        hx-post="{{ pick_url }}"
+        hx-target="#app-modal .modal-content"
+        hx-swap="innerHTML"
+        hx-include="[name='base'],[name='enchantment']"
+      >
+        {% if base.symbol %}
+          <span class="wm-item-symbol" aria-hidden="true">{{ base.symbol }}</span>
+        {% else %}
+          <span class="wm-item-symbol wm-item-symbol-empty" aria-hidden="true">{% include "components/icon.html" with name="box" %}</span>
+        {% endif %}
+        <div class="flex-grow-1 text-start">
+          <div class="fw-medium">{{ base.name }}</div>
+          {% with r=base|coin_range %}{% if r %}
+            <div class="small text-muted">Coins: {{ r }}</div>
+          {% endif %}{% endwith %}
+        </div>
+        <div class="wm-item-picker-value text-end">
+          <span class="small text-muted">{{ base.display_value }}</span>
+        </div>
+      </button>
+    </form>
+  {% endfor %}
+{% else %}
+  <div class="dropdown-item-text text-muted text-center py-3">
+    No bases eligible for "{{ enchantment.name_pattern }}".
+  </div>
+{% endif %}
