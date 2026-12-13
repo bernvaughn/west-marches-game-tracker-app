@@ -8,16 +8,19 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from accounts.models import Club
 from downtime.adventure.limits import (
     GATE_MAX,
     GATE_MIN,
     MAX_CHOICES_PER_PROMPT,
     MAX_PROMPTS_PER_PATH,
 )
+from downtime.adventure.tree_validation import validate_keyed_tree
 from downtime.models import (
     AdventureOutcome,
     AdventurePrompt,
     AdventureRun,
+    DowntimeAction,
 )
 
 # Import models that may be referenced via FK
@@ -156,7 +159,19 @@ def _validate_empty_outcomes(
     return problems
 
 
-def validate_tree(action: Any, payload: dict[str, Any]) -> list[str]:
+def validate_tree(club_or_action: Club | DowntimeAction, payload: Any) -> list[str]:
+    """Validate a keyed tree, or an action with the legacy writer payload."""
+    if (
+        isinstance(club_or_action, DowntimeAction)
+        and isinstance(payload, dict)
+        and "adventure" in payload
+        and "prompts" not in payload
+    ):
+        return _validate_legacy_tree(club_or_action, payload)
+    return validate_keyed_tree(club_or_action, payload)
+
+
+def _validate_legacy_tree(action: DowntimeAction, payload: dict[str, Any]) -> list[str]:
     """Validate the adventure payload against the D13 rules.
 
     Args:
@@ -378,7 +393,7 @@ def save_tree(action: Any, payload: dict[str, Any]) -> None:
         ValidationError: If any validation problem is found.
     """
     # First, validate the payload
-    problems = validate_tree(action, payload)
+    problems = _validate_legacy_tree(action, payload)
     if problems:
         raise ValidationError("\n".join(problems))
 
