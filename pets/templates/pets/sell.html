@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Sell {{ pet.name }} · {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="card wm-card">
+        <div class="card-header">
+          <h1 class="h4 mb-0">Sell {{ pet.name }}</h1>
+        </div>
+        <div class="card-body">
+          {% include "pets/_sell_confirm_body.html" with in_modal=False %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -60,7 +60,8 @@ def test_every_name_reverses(club):
 def test_member_get_returns_not_built(club, player, login):
     """A GET by a member returns 200 with 'Not built yet'."""
     client = login(player)
-    for name in EXPECTED_NAMES:
+    # sell is now built; skip it
+    for name in [n for n in EXPECTED_NAMES if n != "sell"]:
         url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
         response = client.get(url)
         assert response.status_code == 200, f"{name}: {response.status_code}"
