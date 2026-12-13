@@ -10,30 +10,6 @@ from django.urls import reverse
 from shops.models import Rotation, Shop
 
 
-def normalize_html(html):
-    """Normalize HTML for comparison by removing CSRF tokens."""
-    return re.sub(r'<input[^>]*name="csrfmiddlewaretoken"[^>]*>', "", html)
-
-
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U49")]
-
-BUILDINGS = Path(__file__).resolve().parent.parent / "static" / "shops" / "buildings"
-KEYS = [v for v, _ in Shop.Building.choices]
-
-
-def street_url(club):
-    return reverse("shops:index", args=[club.slug])
-
-
-def open_shop(club, name, **kw):
-    shop = Shop.objects.create(club=club, name=name, **kw)
-    rotation, _ = Rotation.objects.get_or_create(
-        club=club, name="Always", defaults={"open_date": date(2000, 1, 1)}
-    )
-    rotation.shops.add(shop)
-    return shop
-
-
 def street(body):
     return body[body.index('<ul class="wm-street"') :]
 
@@ -45,7 +21,7 @@ def test_order_by_position_name_id(login, player, club, club_features_off):
     open_shop(club, "Alpha", street_position=2)
     open_shop(club, "Alpha", street_position=2)
     open_shop(club, "First", street_position=0)
-    body = login(player).get(street_url(club)).content.decode()
+    body = login(player).get(street_url(club) + "?view=table").content.decode()
     names = re.findall(r'class="wm-street-name">([^<]+)<', body)
     assert names == ["First", "Zed", "Alpha", "Alpha", "Beta"]
 
@@ -54,14 +30,14 @@ def test_closed_and_cross_club_not_drawn(login, player, club, other_club):
     Shop.objects.create(club=club, name="Shuttered")
     open_shop(other_club, "Elsewhere")
     open_shop(club, "Lantern")
-    body = login(player).get(street_url(club)).content.decode()
+    body = login(player).get(street_url(club) + "?view=table").content.decode()
     assert "Lantern" in body
     assert "Shuttered" not in body and "Elsewhere" not in body
 
 
 def test_lot_links_shows_name_symbol_building(login, player, club):
     shop = open_shop(club, "Lantern", symbol="🏮", building="smithy", color="ember")
-    body = login(player).get(street_url(club)).content.decode()
+    body = login(player).get(street_url(club) + "?view=table").content.decode()
     assert reverse("shops:detail", args=[club.slug, shop.id]) in body
     assert "🏮" in body and "Lantern" in body
     assert "wm-building--smithy" in body
@@ -72,9 +48,9 @@ def test_same_html_every_load(login, player, club):
     open_shop(club, "A", street_position=3)
     open_shop(club, "B")
     client = login(player)
-    first = client.get(street_url(club)).content.decode()
-    second = client.get(street_url(club)).content.decode()
-    assert normalize_html(street(first)) == normalize_html(street(second))
+    first = client.get(street_url(club) + "?view=table").content.decode()
+    second = client.get(street_url(club) + "?view=table").content.decode()
+    assert normalize_html(first) == normalize_html(second)
 
 
 def test_every_building_has_an_svg_and_no_strays():
@@ -126,7 +102,7 @@ def test_empty_building_and_position_save_defaults(login, club_admin, club, shop
 
 
 def test_base_links_shops_css_after_agent_css(login, player, club):
-    body = login(player).get(street_url(club)).content.decode()
+    body = login(player).get(street_url(club) + "?view=table").content.decode()
     assert body.index("css/areas/agent.css") < body.index("css/areas/shops.css")
 
 

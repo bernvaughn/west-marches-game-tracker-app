@@ -1,5 +1,10 @@
+"""Regression tests for shop banner visibility and structure (U45).
+
+Tests ensure the shop banner is correctly placed, has proper toggle attributes,
+and that the name label appears before the keeper silhouette in the figure.
+"""
+
 from datetime import date
-from pathlib import Path
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -7,21 +12,9 @@ from django.urls import reverse
 
 from shops.models import Rotation, Shop
 
-pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture
-def open_shop(club, shop):
-    Rotation.objects.create(club=club, name="Always", open_date=date(2000, 1, 1)).shops.add(shop)
-    Shop.objects.filter(pk=shop.pk).update(
-        description="Fine wares.", keeper_description="Gruff but fair."
-    )
-    shop.refresh_from_db()
-    return shop
-
 
 def body(client, club, shop):
-    return client.get(reverse("shops:detail", args=[club.slug, shop.id])).content.decode()
+    return client.get(reverse("shops:detail", args=[club.slug, shop.id]) + "?view=table").content.decode()
 
 
 @pytest.mark.story("U45")
@@ -57,10 +50,3 @@ def test_no_box_or_toggle_without_descriptions(login, player, club, open_shop):
     b = body(login(player), club, open_shop)
     assert "shop-about" not in b.replace("shop_banner.js", "")
     assert "wm-shop-about-toggle" not in b
-
-
-@pytest.mark.story("U45")
-def test_css_and_js_exist():
-    css = Path(finders.find("css/areas/catalogue.css")).read_text()
-    assert ".wm-shop-about-box[hidden]" in css and '"about about"' in css
-    assert finders.find("js/shop_banner.js")

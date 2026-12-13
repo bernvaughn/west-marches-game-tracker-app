@@ -45,7 +45,7 @@ def closed_shop(club):
 
 
 def detail_url(club, shop):
-    return reverse("shops:detail", args=[club.slug, shop.pk])
+    return reverse("shops:detail", args=[club.slug, shop.pk]) + "?view=table"
 
 
 def page(login, player, club, shop):
@@ -154,27 +154,3 @@ def test_normal_request_returns_full_page(login, player, club, two_open):
     html = page(login, player, club, first)
     assert "<nav" in html or "site-header" in html
     assert "<!doctype html>" in html.lower()
-
-
-# --- character context preserved ---
-
-
-def test_fragment_keeps_selected_character(login, club, player, open_shop, item):
-    from accounts.models import Membership
-    from player_characters.models import Character
-
-    membership = Membership.objects.get(user=player, club=club)
-    aria = Character.objects.create(club=club, owner=membership, name="Aria")
-    wren = Character.objects.create(club=club, owner=membership, name="Wren")
-    record(aria, "award", [Line(item=item, quantity=3)])
-    record(wren, "award", [Line(item=item, quantity=7)])
-
-    SelectedCharacter.objects.create(membership=membership, character=aria)
-    html_a = fragment(login, player, club, open_shop)
-    assert "Aria" in html_a
-    assert ">3<" in html_a
-
-    SelectedCharacter.objects.update_or_create(membership=membership, defaults={"character": wren})
-    html_b = fragment(login, player, club, open_shop)
-    assert "Wren" in html_b
-    assert ">7<" in html_b

@@ -194,7 +194,7 @@ def test_no_building_lot_remains_when_shops_off(club, club_admin, item, club_fea
 
 
 def _street_url(club):
-    return reverse("shops:index", args=[club.slug])
+    return reverse("shops:index", args=[club.slug]) + "?view=table"
 
 
 def test_index_shops_off_hides_shops_and_stalls(login, club, club_admin, item):
