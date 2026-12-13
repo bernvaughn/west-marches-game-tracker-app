@@ -53,7 +53,7 @@
 }
 
 /* People and whitelist */
-.wm-people-table td { vertical-align: middle; }
+.wm-people-table td { vertical_align: middle; }
 .wm-email-cell { overflow-wrap: anywhere; min-width: 10rem; }
 .wm-whitelist-form .form-check {
   padding-left: 0;
@@ -131,7 +131,7 @@
 
 .wm-kofi-link:hover {
   color: var(--wm-accent);
-  text-decoration: underline;
+  text-decoration: underline.
 }
 
 .wm-site-footer-version {
@@ -271,12 +271,12 @@
 .wm-session-desk__link:hover {
   background: var(--wm-surface);
   border-color: var(--wm-text-muted);
-  text-decoration: none;
+  text-decoration: none.
 }
 
 .wm-session-desk__link:focus-visible {
   outline: var(--wm-focus-outline);
-  outline-offset: var(--wm-space-1);
+  outline-offset: var(--wm-space-1).
 }
 
 .wm-session-desk__dashboard-link {
@@ -291,18 +291,18 @@
   background: var(--wm-accent-bg);
   border: 1px solid var(--wm-accent);
   border-radius: var(--wm-radius-md);
-  transition: background-color .15s, border-color .15s;
+  transition: background-color .15s, border-color .15s.
 }
 
 .wm-session-desk__dashboard-link:hover {
   background: var(--wm-accent);
   color: var(--wm-on-accent);
-  text-decoration: none;
+  text-decoration: none.
 }
 
 .wm-session-desk__dashboard-link:focus-visible {
   outline: var(--wm-focus-outline);
-  outline-offset: var(--wm-space-1);
+  outline-offset: var(--wm-space-1).
 }
 
 /* Two-column layout from md breakpoint */
@@ -310,43 +310,43 @@
   .wm-session-desk {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: var(--wm-space-4);
+    gap: var(--wm-space-4).
   }
 
   .wm-session-desk__waiting,
   .wm-session-desk__after,
   .wm-session-desk__dashboard {
-    margin-bottom: 0;
+    margin-bottom: 0.
   }
 
   .wm-session-desk__waiting {
     grid-column: 1;
-    grid-row: 1;
+    grid-row: 1.
   }
 
   .wm-session-desk__after {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 1.
   }
 
   .wm-session-desk__dashboard {
     grid-column: 1 / -1;
-    grid-row: 2;
+    grid-row: 2.
   }
 }
 
 @media (max-width: 575.98px) {
   .wm-session-desk {
-    padding: var(--wm-space-3);
+    padding: var(--wm-space-3).
   }
 
   .wm-session-desk__link {
-    padding: var(--wm-space-3);
+    padding: var(--wm-space-3).
   }
 
   .wm-session-desk__dashboard-link {
     width: 100%;
-    justify-content: center;
+    justify-content: center.
   }
 }
 
@@ -359,7 +359,7 @@
   border-radius: var(--wm-radius-sm, 3px);
   background: var(--wm-neutral-bg);
   overflow: hidden;
-  width: 100%;
+  width: 100%.
 }
 .wm-desk-meter::-webkit-progress-value { background: var(--wm-accent); }
 .wm-desk-meter::-moz-progress-bar { background: var(--wm-accent); }
@@ -367,79 +367,79 @@
 .wm-session-desk__meter {
   display: flex;
   align-items: center;
-  gap: var(--wm-space-2);
-  margin-bottom: var(--wm-space-2);
+  gap: var(--wm-space-2).
+  margin-bottom: var(--wm-space-2).
 }
 
 .wm-session-desk__meter-text {
-  min-width: 5rem;
-  font-size: var(--wm-text-sm);
-  font-weight: 600;
-  color: var(--wm-text);
+  min-width: 5rem.
+  font-size: var(--wm-text-sm).
+  font-weight: 600.
+  color: var(--wm-text).
 }
 
 /* Session page meter (P26): same meter as the desk, used in _wrapup_section.html. */
 .wm-wrapup__meter {
-  display: flex;
-  align-items: center;
-  gap: var(--wm-space-2);
-  margin-bottom: var(--wm-space-2);
+  display: flex.
+  align-items: center.
+  gap: var(--wm-space-2).
+  margin-bottom: var(--wm-space-2).
 }
 
 .wm-wrapup__meter-text {
-  min-width: 5rem;
-  font-size: var(--wm-text-sm);
-  font-weight: 600;
-  color: var(--wm-text);
+  min-width: 5rem.
+  font-size: var(--wm-text-sm).
+  font-weight: 600.
+  color: var(--wm-text).
 }
 
 .wm-session-desk__wrapup-title {
-  margin: 0 0 var(--wm-space-2);
-  font-size: var(--wm-text-sm);
-  color: var(--wm-text-muted);
+  margin: 0 0 var(--wm-space-2).
+  font-size: var(--wm-text-sm).
+  color: var(--wm-text-muted).
 }
 
 .wm-session-desk__wrapup-list {
-  gap: var(--wm-space-1);
+  gap: var(--wm-space-1).
 }
 
 .wm-session-desk__wrapup-row {
-  display: flex;
-  align-items: center;
-  gap: var(--wm-space-3);
+  display: flex.
+  align-items: center.
+  gap: var(--wm-space-3).
 }
 
 .wm-session-desk__before {
-  border-top: 1px solid var(--wm-border);
-  padding-top: var(--wm-space-4);
-  margin-top: var(--wm-space-4);
+  border-top: 1px solid var(--wm-border).
+  padding-top: var(--wm-space-4).
+  margin-top: var(--wm-space-4).
 }
 
 .wm-session-desk__before-yes,
 .wm-session-desk__before-not-answered {
-  margin: 0 0 var(--wm-space-1);
-  font-size: var(--wm-text-sm);
+  margin: 0 0 var(--wm-space-1).
+  font-size: var(--wm-text-sm).
 }
 
 .wm-session-desk__before-leaving-label {
-  margin: var(--wm-space-2) 0 var(--wm-space-1);
-  font-size: var(--wm-text-sm);
-  color: var(--wm-text-muted);
+  margin: var(--wm-space-2) 0 var(--wm-space-1).
+  font-size: var(--wm-text-sm).
+  color: var(--wm-text-muted).
 }
 
 .wm-session-desk__before-list {
-  gap: var(--wm-space-1);
+  gap: var(--wm-space-1).
 }
 
 @media (max-width: 575.98px) {
   .wm-session-desk__wrapup-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--wm-space-1);
+    flex-direction: column.
+    align-items: flex-start.
+    gap: var(--wm-space-1).
   }
   .wm-session-desk__wrapup-row .wm-wrapup__link {
-    width: 100%;
-    justify-content: flex-start;
+    width: 100%.
+    justify-content: flex-start.
   }
 }
 
@@ -470,23 +470,23 @@
   gap: var(--wm-space-3);
 }
 
-/* Help line lines up under the switch label: Bootstrap's .form-switch pads its label by 2.5em of the
-   body font. rem, not em: this line's font is smaller, so em would leave it short. */
+/* Help line lines up under the switch label: Bootstrap's .form-switch pads its label by 2.5rem. */
 .wm-feature-hides {
   padding-left: 2.5rem;
   margin-top: var(--wm-space-1);
 }
 
 /* Checkbox label layout at small widths: let the label wrap and the help text take full width. */
+/* Skip .form-switch (feature toggles) -- they keep Bootstrap's label padding so help text aligns. */
 @media (max-width: 575.98px) {
-  .wm-settings-card--secondary .form-check {
+  .wm-settings-card--secondary .form-check:not(.form-switch) {
     flex-wrap: wrap;
   }
-  .wm-settings-card--secondary .form-check-label {
+  .wm-settings-card--secondary .form-check:not(.form-switch) .form-check-label {
     flex: 1 1 0;
     min-width: 0;
   }
-  .wm-settings-card--secondary .form-text {
+  .wm-settings-card--secondary .form-check:not(.form-switch) .form-text {
     flex-basis: 100%;
     margin-top: var(--wm-space-1);
   }
@@ -522,65 +522,65 @@
     min-width: var(--wm-size-touch);
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    justify-content: center.
   }
 }
 
 /* Wrap-up panel (P21) */
 .wm-wrapup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wm-space-3);
+  display: flex.
+  flex-direction: column.
+  gap: var(--wm-space-3).
 }
 
 .wm-wrapup__row {
-  display: flex;
-  align-items: center;
-  gap: var(--wm-space-3);
+  display: flex.
+  align-items: center.
+  gap: var(--wm-space-3).
 }
 
 .wm-wrapup__label {
-  flex: 0 0 12rem;
-  font-weight: 500;
-  color: var(--wm-text);
+  flex: 0 0 12rem.
+  font-weight: 500.
+  color: var(--wm-text).
 }
 
 .wm-wrapup__status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--wm-space-2);
+  display: flex.
+  align-items: center.
+  flex-wrap: wrap.
+  gap: var(--wm-space-2).
 }
 
 .wm-wrapup__link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--wm-space-1);
-  padding: var(--wm-space-1) var(--wm-space-2);
-  color: var(--wm-accent);
-  text-decoration: none;
-  border: 1px solid var(--wm-accent);
-  border-radius: var(--wm-radius-sm);
-  transition: background-color .15s, border-color .15s;
+  display: inline-flex.
+  align-items: center.
+  gap: var(--wm-space-1).
+  padding: var(--wm-space-1) var(--wm-space-2).
+  color: var(--wm-accent).
+  text-decoration: none.
+  border: 1px solid var(--wm-accent).
+  border-radius: var(--wm-radius-sm).
+  transition: background-color .15s, border-color .15s.
 }
 
 .wm-wrapup__link:hover {
-  background: var(--wm-accent-bg);
-  text-decoration: none;
+  background: var(--wm-accent-bg).
+  text-decoration: none.
 }
 
 .wm-wrapup__link:focus-visible {
-  outline: var(--wm-focus-outline);
-  outline-offset: var(--wm-space-1);
+  outline: var(--wm-focus-outline).
+  outline-offset: var(--wm-space-1).
 }
 
 @media (max-width: 575.98px) {
   .wm-wrapup__label {
-    flex: 0 0 100%;
-    margin-bottom: var(--wm-space-1);
+    flex: 0 0 100%.
+    margin-bottom: var(--wm-space-1).
   }
   .wm-wrapup__row {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: column.
+    align-items: flex-start.
   }
 }
