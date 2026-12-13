@@ -12,10 +12,10 @@ from items.tags import seed_club_tags
 from ledger import demo as ledger_demo
 from mail import demo as mail_demo
 from map import demo as map_demo
+from pets import demo as pets_demo
 from play_sessions import demo as sessions_demo
 from player_characters import demo as characters_demo
 from player_items import demo as player_items_demo
-from pets import demo as pets_demo
 from quests import demo as quests_demo
 from shops import demo as shops_demo
 from starting_equipment import demo as starting_equipment_demo

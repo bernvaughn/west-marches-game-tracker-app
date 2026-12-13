@@ -1,8 +1,8 @@
 """Tests for Pet and PetHistory admin."""
 
 import pytest
-from django.core.management import call_command
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 
@@ -66,7 +66,7 @@ def test_pet_admin_changelist_loads():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     url = reverse("admin:pets_pet_changelist")
     response = client.get(url)
     assert response.status_code == 200
@@ -80,7 +80,7 @@ def test_pet_admin_change_loads():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     pet = Pet.objects.create(
         character=Character.objects.get(name="Pip Quickfoot"),
         name="Test Pet",
@@ -105,7 +105,7 @@ def test_pet_admin_no_delete_link():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     pet = Pet.objects.create(
         character=Character.objects.get(name="Pip Quickfoot"),
         name="Test Pet",
@@ -127,14 +127,15 @@ def test_pet_admin_no_delete_link():
 @pytest.mark.django_db
 def test_pet_admin_no_delete_permission():
     """Test that Pet admin has no delete permission."""
-    from pets.admin import PetAdmin
     from django.contrib.admin import site
+
+    from pets.admin import PetAdmin
 
     call_command("seed_demo", verbosity=0)
     user = User.objects.get(email="admin@example.com")
 
     pet_admin = PetAdmin(Pet, site)
-    request = type('Request', (), {'user': user})()
+    request = type("Request", (), {"user": user})()
     assert not pet_admin.has_delete_permission(request)
     assert not pet_admin.has_delete_permission(request, Pet.objects.first())
 
@@ -146,7 +147,7 @@ def test_pet_admin_add_writes_history():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     # Use a character without an active pet
     character = Character.objects.get(name="Pip Quickfoot")
     url = reverse("admin:pets_pet_add")
@@ -178,7 +179,7 @@ def test_pet_admin_change_writes_history():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     pet = Pet.objects.create(
         character=Character.objects.get(name="Pip Quickfoot"),
         name="Test Pet",
@@ -222,7 +223,7 @@ def test_pet_admin_sold_fields_readonly():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     character = Character.objects.get(name="Borin Stonefist")
     sold_pet = Pet.objects.create(
         character=character,
@@ -238,7 +239,7 @@ def test_pet_admin_sold_fields_readonly():
         sale_coins_cp=500,
         sale_percent=50,
     )
-    
+
     url = reverse("admin:pets_pet_change", args=[sold_pet.pk])
     response = client.get(url)
     content = response.content.decode()
@@ -255,7 +256,7 @@ def test_pet_history_admin_changelist_loads():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     url = reverse("admin:pets_pethistory_changelist")
     response = client.get(url)
     assert response.status_code == 200
@@ -269,7 +270,7 @@ def test_pet_history_admin_change_loads():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     history = PetHistory.objects.first()
     url = reverse("admin:pets_pethistory_change", args=[history.pk])
     response = client.get(url)
@@ -283,7 +284,7 @@ def test_pet_history_admin_no_add_change_delete():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     # No add permission
     add_url = reverse("admin:pets_pethistory_add")
     response = client.get(add_url)
@@ -306,8 +307,9 @@ def test_pet_history_admin_no_add_change_delete():
 @pytest.mark.django_db
 def test_pet_history_admin_no_delete_permission():
     """Test that PetHistory admin has no delete permission."""
-    from pets.admin import PetHistoryAdmin
     from django.contrib.admin import site
+
+    from pets.admin import PetHistoryAdmin
 
     history_admin = PetHistoryAdmin(PetHistory, site)
     assert not history_admin.has_add_permission(None)
@@ -323,7 +325,7 @@ def test_pet_admin_sold_pet_fields_readonly():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     character = Character.objects.get(name="Borin Stonefist")
     sold_pet = Pet.objects.create(
         character=character,
@@ -339,7 +341,7 @@ def test_pet_admin_sold_pet_fields_readonly():
         sale_coins_cp=500,
         sale_percent=50,
     )
-    
+
     url = reverse("admin:pets_pet_change", args=[sold_pet.pk])
     response = client.get(url)
     content = response.content.decode()
@@ -350,7 +352,7 @@ def test_pet_admin_sold_pet_fields_readonly():
     assert "status" in content
     # The values should be displayed (not as editable inputs)
     assert "500" in content  # sale_coins_cp value
-    assert "50" in content   # sale_percent value
+    assert "50" in content  # sale_percent value
 
 
 @pytest.mark.django_db
@@ -360,7 +362,7 @@ def test_pet_admin_sale_fields_readonly_when_not_sold():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     character = Character.objects.get(name="Pip Quickfoot")
     pet = Pet.objects.create(
         character=character,
@@ -386,7 +388,7 @@ def test_pet_admin_status_choices():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     url = reverse("admin:pets_pet_add")
     response = client.get(url)
     content = response.content.decode()
@@ -402,7 +404,7 @@ def test_pet_admin_list_filter():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     url = reverse("admin:pets_pet_changelist")
     response = client.get(url)
     content = response.content.decode()
@@ -418,7 +420,7 @@ def test_pet_history_admin_list_filter():
     user = User.objects.get(email="admin@example.com")
     client = Client()
     client.force_login(user)
-    
+
     url = reverse("admin:pets_pethistory_changelist")
     response = client.get(url)
     content = response.content.decode()

@@ -20,7 +20,7 @@ def seed(club):
     borin = Character.objects.get(club=club, name="Borin Stonefist")
     wren = Character.objects.get(club=club, name="Wren Thistledown")
     gm = User.objects.get(email="gm@example.com")
-    
+
     # Aria Windrunner's pet - active, shown
     pet, created = Pet.objects.get_or_create(
         character=aria,
@@ -36,7 +36,7 @@ def seed(club):
     )
     if created:
         record_history(pet, "awarded", gm)
-    
+
     # Borin Stonefist's pet - active, shown
     pet, created = Pet.objects.get_or_create(
         character=borin,
@@ -52,7 +52,7 @@ def seed(club):
     )
     if created:
         record_history(pet, "awarded", gm)
-    
+
     # Wren Thistledown's pet - hidden, not active
     pet, created = Pet.objects.get_or_create(
         character=wren,
@@ -73,7 +73,7 @@ def seed(club):
 if __name__ == "__main__":
     # This allows running the file directly for testing
     from accounts.models import Club
-    
+
     club = Club.objects.get(slug="demo")
     seed(club)
     print("Demo pets seeded successfully.")

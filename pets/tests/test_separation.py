@@ -27,8 +27,9 @@ def test_pet_not_in_item_catalogue():
 def test_pet_not_in_item_list_view():
     """Test that pets don't appear in item list views."""
     call_command("seed_demo", verbosity=0)
-    from django.test import Client
     from django.contrib.auth import get_user_model
+    from django.test import Client
+
     from accounts.models import Club
 
     User = get_user_model()
@@ -50,8 +51,9 @@ def test_pet_not_in_item_list_view():
 def test_pet_not_in_item_picker_search():
     """Test that pets don't appear in item picker search."""
     call_command("seed_demo", verbosity=0)
-    from django.test import Client
     from django.contrib.auth import get_user_model
+    from django.test import Client
+
     from accounts.models import Club
 
     User = get_user_model()
@@ -108,7 +110,6 @@ def test_pet_not_in_stalls():
 def test_pet_not_in_quest_item_lists():
     """Test that pets don't appear in quest item lists."""
     call_command("seed_demo", verbosity=0)
-    from quests.models import Quest
 
     # Quest item requirements should not include pets
     # Quests reference Items, not Pets
@@ -119,7 +120,6 @@ def test_pet_not_in_quest_item_lists():
 def test_pet_not_in_downtime_item_lists():
     """Test that pets don't appear in downtime item lists."""
     call_command("seed_demo", verbosity=0)
-    from downtime.models import DowntimeAction
 
     # Downtime actions should not reference pets
     pass  # Downtime model doesn't reference Pet
@@ -129,8 +129,8 @@ def test_pet_not_in_downtime_item_lists():
 def test_no_quest_form_has_pet_field():
     """Test that no quest form has a pet field."""
     call_command("seed_demo", verbosity=0)
-    from quests.forms import QuestForm
     from accounts.models import Club
+    from quests.forms import QuestForm
 
     club = Club.objects.get(slug="demo")
     form = QuestForm(club=club)
@@ -143,8 +143,8 @@ def test_no_quest_form_has_pet_field():
 def test_no_downtime_form_has_pet_field():
     """Test that no downtime form has a pet field."""
     call_command("seed_demo", verbosity=0)
-    from downtime.forms import DowntimeActionForm
     from accounts.models import Club
+    from downtime.forms import DowntimeActionForm
 
     club = Club.objects.get(slug="demo")
     form = DowntimeActionForm(club=club)
@@ -157,16 +157,16 @@ def test_no_downtime_form_has_pet_field():
 def test_awarding_pet_leaves_inventory_unchanged():
     """Test that awarding a pet leaves inventory and item ledger lines unchanged."""
     call_command("seed_demo", verbosity=0)
-    from player_items.models import PlayerItem
-    from ledger.models import LedgerEntry, LedgerLine
-    from pets.models import Pet
-    from pets.history import record_history
-    from pets.models import PetHistory
-    from player_characters.models import Character
     from django.contrib.auth import get_user_model
 
+    from ledger.models import LedgerEntry, LedgerLine
+    from pets.history import record_history
+    from pets.models import Pet
+    from player_characters.models import Character
+    from player_items.models import PlayerItem
+
     User = get_user_model()
-    gm = User.objects.get(email="gm@example.com")
+    User.objects.get(email="gm@example.com")
 
     # Record initial counts
     initial_inventory_count = PlayerItem.objects.count()
@@ -187,7 +187,7 @@ def test_awarding_pet_leaves_inventory_unchanged():
         shown_to_others=False,
         status="owned",
     )
-    from pets.history import record_history
+
     record_history(pet, "awarded", None)
 
     # Counts should be unchanged
@@ -202,6 +202,7 @@ def test_awarding_pet_leaves_inventory_unchanged():
 def test_item_has_no_fk_to_pet():
     """Test that Item model has no ForeignKey to Pet."""
     from items.models import Item
+
     item_fields = Item._meta.get_fields()
     pet_fks = [f for f in item_fields if "pet" in f.name.lower()]
     assert not pet_fks, f"Item has pet-related fields: {pet_fks}"
@@ -223,8 +224,9 @@ def test_pet_has_no_fk_to_item():
 def test_pet_not_in_shop_shelves():
     """Test that pets don't appear in shop shelves view."""
     call_command("seed_demo", verbosity=0)
-    from django.test import Client
     from django.contrib.auth import get_user_model
+    from django.test import Client
+
     from accounts.models import Club
 
     User = get_user_model()
@@ -246,8 +248,9 @@ def test_pet_not_in_shop_shelves():
 def test_pet_not_in_item_detail():
     """Test that pets don't appear in item detail views."""
     call_command("seed_demo", verbosity=0)
-    from django.test import Client
     from django.contrib.auth import get_user_model
+    from django.test import Client
+
     from accounts.models import Club
 
     User = get_user_model()
@@ -276,7 +279,7 @@ def test_pet_model_no_item_fk():
         if hasattr(field, "related_model") and field.related_model:
             if field.related_model.__name__ == "Item":
                 # This would be an error - Pet should not have FK to Item
-                assert False, f"Pet has FK to Item: {field.name}"
+                raise AssertionError(f"Pet has FK to Item: {field.name}")
 
 
 @pytest.mark.django_db
@@ -287,19 +290,24 @@ def test_item_model_no_pet_fk():
     for field in Item._meta.get_fields():
         if hasattr(field, "related_model") and field.related_model:
             if field.related_model.__name__ == "Pet":
-                assert False, f"Item has FK to Pet: {field.name}"
+                raise AssertionError(f"Item has FK to Pet: {field.name}")
 
 
 @pytest.mark.django_db
 def test_pet_not_in_starting_equipment():
     """Test that pets don't appear in starting equipment."""
     call_command("seed_demo", verbosity=0)
-    from starting_equipment.models import StartingEquipmentClassLine, StartingEquipmentBackgroundLine
+    from starting_equipment.models import (
+        StartingEquipmentBackgroundLine,
+        StartingEquipmentClassLine,
+    )
 
     # Starting equipment items should not reference pets
     pet_names = set(Pet.objects.values_list("name", flat=True))
     class_items = set(StartingEquipmentClassLine.objects.values_list("item__name", flat=True))
-    background_items = set(StartingEquipmentBackgroundLine.objects.values_list("item__name", flat=True))
+    background_items = set(
+        StartingEquipmentBackgroundLine.objects.values_list("item__name", flat=True)
+    )
     assert pet_names.isdisjoint(class_items)
     assert pet_names.isdisjoint(background_items)
 
@@ -308,7 +316,7 @@ def test_pet_not_in_starting_equipment():
 def test_pet_not_in_magic_items():
     """Test that pets don't appear in magic items."""
     call_command("seed_demo", verbosity=0)
-    from starting_equipment.models import MagicItemStartingOption, MagicItemRequest
+    from starting_equipment.models import MagicItemRequest, MagicItemStartingOption
 
     pet_names = set(Pet.objects.values_list("name", flat=True))
     magic_names = set(MagicItemStartingOption.objects.values_list("item__name", flat=True))
