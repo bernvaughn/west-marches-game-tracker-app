@@ -474,8 +474,10 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
     children_raw = raw.get("children")
 
     # Convert flat ``item_retires``/``item_updates``/``items``/``shops``/
-    # ``stock``/``rotation``/``action``/``quest``/``starting_entries`` to ``children`` format.
-    # Order: item_retires, item_updates, items, shops, stock, rotation, action, quest, starting_entries.
+    # ``stock``/``rotation``/``action``/``quest``/``starting_entries`` to
+    # ``children`` format.
+    # Order: item_retires, item_updates, items, shops, stock, rotation,
+    # action, quest, starting_entries.
     # starting_entries are processed last so they are checked for overlap together.
     if children_raw is None:
         flat = {}
@@ -656,30 +658,45 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 continue  # Avoid duplicate checks
             payload_j = child_j["payload"]
             template_j = payload_j.get("template") or payload_j.get("name", "")
-            # Check for overlap: same template/name and same table/class/background name or level range
+            # Check for overlap: same template/name and same
+            # table/class/background name or level range
             if template_i == template_j:
                 kind_i = child_i["kind"]
-                kind_j = child_j["kind"]
                 if kind_i in ("starting_class_entry", "starting_class_entry_remove"):
                     # Class entries: check if they have the same class_name
                     name_i = payload_i.get("class_name")
                     name_j = payload_j.get("class_name")
                     if name_i and name_j and name_i == name_j:
-                        errors[child_i["temp_id"]] = f"{child_i['temp_id']}: starting children {child_i['temp_id']} and {child_j['temp_id']} overlap on class {name_i}"
+                        errors[child_i["temp_id"]] = (
+                            f"{child_i['temp_id']}: starting children {child_i['temp_id']} and "
+                            f"{child_j['temp_id']} overlap on class {name_i}"
+                        )
                 elif kind_i in ("starting_background_entry", "starting_background_entry_remove"):
                     # Background entries: check if they have the same background
                     name_i = payload_i.get("background")
                     name_j = payload_j.get("background")
                     if name_i and name_j and name_i == name_j:
-                        errors[child_i["temp_id"]] = f"{child_i['temp_id']}: starting children {child_i['temp_id']} and {child_j['temp_id']} overlap on background {name_i}"
-                elif kind_i in ("starting_level_grant", "starting_level_remove", "starting_magic_entitlement", "starting_magic_remove"):
+                        errors[child_i["temp_id"]] = (
+                            f"{child_i['temp_id']}: starting children {child_i['temp_id']} and "
+                            f"{child_j['temp_id']} overlap on background {name_i}"
+                        )
+                elif kind_i in (
+                    "starting_level_grant",
+                    "starting_level_remove",
+                    "starting_magic_entitlement",
+                    "starting_magic_remove",
+                ):
                     # Level/entitlement entries: check if they have the same level range
                     min_level_i = payload_i.get("min_level")
                     max_level_i = payload_i.get("max_level")
                     min_level_j = payload_j.get("min_level")
                     max_level_j = payload_j.get("max_level")
-                    if (min_level_i == min_level_j and max_level_i == max_level_j):
-                        errors[child_i["temp_id"]] = f"{child_i['temp_id']}: starting children {child_i['temp_id']} and {child_j['temp_id']} overlap on level range {min_level_i}-{max_level_i}"
+                    if min_level_i == min_level_j and max_level_i == max_level_j:
+                        errors[child_i["temp_id"]] = (
+                            f"{child_i['temp_id']}: starting children {child_i['temp_id']} and "
+                            f"{child_j['temp_id']} overlap on level range "
+                            f"{min_level_i}-{max_level_i}"
+                        )
 
     if errors:
         raise ChangeInvalid(next(iter(errors.values())), errors=errors)
@@ -1335,7 +1352,9 @@ def flat_to_children(flat: dict) -> list[dict]:
                 "starting_magic_entitlement",
                 "starting_magic_remove",
             ):
-                raise ChangeInvalid(f"{where}: kind {kind!r} is not a valid starting equipment kind.")
+                raise ChangeInvalid(
+                    f"{where}: kind {kind!r} is not a valid starting equipment kind."
+                )
             temp_id = payload.pop("temp_id", f"$starting{idx + 1}")
             if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
                 raise ChangeInvalid(f"{where}: temp_id must match ^\\$[a-z][a-z0-9_]{{0,38}}$.")
@@ -1460,6 +1479,7 @@ def update_bundle_children(connection, parent, raw, note):
             "rotation",
             "action",
             "quest",
+            "starting_entries",
         ):
             if key in raw:
                 flat[key] = raw[key]

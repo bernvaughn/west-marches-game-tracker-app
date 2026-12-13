@@ -78,13 +78,21 @@ def _child_cards(parent, club):
             elif child.kind == "rotation_create":
                 created_url = reverse("shops:rotation_edit", args=[club_slug, child.target_id])
             elif child.kind in ("starting_class_entry", "starting_class_entry_remove"):
-                created_url = reverse("starting_equipment:class_entry_edit", args=[club_slug, child.target_id])
+                created_url = reverse(
+                    "starting_equipment:class_entry_edit", args=[club_slug, child.target_id]
+                )
             elif child.kind in ("starting_background_entry", "starting_background_entry_remove"):
-                created_url = reverse("starting_equipment:background_entry_edit", args=[club_slug, child.target_id])
+                created_url = reverse(
+                    "starting_equipment:background_entry_edit", args=[club_slug, child.target_id]
+                )
             elif child.kind in ("starting_level_grant", "starting_level_remove"):
-                created_url = reverse("starting_equipment:level_grant_edit", args=[club_slug, child.target_id])
+                created_url = reverse(
+                    "starting_equipment:level_grant_edit", args=[club_slug, child.target_id]
+                )
             elif child.kind in ("starting_magic_entitlement", "starting_magic_remove"):
-                created_url = reverse("starting_equipment:magic_entitlement_edit", args=[club_slug, child.target_id])
+                created_url = reverse(
+                    "starting_equipment:magic_entitlement_edit", args=[club_slug, child.target_id]
+                )
         # Feature off: computed from the club (no per-child query).
         off_label = None
         if kind is not None:
