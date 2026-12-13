@@ -12,9 +12,10 @@
     <{{ heading|default:"h2" }} class="wm-notice-title">
       {% if link_url %}
         <a href="{{ link_url }}">{{ quest.name }}</a>
-      {% endif %}
-      {% if find_in_town_url %}
+      {% elif find_in_town_url %}
         <a href="{{ find_in_town_url }}" class="wm-notice-find-in-town" title="Find in town" data-wm-tooltip>{{ quest.name }}</a>
+      {% else %}
+        {{ quest.name }}
       {% endif %}
     <{{ heading|default:"h2" }}>
   {% endif %}
@@ -47,6 +48,7 @@
     {% else %}
     <dt>Bring</dt>
     <dd>{% for r in quest.requirements.all %}{{ r.quantity }}{% if r.item.is_stacked %} {{ r.item.unit_name }}{% else %} x{% endif %} <span class="wm-notice-item">{% include "items/_item_name.html" with item=r.item info=True %}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+
     {% endif %}
     {% if quest.end_date %}<dt>Ends</dt><dd>{{ quest.end_date }}</dd>{% endif %}
   </dl>
