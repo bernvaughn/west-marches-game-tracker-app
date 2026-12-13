@@ -64,8 +64,17 @@ def sell_pet(pet, actor):
             actor=actor,
         )
 
+        # Capture pre-sale values for history
+        old_values = {
+            "status": pet.status,
+            "is_active": pet.is_active,
+            "shown_to_others": pet.shown_to_others,
+            "name": pet.name,
+            "kind": pet.kind,
+            "value_cp": pet.value_cp,
+        }
+
         # Store sale details and mark pet sold, clear active and shown_to_others
-        was_active = pet.is_active
         pet.status = Pet.Status.SOLD
         pet.sale_coins_cp = quote.coins_cp
         pet.sale_percent = quote.percent
@@ -79,7 +88,7 @@ def sell_pet(pet, actor):
             pet,
             "sold",
             actor,
-            old={"status": "owned", "was_active": was_active},
+            old=old_values,
             new={
                 "coins_cp": quote.coins_cp,
                 "percent": quote.percent,

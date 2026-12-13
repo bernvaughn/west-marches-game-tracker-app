@@ -324,13 +324,20 @@ class TestSellService:
         history = pet.history.get(kind="sold")
         assert history.kind == "sold"
         assert history.actor == player
-        assert history.old_value == {"status": "owned", "was_active": False}
+        assert history.old_value == {
+            "status": "owned",
+            "is_active": False,
+            "shown_to_others": False,
+            "name": "Nutkin",
+            "kind": "squirrel",
+            "value_cp": 1000,
+        }
         assert history.new_value["coins_cp"] == 500
         assert history.new_value["percent"] == 50
         assert "entry_id" in history.new_value
 
     def test_history_entry_active_pet(self, club, character, player):
-        """History entry for active pet shows was_active=True."""
+        """History entry for active pet shows is_active=True."""
         pet = Pet.objects.create(
             character=character,
             name="Nutkin",
@@ -346,7 +353,7 @@ class TestSellService:
         sell_pet(pet, player)
 
         history = pet.history.get(kind="sold")
-        assert history.old_value["was_active"] is True
+        assert history.old_value["is_active"] is True
 
     def test_percent_change_after_sale_does_not_alter_stored_percent(self, club, character, player):
         """Changing club percent after sale does not alter stored sale_percent."""
@@ -421,6 +428,106 @@ class TestSellView:
         content = response.content.decode()
         assert "0%" in content
         assert "sale rate is 0%" in content
+        assert "Sell for" not in content  # No Sell button
+
+    def test_get_sell_page_dead_owner_shows_reason(self, club, character, player, login):
+        """GET with dead owner shows reason and no Sell button."""
+        from django.utils import timezone
+
+        pet = Pet.objects.create(
+            character=character,
+            name="Nutkin",
+            kind="squirrel",
+            symbol="🐿️",
+            value_cp=1000,
+            status="owned",
+        )
+        club.pet_sale_percent = 50
+        club.save()
+
+        character.died_on = timezone.localdate()
+        character.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.get(url)
+
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert "Dead" in content
+        assert "Sell for" not in content  # No Sell button
+
+    def test_get_sell_page_archived_owner_shows_reason(self, club, character, player, login):
+        """GET with archived owner shows reason and no Sell button."""
+        from django.utils import timezone
+
+        pet = Pet.objects.create(
+            character=character,
+            name="Nutkin",
+            kind="squirrel",
+            symbol="🐿️",
+            value_cp=1000,
+            status="owned",
+        )
+        club.pet_sale_percent = 50
+        club.save()
+
+        character.archived_at = timezone.now()
+        character.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.get(url)
+
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert "archived" in content.lower()
+        assert "Sell for" not in content  # No Sell button
+
+    def test_get_sell_page_already_sold_shows_reason(self, club, character, player, login):
+        """GET for already-sold pet shows reason and no Sell button."""
+        pet = Pet.objects.create(
+            character=character,
+            name="Nutkin",
+            kind="squirrel",
+            symbol="🐿️",
+            value_cp=1000,
+            status="sold",
+            sale_coins_cp=500,
+            sale_percent=50,
+        )
+        club.pet_sale_percent = 50
+        club.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.get(url)
+
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert "already been sold" in content
+        assert "Sell for" not in content  # No Sell button
+
+    def test_get_sell_page_low_value_shows_reason(self, club, character, player, login):
+        """GET for pet worth <1 cp at current rate shows reason and no Sell button."""
+        pet = Pet.objects.create(
+            character=character,
+            name="Tiny",
+            kind="ant",
+            symbol="🐜",
+            value_cp=1,
+            status="owned",
+        )
+        club.pet_sale_percent = 50
+        club.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.get(url)
+
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert "less than 1 cp" in content
         assert "Sell for" not in content  # No Sell button
 
     def test_post_sell_succeeds_redirects_to_corral(self, club, character, player, login):
@@ -575,6 +682,74 @@ class TestSellView:
 
         assert response.status_code == 403
 
+    def test_post_zero_percent_refused_400(self, club, character, player, login):
+        """POST with 0% club rate returns 400."""
+        pet = Pet.objects.create(
+            character=character,
+            name="Nutkin",
+            kind="squirrel",
+            symbol="🐿️",
+            value_cp=1000,
+            status="owned",
+        )
+        club.pet_sale_percent = 0
+        club.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.post(url)
+
+        assert response.status_code == 400
+        content = response.content.decode()
+        assert "0%" in content
+        assert LedgerEntry.objects.filter(character=character, kind="sale").count() == 0
+
+    def test_post_low_value_refused_400(self, club, character, player, login):
+        """POST with pet worth <1 cp returns 400."""
+        pet = Pet.objects.create(
+            character=character,
+            name="Tiny",
+            kind="ant",
+            symbol="🐜",
+            value_cp=1,
+            status="owned",
+        )
+        club.pet_sale_percent = 50
+        club.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.post(url)
+
+        assert response.status_code == 400
+        content = response.content.decode()
+        assert "less than 1 cp" in content
+        assert LedgerEntry.objects.filter(character=character, kind="sale").count() == 0
+
+    def test_post_already_sold_refused_409(self, club, character, player, login):
+        """POST on already-sold pet returns 409."""
+        pet = Pet.objects.create(
+            character=character,
+            name="Nutkin",
+            kind="squirrel",
+            symbol="🐿️",
+            value_cp=1000,
+            status="sold",
+            sale_coins_cp=500,
+            sale_percent=50,
+        )
+        club.pet_sale_percent = 50
+        club.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.post(url)
+
+        assert response.status_code == 409
+        content = response.content.decode()
+        assert "already been sold" in content
+        assert LedgerEntry.objects.filter(character=character, kind="sale").count() == 0
+
     def test_feature_off_returns_turned_off(self, club, character, player, login):
         """With pets feature off, POST returns 'turned off' page, pet stays owned."""
         from accounts.features import set_feature
@@ -669,4 +844,102 @@ class TestSellView:
         assert response.status_code == 409
         content = response.content.decode()
         assert "already been sold" in content
+        assert "modal" in content.lower()
+
+    def test_htmx_post_dead_owner_refused_403(self, club, character, player, login):
+        """HTMX POST with dead owner returns 403 with modal fragment."""
+        from django.utils import timezone
+
+        pet = Pet.objects.create(
+            character=character,
+            name="Nutkin",
+            kind="squirrel",
+            symbol="🐿️",
+            value_cp=1000,
+            status="owned",
+        )
+        club.pet_sale_percent = 50
+        club.save()
+
+        character.died_on = timezone.localdate()
+        character.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.post(url, HTTP_HX_REQUEST="true")
+
+        assert response.status_code == 403
+        content = response.content.decode()
+        assert "Dead" in content
+        assert "modal" in content.lower()
+
+    def test_htmx_post_archived_owner_refused_403(self, club, character, player, login):
+        """HTMX POST with archived owner returns 403 with modal fragment."""
+        from django.utils import timezone
+
+        pet = Pet.objects.create(
+            character=character,
+            name="Nutkin",
+            kind="squirrel",
+            symbol="🐿️",
+            value_cp=1000,
+            status="owned",
+        )
+        club.pet_sale_percent = 50
+        club.save()
+
+        character.archived_at = timezone.now()
+        character.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.post(url, HTTP_HX_REQUEST="true")
+
+        assert response.status_code == 403
+        content = response.content.decode()
+        assert "archived" in content.lower()
+        assert "modal" in content.lower()
+
+    def test_htmx_post_zero_percent_refused_400(self, club, character, player, login):
+        """HTMX POST with 0% club rate returns 400 with modal fragment."""
+        pet = Pet.objects.create(
+            character=character,
+            name="Nutkin",
+            kind="squirrel",
+            symbol="🐿️",
+            value_cp=1000,
+            status="owned",
+        )
+        club.pet_sale_percent = 0
+        club.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.post(url, HTTP_HX_REQUEST="true")
+
+        assert response.status_code == 400
+        content = response.content.decode()
+        assert "0%" in content
+        assert "modal" in content.lower()
+
+    def test_htmx_post_low_value_refused_400(self, club, character, player, login):
+        """HTMX POST with pet worth <1 cp returns 400 with modal fragment."""
+        pet = Pet.objects.create(
+            character=character,
+            name="Tiny",
+            kind="ant",
+            symbol="🐜",
+            value_cp=1,
+            status="owned",
+        )
+        club.pet_sale_percent = 50
+        club.save()
+
+        client = login(player)
+        url = reverse("pets:sell", args=[club.slug, pet.pk])
+        response = client.post(url, HTTP_HX_REQUEST="true")
+
+        assert response.status_code == 400
+        content = response.content.decode()
+        assert "less than 1 cp" in content
         assert "modal" in content.lower()
