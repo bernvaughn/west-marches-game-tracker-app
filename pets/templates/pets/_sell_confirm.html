@@ -14,10 +14,10 @@
       </div>
       <div class="modal-body">
         <p>Are you sure you want to sell {{ pet.name }}?</p>
-        <p><strong>Coins you will receive:</strong> {{ pet.sale_coins_cp }} cp</p>
-        <p><strong>Club percentage:</strong> {{ pet.sale_percent }}%</p>
-        {% if quote %}
-          <p><strong>Quote:</strong> {{ quote.reason }}</p>
+        <p><strong>Coins you will receive:</strong> {{ quote.coins_cp }} cp</p>
+        <p><strong>Club percentage:</strong> {{ quote.percent }}%</p>
+        {% if quote and not quote.can_sell %}
+          <p class="text-danger"><strong>Cannot sell:</strong> {{ quote.reason }}</p>
         {% endif %}
       </div>
       <div class="modal-footer">

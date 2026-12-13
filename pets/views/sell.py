@@ -28,7 +28,8 @@ def sell(request, club_slug, pet_id):
             # This should not happen due to @club_member_required and owner_can_act,
             # but we handle it defensively.
             messages.error(request, "You are not authorized to sell this pet.")
-            return render(request, "pets/sell.html", {"pet": pet, "quote": None})
+            ctx = {"pet": pet, "quote": None, "club_slug": club_slug}
+            return render(request, "pets/sell.html", ctx)
 
         try:
             sell_pet(pet, request.user)
@@ -36,7 +37,8 @@ def sell(request, club_slug, pet_id):
             # If HTMX, the template will handle the redirect target.
             # Otherwise, redirect to corral.
             if request.headers.get("x-hx-request"):
-                return render(request, "pets/_sell_confirm.html", {"pet": pet, "quote": None})
+                ctx = {"pet": pet, "quote": None, "club_slug": club_slug}
+                return render(request, "pets/_sell_confirm.html", ctx)
             else:
                 return redirect("pets:corral")
         except SaleRefused as exc:
@@ -46,10 +48,14 @@ def sell(request, club_slug, pet_id):
             # Unexpected error - log and show generic message
             messages.error(request, "An unexpected error occurred while selling the pet.")
             # Re-render the page
-        return render(
-            request, "pets/sell.html", {"pet": pet, "quote": sale_quote(pet, pet.character.club)}
-        )
+        ctx = {
+            "pet": pet,
+            "quote": sale_quote(pet, pet.character.club),
+            "club_slug": club_slug,
+        }
+        return render(request, "pets/sell.html", ctx)
 
     # GET request
     quote = sale_quote(pet, pet.character.club)
-    return render(request, "pets/sell.html", {"pet": pet, "quote": quote})
+    ctx = {"pet": pet, "quote": quote, "club_slug": club_slug}
+    return render(request, "pets/sell.html", ctx)

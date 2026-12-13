@@ -203,6 +203,7 @@ def demo_objects() -> SimpleNamespace:
     from items.models import Item
     from ledger.services import available_items
     from map.models import Encounter, HexMap, Location, MapRequest
+    from pets.models import Pet
     from play_sessions.models import PlaySession
     from player_characters.models import Character
     from quests.models import Quest
@@ -216,6 +217,7 @@ def demo_objects() -> SimpleNamespace:
     owned_item = Item.objects.filter(
         pk__in=[i for i, q in available_items(aria).items() if q > 0]
     ).first()
+    aria_pet = Pet.objects.filter(character=aria, status=Pet.Status.OWNED).first()
     play_session = PlaySession.objects.filter(club=club).first()
     return SimpleNamespace(
         owned_item=owned_item,
@@ -245,6 +247,7 @@ def demo_objects() -> SimpleNamespace:
         point_request=DowntimePointRequest.objects.first(),
         bakery=DowntimeAction.objects.get(club=club, name="Work at a bakery"),
         play_session=play_session,
+        aria_pet=aria_pet,
     )
 
 
@@ -449,7 +452,6 @@ EXCLUDED = {
     "pets:edit": "Stub page; P4 builds the real edit form.",
     "pets:remove": "Stub page; P4 builds the real remove action.",
     "pets:reassign": "Stub page; P4 builds the real reassign action.",
-    "pets:sell": "Stub page; P5 builds the real sell action.",
     # Newsletter stub views return 501; screenshots deferred to later slices.
     "newsletter:archive": "Stub view returning 501; not built yet.",
     "newsletter:issue": "Stub view returning 501; not built yet.",
@@ -574,6 +576,16 @@ def _build_pages() -> list[Page]:
         ),
         P("characters-print-items", "alice", _c("characters:print_items", "aria.pk")),
         P("characters-print-session-pack", "alice", _c("characters:print_session_pack", "aria.pk")),
+        # pets
+        P(
+            "pets-sell",
+            "alice",
+            lambda d: (
+                reverse("pets:sell", args=[d.slug, d.aria_pet.pk])
+                if d.aria_pet
+                else reverse("pets:corral", args=[d.slug])
+            ),
+        ),
         # downtime
         P("downtime-play", "alice", lambda d: reverse("downtime:play", args=[d.slug])),
         P("downtime-actions", "gm", lambda d: reverse("downtime:actions", args=[d.slug])),
