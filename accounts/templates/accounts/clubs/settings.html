@@ -92,6 +92,31 @@
 </form>
 {% include "components/card_close.html" %}
 </div>
+{% if show_pets %}
+<div class="wm-narrow-block wm-settings-card--secondary" id="pets">
+{% include "components/card_open.html" with title="Pets" subtitle="Pets sell for a share of their value when a player sells them." %}
+{% if pets_form.errors %}
+  {% include "components/alert.html" with level="danger" title="Fix the errors below" %}
+{% endif %}
+<form method="post" action="" class="wm-form">
+  {% csrf_token %}
+  <input type="hidden" name="form" value="pets">
+  <div class="input-group mb-3">
+    <span class="input-group-text">{{ pets_form.pet_sale_percent.label }}</span>
+    {{ pets_form.pet_sale_percent }}
+    <span class="input-group-text">% of their value</span>
+  </div>
+  <div class="form-text">{{ pets_form.pet_sale_percent.help_text }}</div>
+  {% for error in pets_form.pet_sale_percent.errors %}
+    <div class="text-danger small">{{ error }}</div>
+  {% endfor %}
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-outline-secondary">Save pets setting</button>
+  </div>
+</form>
+{% include "components/card_close.html" %}
+</div>
+{% endif %}
 <div class="wm-narrow-block wm-settings-card--secondary">
 {% include "mail/_club_contact_card.html" %}
 </div>
