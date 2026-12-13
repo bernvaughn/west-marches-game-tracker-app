@@ -34,7 +34,7 @@ def update_pending_proposal(
     For a bundle, `proposed_change_id` is the bundle's id and `payload` is the
     full new bundle content in the same shape as `propose_bundle` (flat format
     with `item_retires`, `item_updates`, `items`, `shops`, `stock`, `rotation`,
-    `action`, `quest`, or native `children` format). Children are matched by
+    `action`, `quest`, `starting_entries`, or native `children` format). Children are matched by
     temp id: known ids update in place, new ids add a child, left-out children
     are dropped. A child already approved or rejected cannot be changed or
     dropped (an approved item update or retire child is compared against its

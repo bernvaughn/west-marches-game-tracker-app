@@ -73,6 +73,7 @@ def propose_bundle(
     rotation: dict | None = None,
     action: dict | None = None,
     quest: dict | None = None,
+    starting_entries: list[dict] | None = None,
     name: str = "",
     note: str = "",
     idempotency_key: str = "",
@@ -110,6 +111,18 @@ def propose_bundle(
     ``temp_id`` (default ``$quest``). Quest requirement and reward items accept
     ``item_ref`` (temp id of an item in this bundle) in place of ``item_id``.
     A bundle may hold at most one quest.
+
+    Each ``starting_entries`` entry adds or removes a starting equipment grant.
+    It takes a ``kind`` field (one of ``starting_class_entry``,
+    ``starting_class_entry_remove``, ``starting_background_entry``,
+    ``starting_background_entry_remove``, ``starting_level_grant``,
+    ``starting_level_remove``, ``starting_magic_entitlement``,
+    ``starting_magic_remove``) plus the fields for that kind (e.g.,
+    ``template``, ``name``, ``min_level``, ``max_level``) and an optional
+    ``temp_id`` (default ``$starting1``, ``$starting2``...).
+    Starting entries are validated together at the end of the bundle for overlap:
+    two starting entries on the same template with the same class/background name
+    or level range are refused.
 
     Children are created in order: item retires first, then item updates, then
     items, then shops, then stock, then the rotation, then the action, then the
@@ -176,6 +189,8 @@ def propose_bundle(
         flat["action"] = action
     if quest is not None:
         flat["quest"] = quest
+    if starting_entries is not None:
+        flat["starting_entries"] = starting_entries
 
     try:
         children_raw = flat_to_children(flat)
@@ -185,7 +200,7 @@ def propose_bundle(
     if not children_raw:
         raise ToolError(
             "A bundle needs 1 or more children: provide item_retires, item_updates, "
-            "items, shops, stock, a rotation, an action and/or a quest."
+            "items, shops, stock, a rotation, an action, a quest, and/or starting_entries."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")
