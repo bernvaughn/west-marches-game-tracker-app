@@ -29,15 +29,14 @@ from shops.services import (
     leave_dates,
     leave_notice,
     leaves_street_on,
-    open_shops,
-    ordered_shops,
     percent_price,
     sell_price,
     shop_sort_key,
     sold_out_shop_ids,
 )
+from shops.services import open_shops as open_shops
 from shops.street_kinds import street_kind_enabled
-from shops.town import STREET_ROW, slot_gap
+from shops.town import STREET_ROW, slot_gap, town_lots, town_places
 from shops.view_mode import current_view, remember_view
 
 MAX_RECENT_SHOPS = 10
@@ -164,18 +163,6 @@ def street_lots(shops, stalls=(), *, min_gap=0, max_gap=2, stall_gap=1, per_row=
     ]
 
 
-def add_favorite_flags(lots, favorite_shop_ids, favorite_stall_ids):
-    """Add is_favorite flag to each lot based on favorite IDs."""
-    for lot in lots:
-        if lot.get("shop"):
-            lot["is_favorite"] = lot["shop"].pk in favorite_shop_ids
-        elif lot.get("stall"):
-            lot["is_favorite"] = lot["stall"].pk in favorite_stall_ids
-        else:
-            lot["is_favorite"] = False
-    return lots
-
-
 def street_stalls(club):
     """Open player shops in this club with something listed, by name then id.
 
@@ -221,30 +208,17 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         # Determine active tab
         active_tab = request.GET.get("tab", "all")
 
-        shops_qs = ordered_shops(open_shops(self.club, timezone.localdate()))
-
-        # Belt and braces: if the shop building kind is off, show no shops.
-        # The URL middleware already 404s the shops namespace when shops are
-        # off, but this also covers direct calls.
-        if not street_kind_enabled(self.club, "shop"):
-            shops_qs = shops_qs.none()
-
-        # Filter shops for "Player Shops" tab
-        if active_tab == "my_shops":
-            if recent_shop_ids:
-                shops_qs = shops_qs.filter(pk__in=recent_shop_ids)
-            else:
-                shops_qs = shops_qs.none()
-        elif active_tab == "favorites":
-            if favorite_shop_ids:
-                shops_qs = shops_qs.filter(pk__in=favorite_shop_ids)
-            else:
-                shops_qs = shops_qs.none()
-
-        shops = list(shops_qs)
-
-        # Compute closing_soon_on for each shop (one batch query)
         today = timezone.localdate()
+        places = town_places(self.club, today)
+        if active_tab in {"my_shops", "favorites"}:
+            shop_ids = recent_shop_ids if active_tab == "my_shops" else favorite_shop_ids
+            places = [
+                place
+                for place in places
+                if place.visible and place.kind == "shop" and place.id in shop_ids
+            ]
+
+        shops = [place.obj for place in places if place.visible and place.kind == "shop"]
         leave_map = leave_dates(shops, today)
         for shop in shops:
             leaves = leave_map.get(shop.pk)
@@ -259,30 +233,27 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         stalls = street_stalls(self.club)
         # Filter stalls for favorites tab
         if active_tab == "favorites":
-            if favorite_stall_ids:
-                stalls = [s for s in stalls if s.pk in favorite_stall_ids]
-            else:
-                stalls = []
+            stalls = [stall for stall in stalls if stall.pk in favorite_stall_ids]
 
-        lots = street_lots(
-            shops,
+        lots = town_lots(
+            places,
             stalls,
             min_gap=self.club.street_min_gap,
             max_gap=self.club.street_max_gap,
             stall_gap=self.club.street_stall_gap,
         )
-        # Add favorite flags to lots
-        lots = add_favorite_flags(lots, favorite_shop_ids, favorite_stall_ids)
+        for lot in lots:
+            if lot.shop is not None:
+                lot.is_favorite = lot.shop.pk in favorite_shop_ids
+            elif lot.stall is not None:
+                lot.is_favorite = lot.stall.pk in favorite_stall_ids
         return render(
             request,
             "shops/browse/index.html",
             {
-                "shops": shops,
-                "stalls": stalls,
+                "has_buildings": any(not lot.is_blank for lot in lots),
                 "lots": lots,
                 "recent_shop_ids": recent_shop_ids,
-                "favorite_shop_ids": favorite_shop_ids,
-                "favorite_stall_ids": favorite_stall_ids,
                 "active_tab": active_tab,
                 "character": character,
             },

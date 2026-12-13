@@ -10,7 +10,7 @@ from typing import NamedTuple
 from django.urls import reverse
 
 from .apps import is_admin, is_gm, is_gm_or_admin
-from .features import feature_enabled, feature_for_url_name
+from .features import url_enabled
 
 GROUPS = (
     "primary",
@@ -70,7 +70,7 @@ class NavLink(NamedTuple):
     audience: str = "player"
 
 
-_entries = []
+_entries: list[NavEntry] = []
 
 
 def _derive_audience(group: str, check: object) -> str:
@@ -159,8 +159,7 @@ def _visible_entries(request):
         # Hide entries whose feature is off for this club. Account entries
         # (club_required=False) have no club, so they stay.
         if has_club:
-            key = feature_for_url_name(entry.url_name)
-            if key is not None and not feature_enabled(club, key):
+            if not url_enabled(club, entry.url_name):
                 continue
         # A label may be a callable(request) -> str (dynamic label).
         label = entry.label(request) if callable(entry.label) else entry.label
