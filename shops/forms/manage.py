@@ -5,6 +5,7 @@ from django.db.models import Q
 from accounts.models import Club
 from items.models import Item
 from items.widgets import ItemPickerWidget
+from shops.buildings import Building
 from shops.models import Shop, ShopStock
 
 PERCENT = [MinValueValidator(0), MaxValueValidator(1000)]
@@ -53,6 +54,17 @@ class ShopForm(forms.ModelForm):
     def clean_street_position(self):
         value = self.cleaned_data.get("street_position")
         return 0 if value is None else value
+
+
+class FixtureBuildingForm(forms.Form):
+    """Form to change a TownFixture's building (cartographer/graveyard)."""
+
+    building = forms.ChoiceField(choices=Building.choices, widget=BuildingSelect)
+
+    def __init__(self, *args, fixture=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["building"].initial = fixture.building if fixture else Building.GENERAL_STORE
+        self.fixture = fixture
 
 
 class _StockPercentMixin:

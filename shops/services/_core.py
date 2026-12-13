@@ -131,11 +131,12 @@ def set_street_layout(club, ordered_place_keys, gaps=None, *, min_gap, max_gap):
     - Only changed rows are saved.
     - No-op: if posted order and clamped gaps equal current effective layout, write nothing.
     """
-    # Parse and validate all place keys
+    # Parse and validate all place keys, collecting gaps for valid places
     valid_ordered = []  # List of (model_class, instance) tuples
+    valid_gaps = []  # Gap for each valid place, aligned with valid_ordered
     seen = set()
 
-    for place_key in ordered_place_keys:
+    for idx, place_key in enumerate(ordered_place_keys):
         model_class, place_id = parse_place_key(place_key, club)
         if model_class is None:
             continue  # Skip invalid keys
@@ -152,11 +153,12 @@ def set_street_layout(club, ordered_place_keys, gaps=None, *, min_gap, max_gap):
             if place_id is not None:
                 instance = DowntimeAction.objects.for_club(club).filter(pk=place_id).first()
         elif model_class == TownFixture:
-            # TownFixture is identified by its kind, not an ID
-            # We need to find the existing fixture or create one
+            # TownFixture is identified by its kind (cartographer/graveyard),
+            # extracted from the place_key since model_class.__name__ is "townfixture".
+            fixture_kind = place_key.split(":")[0] if ":" in place_key else place_key
             instance, created = TownFixture.objects.get_or_create(
                 club=club,
-                kind=model_class.__name__.lower(),  # 'cartographer' or 'graveyard'
+                kind=fixture_kind,
                 defaults={"building": Building.TOWER, "street_position": 0},
             )
 
@@ -165,12 +167,19 @@ def set_street_layout(club, ordered_place_keys, gaps=None, *, min_gap, max_gap):
             if place_key not in seen:
                 seen.add(place_key)
                 valid_ordered.append((model_class, instance))
+                # Collect the gap for this valid place (indexed by position in original list)
+                gap_val = None
+                if gaps is not None and idx < len(gaps):
+                    try:
+                        gap_val = int(gaps[idx])
+                    except (TypeError, ValueError):
+                        gap_val = None
+                valid_gaps.append(gap_val)
 
     # Build current effective layout (street order) - shops only for backward compatibility
     # The no-op check should compare against the current order of all places
     # For now, we use shops as the baseline since the old tests only use shops
     current_ordered = ordered_shops(club.shops.all())
-    [str(s.pk) for s in current_ordered]
     current_gaps = []  # gap at each slot in street order
     prev = -1
     for s in current_ordered:
@@ -181,16 +190,8 @@ def set_street_layout(club, ordered_place_keys, gaps=None, *, min_gap, max_gap):
         current_gaps.append(gap)
         prev = s.street_position
 
-    # Build posted gaps aligned with valid_ordered by position index (like original code)
-    posted_gaps = []
-    for idx in range(len(valid_ordered)):
-        if gaps is not None and idx < len(gaps):
-            try:
-                posted_gaps.append(int(gaps[idx]))
-            except (TypeError, ValueError):
-                posted_gaps.append(None)
-        else:
-            posted_gaps.append(None)
+    # posted_gaps is now valid_gaps (already aligned with valid_ordered)
+    posted_gaps = valid_gaps
 
     # No-op check: if posted order matches current order AND all clamped gaps match
     if len(valid_ordered) == len(current_ordered):
@@ -480,6 +481,19 @@ def parse_place_key(place_key: str | int, club) -> tuple[type | None, int | None
                     # Return the model class and a dummy ID (we use kind as identifier)
                     return model_class, 1  # dummy ID, since we work with the actual object
         except (ValueError, TownFixture.DoesNotExist):
+            return None, None
+
+    # Handle bare fixture kind names: "cartographer" or "graveyard"
+    # (no colon, no ID needed - fixed kinds per club)
+    if place_key in ("cartographer", "graveyard"):
+        try:
+            obj, created = TownFixture.objects.get_or_create(
+                club=club,
+                kind=place_key,
+                defaults={"building": Building.TOWER, "street_position": 0},
+            )
+            return TownFixture, 1  # dummy ID
+        except TownFixture.DoesNotExist:
             return None, None
 
     return None, None

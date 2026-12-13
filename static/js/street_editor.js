@@ -2,7 +2,7 @@
 (function () {
   var form = document.getElementById("street-editor-form");
   var grid = document.getElementById("street-editor-grid");
-  var orderInput = document.getElementById("shop-order-input");
+  var orderInput = document.getElementById("place-order-input");
   var gapInputs = document.getElementById("gap-inputs");
   var gapPanel = document.getElementById("street-gap-controls");
   var statusEl = document.getElementById("gap-status");
@@ -19,14 +19,15 @@
   var controlsDisabled = maxGap === 0 || minGap === maxGap;
 
   // State: arrays parallel by slot index
-  var order = [];   // place IDs in visual order
+  var order = [];   // place keys in visual order
   var gaps = [];    // gap before each place
   var openFlags = []; // is_open for each place
-  var placeNames = {}; // place_id -> name
-  var placeColors = {}; // place_id -> color
-  var placeBuildings = {}; // place_id -> building key
-  var placeSymbols = {}; // place_id -> symbol
-  var placeHrefs = {}; // place_id -> href from server-rendered link
+  var placeNames = {}; // place_key -> name
+  var placeColors = {}; // place_key -> color
+  placeBuildings = {}; // place_key -> building key
+  placeSymbols = {}; // place_key -> symbol
+  placeHrefs = {}; // place_key -> href from server-rendered link
+  placeKinds = {}; // place_key -> kind
 
   // Filler building keys cycle (same as server: (i*7+3) % n)
   var fillerKeys = [];
@@ -66,53 +67,50 @@
     placeBuildings = {};
     placeSymbols = {};
     placeHrefs = {};
+    placeKinds = {};
 
     // Read gap panel rows
     var rows = gapPanel.querySelectorAll(".wm-gap-row");
     rows.forEach(function (row, idx) {
-      var placeId = row.dataset.placeId;
+      var placeKey = row.dataset.placeKey;
       var gapVal = parseInt(row.querySelector(".wm-gap-count").textContent, 10);
       var isOpen = row.dataset.isOpen === "1";
-      // Read the name from the visible text node so escaped HTML attributes
-      // (e.g. apostrophes) round-trip correctly.
       var nameEl = row.querySelector(".wm-gap-name");
       var name = nameEl ? nameEl.textContent.trim() : "";
 
-      order.push(placeId);
+      order.push(placeKey);
       gaps.push(isNaN(gapVal) ? 0 : gapVal);
       openFlags.push(isOpen);
-      placeNames[placeId] = name;
+      placeNames[placeKey] = name;
     });
 
-    // Also read from grid for colors, buildings, symbols, hrefs
-    var placeLots = grid.querySelectorAll("[data-lot]");
+    // Also read from grid for colors, buildings, symbols, hrefs, kinds
+    var placeLots = grid.querySelectorAll("[data-lot='place']");
     placeLots.forEach(function (lot) {
-      var placeId = lot.dataset.placeId;
+      var placeKey = lot.dataset.placeKey;
+      var kind = lot.dataset.placeKind;
+      placeKinds[placeKey] = kind;
       var colorCls = Array.from(lot.classList).find(function (c) {
-        return c.startsWith("wm-shop-card--") || 
-               c.startswith("wm-quest-card--") ||
-               c.startsWith("wm-downtime-card--") ||
-               c.startsWith("wm-cartographer-card--") ||
-               c.startsWith("wm-graveyard-card--");
+        return c.startsWith("wm-shop-card--") || c.startsWith("wm-place-card--");
       });
       if (colorCls) {
         var baseClass = colorCls.replace("wm-", "").replace("--", "");
-        placeColors[placeId] = baseClass;
+        placeColors[placeKey] = baseClass;
       }
-      
+
       var building = lot.querySelector(".wm-building");
       if (building) {
         var bCls = Array.from(building.classList).find(function (c) {
           return c.startsWith("wm-building--");
         });
-        if (bCls) placeBuildings[placeId] = bCls.replace("wm-building--", "");
+        if (bCls) placeBuildings[placeKey] = bCls.replace("wm-building--", "");
       }
-      
+
       var symbol = lot.querySelector(".wm-street-symbol");
-      if (symbol) placeSymbols[placeId] = symbol.textContent;
-      
+      if (symbol) placeSymbols[placeKey] = symbol.textContent;
+
       var link = lot.querySelector("a.wm-street-link");
-      if (link) placeHrefs[placeId] = link.getAttribute("href");
+      if (link) placeHrefs[placeKey] = link.getAttribute("href");
     });
   }
 
@@ -127,21 +125,22 @@
   // Render the grid from state
   function renderGrid() {
     grid.innerHTML = "";
-    var items = []; // each: {type: 'shop'|'stall'|'quest'|'downtime'|'cartographer'|'graveyard'|'filler', ...}
+    var items = []; // each: {type: 'place'|'stall'|'filler', ...}
 
     // Places with their gaps
-    order.forEach(function (placeId, idx) {
+    order.forEach(function (placeKey, idx) {
       var gap = gaps[idx];
       for (var g = 0; g < gap; g++) {
         items.push({ type: "filler", index: items.length });
       }
       items.push({
         type: "place",
-        placeId: placeId,
-        name: placeNames[placeId],
-        color: placeColors[placeId] || "parchment",
-        building: placeBuildings[placeId] || "general_store",
-        symbol: placeSymbols[placeId] || "",
+        placeKey: placeKey,
+        name: placeNames[placeKey],
+        color: placeColors[placeKey] || "parchment",
+        building: placeBuildings[placeKey] || "general_store",
+        symbol: placeSymbols[placeKey] || "",
+        kind: placeKinds[placeKey] || "shop",
         isOpen: openFlags[idx],
       });
     });
@@ -173,18 +172,19 @@
     var docFrag = document.createDocumentFragment();
     items.forEach(function (item, i) {
       var li;
-      if (item.type === "shop") {
+      if (item.type === "place") {
         li = document.createElement("li");
-        li.className = "wm-street-lot wm-shop-card--" + item.color;
+        li.className = "wm-street-lot wm-place-card--" + item.color;
         if (!item.isOpen) li.classList.add("wm-street-lot--closed");
-        li.dataset.lot = "shop";
-        li.dataset.shopId = item.placeId;
+        li.dataset.lot = "place";
+        li.dataset.placeKey = item.placeKey;
+        li.dataset.placeKind = item.kind;
         li.dataset.open = item.isOpen ? "1" : "0";
         li.draggable = true;
 
         var a = document.createElement("a");
         a.className = "wm-street-link";
-        a.href = placeHrefs[item.placeId] || ("/" + clubSlug + "/shops/" + item.placeId + "/");
+        a.href = placeHrefs[item.placeKey] || ("/" + clubSlug + "/places/" + item.placeKey + "/");
 
         var building = document.createElement("span");
         building.className = "wm-building wm-building--" + item.building;
@@ -209,40 +209,6 @@
         li.appendChild(a);
       } else if (item.type === "stall") {
         li = item.node;
-      } else if (item.type === "place") {
-        li = document.createElement("li");
-        li.className = "wm-street-lot wm-place-card--" + item.color;
-        if (!item.isOpen) li.classList.add("wm-street-lot--closed");
-        li.dataset.lot = "place";
-        li.dataset.placeId = item.placeId;
-        li.dataset.open = item.isOpen ? "1" : "0";
-        li.draggable = true;
-
-        var a = document.createElement("a");
-        a.className = "wm-street-link";
-        a.href = placeHrefs[item.placeId] || ("/" + clubSlug + "/places/" + item.placeId + "/");
-
-        var building = document.createElement("span");
-        building.className = "wm-building wm-building--" + item.building;
-        building.setAttribute("aria-hidden", "true");
-        a.appendChild(building);
-
-        var sign = document.createElement("span");
-        sign.className = "wm-street-sign";
-        if (item.symbol) {
-          var sym = document.createElement("span");
-          sym.className = "wm-street-symbol";
-          sym.setAttribute("aria-hidden", "true");
-          sym.textContent = item.symbol;
-          sign.appendChild(sym);
-        }
-        var name = document.createElement("span");
-        name.className = "wm-street-name";
-        name.textContent = item.name;
-        sign.appendChild(name);
-        a.appendChild(sign);
-
-        li.appendChild(a);
       } else {
         // filler
         var key = fillerKeys[(i * 7 + 3) % fillerKeys.length];
@@ -265,28 +231,25 @@
   }
 
   // Re-order the server-rendered gap panel rows to match `order`.
-  // Moves existing DOM nodes (icons, focus survive). Then updates
-  // each row's count and disabled state from `gaps` by slot index.
   function syncGapPanelOrder() {
     var rowsById = {};
     var rows = gapPanel.querySelectorAll(".wm-gap-row");
     rows.forEach(function (row) {
-      rowsById[row.dataset.placeId] = row;
+      rowsById[row.dataset.placeKey] = row;
     });
-    order.forEach(function (placeId) {
-      var row = rowsById[placeId];
+    order.forEach(function (placeKey) {
+      var row = rowsById[placeKey];
       if (row) gapPanel.appendChild(row);
     });
     // Update every row's count/disabled states from its slot index
-    order.forEach(function (placeId, idx) {
-      updateGapRowById(placeId, idx);
+    order.forEach(function (placeKey, idx) {
+      updateGapRowById(placeKey, idx);
     });
   }
 
-  // Update a single gap row's count and disabled states by place id.
-  // Finds the row by data-place-id so it works after rows have been reordered.
-  function updateGapRowById(placeId, idx) {
-    var row = gapPanel.querySelector(".wm-gap-row[data-place-id='" + placeId + "']");
+  // Update a single gap row's count and disabled states by place key.
+  function updateGapRowById(placeKey, idx) {
+    var row = gapPanel.querySelector(".wm-gap-row[data-place-key='" + placeKey + "']");
     if (!row) return;
     var gap = gaps[idx];
     var output = row.querySelector(".wm-gap-count");
@@ -301,10 +264,10 @@
   function syncHiddenInputs() {
     orderInput.value = order.join(",");
     gapInputs.innerHTML = "";
-    order.forEach(function (placeId, idx) {
+    order.forEach(function (placeKey, idx) {
       var input = document.createElement("input");
       input.type = "hidden";
-      input.name = "gap_" + placeId;
+      input.name = "gap_" + placeKey;
       input.value = gaps[idx];
       gapInputs.appendChild(input);
     });
@@ -313,8 +276,11 @@
   // Announce change to screen readers
   function announce(message) {
     statusEl.textContent = message;
-    // Clear after a moment so repeated announcements work
     setTimeout(function () { statusEl.textContent = ""; }, 1000);
+  }
+
+  function nameForPlace(placeKey) {
+    return placeNames[placeKey] || placeKey;
   }
 
   // Handle plus/minus buttons
@@ -323,8 +289,8 @@
     if (!btn) return;
     var row = btn.closest(".wm-gap-row");
     if (!row) return;
-    var placeId = row.dataset.placeId;
-    var idx = order.indexOf(placeId);
+    var placeKey = row.dataset.placeKey;
+    var idx = order.indexOf(placeKey);
     if (idx === -1) return;
 
     var currentGap = gaps[idx];
@@ -340,15 +306,10 @@
       renderGrid();
       syncGapPanelOrder();
       syncHiddenInputs();
-      announce(nameForPlace(placeId) + " now has " + newGap + " blank lot" + (newGap !== 1 ? "s" : "") + " before it");
+      announce(nameForPlace(placeKey) + " now has " + newGap + " blank lot" + (newGap !== 1 ? "s" : "") + " before it");
     }
-    // Keep focus on the pressed button for keyboard users
     btn.focus();
   });
-
-  function nameForPlace(placeId) {
-    return placeNames[placeId] || placeId;
-  }
 
   // Drag and drop (reorders all places, keeps gaps with their slots)
   var dragged = null;
@@ -366,15 +327,13 @@
     dropped = false;
     lot.classList.add("wm-dragging");
     evt.dataTransfer.effectAllowed = "move";
-    evt.dataTransfer.setData("text/plain", lot.dataset.placeId);
+    evt.dataTransfer.setData("text/plain", lot.dataset.placeKey);
   });
 
   grid.addEventListener("dragend", function () {
     if (dragged) {
       dragged.classList.remove("wm-dragging");
     }
-    // If the drag was cancelled (no drop), re-render the grid and gap panel
-    // from state so DOM order matches state order.
     if (!dropped) {
       renderGrid();
       syncGapPanelOrder();
@@ -387,7 +346,7 @@
   grid.addEventListener("dragover", function (evt) {
     evt.preventDefault();
     var over = evt.target.closest("[data-lot]");
-    if (!over || over === dragged || over.dataset.lot !== "place" && over.dataset.lot !== "shop") {
+    if (!over || over === dragged || over.dataset.lot !== "place") {
       return;
     }
     var rect = over.getBoundingClientRect();
@@ -400,17 +359,16 @@
     if (!dragged) return;
     dropped = true;
 
-    // Determine new index
-    var placeLots = Array.from(grid.querySelectorAll("[data-lot]"));
+    var placeLots = Array.from(grid.querySelectorAll("[data-lot='place']"));
     var newIdx = placeLots.indexOf(dragged);
     if (newIdx === -1 || newIdx === draggedIdx) return;
 
     // Move the place in order array, keep gaps at their slots
-    var movedPlaceId = order.splice(draggedIdx, 1)[0];
-    var movedName = placeNames[movedPlaceId];
+    var movedPlaceKey = order.splice(draggedIdx, 1)[0];
+    var movedName = placeNames[movedPlaceKey];
     var movedIsOpen = openFlags.splice(draggedIdx, 1)[0];
-    order.splice(newIdx, 0, movedPlaceId);
-    placeNames[movedPlaceId] = movedName; // redundant but safe
+    order.splice(newIdx, 0, movedPlaceKey);
+    placeNames[movedPlaceKey] = movedName;
     openFlags.splice(newIdx, 0, movedIsOpen);
     // gaps array stays the same (gaps belong to slots, not places)
 
