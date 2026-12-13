@@ -89,10 +89,10 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         key="newsletter",
         label="Newsletter",
-        hides="Newsletter features (not yet shipped)",
-        namespaces=(),
+        hides="Newsletter issues, archive, dashboard reminder, and newsletter email",
+        namespaces=("newsletter",),
         url_names=(),
-        depends_on="Toggle applies when newsletter ships",
+        depends_on="Needs sessions on; issues are built from sessions",
     ),
     Feature(
         key="pets",
@@ -115,6 +115,10 @@ FEATURES: tuple[Feature, ...] = (
 # Convenience lookups
 FEATURE_KEYS: tuple[str, ...] = tuple(f.key for f in FEATURES)
 FEATURES_BY_KEY: dict[str, Feature] = {f.key: f for f in FEATURES}
+
+
+TOWN_URL_NAME = "shops:index"
+TOWN_FEATURES = ("shops", "quests", "downtime", "map", "graveyard")
 
 
 def feature_for_url_name(url_name: str) -> str | None:
@@ -196,6 +200,18 @@ def feature_enabled(club, key: str) -> bool:
         return True
     disabled = _disabled_keys(club)
     return key not in disabled
+
+
+def town_enabled(club) -> bool:
+    """Town is available while any of its building kinds is enabled."""
+    return any(feature_enabled(club, key) for key in TOWN_FEATURES)
+
+
+def url_enabled(club, url_name: str) -> bool:
+    if url_name == TOWN_URL_NAME:
+        return town_enabled(club)
+    key = feature_for_url_name(url_name)
+    return key is None or feature_enabled(club, key)
 
 
 def enabled_features(club) -> list[str]:

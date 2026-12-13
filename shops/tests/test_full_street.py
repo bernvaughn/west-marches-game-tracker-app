@@ -64,7 +64,8 @@ def test_empty_street():
     assert street_lots([]) == []
 
 
-def test_filler_hidden_and_links(login, player, club, other_club):
+def test_filler_hidden_and_links(login, player, club, other_club, club_features_off):
+    club_features_off(club, "map", "graveyard")
     open_shop(club, "One", street_position=2)
     open_shop(club, "Two", street_position=5)
     Shop.objects.create(club=club, name="Shut")

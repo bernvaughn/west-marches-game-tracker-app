@@ -38,7 +38,8 @@ def street(body):
     return body[body.index('<ul class="wm-street"') :]
 
 
-def test_order_by_position_name_id(login, player, club):
+def test_order_by_position_name_id(login, player, club, club_features_off):
+    club_features_off(club, "map", "graveyard")
     open_shop(club, "Zed", street_position=1)
     open_shop(club, "Beta", street_position=2)
     open_shop(club, "Alpha", street_position=2)

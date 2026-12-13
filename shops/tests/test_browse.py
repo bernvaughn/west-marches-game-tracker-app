@@ -31,9 +31,10 @@ def test_index_lists_open_only(login, player, club, shop, always_open, closed_sh
 
 
 @pytest.mark.story("C1")
-def test_index_empty_state(login, player, club, shop):
+def test_index_empty_state(login, player, club, shop, club_features_off):
+    club_features_off(club, "map", "graveyard")
     body = login(player).get(url("index", club)).content.decode()
-    assert "No shops are open today." in body
+    assert "Nothing is open in town today." in body
 
 
 @pytest.mark.story("C1")
