@@ -50,16 +50,17 @@ def post_edit(request, club_slug, session_pk):
         )
 
     # Build award items (filter by rarity: RARE, VERY_RARE, LEGENDARY)
+    # Exclude awards that have been reversed (entry has reversals)
     from items.rarity import Rarity
     from ledger.models import LedgerEntry, LedgerLine
 
-    # Get reversed lines first (entries where reverses is not null)
-    reversed_line_pks = set(
-        LedgerLine.objects.filter(
-            entry__kind=LedgerEntry.Kind.AWARD,
-            entry__date=start_date,
-            entry__club=session.club,
-            entry__reverses__isnull=False,
+    # Get PKs of entries that have been reversed (i.e., have reversals)
+    reversed_entry_pks = set(
+        LedgerEntry.objects.filter(
+            kind=LedgerEntry.Kind.AWARD,
+            date=start_date,
+            club=session.club,
+            reversals__isnull=False,
         ).values_list("pk", flat=True)
     )
 
@@ -69,7 +70,7 @@ def post_edit(request, club_slug, session_pk):
             entry__date=start_date,
             entry__club=session.club,
         )
-        .exclude(pk__in=reversed_line_pks)
+        .exclude(entry__pk__in=reversed_entry_pks)
         .filter(item__rarity__in=[Rarity.RARE, Rarity.VERY_RARE, Rarity.LEGENDARY])
         .select_related("entry__character", "item")
     )
@@ -167,7 +168,7 @@ def post_edit(request, club_slug, session_pk):
                     # Update the issue's selection with custom lines
                     selection = issue.selection
                     custom_entries = []
-                    # Use stable IDs based on line content + counter
+                    # Use stable IDs based on line content hash
                     for line in custom_lines:
                         import hashlib
 

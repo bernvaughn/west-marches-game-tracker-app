@@ -126,7 +126,7 @@ def test_post_edit_death_appears_only_same_day(issue, nl_club, nl_gm, nl_session
 
 
 @pytest.mark.django_db
-def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl_session):
+def test_post_edit_award_rare_appears_only_same_day(issue, nl_club, nl_gm, nl_session):
     """Test that rare award appears only on the session day."""
     session = nl_session
 
@@ -175,14 +175,13 @@ def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl
         quantity=2,
     )
 
-    # Create a reversed award on a different day (reversal via entry.reverses)
+    # Create another award on a different day (NOT a reversal)
     other_day = session.starts_at.date() + timedelta(days=1)
     other_entry = LedgerEntry.objects.create(
         club=session.club,
         date=other_day,
         character=character,
         kind=LedgerEntry.Kind.AWARD,
-        reverses=entry,  # This entry is reversed by entry
     )
     other_ll = LedgerLine.objects.create(
         entry=other_entry,
@@ -269,3 +268,167 @@ def test_post_edit_award_common_excluded(issue, nl_club, nl_gm, nl_session):
 
     award_keys = {item["key"] for item in awards_section["items"]}
     assert f"award:{ll.pk}" not in award_keys
+
+
+@pytest.mark.django_db
+def test_post_edit_award_reversed_excluded(issue, nl_club, nl_gm, nl_session):
+    """Test that awards reversed by a later entry are excluded from the newsletter."""
+    session = nl_session
+
+    from accounts.models import Membership, User
+    from items.models import Item
+    from items.rarity import Rarity
+    from ledger.models import LedgerEntry, LedgerLine
+    from player_characters.models import Character
+
+    # Create a character for the ledger entry
+    owner_user = User.objects.create_user(
+        email="char_owner4@example.com",
+        password="pw",
+        display_name="Char Owner 4",
+    )
+    owner_membership = Membership.objects.create(
+        user=owner_user,
+        club=session.club,
+    )
+    character = Character.objects.create(
+        name="Test Character 4",
+        level=1,
+        class_option=None,
+        club=session.club,
+        owner=owner_membership,
+    )
+
+    # Create a rare item
+    rare_item = Item.objects.create(
+        club=session.club,
+        name="Rare Shield",
+        rarity=Rarity.RARE,
+        value_cp=2000,
+    )
+
+    # Create a ledger entry and line for the session day with rare item
+    entry = LedgerEntry.objects.create(
+        club=session.club,
+        date=session.starts_at.date(),
+        character=character,
+        kind=LedgerEntry.Kind.AWARD,
+    )
+    ll = LedgerLine.objects.create(
+        entry=entry,
+        item=rare_item,
+        quantity=1,
+    )
+
+    # Create a REVERSAL entry that reverses the award on the SAME day
+    reversal_entry = LedgerEntry.objects.create(
+        club=session.club,
+        date=session.starts_at.date(),
+        character=character,
+        kind=LedgerEntry.Kind.REVERSAL,
+        reverses=entry,  # This entry reverses the award
+    )
+    reversal_ll = LedgerLine.objects.create(
+        entry=reversal_entry,
+        item=rare_item,
+        quantity=-1,
+    )
+
+    # Reload issue
+    issue.refresh_from_db()
+
+    # Build document
+    from newsletter.post_content import build
+
+    doc = build(issue)
+    sections = doc.get("sections", [])
+    awards_section = next((s for s in sections if s["key"] == "awards"), None)
+    assert awards_section is not None
+
+    award_keys = {item["key"] for item in awards_section["items"]}
+    # The original award should be excluded because it was reversed
+    assert f"award:{ll.pk}" not in award_keys
+    # The reversal line is not an award kind, so it shouldn't appear either
+    assert f"award:{reversal_ll.pk}" not in award_keys
+
+
+@pytest.mark.django_db
+def test_post_edit_award_reversed_on_later_day_excluded(issue, nl_club, nl_gm, nl_session):
+    """Test that awards reversed by a later-day entry are excluded from the newsletter."""
+    session = nl_session
+
+    from accounts.models import Membership, User
+    from items.models import Item
+    from items.rarity import Rarity
+    from ledger.models import LedgerEntry, LedgerLine
+    from player_characters.models import Character
+
+    # Create a character for the ledger entry
+    owner_user = User.objects.create_user(
+        email="char_owner5@example.com",
+        password="pw",
+        display_name="Char Owner 5",
+    )
+    owner_membership = Membership.objects.create(
+        user=owner_user,
+        club=session.club,
+    )
+    character = Character.objects.create(
+        name="Test Character 5",
+        level=1,
+        class_option=None,
+        club=session.club,
+        owner=owner_membership,
+    )
+
+    # Create a rare item
+    rare_item = Item.objects.create(
+        club=session.club,
+        name="Rare Armor",
+        rarity=Rarity.RARE,
+        value_cp=3000,
+    )
+
+    # Create a ledger entry and line for the session day with rare item
+    entry = LedgerEntry.objects.create(
+        club=session.club,
+        date=session.starts_at.date(),
+        character=character,
+        kind=LedgerEntry.Kind.AWARD,
+    )
+    ll = LedgerLine.objects.create(
+        entry=entry,
+        item=rare_item,
+        quantity=1,
+    )
+
+    # Create a REVERSAL entry on a LATER day that reverses the award
+    later_day = session.starts_at.date() + timedelta(days=2)
+    reversal_entry = LedgerEntry.objects.create(
+        club=session.club,
+        date=later_day,
+        character=character,
+        kind=LedgerEntry.Kind.REVERSAL,
+        reverses=entry,  # This entry reverses the award from session day
+    )
+    reversal_ll = LedgerLine.objects.create(
+        entry=reversal_entry,
+        item=rare_item,
+        quantity=-1,
+    )
+
+    # Reload issue
+    issue.refresh_from_db()
+
+    # Build document
+    from newsletter.post_content import build
+
+    doc = build(issue)
+    sections = doc.get("sections", [])
+    awards_section = next((s for s in sections if s["key"] == "awards"), None)
+    assert awards_section is not None
+
+    award_keys = {item["key"] for item in awards_section["items"]}
+    # The original award should be excluded because it was reversed (even on a later day)
+    assert f"award:{ll.pk}" not in award_keys
+    assert f"award:{reversal_ll.pk}" not in award_keys

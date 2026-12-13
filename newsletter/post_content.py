@@ -47,24 +47,24 @@ def build(issue):
     from items.rarity import Rarity
     from ledger.models import LedgerEntry, LedgerLine
 
-    # Get reversed lines first
-    reversed_lines = set()
-    for line in LedgerLine.objects.filter(
-        entry__kind=LedgerEntry.Kind.AWARD,
-        entry__date=start_date,
-        entry__club=club,
-    ):
-        if line.entry.reverses is not None:
-            reversed_lines.add(line.pk)
+    # Get PKs of entries that have been reversed (i.e., have reversals)
+    reversed_entry_pks = set(
+        LedgerEntry.objects.filter(
+            kind=LedgerEntry.Kind.AWARD,
+            date=start_date,
+            club=club,
+            reversals__isnull=False,
+        ).values_list("pk", flat=True)
+    )
 
-    # Now get award lines that are not reversed and have rarity RARE or above
+    # Now get award lines that are NOT from reversed entries and have rarity RARE or above
     award_lines = (
         LedgerLine.objects.filter(
             entry__kind=LedgerEntry.Kind.AWARD,
             entry__date=start_date,
             entry__club=club,
         )
-        .exclude(pk__in=reversed_lines)
+        .exclude(entry__pk__in=reversed_entry_pks)
         .filter(item__rarity__in=[Rarity.RARE, Rarity.VERY_RARE, Rarity.LEGENDARY])
         .select_related("entry__character", "item")
     )

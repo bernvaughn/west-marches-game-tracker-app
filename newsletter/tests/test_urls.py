@@ -127,7 +127,7 @@ class TestStubAccess:
         for name in IMPLEMENTED_VIEWS:
             url = reverse(name, kwargs=_kwargs(name, nl_club, issue, nl_session))
             response = client.get(url)
-            # publish is POST-only, so GET returns 405; correct returns 200; pre_edit returns 200; post_edit returns 200
+            # publish is POST-only, so GET returns 405; correct, pre_edit, post_edit return 200
             assert response.status_code != 501, name
 
 
