@@ -95,6 +95,7 @@ def test_town_buildings_follow_street_order_then_stalls(
             assert f'id="town-{building_id}"' not in body
 
 
+@pytest.mark.browser
 @pytest.mark.story("U247")
 @pytest.mark.story("U248")
 @pytest.mark.story("U254")

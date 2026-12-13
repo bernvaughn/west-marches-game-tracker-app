@@ -116,14 +116,12 @@ def index(request, club_slug):
             continue
         if status == "ended":
             q.notice_label = "Ended"
-            q.notice_url = None
+            q.notice_url = reverse("quests:detail", args=[request.club.slug, q.pk])
         elif status == "upcoming":
             if not can_see_upcoming:
                 continue
             q.notice_label = "Not posted yet"
-            q.notice_url = (
-                reverse("quests:edit", args=[request.club.slug, q.pk]) if is_admin else None
-            )
+            q.notice_url = reverse("quests:detail", args=[request.club.slug, q.pk])
         else:
             q.notice_label = "Full"
             q.notice_url = reverse("quests:detail", args=[request.club.slug, q.pk])
@@ -196,6 +194,12 @@ def detail(request, club_slug, pk):
         elif not missing and left != 0 and club_left != 0 and turnin_rows:
             stamp = "ready"
     quest.tilt = _tilt(quest)
+    # Add Find in town URL for live quests with club slots remaining
+    find_in_town_url = None
+    if club_left is None or club_left > 0:
+        find_in_town_url = (
+            reverse("shops:index", args=[request.club.slug]) + f"#town-quest-{quest.pk}"
+        )
     return render(
         request,
         "quests/play/detail.html",
@@ -211,6 +215,7 @@ def detail(request, club_slug, pk):
             "club_left": club_left,
             "is_admin": _is_admin(request),
             "lock_url": lock_url,
+            "find_in_town_url": find_in_town_url,
         },
     )
 

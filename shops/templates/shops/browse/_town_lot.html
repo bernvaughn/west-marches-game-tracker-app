@@ -2,7 +2,8 @@
   {% with shop=lot.shop %}
   <li id="{{ lot.dom_id }}" class="wm-street-lot wm-shop-card--{{ lot.color }}">
     <a class="wm-street-link" href="{% url 'shops:detail' club.slug shop.id %}"
-       aria-label="Shop: {{ shop.name }}{% if shop.sold_out %}, sold out{% endif %}{% if shop.closing_soon_on %}, closing soon{% endif %}">
+       aria-label="Shop: {{ shop.name }}{% if shop.sold_out %}, sold out{% endif %}{% if shop.closing_soon_on %}, closing soon{% endif %}"
+       title="{{ shop.name }}" data-wm-tooltip>
       {% include "shops/_building.html" with key=lot.building %}
       <span class="wm-street-sign">
         {% include "shops/browse/_town_kind_sign.html" with kind_icon="shop" kind_label="Shop" sign_color=lot.place_kind.sign_color %}
@@ -34,7 +35,8 @@
   {% with stall=lot.stall %}
   <li id="{{ lot.dom_id }}" class="wm-street-lot wm-street-lot--stall{% if stall.is_dead %} wm-street-lot--memorial{% endif %}">
     <a class="wm-street-link" href="{% url 'shops:player_shop' club.slug stall.pk %}"
-       aria-label="Player stall: {{ stall.name }}'s stall{% if stall.is_dead %}, in memory{% endif %}">
+       aria-label="Player stall: {{ stall.name }}'s stall{% if stall.is_dead %}, in memory{% endif %}"
+       title="{{ stall.name }}'s stall" data-wm-tooltip>
       {% include "shops/_building.html" with key=lot.building %}
       <span class="wm-street-sign">
         {% include "shops/browse/_town_kind_sign.html" with kind_icon="basket" kind_label="Player stall" sign_color=lot.place_kind.sign_color %}
@@ -61,7 +63,8 @@
   {% endif %}
   <li id="{{ lot.dom_id }}" class="wm-street-lot wm-shop-card--{{ lot.color }}">
     <a class="wm-street-link" href="{{ destination }}"
-       aria-label="{{ lot.place_kind.label }}: {{ lot.name }}">
+       aria-label="{{ lot.place_kind.label }}: {{ lot.name }}"
+       title="{{ lot.name }}" data-wm-tooltip>
       {% include "shops/_building.html" with key=lot.building %}
       <span class="wm-street-sign">
         {% include "shops/browse/_town_kind_sign.html" with kind_icon=lot.place_kind.icon kind_label=lot.place_kind.label sign_color=lot.place_kind.sign_color %}

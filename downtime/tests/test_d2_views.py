@@ -69,6 +69,12 @@ def test_admin_edits_and_deletes_entry(login, club, club_admin, action, entries)
             "entries-TOTAL_FORMS": "2",
             "entries-INITIAL_FORMS": "2",
             "entries-0-id": str(entries[0].pk),
+            "entries-0-label": "Rolls",
+            "entries-0-weight": "3",
+            "entries-0-order": "0",
+            "entries-0-coins": "10",
+            "entries-0-items-TOTAL_FORMS": "0",
+            "entries-0-items-INITIAL_FORMS": "0",
             "entries-1-id": str(entries[1].pk),
             "entries-1-label": "Nothing",
             "entries-1-weight": "1",
@@ -88,14 +94,20 @@ def test_admin_edits_and_deletes_entry(login, club, club_admin, action, entries)
 
 def test_admin_edits_and_deletes_entry_without_items(login, club, club_admin, action):
     c = login(club_admin)
+    # First create an entry to delete
+    from downtime.models import DowntimeEntry
+
+    entry = DowntimeEntry.objects.create(action=action, label="To delete", weight=1, order=0)
     data = form_data(
         name="Bakery",
         **{
             "entries-TOTAL_FORMS": "1",
             "entries-INITIAL_FORMS": "1",
-            "entries-0-id": str(action.pk),
+            "entries-0-id": str(entry.pk),
             "entries-0-label": "Rolls",
-            "entries-1-DELETE": "on",
+            "entries-0-weight": "1",
+            "entries-0-order": "0",
+            "entries-0-DELETE": "on",
             "entries-0-items-TOTAL_FORMS": "0",
             "entries-0-items-INITIAL_FORMS": "0",
             "entries-0-items-0-item": "",
@@ -254,6 +266,10 @@ def test_find_in_town_link_on_action_card(login, club, player, character, action
     """Test that Find in town link appears on action cards."""
     # Ensure the action has a primary key
     assert action.pk is not None
+    # Add a plain entry so the action appears in the play view
+    from downtime.models import DowntimeEntry
+
+    DowntimeEntry.objects.create(action=action, label="Test outcome", outcome=None)
     # Create a result to ensure the action is valid
     services.award(character, 1)
     # The actual test checks that the link is present in the HTML response

@@ -3,7 +3,8 @@
 {% block title %}Quests{% endblock %}
 {% block content %}
 {% url 'quests:manage' club.slug as manage_url %}
-{% include "components/page_header.html" with title="Quests" subtitle="Bring the items on a notice to claim its reward." back_url="{% url 'shops:index' club.slug %}" back_label="Back to Town" action_url=manage_url action_label="Manage quests" %}
+{% url 'shops:index' club.slug as town_url %}
+{% include "components/page_header.html" with title="Quests" subtitle="Bring the items on a notice to claim its reward." back_url=town_url back_label="Back to Town" action_url=manage_url action_label="Manage quests" %}
 {% if celebration %}
 <section class="wm-quest-celebration" aria-labelledby="quest-celebration-title">
   <div data-fanfare data-container-icon="📜">

@@ -2,6 +2,7 @@
   Quest notice. Context: quest, character (optional), stamp ("ready"/"done"/None), progress (rows + missing_total, board only),
   heading ("h1" or "h2"), large (bool), hide_title (bool: the page header shows the name), faded (bool), link_url (optional),
   label (optional faded badge text), turn_in_url (optional board-only POST URL for ready quests).
+  Also accepts find_in_town_url and club_left for the "Find in town" link.
 {% endcomment %}
 <article class="wm-notice wm-notice--tilt-{{ quest.tilt|add:2 }}{% if large %} wm-notice--large{% endif %}{% if faded %} wm-notice--faded{% endif %}">
   <span class="wm-notice-pin" aria-hidden="true"></span>
@@ -12,8 +13,8 @@
       {% if link_url %}
         <a href="{{ link_url }}">{{ quest.name }}</a>
       {% endif %}
-      {% if quest.find_in_town_url %}
-        <a href="{{ quest.find_in_town_url }}" class="wm-notice-find-in-town" title="Find in town">{{ quest.name }}</a>
+      {% if find_in_town_url %}
+        <a href="{{ find_in_town_url }}" class="wm-notice-find-in-town" title="Find in town" data-wm-tooltip>{{ quest.name }}</a>
       {% endif %}
     <{{ heading|default:"h2" }}>
   {% endif %}
