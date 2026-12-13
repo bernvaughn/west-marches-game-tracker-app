@@ -1,0 +1,116 @@
+/* Newsletter issue page: screen layout and print layout (U305, U312).
+
+   Screen: wraps at phone width (360 px) so long titles and unbroken item
+   text never cause sideways scroll.
+   Print: hides site chrome and actions, black on white, no breaks inside
+   the masthead or a section.
+*/
+
+.newsletter-wrap {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.newsletter-masthead {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.newsletter-section {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  margin-bottom: 1.5rem;
+}
+
+.newsletter-section h2 {
+  margin-bottom: 0.5rem;
+}
+
+.newsletter-section ul {
+  list-style: disc;
+  margin-left: 1.5rem;
+  margin-bottom: 0;
+}
+
+.newsletter-section li {
+  margin-bottom: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.newsletter-recap p {
+  margin-bottom: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.newsletter-empty {
+  color: var(--bs-secondary-color, #666);
+  font-style: italic;
+}
+
+.newsletter-actions {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btn-print {
+  /* Native button, styled like a secondary action. */
+}
+
+@media print {
+  /* Hide site chrome and anything interactive. */
+  .site-header,
+  .no-print,
+  .no-print *,
+  .newsletter-actions,
+  button,
+  .btn,
+  [data-wm-print],
+  .wm-skip-link,
+  .wm-shortcuts,
+  .club-switcher,
+  .offcanvas,
+  .modal,
+  .toast,
+  .wm-site-footer {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  .newsletter-masthead,
+  .newsletter-masthead *,
+  .newsletter-section,
+  .newsletter-section * {
+    color: black !important;
+    background: white !important;
+    border-color: black !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .newsletter-section {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .newsletter-masthead {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Keep the layout in normal block flow so pages break naturally. */
+  .newsletter-wrap {
+    max-width: none;
+    overflow-wrap: normal;
+  }
+
+  .newsletter-section ul {
+    list-style: disc;
+    margin-left: 1.5rem;
+  }
+}

@@ -216,8 +216,8 @@ class TestPreferencesPage:
         content = response.content.decode()
         # Welcome and password should have "Always on" badge, no checkbox
         assert content.count("Always on") == 2
-        # Should have one preference form per switchable kind (2 for member)
-        assert len(preference_forms(content)) == 2
+        # Should have one preference form per switchable kind (3 for member)
+        assert len(preference_forms(content)) == 3
 
     def test_reminder_and_notice_default_on(self, client, membership):
         """Reminder and notice default to on (show 'On' badge and 'Turn off' button)."""
@@ -357,12 +357,12 @@ class TestPreferencesPage:
         response = client.get(url)
 
         content = response.content.decode()
-        # Two preference forms for member (reminder, notice)
+        # Three preference forms for member (reminder, notice, newsletter)
         forms = preference_forms(content)
-        assert len(forms) == 2
+        assert len(forms) == 3
         # Each form has a hidden kind input
         kind_values = [f.find("input", {"name": "kind"})["value"] for f in forms]
-        assert set(kind_values) == {"reminder", "notice"}
+        assert set(kind_values) == {"reminder", "notice", "newsletter"}
 
     def test_post_from_rendered_form_saves_correct_kind(self, client, membership):
         """POST with the data from a rendered form saves only that kind."""

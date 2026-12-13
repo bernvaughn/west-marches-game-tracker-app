@@ -43,6 +43,7 @@ PROVIDER_FEATURES: dict[str, str] = {
     "map": "map",
     "next_session": "sessions",
     "last_session": "sessions",
+    "newsletter": "newsletter",
 }
 
 

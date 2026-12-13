@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load accounts_tags coins %}
+{% block title %}Corral · {{ club.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Corral" subtitle=character.name %}
+{% if read_only_reason %}
+<div class="alert alert-info wm-alert" role="status">
+  {% include "components/icon.html" with name="info-circle-fill" %}
+  <div>{{ read_only_reason }}</div>
+</div>
+{% endif %}
+{% if character is None %}
+<p>Pick a character.</p>
+{% elif not page_obj.paginator.count %}
+{% include "components/empty_state.html" with text="No pets yet. Your game master can award one." %}
+{% else %}
+<div class="wm-card-grid">
+  {% for pet in page_obj %}
+    {% include "pets/corral_card.html" with pet=pet can_act=can_act can_manage=can_manage club_slug=club.slug %}
+  {% endfor %}
+</div>
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="wm-history-pager" aria-label="Pages">
+  {% if page_obj.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="{% querystring page=page_obj.previous_page_number %}">Previous</a>{% endif %}
+  <span class="wm-history-pager-count">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="btn btn-sm btn-outline-secondary" href="{% querystring page=page_obj.next_page_number %}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+{% endblock %}
