@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins units %}
+{% load coins units static %}
 {% block title %}{% if shop %}Edit {{ shop.name }}{% else %}New shop{% endif %}{% endblock %}
 {% block content %}
 {% url 'shops:manage_list' club.slug as back_url %}
@@ -13,7 +13,7 @@
 <tbody>
 {% for row in rows %}
 <tr>
-<td>{{ row.stock.item.name }}{% if row.stock.quantity == 0 %} (Sold out){% endif %}{% if row.stock.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}</td>
+<td>{{ row.stock.item.name }}{% if row.stock.item.base_item_id %} {% include "shops/_enchanted_parts.html" with item=row.stock.item %}{% endif %}{% if row.stock.quantity == 0 %} (Sold out){% endif %}{% if row.stock.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}</td>
 <td class="num">{% if row.stock.item.is_stacked %}{{ row.stock.item|bundle_label:row.stock.bundle_units }}{% else %}—{% endif %}</td>
 <td class="num">{{ row.stock.item.value_cp|coins }}</td>
 <td class="num">{% if row.stock.quantity is None %}Unlimited{% else %}{{ row.stock.quantity }}{% endif %}</td>
@@ -31,4 +31,7 @@
 </table></div>
 </section>
 {% endif %}
+{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'js/shop_departments.js' %}"></script>
 {% endblock %}

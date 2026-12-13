@@ -13,7 +13,7 @@
 @media (min-width: 576px) { .wm-player-shop-figure .wm-building { width: 160px; height: 160px; } }
 .wm-street-lot--filler .wm-street-link:hover { transform: none; }
 @media (min-width: 768px) { .wm-street { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
-.wm-street-lot { position: relative; margin: 0; padding: 0; min-width: 0; }
+.wm-street-lot { position: relative; margin: 0; padding: 0; min-width: 0; scroll-margin-top: var(--wm-space-8); }
 /* Each lot paints its own road segment; with no column gap they join into one band per row. */
 .wm-street-lot::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--wm-street-road-height);
@@ -34,11 +34,19 @@
    style attribute, so CSP style-src 'self' does not block it). Relative to this
    CSS file: static/css/areas/ -> static/shops/buildings/. */
 .wm-building--apothecary { --wm-building-src: url('../../shops/buildings/apothecary.svg'); }
+.wm-building--building_site { --wm-building-src: url('../../shops/buildings/building_site.svg'); }
+.wm-building--caravan { --wm-building-src: url('../../shops/buildings/caravan.svg'); }
 .wm-building--chapel { --wm-building-src: url('../../shops/buildings/chapel.svg'); }
+.wm-building--cottage_raising { --wm-building-src: url('../../shops/buildings/cottage_raising.svg'); }
+.wm-building--crossroads { --wm-building-src: url('../../shops/buildings/crossroads.svg'); }
+.wm-building--drover { --wm-building-src: url('../../shops/buildings/drover.svg'); }
 .wm-building--general_store { --wm-building-src: url('../../shops/buildings/general_store.svg'); }
 .wm-building--guild_hall { --wm-building-src: url('../../shops/buildings/guild_hall.svg'); }
 .wm-building--inn { --wm-building-src: url('../../shops/buildings/inn.svg'); }
+.wm-building--pack_train { --wm-building-src: url('../../shops/buildings/pack_train.svg'); }
 .wm-building--player_stall { --wm-building-src: url('../../shops/buildings/player_stall.svg'); }
+.wm-building--road_out { --wm-building-src: url('../../shops/buildings/road_out.svg'); }
+.wm-building--shepherd { --wm-building-src: url('../../shops/buildings/shepherd.svg'); }
 .wm-building--smithy { --wm-building-src: url('../../shops/buildings/smithy.svg'); }
 .wm-building--stable { --wm-building-src: url('../../shops/buildings/stable.svg'); }
 .wm-building--stall { --wm-building-src: url('../../shops/buildings/stall.svg'); }
@@ -54,6 +62,30 @@
 .wm-street-name { overflow-wrap: break-word; hyphens: auto; min-width: 0; max-width: 100%; }
 .wm-building-swatch .wm-building { width: 64px; height: 64px; color: var(--wm-shop-parchment-deep); }
 @media (prefers-reduced-motion: reduce) { .wm-street-link { transition: none; } .wm-street-link:hover { transform: none; } }
+
+/* :target highlight for "Find in town" links (U242).
+   When a building is targeted via fragment, it lifts and gets a visible ring.
+   Reduced motion keeps the static highlight but suppresses transitions. */
+.wm-street-lot:target .wm-street-link {
+  transform: translateY(-6px);
+  box-shadow: 0 0 0 3px var(--wm-accent), 0 8px 24px rgba(0,0,0,.15);
+  z-index: 10;
+}
+.wm-street-lot:target .wm-building {
+  filter: drop-shadow(0 0 6px var(--wm-accent));
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-street-lot:target .wm-street-link {
+    transform: translateY(-3px);
+    box-shadow: 0 0 0 3px var(--wm-accent);
+    transition: none;
+  }
+  .wm-street-lot:target .wm-building {
+    filter: drop-shadow(0 0 4px var(--wm-accent));
+    transition: none;
+  }
+}
+
 @media (max-width: 1199px) {
   .wm-street-link { padding-left: var(--wm-space-1); padding-right: var(--wm-space-1); }
   .wm-street-sign { font-size: var(--wm-text-xs); }
@@ -277,7 +309,79 @@
   /* Phone: fold "Amount in stock" under the item name; hide the column.
      Child 4 is Amount because Weight's th stays in the DOM at this breakpoint. */
   .wm-shop-stock .wm-stock-qty, .wm-shop-stock thead th:nth-child(4) { display: none; }
-  .wm-stock-qty-inline { display: block; }
+  /* Compact stock row on phones: name + info icon on line 1, stock note as small
+     muted text on line 2, wish star in a fixed right-hand slot beside the price.
+     Desktop rules are untouched; every control keeps a 44 px tap target. */
+  .wm-shop-stock td:first-child {
+    display: grid;
+    grid-template-columns: 1fr var(--wm-size-touch);
+    column-gap: var(--wm-space-2);
+    row-gap: 0;
+    padding: 0.25rem var(--wm-space-1);
+  }
+  .wm-shop-stock .wm-stock-name {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--wm-space-1);
+    min-width: 0;
+  }
+  /* Keep the info icon on line 1 with the name. Visible box stays 28 px;
+     border-box padding would shrink the tap area, so the 44 x 44 px hit area
+     lives in a centred ::after overlay (same pattern as .form-check-input). */
+  .wm-shop-stock .wm-stock-name .wm-item-info {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    position: relative;
+  }
+  .wm-shop-stock .wm-stock-name .wm-item-info::after {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: var(--wm-size-touch);
+    height: var(--wm-size-touch);
+    transform: translate(-50%, -50%);
+  }
+  .wm-shop-stock .wm-stock-qty-inline {
+    display: block;
+    font-size: var(--wm-text-xs);
+    color: var(--wm-text-muted);
+    line-height: 1.2;
+    margin: 0;
+  }
+  /* Star: fixed right slot. Visible box shrinks to 28 px; the ::after overlay
+     keeps a 44 px hit area without overlapping the name cell. */
+  .wm-shop-stock .wm-wish-form {
+    grid-column: 2;
+    margin: 0;
+    width: var(--wm-size-touch);
+    height: var(--wm-size-touch);
+  }
+  .wm-shop-stock .wm-wish-form .wm-favorite-btn {
+    position: relative;
+    width: 1.75rem;
+    height: 1.75rem;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+  }
+  .wm-shop-stock .wm-wish-form .wm-favorite-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: var(--wm-size-touch);
+    height: var(--wm-size-touch);
+    transform: translate(-50%, -50%);
+  }
+  /* Align the price and Buy button with the top of the item name, not the row middle. */
+  .wm-shop-stock td { vertical-align: top; }
+  /* Keep the "Need N more" note small so it does not add a line. */
+  .wm-shop-stock .wm-shop-need {
+    font-size: var(--wm-text-xs);
+    line-height: 1.2;
+    margin: 0;
+    max-width: 6rem;
+  }
 }
 @media (min-width: 576px) {
   .wm-stock-qty-inline { display: none; }
@@ -365,8 +469,201 @@
   text-decoration: underline;
 }
 
+/* ---- Kind signs (T9): label + icon on each Town building ---- */
+.wm-kind-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wm-space-1);
+  min-width: 0;
+  font-size: var(--wm-text-xs);
+  line-height: 1.1;
+  text-align: center;
+}
+.wm-kind-sign .wm-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.wm-kind-sign-label {
+  overflow-wrap: break-word;
+  hyphens: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.wm-kind-sign--warning {
+  color: var(--wm-warning);
+  background-color: var(--wm-warning-bg);
+}
+.wm-kind-sign--ocean {
+  color: var(--wm-shop-ocean-deep);
+  background-color: var(--wm-shop-ocean-soft);
+}
+.wm-kind-sign--stall {
+  color: var(--wm-stall-deep);
+  background-color: var(--wm-stall-soft);
+}
+.wm-kind-sign--violet {
+  color: var(--wm-shop-violet-deep);
+  background-color: var(--wm-shop-violet-soft);
+}
+.wm-kind-sign--slate {
+  color: var(--wm-shop-slate-deep);
+  background-color: var(--wm-shop-slate-soft);
+}
+.wm-kind-sign--rose {
+  color: #9f1239;
+  background-color: #ffe4e6;
+}
+
+/* ---- Kind filter chips (T9) ---- */
+.wm-kind-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wm-space-2);
+  margin-bottom: var(--wm-space-4);
+  align-items: center;
+}
+.wm-kind-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-1);
+  padding: var(--wm-space-1) var(--wm-space-3);
+  background: var(--wm-neutral-bg);
+  color: var(--wm-text);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm);
+  font-size: var(--wm-text-sm);
+  text-decoration: none;
+}
+.wm-kind-chip:hover {
+  background: var(--wm-hover-bg);
+  border-color: var(--wm-border-strong);
+}
+.wm-kind-chip--selected {
+  background: var(--wm-primary);
+  color: var(--wm-on-primary);
+  border-color: var(--wm-primary);
+}
+.wm-kind-chip--selected::after {
+  content: " \2713";
+}
+.wm-kind-chip:focus-visible {
+  outline: var(--wm-focus-outline);
+  outline-offset: 2px;
+}
+
 /* Disabled submit button */
 .wm-form-actions .btn:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+/* ---- Departments widget (U259) ----
+   One select per slot, with move/remove/add buttons added by JS.
+*/
+.wm-departments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wm-space-2);
+}
+
+.wm-department-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--wm-space-2);
+  flex-wrap: wrap;
+}
+
+.wm-department-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-1);
+  margin: 0;
+  font-size: var(--wm-text-sm);
+  font-weight: 500;
+  color: var(--wm-text);
+  min-width: 8rem;
+}
+
+.wm-department-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--wm-text-xs);
+  font-weight: 600;
+  color: var(--wm-on-primary);
+  background: var(--wm-primary);
+  border-radius: var(--wm-radius-sm);
+}
+
+.wm-department-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wm-department-retired {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--wm-text-xs);
+  font-weight: 500;
+  color: var(--wm-warning);
+  background: var(--wm-warning-bg);
+  border: 1px solid var(--wm-warning);
+  border-radius: var(--wm-radius-sm);
+  padding: 1px var(--wm-space-2);
+  white-space: nowrap;
+}
+
+.wm-dept-buttons {
+  flex-shrink: 0;
+}
+
+.wm-dept-buttons .btn {
+  min-width: var(--wm-size-touch);
+  min-height: var(--wm-size-touch);
+  padding: 0 var(--wm-space-2);
+}
+
+.wm-department-add {
+  min-height: 2rem;
+}
+
+.wm-dept-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-1);
+}
+
+@media (max-width: 575.98px) {
+  .wm-department-label {
+    min-width: 6rem;
+    font-size: var(--wm-text-xs);
+  }
+  .wm-department-slot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wm-dept-buttons {
+    width: 100%;
+    justify-content: center;
+  }
+  .wm-department-select {
+    width: 100%;
+  }
+}
+
+@media print {
+  .wm-dept-buttons,
+  .wm-department-add {
+    display: none;
+  }
+  .wm-department-slot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--wm-space-1);
+    break-inside: avoid;
+  }
 }

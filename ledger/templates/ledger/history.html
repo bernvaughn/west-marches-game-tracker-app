@@ -8,22 +8,41 @@
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
   <thead><tr><th>Date</th><th>Kind</th><th>Note</th><th>Lines</th><th class="wm-col-optional">By</th></tr></thead>
   <tbody>
-  {% for e in entries %}
+  {% for row in entries %}
   <tr>
-    <td class="wm-date">{{ e.date|date }}</td>
-    <td>{{ e.get_kind_display }} (#{{ e.id }}){% if e.reverses_id %} <span class="wm-badge wm-badge--neutral">reverses #{{ e.reverses_id }}</span>{% endif %}</td>
-    <td>{% include "ledger/_note.html" %}</td>
+    <td class="wm-date">{{ row.date|date }}</td>
+    <td>{{ row.kind_display }} (#{{ row.id }}){% if row.reverses_id %} <span class="wm-badge wm-badge--neutral">reverses #{{ row.reverses_id }}</span>{% endif %}</td>
+    <td>
+      {% if row.kind == "result" %}
+        <ol class="wm-path">
+          {% for step in row.path %}
+          <li>{{ step.prompt_text }} – {{ step.choice_label }}</li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        {% include "ledger/_note.html" with e=row.entry %}
+      {% endif %}
+    </td>
     <td>
       <ul class="wm-ledger-lines">
-        {% for line in e.lines.all %}
-        <li>
-          {% if line.item %}<span class="{% if line.quantity > 0 %}wm-credit{% else %}wm-debit{% endif %}">{{ line|signed_units }} {% include "items/_item_name.html" with item=line.item info=True %}</span>{% endif %}
-          {% if line.coins %}<span class="{% if line.coins > 0 %}wm-credit{% else %}wm-debit{% endif %}">{% if line.coins > 0 %}+{% endif %}{{ line.coins|coins }}</span>{% endif %}
-        </li>
-        {% endfor %}
+        {% if row.kind == "result" %}
+          {% for line in row.lines %}
+          <li>
+            {% if line.item %}<span class="{% if line.quantity > 0 %}wm-credit{% else %}wm-debit{% endif %}">{{ line.signed_units }} {% include "items/_item_name.html" with item=line.item info=True %}</span>{% endif %}
+            {% if line.coins %}<span class="{% if line.coins > 0 %}wm-credit{% else %}wm-debit{% endif %}">{% if line.coins > 0 %}+{% endif %}{{ line.coins|coins }}</span>{% endif %}
+          </li>
+          {% endfor %}
+        {% else %}
+          {% for line in row.lines %}
+          <li>
+            {% if line.item %}<span class="{% if line.quantity > 0 %}wm-credit{% else %}wm-debit{% endif %}">{{ line|signed_units }} {% include "items/_item_name.html" with item=line.item info=True %}</span>{% endif %}
+            {% if line.coins %}<span class="{% if line.coins > 0 %}wm-credit{% else %}wm-debit{% endif %}">{% if line.coins > 0 %}+{% endif %}{{ line.coins|coins }}</span>{% endif %}
+          </li>
+          {% endfor %}
+        {% endif %}
       </ul>
     </td>
-    <td class="wm-col-optional">{% if e.created_by %}{{ e.created_by.display_name|default:e.created_by.email }}{% else %}System{% endif %}{% if e.via_agent %} {% include "components/badge.html" with text="agent" %}{% endif %}</td>
+    <td class="wm-col-optional">{% if row.created_by %}{{ row.created_by.display_name|default:row.created_by.email }}{% else %}System{% endif %}{% if row.via_agent %} {% include "components/badge.html" with text="agent" %}{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>

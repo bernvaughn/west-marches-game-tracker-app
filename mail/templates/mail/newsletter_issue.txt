@@ -1,0 +1,23 @@
+{% autoescape off %}
+{{ club.name }} newsletter: {{ session.title }}{% if kind == "pre" %} (before){% else %} (after){% endif %}
+
+{{ document.recap }}
+
+{% for section in document.sections %}
+{{ section.heading }}
+{% for item in section.items %}
+- {{ item.title }}{% if item.detail %}: {{ item.detail }}{% endif %}
+{% endfor %}
+
+{% endfor %}
+
+View online: {{ issue_url }}
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% if extra_text %}
+{{ extra_text }}
+{% endif %}
+{% endautoescape %}

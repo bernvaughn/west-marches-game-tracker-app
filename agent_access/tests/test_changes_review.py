@@ -179,6 +179,7 @@ def test_approve_uses_edited_payload(club_admin, club, gm_connection):
         "start_date": None,
         "end_date": None,
         "entries": [],
+        "building": "inn",
     }
     change, _ = propose(conn, "downtime_action_create", payload)
 

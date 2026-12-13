@@ -62,7 +62,7 @@ def test_my_shops_tab_exists(client_without_recent_shops, club, shop_a, shop_b, 
     """Test that the Player Shops tab appears on the shop street page."""
     body = client_without_recent_shops.get(url("index", club)).content.decode()
     assert "Player Shops" in body
-    assert "All Shops" in body
+    assert ">All</a>" in body
 
 
 @pytest.mark.story("S11")
@@ -72,7 +72,7 @@ def test_my_shops_tab_filters_to_recent_shops(
     """Test that Player Shops tab shows only recent shops."""
     # Initially no recent shops, Player Shops should show empty state
     body = client_without_recent_shops.get(url("index", club) + "?tab=my_shops").content.decode()
-    assert "No shops are open today." in body
+    assert "Nothing is open in town today." in body
 
     # Add shop_a to recent shops in session
     session = client_without_recent_shops.session
@@ -153,7 +153,7 @@ def test_max_10_recent_shops(client_without_recent_shops, club, shop_a, shop_b, 
     # View should handle it gracefully (JS limits to 10, but view just filters)
     body = client_without_recent_shops.get(url("index", club) + "?tab=my_shops").content.decode()
     # Since these are fake IDs, no shops should match
-    assert "No shops are open today." in body
+    assert "Nothing is open in town today." in body
 
 
 @pytest.mark.story("S11")
@@ -179,14 +179,14 @@ def test_no_character_no_tabs(login, club, shop_a):
 
     body = c.get(url("index", club)).content.decode()
     assert "Player Shops" not in body
-    assert "All Shops" not in body
+    assert ">All</a>" not in body
 
 
 @pytest.mark.story("S11")
 def test_my_shops_empty_when_no_recent(client_without_recent_shops, club, shop_a, shop_b, shop_c):
     """Test that Player Shops shows empty state when no recent shops."""
     body = client_without_recent_shops.get(url("index", club) + "?tab=my_shops").content.decode()
-    assert "No shops are open today." in body
+    assert "Nothing is open in town today." in body
 
 
 @pytest.mark.story("S11")

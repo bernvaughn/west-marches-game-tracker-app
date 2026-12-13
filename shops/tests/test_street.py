@@ -38,7 +38,8 @@ def street(body):
     return body[body.index('<ul class="wm-street"') :]
 
 
-def test_order_by_position_name_id(login, player, club):
+def test_order_by_position_name_id(login, player, club, club_features_off):
+    club_features_off(club, "map", "graveyard")
     open_shop(club, "Zed", street_position=1)
     open_shop(club, "Beta", street_position=2)
     open_shop(club, "Alpha", street_position=2)
@@ -77,16 +78,20 @@ def test_same_html_every_load(login, player, club):
 
 
 def test_every_building_has_an_svg_and_no_strays():
-    assert 8 <= len(KEYS) <= 10
+    assert len(KEYS) == 18
     assert Shop._meta.get_field("building").default == "general_store"
     assert {p.name for p in BUILDINGS.iterdir()} == {f"{k}.svg" for k in KEYS} | {
         "player_stall.svg"
     }
+    css = (
+        Path(__file__).resolve().parent.parent.parent / "static" / "css" / "areas" / "shops.css"
+    ).read_text()
     for key in KEYS:
         assert finders.find(f"shops/buildings/{key}.svg"), key
         text = (BUILDINGS / f"{key}.svg").read_text()
         assert 'viewBox="0 0 160 160"' in text and 'fill="currentColor"' in text
         assert not re.search(r"stroke|style=|class=|#[0-9a-fA-F]{3,6}", text), key
+        assert f".wm-building--{key}" in css, key
 
 
 def test_street_position_default():

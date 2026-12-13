@@ -1,0 +1,26 @@
+{% load accounts_tags %}
+{% include "components/section_open.html" with title="Newsletter" id="section-newsletter" %}
+{% include "components/card_open.html" %}
+<div class="wm-toolbar mb-3">
+  <a class="btn btn-outline-primary" href="{{ pre_edit_url }}">Pre-session editor</a>
+  <a class="btn btn-outline-primary" href="{{ post_edit_url }}">Post-session editor</a>
+</div>
+{% if issues %}
+<ul class="wm-card-grid" role="list">
+  {% for issue in issues %}
+  <li>
+    <a class="wm-card" href="{% url 'newsletter:issue' club.slug issue.pk %}">
+      <div class="wm-card-body">
+        <div>{{ issue.display_title }}</div>
+        <br>
+        <span class="wm-badge wm-badge--neutral">{{ issue.get_kind_display }}</span>
+      </div>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="text-muted">No published issues for this session yet.</p>
+{% endif %}
+{% include "components/card_close.html" %}
+{% include "components/section_close.html" %}

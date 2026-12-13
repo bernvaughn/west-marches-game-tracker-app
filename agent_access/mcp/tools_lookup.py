@@ -444,7 +444,7 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
         raise ToolError(f"No downtime action with id {action_id} in this club.")
     today = timezone.localdate()
 
-    entries_qs = action.entries.prefetch_related("items__item").order_by("order", "id")
+    entries_qs = action.plain_entries().prefetch_related("items__item").order_by("order", "id")
     entries = list(entries_qs)
     entry_chances = chances(entries)
 

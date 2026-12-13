@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="currentColor" fill-rule="evenodd">
+  <path d="M2 160V98H8V104H38V98H44V104H74V98H80V160zM8 112H38V124H8zM44 112H74V124H44zM8 130H38V160H8zM44 130H74V160H44zM106 160V100H100L130 54L160 100H154V160zM116 160V122H144V160zM124 80h12v10h-12z"/>
+  <g data-figure="">
+    <path d="M14 140H32V152H14z"/>
+    <path d="M15 152h3v8h-3zM20 152h3v8h-3zM27 152h3v8h-3zM32 152h3v8h-3z"/>
+    <path d="M32 138L40 142V150L32 148z"/>
+    <path d="M32 138L33 133L36 139z"/>
+    <path d="M14 141L11 152L14 150z"/>
+  </g>
+  <g data-figure="">
+    <path d="M49 140H67V152H49z"/>
+    <path d="M50 152h3v8h-3zM55 152h3v8h-3zM62 152h3v8h-3zM67 152h3v8h-3z"/>
+    <path d="M67 138L75 142V150L67 148z"/>
+    <path d="M67 138L68 133L71 139z"/>
+    <path d="M49 141L46 152L49 150z"/>
+  </g>
+  <g data-figure="">
+    <path d="M84.5 124C84.5 120.96 86.96 118.5 90 118.5C93.04 118.5 95.5 120.96 95.5 124C95.5 127.04 93.04 129.5 90 129.5C86.96 129.5 84.5 127.04 84.5 124z"/>
+    <path d="M83 160L86 133H94L97 160z"/>
+    <path d="M99 160V128H102V160z"/>
+  </g>
+</svg>

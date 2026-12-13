@@ -109,7 +109,7 @@ def _downtime_result(aria):
     from downtime.models import DowntimeAction, DowntimeResult
 
     action = DowntimeAction.objects.filter(club=aria.club, name="Work at a bakery").first()
-    entry = action.entries.first() if action else None
+    entry = action.plain_entries().first() if action else None
     if entry:
         DowntimeResult.objects.get_or_create(
             character=aria, action=action, defaults={"entry": entry}
@@ -450,6 +450,14 @@ EXCLUDED = {
     "pets:remove": "Stub page; P4 builds the real remove action.",
     "pets:reassign": "Stub page; P4 builds the real reassign action.",
     "pets:sell": "Stub page; P5 builds the real sell action.",
+    # Newsletter stub views return 501; screenshots deferred to later slices.
+    "newsletter:archive": "Stub view returning 501; not built yet.",
+    "newsletter:issue": "Stub view returning 501; not built yet.",
+    "newsletter:preview": "Stub view returning 501; not built yet.",
+    "newsletter:pre_edit": "Stub view returning 501; not built yet.",
+    "newsletter:post_edit": "Stub view returning 501; not built yet.",
+    "newsletter:publish": "Stub view returning 501; not built yet.",
+    "newsletter:correct": "Stub view returning 501; not built yet.",
 }
 
 
@@ -587,6 +595,8 @@ def _build_pages() -> list[Page]:
             lambda d: reverse("items:index", args=[d.slug]) + "?q=rope",
         ),
         P("items-tags", "club_admin", _c("items:tags")),
+        P("items-enchantments", "club_admin", _c("items:enchantments")),
+        P("items-enchantment-create", "club_admin", _c("items:enchantment_create")),
         P("items-create", "gm", _c("items:create")),
         P("items-detail", "alice", _c("items:detail", "item.pk")),
         P("items-where-to-buy", "alice", _c("items:where_to_buy", "item.pk")),
@@ -805,6 +815,7 @@ def _build_pages() -> list[Page]:
         P("shops-sell-modal", "alice", _c("shops:detail", "caravan.pk"), action="sell_modal"),
         # items
         P("items-references", "gm", _c("items:references")),
+        P("items-spell-scrolls", "club_admin", _c("items:spell_scrolls")),
         P(
             "items-where-to-buy-modal",
             "alice",

@@ -1,0 +1,75 @@
+{% if lot.shop %}
+  {% with shop=lot.shop %}
+  <li id="{{ lot.dom_id }}" class="wm-street-lot wm-shop-card--{{ lot.color }}">
+    <a class="wm-street-link" href="{% url 'shops:detail' club.slug shop.id %}"
+       aria-label="Shop: {{ shop.name }}{% if shop.sold_out %}, sold out{% endif %}{% if shop.closing_soon_on %}, closing soon{% endif %}"
+       title="{{ shop.name }}" data-wm-tooltip>
+      {% include "shops/_building.html" with key=lot.building %}
+      <span class="wm-street-sign">
+        {% include "shops/browse/_town_kind_sign.html" with kind_icon="shop" kind_label="Shop" sign_color=lot.place_kind.sign_color %}
+        <span class="wm-street-name">{{ shop.name }}</span>
+        {% if shop.symbol %}<span class="wm-street-symbol" aria-hidden="true">{{ shop.symbol }}</span>{% endif %}
+        {% if shop.pk in recent_shop_ids %}
+          <span class="wm-badge wm-badge--warning wm-recent-badge" aria-label="Recent">★ Recent</span>
+        {% endif %}
+        {% if shop.closing_soon_on %}
+          <span class="wm-closing-ribbon">Closing soon</span>
+        {% endif %}
+        {% if shop.sold_out %}
+          <span class="wm-sold-out-ribbon{% if shop.closing_soon_on %} wm-sold-out-ribbon--stacked{% endif %}" title="This shop has sold out">Sold out</span>
+        {% endif %}
+        {% if shop.leave_notice %}
+          <span class="wm-leave-note{% if shop.leave_notice.closing_soon %} wm-leave-note--soon{% endif %}">
+            {{ shop.leave_notice.label }}
+            {% if shop.leave_notice.closing_soon %}<span class="visually-hidden"> (open until {{ shop.leave_notice.date_text }})</span>{% endif %}
+          </span>
+        {% endif %}
+        <span class="wm-favorite-wrapper">
+          {% include "shops/browse/_star_button.html" with lot=lot is_favorite=lot.is_favorite club=club character=character %}
+        </span>
+      </span>
+    </a>
+  </li>
+  {% endwith %}
+{% elif lot.stall %}
+  {% with stall=lot.stall %}
+  <li id="{{ lot.dom_id }}" class="wm-street-lot wm-street-lot--stall{% if stall.is_dead %} wm-street-lot--memorial{% endif %}">
+    <a class="wm-street-link" href="{% url 'shops:player_shop' club.slug stall.pk %}"
+       aria-label="Player stall: {{ stall.name }}'s stall{% if stall.is_dead %}, in memory{% endif %}"
+       title="{{ stall.name }}'s stall" data-wm-tooltip>
+      {% include "shops/_building.html" with key=lot.building %}
+      <span class="wm-street-sign">
+        {% include "shops/browse/_town_kind_sign.html" with kind_icon="basket" kind_label="Player stall" sign_color=lot.place_kind.sign_color %}
+        <span class="wm-street-name">{{ stall.name }}'s stall</span>
+        {% include "shops/_memorial.html" with character=stall %}
+        <span class="wm-favorite-wrapper">
+          {% include "shops/browse/_star_button.html" with lot=lot is_favorite=lot.is_favorite club=club character=character %}
+        </span>
+      </span>
+    </a>
+  </li>
+  {% endwith %}
+{% elif lot.is_blank %}
+  {% include "shops/browse/_street_filler.html" with key=lot.shape %}
+{% else %}
+  {% if lot.kind == "quest" %}
+    {% url 'quests:detail' club.slug lot.place.id as destination %}
+  {% elif lot.kind == "downtime" %}
+    {% url 'downtime:play' club.slug as destination %}
+  {% elif lot.kind == "cartographer" %}
+    {% url 'map:index' club.slug as destination %}
+  {% elif lot.kind == "graveyard" %}
+    {% url 'characters:fallen' club.slug as destination %}
+  {% endif %}
+  <li id="{{ lot.dom_id }}" class="wm-street-lot wm-shop-card--{{ lot.color }}">
+    <a class="wm-street-link" href="{{ destination }}"
+       aria-label="{{ lot.place_kind.label }}: {{ lot.name }}"
+       title="{{ lot.name }}" data-wm-tooltip>
+      {% include "shops/_building.html" with key=lot.building %}
+      <span class="wm-street-sign">
+        {% include "shops/browse/_town_kind_sign.html" with kind_icon=lot.place_kind.icon kind_label=lot.place_kind.label sign_color=lot.place_kind.sign_color %}
+        <span class="wm-street-name">{{ lot.name }}</span>
+      </span>
+    </a>
+  </li>
+{% endif %}

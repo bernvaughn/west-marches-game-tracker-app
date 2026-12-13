@@ -19,6 +19,7 @@
 .wm-wheel-swatch--6 { background: var(--wm-info); }
 .wm-wheel-swatch--7 { background: var(--wm-success); }
 .wm-wheel-swatch--8 { background: var(--wm-warning); }
+.wm-wheel-swatch--secret { background: var(--wm-neutral); }
 .wm-wheel-result[hidden] { display: none; }
 /* Particle canvas overlay sitting on top of the wheel svg. */
 .wm-wheel-particles { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 1; pointer-events: none; z-index: 1; display: block; }

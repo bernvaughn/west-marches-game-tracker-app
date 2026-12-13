@@ -3,13 +3,16 @@
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .downtime_action import (
+    BUILDING_LABELS,
     _parse_date,
+    fields_match,
+    validate_building,
     validate_dates,
     validate_description,
     validate_name,
 )
 from .quest import (
-    FIELDS,
+    CREATE_FIELDS,
     _date_iso,
     find_quest,
     full_snapshot,
@@ -26,6 +29,7 @@ from .quest import (
 )
 
 EDITABLE = [
+    "building",
     "description",
     "start_date",
     "end_date",
@@ -37,6 +41,7 @@ EDITABLE = [
 
 FIELD_LABELS = {
     "name": "Name",
+    "building": "Building",
     "description": "Description",
     "start_date": "Start date",
     "end_date": "End date",
@@ -65,7 +70,7 @@ def validate(club, raw: dict) -> dict:
     """
     errors = {}
 
-    unknown = set(raw.keys()) - set(FIELDS) - {"name", "requirements", "rewards"}
+    unknown = set(raw.keys()) - set(CREATE_FIELDS) - {"name", "requirements", "rewards"}
     if unknown:
         errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
 
@@ -84,7 +89,7 @@ def validate(club, raw: dict) -> dict:
     provided = [field for field in EDITABLE if field in raw]
     if not provided:
         message = (
-            "At least one of description, start_date, end_date, "
+            "At least one of building, description, start_date, end_date, "
             "max_completions, max_per_character, requirements or rewards "
             "must be provided."
         )
@@ -93,6 +98,12 @@ def validate(club, raw: dict) -> dict:
     cleaned = {}
     if name:
         cleaned["name"] = name
+
+    if "building" in raw:
+        try:
+            cleaned["building"] = validate_building(raw["building"])
+        except ChangeInvalid as exc:
+            errors["building"] = str(exc)
 
     if "description" in raw:
         try:
@@ -194,7 +205,7 @@ def apply(change, actor):
 
     # Stale check: current fields, requirements and rewards must match the snapshot.
     current = full_snapshot(quest)
-    if current != change.before:
+    if not fields_match(current, change.before):
         raise ChangeInvalid(
             "This quest changed since it was proposed. Open it again and re-propose.",
         )
@@ -204,6 +215,8 @@ def apply(change, actor):
             continue
         if field == "description":
             quest.description = value
+        elif field == "building":
+            quest.building = value
         elif field == "start_date":
             quest.start_date = _parse_date(value)
         elif field == "end_date":
@@ -242,7 +255,7 @@ def undo(change, actor) -> None:
     if quest is None:
         raise ChangeNotUndoable("The quest no longer exists")
 
-    if quest_fields(quest) != {k: change.applied[k] for k in FIELDS}:
+    if not fields_match(quest_fields(quest), change.applied, details=("requirements", "rewards")):
         raise ChangeNotUndoable("The quest was edited after it was updated")
 
     if requirements_snapshot(quest) != change.applied.get("requirements", []):
@@ -259,6 +272,8 @@ def undo(change, actor) -> None:
             continue
         if field == "description":
             quest.description = value
+        elif field == "building":
+            quest.building = value
         elif field == "start_date":
             quest.start_date = _parse_date(value)
         elif field == "end_date":
@@ -279,12 +294,17 @@ def diff(change) -> list[DiffRow]:
     rows = []
     before = change.before or {}
     payload = change.effective_payload or {}
-    for field in FIELDS:
+    for field in CREATE_FIELDS:
+        previous = before.get(field)
+        proposed = payload.get(field, previous)
+        if field == "building":
+            previous = BUILDING_LABELS.get(previous)
+            proposed = BUILDING_LABELS.get(proposed)
         rows.append(
             DiffRow(
                 label=FIELD_LABELS[field],
-                before=fmt_value(before.get(field)),
-                after=fmt_value(payload.get(field, before.get(field))),
+                before=fmt_value(previous),
+                after=fmt_value(proposed),
             )
         )
     rows.extend(

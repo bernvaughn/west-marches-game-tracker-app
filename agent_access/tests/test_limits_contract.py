@@ -149,6 +149,12 @@ def test_limits_table_contains_all_keys():
         "max_idempotency_key",
         "max_pending_per_connection",
         "max_stock_lines",
+        "max_starting_lines",
+        "max_line_quantity",
+        "max_choice_group",
+        "starting_level_min",
+        "starting_level_max",
+        "magic_bands",
         "max_limit",
         "default_list_limit",
         "min_cost",
@@ -168,6 +174,7 @@ def test_limits_table_contains_all_keys():
         "shop_colors",
         "shop_silhouettes",
         "shop_buildings",
+        "buildings",
         "coin_units",
     }
     assert set(LIMITS.keys()) == expected
@@ -320,6 +327,12 @@ def test_limits_keys_unchanged_no_coin_range_key_added():
         "max_idempotency_key",
         "max_pending_per_connection",
         "max_stock_lines",
+        "max_starting_lines",
+        "max_line_quantity",
+        "max_choice_group",
+        "starting_level_min",
+        "starting_level_max",
+        "magic_bands",
         "max_limit",
         "default_list_limit",
         "min_cost",
@@ -339,6 +352,7 @@ def test_limits_keys_unchanged_no_coin_range_key_added():
         "shop_colors",
         "shop_silhouettes",
         "shop_buildings",
+        "buildings",
         "coin_units",
     }
     assert set(LIMITS.keys()) == expected

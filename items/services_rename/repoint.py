@@ -5,7 +5,7 @@ from collections.abc import Callable
 from django.db.models import F
 
 from agent_access.models import ProposedItem, ProposedLine
-from downtime.models import DowntimeEntryItem
+from downtime.models import AdventureChoice, DowntimeEntryItem
 from items.models import (
     ContainerOpening,
     ContainerSlot,
@@ -43,6 +43,7 @@ def _repoint_fk(source: Item, target: Item, log: Callable[[str], None]) -> dict[
         ("questrequirement_set", QuestRequirement, "item", None),
         ("questreward_set", QuestReward, "item", None),
         ("downtimeentryitem_set", DowntimeEntryItem, "item", None),
+        ("adventurechoice_set", AdventureChoice, "gate_item", None),
         ("proposedline_set", ProposedLine, "item", None),
         (
             "startingequipmentclassline_set",

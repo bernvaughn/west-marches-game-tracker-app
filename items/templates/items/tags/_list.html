@@ -1,5 +1,12 @@
 {% load accounts_tags %}
 
+{% if gated_retired_tags %}
+{% include "components/alert.html" with level="warning" title="Retired tags still in use" text="The following retired tags still gate adventure choices. They remain evaluated and cannot be retired or deleted until the gate is changed." %}
+{% for gated in gated_retired_tags %}
+<div class="mb-2"><strong>{{ gated.tag.name }}</strong> gates {{ gated.gate_total }} adventure choice{{ gated.gate_total|pluralize }}.</div>
+{% endfor %}
+{% endif %}
+
 <div class="wm-table-scroll">
   <table class="table table-striped align-middle wm-data-table">
     <thead>

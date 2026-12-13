@@ -4,7 +4,8 @@
 {% block content %}
 <script src="{% static 'js/downtime_wheel.js' %}" defer></script>
 <script src="{% static 'js/downtime_filters.js' %}" defer></script>
-{% include "components/page_header.html" with title="Downtime" subtitle="Spend downtime points on an action." %}
+{% url 'shops:index' club.slug as town_url %}
+{% include "components/page_header.html" with title="Downtime" subtitle="Spend downtime points on an action." back_url=town_url back_label="Back to Town" %}
 {% if not character %}
 {% include "components/alert.html" with text="You need a character to spend downtime points." %}
 {% endif %}
