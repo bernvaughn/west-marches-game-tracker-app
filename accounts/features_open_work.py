@@ -32,7 +32,7 @@ def open_work_counts(club, key: str) -> list[tuple[str, int]]:
     elif key == "stats":
         return [("No open work", 0)]
     elif key == "newsletter":
-        return [("No open work", 0)]
+        return _newsletter_open_work(club)
     elif key == "pets":
         return [("No open work", 0)]
     elif key == "graveyard":
@@ -125,6 +125,22 @@ def _map_open_work(club) -> list[tuple[str, int]]:
 
     return [
         ("Pending map requests", requested_count),
+    ]
+
+
+def _newsletter_open_work(club) -> list[tuple[str, int]]:
+    """Draft issues and published issues (a published issue awaits nothing)."""
+    from newsletter.models import NewsletterIssue
+
+    issues = NewsletterIssue.objects.for_club(club)
+    draft_count = issues.filter(status=NewsletterIssue.Status.DRAFT).count()
+    published_count = issues.filter(status=NewsletterIssue.Status.PUBLISHED).count()
+
+    if draft_count == 0 and published_count == 0:
+        return [("No open work", 0)]
+    return [
+        ("Draft issues", draft_count),
+        ("Published issues", published_count),
     ]
 
 

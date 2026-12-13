@@ -65,7 +65,7 @@ def test_buy_button_fits_on_phone(live_server):
                     [{"name": "sessionid", "value": session_id, "url": live_server.url}]
                 )
                 page = context.new_page()
-                page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
+                page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/?view=table")
                 page.wait_for_load_state("networkidle")
                 try:
                     if width == 390:

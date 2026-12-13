@@ -440,6 +440,7 @@ def check_shop_index(w: Walker) -> dict | None:
     shop_name = name_el.first.inner_text().strip() if name_el.count() else ""
     shop_path = shop_link.get_attribute("href")
     w.click_nav(shop_link, f"shop lot link: {shop_name}", SHOP_DETAIL_RE)
+    w.goto(f"{shop_path}?view=table", "open shop in table view")
     return {"path": shop_path, "name": shop_name}
 
 

@@ -80,14 +80,24 @@ class FeatureMiddleware:
         if feature_key is None:
             return None  # Not a toggled feature URL
 
-        # Check if the feature is enabled for this club
-        from .features import url_enabled
+        # Find the blocking feature: the URL owner's own switch first, then
+        # the first disabled requirement of that feature (e.g., newsletter
+        # URLs are refused with the Sessions page when sessions is off).
+        from .features import FEATURES_BY_KEY, feature_enabled, url_enabled
 
-        if club is not None and not url_enabled(club, resolver_match.view_name):
-            # Feature is disabled for this club
-            from .features import FEATURES_BY_KEY
+        blocking_key = None
+        if club is not None:
+            if not url_enabled(club, resolver_match.view_name):
+                blocking_key = feature_key
+            else:
+                for required_key in FEATURES_BY_KEY[feature_key].requires:
+                    if not feature_enabled(club, required_key):
+                        blocking_key = required_key
+                        break
 
-            feature = FEATURES_BY_KEY[feature_key]
+        if blocking_key is not None:
+            # Feature (or a requirement) is disabled for this club
+            feature = FEATURES_BY_KEY[blocking_key]
 
             # Check if user is club admin or site admin
             is_admin = False

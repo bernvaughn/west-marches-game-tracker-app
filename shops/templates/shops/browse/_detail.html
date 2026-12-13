@@ -23,6 +23,15 @@
   </div>
 </div>
 <div class="wm-shop-toolbar">
+  {% if rows %}
+    {% if view_mode == "shelves" %}
+  <a class="btn btn-outline-secondary" href="{% url 'shops:detail' club.slug shop.id %}?view=table" role="button">Show table</a>
+  <span class="wm-shop-status" role="status">Showing shelves</span>
+    {% else %}
+  <a class="btn btn-outline-secondary" href="{% url 'shops:detail' club.slug shop.id %}?view=shelves" role="button">Show shelves</a>
+  <span class="wm-shop-status" role="status">Showing table</span>
+    {% endif %}
+  {% endif %}
   {% if rows|length >= 10 %}
   <div class="wm-shop-search-field">
     <label class="wm-shop-search-label" for="shop-stock-q">Search</label>

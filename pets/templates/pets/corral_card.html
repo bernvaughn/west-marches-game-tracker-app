@@ -1,0 +1,64 @@
+{% load accounts_tags coins %}
+<div class="wm-card">
+  <div class="wm-card-body d-flex flex-column gap-2">
+    <div class="d-flex align-items-start gap-2">
+      <span aria-hidden="true" class="wm-pet-symbol">{{ pet.symbol }}</span>
+      <div>
+        <div class="d-flex align-items-baseline gap-1 flex-wrap">
+          <strong>{{ pet.name }}</strong>
+          {% if pet.is_active %}{% include "components/badge.html" with status="success" text="Active" %}{% endif %}
+          {% if pet.shown_to_others %}{% include "components/badge.html" with status="neutral" text="Shown to others" %}{% endif %}
+        </div>
+        <div class="text-muted small">{{ pet.kind }}</div>
+      </div>
+    </div>
+    {% if pet.description %}<p class="small">{{ pet.description }}</p>{% endif %}
+    {% if pet.boon %}<p class="small"><strong>Boon:</strong> {{ pet.boon }}</p>{% endif %}
+    <div class="d-flex justify-content-between align-items-start mt-auto">
+      <span class="small">{{ pet.value_cp|coins }}</span>
+      {% if can_act %}
+        <div class="d-flex flex-wrap gap-1">
+          <form method="post" action="{% url 'pets:activate' club_slug pet.pk %}"
+                hx-post="{% url 'pets:activate' club_slug pet.pk %}" hx-swap="none" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="active" value="{% if pet.is_active %}0{% else %}1{% endif %}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">
+              {% if pet.is_active %}No active pet{% else %}Make active{% endif %}
+            </button>
+          </form>
+          <details class="d-inline">
+            <summary class="btn btn-sm btn-outline-secondary">Rename</summary>
+            <form method="post" action="{% url 'pets:rename' club_slug pet.pk %}" class="mt-2">
+              {% csrf_token %}
+              <input type="text" name="name" value="{{ pet.name }}" maxlength="80"
+                     class="form-control form-control-sm d-inline-block">
+              <button type="submit" class="btn btn-sm btn-outline-secondary mt-1">Rename</button>
+            </form>
+          </details>
+          <form method="post" action="{% url 'pets:show' club_slug pet.pk %}"
+                hx-post="{% url 'pets:show' club_slug pet.pk %}" hx-swap="none"
+                hx-trigger="change from:#shown-{{ pet.pk }}" class="d-inline">
+            {% csrf_token %}
+            <input type="checkbox" name="shown" id="shown-{{ pet.pk }}" value="1" class="form-check-input"
+                   {% if pet.shown_to_others %}checked{% endif %}>
+            <label class="form-check-label small" for="shown-{{ pet.pk }}">Shown to others</label>
+            <noscript>
+              <button type="submit" class="btn btn-sm btn-outline-secondary mt-1">Save</button>
+            </noscript>
+          </form>
+          {% if pet.quote.can_sell %}
+            <a href="{% url 'pets:sell' club_slug pet.pk %}"
+               hx-get="{% url 'pets:sell' club_slug pet.pk %}"
+               hx-target="#app-modal .modal-content" data-app-modal
+               class="btn btn-sm btn-outline-secondary">Sell</a>
+          {% else %}
+            <button class="btn btn-sm btn-outline-secondary" disabled>Sell</button>
+            <div class="text-danger small">{{ pet.quote.reason }}</div>
+          {% endif %}
+        </div>
+      {% elif can_manage %}
+        <a href="{% url 'pets:detail' club_slug pet.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+      {% endif %}
+    </div>
+  </div>
+</div>

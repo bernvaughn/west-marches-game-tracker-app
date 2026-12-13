@@ -120,8 +120,9 @@ def test_every_building_svg_has_a_css_rule():
 
 def test_signs_fit_narrow_lots():
     css = CSS.read_text()
-    assert "overflow-wrap: anywhere" not in css
     screen = css.split("@media print")[0]
     sign_rules = [r for r in screen.split("}") if ".wm-street-sign" in r.split("{")[0]]
     assert sign_rules and all("position: absolute" not in r for r in sign_rules)
     assert "position: static" in sign_rules[0]
+    # Street signs must not use overflow-wrap: anywhere (shelves may use it)
+    assert all("overflow-wrap: anywhere" not in r for r in sign_rules)
