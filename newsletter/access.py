@@ -1,8 +1,13 @@
 """Access control for the newsletter app."""
 
+from functools import wraps
+
 from django.db import IntegrityError, transaction
+from django.shortcuts import render
 from django.utils import timezone
 
+from accounts.features import FEATURES_BY_KEY, feature_enabled
+from accounts.models import Club
 from mail.models import JobRun
 from play_sessions.core import can_manage_sessions
 
@@ -13,9 +18,36 @@ def newsletter_available(club):
     Requires both the newsletter and sessions features to be on. club=None is
     True (all features on), matching feature_enabled.
     """
-    from accounts.features import feature_enabled
-
     return feature_enabled(club, "newsletter") and feature_enabled(club, "sessions")
+
+
+def newsletter_available_decorator(view_func):
+    """Decorator for views that require the newsletter feature to be enabled.
+
+    If the feature is off, returns the feature-off page (HTTP 404).
+    """
+
+    @wraps(view_func)
+    def _wrapped_view(request, *args, **kwargs):
+        club = getattr(request, "club", None)
+        if club is None:
+            # Public URLs: resolve club from the request path
+            slug = kwargs.get("club_slug")
+            if slug:
+                club = Club.objects.filter(slug=slug).first()
+
+        if club is not None and not newsletter_available(club):
+            # Feature is off for this club
+            feature = FEATURES_BY_KEY["newsletter"]
+            return render(
+                request,
+                "accounts/feature_off.html",
+                {"feature": feature, "club": club},
+                status=404,
+            )
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped_view
 
 
 def can_manage(user, club):

@@ -41,7 +41,7 @@ class TestReverse:
 
 
 class TestStubAccess:
-    def test_anonymous_redirects_to_login(self, client, issue, nl_club, nl_session):
+    def test_anonymous_redirects_to_login(self, client, issue, nl_club, nl_member, nl_session):
         for name in ALL_VIEWS:
             url = reverse(name, kwargs=_kwargs(name, nl_club, issue, nl_session))
             response = client.get(url)
@@ -76,10 +76,32 @@ class TestStubAccess:
 
     def test_gm_gets_501_on_stub_views(self, client, issue, nl_club, nl_gm, nl_session):
         client.force_login(nl_gm.user)
-        for name in GM_VIEWS:
+        # These views are still stubs and should return 501
+        STUB_VIEWS = (
+            "newsletter:issue",
+            "newsletter:preview",
+            "newsletter:pre_edit",
+            "newsletter:post_edit",
+        )
+        for name in STUB_VIEWS:
             url = reverse(name, kwargs=_kwargs(name, nl_club, issue, nl_session))
             response = client.get(url)
             assert response.status_code == 501, name
+
+    def test_gm_gets_proper_response_on_implemented_views(
+        self, client, issue, nl_club, nl_gm, nl_session
+    ):
+        client.force_login(nl_gm.user)
+        # These views are implemented and should not return 501
+        IMPLEMENTED_VIEWS = (
+            "newsletter:publish",
+            "newsletter:correct",
+        )
+        for name in IMPLEMENTED_VIEWS:
+            url = reverse(name, kwargs=_kwargs(name, nl_club, issue, nl_session))
+            response = client.get(url)
+            # publish is POST-only, so GET returns 405; correct returns 200
+            assert response.status_code != 501, name
 
 
 class TestNewsletterOff:

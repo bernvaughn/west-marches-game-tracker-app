@@ -1,2 +1,21 @@
-{# Empty GM bar partial. The issue page and preview include it for GMs.
-   The publish slice fills it in. #}
+{# GM bar partial for newsletter issues.
+
+   The issue and club are passed to the template.
+   It shows a Publish form for drafts and a Correct link for published issues.
+   Includes an unchecked checkbox for emailing the issue.
+#}
+
+{% if issue.status == "draft" %}
+    <form method="post" action="{% url 'newsletter:publish' club_slug=club.slug pk=issue.pk %}">
+        {% csrf_token %}
+        <label>
+            <input type="checkbox" name="email_issue" value="on">
+            Email this issue
+        </label>
+        <button type="submit">Publish</button>
+    </form>
+{% else %}
+    <a href="{% url 'newsletter:correct' club_slug=club.slug pk=issue.pk %}" class="btn btn-secondary">
+        Correct
+    </a>
+{% endif %}
