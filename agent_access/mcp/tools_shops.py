@@ -15,7 +15,6 @@ from agent_access.mcp.limits import (
     MAX_STOCK_LINES,
     MAX_TEXT,
 )
-from shops.departments import department_tag_names
 from shops.models import MAX_DEPARTMENTS, Shop
 
 from ._common import (
@@ -132,7 +131,6 @@ def propose_shop(
     With no dates, no rotation is made, so the shop will not show on the street
     or agenda until a rotation holds it.
 
-<<<<<<< HEAD
     Optionally pass ``departments``, an ordered list of club item tag names
     (at most 12), matched case-insensitively after trimming. Unknown, retired,
     repeated or too many names are refused with a clear message. Nothing is
@@ -173,15 +171,6 @@ def propose_shop(
         raise ToolError(f"note must be at most {MAX_NOTE} characters.")
     if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
         raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
-    if departments is not None:
-        if not isinstance(departments, list):
-            raise ToolError("departments must be a list of tag names.")
-        if len(departments) > 12:
-            raise ToolError("A shop can have at most 12 departments.")
-        for idx, d in enumerate(departments):
-            if not isinstance(d, str):
-                raise ToolError(f"departments[{idx}] must be a string.")
-
     if departments is not None:
         if not isinstance(departments, list) or any(
             not isinstance(name, str) for name in departments

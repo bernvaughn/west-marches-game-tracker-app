@@ -395,20 +395,6 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "in reverse order."
     )
 
-    # 16. Shop departments rule. Dropped when shops is off for this club
-    # (key stays present but empty so clients that read it do not break).
-    if shops_off:
-        shop_departments_rule = ""
-    else:
-        shop_departments_rule = (
-            "propose_shop accepts an optional `departments` list of club item tag names "
-            "(at most 12). Items go in the first department whose tag they have. Everything "
-            "else goes in General, shown last. Unknown, retired, or repeated tag names "
-            "are refused. Department validation is case-insensitive. "
-            "get_shop returns `departments` as an ordered list of tag names "
-            "(empty if none). The review page diff shows the ordered list."
-        )
-
     return {
         "tools": tools_out,
         "kinds": kinds_out,
@@ -432,5 +418,4 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "weight_fields_rule": weight_fields_rule,
         "leaves_behind_rule": leaves_behind_rule,
         "bundle_rule": bundle_rule,
-        "shop_departments_rule": shop_departments_rule,
     }
