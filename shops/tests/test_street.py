@@ -82,7 +82,9 @@ def test_every_building_has_an_svg_and_no_strays():
     assert {p.name for p in BUILDINGS.iterdir()} == {f"{k}.svg" for k in KEYS} | {
         "player_stall.svg"
     }
-    css = (Path(__file__).resolve().parent.parent.parent / "static" / "css" / "areas" / "shops.css").read_text()
+    css = (
+        Path(__file__).resolve().parent.parent.parent / "static" / "css" / "areas" / "shops.css"
+    ).read_text()
     for key in KEYS:
         assert finders.find(f"shops/buildings/{key}.svg"), key
         text = (BUILDINGS / f"{key}.svg").read_text()

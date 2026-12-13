@@ -189,13 +189,7 @@ def town_places(club, today):
             )
         )
 
-    quests_on = feature_enabled(club, KINDS["quest"].feature)
-    quests = (
-        Quest.objects.for_club(club).annotate(done=Count("completions"))
-        if quests_on
-        else Quest.objects.for_club(club).none()
-    )
-    for quest in quests:
+    for quest in Quest.objects.for_club(club).annotate(done=Count("completions")):
         visible, reason = _quest_visible(club, quest, today)
         places.append(
             Place(
@@ -303,14 +297,13 @@ def town_lots(places, stalls=(), *, min_gap=0, max_gap=2, stall_gap=1, per_row=S
     items.extend([None] * (size - len(items)))
     lots = []
     for i, item in enumerate(items):
+        shape = FILLER_SHAPES[(i * 7 + 3) % len(FILLER_SHAPES)]
         if item is None:
-            lots.append(
-                Lot(kind="", shape=FILLER_SHAPES[(i * 7 + 3) % len(FILLER_SHAPES)])
-            )
+            lots.append(Lot(kind="", shape=shape))
         elif isinstance(item, Place):
-            lots.append(Lot(kind=item.kind, place=item))
+            lots.append(Lot(kind=item.kind, place=item, shape=shape))
         else:
-            lots.append(Lot(kind="stall", stall=item))
+            lots.append(Lot(kind="stall", stall=item, shape=shape))
     return lots
 
 

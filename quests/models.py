@@ -36,15 +36,15 @@ class Quest(models.Model):
     class Meta:
         ordering = ["name"]
 
+    def __str__(self):
+        return self.name
+
     def save(self, *args, **kwargs):
         # A new quest appends after the club's last place on the street (U243).
         # An explicit non-zero position wins.
         if self._state.adding and not self.street_position:
             self.street_position = next_street_position(self.club)
         super().save(*args, **kwargs)
-
-    def __str__(self):
-        return self.name
 
     def status_on(self, date):
         if self.start_date and date < self.start_date:

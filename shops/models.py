@@ -85,9 +85,7 @@ class TownFixture(models.Model):
         "accounts.Club", on_delete=models.CASCADE, related_name="town_fixtures"
     )
     kind = models.CharField(max_length=16, choices=Kind.choices)
-    building = models.CharField(
-        max_length=24, choices=Building.choices, default=Building.TOWER
-    )
+    building = models.CharField(max_length=24, choices=Building.choices, default=Building.TOWER)
     street_position = models.PositiveSmallIntegerField(
         default=0, help_text="Lower numbers stand first on the street."
     )
