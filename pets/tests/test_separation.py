@@ -29,14 +29,16 @@ def test_pet_not_in_item_list_view():
     call_command("seed_demo", verbosity=0)
     from django.test import Client
     from django.contrib.auth import get_user_model
+    from accounts.models import Club
 
     User = get_user_model()
-    user = User.objects.get(email="gm@example.com")
+    user = User.objects.get(email="admin@example.com")
+    club = Club.objects.get(slug="demo")
     client = Client()
     client.force_login(user)
 
     # Item list view should not contain pet names
-    url = reverse("items:list")
+    url = reverse("items:index", kwargs={"club_slug": club.slug})
     response = client.get(url)
     content = response.content.decode()
     pet_names = Pet.objects.values_list("name", flat=True)
@@ -50,14 +52,16 @@ def test_pet_not_in_item_picker_search():
     call_command("seed_demo", verbosity=0)
     from django.test import Client
     from django.contrib.auth import get_user_model
+    from accounts.models import Club
 
     User = get_user_model()
-    user = User.objects.get(email="gm@example.com")
+    user = User.objects.get(email="admin@example.com")
+    club = Club.objects.get(slug="demo")
     client = Client()
     client.force_login(user)
 
     # Item picker search should not return pets
-    url = reverse("items:picker_search")
+    url = reverse("items:picker_search", kwargs={"club_slug": club.slug})
     response = client.get(url, {"q": "squirrel"})
     content = response.content.decode()
     # Should not find pet "Aria Windrunner" (kind squirrel)
@@ -72,7 +76,7 @@ def test_pet_not_in_inventory():
 
     # PlayerItem should not have any entries that are actually pets
     pet_names = set(Pet.objects.values_list("name", flat=True))
-    player_item_names = set(PlayerItem.objects.values_list("item__name", flat=True))
+    player_item_names = set(PlayerItem.objects.values_list("name", flat=True))
     assert pet_names.isdisjoint(player_item_names)
 
 
@@ -92,26 +96,12 @@ def test_pet_not_in_shop_stock():
 def test_pet_not_in_stalls():
     """Test that pets don't appear in player stalls (JunkMark)."""
     call_command("seed_demo", verbosity=0)
-    from player_items.models import JunkMark
+    from player_characters.models import JunkMark
 
     # JunkMark should not reference pets
     pet_names = set(Pet.objects.values_list("name", flat=True))
     junk_names = set(JunkMark.objects.values_list("item__name", flat=True))
     assert pet_names.isdisjoint(junk_names)
-
-
-@pytest.mark.django_db
-def test_pet_not_in_containers():
-    """Test that pets don't appear in containers."""
-    call_command("seed_demo", verbosity=0)
-    from items.models import ContainerItem
-
-    # ContainerItem should not reference pets
-    pet_names = set(Pet.objects.values_list("name", flat=True))
-    # ContainerItem links to Item, not Pet
-    container_items = ContainerItem.objects.values_list("container__name", flat=True)
-    # This is more about ensuring no cross-contamination
-    pass  # Container logic is separate from pets
 
 
 @pytest.mark.django_db
@@ -138,9 +128,12 @@ def test_pet_not_in_downtime_item_lists():
 @pytest.mark.django_db
 def test_no_quest_form_has_pet_field():
     """Test that no quest form has a pet field."""
+    call_command("seed_demo", verbosity=0)
     from quests.forms import QuestForm
+    from accounts.models import Club
 
-    form = QuestForm()
+    club = Club.objects.get(slug="demo")
+    form = QuestForm(club=club)
     field_names = list(form.fields.keys())
     pet_related = [f for f in field_names if "pet" in f.lower()]
     assert not pet_related, f"Quest form has pet-related fields: {pet_related}"
@@ -149,9 +142,12 @@ def test_no_quest_form_has_pet_field():
 @pytest.mark.django_db
 def test_no_downtime_form_has_pet_field():
     """Test that no downtime form has a pet field."""
+    call_command("seed_demo", verbosity=0)
     from downtime.forms import DowntimeActionForm
+    from accounts.models import Club
 
-    form = DowntimeActionForm()
+    club = Club.objects.get(slug="demo")
+    form = DowntimeActionForm(club=club)
     field_names = list(form.fields.keys())
     pet_related = [f for f in field_names if "pet" in f.lower()]
     assert not pet_related, f"Downtime form has pet-related fields: {pet_related}"
@@ -165,6 +161,7 @@ def test_awarding_pet_leaves_inventory_unchanged():
     from ledger.models import LedgerEntry, LedgerLine
     from pets.models import Pet
     from pets.history import record_history
+    from pets.models import PetHistory
     from player_characters.models import Character
     from django.contrib.auth import get_user_model
 
@@ -190,6 +187,7 @@ def test_awarding_pet_leaves_inventory_unchanged():
         shown_to_others=False,
         status="owned",
     )
+    from pets.history import record_history
     record_history(pet, "awarded", None)
 
     # Counts should be unchanged
@@ -197,16 +195,16 @@ def test_awarding_pet_leaves_inventory_unchanged():
     assert LedgerEntry.objects.count() == initial_ledger_entries
     assert LedgerLine.objects.count() == initial_ledger_lines
 
-    # Clean up
-    pet.delete()
+    # Clean up - can't delete due to AppendOnlyModel, but test DB is rolled back anyway
 
 
 @pytest.mark.django_db
 def test_item_has_no_fk_to_pet():
     """Test that Item model has no ForeignKey to Pet."""
-    item_fields = [f.name for f in Item._meta.get_fields()]
-    pet_fks = [f for f in pet_fields if "pet" in f.name.lower()]
-    assert not pet_related, f"Item has pet-related fields: {pet_fks}"
+    from items.models import Item
+    item_fields = Item._meta.get_fields()
+    pet_fks = [f for f in item_fields if "pet" in f.name.lower()]
+    assert not pet_fks, f"Item has pet-related fields: {pet_fks}"
 
 
 @pytest.mark.django_db
@@ -214,7 +212,7 @@ def test_pet_has_no_fk_to_item():
     """Test that Pet model has no ForeignKey to Item."""
     from pets.models import Pet
 
-    pet_fields = [f.name for f in Pet._meta.get_fields()]
+    pet_fields = Pet._meta.get_fields()
     item_fks = [f for f in pet_fields if "item" in f.name.lower()]
     # sale_entry is a OneToOneField to LedgerEntry, not Item
     # That's fine - it's for the sale ledger entry
@@ -227,14 +225,16 @@ def test_pet_not_in_shop_shelves():
     call_command("seed_demo", verbosity=0)
     from django.test import Client
     from django.contrib.auth import get_user_model
+    from accounts.models import Club
 
     User = get_user_model()
-    user = User.objects.get(email="gm@example.com")
+    user = User.objects.get(email="admin@example.com")
+    club = Club.objects.get(slug="demo")
     client = Client()
     client.force_login(user)
 
     # Shop shelves view should not contain pet names
-    url = reverse("shops:street")
+    url = reverse("shops:index", kwargs={"club_slug": club.slug})
     response = client.get(url)
     content = response.content.decode()
     pet_names = Pet.objects.values_list("name", flat=True)
@@ -248,15 +248,17 @@ def test_pet_not_in_item_detail():
     call_command("seed_demo", verbosity=0)
     from django.test import Client
     from django.contrib.auth import get_user_model
+    from accounts.models import Club
 
     User = get_user_model()
-    user = User.objects.get(email="gm@example.com")
+    user = User.objects.get(email="admin@example.com")
+    club = Club.objects.get(slug="demo")
     client = Client()
     client.force_login(user)
 
     # Item detail should not show pet info
     item = Item.objects.first()
-    url = reverse("items:detail", args=[item.pk])
+    url = reverse("items:detail", kwargs={"club_slug": club.slug, "pk": item.pk})
     response = client.get(url)
     content = response.content.decode()
     pet_names = Pet.objects.values_list("name", flat=True)
@@ -292,24 +294,24 @@ def test_item_model_no_pet_fk():
 def test_pet_not_in_starting_equipment():
     """Test that pets don't appear in starting equipment."""
     call_command("seed_demo", verbosity=0)
-    from starting_equipment.models import StartingEquipmentPackItem, StartingEquipmentTemplateItem
+    from starting_equipment.models import StartingEquipmentClassLine, StartingEquipmentBackgroundLine
 
     # Starting equipment items should not reference pets
     pet_names = set(Pet.objects.values_list("name", flat=True))
-    pack_items = set(StartingEquipmentPackItem.objects.values_list("item__name", flat=True))
-    template_items = set(StartingEquipmentTemplateItem.objects.values_list("item__name", flat=True))
-    assert pet_names.isdisjoint(pack_items)
-    assert pet_names.isdisjoint(template_items)
+    class_items = set(StartingEquipmentClassLine.objects.values_list("item__name", flat=True))
+    background_items = set(StartingEquipmentBackgroundLine.objects.values_list("item__name", flat=True))
+    assert pet_names.isdisjoint(class_items)
+    assert pet_names.isdisjoint(background_items)
 
 
 @pytest.mark.django_db
 def test_pet_not_in_magic_items():
     """Test that pets don't appear in magic items."""
     call_command("seed_demo", verbosity=0)
-    from items.models import MagicItem, MagicItemRequest
+    from starting_equipment.models import MagicItemStartingOption, MagicItemRequest
 
     pet_names = set(Pet.objects.values_list("name", flat=True))
-    magic_names = set(MagicItem.objects.values_list("name", flat=True))
+    magic_names = set(MagicItemStartingOption.objects.values_list("item__name", flat=True))
     request_names = set(MagicItemRequest.objects.values_list("name", flat=True))
     assert pet_names.isdisjoint(magic_names)
     assert pet_names.isdisjoint(request_names)
