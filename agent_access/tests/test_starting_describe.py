@@ -199,14 +199,23 @@ def test_describe_mcp_allowed_values_has_magic_bands(club):
     assert allowed["magic_bands"] == expected_bands
 
 
-def test_read_tool_registered_if_present(club):
-    """If list_starting_equipment is registered, it appears in describe_mcp tools."""
+def test_read_tool_is_registered_and_described(club):
+    """list_starting_equipment is required in describe_mcp: read only, its
+    description mentions copper, and `template` is an optional string with default ""."""
     result = _describe_mcp(club)
     tool_names = {t["name"] for t in result["tools"]}
-    if STARTING_READ_TOOL in tool_names:
-        # Read tool is registered; verify it has a description
-        read_tool = next(t for t in result["tools"] if t["name"] == STARTING_READ_TOOL)
-        assert read_tool["description"], "read tool has no description"
+    assert STARTING_READ_TOOL in tool_names, f"{STARTING_READ_TOOL!r} is not registered"
+    read_tool = next(t for t in result["tools"] if t["name"] == STARTING_READ_TOOL)
+    assert read_tool["description"], "read tool has no description"
+    assert read_tool["read_only"] is True
+    assert "copper" in read_tool["description"].lower()
+
+    fields = {f["name"]: f for f in read_tool["fields"]}
+    assert "template" in fields, "read tool has no `template` field"
+    template_field = fields["template"]
+    assert template_field["type"] == "string"
+    assert template_field["required"] is False
+    assert template_field["default"] == ""
 
 
 def test_new_kind_without_map_entry_fails():

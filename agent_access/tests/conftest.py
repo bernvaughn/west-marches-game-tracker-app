@@ -25,6 +25,13 @@ def other_club_gm_connection(other_club):
     return create_token(user, other_club, "Other agent")
 
 
+@pytest.fixture
+def se_other_club_gm_connection(se_other_club):
+    user = User.objects.create_user("se_gm2@example.com", password="pw", display_name="SE GM Two")
+    Membership.objects.create(user=user, club=se_other_club, is_game_master=True)
+    return create_token(user, se_other_club, "SE Other agent")
+
+
 H = {"HTTP_HOST": "testserver"}
 
 
