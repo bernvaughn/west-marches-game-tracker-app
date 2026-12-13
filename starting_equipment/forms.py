@@ -68,7 +68,9 @@ class ClassLineForm(ClubItemMixin, forms.ModelForm):
     def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, club=club, **kwargs)
         if club is not None:
-            self.fields["item"].widget = ItemPickerWidget(club=club)
+            self.fields["item"].widget = ItemPickerWidget(
+                club=club, allow_enchanted=True, enchanted_starting_only=True
+            )
 
 
 ClassLineFormSet = inlineformset_factory(
@@ -117,7 +119,9 @@ class BackgroundLineForm(ClubItemMixin, forms.ModelForm):
     def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, club=club, **kwargs)
         if club is not None:
-            self.fields["item"].widget = ItemPickerWidget(club=club)
+            self.fields["item"].widget = ItemPickerWidget(
+                club=club, allow_enchanted=True, enchanted_starting_only=True
+            )
 
 
 BackgroundLineFormSet = inlineformset_factory(

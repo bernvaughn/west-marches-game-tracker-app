@@ -242,7 +242,7 @@ class TestIndexViewFavorites:
         body = client_without_recent_shops.get(
             url("index", club) + "?tab=favorites"
         ).content.decode()
-        assert "No shops are open today." in body
+        assert "Nothing is open in town today." in body
 
     def test_all_shops_tab_shows_favorite_stars(
         self, client_without_recent_shops, club, shop_a, shop_b, character
@@ -324,7 +324,7 @@ class TestFavoriteTabOrder:
         """Test that tab order is All Shops, Player Shops, Favorites."""
         body = client_without_recent_shops.get(url("index", club)).content.decode()
         # Find positions of tabs
-        all_pos = body.find("All Shops")
+        all_pos = body.find(">All</a>")
         my_shops_pos = body.find("Player Shops")
         favorites_pos = body.find("Favorites")
 

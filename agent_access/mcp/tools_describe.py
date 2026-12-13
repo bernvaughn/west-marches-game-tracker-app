@@ -330,10 +330,25 @@ def describe_mcp(ctx) -> dict[str, Any]:
             "names both."
         )
 
-    # 10. Starting equipment rule
+    # 10. Shop departments rule. Dropped when shops is off for this club
+    # (key stays present but empty so clients that read it do not break).
+    if shops_off:
+        shop_departments_rule = ""
+    else:
+        shop_departments_rule = (
+            "propose_shop and bundle shops accept an optional ordered departments "
+            "list: club item tag names, trimmed and matched case-insensitively, "
+            "highest rank first, at most 12. Unknown names, retired tags, repeated "
+            "names (including case variants) and more than 12 names are refused. "
+            "Nothing changes until a club admin approves the proposal. "
+            "propose_bundle shops[*].departments follows the same rules, and "
+            "get_shop returns the saved list under departments."
+        )
+
+    # 11. Starting equipment rule
     starting_equipment_rule = STARTING_EQUIPMENT_RULE
 
-    # 11. Item usage rule
+    # 12. Item usage rule
     item_usage_rule = (
         "get_item_usage(item_id) returns a full report of where an item is used: "
         "container loot slots, shop stock, quest requirements/rewards, downtime rewards, "
@@ -346,7 +361,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "Approval is never blocked; references are not changed automatically."
     )
 
-    # 12. Routing rule for site feedback vs club proposals
+    # 13. Routing rule for site feedback vs club proposals
     routing_rule = (
         f"{ROUTING_RULE} "
         "Example report_to_site_admins: "
@@ -355,16 +370,16 @@ def describe_mcp(ctx) -> dict[str, Any]:
         '"Ask the club admins to add a Cloak of Elvenkind to the loot table."'
     )
 
-    # 13. Stacked price rule (value_cp is the price of value_units units)
+    # 14. Stacked price rule (value_cp is the price of value_units units)
     price_rule = STACKED_PRICE_RULE
 
-    # 13b. Leaves-behind rule (what an item leaves behind when consumed)
+    # 14b. Leaves-behind rule (what an item leaves behind when consumed)
     leaves_behind_rule = LEAVES_BEHIND_RULE
 
-    # 14. What each weight field returned by the item reads means
+    # 15. What each weight field returned by the item reads means
     weight_fields_rule = WEIGHT_FIELDS_RULE
 
-    # 15. Bundle rule in words
+    # 16. Bundle rule in words
     bundle_rule = (
         "propose_bundle takes one child list of at most 25 children: item_retires, "
         "item_updates, items (new items), shops, stock, at most one rotation, at most "
@@ -395,6 +410,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "paging_rule": paging_rule,
         "units": units,
         "shop_dates_rule": shop_dates_rule,
+        "shop_departments_rule": shop_departments_rule,
         "starting_equipment_rule": starting_equipment_rule,
         "item_usage_rule": item_usage_rule,
         "routing_rule": routing_rule,

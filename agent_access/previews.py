@@ -117,6 +117,7 @@ def preview_shop_create(change):
             "symbol": payload.get("symbol", ""),
             "sell_percent": payload.get("sell_percent", 100),
             "buy_percent": payload.get("buy_percent", 50),
+            "departments": payload.get("departments"),
             "rotation_name": payload.get("name", ""),
             "open_date": start_date,
             "close_date": end_date,

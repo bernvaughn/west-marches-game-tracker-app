@@ -72,6 +72,16 @@ def test_member_get_returns_not_built(club, player, login):
         assert "Not built yet" in response.content.decode()
 
 
+def test_built_views_refuse_players(club, player, login):
+    """manage, create and copy are built: a player gets 403, not 'Not built yet'."""
+    client = login(player)
+    for name, args in (("manage", []), ("create", []), ("copy", [1])):
+        url = reverse(f"pets:{name}", args=[club.slug, *args])
+        response = client.get(url)
+        assert response.status_code == 403, f"{name}: {response.status_code}"
+        assert "Not built yet" not in response.content.decode()
+
+
 def test_anonymous_redirects_to_login(club):
     """An anonymous request redirects to login."""
     client = Client()

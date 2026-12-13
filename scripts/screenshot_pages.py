@@ -450,6 +450,14 @@ EXCLUDED = {
     "pets:remove": "Stub page; P4 builds the real remove action.",
     "pets:reassign": "Stub page; P4 builds the real reassign action.",
     "pets:sell": "Stub page; P5 builds the real sell action.",
+    # Newsletter stub views return 501; screenshots deferred to later slices.
+    "newsletter:archive": "Stub view returning 501; not built yet.",
+    "newsletter:issue": "Stub view returning 501; not built yet.",
+    "newsletter:preview": "Stub view returning 501; not built yet.",
+    "newsletter:pre_edit": "Stub view returning 501; not built yet.",
+    "newsletter:post_edit": "Stub view returning 501; not built yet.",
+    "newsletter:publish": "Stub view returning 501; not built yet.",
+    "newsletter:correct": "Stub view returning 501; not built yet.",
 }
 
 
@@ -805,6 +813,7 @@ def _build_pages() -> list[Page]:
         P("shops-sell-modal", "alice", _c("shops:detail", "caravan.pk"), action="sell_modal"),
         # items
         P("items-references", "gm", _c("items:references")),
+        P("items-spell-scrolls", "club_admin", _c("items:spell_scrolls")),
         P(
             "items-where-to-buy-modal",
             "alice",

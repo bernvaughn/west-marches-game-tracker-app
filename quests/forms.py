@@ -5,6 +5,8 @@ from django.forms import BaseInlineFormSet, inlineformset_factory
 from items.models import Item
 from items.widgets import ItemPickerWidget
 from ledger.coins import CoinsField
+from shops.buildings import Building
+from shops.widgets import BuildingSelect
 
 from .models import Quest, QuestRequirement, QuestReward
 
@@ -35,15 +37,22 @@ class QuestForm(forms.ModelForm):
             "end_date",
             "max_completions",
             "max_per_character",
+            "building",
         ]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "building": BuildingSelect,
         }
 
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
+        # Left out of a post, this keeps the model default.
+        self.fields["building"].required = False
+
+    def clean_building(self):
+        return self.cleaned_data.get("building") or Building.GUILD_HALL
 
     def clean(self):
         cleaned = super().clean()
@@ -67,7 +76,7 @@ class _ItemRowForm(forms.ModelForm):
         # Use the shared picker widget. A short placeholder keeps the search
         # input from being clipped on narrow screens (390 px).
         self.fields["item"].widget = ItemPickerWidget(
-            club=club, attrs={"placeholder": "Search items..."}
+            club=club, attrs={"placeholder": "Search items..."}, allow_enchanted=True
         )
 
 
