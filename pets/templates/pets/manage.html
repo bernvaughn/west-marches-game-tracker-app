@@ -1,0 +1,101 @@
+{% extends "pets/base.html" %}
+
+{% block title %}Pet List{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>Pet List</h1>
+
+    <form method="get" class="mb-4">
+        <div class="row">
+            <div class="col-md-3">
+                <input type="text" name="character" class="form-control" placeholder="Filter by character" value="{{ request.GET.character|default:'' }}">
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-control">
+                    <option value="">All statuses</option>
+                    <option value="owned" {% if request.GET.status == 'owned' %}selected{% endif %}>Owned</option>
+                    <option value="removed" {% if request.GET.status == 'removed' %}selected{% endif %}>Removed</option>
+                    <option value="sold" {% if request.GET.status == 'sold' %}selected{% endif %}>Sold</option>
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="{% url 'pets:create' club_slug=club_slug %}" class="btn btn-success">New Pet</a>
+    </form>
+
+    {% if page_obj %}
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>Symbol</th>
+                        <th>Name</th>
+                        <th>Kind</th>
+                        <th>Character</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for pet in page_obj %}
+                        <tr>
+                            <td>{{ pet.symbol }}</td>
+                            <td><a href="{% url 'pets:detail' pet_id=pet.pk %}">{{ pet.name }}</a></td>
+                            <td>{{ pet.kind }}</td>
+                            <td>{{ pet.character.name }}</td>
+                            <td>
+                                <span class="badge {% if pet.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                                    {{ pet.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <a href="{% url 'pets:copy' club_slug=club_slug pet_id=pet.pk %}" class="btn btn-sm btn-outline-secondary">Copy</a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center">No pets found.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% if page_obj.has_previous %}character={{ request.GET.character }}&status={{ request.GET.status }}&page={{ page_obj.previous_page_number }}{% endif %}">Previous</a>
+                </li>
+                {% endif %}
+                {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% else %}
+                    <li class="page-item">
+                        <a class="page-link" href="?{% if page_obj.has_previous %}character={{ request.GET.character }}&status={{ request.GET.status }}&page={{ num }}{% endif %}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?{% if page_obj.has_next %}character={{ request.GET.character }}&status={{ request.GET.status }}&page={{ page_obj.next_page_number }}{% endif %}">Next</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+    {% else %}
+        <p class="text-center">No pets found.</p>
+    {% endif %}
+
+    <div class="empty-state">
+        <h3>No pets to display</h3>
+        <p>Use the "New Pet" button to add a pet.</p>
+    </div>
+</div>
+</body>
+</html>

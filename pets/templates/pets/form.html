@@ -1,0 +1,79 @@
+{% extends "pets/base.html" %}
+
+{% block title %}Pet {% if pet %}Edit{% else %}Create{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>{% if pet %}Edit{% else %}Create{% endif %} Pet{% endblock %}</h1>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+            <label for="name" class="form-label">Name</label>
+            <input type="text" class="form-control" id="name" name="name" value="{{ form.data.name|default:pet.name|default:'' }}" required>
+            {% if form.errors.name %}
+                <div class="text-danger mt-1">{{ form.errors.name }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            <label for="kind" class="form-label">Kind</label>
+            <input type="text" class="form-control" id="kind" name="kind" value="{{ form.data.kind|default:pet.kind|default:'' }}" required>
+            {% if form.errors.kind %}
+                <div class="text-danger mt-1">{{ form.errors.kind }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            <label for="symbol" class="form-label">Symbol</label>
+            <input type="text" class="form-control" id="symbol" name="symbol" value="{{ form.data.symbol|default:pet.symbol|default:'' }}" maxlength="8" required>
+            {% if form.errors.symbol %}
+                <div class="text-danger mt-1">{{ form.errors.symbol }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            <label for="description" class="form-label">Description</label>
+            <textarea class="form-control" id="description" name="description" rows="3" placeholder="Optional description">{{ form.data.description|default:pet.description|default:'' }}</placeholder>
+            {% if form.errors.description %}
+                <div class="text-danger mt-1">{{ form.errors.description }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            <label for="boon" class="form-label">Boon (max 300 characters)</label>
+            <input type="text" class="form-control" id="boon" name="boon" value="{{ form.data.boon|default:pet.boon|default:'' }}" maxlength="300" placeholder="Optional text">
+            {% if form.errors.boon %}
+                <div class="text-danger mt-1">{{ form.errors.boon }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            <label for="value_cp" class="form-label">Value (cp)</label>
+            <input type="number" class="form-control" id="value_cp" name="value_cp" min="0" value="{{ form.data.value_cp|default:pet.value_cp|default:0 }}" required>
+            {% if form.errors.value_cp %}
+                <div class="text-danger mt-1">{{ form.errors.value_cp }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            <label for="character" class="form-label">Character</label>
+            <select class="form-select" id="character" name="character" required>
+                <option value="">Select a character</option>
+                {% for character in club.characters.all %}
+                    <option value="{{ character.pk }}" {% if form.data.character|default:pet.character_id == character.pk %}selected{% endif %}>
+                        {{ character.name }} ({{ character.display_name }})
+                    </option>
+                {% endfor %}
+            </select>
+            {% if form.errors.character %}
+                <div class="text-danger mt-1">{{ form.errors.character }}</div>
+            {% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Pet</button>
+        <a href="{% url 'pets:manage' club_slug=club_slug %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+</body>
+</html>
