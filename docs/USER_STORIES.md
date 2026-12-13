@@ -2358,7 +2358,7 @@ Checklist:
 
 ## Round 43: agents propose starting equipment tables (2026-12-06)
 
-The owner wants MCP proposals for all starting tables: "Allow MCP proposals for all starting tables, so I could propose changes to Barbarian starting equipment, or initial gold by level." This round builds on the magic starting items round (U188) and the coin bag round (U202). It adds a read tool, upsert and remove kinds for class entries and background entries, upsert and remove for level grants and magic entitlement rows, template targeting, and the review page. This round changes docs only; it changes no code or templates.
+The owner wants MCP proposals for all starting tables: "Allow MCP proposals for all starting tables, so I could propose changes to Barbarian starting equipment, or initial gold by level." This round builds on the magic starting items round (U188) and the coin bag round (U202). It adds a read tool, upsert and remove kinds for class entries and background entries, upsert and remove for level grants and magic entitlement rows, template targeting, and the review page. Built (A42 to A51).
 
 **Rules for every kind in this round**
 - Whole-entry replace. One proposal replaces a whole entry, like "replace all" in A36 and A37. The agent sends the full content: class, level range, base coins, and every line for a class entry; background, coins, and every line for a background entry; the band, flat coins, and bag item for a level grant; the band and every rarity count for magic entitlement rows.
@@ -2440,12 +2440,19 @@ The owner wants MCP proposals for all starting tables: "Allow MCP proposals for 
 - Editing one line of an entry is a later enhancement. The agent sends the whole entry.
 - The review page design and screenshots are decided in review.
 
-**Open questions**
-- Can lines be edited one by one later?
-- How does the review page show a draft template: banner or badge?
-- Can a bundle mix starting entries with shops, rotations, actions, and quests? Items plus entries is allowed (owner rule 6). Can one bundle hold entries for two templates?
-- Stored shape of level bands: Round 42 says "level row" and bands; the model today has one row per level (`StartingEquipmentLevelCoins`, levels 2 to 20). Row per level or per band?
-- Is the template resolved at proposal time or at approval time?
+**Decisions**
+- Tool names: `propose_starting_class_entry`, `propose_starting_class_entry_remove`, `propose_starting_background_entry`, `propose_starting_background_entry_remove`, `propose_starting_level_grant`, `propose_starting_level_remove(table="coins"|"magic")`, `propose_starting_magic_entitlement`, `propose_starting_magic_remove`, plus the read tool `list_starting_equipment`.
+- Template resolution: the optional `template` name (case-insensitive) defaults to the club's active template. It is resolved at proposal time and stored on the proposal as `template_id`/`template_name`/`active_template_id`. An unknown name is refused, listing the club's templates.
+- Level storage: one row per level (2-20) in `StartingEquipmentLevelCoins`. A grant covers whole bands only and never cuts a band; rows group into bands of equal coins and bag.
+- Overlap rule: a level-grant or class range that overlaps an existing band of the same class is refused, naming both bands.
+- Magic bands: four fixed bands (2-4, 5-10, 11-16, 17-20). A proposal replaces one band's full rarity list. Level 1 gets no magic items.
+- Grant needs value: a level grant must send `coins_cp` above 0 or a coin bag item, or both.
+- Line limits: at most 50 lines per proposal; a choice group needs two or more lines; quantity is 1 or more; retired items are refused.
+- Unknown class or background: refused with a plain message naming it; the admin adds it on the Character options page. Creating, renaming, deleting, or activating templates stays admin-only.
+- Bundles: starting entries are bundle children. A bundle can propose a new item (coin bag or gear) and use it in a line in the same bundle; items plus entries are allowed.
+- Pending proposals: idempotency key, pending cap, and audit log work as for other kinds — propose, approve, reject, undo.
+- Approver: a club admin approves each proposal.
+- No migration: existing models carry everything; no schema change.
 
 ## Round 44: item tags and enchantments (2026-12-10)
 

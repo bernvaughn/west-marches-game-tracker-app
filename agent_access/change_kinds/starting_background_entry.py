@@ -364,13 +364,19 @@ def summary(change):
     """Human-readable summary."""
     payload = change.effective_payload or {}
     template_name = payload.get("template_name", "unknown template")
-    background = payload.get("background", "unknown background")
-    coins_cp = payload.get("coins_cp", 0)
-    lines_count = len(payload.get("lines", []))
-    return (
-        f"Background entry: {background} in {template_name}, "
-        f"{format_cp(coins_cp)}, {lines_count} lines"
-    )
+    background = payload.get("background") or (change.before or {}).get("name")
+    if not background:
+        return f"{LABEL}: {template_name}"
+    before = change.before or {}
+    if before.get("name"):
+        before_count = len(before.get("lines") or [])
+        after_count = len(payload.get("lines") or [])
+        before_word = "line" if before_count == 1 else "lines"
+        after_word = "line" if after_count == 1 else "lines"
+        action = f"replaces {before_count} {before_word} with {after_count} {after_word}"
+    else:
+        action = "new"
+    return f'Starting background entry: {background} in "{template_name}" ({action})'
 
 
 kind = ChangeKind(

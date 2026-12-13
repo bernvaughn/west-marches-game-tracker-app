@@ -802,9 +802,10 @@ def test_preview_and_summary(se_club, se_active_template, se_bg_acolyte, se_item
     from agent_access.change_kinds.starting_background_entry import summary as kind_summary
 
     summary_text = kind_summary(change)
-    assert "Background entry:" in summary_text
-    assert se_bg_acolyte.name in summary_text
-    assert se_active_template.name in summary_text
+    assert (
+        summary_text
+        == f'Starting background entry: {se_bg_acolyte.name} in "{se_active_template.name}" (new)'
+    )
 
 
 # --- Admin edit ---

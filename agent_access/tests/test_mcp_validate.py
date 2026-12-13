@@ -12,11 +12,21 @@ from agent_access.mcp.server import server
 from agent_access.mcp.tools_describe import describe_mcp
 from agent_access.mcp.tools_validate import validate
 from agent_access.models import ProposedChange
+from character_options.models import Background, CharacterClass
+from character_options.services import seed_default_options
 from downtime.models import DowntimeAction
 from items.models import Item
 from player_characters.models import Character
 from quests.models import Quest
 from shops.models import Rotation, Shop
+from starting_equipment.models import (
+    MagicEntitlement,
+    StartingEquipmentBackgroundEntry,
+    StartingEquipmentClassEntry,
+    StartingEquipmentClassLine,
+    StartingEquipmentLevelCoins,
+    StartingEquipmentTemplate,
+)
 
 pytestmark = [pytest.mark.django_db]
 
@@ -409,9 +419,10 @@ VALID_SAMPLES = {
     },
     "rotation_update": {"rotation_id": 1, "name": "Updated Rotation"},
     "rotation_retire": {"rotation_id": 1, "end_date": "2026-06-01"},
-    # Starting equipment kinds are stubs: they always refuse "not built yet",
-    # so their samples exist only to satisfy the guard below and are skipped
-    # in test_validate_valid_sample.
+    # Starting equipment kinds: their per-kind validate behaviour is covered in
+    # test_starting_cascade.py. These entries exist only to satisfy the guard
+    # that every registered kind has a sample payload (keys are checked here,
+    # not validated).
     "starting_class_entry": {"template": 1, "class": "Fighter", "lines": []},
     "starting_class_entry_remove": {"template": 1, "class": "Fighter"},
     "starting_background_entry": {"template": 1, "background": "Acolyte", "lines": []},
@@ -428,8 +439,7 @@ VALID_SAMPLES = {
     "starting_magic_remove": {"template": 1, "min_level": 2, "max_level": 4, "rarity": "common"},
 }
 
-# Stub kinds refuse every payload with "not built yet".
-_STARTING_STUB_KINDS = {
+_STARTING_KINDS = {
     "starting_class_entry",
     "starting_class_entry_remove",
     "starting_background_entry",
@@ -478,14 +488,98 @@ def _setup_for_kind(club, kind_key):
         Shop.objects.create(club=club, name="Test Shop")
     elif kind_key in ("rotation_update", "rotation_retire"):
         Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
+    elif kind_key in _STARTING_KINDS:
+        return _setup_starting_kind(club, kind_key)
+    return None
+
+
+def _setup_starting_kind(club, kind_key):
+    """Seed the rows a starting equipment validate sample needs; return a valid payload."""
+    template = StartingEquipmentTemplate.objects.create(club=club, name="T", is_active=True)
+    seed_default_options(club)
+    fighter = CharacterClass.objects.for_club(club).get(name="Fighter")
+    wizard = CharacterClass.objects.for_club(club).get(name="Wizard")
+    sage = Background.objects.for_club(club).get(name="Sage")
+    torch = Item.objects.create(club=club, name="Torch", value_cp=1)
+    longsword = Item.objects.create(club=club, name="Longsword", value_cp=1500)
+
+    if kind_key == "starting_class_entry":
+        entry = StartingEquipmentClassEntry.objects.create(
+            template=template,
+            class_option=fighter,
+            min_level=1,
+            max_level=5,
+            coins_cp=200,
+        )
+        StartingEquipmentClassLine.objects.create(
+            class_entry=entry, item_id=longsword.pk, quantity=1
+        )
+        return {
+            "entry_id": entry.pk,
+            "template": "T",
+            "class_name": "Fighter",
+            "min_level": 1,
+            "max_level": 5,
+            "coins_cp": 500,
+            "lines": [{"item_id": torch.pk, "quantity": 3}],
+        }
+    if kind_key == "starting_class_entry_remove":
+        entry = StartingEquipmentClassEntry.objects.create(
+            template=template,
+            class_option=wizard,
+            min_level=1,
+            max_level=20,
+            coins_cp=200,
+        )
+        return {"entry_id": entry.pk}
+    if kind_key == "starting_background_entry":
+        return {
+            "template": "T",
+            "background": "Acolyte",
+            "coins_cp": 1500,
+            "lines": [{"item_id": torch.pk, "quantity": 1}],
+        }
+    if kind_key == "starting_background_entry_remove":
+        entry = StartingEquipmentBackgroundEntry.objects.create(
+            template=template, background_option=sage, coins_cp=1000
+        )
+        return {"entry_id": entry.pk}
+    if kind_key == "starting_level_grant":
+        return {"template": "T", "min_level": 2, "max_level": 4, "coins_cp": 1000}
+    if kind_key == "starting_level_remove":
+        for level in range(2, 5):
+            StartingEquipmentLevelCoins.objects.create(template=template, level=level, coins_cp=0)
+        return {"template": "T", "min_level": 2, "max_level": 4}
+    if kind_key == "starting_magic_entitlement":
+        return {
+            "template": "T",
+            "min_level": 5,
+            "max_level": 10,
+            "rarities": [
+                {"rarity": "common", "count": 2},
+                {"rarity": "uncommon", "count": 1},
+            ],
+        }
+    if kind_key == "starting_magic_remove":
+        MagicEntitlement.objects.create(
+            template=template, min_level=17, max_level=20, rarity="common", count=1
+        )
+        return {"template": "T", "min_level": 17, "max_level": 20}
+    return {}
 
 
 @pytest.mark.parametrize("kind_key,payload", VALID_SAMPLES.items())
 def test_validate_valid_sample(gm_connection, club, kind_key, payload):
-    """Valid sample payload returns valid: true and non-empty diff."""
-    if kind_key in _STARTING_STUB_KINDS:
-        pytest.skip("starting equipment stubs always refuse 'not built yet'")
-    _setup_for_kind(club, kind_key)
+    """Valid sample payload returns valid: true and non-empty diff.
+
+    Starting equipment kinds build a valid payload from freshly seeded rows
+    (the static samples above are placeholders kept for the guard test). Their
+    per-kind validate behaviour is covered in test_starting_cascade.py.
+    """
+    if kind_key in _STARTING_KINDS:
+        payload = _setup_for_kind(club, kind_key)
+    else:
+        _setup_for_kind(club, kind_key)
     ctx = _make_context(gm_connection)
 
     result = validate(ctx, kind=kind_key, payload=payload)

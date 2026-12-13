@@ -450,8 +450,10 @@ def summary(change) -> str:
     after = after_band(payload)
     if after is None:
         return f"{LABEL}: {label} ({template_name})"
-    items_by_id = _items_by_id(change.club, [after])
-    return f"{LABEL}: {label}, {band_text(after, items_by_id)} ({template_name})"
+    text = format_cp(after.coins_cp)
+    if after.coin_bag_id:
+        text += " + coin bag"
+    return f"{LABEL}: {label}, {text} ({template_name})"
 
 
 kind = ChangeKind(
