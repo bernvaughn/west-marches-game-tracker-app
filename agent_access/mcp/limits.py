@@ -115,6 +115,31 @@ WEIGHT_FIELDS_RULE = (
 
 COIN_RANGE_SENTENCE = "Coin range amounts are in copper: 5 gp = 500 cp, 1 pp = 1,000 cp."
 
+# Starting equipment kind to tool mapping
+STARTING_KIND_TOOLS = {
+    "starting_class_entry": "propose_starting_class_entry",
+    "starting_class_entry_remove": "propose_starting_class_entry_remove",
+    "starting_background_entry": "propose_starting_background_entry",
+    "starting_background_entry_remove": "propose_starting_background_entry_remove",
+    "starting_level_grant": "propose_starting_level_grant",
+    "starting_magic_entitlement": "propose_starting_magic_entitlement",
+    "starting_level_remove": "propose_starting_level_remove",
+    "starting_magic_remove": "propose_starting_level_remove",
+}
+
+# Read tool name
+STARTING_READ_TOOL = "list_starting_equipment"
+
+# Starting equipment tables rule description
+STARTING_TABLES_RULE = (
+    "The agent sends the whole entry and an admin approves. "
+    "The template is optional and resolved at proposal time. "
+    "The level band is 2 to 20 and the four magic bands. "
+    "Lines are at most 50, quantity 1 to 99. "
+    "Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, "
+    "so 5 sp is 50."
+)
+
 LIMITS = {
     "max_name": MAX_NAME,
     "max_description": MAX_DESCRIPTION,
@@ -143,6 +168,12 @@ LIMITS = {
     "shop_silhouettes": SHOP_SILHOUETTES,
     "shop_buildings": SHOP_BUILDINGS,
     "coin_units": COIN_UNITS,
+    "max_starting_lines": MAX_STARTING_LINES,
+    "max_line_quantity": MAX_LINE_QUANTITY,
+    "max_choice_group": MAX_CHOICE_GROUP,
+    "starting_level_min": STARTING_LEVEL_MIN,
+    "starting_level_max": STARTING_LEVEL_MAX,
+    "magic_bands": MAGIC_BANDS,
 }
 
 # Maps a field name (as it appears in payloads) to the LIMITS key that governs it.

@@ -169,6 +169,12 @@ def test_limits_table_contains_all_keys():
         "shop_silhouettes",
         "shop_buildings",
         "coin_units",
+        "max_starting_lines",
+        "max_line_quantity",
+        "max_choice_group",
+        "starting_level_min",
+        "starting_level_max",
+        "magic_bands",
     }
     assert set(LIMITS.keys()) == expected
 
@@ -340,6 +346,12 @@ def test_limits_keys_unchanged_no_coin_range_key_added():
         "shop_silhouettes",
         "shop_buildings",
         "coin_units",
+        "max_starting_lines",
+        "max_line_quantity",
+        "max_choice_group",
+        "starting_level_min",
+        "starting_level_max",
+        "magic_bands",
     }
     assert set(LIMITS.keys()) == expected
     assert "coin_range" not in LIMITS

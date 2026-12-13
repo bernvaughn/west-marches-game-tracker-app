@@ -11,11 +11,21 @@ from accounts.features import FEATURES_BY_KEY
 from agent_access.change_kinds import all_kinds, feature_off_message
 from agent_access.field_help import field_unit
 from agent_access.mcp.limits import (
+    COIN_UNIT_SENTENCE,
     FIELD_LIMITS,
     LEAVES_BEHIND_RULE,
     LIMITS,
+    MAGIC_BANDS,
+    MAX_CHOICE_GROUP,
+    MAX_LINE_QUANTITY,
+    MAX_STARTING_LINES,
     STACKED_PRICE_RULE,
     STARTING_EQUIPMENT_RULE,
+    STARTING_KIND_TOOLS,
+    STARTING_LEVEL_MAX,
+    STARTING_LEVEL_MIN,
+    STARTING_READ_TOOL,
+    STARTING_TABLES_RULE,
     WEIGHT_FIELDS_RULE,
 )
 from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
@@ -124,6 +134,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     - price_rule: value_cp is the price of value_units units, with an example
     - weight_fields_rule: what each weight field returned by the item read tools means
+    - starting_equipment_tables: the eight starting equipment kinds, their tools,
+      the read tool name, max_starting_lines, level ranges, magic bands, and the
+      coin unit sentence
     """
     # 1. Tools from the MCP server registry. Tools whose feature is off for
     # this club are hidden here (the call-time gate in agent_tool refuses
@@ -395,6 +408,48 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "in reverse order."
     )
 
+    # 16. Starting equipment tables
+    starting_tables_rule = STARTING_TABLES_RULE
+
+    # Build starting kinds from the registry, mapped to their tools
+    starting_kinds = []
+    for kind in all_kinds():
+        key = kind.key
+        if key not in STARTING_KIND_TOOLS:
+            continue
+        tool_name = STARTING_KIND_TOOLS[key]
+        tool = next(
+            (t for t in async_to_sync(server.list_tools)() if getattr(t, "name", "") == tool_name),
+            None,
+        )
+        fields = []
+        if tool:
+            schema = getattr(tool, "input_schema", {}) or {}
+            props = schema.get("properties", {}) or {}
+            fields = sorted(props.keys())
+        starting_kinds.append(
+            {
+                "key": key,
+                "label": kind.label,
+                "tool": tool_name,
+                "fields": fields,
+            }
+        )
+
+    starting_equipment_tables = {
+        "read_tool": STARTING_READ_TOOL,
+        "kinds": starting_kinds,
+        "limits": {
+            "max_starting_lines": MAX_STARTING_LINES,
+            "max_line_quantity": MAX_LINE_QUANTITY,
+            "max_choice_group": MAX_CHOICE_GROUP,
+            "starting_level_min": STARTING_LEVEL_MIN,
+            "starting_level_max": STARTING_LEVEL_MAX,
+        },
+        "magic_bands": [list(band) for band in MAGIC_BANDS],
+        "coin_rule": COIN_UNIT_SENTENCE,
+    }
+
     return {
         "tools": tools_out,
         "kinds": kinds_out,
@@ -418,4 +473,6 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "weight_fields_rule": weight_fields_rule,
         "leaves_behind_rule": leaves_behind_rule,
         "bundle_rule": bundle_rule,
+        "starting_tables_rule": starting_tables_rule,
+        "starting_equipment_tables": starting_equipment_tables,
     }
