@@ -216,6 +216,24 @@ class ItemAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
     date_hierarchy = "club__created"
     ordering = ["-club__created"]
 
+    def save_model(self, request, obj, form, change):
+        # Ensure only authorized users can modify protected fields
+        if request.user.has_perm("items.change_item"):
+            # Allow changes to protected fields if user has permission
+            pass
+        else:
+            # Prevent changes to fields that are protected by gates
+            protected_fields = ["is_stacked", "unit_name", "weight_units"]
+            for field in protected_fields:
+                if field in form.changed_data:
+                    self.message_user(
+                        request,
+                        f"You do not have permission to modify '{field}'.",
+                        level=messages.ERROR,
+                    )
+                    raise PermissionDenied
+        super().save_model(request, obj, form, change)
+
     def delete_block_reason(self, obj):
         if LedgerLine.objects.filter(item=obj).exists():
             return "This item is used by ledger lines, so it cannot be deleted."

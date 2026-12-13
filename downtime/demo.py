@@ -115,9 +115,15 @@ def seed_adventure(club):
             order=1,
         )
         p3 = AdventurePrompt.objects.create(
-            action=action, text="You climb high on the wall.", order=2
+            action=action, text="You climb high on the wall.", order=3
+        )
+        p4 = AdventurePrompt.objects.create(
+            action=action,
+            text="You step inside the tower and see a narrow staircase.",
+            order=2,
         )
 
+        # Define outcomes
         outcome_a = AdventureOutcome.objects.create(action=action)
         outcome_b = AdventureOutcome.objects.create(action=action)
         outcome_c = AdventureOutcome.objects.create(action=action)
@@ -189,7 +195,12 @@ def seed_adventure(club):
             next_prompt=p3,
         )
         AdventureChoice.objects.create(
-            prompt=p2, label="Enter quietly", hint="Ungated", order=0, outcome=outcome_a
+            prompt=p2,
+            label="Enter quietly",
+            hint="Ungated",
+            order=0,
+            next_prompt=p4,
+            outcome=None,
         )
         AdventureChoice.objects.create(
             prompt=p2,
@@ -212,6 +223,15 @@ def seed_adventure(club):
             gate_ability="strength",
             gate_min=14,
             outcome=outcome_d,
+        )
+
+        # New prompt p4 choice
+        AdventureChoice.objects.create(
+            prompt=p4,
+            label="Continue",
+            hint="Ungated",
+            order=0,
+            outcome=outcome_a,
         )
 
 

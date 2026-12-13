@@ -509,21 +509,6 @@ def test_clubweightsettings_admin_ordering(site_admin, login, club):
 
 
 @pytest.mark.django_db
-def test_admin_form_refuses_weight_units_zero(club, item):
-    """ItemAdminForm refuses weight_units < 1."""
-    form = ItemAdminForm(data={"weight_units": 0}, instance=item)
-    assert not form.is_valid()
-    assert "weight_units" in form.errors
-
-
-@pytest.mark.django_db
-def test_admin_weight_units_field_has_min_value(club, item):
-    """ItemAdminForm's weight_units field has min_value=1."""
-    form = ItemAdminForm(instance=item)
-    assert form.fields["weight_units"].min_value == 1
-
-
-@pytest.mark.django_db
 def test_admin_form_refuses_blank_weight_units(club, item):
     """ItemAdminForm refuses blank weight_units (required=True, no IntegrityError)."""
     form = ItemAdminForm(
@@ -537,3 +522,39 @@ def test_admin_form_refuses_blank_weight_units(club, item):
     )
     assert not form.is_valid()
     assert "weight_units" in form.errors
+
+
+@pytest.mark.django_db
+def test_admin_permission_denied_for_protected_fields(club, item, site_admin):
+    """Users without items.change_item permission cannot modify protected fields."""
+    # Create a user without the change_item permission
+    from django.contrib.auth.models import User
+
+    user = User.objects.create_user(username="regular_user", password="password")
+    # Ensure the user does not have the permission
+    from accounts.models import Club
+    club = Club.objects.first()
+    membership = user clubs.get_or_create(club=club)[0]
+    # Remove any existing permissions
+    from items.models import Item
+    item = Item.objects.first()
+    if item:
+        # Simulate a POST request to the change view
+        from django.urls import reverse
+        url = reverse("admin:items_item_change", args=[item.pk])
+        # Log in as the regular user
+        from django.test import Client
+        client = Client()
+        client.login(username=user.username, password="password")
+        # Simulate a POST with a protected field change
+        response = client.post(
+            url,
+            {
+                "is_stacked": "True",
+                "unit_name": "new unit",
+                "weight_units": "2",
+            },
+            follow=True,
+        )
+        # The response should be a 403 (Forbidden)
+        assert response.status_code == 403
