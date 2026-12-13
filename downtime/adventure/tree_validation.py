@@ -1,9 +1,10 @@
 """Read-only validation of the keyed adventure payload."""
 
 from collections import defaultdict
-from typing import Any
+from typing import Any, cast
 
 from django.db import router
+from django.db.models import CharField
 
 from accounts.models import Club
 from agent_access.mcp.limits import MAX_ENTRY_ITEMS, MAX_INT
@@ -46,13 +47,13 @@ def validate_keyed_tree(context: Club | DowntimeAction, payload: Any) -> list[st
 
 
 class _TreeValidator:
-    def __init__(self, context):
+    def __init__(self, context: Club | DowntimeAction):
         self.db = context._state.db or router.db_for_read(type(context), instance=context)
         if isinstance(context, Club):
             self.club_id = context.pk
             self.action_id = None
         else:
-            self.club_id = context.club_id
+            self.club_id = context.club_id  # pyright: ignore[reportAttributeAccessIssue]
             self.action_id = context.pk if not context._state.adding else None
         self.problems: list[str] = []
         self.ids = defaultdict(set)
@@ -159,13 +160,13 @@ class _TreeValidator:
             self.text(
                 choice.get("label"),
                 f"{choice_path}.label",
-                maximum=AdventureChoice._meta.get_field("label").max_length,
+                maximum=cast(CharField, AdventureChoice._meta.get_field("label")).max_length,
             )
             self.text(
                 choice.get("hint", ""),
                 f"{choice_path}.hint",
                 required=False,
-                maximum=AdventureChoice._meta.get_field("hint").max_length,
+                maximum=cast(CharField, AdventureChoice._meta.get_field("hint")).max_length,
             )
             gate = choice.get("gate")
             if gate is None:
@@ -233,7 +234,7 @@ class _TreeValidator:
         self.text(
             entry.get("label"),
             f"{path}.label",
-            maximum=DowntimeEntry._meta.get_field("label").max_length,
+            maximum=cast(CharField, DowntimeEntry._meta.get_field("label")).max_length,
         )
         self.integer(entry.get("weight", 1), f"{path}.weight", 1, MAX_INT)
         self.integer(entry.get("coins", 0), f"{path}.coins", 0, MAX_INT)
