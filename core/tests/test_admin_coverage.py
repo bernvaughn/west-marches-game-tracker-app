@@ -23,6 +23,8 @@ from django.contrib import admin as django_admin
 LEFT_OUT_ON_PURPOSE = {
     # mail: holds message bodies with live tokens, deleted after sending
     "mail.EmailPayload",
+    # newsletter: admin registered by a later slice; stubs only
+    "newsletter.NewsletterIssue",
 }
 
 

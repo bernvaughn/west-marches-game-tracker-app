@@ -10,6 +10,7 @@ from accounts.features import (
     FEATURE_KEYS,
     FEATURES,
     FEATURES_BY_KEY,
+    TOWN_FEATURES,
     enabled_features,
     feature_enabled,
     feature_for_match,
@@ -158,7 +159,6 @@ def login_client():
     "feature_key,url_name,url_kwargs",
     [
         # Shops
-        ("shops", "shops:index", {}),
         ("shops", "accounts:stock_request_new", {}),
         # Quests
         ("quests", "quests:index", {}),
@@ -193,7 +193,7 @@ def test_club_url_refused_when_off(
 @pytest.mark.django_db
 def test_htmx_request_refused_when_off(club, club_admin, login_client, club_features_off):
     """HTMX request to an off feature returns 404."""
-    club_features_off(club, "shops")
+    club_features_off(club, *TOWN_FEATURES)
     client = login_client(club_admin)
     url = reverse("shops:index", kwargs={"club_slug": club.slug})
     response = client.get(url, HTTP_HX_REQUEST="true")
@@ -263,7 +263,7 @@ def test_rsvp_url_refused_when_sessions_off(club, club_admin, login_client, club
 @pytest.mark.django_db
 def test_club_admin_sees_settings_link(club, club_admin, login_client, club_features_off):
     """Club admin sees link to Settings > Features on the turned-off page."""
-    club_features_off(club, "shops")
+    club_features_off(club, *TOWN_FEATURES)
     client = login_client(club_admin)
     url = reverse("shops:index", kwargs={"club_slug": club.slug})
     response = client.get(url)
@@ -276,7 +276,7 @@ def test_club_admin_sees_settings_link(club, club_admin, login_client, club_feat
 @pytest.mark.django_db
 def test_site_admin_sees_settings_link(club, site_admin, login_client, club_features_off):
     """Site admin sees link to Settings > Features on the turned-off page."""
-    club_features_off(club, "shops")
+    club_features_off(club, *TOWN_FEATURES)
     client = login_client(site_admin)
     url = reverse("shops:index", kwargs={"club_slug": club.slug})
     response = client.get(url)
@@ -289,7 +289,7 @@ def test_site_admin_sees_settings_link(club, site_admin, login_client, club_feat
 @pytest.mark.django_db
 def test_player_does_not_see_settings_link(club, player, login_client, club_features_off):
     """Regular player does not see the Settings link."""
-    club_features_off(club, "shops")
+    club_features_off(club, *TOWN_FEATURES)
     client = login_client(player)
     url = reverse("shops:index", kwargs={"club_slug": club.slug})
     response = client.get(url)

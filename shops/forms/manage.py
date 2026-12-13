@@ -6,6 +6,7 @@ from accounts.models import Club
 from items.models import Item
 from items.widgets import ItemPickerWidget
 from shops.models import Shop, ShopStock
+from shops.widgets import BuildingSelect
 
 PERCENT = [MinValueValidator(0), MaxValueValidator(1000)]
 
@@ -15,13 +16,6 @@ class SilhouetteSelect(forms.RadioSelect):
 
     template_name = "shops/widgets/radios.html"
     option_template_name = "shops/widgets/silhouette_option.html"
-
-
-class BuildingSelect(forms.RadioSelect):
-    """Radio buttons, each with a small preview of the building."""
-
-    template_name = "shops/widgets/radios.html"
-    option_template_name = "shops/widgets/building_option.html"
 
 
 class ShopForm(forms.ModelForm):
@@ -115,7 +109,9 @@ class StockAddForm(_StockBundleMixin, _StockPercentMixin, forms.ModelForm):
             .filter(retired=False)
             .exclude(Q(is_stacked=False) & Q(stock_entries__shop=shop))
         )
-        self.fields["item"].widget = ItemPickerWidget(club=shop.club)
+        self.fields["item"].widget = ItemPickerWidget(
+            club=shop.club, allow_enchanted=True
+        )  # the generated item exists once picked, so the queryset accepts it.
         self._setup_percent()
         self._setup_bundle(shop)
         # Default bundle_units to 1

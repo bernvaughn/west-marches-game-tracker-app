@@ -1,9 +1,8 @@
-{% load static %}
 {% if lot.shop %}
   {% with shop=lot.shop %}
-  <li class="wm-street-lot wm-shop-card--{{ shop.color }}">
+  <li id="{{ lot.dom_id }}" class="wm-street-lot wm-shop-card--{{ lot.color }}">
     <a class="wm-street-link" href="{% url 'shops:detail' club.slug shop.id %}">
-      {% include "shops/_building.html" with key=shop.building %}
+      {% include "shops/_building.html" with key=lot.building %}
       <span class="wm-street-sign">
         {% if shop.symbol %}<span class="wm-street-symbol" aria-hidden="true">{{ shop.symbol }}</span>{% endif %}
         <span class="wm-street-name">{{ shop.name }}</span>
@@ -31,9 +30,9 @@
   {% endwith %}
 {% elif lot.stall %}
   {% with stall=lot.stall %}
-  <li class="wm-street-lot wm-street-lot--stall{% if stall.is_dead %} wm-street-lot--memorial{% endif %}">
+  <li id="{{ lot.dom_id }}" class="wm-street-lot wm-street-lot--stall{% if stall.is_dead %} wm-street-lot--memorial{% endif %}">
     <a class="wm-street-link" href="{% url 'shops:player_shop' club.slug stall.pk %}">
-      {% include "shops/_building.html" with key="player_stall" %}
+      {% include "shops/_building.html" with key=lot.building %}
       <span class="wm-street-sign"><span class="wm-street-name">{{ stall.name }}'s stall</span>
         {% include "shops/_memorial.html" with character=stall %}
         <span class="wm-favorite-wrapper">
@@ -43,6 +42,22 @@
     </a>
   </li>
   {% endwith %}
-{% else %}
+{% elif lot.is_blank %}
   {% include "shops/browse/_street_filler.html" with key=lot.shape %}
+{% else %}
+  {% if lot.kind == "quest" %}
+    {% url 'quests:detail' club.slug lot.place.id as destination %}
+  {% elif lot.kind == "downtime" %}
+    {% url 'downtime:play' club.slug as destination %}
+  {% elif lot.kind == "cartographer" %}
+    {% url 'map:index' club.slug as destination %}
+  {% elif lot.kind == "graveyard" %}
+    {% url 'characters:fallen' club.slug as destination %}
+  {% endif %}
+  <li id="{{ lot.dom_id }}" class="wm-street-lot wm-shop-card--{{ lot.color }}">
+    <a class="wm-street-link" href="{{ destination }}">
+      {% include "shops/_building.html" with key=lot.building %}
+      <span class="wm-street-sign"><span class="wm-street-name">{{ lot.name }}</span></span>
+    </a>
+  </li>
 {% endif %}

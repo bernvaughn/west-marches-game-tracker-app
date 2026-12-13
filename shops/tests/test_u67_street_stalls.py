@@ -165,14 +165,14 @@ def test_stall_sign_link_and_image(login, club, player, item):
     assert reverse("shops:player_shop", args=[club.slug, c.pk]) in body
     assert "wm-building--player_stall" in body
     assert "wm-street-lot--stall" in body
-    # inside the screen-reader list of shop links
-    assert body.index('aria-label="Shops"') < body.index("wm-street-lot--stall")
+    # Inside the screen-reader list of Town buildings
+    assert body.index('aria-label="Town"') < body.index("wm-street-lot--stall")
 
 
 def test_stall_only_club_shows_street(login, club, player, item):
     open_stall(club, player, "Aria", item)
     body = street(login, player, club)
-    assert "No shops are open today." not in body
+    assert "Nothing is open in town today." not in body
 
 
 def test_other_clubs_stall_not_shown(login, club, other_club, player, item):

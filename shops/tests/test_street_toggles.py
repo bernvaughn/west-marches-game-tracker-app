@@ -197,14 +197,17 @@ def _street_url(club):
     return reverse("shops:index", args=[club.slug])
 
 
-def test_index_shops_off_gives_refusal_404(login, club, club_admin, item):
+def test_index_shops_off_hides_shops_and_stalls(login, club, club_admin, item):
     lantern = _open_shop(club, "Lantern", 0)
     _open_rotation(club, lantern)
     _open_stall(club, club_admin, "Aria", item)
     set_feature(club, "shops", False)
     client = _client(club_admin)
     resp = client.get(_street_url(club))
-    assert resp.status_code == 404
+    assert resp.status_code == 200
+    body = resp.content.decode()
+    assert f'id="town-shop-{lantern.pk}"' not in body
+    assert 'id="town-stall-' not in body
 
 
 def test_index_map_or_graveyard_off_keeps_street(login, club, club_admin, item):
