@@ -46,17 +46,7 @@
         </td>
         <td class="actions wm-row-actions-cell">
           <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ enc }}">
-            <a href="{% url 'items:enchantment_create' club.slug %}?pattern={{ enc.name_pattern }}&retired={{ enc.retired|lower }}&page=form"
-               hx-get="{% url 'items:enchantment_create' club.slug %}?pattern={{ enc.name_pattern }}&retired={{ enc.retired|lower }}&page=form"
-               hx-target="#app-modal .modal-content"
-               hx-swap="innerHTML"
-               data-app-modal
-               class="btn btn-sm btn-outline-primary"
-               data-wm-tooltip
-               title="Edit {{ enc }}"
-               aria-label="Edit {{ enc }}">
-              {% include "components/icon.html" with name="pencil" %}
-            </a>
+            <!-- Edit, retire, delete actions will be added in later tasks -->
           </div>
         </td>
       </tr>

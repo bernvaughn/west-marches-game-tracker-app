@@ -6,6 +6,7 @@ from django.db.models import Count
 from django.shortcuts import redirect, render
 
 from accounts.permissions import club_admin_required
+from items.enchantment_forms import EnchantmentForm
 from items.models import Enchantment
 
 
@@ -35,8 +36,6 @@ def enchantment_list(request, club_slug):
 def enchantment_create(request, club_slug):
     """Full-page form to create a new enchantment."""
     if request.method == "POST":
-        from ..forms import EnchantmentForm
-
         form = EnchantmentForm(request.club, data=request.POST)
         if form.is_valid():
             try:
@@ -51,8 +50,6 @@ def enchantment_create(request, club_slug):
                 messages.success(request, "Enchantment created.")
                 return redirect("items:enchantments", request.club.slug)
     else:
-        from ..forms import EnchantmentForm
-
         form = EnchantmentForm(request.club)
     ctx = {
         "club": request.club,

@@ -3,7 +3,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -29,7 +29,7 @@ from ..availability import available_item_ids
 from ..availability import where_to_buy as find_where_to_buy
 from ..containers import loot_preview, validate_container_config
 from ..enchanting import GeneratedItemLocked, ensure_hand_editable, is_generated
-from ..forms import ConvertToStackedForm, EnchantmentForm, ItemForm, SlotFormSet
+from ..forms import ConvertToStackedForm, ItemForm, SlotFormSet
 from ..magic_types import NONE_LABEL, MagicType
 from ..models import Item, ItemTag
 from ..picker import search_items
@@ -458,11 +458,21 @@ class CreateView(ClubScopedMixin, View):
                 "description": magic_request.description,
             }
         form = ItemForm(club=request.club, locked_rarity=locked_rarity, initial=initial)
+        context = {
+            "form": form,
+            "item": None,
+            "next_url": next_url,
+            "magic_request": magic_request,
+        }
+        if magic_request:
+            from starting_equipment.magic import pickable_enchantments
+
+            context["enchantments"] = pickable_enchantments(request.club, magic_request.slot.rarity)
         return render_modal_or_page(
             request,
             "items/_form_modal.html",
             "items/form.html",
-            {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request},
+            context,
         )
 
     def post(self, request, club_slug):
@@ -488,6 +498,105 @@ class CreateView(ClubScopedMixin, View):
 
                 raise Http404("This request has already been decided.")
             locked_rarity = magic_request.slot.rarity
+
+        # Base plus enchantment grant: skip item creation form, grant directly
+        base_pk = request.POST.get("base")
+        enchantment_pk = request.POST.get("enchantment")
+        choice = request.POST.get("choice", "").strip()
+        if base_pk and enchantment_pk and magic_request:
+            from django.db import transaction
+
+            from items.models import Enchantment, Item
+
+            try:
+                base = Item.objects.for_club(request.club).get(pk=base_pk)
+            except Item.DoesNotExist:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": "Base item not found.",
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+            try:
+                enchantment = Enchantment.objects.for_club(request.club).get(pk=enchantment_pk)
+            except Enchantment.DoesNotExist:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": "Enchantment not found.",
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+
+            try:
+                with transaction.atomic():
+                    decide_request(
+                        magic_request,
+                        request.user,
+                        approve=True,
+                        base=base,
+                        enchantment=enchantment,
+                        choice=choice,
+                    )
+            except StaleDecision:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": "This request has already been decided.",
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+            except ItemNotPickable as exc:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": str(exc),
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+
+            if is_htmx(request):
+                return hx_response(
+                    trigger={
+                        "appModalClose": True,
+                        "inboxChanged": True,
+                        "itemCreated": {
+                            "id": base.pk,
+                            "name": f"{base.name} + {enchantment.name_pattern}",
+                        },
+                    }
+                )
+            messages.success(
+                request,
+                f"Granted {base.name} + {enchantment.name_pattern} to "
+                f"{magic_request.character.name}.",
+            )
+            return redirect("accounts:message_inbox", club_slug=club_slug)
 
         form = ItemForm(request.POST, club=request.club, locked_rarity=locked_rarity)
         if form.is_valid():
@@ -533,9 +642,8 @@ class CreateView(ClubScopedMixin, View):
                             "itemCreated": {"id": item.pk, "name": item.name},
                         }
                     )
-                messages.success(
-                    request, f"Item created and granted to {magic_request.character.name}."
-                )
+                msg = f"Item created and granted to {magic_request.character.name}."
+                messages.success(request, msg)
                 return redirect("accounts:message_inbox", club_slug=club_slug)
             else:
                 item = form.save()
@@ -702,7 +810,7 @@ class DeleteView(ClubScopedMixin, View):
             messages.success(request, f"Deleted {name}.")
             return redirect("items:index", club_slug=request.club.slug)
         messages.warning(request, f"{name} is in use, so it was retired instead.")
-        return redirect("items:detail", club_slug=request.club.slug, pk=pk)
+        return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
 
 
 @method_decorator(admin_or_gm_required, name="dispatch")
@@ -765,38 +873,3 @@ class LootCardsPrintView(ClubScopedMixin, PermissionMixin, View):
                 "layout": "grid",
             },
         )
-
-
-@method_decorator(club_admin_required, name="dispatch")
-class EnchantmentCreateView(ClubScopedMixin, View):
-    """Full-page form to create a new enchantment."""
-
-    def get(self, request, club_slug):
-        form = EnchantmentForm(request.club)
-        ctx = {
-            "club": request.club,
-            "form": form,
-            "page_title": "New enchantment",
-        }
-        return render(request, "items/enchantments/form.html", ctx)
-
-    def post(self, request, club_slug):
-        form = EnchantmentForm(request.club, data=request.POST)
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    form.save()
-            except IntegrityError:
-                form.add_error(
-                    "name_pattern",
-                    "An enchantment with this pattern already exists.",
-                )
-            else:
-                messages.success(request, "Enchantment created.")
-                return redirect("items:enchantments")
-        ctx = {
-            "club": request.club,
-            "form": form,
-            "page_title": "New enchantment",
-        }
-        return render(request, "items/enchantments/form.html", ctx)
