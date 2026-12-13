@@ -1,0 +1,22 @@
+{% extends "components/modal_frame.html" %}
+{% load accounts_tags coins %}
+
+{% block content %}
+<form method="post" action="{% url 'pets:sell' request.club.slug pet.pk %}"
+      hx-post="{% url 'pets:sell' request.club.slug pet.pk %}"
+      hx-target="#app-modal .modal-content">
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% endblock %}
+
+{% block title %}Sell {{ pet.name }}{% endblock %}
+
+{% block body %}{% include "pets/_sell_confirm_body.html" with in_modal=True %}{% endblock %}
+
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% if quote.can_sell and not error %}
+<button type="submit" class="btn btn-danger">Sell for {{ quote.coins_cp|coins_text }}</button>
+{% endif %}
+{% endblock %}

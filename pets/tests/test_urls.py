@@ -69,7 +69,8 @@ def test_member_get_returns_not_built(club, player, login):
     The corral slice (corral, activate, rename, show) is built and renders real
     pages. The detail slice (detail, edit, remove, reassign) is built and
     returns 404 for non-existent pet ID 1. The shared/manage/create/copy
-    views are also built (return 403 for players). Skip all of these.
+    views are also built (return 403 for players). The sell slice is built.
+    Skip all of these.
     """
     client = login(player)
     skip_names = {
@@ -85,6 +86,7 @@ def test_member_get_returns_not_built(club, player, login):
         "manage",
         "create",
         "copy",
+        "sell",
     }
     stub_names = [n for n in EXPECTED_NAMES if n not in skip_names]
     for name in stub_names:
