@@ -460,10 +460,7 @@ def message_give(request, club_slug, pk, kind):
     # through to the single-grant flow below, which builds summary + carry.
     if post and action == "review" and batch:
         ctx = _build_context(request, msg, kind, form, formset, back, pk, batch)
-        ctx["title"] = f"Review batch for {GRANT_TITLES[kind]}"
-        ctx["batch_summary"] = _batch_summary(batch)
-        ctx["carry"] = []
-        return _render_confirm(request, ctx)
+        return _render_confirm(request, _batch_review_context(ctx, kind, batch))
 
     # Single-grant review: validate, then show summary + carry on the confirm page.
     if post and action == "review" and not batch:
@@ -535,7 +532,7 @@ def message_give(request, club_slug, pk, kind):
             except LedgerError as exc:
                 form.add_error(None, str(exc))
                 ctx = _build_context(request, msg, kind, form, formset, back, pk, batch)
-                return _render_confirm(request, ctx)
+                return _render_confirm(request, _batch_review_context(ctx, kind, batch))
             else:
                 _batch_clear(request, pk)
                 if is_htmx(request):
@@ -595,6 +592,14 @@ def _build_context(request, msg, kind, form, formset, back, pk, batch):
         "give_url": reverse(f"accounts:message_give_{kind}", args=[msg.club.slug, msg.pk]),
         "batch": batch,
     }
+    return ctx
+
+
+def _batch_review_context(ctx, kind, batch):
+    """Set the batch review title, summary lines, and empty carry on a confirm context."""
+    ctx["title"] = f"Review batch for {GRANT_TITLES[kind]}"
+    ctx["batch_summary"] = _batch_summary(batch)
+    ctx["carry"] = []
     return ctx
 
 
