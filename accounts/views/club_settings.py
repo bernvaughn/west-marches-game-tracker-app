@@ -1,16 +1,18 @@
 """Views for club settings."""
 
 from django.contrib import messages
+from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 
 from items.models import ClubWeightSettings
 
-from ..features import set_feature
+from ..features import feature_enabled, set_feature
 from ..features_open_work import open_work_for
 from ..forms.club_settings import (
     ClubSettingsForm,
     ClubWeightSettingsForm,
     FeaturesForm,
+    PetSettingsForm,
 )
 from ..permissions import club_admin_required
 
@@ -90,6 +92,29 @@ def club_settings(request, club_slug):
                 weight_form.save()
                 messages.success(request, "Weight settings saved.")
                 return redirect("accounts:club_settings", club_slug=club.slug)
+        elif form_key == "pets":
+            # Pets card ("Save pets setting"). Refused when the pets feature
+            # is off: the section is hidden, so no honest client posts it.
+            if not feature_enabled(club, "pets"):
+                return HttpResponseForbidden()
+            pets_form = PetSettingsForm(request.POST, instance=club)
+            if pets_form.is_valid():
+                club = pets_form.save(commit=False)
+                club.save(update_fields=["pet_sale_percent"])
+                percent = pets_form.cleaned_data["pet_sale_percent"]
+                messages.success(
+                    request, f"Pet sale percentage saved: pets sell for {percent}% of their value."
+                )
+                return redirect("accounts:club_settings", club_slug=club.slug)
+            # Invalid: re-render with the bound form. The other forms stay
+            # unbound so the other cards keep their current values.
+            form = ClubSettingsForm(instance=club)
+            weight_form = ClubWeightSettingsForm(instance=weight_settings)
+            features_form_unbound = FeaturesForm(club)
+            context = _build_context(
+                club, form, weight_form, features_form_unbound, pets_form=pets_form
+            )
+            return render(request, "accounts/clubs/settings.html", context)
         elif form_key == "timezone" or "timezone" in request.POST:
             # Time zone card ("Save time zone") — the default branch for any
             # other card POST.
@@ -117,7 +142,13 @@ def club_settings(request, club_slug):
 
 
 def _build_context(
-    club, form, weight_form, features_form, features_confirm=None, features_form_posted=None
+    club,
+    form,
+    weight_form,
+    features_form,
+    features_confirm=None,
+    features_form_posted=None,
+    pets_form=None,
 ):
     """Build the template context for club settings."""
     from mail.models import ClubMailSettings, EmailMessage
@@ -130,11 +161,16 @@ def _build_context(
 
     from ..models import Membership
 
+    if pets_form is None:
+        pets_form = PetSettingsForm(instance=club)
+
     context = {
         "club": club,
         "form": form,
         "weight_form": weight_form,
         "features_form": features_form,
+        "pets_form": pets_form,
+        "show_pets": feature_enabled(club, "pets"),
         "settings": ClubMailSettings.objects.get_or_create(club=club)[0],
         "admins": Membership.objects.filter(club=club, is_club_admin=True).select_related("user"),
         "email_on": email_enabled(),

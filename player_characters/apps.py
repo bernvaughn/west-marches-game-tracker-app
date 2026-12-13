@@ -47,7 +47,6 @@ class PlayerCharactersConfig(AppConfig):
             lambda r: _membership(r.user, r.club) is not None,
             50,
             icon="flower1",
-            shortcut_order=59,
         )
         reg(
             "character",

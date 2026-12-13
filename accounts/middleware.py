@@ -81,9 +81,9 @@ class FeatureMiddleware:
             return None  # Not a toggled feature URL
 
         # Check if the feature is enabled for this club
-        from .features import feature_enabled
+        from .features import url_enabled
 
-        if club is not None and not feature_enabled(club, feature_key):
+        if club is not None and not url_enabled(club, resolver_match.view_name):
             # Feature is disabled for this club
             from .features import FEATURES_BY_KEY
 

@@ -1,0 +1,14 @@
+{# One shared pet card. Context: pet. #}
+<div class="wm-card">
+  <div class="wm-card-body">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+      <span class="pet-symbol fs-4">{{ pet.symbol }}</span>
+      {% include "player_characters/characters/_life_badge.html" with character=pet.character compact=True %}
+    </div>
+    <h3 class="wm-card-title mb-1">{{ pet.name }}</h3>
+    <p class="wm-card-subtitle mb-2">{{ pet.kind }}</p>
+    {% if pet.description %}<p class="text-break mb-2">{{ pet.description }}</p>{% endif %}
+    {% if pet.boon %}<p class="text-break mb-2"><strong>{{ pet.boon }}</strong></p>{% endif %}
+    <p class="mb-0"><strong>Owner:</strong> {% include "components/character_chip.html" with name=pet.character.name %}</p>
+  </div>
+</div>

@@ -15,6 +15,7 @@ KIND_FEATURES: dict[str, str] = {
     "rsvp": "sessions",
     "digest": "sessions",
     "newsletter": "newsletter",
+    "newsletter_reminder": "newsletter",
 }
 
 # Map of preference kind -> feature key for the preferences page.
@@ -22,7 +23,7 @@ KIND_FEATURES: dict[str, str] = {
 PREF_KIND_FEATURES: dict[str, str] = {
     "reminder": "sessions",
     "notice": "sessions",
-    # "newsletter": "newsletter",  # slot for when newsletter ships
+    "newsletter": "newsletter",
 }
 
 

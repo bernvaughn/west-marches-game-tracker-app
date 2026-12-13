@@ -225,18 +225,23 @@ def test_decide_request_decline_stores_note_reopens_slot(club, club_admin_user, 
 
 
 @pytest.mark.django_db
-def test_decide_request_stale_request_already_decided(club, club_admin_user, magic_slot):
+def test_decide_request_stale_request_already_decided(
+    club, club_admin_user, magic_slot, make_magic_item
+):
     """Stale: request already decided gives StaleDecision."""
     request = _create_request(club, magic_slot.character, magic_slot, "Test Item", "Description")
     request.status = MagicItemRequest.Status.APPROVED
     request.save(update_fields=["status"])
 
+    item = make_magic_item(club=club, name="Test Item", rarity="uncommon")
     with pytest.raises(StaleDecision, match="no longer pending"):
-        decide_request(request, club_admin_user, approve=True, item=None)
+        decide_request(request, club_admin_user, approve=True, item=item)
 
 
 @pytest.mark.django_db
-def test_decide_request_stale_slot_not_requested(club, club_admin_user, character_with_owner):
+def test_decide_request_stale_slot_not_requested(
+    club, club_admin_user, character_with_owner, make_magic_item
+):
     """Stale: slot state not requested gives StaleDecision."""
     # Create slot in OPEN state
     slot = MagicStartingSlot.objects.create(
@@ -248,8 +253,9 @@ def test_decide_request_stale_slot_not_requested(club, club_admin_user, characte
 
     request = _create_request(club, character_with_owner, slot, "Test Item", "Description")
 
+    item = make_magic_item(club=club, name="Test Item", rarity="uncommon")
     with pytest.raises(StaleDecision, match="no longer in requested state"):
-        decide_request(request, club_admin_user, approve=True, item=None)
+        decide_request(request, club_admin_user, approve=True, item=item)
 
 
 @pytest.mark.django_db
