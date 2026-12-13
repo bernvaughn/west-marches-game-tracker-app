@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 
 import os
+
 import django
+
+from newsletter.access import get_or_create_draft
+from newsletter.post_content import build
+from play_sessions.models import PlaySession
 
 # Set up Django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
 
 print("Testing post_content implementation...")
-
-# Import our implementation
-from newsletter.post_content import build
-from play_sessions.models import PlaySession
-from newsletter.access import get_or_create_draft
 
 # Create a test session
 session = PlaySession.objects.create(

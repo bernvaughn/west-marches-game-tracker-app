@@ -108,10 +108,7 @@ class TestStubAccess:
 
     def test_gm_gets_403_on_stub_views(self, client, issue, nl_club, nl_gm, nl_session):
         client.force_login(nl_gm.user)
-        STUB_VIEWS = (
-            "newsletter:pre_edit",
-            "newsletter:post_edit",
-        )
+        STUB_VIEWS = ("newsletter:pre_edit",)
         for name in STUB_VIEWS:
             url = reverse(name, kwargs=_kwargs(name, nl_club, issue, nl_session))
             response = client.get(url)
@@ -122,6 +119,7 @@ class TestStubAccess:
     ):
         client.force_login(nl_gm.user)
         IMPLEMENTED_VIEWS = (
+            "newsletter:post_edit",
             "newsletter:publish",
             "newsletter:correct",
         )

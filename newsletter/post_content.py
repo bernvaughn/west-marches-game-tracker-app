@@ -1,11 +1,7 @@
 """Post-issue content builder (real implementation)."""
 
-from django.utils import timezone
-
 from .core import to_club_local
-from .document import empty_document, section, item, apply_selection
-from .models import NewsletterIssue
-from items.rarity import Rarity  # Import Rarity for filtering
+from .document import apply_selection, empty_document, item, section
 
 
 def build(issue):
@@ -60,7 +56,7 @@ def build(issue):
         if line.entry.reverses is not None:
             reversed_lines.add(line.pk)
 
-    # Now get award lines that are not reversed and have rarity in (RARE, VERY_RARE, LEGENDARY)
+    # Now get award lines that are not reversed
     award_lines = (
         LedgerLine.objects.filter(
             entry__kind=LedgerEntry.Kind.AWARD,
@@ -68,12 +64,12 @@ def build(issue):
             entry__club=club,
         )
         .exclude(pk__in=reversed_lines)
-        .filter(item__rarity__in=[Rarity.RARE, Rarity.VERY_RARE, Rarity.LEGENDARY])
+        .select_related("entry__character", "item")
     )
     for ll in award_lines:
         # Get the item (if any) and the recipient character
         item_obj = ll.item
-        recipient = ll.character
+        recipient = ll.entry.character
         # Format detail: "Recipient received quantity x item_name"
         if item_obj:
             detail = f"{recipient.name} received {ll.quantity} {item_obj.name}"

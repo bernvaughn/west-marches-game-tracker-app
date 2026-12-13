@@ -1,9 +1,10 @@
 """Tests for the post-issue edit view and document builder."""
 
-import pytest
 from datetime import timedelta
-from django.urls import reverse
+
+import pytest
 from django.test import Client
+from django.urls import reverse
 
 from newsletter.access import get_or_create_draft
 from play_sessions.models import PlaySession
@@ -30,7 +31,7 @@ def test_post_edit_get_shows_form(issue, nl_club, nl_gm, nl_session):
     response = client.get(url)
     assert response.status_code == 200
     assert "recap_form" in response.context
-    assert "custom_lines" in response.context.text
+    assert "custom_lines" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -68,10 +69,9 @@ def test_post_edit_post_updates_recap_and_selection(issue, nl_club, nl_gm, nl_se
 def test_post_edit_death_appears_only_same_day(issue, nl_club, nl_gm, nl_session, nl_member):
     """Test that death appears only on the session day."""
     session = nl_session
-    from datetime import timedelta
 
+    from accounts.models import Membership, User
     from player_characters.models import Character, CharacterStatusChange
-    from accounts.models import User, Membership
 
     # Create a character with owner (membership)
     owner_user = User.objects.create_user(
@@ -129,11 +129,10 @@ def test_post_edit_death_appears_only_same_day(issue, nl_club, nl_gm, nl_session
 def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl_session):
     """Test that rare award appears only on the session day."""
     session = nl_session
-    from datetime import timedelta
 
+    from accounts.models import Membership, User
     from ledger.models import LedgerEntry, LedgerLine
     from player_characters.models import Character
-    from accounts.models import User, Membership
 
     # Create a character for the ledger entry
     owner_user = User.objects.create_user(
