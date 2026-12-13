@@ -129,6 +129,37 @@ def _player_written_items(club, aria):
         )
 
 
+def _pets(aria):
+    """Give Aria some pets for the corral screenshots."""
+    from pets.models import Pet
+
+    # Deactivate any existing active owned pet first
+    Pet.objects.filter(character=aria, is_active=True, status="owned").update(is_active=False)
+
+    # Use update_or_create to ensure the pet has the correct attributes
+    Pet.objects.update_or_create(
+        character=aria,
+        name="Nibbles",
+        defaults={"kind": "cat", "symbol": "🐱", "is_active": True, "status": "owned"},
+    )
+    Pet.objects.update_or_create(
+        character=aria,
+        name="Mittens",
+        defaults={
+            "kind": "dog",
+            "symbol": "🐶",
+            "is_active": False,
+            "status": "owned",
+            "shown_to_others": True,
+        },
+    )
+    Pet.objects.update_or_create(
+        character=aria,
+        name="Tigger",
+        defaults={"kind": "tiger", "symbol": "🐯", "is_active": False, "status": "owned"},
+    )
+
+
 def _play_session(club):
     """A game night next week."""
     from datetime import timedelta
@@ -194,6 +225,7 @@ def extra_fixtures(password=None):
     _player_written_items(club, aria)
     _downtime_result(aria)
     _play_session(club)
+    _pets(aria)
 
 
 def demo_objects() -> SimpleNamespace:
@@ -574,6 +606,7 @@ def _build_pages() -> list[Page]:
         ),
         P("characters-print-items", "alice", _c("characters:print_items", "aria.pk")),
         P("characters-print-session-pack", "alice", _c("characters:print_session_pack", "aria.pk")),
+        P("pets-corral", "alice", _c("pets:corral")),
         # downtime
         P("downtime-play", "alice", lambda d: reverse("downtime:play", args=[d.slug])),
         P("downtime-actions", "gm", lambda d: reverse("downtime:actions", args=[d.slug])),
