@@ -36,6 +36,7 @@ from ..picker import search_items
 from ..rarity import Rarity
 from ..references import reference_items
 from ..services import (
+    GatedReferenceError,
     StackedConversionError,
     conversion_preview,
     convert_to_stacked,
@@ -765,6 +766,13 @@ class ConvertView(ClubScopedMixin, View):
 
 def _set_retired(view, pk, value, text):
     item = view.get_club_object_or_404(Item, pk=pk)
+    if value:
+        # Block retiring an item that gates an adventure choice.
+        from ..services import _gate_choices, _gate_refusal_message
+
+        if _gate_choices(item).exists():
+            messages.error(view.request, _gate_refusal_message(item, "item"))
+            return redirect("items:detail", club_slug=view.club.slug, pk=item.pk)
     if not value and is_generated(item):
         base = item.base_item
         enchantment = item.enchantment
@@ -806,11 +814,15 @@ class DeleteView(ClubScopedMixin, View):
     def post(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
         name = item.name
-        if delete_or_retire(item):
-            messages.success(request, f"Deleted {name}.")
-            return redirect("items:index", club_slug=request.club.slug)
-        messages.warning(request, f"{name} is in use, so it was retired instead.")
-        return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
+        try:
+            if delete_or_retire(item):
+                messages.success(request, f"Deleted {name}.")
+                return redirect("items:index", club_slug=request.club.slug)
+            messages.warning(request, f"{name} is in use, so it was retired instead.")
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
+        except GatedReferenceError as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
 
 
 @method_decorator(admin_or_gm_required, name="dispatch")
