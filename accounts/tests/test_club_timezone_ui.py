@@ -1,10 +1,13 @@
 """Tests for club time zone UI (P11)."""
 
+import re
+
 import pytest
 from django.conf import settings
 from django.urls import reverse
 
 from accounts.models import Club
+from mail.models import EmailMessage
 from play_sessions import core
 from play_sessions.models import PlaySession
 
@@ -251,6 +254,43 @@ def test_settings_page_mail_cards_get_context_on_plain_load(club_admin, login, c
     assert "No RESEND_API_KEY is set" not in body
     assert 'class="form-select" disabled' not in body
     assert 'class="btn btn-primary" disabled' not in body
+
+
+@pytest.mark.story("E11")
+def test_settings_page_test_email_card_has_balanced_divs(club_admin, login, club, settings):
+    """The Recent test emails card closes every div it opens on a plain GET."""
+    settings.MAIL_ENABLED = True
+    settings.RESEND_API_KEY = "resend_test_key"
+    EmailMessage.objects.create(
+        club=club,
+        kind="test",
+        to_address="recipient@example.com",
+        subject="Test",
+        status=EmailMessage.Status.SENT,
+    )
+    c = _login(login(club_admin), club_admin)
+    body = c.get(reverse(CLUB_SETTINGS, args=[club.slug])).content.decode()
+    assert "Recent test emails" in body
+    assert "recipient@example.com" in body
+    # Parse the whole page and walk the div stack. Every opened div must be
+    # closed by the end of the document; an unclosed div in the test email
+    # card (the missing </div>) leaves the stack non-empty.
+    stack = []
+    tag_re = re.compile(r"</?div\b")
+    pos = 0
+    while pos < len(body):
+        m = tag_re.search(body, pos)
+        if m is None:
+            break
+        if m.group(0).startswith("</div"):
+            if stack:
+                stack.pop()
+            else:
+                stack.append("unmatched-close")
+        else:
+            stack.append(None)
+        pos = m.end()
+    assert not stack, f"unclosed divs on the settings page: {len(stack)} left open"
 
 
 def test_settings_page_shows_disabled_reason_when_mail_off(club_admin, login, club, settings):
