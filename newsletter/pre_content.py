@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from accounts.features import feature_enabled
 from accounts.models import Membership
-from play_sessions.models import PlaySession, PlayerRSVP
+from play_sessions.models import PlayerRSVP, PlaySession
 from play_sessions.timefmt import format_session_time
 from quests.models import Quest
 from shops.models import Rotation

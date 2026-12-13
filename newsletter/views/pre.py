@@ -56,9 +56,11 @@ PAGE = """{% extends "base.html" %}
         {% csrf_token %}
         <input type="hidden" name="key" value="{{ s.key }}">
         {% if s.dropped %}
-        <button type="submit" name="action" value="keep" class="btn btn-outline-secondary">Keep</button>
+        <button type="submit" name="action" value="keep"
+                class="btn btn-outline-secondary">Keep</button>
         {% else %}
-        <button type="submit" name="action" value="drop" class="btn btn-outline-secondary">Drop</button>
+        <button type="submit" name="action" value="drop"
+                class="btn btn-outline-secondary">Drop</button>
         {% endif %}
       </form>
     </li>
@@ -80,10 +82,12 @@ PAGE = """{% extends "base.html" %}
   {% endif %}
   <form method="post" action="{{ edit_url }}">
     {% csrf_token %}
-    <label for="custom_text">Add custom lines (one per line, max 20 lines, 300 characters each)</label>
+    <label for="custom_text">Add custom lines (one per line, max 20 lines,
+         300 characters each)</label>
     <textarea name="custom_text" id="custom_text" rows="4">{{ custom_text }}</textarea>
     {% if error %}<p class="text-danger">{{ error }}</p>{% endif %}
-    <button type="submit" name="action" value="add_custom" class="btn btn-primary">Add lines</button>
+    <button type="submit" name="action" value="add_custom"
+            class="btn btn-primary">Add lines</button>
   </form>
 </section>
 {% endblock %}
@@ -98,9 +102,7 @@ def _edit_url(request, session):
 
 
 def _correct_url(request, issue):
-    return reverse(
-        "newsletter:correct", kwargs={"club_slug": request.club.slug, "pk": issue.pk}
-    )
+    return reverse("newsletter:correct", kwargs={"club_slug": request.club.slug, "pk": issue.pk})
 
 
 def _highest_custom_id(custom):
@@ -139,8 +141,9 @@ def _render(request, session, issue, error=None, custom_text=""):
         "edit_url": _edit_url(request, session),
     }
     from django.template import RequestContext
+
     template = Template(PAGE)
-    return HttpResponse(template.render(RequestContext(request, context))) 
+    return HttpResponse(template.render(RequestContext(request, context)))
 
 
 @admin_or_gm_required
@@ -178,9 +181,7 @@ def pre_edit(request, session_pk, club_slug=None):
                 lines = [line.strip() for line in text.splitlines() if line.strip()]
                 custom = list(selection.get("custom", []))
                 if any(len(line) > MAX_CUSTOM_LINE_LENGTH for line in lines):
-                    error = (
-                        f"Custom lines are limited to {MAX_CUSTOM_LINE_LENGTH} characters."
-                    )
+                    error = f"Custom lines are limited to {MAX_CUSTOM_LINE_LENGTH} characters."
                     custom_text = text
                 elif len(custom) + len(lines) > MAX_CUSTOM_LINES:
                     error = f"An issue can hold at most {MAX_CUSTOM_LINES} custom lines."
