@@ -12,6 +12,7 @@ Location: {{ location }}
 If you subscribed to the club's calendar feed, your calendar app will update by itself after some delay.
 
 ---
-This email was sent by {{ club.name }}.
-{% if club.mail_settings.contact_email %}Replies go to {{ club.mail_settings.contact_email }}.{% else %}Replies to this email are not read.{% endif %}
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
 {% endautoescape %}

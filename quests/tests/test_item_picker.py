@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from items.models import Item
+from items.tests.factories import make_enchantment, make_generated_item
 from items.widgets import ItemMultiPickerWidget, ItemPickerWidget
 from quests.forms import RequirementForm, RewardForm
 from quests.models import Quest, QuestRequirement, QuestReward
@@ -624,3 +625,85 @@ def test_quest_edit_modal_shows_selected_item(admin_client, club, quest):
     # Django {# #} comments must not leak into rendered HTML
     assert "{#" not in html
     assert "#}" not in html
+
+
+@pytest.mark.story("U212")
+def test_requirement_form_accepts_generated_item(club):
+    """RequirementForm accepts a generated item pk."""
+    base = Item.objects.create(club=club, name="Longsword", value_cp=1500)
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    form = RequirementForm(data={"item": str(gen.pk), "quantity": "1"}, club=club)
+    assert form.is_valid(), form.errors
+
+
+@pytest.mark.story("U212")
+def test_reward_form_accepts_generated_item(club):
+    """RewardForm accepts a generated item pk."""
+    base = Item.objects.create(club=club, name="Longsword", value_cp=1500)
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    form = RewardForm(data={"item": str(gen.pk), "quantity": "1"}, club=club)
+    assert form.is_valid(), form.errors
+
+
+@pytest.mark.story("U212")
+def test_requirement_exact_base_item_not_met_by_generated(club, character):
+    """A requirement for base 'Longsword' is not met by 'Longsword +1'."""
+    from quests.models import QuestRequirement
+    from quests.services import missing_items
+
+    base = Item.objects.create(club=club, name="Longsword", value_cp=1500)
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    q = Quest.objects.create(club=club, name="Test", description="Test")
+    QuestRequirement.objects.create(quest=q, item=base, quantity=1)
+
+    # Character holds only the generated item, not the base
+    from ledger.services import Line, record
+
+    record(character, "award", [Line(item=gen, quantity=1)])
+
+    # The base item should still be missing
+    missing = missing_items(q, character)
+    assert base in [item for item, _qty in missing]
+
+
+@pytest.mark.story("U212")
+def test_requirement_generated_item_not_met_by_base(club, character):
+    """A requirement for 'Longsword +1' is not met by base 'Longsword'."""
+    from quests.models import QuestRequirement
+    from quests.services import missing_items
+
+    base = Item.objects.create(club=club, name="Longsword", value_cp=1500)
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    q = Quest.objects.create(club=club, name="Test", description="Test")
+    QuestRequirement.objects.create(quest=q, item=gen, quantity=1)
+
+    # Character holds only the base item, not the generated one
+    from ledger.services import Line, record
+
+    record(character, "award", [Line(item=base, quantity=1)])
+
+    # The generated item should still be missing
+    missing = missing_items(q, character)
+    assert gen in [item for item, _qty in missing]
+
+
+@pytest.mark.story("U212")
+def test_second_club_generated_item_refused(club, other_club):
+    """Another club's generated item pk is refused by requirement and reward forms."""
+    base = Item.objects.create(club=other_club, name="Foreign Sword", value_cp=1500)
+    enchantment = make_enchantment(other_club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    form = RequirementForm(data={"item": str(gen.pk), "quantity": "1"}, club=club)
+    assert not form.is_valid()
+
+    form = RewardForm(data={"item": str(gen.pk), "quantity": "1"}, club=club)
+    assert not form.is_valid()

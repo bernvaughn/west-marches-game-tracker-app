@@ -266,12 +266,8 @@ def test_flow_9_switch_character(page, base_url, password):
     shortcuts = [
         ("Dashboard shortcut", "a[href*='dashboard']"),
         ("Character shortcut", "a[href*='characters/mine']"),
-        ("Shops shortcut", "a[href*='shops/']"),
-        ("Quests shortcut", "a[href*='quests/']"),
-        ("Downtime shortcut", "a[href*='downtime/']"),
-        ("Map shortcut", "a[href*='map/']"),
+        ("Town shortcut", "a[href*='shops/']"),
         ("Sessions shortcut", "a[href*='sessions/']"),
-        ("The Fallen shortcut", "a[href*='fallen/']"),
     ]
 
     for name, selector in shortcuts:
@@ -356,7 +352,7 @@ def test_flow_9_switch_character(page, base_url, password):
                 "Side menu - Request downtime points",
                 ".offcanvas-body a[href*='downtime/requests/']",
             ),
-            ("Side menu - Shops", ".offcanvas-body a[href*='shops/']"),
+            ("Side menu - Town", ".offcanvas-body a[href*='shops/']"),
             ("Side menu - Quests", ".offcanvas-body a[href*='quests/']"),
             ("Side menu - Downtime", ".offcanvas-body a[href*='downtime/']"),
             ("Side menu - All maps", ".offcanvas-body a[href*='map/']"),

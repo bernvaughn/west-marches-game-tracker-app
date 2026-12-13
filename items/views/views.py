@@ -458,11 +458,21 @@ class CreateView(ClubScopedMixin, View):
                 "description": magic_request.description,
             }
         form = ItemForm(club=request.club, locked_rarity=locked_rarity, initial=initial)
+        context = {
+            "form": form,
+            "item": None,
+            "next_url": next_url,
+            "magic_request": magic_request,
+        }
+        if magic_request:
+            from starting_equipment.magic import pickable_enchantments
+
+            context["enchantments"] = pickable_enchantments(request.club, magic_request.slot.rarity)
         return render_modal_or_page(
             request,
             "items/_form_modal.html",
             "items/form.html",
-            {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request},
+            context,
         )
 
     def post(self, request, club_slug):
@@ -488,6 +498,105 @@ class CreateView(ClubScopedMixin, View):
 
                 raise Http404("This request has already been decided.")
             locked_rarity = magic_request.slot.rarity
+
+        # Base plus enchantment grant: skip item creation form, grant directly
+        base_pk = request.POST.get("base")
+        enchantment_pk = request.POST.get("enchantment")
+        choice = request.POST.get("choice", "").strip()
+        if base_pk and enchantment_pk and magic_request:
+            from django.db import transaction
+
+            from items.models import Enchantment, Item
+
+            try:
+                base = Item.objects.for_club(request.club).get(pk=base_pk)
+            except Item.DoesNotExist:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": "Base item not found.",
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+            try:
+                enchantment = Enchantment.objects.for_club(request.club).get(pk=enchantment_pk)
+            except Enchantment.DoesNotExist:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": "Enchantment not found.",
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+
+            try:
+                with transaction.atomic():
+                    decide_request(
+                        magic_request,
+                        request.user,
+                        approve=True,
+                        base=base,
+                        enchantment=enchantment,
+                        choice=choice,
+                    )
+            except StaleDecision:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": "This request has already been decided.",
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+            except ItemNotPickable as exc:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": str(exc),
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+
+            if is_htmx(request):
+                return hx_response(
+                    trigger={
+                        "appModalClose": True,
+                        "inboxChanged": True,
+                        "itemCreated": {
+                            "id": base.pk,
+                            "name": f"{base.name} + {enchantment.name_pattern}",
+                        },
+                    }
+                )
+            messages.success(
+                request,
+                f"Granted {base.name} + {enchantment.name_pattern} to "
+                f"{magic_request.character.name}.",
+            )
+            return redirect("accounts:message_inbox", club_slug=club_slug)
 
         form = ItemForm(request.POST, club=request.club, locked_rarity=locked_rarity)
         if form.is_valid():

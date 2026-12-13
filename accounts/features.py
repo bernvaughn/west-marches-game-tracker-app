@@ -89,10 +89,10 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         key="newsletter",
         label="Newsletter",
-        hides="Newsletter features (not yet shipped)",
-        namespaces=(),
+        hides="Newsletter issues, archive, dashboard reminder, and newsletter email",
+        namespaces=("newsletter",),
         url_names=(),
-        depends_on="Toggle applies when newsletter ships",
+        depends_on="Needs sessions on; issues are built from sessions",
     ),
     Feature(
         key="pets",

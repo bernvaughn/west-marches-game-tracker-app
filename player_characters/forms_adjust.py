@@ -10,7 +10,7 @@ from player_characters.forms import BaseItemLineFormSet, ItemLineForm
 BULK_MAX_ROWS = 500
 
 
-def bulk_item_line_formset(items, data=None, *, prefix, club=None):
+def bulk_item_line_formset(items, data=None, *, prefix, club=None, allow_enchanted=False):
     """Formset factory for bulk award with a high max_num.
 
     Uses the same ItemLineForm and BaseItemLineFormSet as the
@@ -27,7 +27,11 @@ def bulk_item_line_formset(items, data=None, *, prefix, club=None):
         max_num=BULK_MAX_ROWS,
         validate_max=True,
     )
-    return factory(data, prefix=prefix, form_kwargs={"items": items, "club": club})
+    return factory(
+        data,
+        prefix=prefix,
+        form_kwargs={"items": items, "club": club, "allow_enchanted": allow_enchanted},
+    )
 
 
 class _DateNoteMixin(forms.Form):
