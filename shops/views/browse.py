@@ -36,6 +36,7 @@ from shops.services import (
     sold_out_shop_ids,
 )
 from shops.street_kinds import street_kind_enabled
+from shops.view_mode import current_view, remember_view
 
 MAX_RECENT_SHOPS = 10
 
@@ -387,9 +388,11 @@ class ShopDetailView(
         context.update(_stock_context(character, shop))
         context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
         context.update(_inventory_context(character, shop))
-        return render_modal_or_page(
+        context["view_mode"] = current_view(request)
+        response = render_modal_or_page(
             request, "shops/browse/_detail_fragment.html", "shops/browse/detail.html", context
         )
+        return remember_view(request, response)
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -406,7 +409,9 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
         character = selected_character(request)
         context.update(_stock_context(character, shop, rows))
         context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
-        return render(request, "shops/browse/_stock.html", context)
+        context["view_mode"] = current_view(request)
+        response = render(request, "shops/browse/_stock.html", context)
+        return remember_view(request, response)
 
 
 @method_decorator(club_member_required, name="dispatch")
