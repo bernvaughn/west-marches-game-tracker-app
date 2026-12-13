@@ -39,7 +39,7 @@ def test_index_empty_state(login, player, club, shop, club_features_off):
 
 @pytest.mark.story("C1")
 def test_detail_shows_price_and_quantity(login, player, club, shop, always_open, stock):
-    body = login(player).get(url("detail", club, shop.id)).content.decode()
+    body = login(player).get(url("detail", club, shop.id) + "?view=table").content.decode()
     assert format_coins(100) in body
     assert "Rope" in body
     assert ">2<" in body
@@ -84,7 +84,7 @@ def test_sold_out_row_stays_with_badge_and_no_buy(
 @pytest.mark.story("U187")
 def test_sold_out_stocked_row_keeps_buy(login, player, club, shop, always_open, stock):
     c = login(player)
-    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    body = c.get(url("stock_fragment", club, shop.id) + "?view=table").content.decode()
     assert "Rope" in body
     assert url("buy", club, shop.id, stock.id) in body
     assert "Sold out" not in body
@@ -108,7 +108,7 @@ def test_retired_hidden_and_fragment_has_no_inputs(
 
 @pytest.mark.story("U9")
 def test_unlimited_and_limited(login, player, club, shop, always_open, stock, unlimited_stock):
-    body = login(player).get(url("stock_fragment", club, shop.id)).content.decode()
+    body = login(player).get(url("stock_fragment", club, shop.id) + "?view=table").content.decode()
     assert "Unlimited" in body
     assert ">2<" in body
 
@@ -177,6 +177,6 @@ def test_open_shop_no_banner(login, player, club, shop, always_open):
 @pytest.mark.story("C1")
 def test_weight_column_optional_hides_on_phone(login, player, club, shop, always_open, stock):
     """The Weight header and cell carry wm-col-optional so the Buy button fits at 390 px."""
-    body = login(player).get(url("detail", club, shop.id)).content.decode()
+    body = login(player).get(url("detail", club, shop.id) + "?view=table").content.decode()
     assert '<th class="num wm-col-optional">Weight</th>' in body
     assert 'class="num wm-col-optional"' in body

@@ -46,7 +46,7 @@ def test_stock_fragment_dead_selected_shows_reason(
     _select_character(logged_in_client, character)
 
     url = reverse("shops:stock_fragment", args=[club.slug, shop.pk])
-    body = strip_tokens(logged_in_client.get(url, **HX).content.decode())
+    body = strip_tokens(logged_in_client.get(url + "?view=table", **HX).content.decode())
 
     assert "Aria died on" in body
     assert "Buy" not in body.split("actions")[1].split("</td>")[0]
@@ -61,7 +61,7 @@ def test_stock_fragment_archived_selected_shows_reason(
     _select_character(logged_in_client, character)
 
     url = reverse("shops:stock_fragment", args=[club.slug, shop.pk])
-    body = strip_tokens(logged_in_client.get(url, **HX).content.decode())
+    body = strip_tokens(logged_in_client.get(url + "?view=table", **HX).content.decode())
 
     assert "Aria is archived" in body
     assert "Buy" not in body.split("actions")[1].split("</td>")[0]
