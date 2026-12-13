@@ -1,0 +1,5 @@
+{% if awards %}
+  <div class="award-summary">
+    <p>Rewards: {% for name in awards.names|join:', ' %}{% if awards.secret_count > 0 %}+ {{ awards.secret_count }} other potential items{% endif %}</p>
+  </div>
+{% endif %}

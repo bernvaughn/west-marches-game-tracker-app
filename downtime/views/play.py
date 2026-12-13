@@ -56,7 +56,40 @@ def _reward_type(action):
     return "mixed"
 
 
+def _get_awards_summary(action, character, *, holdings=None):
+    from downtime.adventure.awards import action_awards
+    return action_awards(action, character, holdings=holdings)
+
+
+def _result_context(res, spin=False):
+    entry = res.entry
+    items = list(entry.items.select_related("item")) if entry else []
+    return {
+        "result": res,
+        "entry": entry,
+        "items": items,
+        "wheel": wheel_payload(res) if spin else None,
+        "balance": services.balance(res.character),
+        "coin_balance": ledger_services.coin_balance(res.character),
+    }
+
+
+def _result_response(request, res, spin=False):
+    return render_modal_or_page(
+        request,
+        "downtime/play/_result_modal.html",
+        "downtime/play/result.html",
+        _result_context(res, spin),
+    )
+
+
+def _back_to_play(request):
+    url = reverse("downtime:play", args=[request.club.slug])
+    return htmx_or_redirect(request, url)
+
+
 @method_decorator(club_member_required, name="dispatch")
+@method_decorator(require_POST, name="dispatch")
 class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
     def get(self, request, club_slug):
         today = timezone.localdate()
@@ -91,10 +124,6 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             qs = qs.filter(cond)
 
         actions = list(qs)
-        if reward_types:
-            wanted = set(reward_types)
-            actions = [a for a in actions if _reward_type(a) in wanted]
-
         cards = []
         for action in actions:
             rewards = [
@@ -108,7 +137,12 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 reason = life.act_block_reason(character)
             elif balance < action.cost:
                 reason = "Not enough downtime points."
-            cards.append({"action": action, "rewards": rewards, "reason": reason})
+            cards.append({
+                "action": action,
+                "rewards": rewards,
+                "reason": reason,
+                "awards_summary": _get_awards_summary(action, character, holdings=None)
+            })
         ctx = {
             "cards": cards,
             "character": character,
@@ -130,33 +164,6 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "downtime/play/index.html",
             ctx,
         )
-
-
-def _result_context(res, spin=False):
-    entry = res.entry
-    items = list(entry.items.select_related("item")) if entry else []
-    return {
-        "result": res,
-        "entry": entry,
-        "items": items,
-        "wheel": wheel_payload(res) if spin else None,
-        "balance": services.balance(res.character),
-        "coin_balance": ledger_services.coin_balance(res.character),
-    }
-
-
-def _result_response(request, res, spin=False):
-    return render_modal_or_page(
-        request,
-        "downtime/play/_result_modal.html",
-        "downtime/play/result.html",
-        _result_context(res, spin),
-    )
-
-
-def _back_to_play(request):
-    url = reverse("downtime:play", args=[request.club.slug])
-    return htmx_or_redirect(request, url)
 
 
 @method_decorator(club_member_required, name="dispatch")
