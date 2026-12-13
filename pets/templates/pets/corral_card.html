@@ -2,7 +2,7 @@
 <div class="wm-card">
   <div class="wm-card-body d-flex flex-column gap-2">
     <div class="d-flex align-items-start gap-2">
-      <span aria-hidden="true" style="font-size: 1.5rem;">{{ pet.symbol }}</span>
+      <span aria-hidden="true" class="wm-pet-symbol">{{ pet.symbol }}</span>
       <div>
         <div class="d-flex align-items-baseline gap-1 flex-wrap">
           <strong>{{ pet.name }}</strong>
@@ -31,7 +31,7 @@
             <form method="post" action="{% url 'pets:rename' club_slug pet.pk %}" class="mt-2">
               {% csrf_token %}
               <input type="text" name="name" value="{{ pet.name }}" maxlength="80"
-                     class="form-control form-control-sm d-inline-block" style="max-width: 12rem;">
+                     class="form-control form-control-sm d-inline-block">
               <button type="submit" class="btn btn-sm btn-outline-secondary mt-1">Rename</button>
             </form>
           </details>
