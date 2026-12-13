@@ -730,6 +730,7 @@ SITES: dict[str, str] = {
     "ledger/services::record": "exempt:ledger service definition",
     "ledger/services::record_many": "exempt:ledger service definition",
     "items/management/commands/convert_seeded_bundles::_merge_plain_ammo": "exempt:admin command",
+    "pets/services/sell::sell_pet": "exempt:pet sale not blocked by inventory lock",
 }
 
 
