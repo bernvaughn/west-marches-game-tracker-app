@@ -1,124 +1,87 @@
-"""Provider classes for the newsletter dashboard hooks."""
+"""Dashboard provider for the newsletter reminder (U308, U311)."""
 
 from datetime import timedelta
 
-from django.db.models import F, Q
+from django.db.models import OuterRef
 from django.db.models.expressions import Exists
 from django.db.models.functions import Coalesce
+from django.urls import reverse
 from django.utils import timezone
 
-from newsletter.access import newsletter_available, release_cutoff
+from accounts.dashboard_providers import BaseDashboardProvider
+from newsletter.access import can_manage, newsletter_available, release_cutoff
 from newsletter.models import NewsletterIssue
 from play_sessions.last_session import ended_sessions
 
+# Reminder window: a session that ended 2 to 14 days ago, boundaries inclusive.
+MIN_AGE = timedelta(days=2)
+MAX_AGE = timedelta(days=14)
 
-class BaseDashboardProvider:
-    """Base class for dashboard providers."""
+_REQUEST_CACHE_ATTR = "_newsletter_reminder_session"
 
-    key: str
-    order: int
-    template: str
 
-    def get_context(self, request, club, character, membership) -> dict:
-        raise NotImplementedError
+def latest_eligible_session(club, now=None):
+    """Return the most recent session that still needs a post issue, or None.
 
-    def should_show(self, request, club, character, membership) -> bool:
-        raise NotImplementedError
+    A session is eligible when it ended 2 to 14 days before ``now`` (both
+    boundaries inclusive), is not cancelled, has an effective end strictly
+    after ``release_cutoff()``, and has no published post issue. The effective
+    end is ``ends_at``, falling back to ``starts_at`` when it is null.
+    """
+    if now is None:
+        now = timezone.now()
+    published_post = NewsletterIssue.objects.filter(
+        session=OuterRef("pk"),
+        kind=NewsletterIssue.Kind.POST,
+        status=NewsletterIssue.Status.PUBLISHED,
+    )
+    return (
+        ended_sessions(club, now - MIN_AGE)
+        .annotate(effective_end=Coalesce("ends_at", "starts_at"))
+        .filter(
+            effective_end__gte=now - MAX_AGE,
+            effective_end__gt=release_cutoff(),
+        )
+        .exclude(Exists(published_post))
+        .order_by("-effective_end", "-id")
+        .first()
+    )
 
-    def register(self):
-        """Register this provider with the dashboard system."""
-        from accounts.dashboard_providers import register_provider
 
-        register_provider(self)
+def reminder_for_request(request, club):
+    """Return the eligible session for this request, looking it up once."""
+    if not hasattr(request, _REQUEST_CACHE_ATTR):
+        setattr(request, _REQUEST_CACHE_ATTR, latest_eligible_session(club))
+    return getattr(request, _REQUEST_CACHE_ATTR)
 
 
 class NewsletterDashboardProvider(BaseDashboardProvider):
-    """Dashboard provider that shows a reminder for the latest eligible session."""
+    """Dashboard card reminding managers to publish the post-session issue."""
 
     key = "newsletter"
     order = 9
-    template = "newsletter/_dashboard_newsletter_reminder.html"
-
-    def get_context(self, request, club, character, membership) -> dict:
-        """Return context for this provider's template."""
-        # Get the latest ended session (at least 2 days ago)
-        now = timezone.now()
-        two_days_ago = now - timedelta(days=2)
-        sessions = ended_sessions(club, two_days_ago)
-
-        # Filter to sessions with effective end after release_cutoff()
-        # Use Coalesce(ends_at, starts_at) as effective end
-
-        # Get sessions that meet all criteria
-        eligible_sessions = (
-            sessions.filter(cancelled=False)
-            .annotate(effective_end=Coalesce(F("ends_at"), F("starts_at")))
-            .filter(
-                Q(effective_end__gt=release_cutoff())
-                &
-                # Exclude sessions with a published post issue
-                ~Exists(
-                    NewsletterIssue.objects.filter(
-                        session=F("pk"),
-                        kind=NewsletterIssue.Kind.POST,
-                        status=NewsletterIssue.Status.PUBLISHED,
-                    )
-                )
-            )
-            .order_by("-effective_end", "-id")[:1]
-        )
-
-        # Get the first eligible session (or None)
-        latest_eligible = eligible_sessions.first()
-
-        # Check if newsletter is available for this club
-        if not newsletter_available(club):
-            return {}
-
-        # Check if character is selected (for club-home restriction)
-        if not character:
-            # Check if user is a manager (GM or club admin)
-            from accounts.permissions import is_club_admin, is_game_master
-
-            is_manager = is_club_admin(request.user, club) or is_game_master(request.user, club)
-            if not is_manager:
-                # Not a manager, so this provider should not show
-                return {}
-
-        # Get the session details
-        if latest_eligible:
-            session_data = latest_eligible.get_data()
-        else:
-            session_data = None
-
-        return {
-            "session": session_data,
-        }
+    template = "newsletter/_dashboard_reminder.html"
 
     def should_show(self, request, club, character, membership) -> bool:
-        """Whether to render this provider for the current user."""
-        # Check if newsletter feature is enabled for the club
         if not newsletter_available(club):
             return False
-
-        # Check if sessions feature is enabled for the club
-        from accounts.features import feature_enabled
-
-        if not feature_enabled(club, "sessions"):
+        if not can_manage(request.user, club):
             return False
-
-        # Check if user is a manager (GM or club admin) - this provider is for managers
-        from accounts.permissions import is_club_admin, is_game_master
-
-        if not (is_club_admin(request.user, club) or is_game_master(request.user, club)):
-            return False
-
-        # Check if user has a selected character (for club-home restriction)
-        if not character:
-            # User doesn't have a selected character, so this provider is for club-home
-            # which is for managers without a selected character
-            # We already checked that user is a manager above, so this should show
-            return True
-
-        # If we get here, all conditions are met
+        # Always show for managers so the partial endpoint returns 200
+        # even when no eligible session, allowing HTMX refresh.
         return True
+
+    def get_context(self, request, club, character, membership) -> dict:
+        session = reminder_for_request(request, club)
+        if session is None:
+            return {"session": None}
+        return {
+            "session": {
+                "title": session.title,
+                "effective_end": session.ends_at or session.starts_at,
+                "edit_url": reverse(
+                    "newsletter:post_edit",
+                    kwargs={"club_slug": club.slug, "session_pk": session.pk},
+                ),
+            }
+        }
