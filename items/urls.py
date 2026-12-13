@@ -9,7 +9,7 @@ from .views import tags as tag_views
 app_name = "items"
 urlpatterns = [
     path("", views.IndexView.as_view(), name="index"),
-    path("c/<slug:club_slug>/items/new/", views.CreateView.as_view(), name="create"),
+    path("new/", views.CreateView.as_view(), name="create"),
     path("references/", views.ReferencesView.as_view(), name="references"),
     # Spell scroll import (club admin only)
     path("spell-scrolls/", spell_scroll_views.spell_scrolls, name="spell_scrolls"),
