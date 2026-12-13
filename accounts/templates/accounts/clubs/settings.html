@@ -32,6 +32,9 @@
       {% endfor %}
     {% endfor %}
   </dl>
+  {% if "newsletter" in features_confirm %}
+    <p class="form-text mb-3">Draft and published issues are kept. They reappear when you switch Newsletter back on.</p>
+  {% endif %}
   <div class="wm-form-actions">
     <button type="submit" class="btn btn-danger">Turn off and save</button>
     <a href="{% url 'accounts:club_settings' club.slug %}#features" class="btn btn-outline-secondary">Cancel</a>
@@ -54,6 +57,9 @@
         </div>
         {% if field.help_text %}
           <div class="form-text wm-feature-hides" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>
+        {% endif %}
+        {% if field.name == "feature_newsletter" %}
+          <div class="form-text">Requires Sessions. Draft and published issues are kept when off.</div>
         {% endif %}
         {{ field.errors }}
       </div>

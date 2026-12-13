@@ -26,6 +26,8 @@ class Feature:
         url_names: Tuple of exact "ns:name" URL names this feature owns
             (e.g., ("accounts:stock_request_new",)).
         depends_on: Human-readable note about dependencies on other features.
+        requires: Tuple of feature keys that must also be on for URLs of this
+            feature to be reachable (e.g., newsletter requires sessions).
     """
 
     key: str
@@ -34,6 +36,7 @@ class Feature:
     namespaces: tuple[str, ...]
     url_names: tuple[str, ...]
     depends_on: str
+    requires: tuple[str, ...] = ()
 
 
 # Ordered tuple of all nine features. Order is the display order in settings.
@@ -89,10 +92,11 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         key="newsletter",
         label="Newsletter",
-        hides="Newsletter issues, archive, dashboard reminder, and newsletter email",
+        hides="Issue pages, archive, dashboard reminder, and newsletter email",
         namespaces=("newsletter",),
         url_names=(),
-        depends_on="Needs sessions on; issues are built from sessions",
+        depends_on="Requires Sessions on; draft and published issues are kept when off",
+        requires=("sessions",),
     ),
     Feature(
         key="pets",
