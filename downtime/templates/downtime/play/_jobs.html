@@ -6,7 +6,11 @@
   <ul class="wm-chalk-list">
     {% for card in cards %}
     <li class="wm-chalk-job">
-      <h3>{{ card.action.name }}</h3>{% include "downtime/play/_card_awards.html" %}{% include "downtime/play/_card_action.html" %}
+      <h3>{{ card.action.name }}</h3>
+      {% if card.awards_summary %}
+        {% include "downtime/play/_card_awards.html" with awards=card.awards_summary %}
+      {% endif %}
+      {% include "downtime/play/_card_action.html" %}
       {% if card.action.description %}<p>{{ card.action.description|linebreaksbr }}</p>{% endif %}
       <p>Cost: <strong>{{ card.action.cost }}</strong> point{{ card.action.cost|pluralize }}</p>
       {% if reason %}
@@ -17,6 +21,7 @@
         {% if card.reason %}<span class="text-muted" id="why-{{ card.action.pk }}">{{ card.reason }}</span>{% endif %}
       </form>
       {% endif %}
+      {% if card.rewards %}
       <h4>Possible rewards</h4>
       <div class="table-responsive">
       <table class="wm-chalk-table wm-downtime-rewards">
@@ -33,6 +38,7 @@
         </tbody>
       </table>
       </div>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

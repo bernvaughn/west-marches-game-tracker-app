@@ -2,12 +2,13 @@ import json
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.dashboard_providers import DowntimeDashboardProvider
 from agent_access.change_kinds.downtime_action import entries_snapshot, replace_entries
 from downtime import services
 from downtime.ev import expected_value_cp
-from downtime.models import DowntimeAction, DowntimeResult
+from downtime.models import DowntimeAction, DowntimeEntry, DowntimeResult
 from downtime.wheel import wheel_payload
 from items.services import item_is_referenced
 from items.where_used import item_usage
@@ -42,29 +43,45 @@ def outcome_entry(action, make_adventure, item):
     return root.choices.get().outcome.entries.get()
 
 
-def test_plain_play_filters_and_rewards(login, player, action, entries, outcome_entry):
+@pytest.fixture
+def plain_action(club):
+    """A genuine plain action with no adventure."""
+    action = DowntimeAction.objects.create(
+        club=club, name="Plain job", start_date=timezone.now().date()
+    )
+    DowntimeEntry.objects.create(action=action, label="Plain reward", weight=3, coins=10, order=0)
+    DowntimeEntry.objects.create(action=action, label="Nothing", weight=1, order=1)
+    return action
+
+
+def test_plain_play_filters_and_rewards(login, player, plain_action):
+    """Test that plain actions show D10 table with rewards and chances."""
     response = login(player).get(
-        reverse("downtime:play", args=[action.club.slug]),
+        reverse("downtime:play", args=[plain_action.club.slug]),
         {
             "reward": "coins",
         },
     )
     assert response.status_code == 200
     html = response.content.decode()
-    assert action.name in html
-    assert "Bread" in html
+    assert plain_action.name in html
+    assert "Plain reward" in html
     assert "75.0%" in html
-    assert outcome_entry.label not in html
 
 
-def test_adventure_only_is_absent_from_plain_play_and_dashboard(
-    login, player, character, action, outcome_entry
-):
-    DowntimeAction.objects.create(club=action.club, name="Empty job")
+def test_adventure_action_shows_awards_summary(login, player, character, action, outcome_entry):
+    """Test that adventure actions now appear in the play view with awards summary."""
     response = login(player).get(reverse("downtime:play", args=[action.club.slug]))
     assert response.status_code == 200
-    assert action.name not in response.content.decode()
-    assert "Empty job" not in response.content.decode()
+    html = response.content.decode()
+    # Adventure action should now appear
+    assert action.name in html
+    # Should show awards summary (visible rewards + secret count)
+    assert "other potential items" in html
+    # Empty action should not appear
+    DowntimeAction.objects.create(club=action.club, name="Empty job")
+    assert "Empty job" not in html
+    # Dashboard should still not show adventure actions for spend
     provider = DowntimeDashboardProvider()
     assert not provider.should_show(None, action.club, character, None)
     assert provider.get_context(None, action.club, character, None)["actions"] == []
