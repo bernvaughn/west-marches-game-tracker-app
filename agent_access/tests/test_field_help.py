@@ -396,6 +396,7 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "buy_percent",
         "start_date",
         "end_date",
+        "departments",
         "note",
         "idempotency_key",
     }

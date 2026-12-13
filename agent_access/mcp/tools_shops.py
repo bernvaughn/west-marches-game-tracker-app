@@ -54,15 +54,20 @@ def list_shops(ctx) -> dict[str, Any]:
 
 @agent_tool(read_only=True, feature="shops")
 def get_shop(ctx, shop_id: int) -> dict[str, Any]:
-    """Get a single shop by id, including its stock. Returns only shops in this club.
+    """Get a single shop by id, including its stock and departments.
 
-    Each stock row includes `stock_id` (the ShopStock primary key), which is
-    required for the `propose_shop_stock` tool's change and remove actions.
+    Returns only shops in this club. Each stock row includes `stock_id`
+    (the ShopStock primary key), which is required for the
+    `propose_shop_stock` tool's change and remove actions.
+
+    Departments are returned as an ordered list of tag names (empty if none).
     """
     shop = Shop.objects.for_club(ctx.club).filter(pk=shop_id).first()
     if not shop:
         raise ToolError(f"No shop with id {shop_id} in this club.")
     stock_rows = shop.stock.select_related("item").order_by("item__name", "bundle_units")
+    from shops.departments import department_tag_names
+
     return {
         "shop_id": shop.pk,
         "name": shop.name,
@@ -76,6 +81,7 @@ def get_shop(ctx, shop_id: int) -> dict[str, Any]:
         "building": shop.building,
         "street_position": shop.street_position,
         "symbol": shop.symbol,
+        "departments": department_tag_names(shop),
         "stock": [
             {
                 "stock_id": row.pk,
@@ -108,6 +114,7 @@ def propose_shop(
     symbol: str = "",
     start_date: str | None = None,
     end_date: str | None = None,
+    departments: list[str] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -123,6 +130,11 @@ def propose_shop(
 
     With no dates, no rotation is made, so the shop will not show on the street
     or agenda until a rotation holds it.
+
+    Optionally pass departments: an ordered list of club item tag names (max 12).
+    Items go in the first department whose tag they have. Everything else goes
+    in General, shown last. Unknown, retired, or repeated tag names are refused.
+    Department validation is case-insensitive.
 
     Refused if an active shop in this club already has this name (case-insensitive).
     If you already proposed this name and it is still pending, that proposal is
@@ -158,6 +170,14 @@ def propose_shop(
         raise ToolError(f"note must be at most {MAX_NOTE} characters.")
     if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
         raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
+    if departments is not None:
+        if not isinstance(departments, list):
+            raise ToolError("departments must be a list of tag names.")
+        if len(departments) > 12:
+            raise ToolError("A shop can have at most 12 departments.")
+        for idx, d in enumerate(departments):
+            if not isinstance(d, str):
+                raise ToolError(f"departments[{idx}] must be a string.")
 
     # Build raw from only non-empty/non-None args so ShopForm and model defaults fill the rest
     raw = {"name": name}
@@ -185,6 +205,8 @@ def propose_shop(
         raw["start_date"] = start_date
     if end_date:
         raw["end_date"] = end_date
+    if departments is not None:
+        raw["departments"] = departments
 
     return submit_proposal(
         ctx,
