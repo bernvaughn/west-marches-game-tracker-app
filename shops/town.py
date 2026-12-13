@@ -59,6 +59,12 @@ KINDS = {
     "stall": PlaceKind("stall", "Player stall", "basket", "shops", "player_stall"),
 }
 KIND_ORDER = tuple(KINDS)
+PLACE_COLORS = {
+    "quest": "ocean",
+    "downtime": "forest",
+    "cartographer": "violet",
+    "graveyard": "slate",
+}
 
 # Fixed places (TownFixture kinds) and their default buildings (U247/U248).
 FIXTURE_DEFAULTS = {
@@ -97,10 +103,23 @@ class Lot:
     place: Place | None = None
     stall: object | None = None
     shape: str | None = None
+    is_favorite: bool = False
 
     @property
     def dom_id(self):
-        return self.place.dom_id if self.place is not None else ""
+        if self.place is not None:
+            return self.place.dom_id
+        if self.stall is not None:
+            return f"town-stall-{self.stall.pk}"
+        return ""
+
+    @property
+    def shop(self):
+        return self.place.obj if self.place is not None and self.kind == "shop" else None
+
+    @property
+    def color(self):
+        return self.shop.color if self.shop is not None else PLACE_COLORS.get(self.kind, "")
 
     @property
     def is_blank(self):
