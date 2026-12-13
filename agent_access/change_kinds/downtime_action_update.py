@@ -163,7 +163,7 @@ def undo(change, actor) -> None:
     if entries_snapshot(action) != change.applied.get("entries", []):
         raise ChangeNotUndoable("The entries were changed after it was updated")
 
-    entry_ids = list(action.entries.values_list("id", flat=True))
+    entry_ids = list(action.plain_entries().values_list("id", flat=True))
     if DowntimeResult.objects.filter(entry_id__in=entry_ids).exists():
         raise ChangeNotUndoable("The action was used since it was updated")
 

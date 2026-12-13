@@ -101,7 +101,7 @@ def undo(change, actor) -> None:
     if _date_iso(action.end_date) != change.applied.get("end_date"):
         raise ChangeNotUndoable("The action was edited after it was retired")
 
-    if action.entries.exists():
+    if action.plain_entries().exists():
         raise ChangeNotUndoable("The action has entries")
 
     action.end_date = _parse_date(change.before.get("end_date"))

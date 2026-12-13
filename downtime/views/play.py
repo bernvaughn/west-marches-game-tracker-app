@@ -45,8 +45,8 @@ def _reward_type(action):
     entries), or neither.
     Entries are expected to be prefetched by the caller.
     """
-    can_coins = any(entry.coins > 0 for entry in action.entries.all())
-    can_items = any(entry.items.exists() for entry in action.entries.all())
+    can_coins = any(entry.coins > 0 for entry in action.plain_rows())
+    can_items = any(entry.items.exists() for entry in action.plain_rows())
     if can_coins and can_items:
         return "mixed"
     if can_coins:
@@ -68,12 +68,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         reward_types = request.GET.getlist("reward")
         avails = request.GET.getlist("availability")
 
-        qs = (
-            self.get_club_queryset(DowntimeAction)
-            .filter(entries__isnull=False)
-            .distinct()
-            .prefetch_related("entries__items__item")
-        )
+        qs = self.get_club_queryset(DowntimeAction).with_plain_entries().prefetch_plain()
         if avails:
             cond = Q()
             if "now" in avails:
@@ -104,7 +99,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         for action in actions:
             rewards = [
                 {"entry": e, "percent": p, "items": list(e.items.all())}
-                for e, p in services.chances(action.entries.all())
+                for e, p in services.chances(action.plain_rows())
             ]
             reason = ""
             if character is None:

@@ -32,6 +32,15 @@ erDiagram
     DOWNTIME_ACTION ||--o{ DOWNTIME_ENTRY : "rewards with"
     DOWNTIME_ENTRY ||--o{ DOWNTIME_ENTRY_ITEM : gives
     CHARACTER ||--o{ DOWNTIME_RESULT : gets
+    DOWNTIME_ACTION ||--o{ ADVENTURE_PROMPT : has
+    ADVENTURE_PROMPT ||--o{ ADVENTURE_CHOICE : offers
+    ADVENTURE_CHOICE |o--o| ADVENTURE_PROMPT : "leads to"
+    ADVENTURE_CHOICE |o--o| ADVENTURE_OUTCOME : "ends in"
+    DOWNTIME_ACTION ||--o{ ADVENTURE_OUTCOME : owns
+    ADVENTURE_OUTCOME |o--o{ DOWNTIME_ENTRY : groups
+    DOWNTIME_ACTION ||--o{ ADVENTURE_RUN : tracks
+    ADVENTURE_RUN ||--o{ ADVENTURE_RUN_STEP : records
+    ADVENTURE_RUN |o--o| DOWNTIME_RESULT : finishes
     CHARACTER }o--o{ DOWNTIME_POINT_REQUEST : "asked for"
     CHARACTER ||--o{ LOCATION_CREDIT : makes
     LOCATION ||--o{ LOCATION_CREDIT : "progress on"
@@ -209,7 +218,17 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **Downtime result**: a character, the action they spent points on, and the entry that came up.
 - **Downtime point request**: a club, the member who asked, the characters, the points (at least 1), a note, a status (pending, approved, declined), and who decided and when.
 
-**Adventure extension (Round 48)**: a downtime action may have an optional adventure. An **adventure prompt** has text and a list of **adventure choices**. A choice has a label, an optional hint, an optional gate (kind: item, tag, or ability; value: item id, tag name, or ability name and minimum score), and a target (another prompt or an outcome table). Limits: at most 4 prompts on any path, at most 6 choices per prompt. Every prompt needs at least one ungated choice; every path ends in an outcome with at least one entry. An **outcome table** reuses the entry/item models (label, weight, coins, items, order) plus a "Show to players" flag per entry. An **adventure run** records the character, the action, the current prompt, the choices made, and the finished result. The stored shape is the build story's choice, as Round 46 did.
+**Adventure extension (Round 48)**
+
+- `AdventurePrompt` stores the action, text, order, and root flag. Each action has at most one root.
+- `AdventureChoice` stores the prompt, label, optional hint, and order. Exactly one of its one-to-one targets, `next_prompt` or `outcome`, is set.
+- A choice can require one item, one item tag, or one ability with a minimum score from 1 to 30. The database checks that the fields match the gate kind.
+- `AdventureOutcome` belongs to an action. Its weighted rows are `DowntimeEntry` records with an `outcome` link and a `shown` flag that defaults to true. Plain entries have no outcome link.
+- `AdventureRun` stores the character, action, current prompt, finished result, and timestamps. Only one run without a result can exist per character and action.
+- `AdventureRunStep` stores a unique order within the run, references to the prompt and choice, and snapshots of their text and label.
+- `DowntimeResult.path` stores the prompt and choice snapshots as JSON. It defaults to an empty list.
+- An adventure allows at most four prompts on a path and six choices per prompt. Each prompt needs an ungated choice, and each path ends in a nonempty outcome table.
+
 
 ### agent_access
 

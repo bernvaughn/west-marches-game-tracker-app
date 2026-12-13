@@ -85,7 +85,7 @@ def chances(entries):
 def spend(character, action, by, rng=None, *, today=None):
     """Spend points on an action and return the DowntimeResult.
 
-    In one transaction: lock the character, check the action is live and has entries,
+    In one transaction: lock the character, check the action is live and has plain entries,
     check the balance covers action.cost, pick an entry weighted by weight, write a
     ``spend`` entry, give coins and items through ``ledger.services.record`` (kind
     "award") and store a DowntimeResult. Raise InsufficientPoints or DowntimeError on
@@ -102,8 +102,10 @@ def spend(character, action, by, rng=None, *, today=None):
             raise CharacterBlocked(str(exc)) from exc
         if not action.is_live_on(today):
             raise DowntimeError(f"{action.name} is not available today.")
-        entries = list(action.entries.prefetch_related("items__item"))
+        entries = list(action.plain_entries().prefetch_related("items__item"))
         if not entries:
+            if action.is_adventure:
+                raise DowntimeError(f"{action.name} has an adventure.")
             raise DowntimeError(f"{action.name} has no rewards yet.")
         if balance(character) < action.cost:
             raise InsufficientPoints(f"{character} does not have enough downtime points.")

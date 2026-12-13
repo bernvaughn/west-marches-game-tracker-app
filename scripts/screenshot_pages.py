@@ -109,7 +109,7 @@ def _downtime_result(aria):
     from downtime.models import DowntimeAction, DowntimeResult
 
     action = DowntimeAction.objects.filter(club=aria.club, name="Work at a bakery").first()
-    entry = action.entries.first() if action else None
+    entry = action.plain_entries().first() if action else None
     if entry:
         DowntimeResult.objects.get_or_create(
             character=aria, action=action, defaults={"entry": entry}

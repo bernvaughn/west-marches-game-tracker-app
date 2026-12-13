@@ -33,7 +33,7 @@ def seed_actions(club):
             "start_date": timezone.localdate() - timedelta(days=7),
         },
     )
-    if action.entries.exists():
+    if action.plain_entries().exists():
         return
     rolling_pin, _ = Item.objects.get_or_create(
         club=club,

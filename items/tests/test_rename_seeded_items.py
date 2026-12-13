@@ -289,11 +289,30 @@ def test_every_foreign_key_repointed(club):
     ProposedItem.objects.create(batch=batch, club=club, name="Test", approved_item=source)
     ProposedLine.objects.create(batch=batch, character=char, item=source, quantity=1)
 
-    from downtime.models import DowntimeAction, DowntimeEntry, DowntimeEntryItem
+    from downtime.models import (
+        AdventureChoice,
+        AdventurePrompt,
+        DowntimeAction,
+        DowntimeEntry,
+        DowntimeEntryItem,
+    )
 
     dt_action = DowntimeAction.objects.create(club=club, name="Test Action", cost=1)
     dt_entry = DowntimeEntry.objects.create(action=dt_action, label="Test Entry", weight=1)
     DowntimeEntryItem.objects.create(entry=dt_entry, item=source, quantity=1)
+
+    # Create AdventureChoice with gate_item=source
+    dt_prompt = AdventurePrompt.objects.create(
+        action=dt_action, text="Test Prompt", order=1, is_root=True
+    )
+    AdventureChoice.objects.create(
+        prompt=dt_prompt,
+        label="Test Choice",
+        order=1,
+        gate_kind="item",
+        gate_item=source,
+        next_prompt=dt_prompt,
+    )
 
     # Create RecentItemPick for source
     from items.models import RecentItemPick
