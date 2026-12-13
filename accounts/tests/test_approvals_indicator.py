@@ -137,10 +137,13 @@ def test_demo_gwen_badge(login):
     # 1 batch + 9 pending proposed changes (shop_create, item_create ×2,
     # item_update, downtime_action_create, shop_stock_update, bundle,
     # quest_create, rotation_create) +
+    # 8 starting equipment proposals (class_entry, class_entry_remove,
+    # background_entry, background_entry_remove, level_grant, level_remove,
+    # magic_entitlement, magic_remove) +
     # 1 proposed item + 1 map request + 4 messages (the original 3 plus the
     # magic item request inbox message) + 1 downtime request
-    # + 3 player item review groups (Grandmother's locket, Lockpicks, Whetstone) = 20
-    assert 'approvals-total">20<' in html
+    # + 3 player item review groups (Grandmother's locket, Lockpicks, Whetstone) = 28
+    assert 'approvals-total">28<' in html
 
 
 def test_no_trade_or_transfer_category_for_any_role(rf, login):
