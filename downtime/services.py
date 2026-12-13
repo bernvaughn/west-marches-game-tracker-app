@@ -7,6 +7,7 @@ from django.db.models import Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from downtime.adventure.awards import action_awards, choice_awards
 from downtime.adventure.gates import gate_state
 from downtime.models import (
     AdventureChoice,
@@ -21,6 +22,21 @@ from ledger.services import Line
 from ledger.services import record as ledger_record
 from player_characters import life
 from player_characters.models import Character
+
+__all__ = [
+    "DowntimeError",
+    "InsufficientPoints",
+    "CharacterBlocked",
+    "balance",
+    "award",
+    "chances",
+    "spend",
+    "start_run",
+    "choose",
+    "finish",
+    "action_awards",
+    "choice_awards",
+]
 
 
 class DowntimeError(Exception):
