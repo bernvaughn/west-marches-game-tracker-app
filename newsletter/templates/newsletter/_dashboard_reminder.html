@@ -1,0 +1,27 @@
+{% comment %}_dashboard_reminder: Newsletter reminder card for the manager dashboard.
+   Context: provider_context {session: {title, effective_end, edit_url} | None}
+{% endcomment %}
+<div
+  class="wm-dashboard-section card wm-card-raised h-100"
+  id="dashboard-card-newsletter"
+  data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'newsletter' %}"
+>
+  <div class="card-header d-flex align-items-center justify-content-between py-2">
+    <h3 class="h6 mb-0 d-flex align-items-center gap-2">
+      {% include "components/icon.html" with name="journal-text" label="Newsletter" %}
+      Newsletter
+    </h3>
+  </div>
+  <div class="card-body newsletter-reminder">
+    {% if provider_context.session %}
+      <p class="mb-1">
+        <strong>{{ provider_context.session.title }}</strong> ended
+        {{ provider_context.session.effective_end|date:"M d, Y" }}.
+      </p>
+      <p class="text-muted small mb-2">The post-session issue is not published yet.</p>
+      <a href="{{ provider_context.session.edit_url }}" class="btn btn-primary btn-sm">
+        Write the newsletter
+      </a>
+    {% endif %}
+  </div>
+</div>

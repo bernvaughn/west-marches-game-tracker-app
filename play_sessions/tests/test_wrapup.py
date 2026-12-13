@@ -376,10 +376,12 @@ def test_wrapup_status_returns_rows_with_links(wrapup_club_and_session):
     club, gm, admin, player, other, session = wrapup_club_and_session
     status = wrapup_status(club, session)
     assert status["done_count"] == 0
-    assert status["total"] == 3
+    # Newsletter feature is available, so total is 4 (attendance, recap, loot, newsletter)
+    # Points has done=None and is not counted in total
+    assert status["total"] == 4
     assert status["all_done"] is False
     rows = status["rows"]
-    assert [row["key"] for row in rows] == ["attendance", "recap", "loot", "points"]
+    assert [row["key"] for row in rows] == ["attendance", "recap", "loot", "newsletter", "points"]
     assert rows[0]["done"] is False
     assert rows[0]["label"] == "Attendance confirmed"
     assert rows[0]["link_done"] == "Review attendance"
@@ -398,9 +400,18 @@ def test_wrapup_status_returns_rows_with_links(wrapup_club_and_session):
     assert rows[2]["label"] == "Award loot"
     assert rows[2]["link_done"] == "Award loot"
     assert rows[2]["link_todo"] == "Award loot"
-    assert rows[3]["done"] is None  # points never show Done
-    assert rows[3]["label"] == "Downtime points"
-    assert rows[3]["link_todo"] == "Award downtime points"
+    # Newsletter row
+    assert rows[3]["done"] is False
+    assert rows[3]["label"] == "Newsletter published"
+    assert rows[3]["link_done"] == "Edit post-session issue"
+    assert rows[3]["link_todo"] == "Publish post-session issue"
+    assert rows[3]["url"] == reverse(
+        "newsletter:post_edit", kwargs={"club_slug": club.slug, "session_pk": session.pk}
+    )
+    # Points row (index 4)
+    assert rows[4]["done"] is None  # points never show Done
+    assert rows[4]["label"] == "Downtime points"
+    assert rows[4]["link_todo"] == "Award downtime points"
     assert (
         status["bulk_award_url"]
         == reverse("characters:bulk_award", args=[club.slug]) + f"?session={session.pk}"
@@ -422,10 +433,17 @@ def test_wrapup_status_done_counts(wrapup_club_and_session):
         club=club, character=char, date=session_day, kind=LedgerEntry.Kind.AWARD, created_by=gm.user
     )
     status = wrapup_status(club, session)
+    # done_count is 3 (attendance, recap, loot) - newsletter is not done
     assert status["done_count"] == 3
-    assert status["all_done"] is True
+    # total is 4 (attendance, recap, loot, newsletter) - points not counted
+    assert status["total"] == 4
+    # all_done is False because newsletter is not done
+    assert status["all_done"] is False
     assert all(row["done"] for row in status["rows"][:3])
-    assert status["rows"][3]["done"] is None
+    # Newsletter row (index 3) is not done
+    assert status["rows"][3]["done"] is False
+    # Points row (index 4) has done=None
+    assert status["rows"][4]["done"] is None
 
 
 @pytest.mark.story("P26")
@@ -441,7 +459,8 @@ def test_wrapup_status_downtime_url_prefilled_with_played_characters(wrapup_club
     )
     status = wrapup_status(club, session)
     assert f"?characters={hero.pk}" in status["downtime_url"]
-    assert f"?characters={hero.pk}" in status["rows"][3]["url"]
+    # Points row is now at index 4 (newsletter at index 3)
+    assert f"?characters={hero.pk}" in status["rows"][4]["url"]
     assert str(sidekick.pk) not in status["downtime_url"]
 
 
