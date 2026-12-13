@@ -13,7 +13,7 @@ Context:
       <label class="form-label mb-1" for="{{ f.item.auto_id }}_search">Item</label>
       {{ f.item }}
       {% if f.item.errors %}
-        <div class="invalid-feedback d-block wm-field-error" role="alert">
+        <div class="wm-field-error" role="alert">
           {% for e in f.item.errors %}<div>{{ e }}</div>{% endfor %}
         </div>
       {% endif %}
@@ -25,7 +25,7 @@ Context:
       <label class="form-label mb-1" for="{{ f.quantity.id_for_label }}">Quantity</label>
       {{ f.quantity }}
       {% if f.quantity.errors %}
-        <div class="invalid-feedback d-block wm-field-error" role="alert">
+        <div class="wm-field-error" role="alert">
           {% for e in f.quantity.errors %}<div>{{ e }}</div>{% endfor %}
         </div>
       {% endif %}
@@ -35,7 +35,7 @@ Context:
       <label class="form-label mb-1" for="{{ f.coins.id_for_label }}">Coins</label>
       {{ f.coins }}
       {% if f.coins.errors %}
-        <div class="invalid-feedback d-block wm-field-error" role="alert">
+        <div class="wm-field-error" role="alert">
           {% for e in f.coins.errors %}<div>{{ e }}</div>{% endfor %}
         </div>
       {% endif %}
