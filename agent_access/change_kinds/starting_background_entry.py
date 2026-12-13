@@ -179,11 +179,10 @@ def _build_unsaved_entry(club, template_id, bg_name, coins_cp, lines_data):
     )
     lines = []
     for line_data in lines_data or []:
-        item = None
-        try:
-            item = Item.objects.get(pk=line_data["item_id"])
-        except Item.DoesNotExist:
-            continue
+        item_id = line_data.get("item_id")
+        item = Item.objects.for_club(club).filter(pk=item_id).first() if item_id else None
+        if item is None:
+            item = Item(name=line_data.get("item_ref") or f"item {item_id}")
         line = StartingEquipmentBackgroundLine(
             background_entry=entry,
             item=item,
