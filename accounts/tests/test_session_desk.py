@@ -426,7 +426,7 @@ def test_desk_wrapup_none_without_ended_session(rf, club, game_master):
 
 @pytest.mark.story("P26")
 def test_desk_wrapup_rows_for_gm(rf, club, game_master):
-    """GM sees the four rows, done states and shared-function links."""
+    """GM sees the five rows (including newsletter), done states and shared-function links."""
     session = _p26_wrapup_session(club)
     _p26_mark_done(club, session, game_master)
     req = _req(rf, game_master, club)
@@ -435,13 +435,17 @@ def test_desk_wrapup_rows_for_gm(rf, club, game_master):
     assert desk["wrapup"] is not None
     assert desk["wrapup_title"] == "The Sunless Cellar"
     assert desk["wrapup"]["done_count"] == 3
-    assert desk["wrapup"]["all_done"] is True
+    # all_done is False because newsletter is not done
+    assert desk["wrapup"]["all_done"] is False
     rows = desk["wrapup"]["rows"]
-    assert [row["key"] for row in rows] == ["attendance", "recap", "loot", "points"]
+    assert [row["key"] for row in rows] == ["attendance", "recap", "loot", "newsletter", "points"]
     assert rows[0]["done"] is True
     assert rows[1]["done"] is True
     assert rows[2]["done"] is True
-    assert rows[3]["done"] is None  # points never show Done
+    # Newsletter row (index 3) is not done
+    assert rows[3]["done"] is False
+    # Points row (index 4) has done=None
+    assert rows[4]["done"] is None
     assert rows[0]["url"] == reverse(
         "play_sessions:attendance", kwargs={"club_slug": club.slug, "pk": session.pk}
     )
@@ -449,7 +453,12 @@ def test_desk_wrapup_rows_for_gm(rf, club, game_master):
         "play_sessions:recap_edit", kwargs={"club_slug": club.slug, "pk": session.pk}
     )
     assert f"?session={session.pk}" in rows[2]["url"]
-    assert "?characters=" in rows[3]["url"]
+    # Newsletter row URL
+    assert rows[3]["url"] == reverse(
+        "newsletter:post_edit", kwargs={"club_slug": club.slug, "session_pk": session.pk}
+    )
+    # Points row (index 4) URL has characters
+    assert "?characters=" in rows[4]["url"]
     assert "?characters=" in desk["wrapup"]["downtime_url"]
     # After links come from the shared status (prefilled).
     assert desk["after"][0] == ("Award Loot to Party", desk["wrapup"]["bulk_award_url"])
@@ -470,7 +479,12 @@ def test_desk_wrapup_not_done_uses_todo_links(rf, club, game_master):
     assert rows[1]["done"] is False
     assert rows[1]["link_todo"] == "Write recap"
     assert rows[2]["done"] is False
-    assert rows[3]["done"] is None
+    assert rows[2]["link_todo"] == "Award loot"
+    # Newsletter row (index 3) is not done
+    assert rows[3]["done"] is False
+    assert rows[3]["link_todo"] == "Publish post-session issue"
+    # Points row (index 4) has done=None
+    assert rows[4]["done"] is None
 
 
 @pytest.mark.story("P26")
@@ -496,7 +510,7 @@ def test_desk_wrapup_same_links_as_session_page(client, club, game_master):
 
 @pytest.mark.story("P26")
 def test_desk_meter_and_wrapped_badge(client, club, game_master):
-    """'N of 3 done' text plus a progress meter; badge only when all done."""
+    """'N of 4 done' text plus a progress meter; badge only when all done."""
     session = _p26_wrapup_session(club)
     _p26_mark_done(club, session, game_master)
     client.force_login(game_master)
@@ -504,11 +518,13 @@ def test_desk_meter_and_wrapped_badge(client, club, game_master):
         resp = client.get(reverse("club_home", args=[club.slug]))
     assert resp.status_code == 200
     html = resp.content.decode()
-    assert "3 of 3 done" in html
+    # done_count=3 (attendance, recap, loot), total=4 (newsletter not done)
+    assert "3 of 4 done" in html
     assert "<progress" in html
-    assert 'aria-valuemax="3"' in html
+    assert 'aria-valuemax="4"' in html
     assert 'aria-valuenow="3"' in html
-    assert "Session wrapped up" in html
+    # Session wrapped up badge should NOT appear because newsletter is not done
+    assert "Session wrapped up" not in html
 
     # Not all done: no badge, meter shows 0.
     club_b = Club.objects.create(name="Club B", slug="club-b", timezone="UTC")
@@ -519,7 +535,7 @@ def test_desk_meter_and_wrapped_badge(client, club, game_master):
     with patch("django.utils.timezone.now", return_value=P26_NOW):
         resp = client.get(reverse("club_home", args=[club_b.slug]))
     html = resp.content.decode()
-    assert "0 of 3 done" in html
+    assert "0 of 4 done" in html
     assert "Session wrapped up" not in html
 
 
@@ -681,9 +697,12 @@ def test_wrapup_status_points_row_included_when_downtime_on(rf, club, game_maste
         desk = build_session_desk(req)
     wrapup = desk["wrapup"]
     assert wrapup is not None
-    assert wrapup["all_done"] is True
+    # done_count is 3 (attendance, recap, loot) - newsletter is not done
     assert wrapup["done_count"] == 3
-    assert wrapup["all_done"] is True
+    # total is 4 (attendance, recap, loot, newsletter) - points not counted
+    assert wrapup["total"] == 4
+    # all_done is False because newsletter is not done
+    assert wrapup["all_done"] is False
     assert "Downtime points" in [row["label"] for row in desk["wrapup"]["rows"]]
     assert "Award downtime points" in [row["link_done"] for row in desk["wrapup"]["rows"]]
 
@@ -703,10 +722,12 @@ def test_wrapup_status_points_row_excluded_when_downtime_off(
 
     wrapup = desk["wrapup"]
     assert wrapup is not None
-    # done_count and total are not modified (per reviewer instruction)
-    # so all_done remains True when first 3 rows are done
-    assert wrapup["all_done"] is True
+    # done_count is 3 (attendance, recap, loot) - newsletter is not done
     assert wrapup["done_count"] == 3
+    # total is 4 (attendance, recap, loot, newsletter) - points not counted
+    assert wrapup["total"] == 4
+    # all_done is False because newsletter is not done
+    assert wrapup["all_done"] is False
     assert "Downtime points" not in [row["label"] for row in desk["wrapup"]["rows"]]
     assert "Award downtime points" not in [row["link_done"] for row in desk["wrapup"]["rows"]]
 
