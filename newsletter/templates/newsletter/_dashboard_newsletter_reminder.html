@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="newsletter-reminder">
+    <h3>Newsletter Reminder</h3>
+    {% if session %}
+        <p>Latest eligible session: <strong>{{ session.title }}</strong></p>
+        <p>Effective end: {{ session.effective_end|date:"M d, Y" }}</p>
+        <a href="{% url 'newsletter:post_edit' club_slug=club.slug session_pk=session.pk %}" class="btn btn-primary">
+            Edit Post-Session Issue
+        </a>
+    {% else %}
+        <p>No eligible sessions found.</p>
+    {% endif %}
+</div>
+{% endblock %}
