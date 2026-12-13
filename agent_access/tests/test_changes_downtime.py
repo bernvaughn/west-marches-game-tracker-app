@@ -55,6 +55,7 @@ def test_validate_create_valid(gm_connection):
     cleaned = validate(conn.club, {"name": "Work at a bakery"})
     assert cleaned == {
         "name": "Work at a bakery",
+        "building": "inn",
         "description": "",
         "cost": 1,
         "start_date": None,
@@ -503,6 +504,7 @@ def test_approve_create_makes_action(club_admin, gm_connection, club):
     assert action.cost == 3
     assert change.applied == {
         "name": "Bakery",
+        "building": "inn",
         "description": "Fresh.",
         "cost": 3,
         "start_date": None,

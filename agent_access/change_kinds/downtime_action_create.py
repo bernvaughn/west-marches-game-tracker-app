@@ -3,13 +3,18 @@
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .downtime_action import (
+    BUILDING_LABELS,
+    CREATE_FIELDS,
+    DEFAULT_BUILDING,
     FIELDS,
     _date_iso,
     action_fields,
     active_name_clash,
     entries_snapshot,
     entry_diff_rows,
+    fields_match,
     replace_entries,
+    validate_building,
     validate_cost,
     validate_dates,
     validate_description,
@@ -27,11 +32,12 @@ def validate(club, raw: dict) -> dict:
     - `entries` is validated and always present in the cleaned dict (default [])
     - Refuses if an active action in the club already has this name (case-insensitive)
     """
-    unknown = set(raw.keys()) - set(FIELDS) - {"entries"}
+    unknown = set(raw.keys()) - set(CREATE_FIELDS) - {"entries"}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
     name = validate_name(raw.get("name"))
+    building = validate_building(raw.get("building"), default=DEFAULT_BUILDING)
     description = validate_description(raw.get("description"))
     cost = raw.get("cost", 1)
     if cost is None:
@@ -51,6 +57,7 @@ def validate(club, raw: dict) -> dict:
 
     return {
         "name": name,
+        "building": building,
         "description": description,
         "cost": cost,
         "start_date": _date_iso(start_date),
@@ -73,6 +80,7 @@ def apply(change, actor):
     from downtime.models import DowntimeAction
 
     fields = {k: change.effective_payload[k] for k in FIELDS}
+    fields["building"] = change.effective_payload.get("building", DEFAULT_BUILDING)
 
     clash = active_name_clash(change.club, fields["name"])
     if clash is not None:
@@ -108,7 +116,7 @@ def undo(change, actor) -> None:
     if action is None:
         raise ChangeNotUndoable("The action no longer exists")
 
-    if action_fields(action) != {k: change.applied[k] for k in FIELDS}:
+    if not fields_match(action_fields(action), change.applied, details=("entries",)):
         raise ChangeNotUndoable("The action was edited after it was created")
 
     if entries_snapshot(action) != change.applied.get("entries", []):
@@ -126,13 +134,16 @@ def diff(change) -> list[DiffRow]:
     payload = change.effective_payload or {}
     labels = {
         "name": "Name",
+        "building": "Building",
         "description": "Description",
         "cost": "Cost (points)",
         "start_date": "Start date",
         "end_date": "End date",
     }
-    for field in FIELDS:
+    for field in CREATE_FIELDS:
         value = payload.get(field)
+        if field == "building":
+            value = BUILDING_LABELS.get(value or DEFAULT_BUILDING)
         rows.append(DiffRow(label=labels[field], before="—", after=fmt_value(value)))
     rows.extend(entry_diff_rows(change.club, [], payload.get("entries", [])))
     return rows

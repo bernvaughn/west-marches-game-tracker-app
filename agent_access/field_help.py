@@ -105,7 +105,12 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "color": ("Color", "Shop banner color from the allowed list.", None),
     "silhouette": ("Silhouette", "Shop silhouette from the allowed list.", None),
-    "building": ("Building", "Shop building type from the allowed list.", None),
+    "building": (
+        "Building",
+        "Town building key from allowed_values.buildings for shops, quests and downtime actions. "
+        "On create, a blank uses the default for the kind.",
+        None,
+    ),
     "street_position": ("Street position", "Position on the street, integer.", None),
     "sell_percent": (
         "Sell percent",

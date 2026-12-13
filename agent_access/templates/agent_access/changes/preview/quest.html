@@ -1,6 +1,7 @@
 {% include "components/card_open.html" with title="Quest" %}
 <dl class="wm-dl wm-item-detail">
   {% if preview.name %}<dt>Name</dt><dd>{{ preview.name }}</dd>{% endif %}
+  {% if preview.building_label %}<dt>Building</dt><dd>{{ preview.building_label }}</dd>{% endif %}
   {% if preview.description %}<dt>Description</dt><dd>{{ preview.description|linebreaks }}</dd>{% endif %}
   {% if preview.start_date %}<dt>Start date</dt><dd>{{ preview.start_date }}</dd>{% endif %}
   {% if preview.end_date %}<dt>End date</dt><dd>{{ preview.end_date }}</dd>{% endif %}
