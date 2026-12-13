@@ -642,9 +642,8 @@ class CreateView(ClubScopedMixin, View):
                             "itemCreated": {"id": item.pk, "name": item.name},
                         }
                     )
-                messages.success(
-                    request, f"Item created and granted to {magic_request.character.name}."
-                )
+                msg = f"Item created and granted to {magic_request.character.name}."
+                messages.success(request, msg)
                 return redirect("accounts:message_inbox", club_slug=club_slug)
             else:
                 item = form.save()
@@ -811,7 +810,7 @@ class DeleteView(ClubScopedMixin, View):
             messages.success(request, f"Deleted {name}.")
             return redirect("items:index", club_slug=request.club.slug)
         messages.warning(request, f"{name} is in use, so it was retired instead.")
-        return redirect("items:detail", club_slug=request.club.slug, pk=pk)
+        return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
 
 
 @method_decorator(admin_or_gm_required, name="dispatch")

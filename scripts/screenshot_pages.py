@@ -595,6 +595,8 @@ def _build_pages() -> list[Page]:
             lambda d: reverse("items:index", args=[d.slug]) + "?q=rope",
         ),
         P("items-tags", "club_admin", _c("items:tags")),
+        P("items-enchantments", "club_admin", _c("items:enchantments")),
+        P("items-enchantment-create", "club_admin", _c("items:enchantment_create")),
         P("items-create", "gm", _c("items:create")),
         P("items-detail", "alice", _c("items:detail", "item.pk")),
         P("items-where-to-buy", "alice", _c("items:where_to_buy", "item.pk")),

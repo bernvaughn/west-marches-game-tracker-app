@@ -1,0 +1,78 @@
+{% load accounts_tags %}
+
+<div class="wm-table-scroll">
+  <table class="table table-striped align-middle wm-data-table">
+    <thead>
+      <tr>
+        <th>Pattern</th>
+        <th>Rarity</th>
+        <th>Flat price</th>
+        <th>Tags added</th>
+        <th>Choices</th>
+        <th>Generated items</th>
+        <th>Retired?</th>
+        <th class="actions"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for enc in enchantments %}
+      <tr class="{% if enc.retired %}bg-light{% endif %}">
+        <td>
+          <strong>{{ enc.name_pattern|safe }}</strong>
+        </td>
+        <td>
+          {% if enc.rarity %}
+            <span class="badge bg-{{ enc.rarity|lower }}">{{ enc.rarity }}</span>
+          {% else %} — {% endif %}
+        </td>
+        <td>{{ enc.flat_cp }} cp</td>
+        <td>
+          {% for tag in enc.tags_added.all %}
+            <span class="badge bg-success">{{ tag.name }}</span>
+          {% empty %} — {% endfor %}
+        </td>
+        <td>
+          {% if enc.choices %}
+            <span class="badge bg-info">{{ enc.choices|length }}</span>
+          {% else %} — {% endif %}
+        </td>
+        <td>{{ enc.generated_count }}</td>
+        <td>
+          {% if enc.retired %}
+            <span class="badge bg-danger">Yes</span>
+          {% else %}
+            <span class="badge bg-light text-dark">No</span>
+          {% endif %}
+        </td>
+        <td class="actions wm-row-actions-cell">
+          <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ enc }}">
+            <!-- Edit, retire, delete actions will be added in later tasks -->
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="8" class="text-center text-muted py-4">
+          No enchantments yet.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if show_retired %}
+<div class="mt-2">
+  <a href="{% url 'items:enchantments' club.slug %}"
+     class="btn btn-sm btn-outline-secondary">
+    Hide retired
+  </a>
+</div>
+{% else %}
+<div class="mt-2">
+  <a href="{% url 'items:enchantments' club.slug %}?retired=1"
+     class="btn btn-sm btn-outline-secondary">
+    Show retired ({{ retired_count }})
+  </a>
+</div>
+{% endif %}
