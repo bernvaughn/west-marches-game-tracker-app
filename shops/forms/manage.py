@@ -1,10 +1,12 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db.models import Q
 
 from accounts.models import Club
-from items.models import Item
+from items.models import Item, ItemTag
 from items.widgets import ItemPickerWidget
+from shops.departments import MAX_DEPARTMENTS, validate_department_tags
 from shops.models import Shop, ShopStock
 
 PERCENT = [MinValueValidator(0), MaxValueValidator(1000)]
@@ -24,6 +26,98 @@ class BuildingSelect(forms.RadioSelect):
     option_template_name = "shops/widgets/building_option.html"
 
 
+class DepartmentsWidget(forms.Widget):
+    """Renders one <select name="departments"> per slot.
+
+    Each slot is a department position. The order of slots is the priority order.
+    Works without JavaScript: admin picks a tag in each blank slot, or "— none —" to clear.
+    JavaScript adds move up/down, remove, and add-slot buttons.
+    """
+
+    template_name = "shops/widgets/departments.html"
+
+    def __init__(self, choices=(), attrs=None):
+        super().__init__(attrs)
+        self.choices = list(choices)
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        # value is a list of tag IDs (strings or ints) in priority order
+        selected_ids = [str(v) for v in (value or [])]
+        # Build slots: existing selections + 2 blank slots, up to MAX_DEPARTMENTS total
+        slots = []
+        for idx, tag_id in enumerate(selected_ids):
+            slots.append({"index": idx, "value": tag_id, "is_blank": False})
+        blanks_to_add = max(2, MAX_DEPARTMENTS - len(selected_ids))
+        for _i in range(blanks_to_add):
+            if len(slots) >= MAX_DEPARTMENTS:
+                break
+            slots.append({"index": len(slots), "value": "", "is_blank": True})
+        context["widget"]["slots"] = slots
+        context["widget"]["choices"] = self.choices
+        context["widget"]["max_departments"] = MAX_DEPARTMENTS
+        return context
+
+    def value_from_datadict(self, data, files, name):
+        # Get all values for this name, keep order, drop blanks
+        # Handle both MultiValueDict (has getlist) and plain dict
+        if hasattr(data, "getlist"):
+            values = data.getlist(name)
+        else:
+            values = data.get(name, [])
+            if not isinstance(values, list):
+                values = [values]
+        return [v for v in values if v != ""]
+
+
+class DepartmentsField(forms.Field):
+    """An ordered list of the club's item tags.
+
+    Clean turns the submitted IDs into ItemTag rows and validates them
+    with validate_department_tags (other-club, repeat, max 12).
+    Keeps the submitted order.
+    """
+
+    def __init__(self, club, **kwargs):
+        kwargs.setdefault("required", False)
+        kwargs.setdefault("label", "Departments")
+        kwargs.setdefault(
+            "help_text",
+            "Items go in the first department whose tag they have. "
+            "Everything else goes in General, shown last. Up to 12 tags.",
+        )
+        super().__init__(**kwargs)
+        self.club = club
+        # Choices are set by the form's __init__
+        self.widget = DepartmentsWidget()
+
+    def clean(self, value):
+        # value is a list of tag ID strings from the widget
+        if not value:
+            return []
+        # Turn IDs into ItemTag rows (not club-scoped on purpose)
+        try:
+            tag_ids = [int(v) for v in value]
+        except (TypeError, ValueError):
+            raise ValidationError("Pick a tag from the list.") from None
+        tags = list(ItemTag.objects.filter(pk__in=tag_ids))
+        # Preserve submitted order
+        tag_map = {tag.pk: tag for tag in tags}
+        ordered_tags = []
+        for tag_id in tag_ids:
+            tag = tag_map.get(tag_id)
+            if tag is None:
+                raise ValidationError("Pick a tag from the list.")
+            ordered_tags.append(tag)
+        # Validate: other-club, repeat, max 12
+        try:
+            validate_department_tags(self.club, ordered_tags)
+        except ValidationError as e:
+            # Re-raise as field errors
+            raise ValidationError(e.messages) from None
+        return ordered_tags
+
+
 class ShopForm(forms.ModelForm):
     class Meta:
         model = Shop
@@ -39,7 +133,7 @@ class ShopForm(forms.ModelForm):
             "building": BuildingSelect,
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, club=None, **kwargs):
         super().__init__(*args, **kwargs)
         for name in ("sell_percent", "buy_percent"):
             self.fields[name].validators.extend(PERCENT)
@@ -47,12 +141,49 @@ class ShopForm(forms.ModelForm):
         self.fields["building"].required = False
         self.fields["street_position"].required = False
 
+        # Determine club: from argument or instance
+        form_club = club or (self.instance.club if self.instance.pk else None)
+        if form_club is None:
+            raise ValueError(
+                "ShopForm requires a club (pass club= or use an instance with a club)."
+            )
+
+        # Departments field: ordered list of the club's item tags
+        tag_choices = []
+        # Non-retired tags from this club
+        for tag in ItemTag.objects.for_club(form_club).filter(retired=False):
+            tag_choices.append((tag.pk, tag.name))
+        # Retired tags already in this shop's departments
+        if self.instance.pk:
+            for dept in self.instance.ordered_departments():
+                if dept.tag.retired and dept.tag_id not in [c[0] for c in tag_choices]:
+                    tag_choices.append((dept.tag.pk, f"{dept.tag.name} (retired)"))
+
+        self.fields["departments"] = DepartmentsField(form_club)
+        self.fields["departments"].widget.choices = tag_choices
+
+        # Initial value for edit: tag IDs from shop.ordered_departments()
+        if self.instance.pk:
+            self.initial["departments"] = [
+                str(d.tag_id) for d in self.instance.ordered_departments()
+            ]
+        else:
+            self.initial["departments"] = []
+
     def clean_building(self):
         return self.cleaned_data.get("building") or Shop.Building.GENERAL_STORE
 
     def clean_street_position(self):
         value = self.cleaned_data.get("street_position")
         return 0 if value is None else value
+
+    def save_departments(self, shop):
+        """Save the departments field by calling set_departments."""
+        from shops.departments import set_departments
+
+        departments = self.cleaned_data.get("departments")
+        if departments is not None:
+            set_departments(shop, departments)
 
 
 class _StockPercentMixin:

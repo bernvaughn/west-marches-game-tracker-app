@@ -96,7 +96,7 @@ def validate(club, raw: dict) -> dict:
         data.pop(field, None)
 
     # Bind form and validate
-    form = ShopForm(data)
+    form = ShopForm(data, club=club)
     if not form.is_valid():
         # Convert form errors to a flat dict. For the shop look fields, list the
         # valid choices so a bad value's error names every allowed value.

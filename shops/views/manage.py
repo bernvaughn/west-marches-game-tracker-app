@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -169,11 +170,13 @@ def street_editor(request, club_slug):
 
 @club_admin_required
 def shop_create(request, club_slug):
-    form = ShopForm(request.POST or None)
+    form = ShopForm(request.POST or None, club=request.club)
     if request.method == "POST" and form.is_valid():
-        shop = form.save(commit=False)
-        shop.club = request.club
-        shop.save()
+        with transaction.atomic():
+            shop = form.save(commit=False)
+            shop.club = request.club
+            shop.save()
+            form.save_departments(shop)
         messages.success(request, "Shop created.")
         return _back(club_slug, shop)
     return render(request, "shops/manage/shop_form.html", {"form": form})
@@ -182,9 +185,11 @@ def shop_create(request, club_slug):
 @club_admin_required
 def shop_edit(request, club_slug, shop_id):
     shop = club_get_object_or_404(request, Shop, pk=shop_id)
-    form = ShopForm(request.POST or None, instance=shop)
+    form = ShopForm(request.POST or None, instance=shop, club=request.club)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        with transaction.atomic():
+            form.save()
+            form.save_departments(shop)
         messages.success(request, "Shop saved.")
         return _back(club_slug, shop)
     rows = []

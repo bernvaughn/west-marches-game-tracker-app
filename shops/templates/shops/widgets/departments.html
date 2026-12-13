@@ -1,0 +1,37 @@
+{% comment %}Departments widget: one <select name="departments"> per slot.
+Context: widget.slots (list of {index, value, is_blank}), widget.choices (list of (pk, name)), widget.max_departments.
+Each slot gets a position number and aria-label. JavaScript adds move/remove/add buttons.
+{% endcomment %}
+<div class="wm-departments" data-max-departments="{{ widget.max_departments }}">
+  {% for slot in widget.slots %}
+  <div class="wm-department-slot" data-index="{{ slot.index }}">
+    <label class="form-label wm-department-label" for="{{ widget.name }}_{{ slot.index }}">
+      Department {{ slot.index|add:1 }}
+      {% if not slot.is_blank %}
+      <span class="wm-department-badge" aria-hidden="true">{{ slot.index|add:1 }}</span>
+      {% endif %}
+    </label>
+    <select
+      name="{{ widget.name }}"
+      id="{{ widget.name }}_{{ slot.index }}"
+      class="form-select wm-department-select"
+      aria-label="Department {{ slot.index|add:1 }}"
+    >
+      <option value="">— none —</option>
+      {% for choice_value, choice_label in widget.choices %}
+      <option value="{{ choice_value }}" {% if choice_value|stringformat:"s" == slot.value|stringformat:"s" %}selected{% endif %}>
+        {{ choice_label }}
+      </option>
+      {% endfor %}
+    </select>
+    {% if not slot.is_blank and widget.choices %}
+    {% for choice_value, choice_label in widget.choices %}
+    {% if choice_value|stringformat:"s" == slot.value|stringformat:"s" and "(retired)" in choice_label %}
+    <span class="wm-department-retired" aria-live="polite">Retired</span>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+  </div>
+  {% endfor %}
+  <div class="wm-department-add" aria-live="polite" role="status"></div>
+</div>

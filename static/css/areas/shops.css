@@ -370,3 +370,113 @@
   opacity: 0.65;
   cursor: not-allowed;
 }
+
+/* ---- Departments widget (U259) ----
+   One select per slot, with move/remove/add buttons added by JS.
+*/
+.wm-departments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wm-space-2);
+}
+
+.wm-department-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--wm-space-2);
+  flex-wrap: wrap;
+}
+
+.wm-department-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-1);
+  margin: 0;
+  font-size: var(--wm-text-sm);
+  font-weight: 500;
+  color: var(--wm-text);
+  min-width: 8rem;
+}
+
+.wm-department-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--wm-text-xs);
+  font-weight: 600;
+  color: var(--wm-on-primary);
+  background: var(--wm-primary);
+  border-radius: var(--wm-radius-sm);
+}
+
+.wm-department-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.wm-department-retired {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--wm-text-xs);
+  font-weight: 500;
+  color: var(--wm-warning);
+  background: var(--wm-warning-bg);
+  border: 1px solid var(--wm-warning);
+  border-radius: var(--wm-radius-sm);
+  padding: 1px var(--wm-space-2);
+  white-space: nowrap;
+}
+
+.wm-dept-buttons {
+  flex-shrink: 0;
+}
+
+.wm-dept-buttons .btn {
+  min-width: var(--wm-size-touch);
+  min-height: var(--wm-size-touch);
+  padding: 0 var(--wm-space-2);
+}
+
+.wm-department-add {
+  min-height: 2rem;
+}
+
+.wm-dept-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wm-space-1);
+}
+
+@media (max-width: 575.98px) {
+  .wm-department-label {
+    min-width: 6rem;
+    font-size: var(--wm-text-xs);
+  }
+  .wm-department-slot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .wm-dept-buttons {
+    width: 100%;
+    justify-content: center;
+  }
+  .wm-department-select {
+    width: 100%;
+  }
+}
+
+@media print {
+  .wm-dept-buttons,
+  .wm-department-add {
+    display: none;
+  }
+  .wm-department-slot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--wm-space-1);
+    break-inside: avoid;
+  }
+}
