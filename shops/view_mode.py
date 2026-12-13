@@ -1,7 +1,7 @@
 """View mode choice for shop pages: shelves or table, remembered on a cookie.
 
 The choice order is: a valid ``?view=`` query value wins, then a valid
-``wm_shop_view`` cookie, then the default (table). Anything else gives the
+``wm_shop_view`` cookie, then the default (shelves). Anything else gives the
 default. The cookie is only set for a valid ``?view=``.
 """
 
@@ -11,7 +11,7 @@ SHELVES = "shelves"
 TABLE = "table"
 VIEWS = (SHELVES, TABLE)
 
-DEFAULT_VIEW = TABLE
+DEFAULT_VIEW = SHELVES
 MAX_AGE = 365 * 24 * 60 * 60
 
 
