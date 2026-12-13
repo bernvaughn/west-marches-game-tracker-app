@@ -131,6 +131,8 @@ def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl
     session = nl_session
 
     from accounts.models import Membership, User
+    from items.models import Item
+    from items.rarity import Rarity
     from ledger.models import LedgerEntry, LedgerLine
     from player_characters.models import Character
 
@@ -152,7 +154,15 @@ def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl
         owner=owner_membership,
     )
 
-    # Create a ledger entry and line for the session day
+    # Create a rare item
+    rare_item = Item.objects.create(
+        club=session.club,
+        name="Rare Sword",
+        rarity=Rarity.RARE,
+        value_cp=1000,
+    )
+
+    # Create a ledger entry and line for the session day with rare item
     entry = LedgerEntry.objects.create(
         club=session.club,
         date=session.starts_at.date(),
@@ -161,6 +171,7 @@ def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl
     )
     ll = LedgerLine.objects.create(
         entry=entry,
+        item=rare_item,
         quantity=2,
     )
 
@@ -175,6 +186,7 @@ def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl
     )
     other_ll = LedgerLine.objects.create(
         entry=other_entry,
+        item=rare_item,
         quantity=1,
     )
 
@@ -192,3 +204,68 @@ def test_post_edit_award_rare_appears_only_on_same_day(issue, nl_club, nl_gm, nl
     award_keys = {item["key"] for item in awards_section["items"]}
     assert f"award:{ll.pk}" in award_keys
     assert f"award:{other_ll.pk}" not in award_keys
+
+
+@pytest.mark.django_db
+def test_post_edit_award_common_excluded(issue, nl_club, nl_gm, nl_session):
+    """Test that common/uncommon awards are excluded."""
+    session = nl_session
+
+    from accounts.models import Membership, User
+    from items.models import Item
+    from items.rarity import Rarity
+    from ledger.models import LedgerEntry, LedgerLine
+    from player_characters.models import Character
+
+    # Create a character for the ledger entry
+    owner_user = User.objects.create_user(
+        email="char_owner3@example.com",
+        password="pw",
+        display_name="Char Owner 3",
+    )
+    owner_membership = Membership.objects.create(
+        user=owner_user,
+        club=session.club,
+    )
+    character = Character.objects.create(
+        name="Test Character 3",
+        level=1,
+        class_option=None,
+        club=session.club,
+        owner=owner_membership,
+    )
+
+    # Create a common item
+    common_item = Item.objects.create(
+        club=session.club,
+        name="Common Sword",
+        rarity=Rarity.COMMON,
+        value_cp=100,
+    )
+
+    # Create a ledger entry and line for the session day with common item
+    entry = LedgerEntry.objects.create(
+        club=session.club,
+        date=session.starts_at.date(),
+        character=character,
+        kind=LedgerEntry.Kind.AWARD,
+    )
+    ll = LedgerLine.objects.create(
+        entry=entry,
+        item=common_item,
+        quantity=2,
+    )
+
+    # Reload issue
+    issue.refresh_from_db()
+
+    # Build document
+    from newsletter.post_content import build
+
+    doc = build(issue)
+    sections = doc.get("sections", [])
+    awards_section = next((s for s in sections if s["key"] == "awards"), None)
+    assert awards_section is not None
+
+    award_keys = {item["key"] for item in awards_section["items"]}
+    assert f"award:{ll.pk}" not in award_keys

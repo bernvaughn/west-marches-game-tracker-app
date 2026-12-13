@@ -44,6 +44,7 @@ def build(issue):
 
     # Build award items
     award_items = []
+    from items.rarity import Rarity
     from ledger.models import LedgerEntry, LedgerLine
 
     # Get reversed lines first
@@ -56,7 +57,7 @@ def build(issue):
         if line.entry.reverses is not None:
             reversed_lines.add(line.pk)
 
-    # Now get award lines that are not reversed
+    # Now get award lines that are not reversed and have rarity RARE or above
     award_lines = (
         LedgerLine.objects.filter(
             entry__kind=LedgerEntry.Kind.AWARD,
@@ -64,6 +65,7 @@ def build(issue):
             entry__club=club,
         )
         .exclude(pk__in=reversed_lines)
+        .filter(item__rarity__in=[Rarity.RARE, Rarity.VERY_RARE, Rarity.LEGENDARY])
         .select_related("entry__character", "item")
     )
     for ll in award_lines:

@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from accounts.permissions import admin_or_gm_required
 from newsletter.access import get_or_create_draft, newsletter_available_decorator
 from newsletter.forms import RecapForm
+from newsletter.models import NewsletterIssue
 from play_sessions.models import PlaySession
 
 
@@ -18,6 +19,10 @@ def post_edit(request, club_slug, session_pk):
 
     # Get or create the draft issue
     issue, created = get_or_create_draft(session, "post")
+
+    # Redirect published issues to the correction view
+    if issue.status == NewsletterIssue.Status.PUBLISHED:
+        return redirect("newsletter:correct", club_slug=club_slug, pk=issue.pk)
 
     # Build death items
     from newsletter.core import to_club_local
@@ -44,7 +49,8 @@ def post_edit(request, club_slug, session_pk):
             }
         )
 
-    # Build award items
+    # Build award items (filter by rarity: RARE, VERY_RARE, LEGENDARY)
+    from items.rarity import Rarity
     from ledger.models import LedgerEntry, LedgerLine
 
     # Get reversed lines first (entries where reverses is not null)
@@ -57,11 +63,16 @@ def post_edit(request, club_slug, session_pk):
         ).values_list("pk", flat=True)
     )
 
-    award_lines = LedgerLine.objects.filter(
-        entry__kind=LedgerEntry.Kind.AWARD,
-        entry__date=start_date,
-        entry__club=session.club,
-    ).exclude(pk__in=reversed_line_pks)
+    award_lines = (
+        LedgerLine.objects.filter(
+            entry__kind=LedgerEntry.Kind.AWARD,
+            entry__date=start_date,
+            entry__club=session.club,
+        )
+        .exclude(pk__in=reversed_line_pks)
+        .filter(item__rarity__in=[Rarity.RARE, Rarity.VERY_RARE, Rarity.LEGENDARY])
+        .select_related("entry__character", "item")
+    )
 
     award_items = []
     for ll in award_lines:
@@ -80,7 +91,17 @@ def post_edit(request, club_slug, session_pk):
             }
         )
 
+    # Get dropped keys for "Keep" buttons
+    dropped_keys = set(issue.selection.get("dropped", []))
+
     if request.method == "POST":
+        # Prevent modifications to published issues
+        if issue.status == NewsletterIssue.Status.PUBLISHED:
+            messages.error(
+                request, "Published issues cannot be edited here. Use the correction view."
+            )
+            return redirect("newsletter:correct", club_slug=club_slug, pk=issue.pk)
+
         # Handle drop actions first
         if "drop_death" in request.POST:
             drop_key = request.POST["drop_death"]
@@ -101,6 +122,28 @@ def post_edit(request, club_slug, session_pk):
                     selection["dropped"].append(drop_key)
                     issue.save()
                 messages.success(request, "Award entry dropped.")
+                return redirect("newsletter:post_edit", club_slug=club_slug, session_pk=session_pk)
+
+        # Handle keep (restore) actions
+        if "keep_death" in request.POST:
+            keep_key = request.POST["keep_death"]
+            if keep_key.startswith("death:"):
+                selection = issue.selection
+                if keep_key in selection["dropped"]:
+                    selection["dropped"].remove(keep_key)
+                    issue.selection = selection
+                    issue.save()
+                messages.success(request, "Death entry restored.")
+                return redirect("newsletter:post_edit", club_slug=club_slug, session_pk=session_pk)
+
+        if "keep_award" in request.POST:
+            keep_key = request.POST["keep_award"]
+            if keep_key.startswith("award:"):
+                selection = issue.selection
+                if keep_key in selection["dropped"]:
+                    selection["dropped"].remove(keep_key)
+                    issue.save()
+                messages.success(request, "Award entry restored.")
                 return redirect("newsletter:post_edit", club_slug=club_slug, session_pk=session_pk)
 
         # Handle form submission (recap and custom lines)
@@ -124,8 +167,12 @@ def post_edit(request, club_slug, session_pk):
                     # Update the issue's selection with custom lines
                     selection = issue.selection
                     custom_entries = []
+                    # Use stable IDs based on line content + counter
                     for line in custom_lines:
-                        custom_entries.append({"id": f"custom:{hash(line)}", "text": line})
+                        import hashlib
+
+                        stable_id = hashlib.sha256(line.encode()).hexdigest()[:12]
+                        custom_entries.append({"id": f"custom:{stable_id}", "text": line})
 
                     selection["custom"] = custom_entries
                     issue.selection = selection
@@ -138,14 +185,20 @@ def post_edit(request, club_slug, session_pk):
         # GET request: display the form with current data
         recap_form = RecapForm(instance=session)
 
-    # Prepare context for rendering
+    # Prepare context for rendering - include dropped status for each item
+    def _add_dropped_status(items):
+        """Add 'is_dropped' flag to each item based on selection."""
+        for item in items:
+            item["is_dropped"] = item["key"] in dropped_keys
+        return items
+
     context = {
         "issue": issue,
         "session": session,
         "club_slug": club_slug,
         "recap_form": recap_form,
-        "deaths": death_items,
-        "awards": award_items,
+        "deaths": _add_dropped_status(death_items),
+        "awards": _add_dropped_status(award_items),
     }
 
     return render(request, "newsletter/post_edit.html", context)
