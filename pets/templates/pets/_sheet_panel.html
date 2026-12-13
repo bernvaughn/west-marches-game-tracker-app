@@ -1,1 +1,13 @@
-{# Pets sheet panel placeholder (P7). context_fn returns None so nothing renders yet. #}
+{% comment %}Pets panel on the character sheet. Inner content only; the sheet tag wraps
+it in a no-print <section data-sheet-section="pets">. Shows the active pet's symbol,
+name, kind and boon, or "No active pet" when the character owns pets but none is
+active. A link to the corral is shown in both states.{% endcomment %}
+<h2 class="wm-sheet-box-title" id="sheet-pet">Pet</h2>
+{% if pet %}
+<p class="wm-sheet-pet-symbol">{{ pet.symbol }}</p>
+<p><strong>{{ pet.name }}</strong> — {{ pet.kind }}</p>
+{% if pet.boon %}<p class="wm-sheet-pet-boon">{{ pet.boon }}</p>{% endif %}
+{% else %}
+<p class="wm-sheet-note">No active pet</p>
+{% endif %}
+<p class="small mt-2"><a href="{% url 'pets:corral' club.slug %}">Visit the corral</a></p>
