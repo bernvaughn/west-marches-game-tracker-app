@@ -556,3 +556,29 @@ def test_no_batch_sample_or_screenshots_committed():
 
 
 # CI retry trigger
+
+
+@pytest.mark.story("P1")
+def test_session_end_time_error_uses_inline_layout(client, club, game_master):
+    client.force_login(game_master)
+    response = client.post(
+        reverse("play_sessions:session_create", kwargs={"club_slug": club.slug}),
+        {
+            "title": "Evening session",
+            "date": "2027-01-15",
+            "start_time": "19:00",
+            "end_time": "18:00",
+        },
+    )
+
+    assert response.status_code == 200
+    page = BeautifulSoup(response.content, "html.parser")
+    end_time = page.select_one('input[name="end_time"][aria-invalid="true"]')
+    assert end_time is not None
+    error = end_time.find_parent(class_="wm-field").select_one(".wm-field-error")
+    assert error is not None
+    assert error["role"] == "alert"
+    assert error.get_text(strip=True) == "End time must be after start time."
+    assert error.select_one('svg use[href$="#exclamation-triangle-fill"]') is not None
+    assert "wm-field-error" in error["class"]
+    assert {"d-block", "invalid-feedback"}.isdisjoint(error["class"])
