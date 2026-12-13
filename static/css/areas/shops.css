@@ -283,7 +283,8 @@
   .wm-shop-stock td:first-child {
     display: grid;
     grid-template-columns: 1fr var(--wm-size-touch);
-    gap: var(--wm-space-2);
+    column-gap: var(--wm-space-2);
+    row-gap: 0;
     padding: 0.25rem var(--wm-space-1);
   }
   .wm-shop-stock .wm-stock-name {
