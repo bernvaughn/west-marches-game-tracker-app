@@ -22,6 +22,22 @@ CI runs `ruff check`, `ruff format --check` and the full `pytest -q`.
 2. If a check is red, read the log with `gh run view <run id> --log-failed`, fix the cause, push, and watch again.
 3. Move the task to review only when CI is green. A red CI means a rework cycle.
 
+## How to size a task
+
+Long tasks stall agents. Keep each task small.
+
+**Planner:**
+- Split a task that would touch more than 8 files or change more than about 500 lines.
+- Give each task 5 or fewer acceptance items.
+- Make each part reviewable and mergeable on its own.
+- Order the parts so each builds on a merged one: data and models first, then views and forms, then polish and docs.
+- For each part, list the files it touches and a one-line summary in the plan.
+- Create the later parts as child tasks of the parent, and say so in the plan.
+
+**Builder:**
+- If the work grows more than 3 files past the plan's file list, stop and say so in a comment.
+- Never run the full test suite. CI does.
+
 ## Lint facts
 
 - Line length is 100. Files end with a newline.

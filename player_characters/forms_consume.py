@@ -9,19 +9,36 @@ units available for the item.
 from django import forms
 from django.forms import formset_factory
 
+from items.leaves_behind import leftover_for
 from items.services import StackedPricingService
 from player_characters.forms import BaseItemLineFormSet, ItemLineForm
 from player_characters.forms_adjust import PlayerConsumeForm as BasePlayerConsumeForm
 
 
 class PlayerConsumeForm(BasePlayerConsumeForm):
-    """Player consume form: unit-aware quantity label and capped error wording."""
+    """Player consume form: unit-aware quantity label and capped error wording.
+
+    When the item leaves an empty item behind (and that empty item is not
+    retired), a "keep" checkbox is added, ticked by default.
+    """
 
     def __init__(self, *args, item=None, available=1, **kwargs):
         super().__init__(*args, available=available, **kwargs)
         self.item = item
         if item is not None and item.is_stacked:
             self.fields["quantity"].label = f"Units ({item.unit_name})"
+        self.leftover = leftover_for(item) if item is not None else None
+        if self.leftover is not None:
+            label = f"Keep the {self.leftover.name.lower()}"
+            if item.leaves_behind_qty > 1:
+                label += f" ({item.leaves_behind_qty} per unit)"
+            self.fields["keep_leftover"] = forms.BooleanField(
+                required=False,
+                initial=True,
+                label=label,
+                widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+                help_text="Ticked: the empty item is added to your inventory in the same action.",
+            )
 
     def clean_quantity(self):
         quantity = self.cleaned_data["quantity"]

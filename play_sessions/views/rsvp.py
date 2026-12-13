@@ -77,7 +77,12 @@ def rsvp_set(request, club_slug, pk):
         html = render_to_string("play_sessions/_rsvp_section.html", context, request=request)
         return HttpResponse(html)
 
-    messages.success(request, "Your RSVP has been saved.")
+    # Use a toast when the redirect has an anchor so the confirmation
+    # stays in view after the browser jumps to the card.
+    if next_url and "#" in next_url:
+        messages.success(request, "Your RSVP has been saved.", extra_tags="toast-success")
+    else:
+        messages.success(request, "Your RSVP has been saved.")
     if next_url:
         return redirect(next_url)
     return redirect("play_sessions:session_detail", club_slug=club_slug, pk=session.pk)

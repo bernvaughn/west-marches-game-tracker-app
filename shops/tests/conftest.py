@@ -7,7 +7,15 @@ from accounts.models import Membership
 from items.models import Item
 from ledger.services import Line, record
 from player_characters.models import Character
-from shops.models import Rotation, Shop, ShopStock
+from shops.models import Rotation, Shop, ShopDepartment, ShopStock
+
+
+def make_departments(shop, *tags):
+    """Create department rows for ``shop`` at positions 1..n for the given tags."""
+    return ShopDepartment.objects.bulk_create(
+        ShopDepartment(shop=shop, tag=tag, position=position)
+        for position, tag in enumerate(tags, start=1)
+    )
 
 
 @pytest.fixture
@@ -60,6 +68,16 @@ def other_character(club, other_player):
 @pytest.fixture
 def closed_shop(club):
     return Shop.objects.create(club=club, name="Shuttered")
+
+
+@pytest.fixture
+def departments(shop):
+    """Callable: ``departments(*tags)`` sets the shop's departments at positions 1..n."""
+
+    def _make(*tags):
+        return make_departments(shop, *tags)
+
+    return _make
 
 
 @pytest.fixture

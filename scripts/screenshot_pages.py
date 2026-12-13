@@ -437,6 +437,19 @@ EXCLUDED = {
     "player_items:merge_confirm": "POST only; confirms merge from preview modal.",
     "player_items:dismiss_notice": "POST only; dismisses a player notice via htmx.",
     "player_items:suggest": "HTMX partial endpoint for item suggestions; not a page.",
+    "pets:corral": "Stub page; P1 builds the real corral.",
+    "pets:activate": "Stub page; P1 builds the real activate action.",
+    "pets:rename": "Stub page; P1 builds the real rename action.",
+    "pets:show": "Stub page; P1 builds the real show action.",
+    "pets:shared": "Stub page; P2 builds the real shared pets view.",
+    "pets:manage": "Stub page; P3 builds the real manage list.",
+    "pets:create": "Stub page; P3 builds the real create/award form.",
+    "pets:copy": "Stub page; P3 builds the real copy action.",
+    "pets:detail": "Stub page; P4 builds the real pet detail.",
+    "pets:edit": "Stub page; P4 builds the real edit form.",
+    "pets:remove": "Stub page; P4 builds the real remove action.",
+    "pets:reassign": "Stub page; P4 builds the real reassign action.",
+    "pets:sell": "Stub page; P5 builds the real sell action.",
 }
 
 
@@ -792,6 +805,7 @@ def _build_pages() -> list[Page]:
         P("shops-sell-modal", "alice", _c("shops:detail", "caravan.pk"), action="sell_modal"),
         # items
         P("items-references", "gm", _c("items:references")),
+        P("items-spell-scrolls", "club_admin", _c("items:spell_scrolls")),
         P(
             "items-where-to-buy-modal",
             "alice",

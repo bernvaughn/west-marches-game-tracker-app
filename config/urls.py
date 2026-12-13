@@ -24,6 +24,7 @@ club_patterns = [
     path("downtime/", include("downtime.urls")),
     path("wishlist/", include("wishlist.urls")),
     path("starting-equipment/", include("starting_equipment.urls")),
+    path("pets/", include("pets.urls")),
     path("options/", include("character_options.urls")),
     path("agent/", include("agent_access.urls")),
     path("mail/", include(club_urls)),

@@ -87,6 +87,8 @@ def propose_item(
     coins_min_cp: CoinValue = None,
     coins_max_cp: CoinValue = None,
     coins_round_cp: CoinValue = None,
+    leaves_behind_item_id: CoinValue = None,
+    leaves_behind_qty: CoinValue = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -117,6 +119,9 @@ def propose_item(
     `no_starting_equipment` true means players cannot pick the item as a magic starting item.
     Pass coins_min_cp, coins_max_cp, coins_round_cp (all in copper) for a coin
     range on a container. Send blank to clear.
+    Pass leaves_behind_item_id to set the empty item this item leaves behind when
+    consumed (same club, not itself, not retired, no loops) and leaves_behind_qty
+    for how many per unit consumed (1-99, default 1).
     """
     name = (name or "").strip()
     if not name:
@@ -177,6 +182,10 @@ def propose_item(
         raw["coins_max_cp"] = coins_max_cp
     if coins_round_cp is not None:
         raw["coins_round_cp"] = coins_round_cp
+    if leaves_behind_item_id is not None:
+        raw["leaves_behind_item_id"] = leaves_behind_item_id
+    if leaves_behind_qty is not None:
+        raw["leaves_behind_qty"] = leaves_behind_qty
 
     club = ctx.club
 
@@ -221,6 +230,8 @@ def propose_item_update(
     coins_min_cp: CoinValue = None,
     coins_max_cp: CoinValue = None,
     coins_round_cp: CoinValue = None,
+    leaves_behind_item_id: CoinValue = None,
+    leaves_behind_qty: CoinValue = None,
     new_name: str | None = None,
     note: str = "",
     idempotency_key: str = "",
@@ -256,6 +267,10 @@ def propose_item_update(
     Pass coins_min_cp, coins_max_cp, coins_round_cp (all in copper) to set a coin
     range on a container. Send blank ("") to clear all three. Unset (None) keeps
     the current value.
+    Set leaves_behind_item_id to the item this leaves behind when consumed (same
+    club, not itself, not retired, no loops); send blank ("") to clear it. Unset
+    (None) keeps the current value. leaves_behind_qty is how many of the empty
+    item each consumed unit leaves (1-99, default 1).
     """
     name = (name or "").strip()
     if not name:
@@ -306,6 +321,10 @@ def propose_item_update(
         raw["coins_max_cp"] = coins_max_cp
     if coins_round_cp is not None:
         raw["coins_round_cp"] = coins_round_cp
+    if leaves_behind_item_id is not None:
+        raw["leaves_behind_item_id"] = leaves_behind_item_id
+    if leaves_behind_qty is not None:
+        raw["leaves_behind_qty"] = leaves_behind_qty
     if new_name is not None:
         raw["new_name"] = new_name
 
