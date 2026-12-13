@@ -197,6 +197,9 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                     "awards_summary": awards_summary,
                     "is_adventure": is_adventure,
                     "has_plain": has_plain,
+                    "is_live": action.is_live_on(today),
+                    "find_in_town_url": reverse("shops:index", args=[request.club.slug])
+                    + f"#town-downtime-{action.pk}",
                 }
             )
         ctx = {
