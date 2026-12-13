@@ -7,7 +7,7 @@
 <form method="get" class="row g-2 align-items-end mb-3" action="{{ manage_url }}">
   <div class="col-auto">
     <label class="form-label visually-hidden" for="id_character">Character</label>
-    <select class="form-select" name="character" id="id_character" style="max-width: 300px;">
+    <select class="form-select" name="character" id="id_character">
       <option value="">All characters</option>
       {% for character in characters %}
         <option value="{{ character.pk }}"{% if selected_character == character.pk %} selected{% endif %}>{{ character.name }}</option>
