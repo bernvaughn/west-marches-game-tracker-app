@@ -6,23 +6,11 @@
 (function () {
     'use strict';
 
-    function handleItemInput(input) {
-        var hiddenField = document.getElementById(input.id.replace('-item', '-item_id'));
-        var selectedOption = document.querySelector('#item-catalogue option[value="' + input.value + '"]');
-        if (selectedOption) {
-            hiddenField.value = selectedOption.value;
-            showLootPreview(input, selectedOption.value);
-        } else {
-            hiddenField.value = '';
-            showLootPreview(input, null);
-        }
-    }
-
-    function showLootPreview(inputElement, itemId) {
-        // Each item row has its own preview slot.
-        var row = inputElement.closest('.wm-item-row');
+    function showLootPreview(hiddenInput) {
+        var row = hiddenInput.closest('.wm-item-row');
         var lootSlot = row ? row.querySelector('.wm-loot-slot') : null;
         if (!lootSlot) return;
+        var itemId = hiddenInput.value;
         var template = itemId ? document.getElementById('loot-preview-' + itemId) : null;
         if (template) {
             lootSlot.replaceChildren(template.content.cloneNode(true));
@@ -47,11 +35,11 @@
     document.addEventListener('change', syncSections);
     document.addEventListener('click', syncSections);
 
-    // Delegated listener for item autocomplete inputs (works for dynamically added rows)
-    document.addEventListener('input', function (e) {
-        var input = e.target.closest('input[list="item-catalogue"]');
-        if (input) {
-            handleItemInput(input);
+    // Delegated listener for the picker widget's hidden input change event
+    document.addEventListener('change', function (e) {
+        var hidden = e.target.closest('input[type="hidden"][name$="-item_id"]');
+        if (hidden) {
+            showLootPreview(hidden);
         }
     });
 })();

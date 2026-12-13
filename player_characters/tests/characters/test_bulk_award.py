@@ -3,6 +3,8 @@ import datetime
 import pytest
 from django.urls import reverse
 
+from items.models import Item
+from items.tests.factories import make_enchantment, make_generated_item
 from ledger.coins import split_copper
 from ledger.models import LedgerEntry
 from ledger.services import coin_balance, item_quantities
@@ -283,3 +285,59 @@ def test_bulk_award_quantity_min_one_rejected(login, game_master, club, characte
     assert r.status_code == 200
     assert "quantity" in r.content.decode().lower()
     assert not entries(character).exists()
+
+
+@pytest.mark.story("U212")
+def test_bulk_award_generated_item(login, game_master, club, character, item):
+    """A GM can award a generated enchanted item (e.g. 'Longsword +1') via bulk award."""
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+    gen = make_generated_item(item, enchantment)
+
+    c = login(game_master)
+    r = c.post(
+        bulk_award_url(club),
+        bulk_payload(
+            [character],
+            {character: [(gen, 1)]},
+        ),
+    )
+    assert r.status_code == 302
+    assert item_quantities(character)[gen.pk] == 1
+
+
+@pytest.mark.story("U212")
+def test_bulk_award_stacked_enchanted_ammunition(login, game_master, club, character):
+    """Stacked enchanted ammunition keeps unit quantities in the ledger."""
+    base = Item.objects.create(
+        club=club, name="Arrows", value_cp=100, is_stacked=True, unit_name="arrow", value_units=20
+    )
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    c = login(game_master)
+    r = c.post(
+        bulk_award_url(club),
+        bulk_payload(
+            [character],
+            {character: [(gen, 20)]},
+        ),
+    )
+    assert r.status_code == 302
+    assert item_quantities(character)[gen.pk] == 20
+
+
+@pytest.mark.story("U212")
+def test_bulk_award_page_has_enchanted_picker_attrs(login, game_master, club, character):
+    """The award page HTML contains data-enchanted-open and data-enchantment-*-url attributes."""
+    c = login(game_master)
+    r = c.get(bulk_award_url(club))
+    assert r.status_code == 200
+    html = r.content.decode()
+    # Per-row picker has the enchanted flow enabled
+    assert "data-enchanted-open" in html
+    assert "data-enchantments-url" in html
+    assert "data-enchantment-bases-url" in html
+    assert "data-enchantment-resolve-url" in html
+    # The row template also carries the enchanted attributes
+    assert 'id="item-picker-row-template"' in html
+    assert "data-enchanted-open" in html

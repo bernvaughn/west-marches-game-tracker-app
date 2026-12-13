@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from items.models import Item
+from items.tests.factories import make_enchantment, make_generated_item
 from items.widgets import ItemPickerWidget
 from starting_equipment.forms import (
     BackgroundLineForm,
@@ -399,3 +400,61 @@ def test_stacked_item_value_display(admin_client, club, template, class_entry):
     # 2000 cp for 20 arrows = 100 cp per arrow = 1 gp per arrow
     assert "Value:" in html
     assert "1 gp per arrow" in html
+
+
+@pytest.mark.story("U212")
+def test_class_line_form_accepts_generated_item(club, class_entry):
+    """ClassLineForm accepts a generated item pk."""
+    base = Item.objects.create(club=club, name="Longsword", value_cp=1500)
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    form = ClassLineForm(data={"item": str(gen.pk), "quantity": "1"}, club=club)
+    assert form.is_valid(), form.errors
+
+
+@pytest.mark.story("U212")
+def test_background_line_form_accepts_generated_item(club, bg_entry):
+    """BackgroundLineForm accepts a generated item pk."""
+    base = Item.objects.create(club=club, name="Holy Symbol", value_cp=500)
+    enchantment = make_enchantment(club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    form = BackgroundLineForm(data={"item": str(gen.pk), "quantity": "1"}, club=club)
+    assert form.is_valid(), form.errors
+
+
+@pytest.mark.story("U212")
+def test_class_line_entry_page_renders_enchanted_attr(admin_client, club, template, class_entry):
+    """Class line entry page renders data-enchanted-starting='1' on the picker rows."""
+    url = u("class_entry_edit", club, template.pk, class_entry.pk)
+    response = admin_client.get(url)
+    assert response.status_code == 200
+
+    html = response.content.decode()
+    assert "data-enchanted-starting" in html
+
+
+@pytest.mark.story("U212")
+def test_background_line_entry_page_renders_enchanted_attr(admin_client, club, template, bg_entry):
+    """Background line entry page renders data-enchanted-starting='1' on the picker rows."""
+    url = u("background_entry_edit", club, template.pk, bg_entry.pk)
+    response = admin_client.get(url)
+    assert response.status_code == 200
+
+    html = response.content.decode()
+    assert "data-enchanted-starting" in html
+
+
+@pytest.mark.story("U212")
+def test_second_club_generated_item_refused(club, other_club, class_entry, bg_entry):
+    """Another club's generated item pk is refused by class and background line forms."""
+    base = Item.objects.create(club=other_club, name="Foreign Sword", value_cp=1500)
+    enchantment = make_enchantment(other_club, name_pattern="{base} +1")
+    gen = make_generated_item(base, enchantment)
+
+    form = ClassLineForm(data={"item": str(gen.pk), "quantity": "1"}, club=club)
+    assert not form.is_valid()
+
+    form = BackgroundLineForm(data={"item": str(gen.pk), "quantity": "1"}, club=club)
+    assert not form.is_valid()
