@@ -1,11 +1,15 @@
 """Provider classes for the newsletter dashboard hooks."""
 
+from datetime import timedelta
+
+from django.db.models import F, Q
+from django.db.models.expressions import Exists
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from play_sessions.core import to_club_local
-from play_sessions.last_session import ended_sessions, latest_ended_session
 from newsletter.access import newsletter_available, release_cutoff
 from newsletter.models import NewsletterIssue
+from play_sessions.last_session import ended_sessions
 
 
 class BaseDashboardProvider:
@@ -44,27 +48,28 @@ class NewsletterDashboardProvider(BaseDashboardProvider):
 
         # Filter to sessions with effective end after release_cutoff()
         # Use Coalesce(ends_at, starts_at) as effective end
-        from django.db.models import F
 
         # Get sessions that meet all criteria
-        eligible_sessions = sessions.filter(
-            cancelled=False
-        ).annotate(
-            effective_end=Coalesce(F("ends_at"), F("starts_at"))
-        ).filter(
-            effective_end__gt=release_cutoff(),
-            # Exclude sessions with a published post issue
-            ~Exists(
-                NewsletterIssue.objects.filter(
-                    session=F("pk"),
-                    kind=NewsletterIssue.Kind.POST,
-                    status=NewsletterIssue.Status.PUBLISHED
+        eligible_sessions = (
+            sessions.filter(cancelled=False)
+            .annotate(effective_end=Coalesce(F("ends_at"), F("starts_at")))
+            .filter(
+                Q(effective_end__gt=release_cutoff())
+                &
+                # Exclude sessions with a published post issue
+                ~Exists(
+                    NewsletterIssue.objects.filter(
+                        session=F("pk"),
+                        kind=NewsletterIssue.Kind.POST,
+                        status=NewsletterIssue.Status.PUBLISHED,
+                    )
                 )
             )
-        ).order_by("-effective_end", "-id")[:1]
+            .order_by("-effective_end", "-id")[:1]
+        )
 
         # Get the first eligible session (or None)
-        latest_eligible = sessions.first() if eligible_sessions else None
+        latest_eligible = eligible_sessions.first()
 
         # Check if newsletter is available for this club
         if not newsletter_available(club):
@@ -98,11 +103,13 @@ class NewsletterDashboardProvider(BaseDashboardProvider):
 
         # Check if sessions feature is enabled for the club
         from accounts.features import feature_enabled
+
         if not feature_enabled(club, "sessions"):
             return False
 
         # Check if user is a manager (GM or club admin) - this provider is for managers
         from accounts.permissions import is_club_admin, is_game_master
+
         if not (is_club_admin(request.user, club) or is_game_master(request.user, club)):
             return False
 
