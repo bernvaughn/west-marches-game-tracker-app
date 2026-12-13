@@ -183,7 +183,7 @@ def test_whitelist_rate_limit_allows_under_limit(club, club_admin, login):
 def test_whitelist_rate_limit_rejects_over_limit(club, club_admin, login):
     cache.clear()
     client = login(club_admin)
-    for i in range(3):
+    for i in range(30):
         resp = client.post(
             wl(club), {"email": f"whitelist-rate-{i}@example.com", "display_name": f"Wh{i}"}
         )

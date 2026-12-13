@@ -86,8 +86,8 @@ def _queue_welcome_email(club, user, request_user):
 @club_admin_required
 @rate_limit(
     prefix="whitelist",
-    limit=settings.RATELIMIT_PASSWORD_ATTEMPTS,
-    window=settings.RATELIMIT_PASSWORD_WINDOW,
+    limit=lambda: settings.RATELIMIT_WHITELIST_ATTEMPTS,
+    window=lambda: settings.RATELIMIT_WHITELIST_WINDOW,
     key_func=lambda req, club_slug: str(req.user.id),
     count_methods=("POST",),
     html_429=True,
