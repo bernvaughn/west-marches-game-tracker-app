@@ -667,3 +667,103 @@
     break-inside: avoid;
   }
 }
+/* ---- Shelves (U255-U267) ---- */
+.wm-shop-status {
+  font-size: var(--wm-text-sm);
+  color: var(--wm-text-muted);
+}
+.wm-shelf-department {
+  margin: 0 0 var(--wm-space-4);
+}
+.wm-shelf-department > h2 {
+  font-size: var(--wm-text-lg);
+  margin: 0 0 var(--wm-space-2);
+}
+.wm-shelf {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--wm-space-2);
+}
+.wm-shelf > li {
+  display: flex;
+  align-items: stretch;
+  gap: var(--wm-space-1);
+  min-width: 0;
+}
+.wm-shelf-item {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--wm-space-2);
+  padding: var(--wm-space-2);
+  overflow-wrap: anywhere;
+  color: var(--wm-text);
+  background: var(--wm-surface-raised);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-md);
+  text-decoration: none;
+}
+.wm-shelf-item:hover {
+  border-color: var(--wm-accent);
+  color: var(--wm-accent);
+}
+.wm-shelf-item:focus-visible,
+.wm-shelf-info:focus-visible {
+  outline: var(--wm-focus-outline);
+  outline-offset: 2px;
+}
+.wm-shelf-item-icon {
+  flex: 0 0 auto;
+  font-size: var(--wm-text-lg);
+  line-height: 1;
+}
+.wm-shelf-item-label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wm-shelf-item-name {
+  font-weight: 600;
+}
+.wm-shelf-item-meta {
+  font-size: var(--wm-text-sm);
+  color: var(--wm-text-muted);
+}
+.wm-shelf-info {
+  flex: 0 0 auto;
+  width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--wm-text-muted);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-md);
+}
+.wm-shelf-info:hover {
+  color: var(--wm-accent);
+  border-color: var(--wm-accent);
+}
+.wm-stock-row--sold-out .wm-shelf-item {
+  color: var(--wm-text-muted);
+  background: transparent;
+}
+.wm-stock-row--sold-out .wm-shelf-item-icon,
+.wm-stock-row--sold-out .wm-shelf-item-name {
+  text-decoration: line-through;
+}
+@media (max-width: 390px) {
+  .wm-shelf {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
+@media print {
+  .wm-shelf-info {
+    display: none;
+  }
+}
