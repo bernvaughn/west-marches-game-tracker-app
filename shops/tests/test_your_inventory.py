@@ -19,8 +19,9 @@ def open_shop(club, shop):
     return shop
 
 
-def card(client, club, shop):
-    b = client.get(reverse("shops:detail", args=[club.slug, shop.id])).content.decode()
+def card(client, club, shop, *, query=""):
+    url = reverse("shops:detail", args=[club.slug, shop.id])
+    b = client.get(url + query).content.decode()
     return b[b.index('id="your-inventory"') :]
 
 
@@ -97,7 +98,7 @@ def test_query_count_flat(login, player, club, open_shop, character, django_asse
     # + 1 for sell_block_reason.
     # +2 for item tags prefetch and view-mode helper in stock fragment.
     with django_assert_max_num_queries(64):
-        card(client, club, open_shop)
+        card(client, club, open_shop, query="?view=table")
 
 
 @pytest.mark.story("U46")

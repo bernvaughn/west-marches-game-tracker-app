@@ -198,7 +198,7 @@ class TestShopStockTableLootPreview:
         """Stock table shows preview in collapsed details for container."""
         client.force_login(player)
         url = reverse("shops:stock_fragment", args=[club.slug, shop.pk])
-        response = client.get(url)
+        response = client.get(url + "?view=table")
         assert response.status_code == 200
         content = response.content.decode()
         # Stock table should have the item
@@ -240,7 +240,7 @@ class TestShopLootPreviewLeakSweep:
         """Player never sees 'Sealed letter' in stock table HTML."""
         client.force_login(player)
         url = reverse("shops:stock_fragment", args=[club.slug, shop.pk])
-        response = client.get(url)
+        response = client.get(url + "?view=table")
         content = response.content.decode()
         assert "Secret Item" not in content
 
@@ -254,7 +254,7 @@ def test_no_open_url_or_button_on_any_shop_surface(
     pages = [
         (reverse("shops:buy", args=[club.slug, shop.pk, shop_stock.pk]), {}),
         (reverse("shops:buy", args=[club.slug, shop.pk, shop_stock.pk]), HX),
-        (reverse("shops:stock_fragment", args=[club.slug, shop.pk]), {}),
+        (reverse("shops:stock_fragment", args=[club.slug, shop.pk]) + "?view=table", {}),
         (
             reverse(
                 "shops:player_shop_buy",
