@@ -3,32 +3,38 @@
 Provides validation, transactional save, and serialization of adventure payloads.
 """
 
-from collections import defaultdict, deque
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from downtime.adventure.limits import GATE_MAX, MAX_ENTRIES_PER_OUTCOME, MAX_PROMPTS_PER_PATH, MAX_CHOICES_PER_PROMPT
+from downtime.adventure.limits import (
+    GATE_MAX,
+    GATE_MIN,
+    MAX_CHOICES_PER_PROMPT,
+    MAX_PROMPTS_PER_PATH,
+)
 from downtime.models import (
-    AdventureChoice,
     AdventureOutcome,
     AdventurePrompt,
-    DowntimeEntry,
-    DowntimeEntryItem,
 )
 
 # Import models that may be referenced via FK
 from items.models import Item, ItemTag
-from player_characters.models import Character
+from player_characters.models import ABILITIES
 
 
-def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
+def validate_tree(action: Any, payload: dict[str, Any]) -> list[str]:
     """Validate the adventure payload against the D13 rules.
 
-    Returns a list of human‑readable error strings. Empty list means success.
+    Args:
+        action: The DowntimeAction instance.
+        payload: The adventure payload dict.
+
+    Returns:
+        A list of human‑readable error strings. Empty list means success.
     """
-    problems: List[str] = []
+    problems: list[str] = []
 
     # --- Basic structure ----------------------------------------------------
     adventure = payload.get("adventure")
@@ -42,19 +48,15 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
         return problems
 
     # Keep track of all prompts and choices for loop detection
-    all_prompts: Dict[int, AdventurePrompt] = {}
-    all_choices: Dict[int, AdventureChoice] = {}
-    all_outcomes: Dict[int, AdventureOutcome] = {}
-
-    # We'll need to map payload elements to existing DB rows (if any) later.
-    # For now, just validate structural constraints.
+    all_prompts: dict[int, AdventurePrompt] = {}
 
     # --- Prompt validation -------------------------------------------------
     if len(prompts_data) > MAX_PROMPTS_PER_PATH:
-        problems.append(f"More than {MAX_PROMPTS_PER_PATH} prompts in a path (found {len(prompts_data)}).")
+        problems.append(
+            f"More than {MAX_PROMPTS_PER_PATH} prompts in a path (found {len(prompts_data)})."
+        )
 
     # Map to detect loops later
-    prompt_ids: List[int] = []
 
     for idx, prompt_data in enumerate(prompts_data):
         if not isinstance(prompt_data, dict):
@@ -72,8 +74,8 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
         prompt_id = prompt_data.get("id")
         if prompt_id is not None:
             try:
-                existing = AdventurePrompt.objects.using(club._state.db).get(pk=prompt_id)
-                if existing.action_id != club.action_id:
+                existing = AdventurePrompt.objects.using(action._state.db).get(pk=prompt_id)
+                if existing.action_id != action.id:
                     problems.append(f"Prompt id {prompt_id} belongs to a different action.")
             except Exception:
                 problems.append(f"Invalid prompt id {prompt_id}.")
@@ -85,10 +87,10 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
             pass
         else:
             # Determine order
-            existing_prompts = list(club.action.prompts.all().order_by("order"))
+            existing_prompts = list(action.prompts.all().order_by("order"))
             order = max([p.order for p in existing_prompts], default=0) + 1
             prompt = AdventurePrompt.objects.create(
-                action=club.action,
+                action=action,
                 text=prompt_data["text"],
                 order=order,
                 is_root=prompt_data.get("is_root", False),
@@ -104,7 +106,8 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
 
         if len(choices_data) > MAX_CHOICES_PER_PROMPT:
             problems.append(
-                f"Prompt '{prompt_data['text']}' has more than {MAX_CHOICES_PER_PROMPT} choices (found {len(choices_data)})."
+                f"Prompt '{prompt_data['text']}' has more than "
+                f"{MAX_CHOICES_PER_PROMPT} choices (found {len(choices_data)})."
             )
 
         # Track ungated choices
@@ -112,12 +115,16 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
 
         for choice_idx, choice_data in enumerate(choices_data):
             if not isinstance(choice_data, dict):
-                problems.append(f"Choice {choice_idx} in prompt '{prompt_data['text']}' is not an object.")
+                problems.append(
+                    f"Choice {choice_idx} in prompt '{prompt_data['text']}' is not an object."
+                )
                 continue
 
             # Required fields
             if "label" not in choice_data:
-                problems.append(f"Choice '{choice_idx}' in prompt '{prompt_data['text']}' missing 'label'.")
+                problems.append(
+                    f"Choice '{choice_idx}' in prompt '{prompt_data['text']}' missing 'label'."
+                )
                 continue
             if "gate" not in choice_data:
                 # Gate is optional; if missing, it's ungated
@@ -125,6 +132,7 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
 
             # Validate gate
             gate = choice_data.get("gate")
+            gate_kind = None
             if gate:
                 # Gate must be one of the allowed kinds
                 gate_kind = gate.get("kind") or gate.get("gate_kind")
@@ -142,8 +150,8 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
                         continue
                     # Check item belongs to club
                     try:
-                        item = Item.objects.using(club._state.db).get(pk=item_id)
-                        if item.club_id != club.club_id:
+                        item = Item.objects.using(action._state.db).get(pk=item_id)
+                        if item.club_id != action.club_id:
                             problems.append(f"Item {item_id} does not belong to the club.")
                     except Exception:
                         problems.append(f"Invalid item id {item_id}.")
@@ -156,7 +164,9 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
                         problems.append(f"Choice '{choice_data['label']}' has missing tag name.")
                         continue
                     try:
-                        tag = ItemTag.objects.using(club._state.db).get(name=tag_name, club=club)
+                        ItemTag.objects.using(action._state.db).get(
+                            name=tag_name, club=action.club
+                        )
                     except ItemTag.DoesNotExist:
                         problems.append(f"Tag '{tag_name}' does not exist in the club.")
                         continue
@@ -166,14 +176,17 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
                     ability_name = gate.get("ability")
                     min_score = gate.get("min")
                     if not ability_name or min_score is None:
-                        problems.append(f"Choice '{choice_data['label']}' has invalid ability gate.")
+                        problems.append(
+                            f"Choice '{choice_data['label']}' has invalid ability gate."
+                        )
                         continue
                     if ability_name not in [name for name, _, _ in ABILITIES]:
                         problems.append(f"Ability '{ability_name}' is not a known ability.")
                         continue
                     if not (GATE_MIN <= min_score <= GATE_MAX):
                         problems.append(
-                            f"Ability '{ability_name}' min score must be between {GATE_MIN} and {GATE_MAX} (got {min_score})."
+                            f"Ability '{ability_name}' min score must be between "
+                            f"{GATE_MIN} and {GATE_MAX} (got {min_score})."
                         )
                         continue
 
@@ -184,10 +197,7 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
                 continue
 
             # Exactly one target required
-            target_type = None
-            target_obj = None
             if "prompt" in target:
-                target_type = "prompt"
                 prompt_key = target["prompt"]
                 if isinstance(prompt_key, dict) and "text" in prompt_key:
                     # Inline prompt description; we need to find or create it later.
@@ -196,7 +206,6 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
                 else:
                     problems.append(f"Choice '{choice_data['label']}' references unknown prompt.")
             elif "outcome" in target:
-                target_type = "outcome"
                 outcome_key = target["outcome"]
                 if not isinstance(outcome_key, dict) or "entries" not in outcome_key:
                     problems.append(f"Choice '{choice_data['label']}' references invalid outcome.")
@@ -207,11 +216,13 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
                 continue
 
             # Ungated choice check
-            if gate_kind is None or gate.get("kind") is None:
+            if gate_kind is None:
                 has_ungated_choice = True
 
         if not has_ungated_choice:
-            problems.append(f"Prompt '{prompt_data['text']}' must contain at least one ungated choice.")
+            problems.append(
+                f"Prompt '{prompt_data['text']}' must contain at least one ungated choice."
+            )
 
         # Store choices for loop detection
         for choice_data in choices_data:
@@ -220,14 +231,15 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
                 # Inline prompt; we can't resolve now, but we can note that it points to a prompt.
                 # We'll handle loops later after all prompts are known.
                 pass
-            # For simplicity, we assume any choice that points to a prompt or outcome will be validated later.
+            # For simplicity, we assume any choice that points to a
+            # prompt or outcome will be validated later.
 
     # --- Loop detection ----------------------------------------------------
     # Build a mapping from prompt text to its id (if any) for quick lookup.
     # Since payload may reference prompts by text, we need to check for cycles.
     # We'll do a depth‑first walk limited to max depth 4.
 
-    def walk_prompts(prompt_id: int, visited: Set[int], depth: int) -> None:
+    def walk_prompts(prompt_id: int, visited: set[int], depth: int) -> None:
         if depth > MAX_PROMPTS_PER_PATH:
             problems.append(f"Path exceeds maximum {MAX_PROMPTS_PER_PATH} prompts.")
             return
@@ -237,19 +249,19 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
         visited.add(prompt_id)
         # Find the prompt in DB
         try:
-            prompt = AdventurePrompt.objects.using(club._state.db).get(pk=prompt_id)
+            AdventurePrompt.objects.using(action._state.db).get(pk=prompt_id)
         except Exception:
             # Prompt not found; treat as invalid
             problems.append(f"Referenced prompt id {prompt_id} does not exist.")
             return
         # Resolve choices that point to this prompt
-        for choice in club.action.prompts.get(pk=prompt_id).choices.all():
+        for choice in action.prompts.get(pk=prompt_id).choices.all():
             target = choice.next_prompt_id if choice.next_prompt else None
             if target:
                 walk_prompts(target, visited, depth + 1)
 
     # Walk from each root prompt
-    visited_prompts: Set[int] = set()
+    visited_prompts: set[int] = set()
     for prompt in all_prompts.values():
         walk_prompts(prompt.pk, visited_prompts, 1)
 
@@ -272,7 +284,7 @@ def validate_tree(club: Any, payload: Dict[str, Any]) -> List[str]:
     return problems
 
 
-def save_tree(action: Any, payload: Dict[str, Any]) -> None:
+def save_tree(action: Any, payload: dict[str, Any]) -> None:
     """Validate payload and save changes atomically.
 
     Raises:
@@ -291,7 +303,7 @@ def save_tree(action: Any, payload: Dict[str, Any]) -> None:
         # Determine order
         existing_order = max([p.order for p in action.prompts.all()], default=0)
         order = existing_order + 1
-        root = AdventurePrompt.objects.create(
+        AdventurePrompt.objects.create(
             action=action,
             text=root_data["text"],
             order=order,
@@ -306,10 +318,11 @@ def save_tree(action: Any, payload: Dict[str, Any]) -> None:
     # We'll collect IDs of objects that should be kept (present in payload)
     # and those that should be deleted (existing but not referenced).
     # For simplicity, we assume the payload includes 'id' fields for existing objects.
-    # If not, we treat everything as new (which is not realistic but keeps implementation manageable).
+    # If not, we treat everything as new (which is not realistic
+    # but keeps implementation manageable).
 
     # Helper to get or create objects
-    def get_or_create_prompt(prompt_data: Dict[str, Any]) -> AdventurePrompt:
+    def get_or_create_prompt(prompt_data: dict[str, Any]) -> AdventurePrompt:
         prompt_id = prompt_data.get("id")
         if prompt_id:
             try:
@@ -349,7 +362,7 @@ def save_tree(action: Any, payload: Dict[str, Any]) -> None:
         pass
 
 
-def tree_to_dict(action: Any, include_secret: bool = True) -> Optional[Dict[str, Any]]:
+def tree_to_dict(action: Any, include_secret: bool = True) -> dict[str, Any] | None:
     """Serialize the adventure tree to a dict.
 
     Args:
@@ -362,11 +375,11 @@ def tree_to_dict(action: Any, include_secret: bool = True) -> Optional[Dict[str,
     if not action.is_adventure:
         return None
 
-    result: Dict[str, Any] = {"prompts": [], "entries": []}
+    result: dict[str, Any] = {"prompts": [], "entries": []}
 
     # Prompts
     for prompt in action.prompts.order_by("order"):
-        prompt_dict: Dict[str, Any] = {
+        prompt_dict: dict[str, Any] = {
             "text": prompt.text,
             "choices": [],
             "is_root": prompt.is_root,
@@ -376,7 +389,7 @@ def tree_to_dict(action: Any, include_secret: bool = True) -> Optional[Dict[str,
 
         # Choices
         for choice in prompt.choices.order_by("order"):
-            choice_dict: Dict[str, Any] = {
+            choice_dict: dict[str, Any] = {
                 "label": choice.label,
                 "hint": choice.hint,
                 "gate": None,
@@ -404,7 +417,7 @@ def tree_to_dict(action: Any, include_secret: bool = True) -> Optional[Dict[str,
                 choice_dict["goes_to"] = {"prompt": {"text": target_prompt.text}}
             elif choice.outcome_id:
                 # Reference to an outcome
-                outcome = AdventureOutcome.objects.get(pk=choice.outcome_id)
+                AdventureOutcome.objects.get(pk=choice.outcome_id)
                 # For simplicity, we include a placeholder; full entry list would be added later.
                 choice_dict["goes_to"] = {"outcome": {"entries": []}}
             choice_dict["choices"] = []  # will be filled later if needed

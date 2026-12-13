@@ -1,11 +1,10 @@
 """Tests for the adventure tree service."""
 
 import pytest
-from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.test import django_db
 
-from downtime.adventure.tree import validate_tree, save_tree, tree_to_dict
+from accounts.models import Club
+from downtime.adventure.tree import save_tree, tree_to_dict, validate_tree
 from downtime.models import (
     AdventureChoice,
     AdventureOutcome,
@@ -13,17 +12,14 @@ from downtime.models import (
     DowntimeAction,
     DowntimeEntry,
 )
-from accounts.models import Club
 
 
 @pytest.mark.django_db
 def test_validate_tree_valid_payload():
     """A minimal valid payload should pass validation."""
-    from accounts.models import Club
+
     club_instance = Club.objects.create(name="Test Club")
-    action = DowntimeAction.objects.create(
-        club=club_instance, name="Test Adventure", cost=1
-    )
+    action = DowntimeAction.objects.create(club=club_instance, name="Test Adventure", cost=1)
     payload = {
         "adventure": {
             "prompts": [
@@ -47,11 +43,9 @@ def test_validate_tree_valid_payload():
 @pytest.mark.django_db
 def test_validate_tree_missing_ungated_choice():
     """A prompt without any ungated choice should be rejected."""
-    from accounts.models import Club
+
     club_instance = Club.objects.create(name="Test Club")
-    action = DowntimeAction.objects.create(
-        club=club_instance, name="Test", cost=1
-    )
+    action = DowntimeAction.objects.create(club=club_instance, name="Test", cost=1)
     payload = {
         "adventure": {
             "prompts": [
@@ -75,11 +69,9 @@ def test_validate_tree_missing_ungated_choice():
 @pytest.mark.django_db
 def test_validate_tree_too_many_prompts():
     """More than 4 prompts in a path should be rejected."""
-    from accounts.models import Club
+
     club_instance = Club.objects.create(name="Test Club")
-    action = DowntimeAction.objects.create(
-        club=club_instance, name="Test", cost=1
-    )
+    action = DowntimeAction.objects.create(club=club_instance, name="Test", cost=1)
     # Create 5 prompts linked in a chain
     payload = {
         "adventure": {
@@ -134,17 +126,15 @@ def test_validate_tree_too_many_prompts():
         }
     }
     problems = validate_tree(action, payload)
-    assert any("more than" in p and "4" in p for p in problems)
+    assert any("more than" in p.lower() and "4" in p for p in problems)
 
 
 @pytest.mark.django_db
 def test_validate_tree_too_many_choices():
     """More than 6 choices in a prompt should be rejected."""
-    from accounts.models import Club
+
     club_instance = Club.objects.create(name="Test Club")
-    action = DowntimeAction.objects.create(
-        club=club_instance, name="Test", cost=1
-    )
+    action = DowntimeAction.objects.create(club=club_instance, name="Test", cost=1)
     payload = {
         "adventure": {
             "prompts": [
@@ -160,17 +150,15 @@ def test_validate_tree_too_many_choices():
         }
     }
     problems = validate_tree(action, payload)
-    assert any("more than" in p and "6" in p for p in problems)
+    assert any("more than" in p.lower() and "6" in p for p in problems)
 
 
 @pytest.mark.django_db
 def test_validate_tree_invalid_ability_gate():
     """Ability gate with min score out of range should be rejected."""
-    from accounts.models import Club
+
     club_instance = Club.objects.create(name="Test Club")
-    action = DowntimeAction.objects.create(
-        club=club_instance, name="Test", cost=1
-    )
+    action = DowntimeAction.objects.create(club=club_instance, name="Test", cost=1)
     payload = {
         "adventure": {
             "prompts": [
@@ -198,11 +186,9 @@ def test_validate_tree_invalid_ability_gate():
 @pytest.mark.django_db
 def test_save_tree_basic_success():
     """save_tree should succeed on a valid payload without raising."""
-    from accounts.models import Club
+
     club_instance = Club.objects.create(name="Test Club")
-    action = DowntimeAction.objects.create(
-        club=club_instance, name="Test", cost=1
-    )
+    action = DowntimeAction.objects.create(club=club_instance, name="Test", cost=1)
     payload = {
         "adventure": {
             "prompts": [
@@ -233,13 +219,12 @@ def test_save_tree_basic_success():
         save_tree(action, payload)
 
 
+@pytest.mark.django_db
 def test_tree_to_dict_serialization():
     """tree_to_dict should produce expected structure."""
-    from accounts.models import Club
+
     club_instance = Club.objects.create(name="Test Club")
-    action = DowntimeAction.objects.create(
-        club=club_instance, name="Test", cost=1
-    )
+    action = DowntimeAction.objects.create(club=club_instance, name="Test", cost=1)
     # Create a simple tree
     root = AdventurePrompt.objects.create(action=action, text="Root", is_root=True, order=0)
     next_prompt = AdventurePrompt.objects.create(action=action, text="Next", order=1)
@@ -250,7 +235,9 @@ def test_tree_to_dict_serialization():
         next_prompt=next_prompt,
     )
     outcome = AdventureOutcome.objects.create(action=action)
-    DowntimeEntry.objects.create(action=action, outcome=outcome, label="Entry 1", weight=1, coins=0, shown=True)
+    DowntimeEntry.objects.create(
+        action=action, outcome=outcome, label="Entry 1", weight=1, coins=0, shown=True
+    )
     result = tree_to_dict(action, include_secret=True)
     assert result is not None
     assert len(result["prompts"]) == 2
