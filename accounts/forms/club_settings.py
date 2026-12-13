@@ -50,6 +50,30 @@ class ClubWeightSettingsForm(forms.ModelForm):
         )
 
 
+class PetSettingsForm(forms.ModelForm):
+    """Form for the club's pet sale percentage (U282).
+
+    pet_sale_percent is an explicit IntegerField (not the model field's own
+    form field) so decimals such as "12.0" are rejected and the label reads
+    "Pets sell for".
+    """
+
+    pet_sale_percent = forms.IntegerField(
+        min_value=0,
+        max_value=100,
+        label="Pets sell for",
+        help_text=(
+            "Percent of a pet's value paid when a player sells it. "
+            "Applies at the moment of sale. Earlier sales keep their stored percentage."
+        ),
+        widget=forms.NumberInput(attrs={"class": "form-control", "min": 0, "max": 100}),
+    )
+
+    class Meta:
+        model = Club
+        fields = ["pet_sale_percent"]
+
+
 class FeaturesForm(forms.Form):
     """Form for editing per-club feature toggles (U226, U227)."""
 
