@@ -20,6 +20,7 @@ from accounts.mixins import (
 from accounts.permissions import club_member_required
 from downtime import services
 from downtime.models import DowntimeAction, DowntimeResult
+from downtime.views.adventure import ContinueAdventureView, StartAdventureView
 from downtime.wheel import wheel_payload
 from ledger import services as ledger_services
 from player_characters import life
@@ -276,4 +277,8 @@ play_urls = [
     path("spend/<int:pk>/", SpendView.as_view(), name="spend"),
     path("result/<int:pk>/", ResultView.as_view(), name="result"),
     path("result/<int:pk>/replay/", ReplayView.as_view(), name="replay"),
+    path("adventure/start/<int:pk>/", StartAdventureView.as_view(), name="adventure_start"),
+    path(
+        "adventure/continue/<int:pk>/", ContinueAdventureView.as_view(), name="adventure_continue"
+    ),
 ]

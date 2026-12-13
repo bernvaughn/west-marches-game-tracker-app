@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load coins static %}
+{% block title %}Start Adventure{{ block.super }}{% endblock %}
+{% block content %}
+{% url 'downtime:play' club.slug as play_url %}
+{% include "components/page_header.html" with title="Start Adventure" subtitle=action.name back_url=play_url back_label="Back to Downtime" %}
+<div class="wm-chalkboard">
+  <div class="wm-chalk-header">
+    <h2>Confirm point cost</h2>
+    <p>You are about to spend <strong>{{ action.cost }}</strong> downtime point{{ action.cost|pluralize }} on "{{ action.name }}".</p>
+    <p>Potential awards:</p>
+    <ul>
+      {% for name in awards_summary.names %}
+        <li>{{ name }}</li>
+      {% endfor %}
+      {% if awards_summary.secret_count > 0 %}
+        <li>+ {{ awards_summary.secret_count }} other potential items</li>
+      {% endif %}
+    </ul>
+  </div>
+  <form method="post" class="mt-3">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">Start Adventure</button>
+    <a href="{% url 'downtime:play' club.slug %}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}

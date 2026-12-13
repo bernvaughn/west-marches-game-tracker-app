@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load coins static %}
+{% block title %}Adventure{{ block.super }}{% endblock %}
+{% block content %}
+{% url 'downtime:play' club.slug as play_url %}
+{% include "components/page_header.html" with title="Adventure" subtitle=action.name back_url=play_url back_label="Back to Downtime" %}
+<div class="wm-chalkboard">
+  <div class="wm-chalk-header">
+    <h4>Current Prompt: {{ prompt.text }}</h4>
+    <ul class="list-unstyled">
+      {% for cs in choice_states %}
+        <li>
+          {% if cs.state == "locked" %}
+            <span class="text-muted">Needs: {{ cs.requirement }}</span><br>
+          {% elif cs.state == "hidden" %}
+            <span class="text-secondary">Hidden</span><br>
+          {% endif %}
+          {% if cs.state == "open" %}
+            <a href="#" class="btn btn-sm btn-link choose-link" data-choice-id="{{ cs.choice.id }}">{{ cs.choice.label }}</a>
+          {% else %}
+            <span class="text-secondary">{{ cs.choice.label }}</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  {% if visible_choices %}
+    <form method="post" class="mt-3" action="{% url 'downtime:adventure_continue' club.slug run.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="choice_id" id="choice-id" value="">
+      <button type="submit" class="btn btn-primary" id="continue-btn" disabled>Continue</button>
+    </form>
+  {% endif %}
+
+  <script>
+    document.querySelectorAll('.choose-link').forEach(function(link) {
+      link.addEventListener('click', function(e) {
+        e.preventDefault();
+        document.getElementById('choice-id').value = this.dataset.choiceId;
+        document.getElementById('continue-btn').disabled = false;
+        document.querySelectorAll('.choose-link').forEach(function(l) { l.classList.remove('btn-primary'); l.classList.add('text-muted'); });
+        this.classList.remove('text-muted');
+        this.classList.add('btn-primary');
+      });
+    });
+  </script>
+
+  {% if run.result %}
+    <div class="mt-4">
+      <h5>Result</h5>
+      <p>{{ run.result.get_result_display }}</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
