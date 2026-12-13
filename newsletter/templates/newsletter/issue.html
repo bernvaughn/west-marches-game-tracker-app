@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load static accounts_tags %}
+
+{% block title %}{{ club.name }} - {{ document.kind|title }}-session issue{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/newsletter-print.css' %}" media="print">
+
+{# GM bar: issue route only, GMs only. Renders Publish (draft) or Correct (published). #}
+{% if not is_preview and can_manage %}
+  <div class="newsletter-actions no-print">
+    {% include "newsletter/_gm_bar.html" with issue=issue club=club %}
+  </div>
+{% endif %}
+
+<div class="newsletter-wrap">
+  <div class="newsletter-masthead">
+    <h1>
+      {{ club.name }}
+      <span class="wm-badge">{{ document.kind|title }}-session</span>
+      {{ document.session.title }}
+      <span class="text-muted">{{ issue_date|date:"d M Y" }}</span>
+    </h1>
+  </div>
+
+  {% if document.recap %}
+    <div class="newsletter-recap">
+      {{ document.recap|linebreaksbr }}
+    </div>
+  {% endif %}
+
+  {% if document.sections %}
+    {% for section in document.sections %}
+      <div class="newsletter-section" id="section-{{ section.key }}">
+        <h2>{{ section.heading }}</h2>
+        {% if section.items %}
+          <ul role="list">
+            {% for item in section.items %}
+              <li role="listitem">
+                <strong>{{ item.title }}</strong>{% if item.detail %} &mdash; {{ item.detail }}{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="newsletter-empty">No items in this section.</p>
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="newsletter-empty">This issue has no sections yet.</p>
+  {% endif %}
+
+  <div class="newsletter-actions no-print">
+    {% if edit_url %}
+      <a href="{{ edit_url }}" class="btn btn-outline-secondary">Edit</a>
+    {% endif %}
+    <button type="button" class="btn btn-outline-primary" data-wm-print>Print</button>
+  </div>
+</div>
+{% endblock %}
