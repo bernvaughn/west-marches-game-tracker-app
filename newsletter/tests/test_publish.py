@@ -1,0 +1,158 @@
+"""Tests for the newsletter publish and correct views."""
+
+import pytest
+from django.urls import reverse
+from django.test import Client
+from django.utils import timezone
+
+from newsletter.access import get_or_create_draft
+from newsletter.models import NewsletterIssue
+from accounts.models import User
+
+
+def _kwargs(name, nl_club, issue, nl_session):
+    if name == "newsletter:archive":
+        return {"club_slug": nl_club.slug}
+    if name in ("newsletter:pre_edit", "newsletter:post_edit"):
+        return {"club_slug": nl_club.slug, "session_pk": nl_session.pk}
+    return {"club_slug": nl_club.slug, "pk": issue.pk}
+
+
+@pytest.mark.django_db
+class TestPublish:
+    def test_publish_draft_issue(self, client, nl_session, nl_gm, nl_club):
+        """Test that a draft issue can be published."""
+        # Create a draft issue
+        issue, _ = get_or_create_draft(nl_session, "post")
+
+        # Login as GM
+        user = nl_gm.user
+        client.force_login(user)
+
+        # Publish the issue
+        response = client.post(
+            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session)),
+            data={"email_issue": "on"},  # Check the email box
+            follow=True
+        )
+
+        # Should redirect to issue page
+        assert response.status_code == 302
+        assert "issue" in response.url
+
+        # Check that the issue is now published
+        issue.refresh_from_db()
+        assert issue.status == NewsletterIssue.Status.PUBLISHED
+        assert issue.published_by == nl_gm.user
+        assert issue.published_at is not None
+
+        # Check that emailed_at is set if email was requested
+        assert issue.emailed_at is not None
+
+    def test_publish_repeat_post_redirects_to_issue(self, client, nl_session, nl_gm, nl_club):
+        """Test that publishing twice redirects to the issue page."""
+        # Create a draft issue
+        issue, _ = get_or_create_draft(nl_session, "post")
+
+        # Login as GM
+        user = nl_gm.user
+        client.force_login(user)
+
+        # First publish
+        response = client.post(
+            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session)),
+            follow=True
+        )
+        assert response.status_code == 302
+
+        # Second publish should redirect to the already published issue
+        response = client.post(
+            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session)),
+            follow=True
+        )
+        assert response.status_code == 302
+        assert "issue" in response.url
+
+    def test_publish_not_allowed_on_draft_without_post(self, client, nl_session, nl_gm, nl_club):
+        """Test that GET requests are not allowed on publish view."""
+        # Create a draft issue
+        issue, _ = get_or_create_draft(nl_session, "post")
+
+        # Login as GM
+        user = nl_gm.user
+        client.force_login(user)
+
+        response = client.get(
+            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, issue, nl_session))
+        )
+        assert response.status_code == 405  # Method Not Allowed
+
+    def test_publish_issue_not_found(self, client, nl_session, nl_gm, nl_club):
+        """Test that publish view returns 404 for non-existent issue."""
+        # Login as GM
+        user = nl_gm.user
+        client.force_login(user)
+
+        response = client.post(
+            reverse("newsletter:publish", kwargs=_kwargs("newsletter:publish", nl_club, 999, nl_session)),
+            follow=True
+        )
+        assert response.status_code == 404
+
+
+@pytest.mark.django_db
+class TestCorrect:
+    def test_correct_published_issue(self, client, nl_session, nl_gm, nl_club):
+        """Test that a published issue can be corrected."""
+        # Create a draft issue and publish it
+        issue, _ = get_or_create_draft(nl_session, "post")
+        issue.status = NewsletterIssue.Status.PUBLISHED
+        issue.published_by = nl_gm.user
+        issue.published_at = timezone.now()
+        issue.frozen = issue.frozen  # This should be set by the freeze view
+        issue.save()
+
+        # Login as GM
+        user = nl_gm.user
+        client.force_login(user)
+
+        # GET the correction form
+        response = client.get(
+            reverse("newsletter:correct", kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session))
+        )
+        assert response.status_code == 200
+        assert "Custom Lines" in response.content.decode()
+
+    def test_correct_draft_issue_redirects(self, client, nl_session, nl_gm, nl_club):
+        """Test that correcting a draft issue redirects to issue page."""
+        # Create a draft issue
+        issue, _ = get_or_create_draft(nl_session, "post")
+
+        # Login as GM
+        user = nl_gm.user
+        client.force_login(user)
+
+        response = client.post(
+            reverse("newsletter:correct", kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session)),
+            follow=True
+        )
+        assert response.status_code == 302
+        assert "issue" in response.url
+
+    def test_correct_invalid_post_returns_form_with_errors(self, client, nl_session, nl_gm, nl_club):
+        """Test that invalid POST data returns form with errors."""
+        # Create a draft issue
+        issue, _ = get_or_create_draft(nl_session, "post")
+
+        # Login as GM
+        user = nl_gm.user
+        client.force_login(user)
+
+        # Submit invalid data
+        response = client.post(
+            reverse("newsletter:correct", kwargs=_kwargs("newsletter:correct", nl_club, issue, nl_session)),
+            data={"recap": "short", "custom_lines": "this line is too long" * 10},
+            follow=True
+        )
+        assert response.status_code == 200
+        assert "Custom line too long" in response.content.decode()

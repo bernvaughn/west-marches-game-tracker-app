@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{{ issue.title }}</title>
+</head>
+<body>
+    <h1>{{ issue.title }}</h1>
+    <p>{{ issue.recap }}</p>
+    <h2>The fallen</h2>
+    {% for item in issue.sections|get: 'deaths' %}
+        <p>{{ item.title }}: {{ item.detail }}</p>
+    {% endfor %}
+    <p>{{ issue_url }}</p>
+    <hr>
+    <p>Unsubscribe from this newsletter: <a href="{{ issue_url }}unsubscribe/{{ issue.id }}">{{ issue.club.name }} newsletter</a></p>
+</body>
+</html>
