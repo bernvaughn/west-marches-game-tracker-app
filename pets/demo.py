@@ -4,15 +4,26 @@ Each pet has a name, kind, symbol, description, boon, and value.
 The demo pets are idempotent and can be run multiple times without creating duplicates.
 """
 
-from django.core.exceptions import ValidationError
+from django.contrib.auth import get_user_model
+
+from pets.history import record_history
 from pets.models import Pet
+from player_characters.models import Character
+
+User = get_user_model()
 
 
 def seed(club):
     """Seed demo pets for the given club."""
-    # Aria Windrunner - active, shown
-    Pet.objects.get_or_create(
-        character__club=club,
+    # Look up characters by name (created in player_characters demo)
+    aria = Character.objects.get(club=club, name="Aria Windrunner")
+    borin = Character.objects.get(club=club, name="Borin Stonefist")
+    wren = Character.objects.get(club=club, name="Wren Thistledown")
+    gm = User.objects.get(email="gm@example.com")
+    
+    # Aria Windrunner's pet - active, shown
+    pet, created = Pet.objects.get_or_create(
+        character=aria,
         name="Aria Windrunner",
         kind="squirrel",
         symbol="🐿️",
@@ -23,10 +34,12 @@ def seed(club):
         shown_to_others=True,
         status="owned",
     )
+    if created:
+        record_history(pet, "awarded", gm)
     
-    # Borin Stonefist - active, shown
-    Pet.objects.get_or_create(
-        character__club=club,
+    # Borin Stonefist's pet - active, shown
+    pet, created = Pet.objects.get_or_create(
+        character=borin,
         name="Borin Stonefist",
         kind="tiger",
         symbol="🐯",
@@ -37,10 +50,12 @@ def seed(club):
         shown_to_others=True,
         status="owned",
     )
+    if created:
+        record_history(pet, "awarded", gm)
     
-    # Wren Thistledown - hidden, not active
-    Pet.objects.get_or_create(
-        character__club=club,
+    # Wren Thistledown's pet - hidden, not active
+    pet, created = Pet.objects.get_or_create(
+        character=wren,
         name="Wren Thistledown",
         kind="owl",
         symbol="🦉",
@@ -51,6 +66,8 @@ def seed(club):
         shown_to_others=False,
         status="owned",
     )
+    if created:
+        record_history(pet, "awarded", gm)
 
 
 if __name__ == "__main__":
