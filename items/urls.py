@@ -1,9 +1,10 @@
 from django.urls import path
 
 from . import views
+from .views import enchantments as enchantment_views
+from .views import picker as picker_views
 from .views import spell_scrolls as spell_scroll_views
 from .views import tags as tag_views
-from .views import enchantments as enchantment_views
 
 app_name = "items"
 urlpatterns = [
@@ -30,17 +31,21 @@ urlpatterns = [
     path("loot-cards/", views.LootCardsPickerView.as_view(), name="loot_cards_picker"),
     path("loot-cards/print/", views.LootCardsPrintView.as_view(), name="loot_cards_print"),
     path("picker/search/", views.PickerSearchView.as_view(), name="picker_search"),
-    path("picker/enchantments/", enchantment_views.EnchantmentListView.as_view(), name="picker_enchantments"),
+    path(
+        "picker/enchantments/",
+        picker_views.EnchantmentListView.as_view(),
+        name="picker_enchantments",
+    ),
     path(
         "picker/enchantments/<int:pk>/bases/",
-        enchantment_views.EnchantmentBasesView.as_view(),
+        picker_views.EnchantmentBasesView.as_view(),
         name="picker_enchantment_bases",
     ),
     path(
         "picker/enchantments/<int:pk>/resolve/",
-        enchantment_views.EnchantmentResolveView.as_view(),
+        picker_views.EnchantmentResolveView.as_view(),
         name="picker_enchantment_resolve",
     ),
-    path("enchantments/", enchantment_views.EnchantmentListView.as_view(), name="enchantments"),
-    path("enchantments/new/", enchantment_views.EnchantmentCreateView.as_view(), name="enchantment_create"),
+    path("enchantments/", enchantment_views.enchantment_list, name="enchantments"),
+    path("enchantments/new/", enchantment_views.enchantment_create, name="enchantment_create"),
 ]

@@ -1,4 +1,4 @@
-{% extends "items/base.html" %}
+{% extends "base.html" %}
 
 {% block title %}New enchantment{% endblock %}
 
@@ -169,6 +169,6 @@
     </div>
 
     <button type="submit" class="btn btn-primary">Save</button>
-    <a href="{% url 'items:enchantments' %}" class="btn btn-secondary">Cancel</a>
+    <a href="{% url 'items:enchantments' club.slug %}" class="btn btn-secondary">Cancel</a>
 </form>
 {% endblock %}

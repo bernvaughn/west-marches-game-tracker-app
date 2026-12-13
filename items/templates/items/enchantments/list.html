@@ -1,4 +1,4 @@
-{% extends "items/base.html" %}
+{% extends "base.html" %}
 
 {% block title %}Enchantments{% endblock %}
 
@@ -6,11 +6,11 @@
 <h1>Enchantments</h1>
 
 <div class="d-flex justify-content-between mb-2">
-    <a href="{% url 'items:enchantments' %}" class="btn btn-secondary">All enchantments</a>
+    <a href="{% url 'items:enchantments' club.slug %}" class="btn btn-secondary">All enchantments</a>
     {% if show_retired %}
-        <a href="{% url 'items:enchantments' %}" class="btn btn-outline-secondary">Hide retired</a>
+        <a href="{% url 'items:enchantments' club.slug %}" class="btn btn-outline-secondary">Hide retired</a>
     {% else %}
-        <a href="{% url 'items:enchantments' %}?retired=1" class="btn btn-outline-secondary">Show retired</a>
+        <a href="{% url 'items:enchantments' club.slug %}?retired=1" class="btn btn-outline-secondary">Show retired</a>
     {% endif %}
 </div>
 
@@ -35,7 +35,7 @@
         {% for enc in enchantments %}
         <tr class="{% if enc.retired %}bg-light{% endif %}">
             <td>
-                <a href="{% url 'items:enchantments' %}?pattern={{ enc.name_pattern }}&retired={{ enc.retired|lower }}">{{
+                <a href="{% url 'items:enchantments' club.slug %}?pattern={{ enc.name_pattern }}&retired={{ enc.retired|lower }}">{{
                     enc.name_pattern|replace:"{base}":">"|replace:"{base}":"/
                 }}</a>
             </td>
@@ -64,7 +64,7 @@
                 {% endif %}
             </td>
             <td>
-                <a href="{% url 'items:enchantments' %}?pattern={{ enc.name_pattern }}&retired={{ enc.retired|lower }}&page=form" class="btn btn-sm btn-primary">Edit</a>
+                <a href="{% url 'items:enchantments' club.slug %}?pattern={{ enc.name_pattern }}&retired={{ enc.retired|lower }}&page=form" class="btn btn-sm btn-primary">Edit</a>
             </td>
         </tr>
         {% empty %}
