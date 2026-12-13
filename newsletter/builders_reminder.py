@@ -3,8 +3,9 @@
 This module provides functions to build email contexts for the newsletter reminder job.
 """
 
+from datetime import timedelta
+
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.models import Membership
 from mail.builders import render_email
@@ -22,7 +23,8 @@ def build_email_context(session: PlaySession, user, issue: NewsletterIssue) -> d
         issue: The NewsletterIssue instance
 
     Returns:
-        dict with 'subject', 'text', 'html', 'issue_url', 'club', 'session', 'issue', 'document', 'membership', 'user', 'subject', 'kind'
+        dict with 'subject', 'text', 'html', 'issue_url', 'club', 'session',
+        'issue', 'document', 'membership', 'user', 'subject', 'kind'
         or empty dict if any check fails
     """
     # Get the club and check if newsletter is available
@@ -30,8 +32,13 @@ def build_email_context(session: PlaySession, user, issue: NewsletterIssue) -> d
     if not newsletter_available(club):
         return {}
 
+    # Get membership for permission check and context
+    membership = Membership.objects.filter(club=club, user=user).first()
+    if not membership:
+        return {}
+
     # Check if user has permission to manage sessions (GM or admin or superuser)
-    if not (user.is_game_master or user.is_club_admin or user.is_superuser):
+    if not (membership.is_game_master or membership.is_club_admin or user.is_superuser):
         return {}
 
     # Build absolute issue URL
@@ -43,18 +50,21 @@ def build_email_context(session: PlaySession, user, issue: NewsletterIssue) -> d
     # Build subject
     subject = f"{club.name} newsletter: {session.title} (post)"
 
-    # Check if session is within 2-14 days ago and effective end is after cutoff
+    # Check if session effective end is within 2-14 day window:
+    # - effective end must be at or before cutoff (2 days ago) i.e., at least 2 days old
+    #   (inclusive of 2)
+    # - effective end must be strictly after (cutoff - 12 days) i.e., less than 14 days old
+    #   (exclusive of 14)
     from newsletter.utils import get_release_cutoff
     cutoff = get_release_cutoff()
 
     # Get effective end of session (after ends_at or starts_at)
     effective_end = session.ends_at or session.starts_at
-    if effective_end <= cutoff:
-        return {}
-
-    # Get membership for deduping
-    membership = Membership.objects.filter(club=club, user=user).first()
-    if not membership:
+    # The 2-14 day window: session ended between 2 and 14 days ago
+    # cutoff = now - 2 days, so:
+    #   effective_end <= cutoff means ended at least 2 days ago (inclusive)
+    #   effective_end > cutoff - 12 days means ended less than 14 days ago (exclusive)
+    if effective_end > cutoff or effective_end <= cutoff - timedelta(days=12):
         return {}
 
     # Build context for email rendering
@@ -71,7 +81,12 @@ def build_email_context(session: PlaySession, user, issue: NewsletterIssue) -> d
     }
 
     # Render email using mail's render_email (includes base context, extras, unsubscribe)
-    subject, text, html = render_email("newsletter_reminder", "newsletter_reminder/newsletter_reminder", context, club)
+    subject, text, html = render_email(
+        "newsletter_reminder",
+        "newsletter_reminder/newsletter_reminder",
+        context,
+        club,
+    )
 
     return {
         "subject": subject,
