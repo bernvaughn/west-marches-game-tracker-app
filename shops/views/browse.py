@@ -37,6 +37,7 @@ from shops.services import (
     sold_out_shop_ids,
 )
 from shops.street_kinds import street_kind_enabled
+from shops.town import STREET_ROW, slot_gap
 from shops.view_mode import current_view, remember_view
 
 MAX_RECENT_SHOPS = 10
