@@ -316,7 +316,9 @@ def test_town_kind_sign_accessible_name_and_images_off(live_server, login, playe
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(
+            executable_path="/tmp/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"
+        )
         try:
             context = browser.new_context(viewport={"width": 390, "height": 844})
             context.add_cookies(
@@ -363,7 +365,9 @@ def test_town_kind_sign_contrast_all_kinds(live_server, login, player, club):
     session_id = login(player).cookies["sessionid"].value
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(
+            executable_path="/tmp/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"
+        )
         try:
             context = browser.new_context(viewport={"width": 390, "height": 844})
             context.add_cookies(
@@ -440,7 +444,9 @@ def test_town_kind_chips_toggle_and_wrap(live_server, login, player, club, chara
     session_id = login(player).cookies["sessionid"].value
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(
+            executable_path="/tmp/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell"
+        )
         try:
             context = browser.new_context(viewport={"width": 320, "height": 844})
             context.add_cookies(
