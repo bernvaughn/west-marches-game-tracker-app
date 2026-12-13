@@ -194,7 +194,9 @@ def test_describe_mcp_allowed_values_has_magic_bands(club):
     result = _describe_mcp(club)
     allowed = result["allowed_values"]
     assert "magic_bands" in allowed
-    assert allowed["magic_bands"] == [tuple(band) for band in MAGIC_BANDS]
+    # LIMITS["magic_bands"] is a tuple of dicts with min_level/max_level
+    expected_bands = [{"min_level": lo, "max_level": hi} for lo, hi in MAGIC_BANDS]
+    assert allowed["magic_bands"] == expected_bands
 
 
 def test_read_tool_registered_if_present(club):
