@@ -558,3 +558,5 @@ def test_admin_permission_denied_for_protected_fields(club, item, site_admin):
         )
         # The response should be a 403 (Forbidden)
         assert response.status_code == 403
+
+
