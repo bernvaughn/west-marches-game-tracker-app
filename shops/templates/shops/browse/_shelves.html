@@ -1,0 +1,32 @@
+{% load coins units life_tags %}
+{% for section in shelves.sections %}
+<section class="wm-shelf-department" data-department="{{ section.key }}"{% if section.tag_name %} aria-labelledby="wm-shelf-heading-{{ section.key }}"{% endif %}>
+  {% if section.tag_name %}<h2 id="wm-shelf-heading-{{ section.key }}">{{ section.tag_name }}</h2>{% endif %}
+  <ul class="wm-shelf">
+    {% for stock in section.rows %}
+    {% with reason=stock_character|buy_block_reason %}
+    <li data-stock-row data-stock-id="{{ stock.id }}" data-name="{{ stock.item.name|lower }}" data-afford="{% if stock.affordable %}1{% else %}0{% endif %}"{% if stock.sold_out %} class="wm-stock-row--sold-out"{% endif %}>
+      {% if stock_character and is_open and not stock.sold_out and not reason %}
+      <a class="wm-shelf-item" href="{% url 'shops:buy' club.slug shop.id stock.id %}" hx-get="{% url 'shops:buy' club.slug shop.id stock.id %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="{{ stock.item.name }}, {{ stock.price|coins }}{% if stock.quantity is not None %}, {{ stock.quantity }} left{% endif %}. Buy.">
+      {% else %}
+      <a class="wm-shelf-item" href="{% url 'items:detail' club.slug stock.item.id %}" hx-get="{% url 'items:details_modal' club.slug stock.item.id %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="{{ stock.item.name }}{% if stock.sold_out %}, sold out{% endif %}. Details.">
+      {% endif %}
+        <span class="wm-shelf-item-icon" aria-hidden="true">{% if stock.item.symbol %}{{ stock.item.symbol }}{% else %}<i class="bi bi-box"></i>{% endif %}</span>
+        <span class="wm-shelf-item-label">
+          <span class="wm-shelf-item-name">{{ stock.item.name }}</span>
+          <span class="wm-shelf-item-meta">
+            {{ stock.price|coins }}
+            {% if stock.need_more %}<span class="wm-shop-need">Need {{ stock.need_more|coins_text }} more</span>{% endif %}
+            {% if stock.sold_out %}<span class="badge wm-sold-out-badge">Sold out</span>{% elif stock.quantity is not None %}{{ stock.quantity }} left{% endif %}
+            {% if stock.item.is_stacked %}{{ stock.item|bundle_label:stock.bundle_units }}{% endif %}
+          </span>
+          {% if reason %}<span class="wm-sheet-note" role="status">{{ reason }}{% lock_link stock_character reason %}</span>{% endif %}
+        </span>
+      </a>
+      <a class="wm-shelf-info" href="{% url 'items:detail' club.slug stock.item.id %}" hx-get="{% url 'items:details_modal' club.slug stock.item.id %}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Details for {{ stock.item.name }}">{% include "components/icon.html" with name="info-circle" %}</a>
+    </li>
+    {% endwith %}
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}

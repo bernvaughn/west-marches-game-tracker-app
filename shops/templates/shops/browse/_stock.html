@@ -3,7 +3,10 @@
   {% if all_sold_out %}
 <p class="wm-sold-out-banner" role="status">Everything here has been sold.</p>
   {% endif %}
-{% if stock_character %}
+  {% if view_mode == "shelves" and shelves %}
+    {% include "shops/browse/_shelves.html" with shelves=shelves stock_character=stock_character shop=shop %}
+  {% else %}
+  {% if stock_character %}
 <div class="wm-shop-balance" role="status">
   Balance: {{ stock_coins.owned|coins }}
   {% if stock_coins.held %}
@@ -36,6 +39,7 @@
   {% endfor %}
   </tbody>
 </table></div>
+  {% endif %}
 <div class="wm-shop-no-matches" hidden>No items match.</div>
 {% else %}
 {% include "components/empty_state.html" with text="Nothing in stock right now." icon="bag" %}

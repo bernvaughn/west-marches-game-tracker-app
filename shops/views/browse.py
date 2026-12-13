@@ -25,6 +25,7 @@ from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
 from shops.buildings import FILLER_SHAPES
 from shops.models import FavoriteShop, Shop, ShopStock
+from shops.shelves import group_rows
 from shops.services import (
     closing_soon_on,
     is_open,
@@ -40,7 +41,7 @@ from shops.services import (
 from shops.services import open_shops as open_shops
 from shops.street_kinds import street_kind_enabled
 from shops.town import KINDS, STREET_ROW, slot_gap, town_lots, town_places
-from shops.view_mode import current_view, remember_view
+from shops.view_mode import DEFAULT_VIEW, SHELVES, current_view, remember_view
 
 MAX_RECENT_SHOPS = 10
 
@@ -111,6 +112,7 @@ def _visible_rows(shop):
     stocks = (
         ShopStock.objects.filter(shop=shop, item__retired=False)
         .select_related("item__base_item", "item__enchantment", "shop")
+        .prefetch_related("item__tags")
         .order_by("item__name", "bundle_units")
     )
     rows = list(stocks)
@@ -300,17 +302,28 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         )
 
 
-def _stock_context(character, shop, rows=None):
+def _stock_context(character, shop, rows=None, view_mode=None):
     """Build the stock fragment context: rows annotated with afford/need, plus coin balance.
 
     `need_more` = max(0, price - available). `affordable` = price <= available.
     Uses available coins (owned minus held) so the cue matches what buy() accepts.
     Dead/archived characters get no balance, no cue, no afford annotation.
+    In shelves mode ``shelves`` is the grouped ``Shelves`` result; ``rows`` stays
+    the flat list so the table view and ``all_sold_out`` keep working.
     """
     if rows is None:
         rows = _visible_rows(shop)
+    if view_mode is None:
+        view_mode = DEFAULT_VIEW
+    shelves = group_rows(rows, shop.ordered_departments()) if view_mode == SHELVES else None
     if character is None or not can_buy(character):
-        return {"rows": rows, "stock_character": None, "stock_coins": None}
+        return {
+            "rows": rows,
+            "shelves": shelves,
+            "stock_character": None,
+            "stock_coins": None,
+            "view_mode": view_mode,
+        }
     from player_characters.inventory import coin_summary
 
     coins = coin_summary(character)
@@ -325,8 +338,10 @@ def _stock_context(character, shop, rows=None):
             stock.affordable = price <= available
     return {
         "rows": rows,
+        "shelves": shelves,
         "stock_character": character,
         "stock_coins": coins,
+        "view_mode": view_mode,
     }
 
 
@@ -389,10 +404,11 @@ class ShopDetailView(
             leaves = leaves_street_on(shop, today)
             context["leave_notice"] = leave_notice(leaves, today)
         character = self.get_selected_character()
-        context.update(_stock_context(character, shop))
+        view_mode = current_view(request)
+        context.update(_stock_context(character, shop, rows, view_mode=view_mode))
         context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
         context.update(_inventory_context(character, shop))
-        context["view_mode"] = current_view(request)
+        context["view_mode"] = view_mode
         response = render_modal_or_page(
             request, "shops/browse/_detail_fragment.html", "shops/browse/detail.html", context
         )
@@ -403,17 +419,19 @@ class ShopDetailView(
 class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
     def get(self, request, club_slug, shop_id):
         is_admin = self.is_club_admin(request.user, self.club)
-        shop, _ = _load_shop(self, shop_id, is_admin)
+        shop, open_now = _load_shop(self, shop_id, is_admin)
         rows = _visible_rows(shop)
         context = {
             "shop": shop,
+            "is_open": open_now,
             "rows": rows,
             "all_sold_out": is_sold_out([r.quantity for r in rows]),
         }
         character = selected_character(request)
-        context.update(_stock_context(character, shop, rows))
+        view_mode = current_view(request)
+        context.update(_stock_context(character, shop, rows, view_mode=view_mode))
         context["shop_url"] = reverse("shops:detail", args=[club_slug, shop.pk])
-        context["view_mode"] = current_view(request)
+        context["view_mode"] = view_mode
         response = render(request, "shops/browse/_stock.html", context)
         return remember_view(request, response)
 
