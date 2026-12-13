@@ -3,6 +3,7 @@ from django.urls import path
 from . import views
 from .views import spell_scrolls as spell_scroll_views
 from .views import tags as tag_views
+from .views import enchantments as enchantment_views
 
 app_name = "items"
 urlpatterns = [
@@ -29,15 +30,17 @@ urlpatterns = [
     path("loot-cards/", views.LootCardsPickerView.as_view(), name="loot_cards_picker"),
     path("loot-cards/print/", views.LootCardsPrintView.as_view(), name="loot_cards_print"),
     path("picker/search/", views.PickerSearchView.as_view(), name="picker_search"),
-    path("picker/enchantments/", views.EnchantmentListView.as_view(), name="picker_enchantments"),
+    path("picker/enchantments/", enchantment_views.EnchantmentListView.as_view(), name="picker_enchantments"),
     path(
         "picker/enchantments/<int:pk>/bases/",
-        views.EnchantmentBasesView.as_view(),
+        enchantment_views.EnchantmentBasesView.as_view(),
         name="picker_enchantment_bases",
     ),
     path(
         "picker/enchantments/<int:pk>/resolve/",
-        views.EnchantmentResolveView.as_view(),
+        enchantment_views.EnchantmentResolveView.as_view(),
         name="picker_enchantment_resolve",
     ),
+    path("enchantments/", enchantment_views.EnchantmentListView.as_view(), name="enchantments"),
+    path("enchantments/new/", enchantment_views.EnchantmentCreateView.as_view(), name="enchantment_create"),
 ]

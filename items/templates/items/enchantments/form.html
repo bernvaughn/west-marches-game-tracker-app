@@ -1,0 +1,174 @@
+{% extends "items/base.html" %}
+
+{% block title %}New enchantment{% endblock %}
+
+{% block content %}
+<h1>New enchantment</h1>
+
+<form method="post" novalidate>
+    {% csrf_token %}
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label for="{{ form.name_pattern.id_for_label }}" class="form-label">Name pattern (must contain {base} exactly once)</label>
+                {{ form.name_pattern }}
+                {% if form.name_pattern.errors %}
+                    <div class="text-danger small mt-1">{{ form.name_pattern.errors|striptags }}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="mb-3">
+                <label for="{{ form.flat_cp.id_for_label }}" class="form-label">Flat price (CP)</label>
+                {{ form.flat_cp }}
+                {% if form.flat_cp.errors %}
+                    <div class="text-danger small mt-1">{{ form.flat_cp.errors|striptags }}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="mb-3">
+                <label for="{{ form.rarity.id_for_label }}" class="form-label">Rarity</label>
+                {{ form.rarity }}
+                {% if form.rarity.errors %}
+                    <div class="text-danger small mt-1">{{ form.rarity.errors|striptags }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12">
+            <div class="mb-3">
+                <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
+                {{ form.description }}
+                {% if form.description.errors %}
+                    <div class="text-danger small mt-1">{{ form.description.errors|striptags }}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="mb-3">
+                <label for="{{ form.traits.id_for_label }}" class="form-label">Traits</label>
+                {{ form.traits }}
+                {% if form.traits.errors %}
+                    <div class="text-danger small mt-1">{{ form.traits.errors|striptags }}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="mb-3">
+                <label for="{{ form.gm_details.id_for_label }}" class="form-label">GM-only details</label>
+                {{ form.gm_details }}
+                {% if form.gm_details.errors %}
+                    <div class="text-danger small mt-1">{{ form.gm_details.errors|striptags }}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="mb-3 form-check">
+                {{ form.no_starting_equipment }}
+                <label class="form-check-label" for="{{ form.no_starting_equipment.id_for_label }}">
+                    Not allowed as starting equipment
+                </label>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="mb-3 form-check">
+                {{ form.cannot_be_removed }}
+                <label class="form-check-label" for="{{ form.cannot_be_removed.id_for_label }}">
+                    Cannot be removed
+                </label>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="mb-3">
+                <label for="{{ form.choice_label.id_for_label }}" class="form-label">Choice label (required if choices exist)</label>
+                {{ form.choice_label }}
+                {% if form.choice_label.errors %}
+                    <div class="text-danger small mt-1">{{ form.choice_label.errors|striptags }}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="mb-3">
+                <label for="{{ form.choices.id_for_label }}" class="form-label">Choices (comma-separated, e.g. Fire,Cold)</label>
+                {{ form.choices }}
+                {% if form.choices.errors %}
+                    <div class="text-danger small mt-1">{{ form.choices.errors|striptags }}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="mb-3 form-check">
+                {{ form.retired }}
+                <label class="form-check-label" for="{{ form.retired.id_for_label }}">
+                    Retired
+                </label>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <fieldset class="mb-3">
+                <legend class="col-form-label pt-0">Added tags</legend>
+                {{ form.tags_added }}
+                {% if form.tags_added.errors %}
+                    <div class="text-danger small mt-1">{{ form.tags_added.errors|striptags }}</div>
+                {% endif %}
+            </fieldset>
+        </div>
+
+        <div class="col-12">
+            <fieldset class="mb-3">
+                <legend class="col-form-label pt-0">Removed tags</legend>
+                {{ form.tags_removed }}
+                {% if form.tags_removed.errors %}
+                    <div class="text-danger small mt-1">{{ form.tags_removed.errors|striptags }}</div>
+                {% endif %}
+            </fieldset>
+        </div>
+
+        <div class="col-12">
+            <fieldset class="mb-3">
+                <legend class="col-form-label pt-0">Require all tags</legend>
+                {{ form.require_all }}
+                {% if form.require_all.errors %}
+                    <div class="text-danger small mt-1">{{ form.require_all.errors|striptags }}</div>
+                {% endif %}
+            </fieldset>
+        </div>
+
+        <div class="col-12">
+            <fieldset class="mb-3">
+                <legend class="col-form-label pt-0">Require any tags</legend>
+                {{ form.require_any }}
+                {% if form.require_any.errors %}
+                    <div class="text-danger small mt-1">{{ form.require_any.errors|striptags }}</div>
+                {% endif %}
+            </fieldset>
+        </div>
+
+        <div class="col-12">
+            <fieldset class="mb-3">
+                <legend class="col-form-label pt-0">Require none tags</legend>
+                {{ form.require_none }}
+                {% if form.require_none.errors %}
+                    <div class="text-danger small mt-1">{{ form.require_none.errors|striptags }}</div>
+                {% endif %}
+            </fieldset>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a href="{% url 'items:enchantments' %}" class="btn btn-secondary">Cancel</a>
+</form>
+{% endblock %}
