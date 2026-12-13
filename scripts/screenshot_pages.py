@@ -9,8 +9,8 @@ Usage (from repo root):
 import argparse
 import subprocess
 import sys
-
 from pathlib import Path
+
 
 def main():
     parser = argparse.ArgumentParser(description="Screenshot enchantment pages.")
@@ -66,6 +66,7 @@ def main():
         sys.exit(result.returncode)
 
     print(f"Screenshot saved to {output_path}")
+
 
 if __name__ == "__main__":
     main()
