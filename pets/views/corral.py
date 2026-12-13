@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import hx_response, is_htmx
-from accounts.permissions import club_member_required
+from accounts.permissions import club_member_required, is_game_master
 from pets.history import record_history
 from pets.models import Pet
 from pets.permissions import can_manage_pets, owner_can_act
@@ -32,9 +32,11 @@ def corral(request, club_slug):
     membership = request.membership
 
     can_manage = can_manage_pets(user, club)
+    is_gm = is_game_master(user, club)
 
     character = selected_character(request)
-    if character is None or can_manage:
+    # Only GMs (not club admins) may override to view another character's corral
+    if character is None or is_gm:
         wanted = request.GET.get("character", "")
         if wanted.isdigit():
             character = get_object_or_404(Character.objects.for_club(club), pk=int(wanted))

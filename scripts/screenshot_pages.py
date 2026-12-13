@@ -469,7 +469,6 @@ EXCLUDED = {
     "player_items:merge_confirm": "POST only; confirms merge from preview modal.",
     "player_items:dismiss_notice": "POST only; dismisses a player notice via htmx.",
     "player_items:suggest": "HTMX partial endpoint for item suggestions; not a page.",
-    "pets:corral": "Stub page; P1 builds the real corral.",
     "pets:activate": "Stub page; P1 builds the real activate action.",
     "pets:rename": "Stub page; P1 builds the real rename action.",
     "pets:show": "Stub page; P1 builds the real show action.",
