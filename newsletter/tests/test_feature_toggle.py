@@ -1,9 +1,9 @@
 """U310 tests: newsletter toggle depends on sessions, open work counts, settings text."""
 
 import pytest
-from django.urls import reverse
+from django.urls import resolve, reverse
 
-from accounts.features import FEATURE_KEYS, FEATURES_BY_KEY, set_feature
+from accounts.features import FEATURE_KEYS, FEATURES_BY_KEY, feature_enabled, set_feature
 from accounts.models import Membership, User
 from newsletter.access import get_or_create_draft
 from newsletter.document import freeze
@@ -113,9 +113,6 @@ class TestMiddlewareRefusal:
 
     def test_both_on_runs_issue_view(self, client, nl_club, nl_member, nl_issue):
         """Both on: the issue URL is no longer refused (the reader stub answers 501)."""
-        from accounts.features import feature_enabled
-        from django.urls import resolve
-
         # Verify both features are enabled (default for new clubs)
         assert feature_enabled(nl_club, "newsletter") is True
         assert feature_enabled(nl_club, "sessions") is True
