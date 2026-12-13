@@ -8,7 +8,8 @@ from django.db import IntegrityError, transaction
 
 from accounts.models import Membership, Message
 from agent_access.mcp.limits import MAX_DESCRIPTION, MAX_NAME
-from items.models import Item
+from items.enchanting import EnchantingError, eligible_bases, get_or_create_generated_item
+from items.models import Enchantment, Item
 from items.rarity import Rarity
 from starting_equipment.models import (
     MagicEntitlement,
@@ -154,7 +155,7 @@ def pick_item_for_slot(slot: MagicStartingSlot, item, actor) -> MagicStartingSlo
     from django.db import transaction
 
     from ledger.models import LedgerEntry, LedgerLine
-    from ledger.services import Line, record as ledger_record
+    from ledger.services import record as ledger_record
 
     with transaction.atomic():
         # Re-read the slot with a row lock
@@ -242,9 +243,16 @@ def pickable_items(club, membership, rarity: str, query: str = "") -> list:
     )
     # Filter out generated items with flagged enchantments
     filtered_items = [
-        item for item in items 
-        if not (item.base_item and item.base_item.is_generated and 
-                (item.base_item.enchantment.no_starting_equipment or item.base_item.enchantment.retired))
+        item
+        for item in items
+        if not (
+            item.base_item
+            and item.base_item.is_generated
+            and (
+                item.base_item.enchantment.no_starting_equipment
+                or item.base_item.enchantment.retired
+            )
+        )
     ]
     return filtered_items
 
@@ -397,9 +405,11 @@ def _enchanted_item_for_slot(slot: MagicStartingSlot, base, enchantment, choice)
 
     # 7. Eligibility check - this will raise EnchantingError if not eligible
     try:
-        get_or_create_generated_item(base, enchantment, choice=choice, actor=slot.character.owner.user)
+        get_or_create_generated_item(
+            base, enchantment, choice=choice, actor=slot.character.owner.user
+        )
     except EnchantingError as exc:
-        raise ItemNotPickable(str(exc))
+        raise ItemNotPickable(str(exc)) from None
 
 
 def _commit_grant(slot: MagicStartingSlot, item, actor, source_message=None) -> MagicStartingSlot:
@@ -409,6 +419,7 @@ def _commit_grant(slot: MagicStartingSlot, item, actor, source_message=None) -> 
     source_message is typically the inbox message for admin grants.
     """
     from django.db import transaction
+
     from ledger.services import Line, record
 
     with transaction.atomic():
@@ -436,7 +447,13 @@ def _commit_grant(slot: MagicStartingSlot, item, actor, source_message=None) -> 
     return slot
 
 
-def pick_enchanted_for_slot(slot: MagicStartingSlot, base: MagicStartingSlot, enchantment: MagicStartingSlot, choice: str, actor) -> MagicStartingSlot:
+def pick_enchanted_for_slot(
+    slot: MagicStartingSlot,
+    base: MagicStartingSlot,
+    enchantment: MagicStartingSlot,
+    choice: str,
+    actor,
+) -> MagicStartingSlot:
     """Pick a base plus enchantment for a magic starting slot.
 
     In one transaction:
@@ -452,8 +469,6 @@ def pick_enchanted_for_slot(slot: MagicStartingSlot, base: MagicStartingSlot, en
     """
     from django.db import transaction
 
-    from ledger.services import Line, record
-
     with transaction.atomic():
         # Validate the base and enchantment combination
         _enchanted_item_for_slot(slot, base, enchantment, choice)
@@ -462,7 +477,12 @@ def pick_enchanted_for_slot(slot: MagicStartingSlot, base: MagicStartingSlot, en
         generated_item = get_or_create_generated_item(base, enchantment, choice=choice, actor=actor)
 
         # Commit the grant
-        _commit_grant(slot, generated_item, actor, source_message=slot.request.message if slot.request_id else None)
+        _commit_grant(
+            slot,
+            generated_item,
+            actor,
+            source_message=slot.request.message if slot.request_id else None,
+        )
 
         return slot
 
@@ -512,7 +532,15 @@ def decide_request(
             # Validate item belongs to the same club
             if item.club_id != request.club_id:
                 raise ItemNotPickable("Item must belong to the same club")
-            # Let _enchanted_item_for_slot do the rest of the validation
+            # Validate item rarity matches slot rarity
+            if item.rarity != slot.rarity:
+                raise ItemNotPickable("Item rarity does not match slot rarity")
+            # Validate item is not retired
+            if item.retired:
+                raise ItemNotPickable("Item is retired")
+            # Validate item is not flagged as no_starting_equipment
+            if item.no_starting_equipment:
+                raise ItemNotPickable("Item is flagged as not allowed for starting equipment")
 
             # Grant the item into the slot
             _commit_grant(slot, item, actor)
