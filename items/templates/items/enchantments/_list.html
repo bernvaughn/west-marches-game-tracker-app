@@ -46,7 +46,9 @@
         </td>
         <td class="actions wm-row-actions-cell">
           <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ enc }}">
-            <!-- Edit, retire, delete actions will be added in later tasks -->
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'items:enchantment_edit' club.slug enc.pk %}">
+              Edit
+            </a>
           </div>
         </td>
       </tr>

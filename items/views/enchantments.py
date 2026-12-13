@@ -1,9 +1,9 @@
-"""Views for enchantment list and create (club admin only)."""
+"""Views for enchantment list, create, and edit (club admin only)."""
 
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.permissions import club_admin_required
 from items.enchantment_forms import EnchantmentForm
@@ -55,5 +55,35 @@ def enchantment_create(request, club_slug):
         "club": request.club,
         "form": form,
         "page_title": "New enchantment",
+    }
+    return render(request, "items/enchantments/form.html", ctx)
+
+
+@club_admin_required
+def enchantment_edit(request, club_slug, pk):
+    """Edit an existing enchantment."""
+    enchantment = get_object_or_404(
+        Enchantment.objects.filter(club=request.club), pk=pk
+    )
+    if request.method == "POST":
+        form = EnchantmentForm(request.club, data=request.POST, instance=enchantment)
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    form.save()
+            except IntegrityError:
+                form.add_error(
+                    "name_pattern",
+                    "An enchantment with this pattern already exists.",
+                )
+            else:
+                messages.success(request, "Enchantment updated.")
+                return redirect("items:enchantments", request.club.slug)
+    else:
+        form = EnchantmentForm(request.club, instance=enchantment)
+    ctx = {
+        "club": request.club,
+        "form": form,
+        "page_title": f"Edit {enchantment}",
     }
     return render(request, "items/enchantments/form.html", ctx)

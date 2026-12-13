@@ -9,7 +9,7 @@ from .views import tags as tag_views
 app_name = "items"
 urlpatterns = [
     path("", views.IndexView.as_view(), name="index"),
-    path("new/", views.CreateView.as_view(), name="create"),
+    path("c/<slug:club_slug>/items/new/", views.CreateView.as_view(), name="create"),
     path("references/", views.ReferencesView.as_view(), name="references"),
     # Spell scroll import (club admin only)
     path("spell-scrolls/", spell_scroll_views.spell_scrolls, name="spell_scrolls"),
@@ -32,20 +32,24 @@ urlpatterns = [
     path("loot-cards/print/", views.LootCardsPrintView.as_view(), name="loot_cards_print"),
     path("picker/search/", views.PickerSearchView.as_view(), name="picker_search"),
     path(
-        "picker/enchantments/",
-        picker_views.EnchantmentListView.as_view(),
-        name="picker_enchantments",
+        "enchantments/",
+        enchantment_views.enchantment_list,
+        name="enchantments",
     ),
     path(
-        "picker/enchantments/<int:pk>/bases/",
+        "enchantments/<int:pk>/edit/",
+        enchantment_views.enchantment_edit,
+        name="enchantment_edit",
+    ),
+    path(
+        "enchantments/<int:pk>/bases/",
         picker_views.EnchantmentBasesView.as_view(),
         name="picker_enchantment_bases",
     ),
     path(
-        "picker/enchantments/<int:pk>/resolve/",
+        "enchantments/<int:pk>/resolve/",
         picker_views.EnchantmentResolveView.as_view(),
         name="picker_enchantment_resolve",
     ),
-    path("enchantments/", enchantment_views.enchantment_list, name="enchantments"),
     path("enchantments/new/", enchantment_views.enchantment_create, name="enchantment_create"),
 ]
