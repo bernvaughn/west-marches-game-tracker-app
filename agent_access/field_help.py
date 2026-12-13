@@ -105,7 +105,12 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "color": ("Color", "Shop banner color from the allowed list.", None),
     "silhouette": ("Silhouette", "Shop silhouette from the allowed list.", None),
-    "building": ("Building", "Shop building type from the allowed list.", None),
+    "building": (
+        "Building",
+        "Town building key from allowed_values.buildings for shops, quests and downtime actions. "
+        "On create, a blank uses the default for the kind.",
+        None,
+    ),
     "street_position": ("Street position", "Position on the street, integer.", None),
     "sell_percent": (
         "Sell percent",
@@ -117,12 +122,17 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Percent of value the shop pays (0-1000, 100 = 100%).",
         "percent",
     ),
+    "departments": (
+        "Departments",
+        "Ordered list of club item tag names (at most 12). Highest rank first.",
+        None,
+    ),
     # Stock lines
     "lines": (
-        "Stock lines",
-        "List of stock changes. Each line: action (add/change/remove), "
-        "item_id or item_ref, bundle_units (>=1), quantity (0 = unlimited), "
-        "sell_percent (0-1000), buy_percent (0-1000).",
+        "Lines",
+        "Stock lines: item_id or item_ref, bundle_units (>=1), quantity, "
+        "sell_percent, buy_percent. Starting equipment lines: item_id, "
+        "quantity 1-99, optional choice_group.",
         None,
     ),
     "action": ("Action", "Type of stock change: add, change, or remove.", None),
@@ -218,6 +228,82 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "note": ("Note", "Short reason for this line, up to 1000 characters.", None),
     "date": ("Date", "ISO date YYYY-MM-DD. Default is the batch date.", None),
+    # Starting equipment fields
+    "class_name": (
+        "Class name",
+        "Character class name, matched case-insensitively.",
+        None,
+    ),
+    "background": (
+        "Background",
+        "Name of the background, matched case-insensitively.",
+        None,
+    ),
+    "min_level": (
+        "Min level",
+        "Minimum level, 2 to 20.",
+        None,
+    ),
+    "max_level": (
+        "Max level",
+        "Maximum level, 2 to 20.",
+        None,
+    ),
+    "entry_id": (
+        "Entry ID",
+        "Existing entry ID from list_starting_equipment.",
+        None,
+    ),
+    "template": (
+        "Template",
+        "Name of the template, matched case-insensitively. Blank uses the active template.",
+        None,
+    ),
+    "template_id": (
+        "Template ID",
+        "ID of the template resolved at proposal time.",
+        None,
+    ),
+    "template_name": (
+        "Template name",
+        "Name of the template resolved at proposal time.",
+        None,
+    ),
+    "active_template_id": (
+        "Active template ID",
+        "ID of the club's active starting template.",
+        None,
+    ),
+    "coin_bag_item_id": (
+        "Coin bag item",
+        "ID of a coin bag item of this club.",
+        None,
+    ),
+    "rarities": (
+        "Rarities",
+        "List of rarity counts, one per rarity.",
+        None,
+    ),
+    "count": (
+        "Count",
+        "Number of items of this rarity (1 to 99).",
+        None,
+    ),
+    "choice_group": (
+        "Choice group",
+        "Optional choice group name; at least two lines needed for a choice group.",
+        None,
+    ),
+    "table": (
+        "Table",
+        "Starting table: coins or magic.",
+        None,
+    ),
+    "idempotency_key": (
+        "Idempotency key",
+        "Optional deduplication key, up to 200 characters.",
+        None,
+    ),
 }
 
 """

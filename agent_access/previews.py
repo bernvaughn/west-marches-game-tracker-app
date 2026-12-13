@@ -21,8 +21,10 @@ from .change_kinds import (
     starting_magic_entitlement,
     starting_magic_remove,
 )
-from .change_kinds.downtime_action import _date_iso
+from .change_kinds.downtime_action import BUILDING_LABELS, _date_iso
+from .change_kinds.downtime_action import DEFAULT_BUILDING as DEFAULT_ACTION_BUILDING
 from .change_kinds.item import item_names
+from .change_kinds.quest import DEFAULT_BUILDING as DEFAULT_QUEST_BUILDING
 from .change_kinds.rotation import find_rotation, rotation_fields, shop_labels
 
 # Coin range keys read straight from the raw proposal payload (plain keys, no
@@ -76,6 +78,9 @@ def _downtime_reward_entries(payload):
 def preview_downtime_action(change):
     """Preview card for create/update/retire downtime actions."""
     payload = change.effective_payload or {}
+    building = payload.get("building", (change.before or {}).get("building"))
+    if change.kind == "downtime_action_create":
+        building = building or DEFAULT_ACTION_BUILDING
     entries = _downtime_reward_entries(payload)
     ctx = {
         "change": change,
@@ -83,6 +88,7 @@ def preview_downtime_action(change):
         "name": payload.get("name", ""),
         "description": payload.get("description", ""),
         "cost": payload.get("cost", 1),
+        "building_label": BUILDING_LABELS.get(building),
         "start_date": payload.get("start_date", ""),
         "end_date": payload.get("end_date", ""),
         "entries": entries,
@@ -117,6 +123,7 @@ def preview_shop_create(change):
             "symbol": payload.get("symbol", ""),
             "sell_percent": payload.get("sell_percent", 100),
             "buy_percent": payload.get("buy_percent", 50),
+            "departments": payload.get("departments"),
             "rotation_name": payload.get("name", ""),
             "open_date": start_date,
             "close_date": end_date,
@@ -555,6 +562,9 @@ def preview_quest(change):
     )
     start_date = payload["start_date"] if "start_date" in payload else before.get("start_date", "")
     end_date = payload["end_date"] if "end_date" in payload else before.get("end_date", "")
+    building = payload.get("building", before.get("building"))
+    if change.kind == "quest_create":
+        building = building or DEFAULT_QUEST_BUILDING
     max_completions = payload.get("max_completions", before.get("max_completions"))
     max_per_character = payload.get("max_per_character", before.get("max_per_character"))
 
@@ -600,6 +610,7 @@ def preview_quest(change):
         "start_date": start_date,
         "end_date": end_date,
         "max_completions": max_completions,
+        "building_label": BUILDING_LABELS.get(building),
         "max_per_character": max_per_character,
         "requirements": req_rows,
         "rewards": rew_rows,

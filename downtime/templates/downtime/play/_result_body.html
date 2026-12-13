@@ -1,8 +1,21 @@
 {% load coins %}
-<div class="wm-wheel-result" data-wheel-result aria-live="polite" tabindex="-1">
-  <h2 class="h4">{% if entry %}{{ entry.label }}{% else %}No reward{% endif %}</h2>
-  {% if entry.coins %}<p>{{ entry.coins|coins }}</p>{% endif %}
-  {% for ei in items %}<p>{{ ei.quantity }} x {% include "items/_item_name.html" with item=ei.item info=True %}</p>{% endfor %}
-  {% if entry and not entry.coins and not items %}<p class="text-muted">Nothing this time.</p>{% endif %}
+<div class="wm-wheel-result" data-wheel-result aria-live="polite" tabindex="-1"
+  {% if spin %}data-result-url="{% url 'downtime:result' club.slug result.pk %}?fragment=body"{% endif %}>
+  {% if spin and entry and not entry.shown %}
+    <p>The wheel has spun. <a href="{% url 'downtime:result' club.slug result.pk %}">See what it landed on</a>.</p>
+  {% else %}
+    <h2 class="h4">{% if entry %}{{ entry.label }}{% else %}No reward{% endif %}</h2>
+    {% if entry.coins %}<p>{{ entry.coins|coins }}</p>{% endif %}
+    {% for ei in items %}<p>{{ ei.quantity }} x {% include "items/_item_name.html" with item=ei.item info=True %}</p>{% endfor %}
+    {% if entry and not entry.coins and not items %}<p class="text-muted">Nothing this time.</p>{% endif %}
+    {% if result.path %}
+    <h3 class="h6">Your path</h3>
+    <ol class="wm-path">
+      {% for step in result.path %}
+      <li>{{ step.prompt_text }} – {{ step.choice_label }}</li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  {% endif %}
   <p>{{ result.character.name }} now has <strong>{{ balance }}</strong> downtime point{{ balance|pluralize }}.</p>
 </div>

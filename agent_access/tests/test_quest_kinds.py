@@ -63,6 +63,7 @@ def test_validate_create_valid(gm_connection, item):
     )
     assert cleaned == {
         "name": "Gather herbs",
+        "building": "guild_hall",
         "description": "",
         "start_date": None,
         "end_date": None,
@@ -773,6 +774,7 @@ def test_approve_create_makes_quest(club_admin, gm_connection, club, item):
     assert quest.max_completions == 3
     assert change.applied == {
         "name": "Herbs",
+        "building": "guild_hall",
         "description": "Fresh.",
         "start_date": None,
         "end_date": None,

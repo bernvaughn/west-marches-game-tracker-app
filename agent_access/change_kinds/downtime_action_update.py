@@ -3,14 +3,17 @@
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .downtime_action import (
-    FIELDS,
+    BUILDING_LABELS,
+    CREATE_FIELDS,
     _date_iso,
     _parse_date,
     action_fields,
     entries_snapshot,
     entry_diff_rows,
+    fields_match,
     find_action,
     replace_entries,
+    validate_building,
     validate_cost,
     validate_dates,
     validate_description,
@@ -18,10 +21,11 @@ from .downtime_action import (
     validate_name,
 )
 
-EDITABLE = ["description", "cost", "start_date", "end_date", "entries"]
+EDITABLE = ["building", "description", "cost", "start_date", "end_date", "entries"]
 
 FIELD_LABELS = {
     "name": "Name",
+    "building": "Building",
     "description": "Description",
     "cost": "Cost (points)",
     "start_date": "Start date",
@@ -38,12 +42,12 @@ def validate(club, raw: dict) -> dict:
 
     - Rejects unknown keys
     - Name required (200 max) and identifies the action (case-insensitive)
-    - Accepts named fields to change: description, cost, start_date, end_date, entries
+    - Accepts named fields to change: building, description, cost, start_date, end_date, entries
     - Validates each field; end not before start (merged with existing values)
     - `entries` replaces the whole table when present
     - At least one field must be provided
     """
-    unknown = set(raw.keys()) - set(FIELDS) - {"name", "entries"}
+    unknown = set(raw.keys()) - set(CREATE_FIELDS) - {"name", "entries"}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
@@ -59,11 +63,15 @@ def validate(club, raw: dict) -> dict:
     provided = [field for field in EDITABLE if field in raw]
     if not provided:
         message = (
-            "At least one of description, cost, start_date, end_date or entries must be provided."
+            "At least one of building, description, cost, start_date, end_date or entries "
+            "must be provided."
         )
         raise ChangeInvalid(message, errors={"__all__": message})
 
     cleaned = {"name": name}
+
+    if "building" in raw:
+        cleaned["building"] = validate_building(raw["building"])
 
     if "description" in raw:
         cleaned["description"] = validate_description(raw["description"])
@@ -113,7 +121,7 @@ def apply(change, actor):
 
     # Stale check: current fields and reward table must match the snapshot.
     current = action_fields(action) | {"entries": entries_snapshot(action)}
-    if current != change.before:
+    if not fields_match(current, change.before):
         raise ChangeInvalid(
             "This action changed since it was proposed. Open it again and re-propose.",
         )
@@ -123,6 +131,8 @@ def apply(change, actor):
             continue
         if field == "description":
             action.description = value
+        elif field == "building":
+            action.building = value
         elif field == "cost":
             action.cost = value
         elif field == "start_date":
@@ -157,13 +167,13 @@ def undo(change, actor) -> None:
     if action is None:
         raise ChangeNotUndoable("The action no longer exists")
 
-    if action_fields(action) != {k: change.applied[k] for k in FIELDS}:
+    if not fields_match(action_fields(action), change.applied, details=("entries",)):
         raise ChangeNotUndoable("The action was edited after it was updated")
 
     if entries_snapshot(action) != change.applied.get("entries", []):
         raise ChangeNotUndoable("The entries were changed after it was updated")
 
-    entry_ids = list(action.entries.values_list("id", flat=True))
+    entry_ids = list(action.plain_entries().values_list("id", flat=True))
     if DowntimeResult.objects.filter(entry_id__in=entry_ids).exists():
         raise ChangeNotUndoable("The action was used since it was updated")
 
@@ -172,6 +182,8 @@ def undo(change, actor) -> None:
             continue
         if field == "description":
             action.description = value
+        elif field == "building":
+            action.building = value
         elif field == "cost":
             action.cost = value
         elif field == "start_date":
@@ -188,12 +200,17 @@ def diff(change) -> list[DiffRow]:
     rows = []
     before = change.before or {}
     payload = change.effective_payload or {}
-    for field in FIELDS:
+    for field in CREATE_FIELDS:
+        previous = before.get(field)
+        proposed = payload.get(field, previous)
+        if field == "building":
+            previous = BUILDING_LABELS.get(previous)
+            proposed = BUILDING_LABELS.get(proposed)
         rows.append(
             DiffRow(
                 label=FIELD_LABELS[field],
-                before=fmt_value(before.get(field)),
-                after=fmt_value(payload.get(field, before.get(field))),
+                before=fmt_value(previous),
+                after=fmt_value(proposed),
             )
         )
     rows.extend(

@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Pets · {{ club.name }}{% endblock %}
+{% block content %}
+{% url 'pets:create' club.slug as create_url %}
+{% include "components/page_header.html" with title="Pets" subtitle="Every pet in {{ club.name }}" action_url=create_url action_label="New pet" action_icon="plus-lg" %}
+
+<form method="get" class="row g-2 align-items-end mb-3" action="{{ manage_url }}">
+  <div class="col-auto">
+    <label class="form-label visually-hidden" for="id_character">Character</label>
+    <select class="form-select" name="character" id="id_character">
+      <option value="">All characters</option>
+      {% for character in characters %}
+        <option value="{{ character.pk }}"{% if selected_character == character.pk %} selected{% endif %}>{{ character.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-auto">
+    <label class="form-label visually-hidden" for="id_status">Status</label>
+    <select class="form-select" name="status" id="id_status">
+      <option value=""{% if not selected_status %} selected{% endif %}>All statuses</option>
+      <option value="owned"{% if selected_status == "owned" %} selected{% endif %}>Owned</option>
+      <option value="removed"{% if selected_status == "removed" %} selected{% endif %}>Removed</option>
+      <option value="sold"{% if selected_status == "sold" %} selected{% endif %}>Sold</option>
+    </select>
+  </div>
+  <div class="col-auto"><button class="btn btn-primary" type="submit">Filter</button></div>
+  <div class="col-auto"><a class="btn btn-outline-secondary" href="{{ manage_url }}">Clear</a></div>
+</form>
+
+{% if page_obj.paginator.count %}
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3">
+  {% for pet in page_obj %}
+  <div class="col">
+    <div class="card wm-card h-100">
+      <div class="card-body wm-card-body">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="pet-symbol fs-4">{{ pet.symbol }}</span>
+          {% if pet.character.is_dead %}
+            {% include "components/badge.html" with status="danger" text="Died" %}
+          {% endif %}
+        </div>
+        <h3 class="wm-card-title mb-1"><a href="{% url 'pets:detail' club.slug pet.pk %}">{{ pet.name }}</a></h3>
+        <p class="wm-card-subtitle mb-2">{{ pet.kind }}</p>
+        <p class="mb-1"><strong>Character:</strong> {{ pet.character.name }}</p>
+        {% include "components/status_badge.html" with value=pet.status text=pet.get_status_display %}
+        {% if pet.is_active %}{% include "components/badge.html" with status="success" text="Active" %}{% endif %}
+        <p class="mb-0"><strong>Value:</strong> {% include "components/coins.html" with value=pet.value_cp %}</p>
+        <p class="mt-2 text-break">{{ pet.character.owner.user.display_name|default:pet.character.owner.user.email }}</p>
+      </div>
+      <div class="card-footer wm-card-footer">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'pets:copy' club.slug pet.pk %}">Copy</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+{% include "components/empty_state.html" with text="No pets yet." icon="paw" action_url=create_url action_label="New pet" %}
+{% endif %}
+
+{% if page_obj.has_other_pages %}
+<nav class="mt-3" aria-label="Pets pagination">
+  <ul class="pagination justify-content-center">
+    {% if page_obj.has_previous %}
+    <li class="page-item">
+      <a class="page-link" href="{{ manage_url }}?{% if selected_character %}character={{ selected_character }}&{% endif %}{% if selected_status %}status={{ selected_status }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous">
+        <span aria-hidden="true">&laquo;</span>
+      </a>
+    </li>
+    {% else %}
+    <li class="page-item disabled"><span class="page-link" aria-label="Previous"><span aria-hidden="true">&laquo;</span></span></li>
+    {% endif %}
+    {% for num in page_obj.paginator.page_range %}
+      {% if page_obj.number == num %}
+      <li class="page-item active" aria-current="page"><span class="page-link">{{ num }}</span></li>
+      {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
+      <li class="page-item"><a class="page-link" href="{{ manage_url }}?{% if selected_character %}character={{ selected_character }}&{% endif %}{% if selected_status %}status={{ selected_status }}&{% endif %}page={{ num }}">{{ num }}</a></li>
+      {% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+    <li class="page-item"><a class="page-link" href="{{ manage_url }}?{% if selected_character %}character={{ selected_character }}&{% endif %}{% if selected_status %}status={{ selected_status }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next">
+      <span aria-hidden="true">&raquo;</span>
+    </a></li>
+    {% else %}
+    <li class="page-item disabled"><span class="page-link" aria-label="Next"><span aria-hidden="true">&raquo;</span></span></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

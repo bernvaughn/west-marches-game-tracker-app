@@ -57,15 +57,53 @@ def test_every_name_reverses(club):
             raise AssertionError(f"pets:{name} did not reverse: {exc}") from exc
 
 
+# ``corral``, ``activate``, ``rename`` and ``show`` are built in this slice and
+# render real pages (activate/rename/show only accept POST), so they are
+# excluded from the stubbed-view GET check and covered by test_corral.py.
+NOT_BUILT = [n for n in EXPECTED_NAMES if n not in ("corral", "activate", "rename", "show")]
+
+
 def test_member_get_returns_not_built(club, player, login):
-    """A GET by a member returns 200 with 'Not built yet'."""
+    """A GET by a member returns 200 with 'Not built yet' for stub views.
+
+    The corral slice (corral, activate, rename, show) is built and renders real
+    pages. The detail slice (detail, edit, remove, reassign) is built and
+    returns 404 for non-existent pet ID 1. The shared/manage/create/copy
+    views are also built (return 403 for players). The sell slice is built.
+    Skip all of these.
+    """
     client = login(player)
-    # sell is now built; skip it
-    for name in [n for n in EXPECTED_NAMES if n != "sell"]:
+    skip_names = {
+        "corral",
+        "activate",
+        "rename",
+        "show",
+        "detail",
+        "edit",
+        "remove",
+        "reassign",
+        "shared",
+        "manage",
+        "create",
+        "copy",
+        "sell",
+    }
+    stub_names = [n for n in EXPECTED_NAMES if n not in skip_names]
+    for name in stub_names:
         url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
         response = client.get(url)
         assert response.status_code == 200, f"{name}: {response.status_code}"
         assert "Not built yet" in response.content.decode()
+
+
+def test_built_views_refuse_players(club, player, login):
+    """manage, create and copy are built: a player gets 403, not 'Not built yet'."""
+    client = login(player)
+    for name, args in (("manage", []), ("create", []), ("copy", [1])):
+        url = reverse(f"pets:{name}", args=[club.slug, *args])
+        response = client.get(url)
+        assert response.status_code == 403, f"{name}: {response.status_code}"
+        assert "Not built yet" not in response.content.decode()
 
 
 def test_anonymous_redirects_to_login(club):

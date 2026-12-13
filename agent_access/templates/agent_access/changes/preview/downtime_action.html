@@ -1,6 +1,7 @@
 {% include "components/card_open.html" with title="Downtime action" %}
 <dl class="wm-dl wm-item-detail">
   {% if preview.name %}<dt>Name</dt><dd>{{ preview.name }}</dd>{% endif %}
+  {% if preview.building_label %}<dt>Building</dt><dd>{{ preview.building_label }}</dd>{% endif %}
   {% if preview.description %}<dt>Description</dt><dd>{{ preview.description|linebreaks }}</dd>{% endif %}
   <dt>Cost (points)</dt><dd>{{ preview.cost }}</dd>
   {% if preview.start_date %}<dt>Start date</dt><dd>{{ preview.start_date }}</dd>{% endif %}

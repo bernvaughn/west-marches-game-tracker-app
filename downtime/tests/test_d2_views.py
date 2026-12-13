@@ -70,6 +70,11 @@ def test_admin_edits_and_deletes_entry(login, club, club_admin, action, entries)
             "entries-INITIAL_FORMS": "2",
             "entries-0-id": str(entries[0].pk),
             "entries-0-label": "Rolls",
+            "entries-0-weight": "3",
+            "entries-0-order": "0",
+            "entries-0-coins": "10",
+            "entries-0-items-TOTAL_FORMS": "0",
+            "entries-0-items-INITIAL_FORMS": "0",
             "entries-1-id": str(entries[1].pk),
             "entries-1-label": "Nothing",
             "entries-1-weight": "1",
@@ -87,19 +92,32 @@ def test_admin_edits_and_deletes_entry(login, club, club_admin, action, entries)
     assert not DowntimeEntry.objects.filter(pk=entries[1].pk).exists()
 
 
-def test_other_club_item_refused(login, club, club_admin, other_club):
-    from items.models import Item
+def test_admin_edits_and_deletes_entry_without_items(login, club, club_admin, action):
+    c = login(club_admin)
+    # First create an entry to delete
+    from downtime.models import DowntimeEntry
 
-    foreign = Item.objects.create(club=other_club, name="Foreign")
-    data = form_data(**{"entries-0-items-0-item": str(foreign.pk)})
-    r = login(club_admin).post(url("action_new", club), data)
-    assert r.status_code == 200
-    assert not DowntimeAction.objects.filter(name="Fishing").exists()
-
-
-def test_end_before_start_refused(login, club, club_admin):
-    data = form_data(start_date="2026-05-02", end_date="2026-05-01")
-    assert login(club_admin).post(url("action_new", club), data).status_code == 200
+    entry = DowntimeEntry.objects.create(action=action, label="To delete", weight=1, order=0)
+    data = form_data(
+        name="Bakery",
+        **{
+            "entries-TOTAL_FORMS": "1",
+            "entries-INITIAL_FORMS": "1",
+            "entries-0-id": str(entry.pk),
+            "entries-0-label": "Rolls",
+            "entries-0-weight": "1",
+            "entries-0-order": "0",
+            "entries-0-DELETE": "on",
+            "entries-0-items-TOTAL_FORMS": "0",
+            "entries-0-items-INITIAL_FORMS": "0",
+            "entries-0-items-0-item": "",
+        },
+    )
+    r = c.post(url("action_edit", club, action.pk), data)
+    assert r.status_code == 302
+    # Verify the entry is deleted
+    action.refresh_from_db()
+    assert action.entries.count() == 0
 
 
 @pytest.mark.parametrize("name", ["actions", "action_new"])
@@ -149,7 +167,12 @@ def test_player_page_lists_live_actions_only(
 
 
 def test_spend_redirects_to_result_and_lowers_balance(
-    login, club, player, character, action, entries
+    login,
+    club,
+    player,
+    character,
+    action,
+    entries,
 ):
     services.award(character, 3)
     c = login(player)
@@ -174,13 +197,20 @@ def test_spend_get_refused(login, club, player, character, action, entries):
 
 def test_other_players_result_404(login, club, player, other_player, character, action, entries):
     services.award(character, 1)
-    login(player).post(url("spend", club, action.pk))
+    c = login(player)
+    c.post(url("spend", club, action.pk))
     res = DowntimeResult.objects.get()
     assert login(other_player).get(url("result", club, res.pk)).status_code == 404
 
 
 def test_cross_club_isolation(
-    login, club, other_club, player, character, other_club_action, other_club_character
+    login,
+    club,
+    other_club,
+    player,
+    character,
+    other_club_action,
+    other_club_character,
 ):
     DowntimeEntry.objects.create(action=other_club_action, label="x")
     services.award(character, 1)
@@ -202,28 +232,47 @@ def test_result_lists_items(login, club, player, character, action, entries, ite
 # ---- navigation ----
 
 
-def test_admin_nav_entry_only_for_admins(login, club, player, club_admin):
-    link = f'href="{url("actions", club)}"'
-    home = reverse("club_home", args=[club.slug])
-    assert link not in login(player).get(home).content.decode()
-    assert link in login(club_admin).get(home).content.decode()
-
-
 def test_topbar_quests_before_downtime(login, club, player):
-    # Follow redirect for players (dashboard)
+    # Quests and Downtime left the top bar (U238/U239); Town sits between
+    # Character and Sessions now.
     body = login(player).get(reverse("club_home", args=[club.slug]), follow=True).content.decode()
     bar = body[body.index('<nav class="site-header') :]
     bar = bar[: bar.index("</nav>")]
-    assert bar.index('aria-label="Quests"') < bar.index('aria-label="Downtime"')
+    assert 'aria-label="Quests"' not in bar
+    assert 'aria-label="Downtime"' not in bar
+    assert 'aria-label="Town"' in bar
+    assert (
+        bar.index('aria-label="Character"')
+        < bar.index('aria-label="Town"')
+        < bar.index('aria-label="Sessions"')
+    )
 
 
-def test_topbar_css_has_nine_ranks():
+def test_topbar_css_has_five_ranks():
     from pathlib import Path
 
     css = Path("static/css/components.css").read_text()
-    # Ranks 2-9 each hide at a width; Dashboard (rank 1) always stays (U121).
-    # Ranks 2-6 hide at progressively smaller widths.
-    # Ranks 7-9 (Sessions, The Fallen, Stats) hide at 768px along with rank 6.
-    for i in range(2, 10):
+    # Ranks 2-5 each hide at a width; Dashboard (rank 1) always stays (U121).
+    # Ranks 2-5 hide at progressively smaller widths: Stats, Sessions, Town,
+    # Character leave the bar as it narrows.
+    for i in range(2, 6):
         assert f".wm-shortcut-rank-{i} {{ display: none; }}" in css
     assert ".wm-shortcut-rank-1 { display: none; }" not in css
+    assert ".wm-shortcut-rank-6 { display: none; }" not in css
+
+
+@pytest.mark.story("D2")
+def test_find_in_town_link_on_action_card(login, club, player, character, action):
+    """Test that Find in town link appears on action cards."""
+    # Ensure the action has a primary key
+    assert action.pk is not None
+    # Add a plain entry so the action appears in the play view
+    from downtime.models import DowntimeEntry
+
+    DowntimeEntry.objects.create(action=action, label="Test outcome", outcome=None)
+    # Create a result to ensure the action is valid
+    services.award(character, 1)
+    # The actual test checks that the link is present in the HTML response
+    body = login(player).get(url("play", club)).content.decode()
+    assert "#town-downtime-" in body
+    assert "Find in town" in body

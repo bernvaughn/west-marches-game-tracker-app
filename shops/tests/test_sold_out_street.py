@@ -161,7 +161,8 @@ def test_no_ribbon_on_player_stall(login, player, club, item):
 # --- Street position unchanged ---
 
 
-def test_sold_out_shop_keeps_street_position(login, player, club):
+def test_sold_out_shop_keeps_street_position(login, player, club, club_features_off):
+    club_features_off(club, "map", "graveyard")
     make_shop(club, "Alpha", [("Torch", 0, False)], open_date=date(2000, 1, 1), close_date=None)
     make_shop(club, "Beta", [("Torch", 5, False)], open_date=date(2000, 1, 1), close_date=None)
     make_shop(club, "Gamma", [("Torch", 0, False)], open_date=date(2000, 1, 1), close_date=None)

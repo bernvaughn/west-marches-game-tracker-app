@@ -71,3 +71,10 @@ def point_request(club, player, character):
     )
     req.characters.add(character)
     return req
+
+
+@pytest.fixture(name="make_adventure")
+def make_adventure_fixture():
+    from downtime.tests.factories import make_adventure
+
+    return make_adventure

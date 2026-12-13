@@ -5,11 +5,12 @@ Also holds the stacked-item conversion service (stories U123, U124).
 
 from dataclasses import dataclass
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F, Sum
 
 from agent_access.models import ProposedBatch, ProposedLine
-from downtime.models import DowntimeEntryItem
+from downtime.models import AdventureChoice, DowntimeEntryItem
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import Line, record_many
 from player_characters.models import Character, JunkMark
@@ -27,6 +28,39 @@ from .models import ContainerSlotOption, Item
 from .stacked import bundle_label, bundle_price, sale_price, unit_label
 
 
+class GatedReferenceError(ValidationError):
+    """Raised when a gated item or tag cannot be retired or deleted."""
+
+
+def _gate_refusal_message(obj, kind_label: str) -> str:
+    """Build the refusal message for a gated item or tag."""
+    if kind_label == "item":
+        choices = AdventureChoice.objects.filter(
+            gate_kind=AdventureChoice.GateKind.ITEM, gate_item=obj
+        ).select_related("prompt__action")
+    else:
+        choices = AdventureChoice.objects.filter(
+            gate_kind=AdventureChoice.GateKind.TAG, gate_tag=obj
+        ).select_related("prompt__action")
+
+    names = ", ".join(f'"{c.label}"' for c in choices[:3])
+    more = f" and {len(choices) - 3} more" if len(choices) > 3 else ""
+    return (
+        f'Cannot retire or delete "{obj}": it gates the adventure choice(s) {names}{more}. '
+        "Remove or change the gate first."
+    )
+
+
+def _gate_choices(item):
+    """Return AdventureChoice rows that gate on this item (gate_kind='item')."""
+    return AdventureChoice.objects.filter(gate_kind=AdventureChoice.GateKind.ITEM, gate_item=item)
+
+
+def _gate_choices_for_tag(tag):
+    """Return AdventureChoice rows that gate on this tag (gate_kind='tag')."""
+    return AdventureChoice.objects.filter(gate_kind=AdventureChoice.GateKind.TAG, gate_tag=tag)
+
+
 def item_is_referenced(item):
     """True if any model points at the item (any relation, including CASCADE/SET_NULL ones)."""
     for rel in item._meta.related_objects:
@@ -36,8 +70,13 @@ def item_is_referenced(item):
 
 
 def delete_or_retire(item):
-    """Delete an unused item; retire a used one. Returns True when deleted."""
+    """Delete an unused item; retire a used one. Returns True when deleted.
+
+    Raises :class:`GatedReferenceError` if the item gates an adventure choice.
+    """
     with transaction.atomic():
+        if _gate_choices(item).exists():
+            raise GatedReferenceError(_gate_refusal_message(item, "item"))
         if item_is_referenced(item):
             item.retired = True
             item.save(update_fields=["retired"])

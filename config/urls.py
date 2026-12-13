@@ -29,6 +29,7 @@ club_patterns = [
     path("agent/", include("agent_access.urls")),
     path("mail/", include(club_urls)),
     path("sessions/", include("play_sessions.urls")),
+    path("newsletter/", include("newsletter.urls")),
 ]
 
 urlpatterns = [

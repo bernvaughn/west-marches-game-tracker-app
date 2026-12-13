@@ -109,7 +109,7 @@ def _downtime_result(aria):
     from downtime.models import DowntimeAction, DowntimeResult
 
     action = DowntimeAction.objects.filter(club=aria.club, name="Work at a bakery").first()
-    entry = action.entries.first() if action else None
+    entry = action.plain_entries().first() if action else None
     if entry:
         DowntimeResult.objects.get_or_create(
             character=aria, action=action, defaults={"entry": entry}
@@ -127,6 +127,37 @@ def _player_written_items(club, aria):
             name=name,
             defaults={"quantity": quantity},
         )
+
+
+def _pets(aria):
+    """Give Aria some pets for the corral screenshots."""
+    from pets.models import Pet
+
+    # Deactivate any existing active owned pet first
+    Pet.objects.filter(character=aria, is_active=True, status="owned").update(is_active=False)
+
+    # Use update_or_create to ensure the pet has the correct attributes
+    Pet.objects.update_or_create(
+        character=aria,
+        name="Nibbles",
+        defaults={"kind": "cat", "symbol": "🐱", "is_active": True, "status": "owned"},
+    )
+    Pet.objects.update_or_create(
+        character=aria,
+        name="Mittens",
+        defaults={
+            "kind": "dog",
+            "symbol": "🐶",
+            "is_active": False,
+            "status": "owned",
+            "shown_to_others": True,
+        },
+    )
+    Pet.objects.update_or_create(
+        character=aria,
+        name="Tigger",
+        defaults={"kind": "tiger", "symbol": "🐯", "is_active": False, "status": "owned"},
+    )
 
 
 def _play_session(club):
@@ -194,6 +225,7 @@ def extra_fixtures(password=None):
     _player_written_items(club, aria)
     _downtime_result(aria)
     _play_session(club)
+    _pets(aria)
 
 
 def demo_objects() -> SimpleNamespace:
@@ -437,7 +469,6 @@ EXCLUDED = {
     "player_items:merge_confirm": "POST only; confirms merge from preview modal.",
     "player_items:dismiss_notice": "POST only; dismisses a player notice via htmx.",
     "player_items:suggest": "HTMX partial endpoint for item suggestions; not a page.",
-    "pets:corral": "Stub page; P1 builds the real corral.",
     "pets:activate": "Stub page; P1 builds the real activate action.",
     "pets:rename": "Stub page; P1 builds the real rename action.",
     "pets:show": "Stub page; P1 builds the real show action.",
@@ -450,6 +481,14 @@ EXCLUDED = {
     "pets:remove": "Stub page; P4 builds the real remove action.",
     "pets:reassign": "Stub page; P4 builds the real reassign action.",
     "pets:sell": "Stub page; P5 builds the real sell action.",
+    # Newsletter stub views return 501; screenshots deferred to later slices.
+    "newsletter:archive": "Stub view returning 501; not built yet.",
+    "newsletter:issue": "Stub view returning 501; not built yet.",
+    "newsletter:preview": "Stub view returning 501; not built yet.",
+    "newsletter:pre_edit": "Stub view returning 501; not built yet.",
+    "newsletter:post_edit": "Stub view returning 501; not built yet.",
+    "newsletter:publish": "Stub view returning 501; not built yet.",
+    "newsletter:correct": "Stub view returning 501; not built yet.",
 }
 
 
@@ -566,6 +605,7 @@ def _build_pages() -> list[Page]:
         ),
         P("characters-print-items", "alice", _c("characters:print_items", "aria.pk")),
         P("characters-print-session-pack", "alice", _c("characters:print_session_pack", "aria.pk")),
+        P("pets-corral", "alice", _c("pets:corral")),
         # downtime
         P("downtime-play", "alice", lambda d: reverse("downtime:play", args=[d.slug])),
         P("downtime-actions", "gm", lambda d: reverse("downtime:actions", args=[d.slug])),
@@ -587,6 +627,8 @@ def _build_pages() -> list[Page]:
             lambda d: reverse("items:index", args=[d.slug]) + "?q=rope",
         ),
         P("items-tags", "club_admin", _c("items:tags")),
+        P("items-enchantments", "club_admin", _c("items:enchantments")),
+        P("items-enchantment-create", "club_admin", _c("items:enchantment_create")),
         P("items-create", "gm", _c("items:create")),
         P("items-detail", "alice", _c("items:detail", "item.pk")),
         P("items-where-to-buy", "alice", _c("items:where_to_buy", "item.pk")),
@@ -805,6 +847,7 @@ def _build_pages() -> list[Page]:
         P("shops-sell-modal", "alice", _c("shops:detail", "caravan.pk"), action="sell_modal"),
         # items
         P("items-references", "gm", _c("items:references")),
+        P("items-spell-scrolls", "club_admin", _c("items:spell_scrolls")),
         P(
             "items-where-to-buy-modal",
             "alice",

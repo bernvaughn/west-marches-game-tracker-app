@@ -43,6 +43,7 @@ PROVIDER_FEATURES: dict[str, str] = {
     "map": "map",
     "next_session": "sessions",
     "last_session": "sessions",
+    "newsletter": "newsletter",
 }
 
 
@@ -191,13 +192,7 @@ class DowntimeDashboardProvider(BaseDashboardProvider):
         today = timezone.localdate()
         downtime_balance = downtime_services.balance(character)
 
-        live_actions = (
-            DowntimeAction.objects.for_club(club)
-            .live_on(today)
-            .filter(entries__isnull=False)
-            .distinct()
-            .prefetch_related("entries__items__item")
-        )
+        live_actions = DowntimeAction.objects.for_club(club).live_on(today).with_plain_entries()
 
         actions = []
         for action in live_actions:
@@ -223,7 +218,7 @@ class DowntimeDashboardProvider(BaseDashboardProvider):
     def should_show(self, request: HttpRequest, club, character, membership) -> bool:
         today = timezone.localdate()
         live_actions = DowntimeAction.objects.for_club(club).live_on(today)
-        return live_actions.filter(entries__isnull=False).exists()
+        return live_actions.with_plain_entries().exists()
 
 
 class ConsumablesDashboardProvider(BaseDashboardProvider):

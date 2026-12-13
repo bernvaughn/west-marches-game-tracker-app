@@ -11,6 +11,7 @@ from django.utils import timezone
 from agent_access.mcp.limits import (
     MAX_INT,
 )
+from shops.buildings import Building
 
 from .base import ChangeInvalid, DiffRow
 from .downtime_action import (
@@ -27,10 +28,15 @@ FIELDS = [
 ]
 
 
+CREATE_FIELDS = [*FIELDS, "building"]
+DEFAULT_BUILDING = Building.GUILD_HALL
+
+
 def quest_fields(quest) -> dict:
     """Read a Quest's proposal fields as JSON-safe values."""
     return {
         "name": quest.name,
+        "building": quest.building,
         "description": quest.description,
         "start_date": _date_iso(quest.start_date),
         "end_date": _date_iso(quest.end_date),

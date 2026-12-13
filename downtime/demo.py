@@ -3,9 +3,17 @@ from datetime import timedelta
 from django.utils import timezone
 
 from accounts.models import User
-from items.models import Item
+from items.models import Item, ItemTag
 
-from .models import DowntimeAction, DowntimeEntry, DowntimeEntryItem, DowntimePointRequest
+from .models import (
+    AdventureChoice,
+    AdventureOutcome,
+    AdventurePrompt,
+    DowntimeAction,
+    DowntimeEntry,
+    DowntimeEntryItem,
+    DowntimePointRequest,
+)
 from .services import award
 
 STARTING_POINTS = {"Aria Windrunner": 2, "Borin Stonefist": 1}
@@ -20,6 +28,7 @@ def seed(club):
         if not character.downtime_point_entries.exists():
             award(character, points, "Starting downtime points", by=gm, club=club)
     seed_actions(club)
+    seed_adventure(club)
     seed_point_request(club)
 
 
@@ -33,7 +42,7 @@ def seed_actions(club):
             "start_date": timezone.localdate() - timedelta(days=7),
         },
     )
-    if action.entries.exists():
+    if action.plain_entries().exists():
         return
     rolling_pin, _ = Item.objects.get_or_create(
         club=club,
@@ -69,6 +78,141 @@ def seed_actions(club):
         )
         for item, quantity in items:
             DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=quantity)
+
+
+def seed_adventure(club):
+    """Seed one live demo adventure with item, tag, and ability gates plus a secret award.
+
+    Builds the tree atomically through the contract ORM. Targets are created
+    before the choices that reference them. Idempotent: a second run does nothing.
+    """
+    from django.db import transaction
+
+    with transaction.atomic():
+        action, created = DowntimeAction.objects.get_or_create(
+            club=club,
+            name="Explore the old watchtower",
+            defaults={
+                "description": "A short delve into the ruins on the hill.",
+                "cost": 1,
+                "start_date": timezone.localdate() - timedelta(days=7),
+            },
+        )
+        if not created:
+            return
+
+        rope = Item.objects.filter(club=club, name="Rope").first()
+        metal_tag = ItemTag.objects.filter(club=club, name="metal").first()
+        secret_item = Item.objects.filter(club=club, name="Moonstone amulet").first()
+
+        # Create targets (prompts and outcomes) before the choices that reference them.
+        p1 = AdventurePrompt.objects.create(
+            action=action, text="You reach the old watchtower at dusk.", order=0, is_root=True
+        )
+        p2 = AdventurePrompt.objects.create(
+            action=action,
+            text="The door creaks open. Inside is dark.",
+            order=1,
+        )
+        p3 = AdventurePrompt.objects.create(
+            action=action, text="You climb high on the wall.", order=2
+        )
+
+        outcome_a = AdventureOutcome.objects.create(action=action)
+        outcome_b = AdventureOutcome.objects.create(action=action)
+        outcome_c = AdventureOutcome.objects.create(action=action)
+        outcome_d = AdventureOutcome.objects.create(action=action)
+
+        # Outcome A: normal award plus a secret award (shown=False).
+        entry_a1 = DowntimeEntry.objects.create(
+            action=action,
+            outcome=outcome_a,
+            label="Wolf pelts",
+            weight=5,
+            coins=0,
+            order=0,
+        )
+        DowntimeEntryItem.objects.create(entry=entry_a1, item=rope, quantity=1)
+        entry_a2 = DowntimeEntry.objects.create(
+            action=action,
+            outcome=outcome_a,
+            label="A cursed amulet",
+            weight=1,
+            coins=0,
+            order=1,
+            shown=False,
+        )
+        if secret_item is not None:
+            DowntimeEntryItem.objects.create(entry=entry_a2, item=secret_item, quantity=1)
+
+        # Outcome B.
+        DowntimeEntry.objects.create(
+            action=action,
+            outcome=outcome_b,
+            label="A pile of coins",
+            weight=1,
+            coins=100,
+            order=0,
+        )
+
+        # Outcome C.
+        DowntimeEntry.objects.create(
+            action=action,
+            outcome=outcome_c,
+            label="A safe crossing",
+            weight=1,
+            coins=0,
+            order=0,
+        )
+
+        # Outcome D.
+        DowntimeEntry.objects.create(
+            action=action,
+            outcome=outcome_d,
+            label="A broken wall",
+            weight=1,
+            coins=0,
+            order=0,
+        )
+
+        # Choices (targets already exist).
+        AdventureChoice.objects.create(
+            prompt=p1, label="Knock on the door", hint="Ungated", order=0, next_prompt=p2
+        )
+        AdventureChoice.objects.create(
+            prompt=p1,
+            label="Climb the wall with rope",
+            hint="Needs rope",
+            order=1,
+            gate_kind="item",
+            gate_item=rope,
+            next_prompt=p3,
+        )
+        AdventureChoice.objects.create(
+            prompt=p2, label="Enter quietly", hint="Ungated", order=0, outcome=outcome_a
+        )
+        AdventureChoice.objects.create(
+            prompt=p2,
+            label="Force the lock",
+            hint="Needs metal",
+            order=1,
+            gate_kind="tag",
+            gate_tag=metal_tag,
+            outcome=outcome_b,
+        )
+        AdventureChoice.objects.create(
+            prompt=p3, label="Cross the beam", hint="Ungated", order=0, outcome=outcome_c
+        )
+        AdventureChoice.objects.create(
+            prompt=p3,
+            label="Smash the wall",
+            hint="Needs Strength 14",
+            order=1,
+            gate_kind="ability",
+            gate_ability="strength",
+            gate_min=14,
+            outcome=outcome_d,
+        )
 
 
 def seed_point_request(club):

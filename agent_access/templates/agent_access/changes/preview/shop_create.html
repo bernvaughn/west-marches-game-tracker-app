@@ -11,6 +11,14 @@
   {% if preview.symbol %}<dt>Symbol</dt><dd>{{ preview.symbol }}</dd>{% endif %}
   <dt>Sell percent</dt><dd>{{ preview.sell_percent }}</dd>
   <dt>Buy percent</dt><dd>{{ preview.buy_percent }}</dd>
+  {% if preview.departments %}
+  <dt>Departments</dt>
+  <dd>
+    <ol class="mb-0">
+      {% for name in preview.departments %}<li>{{ name }}</li>{% endfor %}
+    </ol>
+  </dd>
+  {% endif %}
   {% if preview.open_date %}
   <dt>Rotation</dt><dd>{{ preview.rotation_name }}</dd>
   <dt>Opens</dt><dd>{{ preview.open_date }}</dd>

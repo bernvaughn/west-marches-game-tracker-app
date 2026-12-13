@@ -21,32 +21,88 @@ _SHOP_FIELDS = [
     "buy_percent",
 ]
 
-# Optional date shorthand fields. Not Shop fields; never passed to Shop.objects.create.
+# Optional shorthand / extra fields. Not Shop fields; never passed to Shop.objects.create.
 _DATE_FIELDS = ["start_date", "end_date"]
+_EXTRA_FIELDS = ["departments"]
+
+# Optional departments field: list of club item tag names (max 12, case-insensitive).
+_DEPARTMENTS_FIELD = "departments"
+_MAX_DEPARTMENTS = 12
 
 
 def validate(club, raw: dict) -> dict:
     """Validate raw input and return a cleaned dict.
 
-    - Rejects unknown keys (start_date/end_date are allowed)
+    - Rejects unknown keys (start_date/end_date/departments are allowed)
     - Fills omitted keys with Shop field defaults
     - Enforces name required and unique per club (case-insensitive)
     - Enforces text limits: name 200, description/keeper text 5000
     - Uses ShopForm for field-level validation (choices, 0-1000 percents)
     - Validates start_date/end_date: ISO format, end not before start,
       end_date requires start_date
+    - Validates departments: list of club tag names, case-insensitive,
+      max 12, no retired, no repeats, no unknown
     All collected errors are reported at once.
     """
+    from items.models import ItemTag
     from shops.forms.manage import ShopForm
     from shops.models import Shop
 
     errors = {}
 
-    # Reject unknown keys (date fields are allowed)
-    known = set(_SHOP_FIELDS) | set(_DATE_FIELDS)
+    # Reject unknown keys (date and department fields are allowed)
+    known = set(_SHOP_FIELDS) | set(_DATE_FIELDS) | set(_EXTRA_FIELDS)
     unknown = set(raw.keys()) - known
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
+
+    # Validate departments if present
+    departments_cleaned = None
+    if _DEPARTMENTS_FIELD in raw:
+        departments_raw = raw[_DEPARTMENTS_FIELD]
+        if not isinstance(departments_raw, list):
+            errors[_DEPARTMENTS_FIELD] = "departments must be a list of names."
+        else:
+            # Validate each element is a string
+            for idx, name in enumerate(departments_raw):
+                if not isinstance(name, str):
+                    errors[_DEPARTMENTS_FIELD] = f"departments[{idx}] must be a name."
+                    break
+            if _DEPARTMENTS_FIELD not in errors:
+                # Look up tags case-insensitively, trimmed
+                tag_names = [n.strip() for n in departments_raw]
+                # Check for empty names
+                if any(n == "" for n in tag_names):
+                    errors[_DEPARTMENTS_FIELD] = "departments must be a list of names."
+                else:
+                    # Fetch all club tags once
+                    club_tags = {tag.name.lower(): tag for tag in ItemTag.objects.for_club(club)}
+                    seen = set()
+                    tags = []
+                    for name in tag_names:
+                        tag = club_tags.get(name.lower())
+                        if tag is None:
+                            errors[_DEPARTMENTS_FIELD] = (
+                                f'Unknown department tag "{name}". Use a tag name from this club.'
+                            )
+                            break
+                        if tag.retired:
+                            errors[_DEPARTMENTS_FIELD] = f'Department tag "{name}" is retired.'
+                            break
+                        if tag.pk in seen:
+                            # Use canonical tag name for error message
+                            errors[_DEPARTMENTS_FIELD] = f'"{tag.name}" appears more than once.'
+                            break
+                        seen.add(tag.pk)
+                        tags.append(tag)
+                    if _DEPARTMENTS_FIELD not in errors:
+                        if len(tags) > _MAX_DEPARTMENTS:
+                            errors[_DEPARTMENTS_FIELD] = (
+                                f"A shop can have at most {_MAX_DEPARTMENTS} departments."
+                            )
+                        elif tags:
+                            departments_cleaned = [tag.name for tag in tags]
+                        # Empty list: departments_cleaned stays None, so no key in result
 
     # Blank look values fall back to the model default (parchment / hooded_trader /
     # general_store) so an explicit blank means "use the default".
@@ -54,6 +110,8 @@ def validate(club, raw: dict) -> dict:
     for field in ("color", "silhouette", "building"):
         if data.get(field) in ("", None):
             data.pop(field, None)
+    # Remove departments from data passed to ShopForm (not a Shop field)
+    data.pop(_DEPARTMENTS_FIELD, None)
 
     # Start with model defaults for optional fields
     defaults = {}
@@ -96,7 +154,7 @@ def validate(club, raw: dict) -> dict:
         data.pop(field, None)
 
     # Bind form and validate
-    form = ShopForm(data)
+    form = ShopForm(data, club=club)
     if not form.is_valid():
         # Convert form errors to a flat dict. For the shop look fields, list the
         # valid choices so a bad value's error names every allowed value.
@@ -116,6 +174,10 @@ def validate(club, raw: dict) -> dict:
             errors[field] = message
 
     cleaned = form.cleaned_data
+
+    # Add departments to cleaned if valid and non-empty
+    if departments_cleaned:
+        cleaned[_DEPARTMENTS_FIELD] = departments_cleaned
 
     # Enforce text limits (model has max_length=200 for name, TextField for others)
     name = cleaned.get("name", "")
@@ -140,8 +202,11 @@ def validate(club, raw: dict) -> dict:
         first_field, first_msg = next(iter(errors.items()))
         raise ChangeInvalid(f"{first_field}: {first_msg}", errors=errors)
 
-    # Return the 11 form fields plus start_date/end_date as ISO strings when given
+    # Return the 11 form fields plus start_date/end_date/departments as ISO strings when given
+    # Only include departments if it was in the raw input and is non-empty
     result = {k: cleaned[k] for k in _SHOP_FIELDS if k in cleaned}
+    if departments_cleaned:
+        result["departments"] = departments_cleaned
     if start_date is not None:
         result["start_date"] = _date_iso(start_date)
     if end_date is not None:
@@ -172,6 +237,36 @@ def rotation_summary(payload) -> str:
     return f", opens {start}, {end_text}"
 
 
+def _department_tags(change, names) -> list:
+    """Resolve department names to the club's tags, or raise ChangeInvalid.
+
+    Re-checks at apply time: an unknown or retired tag refuses the change
+    and leaves it pending, with no shop created.
+    """
+    from items.models import ItemTag
+
+    if not names:
+        return []
+    tags = []
+    for name in names:
+        key = name.strip()
+        tag = ItemTag.objects.for_club(change.club).filter(name__iexact=key).first()
+        if tag is None:
+            raise ChangeInvalid(
+                f'Unknown department tag "{key}". Use a tag name from this club.',
+                errors={
+                    "departments": f'Unknown department tag "{key}". Use a tag name from this club.'
+                },
+            )
+        if tag.retired:
+            raise ChangeInvalid(
+                f'Department tag "{key}" is retired.',
+                errors={"departments": f'Department tag "{key}" is retired.'},
+            )
+        tags.append(tag)
+    return tags
+
+
 def apply(change, actor):
     """Create the Shop in the change's club, store `applied`, return the shop.
 
@@ -181,7 +276,11 @@ def apply(change, actor):
     When start_date is set, also creates a one-shop Rotation named after the
     shop in the same transaction, and records rotation_id (plus its dates) in
     applied. The date fields are never passed to Shop.objects.create.
+
+    If departments is in the payload, creates ShopDepartment rows via set_departments.
+    Re-validates departments at apply time (retired check).
     """
+    from shops.departments import set_departments
     from shops.models import Rotation, Shop
 
     fields = {k: change.effective_payload[k] for k in _SHOP_FIELDS}
@@ -190,9 +289,21 @@ def apply(change, actor):
     if clash is not None:
         raise ChangeInvalid(f"Shop name already exists (id={clash.pk})")
 
+    # Re-resolve the department names before creating the shop: a tag may have
+    # been retired or renamed since the proposal. A refusal leaves the change
+    # pending with nothing created.
+    tags = _department_tags(change, change.effective_payload.get("departments"))
+
     shop = Shop.objects.create(club=change.club, **fields)
 
     applied = _shop_fields(shop)
+    if tags:
+        from shops.departments import set_departments
+
+        set_departments(shop, tags)
+        applied["departments"] = [tag.name for tag in tags]
+        applied["department_tag_ids"] = [tag.pk for tag in tags]
+
     start_raw = change.effective_payload.get("start_date")
     if start_raw:
         with transaction.atomic():
@@ -222,6 +333,8 @@ def undo(change, actor) -> None:
     unchanged and holds just this shop. Otherwise it refuses like any other
     "shop is in a rotation" case. If the rotation is already gone, only the
     shop is deleted.
+
+    Also checks that departments were not edited after apply.
     """
     from django.contrib.contenttypes.models import ContentType
 
@@ -247,6 +360,14 @@ def undo(change, actor) -> None:
     #    trip "edited".
     applied_shop_fields = {k: change.applied.get(k) for k in _SHOP_FIELDS}
     if _shop_fields(shop) != applied_shop_fields:
+        raise ChangeNotUndoable("The shop was edited after it was created")
+
+    # Refuse if the departments were edited after creation (added, removed,
+    # or reordered). Rows cascade-delete with the shop, so an untouched shop
+    # needs no extra cleanup on undo.
+    applied_tag_ids = change.applied.get("department_tag_ids") or []
+    live_tag_ids = list(shop.departments.order_by("position").values_list("tag_id", flat=True))
+    if applied_tag_ids != live_tag_ids:
         raise ChangeNotUndoable("The shop was edited after it was created")
 
     # 4. Refuse if the shop has stock.
@@ -295,6 +416,8 @@ def diff(change) -> list[DiffRow]:
     Appends rotation date rows when start_date is in the payload. With no dates
     there is one row telling the admin the shop will not show until a rotation
     holds it.
+
+    Appends a Departments row when departments is in the payload.
     """
     from shops.models import Shop
 
@@ -323,6 +446,19 @@ def diff(change) -> list[DiffRow]:
     for field_key, label, fmt in field_order:
         after = payload.get(field_key, "")
         rows.append(DiffRow(label=label, before="", after=fmt(after)))
+
+    # Departments row (only when the proposal carries the key)
+    departments = payload.get("departments")
+    if departments:
+        rows.append(
+            DiffRow(
+                label="Departments",
+                before="",
+                after=", ".join(
+                    f"{position}. {name}" for position, name in enumerate(departments, start=1)
+                ),
+            )
+        )
 
     # Rotation date rows
     start = payload.get("start_date")

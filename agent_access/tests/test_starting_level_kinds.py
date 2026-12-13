@@ -421,7 +421,7 @@ def test_summary_names_levels_coins_and_template(
     change = _propose(se_connection, _raw(coins_cp=1500, coin_bag_item_id=se_coin_bag.pk))
     assert (
         grant_module.summary(change)
-        == "Starting level grant: Levels 4-8, 1,500 cp (15 gp) + Coin Bag (Active Template)"
+        == "Starting level grant: Levels 4-8, 1,500 cp (15 gp) + coin bag (Active Template)"
     )
 
 

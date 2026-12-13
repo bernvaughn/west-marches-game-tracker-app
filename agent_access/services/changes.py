@@ -205,17 +205,23 @@ def edit_locked(change: ProposedChange, actor, raw: dict) -> None:
 
     kind = get_kind(change.kind)
 
+    # Merge the edited fields with the original payload for validation
+    merged_payload = {**change.payload, **raw}
+
     try:
-        cleaned = kind.validate(change.club, raw)
+        cleaned = kind.validate(change.club, merged_payload)
     except ChangeInvalid:
         raise
     except Exception as exc:
         raise ChangeInvalid(f"Validation failed: {exc}") from exc
 
-    if cleaned == change.payload:
+    # Store only the fields that were explicitly edited (keys in raw)
+    edited_fields = {k: cleaned[k] for k in raw if k in cleaned}
+
+    if edited_fields == {k: change.payload[k] for k in raw if k in change.payload}:
         change.edited_payload = None
     else:
-        change.edited_payload = cleaned
+        change.edited_payload = edited_fields
     change.save(update_fields=["edited_payload"])
 
     # Audit the edit

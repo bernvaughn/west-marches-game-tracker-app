@@ -11,11 +11,21 @@ from accounts.features import FEATURES_BY_KEY
 from agent_access.change_kinds import all_kinds, feature_off_message
 from agent_access.field_help import field_unit
 from agent_access.mcp.limits import (
+    COIN_UNIT_SENTENCE,
     FIELD_LIMITS,
     LEAVES_BEHIND_RULE,
     LIMITS,
+    MAGIC_BANDS,
+    MAX_CHOICE_GROUP,
+    MAX_LINE_QUANTITY,
+    MAX_STARTING_LINES,
     STACKED_PRICE_RULE,
     STARTING_EQUIPMENT_RULE,
+    STARTING_KIND_TOOLS,
+    STARTING_LEVEL_MAX,
+    STARTING_LEVEL_MIN,
+    STARTING_READ_TOOL,
+    STARTING_TABLES_RULE,
     WEIGHT_FIELDS_RULE,
 )
 from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
@@ -111,7 +121,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
     - kinds: list of {key, label} from the change kind registry
     - limits: all integer values from LIMITS (e.g., max_name, min_cost)
     - allowed_values: all non-integer values from LIMITS (e.g., statuses, magic_types,
-      shop_colors, shop_silhouettes, shop_buildings, coin_units)
+      shop_colors, shop_silhouettes, buildings, shop_buildings, coin_units)
     - cost_rule: human-readable rule for downtime action cost
     - coin_rule: human-readable rule for the coin unit (copper pieces)
     - rotation_rule: human-readable rule for rotation fields (start_date/end_date map
@@ -124,6 +134,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     - price_rule: value_cp is the price of value_units units, with an example
     - weight_fields_rule: what each weight field returned by the item read tools means
+    - starting_equipment_tables: the eight starting equipment kinds, their tools,
+      the read tool name, max_starting_lines, level ranges, magic bands, and the
+      coin unit sentence
     """
     # 1. Tools from the MCP server registry. Tools whose feature is off for
     # this club are hidden here (the call-time gate in agent_tool refuses
@@ -330,10 +343,25 @@ def describe_mcp(ctx) -> dict[str, Any]:
             "names both."
         )
 
-    # 10. Starting equipment rule
+    # 10. Shop departments rule. Dropped when shops is off for this club
+    # (key stays present but empty so clients that read it do not break).
+    if shops_off:
+        shop_departments_rule = ""
+    else:
+        shop_departments_rule = (
+            "propose_shop and bundle shops accept an optional ordered departments "
+            "list: club item tag names, trimmed and matched case-insensitively, "
+            "highest rank first, at most 12. Unknown names, retired tags, repeated "
+            "names (including case variants) and more than 12 names are refused. "
+            "Nothing changes until a club admin approves the proposal. "
+            "propose_bundle shops[*].departments follows the same rules, and "
+            "get_shop returns the saved list under departments."
+        )
+
+    # 11. Starting equipment rule
     starting_equipment_rule = STARTING_EQUIPMENT_RULE
 
-    # 11. Item usage rule
+    # 12. Item usage rule
     item_usage_rule = (
         "get_item_usage(item_id) returns a full report of where an item is used: "
         "container loot slots, shop stock, quest requirements/rewards, downtime rewards, "
@@ -346,7 +374,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "Approval is never blocked; references are not changed automatically."
     )
 
-    # 12. Routing rule for site feedback vs club proposals
+    # 13. Routing rule for site feedback vs club proposals
     routing_rule = (
         f"{ROUTING_RULE} "
         "Example report_to_site_admins: "
@@ -355,16 +383,16 @@ def describe_mcp(ctx) -> dict[str, Any]:
         '"Ask the club admins to add a Cloak of Elvenkind to the loot table."'
     )
 
-    # 13. Stacked price rule (value_cp is the price of value_units units)
+    # 14. Stacked price rule (value_cp is the price of value_units units)
     price_rule = STACKED_PRICE_RULE
 
-    # 13b. Leaves-behind rule (what an item leaves behind when consumed)
+    # 14b. Leaves-behind rule (what an item leaves behind when consumed)
     leaves_behind_rule = LEAVES_BEHIND_RULE
 
-    # 14. What each weight field returned by the item reads means
+    # 15. What each weight field returned by the item reads means
     weight_fields_rule = WEIGHT_FIELDS_RULE
 
-    # 15. Bundle rule in words
+    # 16. Bundle rule in words
     bundle_rule = (
         "propose_bundle takes one child list of at most 25 children: item_retires, "
         "item_updates, items (new items), shops, stock, at most one rotation, at most "
@@ -379,6 +407,48 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "Approval applies all pending children in one transaction; undo reverses them "
         "in reverse order."
     )
+
+    # 16. Starting equipment tables
+    starting_tables_rule = STARTING_TABLES_RULE
+
+    # Build starting kinds from the registry, mapped to their tools
+    starting_kinds = []
+    for kind in all_kinds():
+        key = kind.key
+        if key not in STARTING_KIND_TOOLS:
+            continue
+        tool_name = STARTING_KIND_TOOLS[key]
+        tool = next(
+            (t for t in async_to_sync(server.list_tools)() if getattr(t, "name", "") == tool_name),
+            None,
+        )
+        fields = []
+        if tool:
+            schema = getattr(tool, "input_schema", {}) or {}
+            props = schema.get("properties", {}) or {}
+            fields = sorted(props.keys())
+        starting_kinds.append(
+            {
+                "key": key,
+                "label": kind.label,
+                "tool": tool_name,
+                "fields": fields,
+            }
+        )
+
+    starting_equipment_tables = {
+        "read_tool": STARTING_READ_TOOL,
+        "kinds": starting_kinds,
+        "limits": {
+            "max_starting_lines": MAX_STARTING_LINES,
+            "max_line_quantity": MAX_LINE_QUANTITY,
+            "max_choice_group": MAX_CHOICE_GROUP,
+            "starting_level_min": STARTING_LEVEL_MIN,
+            "starting_level_max": STARTING_LEVEL_MAX,
+        },
+        "magic_bands": [list(band) for band in MAGIC_BANDS],
+        "coin_rule": COIN_UNIT_SENTENCE,
+    }
 
     return {
         "tools": tools_out,
@@ -395,6 +465,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "paging_rule": paging_rule,
         "units": units,
         "shop_dates_rule": shop_dates_rule,
+        "shop_departments_rule": shop_departments_rule,
         "starting_equipment_rule": starting_equipment_rule,
         "item_usage_rule": item_usage_rule,
         "routing_rule": routing_rule,
@@ -402,4 +473,6 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "weight_fields_rule": weight_fields_rule,
         "leaves_behind_rule": leaves_behind_rule,
         "bundle_rule": bundle_rule,
+        "starting_tables_rule": starting_tables_rule,
+        "starting_equipment_tables": starting_equipment_tables,
     }

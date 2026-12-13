@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Pets - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title="Pets" subtitle="Pets that members show to the club" %}
+
+{% if page_obj.paginator.count %}
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+  {% for pet in page_obj %}
+  <div class="col">
+    {% include "pets/_shared_card.html" with pet=pet %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+{% include "components/empty_state.html" with text="No pets are shown yet." icon="paw" %}
+{% endif %}
+
+{% if page_obj.has_other_pages %}
+<nav class="mt-3" aria-label="Pets pagination">
+  <ul class="pagination justify-content-center">
+    {% if page_obj.has_previous %}
+    <li class="page-item">
+      <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Previous">
+        <span aria-hidden="true">&laquo;</span>
+      </a>
+    </li>
+    {% else %}
+    <li class="page-item disabled">
+      <span class="page-link" aria-label="Previous"><span aria-hidden="true">&laquo;</span></span>
+    </li>
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+      {% if page_obj.number == num %}
+      <li class="page-item active" aria-current="page">
+        <span class="page-link">{{ num }}</span>
+      </li>
+      {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+      </li>
+      {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+    <li class="page-item">
+      <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Next">
+        <span aria-hidden="true">&raquo;</span>
+      </a>
+    </li>
+    {% else %}
+    <li class="page-item disabled">
+      <span class="page-link" aria-label="Next"><span aria-hidden="true">&raquo;</span></span>
+    </li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

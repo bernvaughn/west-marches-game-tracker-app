@@ -36,6 +36,7 @@ from ..picker import search_items
 from ..rarity import Rarity
 from ..references import reference_items
 from ..services import (
+    GatedReferenceError,
     StackedConversionError,
     conversion_preview,
     convert_to_stacked,
@@ -458,11 +459,21 @@ class CreateView(ClubScopedMixin, View):
                 "description": magic_request.description,
             }
         form = ItemForm(club=request.club, locked_rarity=locked_rarity, initial=initial)
+        context = {
+            "form": form,
+            "item": None,
+            "next_url": next_url,
+            "magic_request": magic_request,
+        }
+        if magic_request:
+            from starting_equipment.magic import pickable_enchantments
+
+            context["enchantments"] = pickable_enchantments(request.club, magic_request.slot.rarity)
         return render_modal_or_page(
             request,
             "items/_form_modal.html",
             "items/form.html",
-            {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request},
+            context,
         )
 
     def post(self, request, club_slug):
@@ -488,6 +499,105 @@ class CreateView(ClubScopedMixin, View):
 
                 raise Http404("This request has already been decided.")
             locked_rarity = magic_request.slot.rarity
+
+        # Base plus enchantment grant: skip item creation form, grant directly
+        base_pk = request.POST.get("base")
+        enchantment_pk = request.POST.get("enchantment")
+        choice = request.POST.get("choice", "").strip()
+        if base_pk and enchantment_pk and magic_request:
+            from django.db import transaction
+
+            from items.models import Enchantment, Item
+
+            try:
+                base = Item.objects.for_club(request.club).get(pk=base_pk)
+            except Item.DoesNotExist:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": "Base item not found.",
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+            try:
+                enchantment = Enchantment.objects.for_club(request.club).get(pk=enchantment_pk)
+            except Enchantment.DoesNotExist:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": "Enchantment not found.",
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+
+            try:
+                with transaction.atomic():
+                    decide_request(
+                        magic_request,
+                        request.user,
+                        approve=True,
+                        base=base,
+                        enchantment=enchantment,
+                        choice=choice,
+                    )
+            except StaleDecision:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": "This request has already been decided.",
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+            except ItemNotPickable as exc:
+                ctx = {
+                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
+                    "item": None,
+                    "next_url": next_url,
+                    "magic_request": magic_request,
+                    "error": str(exc),
+                }
+                return render_modal_or_page(
+                    request,
+                    "items/_form_modal.html",
+                    "items/form.html",
+                    ctx,
+                )
+
+            if is_htmx(request):
+                return hx_response(
+                    trigger={
+                        "appModalClose": True,
+                        "inboxChanged": True,
+                        "itemCreated": {
+                            "id": base.pk,
+                            "name": f"{base.name} + {enchantment.name_pattern}",
+                        },
+                    }
+                )
+            messages.success(
+                request,
+                f"Granted {base.name} + {enchantment.name_pattern} to "
+                f"{magic_request.character.name}.",
+            )
+            return redirect("accounts:message_inbox", club_slug=club_slug)
 
         form = ItemForm(request.POST, club=request.club, locked_rarity=locked_rarity)
         if form.is_valid():
@@ -533,9 +643,8 @@ class CreateView(ClubScopedMixin, View):
                             "itemCreated": {"id": item.pk, "name": item.name},
                         }
                     )
-                messages.success(
-                    request, f"Item created and granted to {magic_request.character.name}."
-                )
+                msg = f"Item created and granted to {magic_request.character.name}."
+                messages.success(request, msg)
                 return redirect("accounts:message_inbox", club_slug=club_slug)
             else:
                 item = form.save()
@@ -657,6 +766,13 @@ class ConvertView(ClubScopedMixin, View):
 
 def _set_retired(view, pk, value, text):
     item = view.get_club_object_or_404(Item, pk=pk)
+    if value:
+        # Block retiring an item that gates an adventure choice.
+        from ..services import _gate_choices, _gate_refusal_message
+
+        if _gate_choices(item).exists():
+            messages.error(view.request, _gate_refusal_message(item, "item"))
+            return redirect("items:detail", club_slug=view.club.slug, pk=item.pk)
     if not value and is_generated(item):
         base = item.base_item
         enchantment = item.enchantment
@@ -698,11 +814,15 @@ class DeleteView(ClubScopedMixin, View):
     def post(self, request, club_slug, pk):
         item = self.get_club_object_or_404(Item, pk=pk)
         name = item.name
-        if delete_or_retire(item):
-            messages.success(request, f"Deleted {name}.")
-            return redirect("items:index", club_slug=request.club.slug)
-        messages.warning(request, f"{name} is in use, so it was retired instead.")
-        return redirect("items:detail", club_slug=request.club.slug, pk=pk)
+        try:
+            if delete_or_retire(item):
+                messages.success(request, f"Deleted {name}.")
+                return redirect("items:index", club_slug=request.club.slug)
+            messages.warning(request, f"{name} is in use, so it was retired instead.")
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
+        except GatedReferenceError as exc:
+            messages.error(request, str(exc))
+            return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
 
 
 @method_decorator(admin_or_gm_required, name="dispatch")
