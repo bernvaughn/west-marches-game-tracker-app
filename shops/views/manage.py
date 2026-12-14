@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count
+from django.db.models.functions import Lower
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -8,6 +9,7 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.services import StackedPricingService
+from shops.buy_rules import buy_terms
 from shops.forms.manage import (
     FixtureBuildingForm,
     ShopForm,
@@ -249,12 +251,18 @@ def shop_edit(request, club_slug, shop_id):
             form.save_departments(shop)
         messages.success(request, "Shop saved.")
         return _back(club_slug, shop)
+    stocks = list(
+        shop.stock.select_related("item__base_item", "item__enchantment").order_by(
+            "item__name", "bundle_units"
+        )
+    )
+    terms = buy_terms(shop, [stock.item for stock in stocks])
     rows = []
-    for stock in shop.stock.select_related("item__base_item", "item__enchantment").order_by(
-        "item__name", "bundle_units"
-    ):
-        buy = stock.buy_percent if stock.buy_percent is not None else shop.buy_percent
-        if stock.item.is_stacked:
+    for stock in stocks:
+        buy = terms[stock.item_id]
+        if buy is None:
+            buy_price = None
+        elif stock.item.is_stacked:
             buy_price = StackedPricingService.sale_price(stock.item, stock.bundle_units, buy)
         else:
             buy_price = percent_price(stock.item.value_cp, buy)
@@ -265,10 +273,22 @@ def shop_edit(request, club_slug, shop_id):
                 "buy_price": buy_price,
             }
         )
+    buy_entries = shop.buy_entries.select_related("item__base_item", "item__enchantment").order_by(
+        Lower("item__name"), "pk"
+    )
+    in_use = shop.buy_mode == Shop.BuyMode.WHITELIST
     return render(
         request,
         "shops/manage/shop_form.html",
-        {"form": form, "shop": shop, "rows": rows, "enchantment_rows": line_rows(shop)},
+        {
+            "form": form,
+            "shop": shop,
+            "rows": rows,
+            "enchantment_rows": line_rows(shop),
+            "buy_entries": buy_entries,
+            "buy_list_in_use": in_use,
+            "buy_list_empty": not buy_entries and not shop.buy_tag_entries.exists(),
+        },
     )
 
 
