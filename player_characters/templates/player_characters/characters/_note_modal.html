@@ -1,13 +1,28 @@
 {% extends "components/modal_frame.html" %}
-{% block content %}
-<form method="post" action="{% url 'characters:note' request.club.slug character.pk item.pk %}" hx-post="{% url 'characters:note' request.club.slug character.pk item.pk %}" hx-target="#app-modal .modal-content">
-  {% csrf_token %}
-  {{ block.super }}
-</form>
+{% block title %}{% if read_only %}Note{% else %}Add a note{% endif %}{% endblock %}
+{% block body %}
+{% if read_only %}
+  <p><strong>{{ character.name }}</strong> &mdash; {% include "items/_item_name.html" with item=item info=True %}</p>
+  <div class="wm-note-read-only">{{ note_text|linebreaksbr }}</div>
+{% else %}
+  {% include "player_characters/characters/_note_body.html" %}
+{% endif %}
 {% endblock %}
-{% block title %}Add a note{% endblock %}
-{% block body %}{% include "player_characters/characters/_note_body.html" %}{% endblock %}
+{% block content %}
+{% if read_only %}
+  {{ block.super }}
+{% else %}
+  <form method="post" action="{% url 'characters:note' request.club.slug character.pk item.pk %}" hx-post="{% url 'characters:note' request.club.slug character.pk item.pk %}" hx-target="#app-modal .modal-content">
+    {% csrf_token %}
+    {{ block.super }}
+  </form>
+{% endif %}
+{% endblock %}
 {% block footer %}
-<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-<button class="btn btn-primary" type="submit">Save</button>
+{% if read_only %}
+  <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+{% else %}
+  <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+  <button class="btn btn-primary" type="submit">Save</button>
+{% endif %}
 {% endblock %}

@@ -246,7 +246,7 @@ def test_u122_note_hides_and_returns(login, club, player, game_master, character
     # award rope again: note is back with the same text
     record(character, "award", [Line(item=rope, quantity=5)])
     body = c.get(sheet_url(club, character)).content.decode()
-    assert 'title="Do not lose this."' in body
+    assert "Do not lose this." in body
     assert rope.pk in {r.item.pk for r in inventory_rows(character)}
 
 

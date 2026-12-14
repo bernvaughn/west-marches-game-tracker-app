@@ -51,10 +51,11 @@ def test_htmx_post_redirects(club, login, player, owned, item):
 
 
 @pytest.mark.parametrize("who", ["game_master", "club_admin", "site_admin", "other_player"])
-def test_non_owner_cannot_edit(club, login, request, owned, item, who):
+def test_non_owner_cannot_edit(club, login, request, player, owned, item, who):
+    set_note(owned, item, "Original.", player)
     c = login(request.getfixturevalue(who))
     assert c.post(note_url(club, owned, item), {"text": "Trying."}).status_code == 403
-    assert ItemNote.objects.count() == 0
+    assert ItemNote.objects.get(character=owned, item=item).text == "Original."
 
 
 def test_anonymous_cannot_edit(club, client, owned, item):
@@ -74,13 +75,18 @@ def test_404_when_character_owns_none(club, login, player, character, item):
 # --- reading on the sheet -------------------------------------------------
 
 
-def test_sheet_shows_note_title_to_owner(club, login, player, owned, item):
+def test_sheet_shows_note_pill_to_owner(club, login, player, owned, item):
     set_note(owned, item, "Do not lose this.\nKeep it dry.", player)
     body = login(player).get(sheet_url(club, owned)).content.decode()
-    assert 'title="Do not lose this."' in body
-    assert 'aria-label="Edit note"' in body
-    # owner sees the icon only, not the full inline text
-    assert "Keep it dry." not in body
+    note_url = reverse("characters:note", args=[club.slug, owned.pk, item.pk])
+    assert note_url in body
+    assert "data-app-modal" in body
+    # the pill shows the start of the note, on one line
+    pill = body.split('<a class="wm-note-pill"')[1].split("</a>")[0]
+    assert "Do not lose this." in pill
+    assert 'title="Edit note"' in pill
+    # the full note is only in the print-ready span, not in the pill
+    assert "Keep it dry." not in pill
 
 
 def test_sheet_shows_add_note_button_for_owned_item_without_note(club, login, player, owned, item):
@@ -102,11 +108,14 @@ def test_gm_sees_no_note_button(club, login, game_master, player, owned, item):
     assert 'aria-label="Add note"' not in body
 
 
-def test_sheet_shows_inline_note_to_gm_and_club_admin(club, login, request, player, owned, item):
+def test_sheet_shows_note_pill_to_gm_and_club_admin(club, login, request, player, owned, item):
     set_note(owned, item, "Do not lose this.", player)
     for who in ("game_master", "club_admin"):
         body = login(request.getfixturevalue(who)).get(sheet_url(club, owned)).content.decode()
         assert "Do not lose this." in body
+        # no edit affordance for a reader
+        assert 'title="Edit note"' not in body
+        assert "<textarea" not in body
 
 
 def test_other_player_sees_nothing(club, login, other_player, player, owned, item):
@@ -188,12 +197,21 @@ def test_whitespace_only_clears(club, login, player, owned, item):
 # --- plain text -----------------------------------------------------------
 
 
-def test_plain_text_escaped_and_line_breaks_kept(club, login, game_master, player, owned, item):
+def test_note_pill_escapes_html(club, login, game_master, player, owned, item):
     set_note(owned, item, "Watch it <script>now</script>\nsecond line", player)
     body = login(game_master).get(sheet_url(club, owned)).content.decode()
     assert "&lt;script&gt;" in body
+    assert "<script>" not in body
+
+
+def test_read_only_note_shows_escaped_line_breaks(club, login, game_master, player, owned, item):
+    set_note(owned, item, "Watch it <script>now</script>\nsecond line", player)
+    body = login(game_master).get(note_url(club, owned, item)).content.decode()
+    assert "<html" in body
+    assert "&lt;script&gt;" in body
     assert "<br>" in body
     assert "<script>" not in body
+    assert "<textarea" not in body
 
 
 # --- one per character and item -------------------------------------------
@@ -244,7 +262,7 @@ def test_note_hides_and_returns(club, login, player, owned, item):
     assert login(player).get(note_url(club, owned, item)).status_code == 404
     record(owned, "award", [Line(item=item, quantity=3)])
     body = login(player).get(sheet_url(club, owned)).content.decode()
-    assert 'title="Hidden for now."' in body
+    assert "Hidden for now." in body
 
 
 def test_partial_stack_change_keeps_note(club, login, player, owned, item):
@@ -279,3 +297,101 @@ def test_htmx_get_returns_modal_fragment(club, login, player, owned, item):
     content = r.content.decode()
     assert "modal-header" in content
     assert "<html" not in content
+
+
+# --- U314: note pill on the sheet ----------------------------------------
+
+
+@pytest.mark.story("U314")
+def test_sheet_shows_clipped_note_pill(club, login, player, owned, item):
+    set_note(owned, item, "A" * 60, player)
+    body = login(player).get(sheet_url(club, owned)).content.decode()
+    pill = body.split('<a class="wm-note-pill"')[1].split("</a>")[0]
+    # the pill shows about 40 characters and is clipped with an ellipsis
+    assert "…" in pill
+    assert "A" * 40 not in pill
+    assert "A" * 60 not in pill
+
+
+@pytest.mark.story("U314")
+def test_sheet_shows_full_note_pill_when_short(club, login, player, owned, item):
+    set_note(owned, item, "Do not lose this.", player)
+    body = login(player).get(sheet_url(club, owned)).content.decode()
+    assert "Do not lose this." in body
+    assert "…" not in body
+
+
+@pytest.mark.story("U314")
+def test_sheet_pill_opens_the_note_url(club, login, player, owned, item):
+    set_note(owned, item, "Do not lose this.", player)
+    body = login(player).get(sheet_url(club, owned)).content.decode()
+    note_url = reverse("characters:note", args=[club.slug, owned.pk, item.pk])
+    assert note_url in body
+    assert "hx-get=" in body
+    assert "data-app-modal" in body
+
+
+@pytest.mark.story("U314")
+def test_sheet_shows_full_note_for_print(club, login, player, owned, item):
+    set_note(owned, item, "Full note text for the printed sheet.", player)
+    body = login(player).get(sheet_url(club, owned)).content.decode()
+    assert "wm-note-print" in body
+    assert "Full note text for the printed sheet." in body
+
+
+@pytest.mark.story("U314")
+def test_gm_and_club_admin_see_read_only_pill(club, login, request, player, owned, item):
+    set_note(owned, item, "Do not lose this.", player)
+    for who in ("game_master", "club_admin"):
+        body = login(request.getfixturevalue(who)).get(sheet_url(club, owned)).content.decode()
+        assert "Do not lose this." in body
+        assert "<textarea" not in body
+
+
+@pytest.mark.story("U314")
+def test_gm_read_only_note_page(club, login, game_master, player, owned, item):
+    set_note(owned, item, "Do not lose this.", player)
+    c = login(game_master)
+    r = c.get(note_url(club, owned, item))
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "<html" in content
+    assert "Do not lose this." in content
+    # read-only: no note editor
+    assert "<textarea" not in content
+    assert 'name="text"' not in content
+
+
+@pytest.mark.story("U314")
+def test_gm_read_only_note_modal_fragment(club, login, game_master, player, owned, item):
+    set_note(owned, item, "Do not lose this.", player)
+    c = login(game_master)
+    r = c.get(note_url(club, owned, item), HTTP_HX_REQUEST="true")
+    assert r.status_code == 200
+    content = r.content.decode()
+    assert "modal-header" in content
+    assert "<html" not in content
+    assert "Do not lose this." in content
+    assert "<textarea" not in content
+
+
+@pytest.mark.story("U314")
+def test_non_owner_cannot_post_note(club, login, request, player, owned, item):
+    set_note(owned, item, "Original.", player)
+    for who in ("game_master", "club_admin", "site_admin", "other_player"):
+        c = login(request.getfixturevalue(who))
+        assert c.post(note_url(club, owned, item), {"text": "Trying."}).status_code == 403
+    assert ItemNote.objects.get(character=owned, item=item).text == "Original."
+
+
+@pytest.mark.story("U314")
+def test_read_only_note_404_without_note(club, login, game_master, owned, item):
+    # No note exists: an authorised reader gets 404, not an empty form.
+    c = login(game_master)
+    assert c.get(note_url(club, owned, item)).status_code == 404
+
+
+@pytest.mark.story("U314")
+def test_read_only_note_404_when_character_owns_none(club, login, game_master, character, item):
+    c = login(game_master)
+    assert c.get(note_url(club, character, item)).status_code == 404

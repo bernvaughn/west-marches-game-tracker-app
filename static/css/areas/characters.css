@@ -300,3 +300,35 @@
   }
   .wm-sheet-inventory .wm-sheet-item-name { overflow-wrap: break-word; }
 }
+
+/* U314: note pill under an inventory item name. One line of preview text that
+   cannot widen the item column; on phones it is visually truncated instead. */
+.wm-note-read-only { overflow-wrap: anywhere; }
+.wm-note-pill {
+  display: inline-block;
+  font-size: var(--wm-text-xs);
+  padding: 1px 6px;
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm);
+  color: var(--wm-text);
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.wm-note-pill:hover { text-decoration: underline; }
+.wm-note-pill:focus-visible { outline: var(--wm-focus-outline); outline-offset: 2px; }
+/* The full note on paper: the pill is hidden and the note text shows instead. */
+.wm-note-print { display: none; }
+@media print {
+  .wm-note-pill { display: none; }
+  .wm-note-print { display: block; overflow-wrap: anywhere; margin-top: var(--wm-space-1); }
+}
+@media screen and (max-width: 575.98px) {
+  .wm-note-pill {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

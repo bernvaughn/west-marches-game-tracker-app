@@ -916,7 +916,7 @@ These features shipped in the week of 2026-11-13 to 2026-11-20 without a written
 ### Character sheet
 
 **U122 Notes on my inventory items.** As a player, I want to record my own notes on the items in my character's inventory, so I can add my own info to items I have gathered and remind myself about things concerning them. *(player_characters, items)*
-- Each row in the sheet's inventory table has a "Notes" icon button, beside Consume, Mark as junk, and Print card. It opens a small form with one text box, a Save button, and a Cancel button. A row that already has a note shows a filled icon, and the note's first line appears on hover.
+- A row with a note shows a note pill under the item name: the start of the note on one line, with "…" if it is cut off. Clicking the pill opens the note as a pop-up — the existing edit form for the owner, read-only for a game master or club admin — and works as a plain page without JavaScript. A row without a note keeps the "Add note" button for the owner.
 - A note belongs to one character and one item, like a junk mark (U45). A stack of three potions has one note, not three.
 - Only the owner of the character can add, change, or clear a note. A game master or club admin who is not the owner sees the note on the sheet but cannot edit it. This matches who can see the inventory (U19).
 - Saving an empty box clears the note. A note can hold up to 1,000 characters of plain text. The app shows line breaks and never runs HTML in a note.
@@ -3801,6 +3801,13 @@ This round adds user stories for the club newsletter. It is docs only: it change
 - Only the admin's club is changed. The SRD 5.2.1 CC-BY-4.0 attribution is shown on the import page.
 - The import page works on a phone.
 - GET never writes; the admin guard covers GET and POST.
+
+**U314 A note pill on the character sheet.** As a player, I want to see my note on each item in my inventory, so I don't have to open every one to remember what it says. *(player_characters)*
+- A row with a note shows a note pill under the item name, with the start of the note on one line (about 40 characters) and "…" if it is cut off.
+- Clicking the pill opens a pop-up with the full note, keeping line breaks. For the owner it is the existing edit form; for a game master or club admin who is not the owner it is read-only. The pill replaces the filled note icon and the inline note text under the name. A row without a note keeps the "Add note" button.
+- The printed sheet shows the full note; the pill is hidden on paper.
+- It works on a phone screen and does not widen the table; no new column is added. Without JavaScript the pill links to a plain page.
+- Who can see and change notes, and the 1,000-character limit, do not change. The app never runs HTML in a note.
 
 ## Quests
 
