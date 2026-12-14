@@ -25,6 +25,8 @@ LEFT_OUT_ON_PURPOSE = {
     "mail.EmailPayload",
     # newsletter: admin registered by a later slice; stubs only
     "newsletter.NewsletterIssue",
+    # shops: admin inline registered by the shop form slice of the enchanting epic
+    "shops.ShopEnchantment",
 }
 
 
