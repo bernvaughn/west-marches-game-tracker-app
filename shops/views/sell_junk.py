@@ -15,7 +15,13 @@ from player_characters.lock_ui import flash_lock
 from player_characters.selection import selected_character
 from shops.models import Shop
 from shops.services import is_open, open_shops
-from shops.services.junk_selling import build_junk_rows, parse_sell_form, rows_total, sell_junk_post
+from shops.services.junk_selling import (
+    build_junk_rows,
+    parse_sell_form,
+    rows_total,
+    sell_junk_post,
+    split_refused,
+)
 from shops.views.browse import add_recent_shop
 
 NONE_TICKED = "Tick at least one item."
@@ -84,6 +90,7 @@ def sell_junk(request, club_slug, shop_id):
             else:
                 error = reason
     rows = build_junk_rows(character, shop, posted) if character is not None else []
+    rows, refused = split_refused(rows)
     form_url = reverse("shops:sell_junk", args=[club_slug, shop.pk])
     return render_modal_or_page(
         request,
@@ -93,6 +100,7 @@ def sell_junk(request, club_slug, shop_id):
             "shop": shop,
             "character": character,
             "rows": rows,
+            "left_out": len(refused),
             "error": error,
             "locked": locked,
             "total": rows_total(rows),

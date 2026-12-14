@@ -4092,6 +4092,13 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - The buy % comes from the buy list entry, else the stock override, else the shop default. The list is used only in Whitelist only mode.
 - The server refuses a refused item in every way of selling: the sell modal, selling one item, selling several, and selling junk from the shop page and from the dashboard. Player shops do not change.
 
+**U320 See what a shop will buy.** As a player, I want to see what a shop will buy, so I do not try to sell something it refuses. *(shops)*
+- On the shop page, "Your inventory" shows only items the shop will buy, with no Sell button on the rest. A line such as "3 items this shop won't buy are hidden" shows whenever any are hidden.
+- Sell junk on the shop page offers only junk the shop buys and says how many were left out. When the shop buys none, it says so and hides the Sell button.
+- Prices shown use the same buy % as the sale.
+- It fits 390 and 1280 wide.
+- Delivered later: "Sell junk" from the character sheet and the dashboard offers only shops that buy at least one junk item.
+
 **U319 Buy list by item tag, with bulk tagging.** As a club admin, I want a buy list entry for an item tag, so a jeweler can take every gem with one entry instead of 53. *(shops, items)*
 - A buy list entry can be an item tag (club item tags, U204), with an optional buy % override. It covers every item with that tag, including items tagged later. Tags match, never the free-text traits field.
 - The buy % is the item entry, else the tag entry (the highest if several match), else the stocked item's override, else the shop default. Tag entries count only in Whitelist only mode.

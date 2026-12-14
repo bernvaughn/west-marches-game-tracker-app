@@ -24,6 +24,7 @@ from player_characters.models import Character
 from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
 from shops.buildings import FILLER_SHAPES
+from shops.buy_rules import buy_terms
 from shops.disenchant import removable_rows
 from shops.enchant_lines import offers_enchanting
 from shops.models import FavoriteShop, Shop, ShopStock
@@ -377,29 +378,28 @@ def _inventory_context(character, shop):
 
     rows = inventory_rows(character)
     row_values = inventory_values(rows)
-    overrides = dict(
-        ShopStock.objects.filter(
-            shop=shop, item__in=[r.item for r in rows], buy_percent__isnull=False
-        ).values_list("item_id", "buy_percent")
-    )
+    terms = buy_terms(shop, [r.item for r in rows])
     priced = [
         {
             "item": r.item,
             "owned": r.owned,
             "available": r.available,
-            "price": percent_price(r.item.value_cp, overrides.get(r.item.pk, shop.buy_percent)),
+            "price": percent_price(r.item.value_cp, terms[r.item.pk]),
             "weight_text": v["weight_text"],
             "weight_hundredths": v["weight_hundredths"],
             "weight_rate_text": v["weight_rate_text"],
         }
         for r, v in zip(rows, row_values, strict=False)
+        if terms[r.item.pk] is not None
     ]
+    hidden = len(rows) - len(priced)
     can_remove = offers_enchanting(shop) and not buy_block_reason(character)
     if can_remove:
         removals = {r.item.pk: r for r in removable_rows(character, shop)}
         for row in priced:
             row["removal"] = removals.get(row["item"].pk)
     junk = junk_rows(character)
+    junk_terms = buy_terms(shop, [j.item for j in junk])
     sell_reason = sell_block_reason(character)
     return {
         "inventory_can_remove": can_remove,
@@ -409,6 +409,8 @@ def _inventory_context(character, shop):
         "inventory_character": character,
         "inventory_coins": coin_summary(character),
         "inventory_rows": priced,
+        "inventory_hidden": hidden,
+        "inventory_junk_buyable": any(v is not None for v in junk_terms.values()),
         "inventory_has_holds": any(r.held for r in rows),
         "inventory_sell_reason": sell_reason,
     }

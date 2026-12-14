@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from asgiref.sync import async_to_sync, sync_to_async
+from django.conf import settings
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from mcp.server.mcpserver import MCPServer
@@ -121,12 +122,17 @@ def agent_tool(fn=None, *, read_only: bool = False, feature: str | None = None):
 
 @agent_tool(read_only=True)
 def whoami(ctx: AgentContext) -> dict[str, Any]:
-    """Say which club, user and connection this agent is acting for."""
+    """Say which club, user and connection this agent is acting for.
+
+    Also returns `app_version`. Call the changelog tool to see what is new.
+    """
     return {
         "club": ctx.club.name,
         "club_slug": ctx.club.slug,
         "user": ctx.user.display_name,
         "connection": ctx.connection.label,
+        "app_version": settings.APP_VERSION or None,
+        "changelog_tool": "list_changelog",
     }
 
 
@@ -214,6 +220,7 @@ def mcp_view(request):
 from . import (  # noqa: E402,F401
     tools_batches,
     tools_bundles,
+    tools_changelog,
     tools_changes,
     tools_character_options,
     tools_characters,

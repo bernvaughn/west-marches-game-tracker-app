@@ -13,6 +13,7 @@ from accounts.permissions import club_admin_required
 from ..forms import PromoteForm
 from ..models import PlayerItem
 from ..resolve import ResolveError, Target, resolve
+from .merge import build_holders
 
 
 @club_admin_required
@@ -33,7 +34,7 @@ def promote(request, club_slug, name_key):
     if not entries:
         return redirect("player_items:review", club_slug=club.slug)
 
-    holders = _holders(entries)
+    holders = build_holders(entries)
     form_action = reverse("player_items:promote", args=[club.slug, name_key])
 
     if request.method == "POST":
@@ -68,21 +69,3 @@ def promote(request, club_slug, name_key):
         "player_items/promote_modal.html",
         ctx,
     )
-
-
-def _holders(entries):
-    """Group entries into per-holder preview dicts, in first-seen order."""
-    holders = {}
-    for entry in entries:
-        holder = holders.get(entry.character_id)
-        if holder is None:
-            holder = {
-                "character": entry.character,
-                "owner": entry.character.owner,
-                "entries": [],
-                "total_quantity": 0,
-            }
-            holders[entry.character_id] = holder
-        holder["entries"].append(entry)
-        holder["total_quantity"] += entry.quantity
-    return list(holders.values())

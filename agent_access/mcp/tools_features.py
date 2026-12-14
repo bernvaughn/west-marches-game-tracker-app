@@ -22,8 +22,6 @@ from mcp.server.mcpserver import Context
 
 from agent_access.mcp.limits import (
     DEFAULT_LIST_LIMIT,
-    MAX_IDEMPOTENCY_KEY,
-    MAX_NOTE,
     MAX_TEXT,
 )
 from agent_access.models import TokenAuditLog
@@ -31,6 +29,7 @@ from agent_access.services.audit import write_audit
 from agent_access.site_features import search_all as search_site_features_impl
 
 from ._common import (
+    check_text_args,
     serialize_change,
     submit_proposal,
 )
@@ -134,10 +133,7 @@ def propose_feature_request(
         raise ToolError("text is required.")
     if len(text) > MAX_TEXT:
         raise ToolError(f"text must be at most {MAX_TEXT} characters.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
+    check_text_args(note=note, idempotency_key=idempotency_key, name_required=False)
     related_tool = (related_tool or "").strip()
     if len(related_tool) > 100:
         raise ToolError("related_tool must be at most 100 characters.")
