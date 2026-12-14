@@ -92,8 +92,10 @@ def serialize_change(
     }
 
     if before_applied:
-        base["before"] = fmt(change.before)
-        base["applied"] = fmt(change.applied)
+        from agent_access.change_kinds.downtime_action import project_snapshot_for
+
+        base["before"] = fmt(project_snapshot_for(change, change.before))
+        base["applied"] = fmt(project_snapshot_for(change, change.applied))
 
     if note_created:
         base["note"] = change.note
