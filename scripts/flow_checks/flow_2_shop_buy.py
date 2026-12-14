@@ -74,7 +74,7 @@ SHEET_JS = """() => {
     .filter(tr => tr.querySelector('.wm-sheet-item-name'))
     .map(tr => {
       const name = tr.querySelector('.wm-sheet-item-name').cloneNode(true);
-      name.querySelectorAll('.wm-item-symbol, .wm-item-info').forEach(e => e.remove());
+      name.querySelectorAll('.wm-item-symbol, .wm-item-info, .wm-sheet-note').forEach(e => e.remove());
       const inline = tr.querySelector('.wm-sheet-owned-inline');
       const cells = [...tr.querySelectorAll('td.wm-col-optional')].map(td => td.textContent.trim());
       return {name: name.textContent.trim(), inline: inline ? inline.textContent.trim() : null,
@@ -1584,7 +1584,9 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
             target_row = row_tr
             # Get item name for logging
             name_el = row_tr.locator("td:nth-child(2)")
-            item_name = name_el.first.inner_text().strip() if name_el.count() else f"row {i}"
+            item_name = (
+                name_el.first.inner_text().strip().split("\n")[0] if name_el.count() else f"row {i}"
+            )
             break
 
     if checkbox is None:
