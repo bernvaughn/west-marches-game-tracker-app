@@ -115,13 +115,25 @@ def seed_adventure(club):
             order=1,
         )
         p3 = AdventurePrompt.objects.create(
-            action=action, text="You climb high on the wall.", order=2
+            action=action, text="You climb high on the wall.", order=3
+        )
+        p4 = AdventurePrompt.objects.create(
+            action=action,
+            text="You step inside the tower and see a narrow staircase.",
+            order=2,
+        )
+        p5 = AdventurePrompt.objects.create(
+            action=action,
+            text="The staircase leads up to a landing with a heavy door.",
+            order=4,
         )
 
+        # Define outcomes
         outcome_a = AdventureOutcome.objects.create(action=action)
         outcome_b = AdventureOutcome.objects.create(action=action)
         outcome_c = AdventureOutcome.objects.create(action=action)
         outcome_d = AdventureOutcome.objects.create(action=action)
+        outcome_e = AdventureOutcome.objects.create(action=action)
 
         # Outcome A: normal award plus a secret award (shown=False).
         entry_a1 = DowntimeEntry.objects.create(
@@ -175,6 +187,28 @@ def seed_adventure(club):
             order=0,
         )
 
+        # Outcome E: weighted table for Rope path (mirrors outcome_a).
+        entry_e1 = DowntimeEntry.objects.create(
+            action=action,
+            outcome=outcome_e,
+            label="Wolf pelts",
+            weight=5,
+            coins=0,
+            order=0,
+        )
+        DowntimeEntryItem.objects.create(entry=entry_e1, item=rope, quantity=1)
+        entry_e2 = DowntimeEntry.objects.create(
+            action=action,
+            outcome=outcome_e,
+            label="A cursed amulet",
+            weight=1,
+            coins=0,
+            order=1,
+            shown=False,
+        )
+        if secret_item is not None:
+            DowntimeEntryItem.objects.create(entry=entry_e2, item=secret_item, quantity=1)
+
         # Choices (targets already exist).
         AdventureChoice.objects.create(
             prompt=p1, label="Knock on the door", hint="Ungated", order=0, next_prompt=p2
@@ -189,7 +223,12 @@ def seed_adventure(club):
             next_prompt=p3,
         )
         AdventureChoice.objects.create(
-            prompt=p2, label="Enter quietly", hint="Ungated", order=0, outcome=outcome_a
+            prompt=p2,
+            label="Enter quietly",
+            hint="Ungated",
+            order=0,
+            next_prompt=p4,
+            outcome=None,
         )
         AdventureChoice.objects.create(
             prompt=p2,
@@ -201,7 +240,7 @@ def seed_adventure(club):
             outcome=outcome_b,
         )
         AdventureChoice.objects.create(
-            prompt=p3, label="Cross the beam", hint="Ungated", order=0, outcome=outcome_c
+            prompt=p3, label="Cross the beam", hint="Ungated", order=0, next_prompt=p5
         )
         AdventureChoice.objects.create(
             prompt=p3,
@@ -212,6 +251,23 @@ def seed_adventure(club):
             gate_ability="strength",
             gate_min=14,
             outcome=outcome_d,
+        )
+
+        # New prompt p4 choice
+        AdventureChoice.objects.create(
+            prompt=p4,
+            label="Continue",
+            hint="Ungated",
+            order=0,
+            outcome=outcome_a,
+        )
+        # New prompt p5 choice (Rope path reaches weighted table after two prompts)
+        AdventureChoice.objects.create(
+            prompt=p5,
+            label="Continue",
+            hint="Ungated",
+            order=0,
+            outcome=outcome_e,
         )
 
 
