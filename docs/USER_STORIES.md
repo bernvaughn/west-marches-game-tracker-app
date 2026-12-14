@@ -4064,6 +4064,12 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - An item cannot point to itself or another club's item; retired targets and loops are refused. Enchanted (generated) items inherit both fields from the base.
 - The Consume action shows the keep box when the empty item is set and not retired. Ticked, the same ledger entry adds `qty × units` of the empty item; unticked adds nothing. GM/admin consume is unchanged. Retiring or renaming an empty item others point at shows a where-used warning.
 
+**U316 A shop's buy mode and buy list.** As a club admin, I want to set what a shop buys, so a specialist shop only takes what suits it, and can pay well for things it never sells. *(shops)*
+- Each shop has one buy mode. Everything (default) buys any item at its buy %, as today. Whitelist only buys only items on its buy list; stocked items are not included unless also listed, and an empty list buys nothing. Stocked only buys only items the shop also sells; a sold-out item still counts.
+- The buy list is kept apart from stock. Each entry is an item with an optional buy % override. A shop with a buy list and no stock works. Changing the mode never deletes entries or stock overrides.
+- The buy % comes from the buy list entry, else the stock override, else the shop default. The list is used only in Whitelist only mode.
+- The server refuses a refused item in every way of selling: the sell modal, selling one item, selling several, and selling junk from the shop page and from the dashboard. Player shops do not change.
+
 ## Database and feature notes
 
 - **Trade/Transfer models removed from database.** The `Trade` and `TradeLine` models were dropped (player_characters migration 0010) and `LedgerEntry.Kind.TRADE`/`TRANSFER` were dropped (ledger migration 0004). `JunkMark` remains. Old ledger notes stay as text.
