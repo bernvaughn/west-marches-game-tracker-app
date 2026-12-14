@@ -1634,9 +1634,13 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
     )
 
     # Submit with none ticked (untick first).
-    if checkbox.is_checked():
-        checkbox.uncheck()
-        wait_until(lambda: not checkbox.is_checked(), 3)
+    # Untick every junk row: the sheet can list more than one.
+    ticked = page.locator("#app-modal input[name='item']:checked")
+    for _ in range(10):
+        if not ticked.count():
+            break
+        ticked.first.uncheck()
+        page.wait_for_timeout(400)
     # The live total must follow the untick before submit, or a recalc can race the click.
     wait_until(lambda: w.read_junk_total() == 0, 5)
 
