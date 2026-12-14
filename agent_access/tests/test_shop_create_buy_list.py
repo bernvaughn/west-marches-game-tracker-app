@@ -53,7 +53,7 @@ def test_validate_returns_mode_and_list(club, ruby, gem):
 
 def test_validate_default_mode_and_no_list(club):
     out = shop_validate(club, _payload())
-    assert out["buy_mode"] == "everything"
+    assert "buy_mode" not in out
     assert "buy_list" not in out
 
 
@@ -210,9 +210,9 @@ def test_diff_rows(club, club_admin, gm_connection, ruby, gem):
     assert rows["Buy mode"].before == ""
 
 
-def test_diff_without_list_has_mode_only(club_admin, gm_connection):
+def test_diff_without_mode_or_list_has_no_rows(club_admin, gm_connection):
     conn, _ = gm_connection
     change, _ = propose(conn, "shop_create", _payload(), idempotency_key=_key())
     labels = [r.label for r in shop_diff(change)]
-    assert "Buy mode" in labels
+    assert "Buy mode" not in labels
     assert "Buy list" not in labels

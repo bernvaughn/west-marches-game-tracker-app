@@ -224,7 +224,8 @@ def validate(club, raw: dict) -> dict:
     result = {k: cleaned[k] for k in _SHOP_FIELDS if k in cleaned}
     if departments_cleaned:
         result["departments"] = departments_cleaned
-    result["buy_mode"] = buy_mode
+    if "buy_mode" in raw:
+        result["buy_mode"] = buy_mode
     if buy_list_cleaned:
         result["buy_list"] = buy_list_cleaned
     if start_date is not None:
@@ -490,9 +491,10 @@ def diff(change) -> list[DiffRow]:
         rows.append(DiffRow(label=label, before="", after=fmt(after)))
 
     # Buy mode and buy list rows (A71)
-    mode_labels = dict(Shop.BuyMode.choices)
-    mode = payload.get("buy_mode", "everything")
-    rows.append(DiffRow(label="Buy mode", before="", after=str(mode_labels.get(mode, mode))))
+    if "buy_mode" in payload:
+        mode = payload["buy_mode"]
+        mode_labels = dict(Shop.BuyMode.choices)
+        rows.append(DiffRow(label="Buy mode", before="", after=str(mode_labels.get(mode, mode))))
     if payload.get("buy_list"):
         rows.append(DiffRow(label="Buy list", before="", after=buy_list_text(payload["buy_list"])))
 
