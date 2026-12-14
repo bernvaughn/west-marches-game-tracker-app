@@ -78,6 +78,8 @@ INSTALLED_APPS = [
     "ledger",
     "map",
     "quests",
+    "clubs",
+    "clubs",
     "downtime",
     "wishlist",
     "agent_access",

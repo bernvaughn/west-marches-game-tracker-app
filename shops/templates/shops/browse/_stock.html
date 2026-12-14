@@ -18,7 +18,7 @@
   <thead><tr><th>Item</th><th class="num">Price</th><th class="num wm-col-optional">Weight</th><th class="num">Amount in stock</th><th><span class="visually-hidden">Buy</span></th></tr></thead>
   <tbody>
   {% for stock in rows %}
-    <tr data-stock-row data-name="{{ stock.item.name|lower }}" data-afford="{% if stock.affordable %}1{% else %}0{% endif %}"{% if stock.sold_out %} class="wm-stock-row--sold-out"{% endif %}>
+    <tr data-stock-row data-stock-id="{{ stock.id }}" data-name="{{ stock.item.name|lower }}" data-afford="{% if stock.affordable %}1{% else %}0{% endif %}"{% if stock.sold_out %} class="wm-stock-row--sold-out"{% endif %}>
       <td>
         <span class="wm-stock-name">{% include "items/_item_name.html" with item=stock.item info=True %}</span>
         {% wishlist_star stock.item next_url=shop_url %}
