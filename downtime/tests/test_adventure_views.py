@@ -414,3 +414,55 @@ class TestPlayViewNoCharacter:
         assert "Start Adventure" in content
         # Find in town link is present
         assert "Find in town" in content or "search" in content
+
+
+@pytest.mark.story("D15")
+@pytest.mark.story("D17")
+class TestRunOwnerCheck:
+    @pytest.fixture
+    def run(self, character, action, root_prompt, choice, entry):
+        services.award(character, 1)
+        return services.start_run(character, action, None)
+
+    @pytest.fixture
+    def other_client(self, client, club):
+        other = get_user_model().objects.create_user(
+            "other@example.com", password="testpass", display_name="Other"
+        )
+        Membership.objects.create(user=other, club=club)
+        client.force_login(other)
+        return client
+
+    @pytest.fixture
+    def admin_client(self, client, club):
+        admin = get_user_model().objects.create_user(
+            "admin@example.com", password="testpass", display_name="Admin"
+        )
+        Membership.objects.create(user=admin, club=club, is_club_admin=True)
+        client.force_login(admin)
+        return client
+
+    def test_other_member_get_404(self, other_client, club, run):
+        assert other_client.get(continue_url(club.slug, run.pk)).status_code == 404
+
+    def test_admin_get_404(self, admin_client, club, run):
+        assert admin_client.get(continue_url(club.slug, run.pk)).status_code == 404
+
+    def test_other_member_post_changes_nothing(self, other_client, club, character, run, choice):
+        before = services.balance(character) if hasattr(services, "balance") else None
+        response = other_client.post(continue_url(club.slug, run.pk), data={"choice_id": choice.pk})
+        assert response.status_code == 404
+        run.refresh_from_db()
+        assert run.steps.count() == 0
+        assert run.result_id is None
+        assert not models.DowntimeResult.objects.exists()
+        if before is not None:
+            assert services.balance(character) == before
+
+    def test_owner_still_walks_run(self, client_logged_in, club, run, choice):
+        response = client_logged_in.post(
+            continue_url(club.slug, run.pk), data={"choice_id": choice.pk}
+        )
+        assert response.status_code == 302
+        run.refresh_from_db()
+        assert run.result_id is not None
