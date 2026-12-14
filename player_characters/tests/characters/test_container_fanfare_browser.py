@@ -61,6 +61,8 @@ REVEAL_VISIBLE = (
 
 def _seed_demo():
     call_command("seed_demo", verbosity=0)
+    # An unclaimed character has a locked inventory and cannot open a pack.
+    Character.objects.filter(club__slug=DEMO_CLUB_SLUG).update(starting_equipment_claimed=True)
 
 
 def _session_id(user):
@@ -145,6 +147,101 @@ def test_fanfare_animation_finishes_with_all_items(viewport, transactional_db, l
             assert "Sword" in live.text_content()
             assert "Shield" in live.text_content()
 
+        finally:
+            browser.close()
+
+
+SAMPLER = """
+(function () {
+  window.__fanfare = {samples: 0, violations: [], last: []};
+  function tick() {
+    var root = document.querySelector('[data-fanfare]');
+    if (root && root.classList.contains('wm-fanfare--armed')) {
+      var icon = root.querySelector('.wm-fanfare-container-icon');
+      // Layout bottom of the icon: the icon's own pop animation scales its rect.
+      var iconBottom = icon
+        ? root.getBoundingClientRect().top + icon.offsetTop + icon.offsetHeight : null;
+      var items = Array.from(root.querySelectorAll('[data-wm-reveal-item]'));
+      window.__fanfare.samples += 1;
+      window.__fanfare.last = items.map(function (el) {
+        var r = el.getBoundingClientRect();
+        if ((iconBottom !== null && r.top < iconBottom - 2) || r.left < 0
+            || r.right > window.innerWidth || r.bottom > window.innerHeight) {
+          window.__fanfare.violations.push(
+            [r.left, r.top, r.right, r.bottom, iconBottom, window.innerWidth,
+             window.innerHeight]);
+        }
+        return [r.left, r.top];
+      });
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})()
+"""
+
+
+@pytest.mark.browser
+@pytest.mark.story("U164")
+@pytest.mark.parametrize(
+    "viewport", [{"width": 1280, "height": 800}, {"width": 390, "height": 844}]
+)
+def test_fanfare_items_stay_below_container_and_on_screen(viewport, transactional_db, live_server):
+    """Items drop below the icon, stay on screen, and end where they were."""
+    _seed_demo()
+
+    from playwright.sync_api import sync_playwright
+
+    user = User.objects.get(email="bob@example.com")
+    character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Tilda Brightwater")
+    session_id = _session_id(user)
+
+    container = make_container(character.club, "Test Pack")
+    container.symbol = "🎁"
+    container.save()
+    names = ["Sword", "Shield", "Potion of Extraordinarily Long Lasting Healing", "Rope"]
+    for name in names:
+        item = Item.objects.create(club=character.club, name=name, symbol="⚔️", value_cp=100)
+        add_slot(container, [(item, 1, 1, 1)], chance_pct=100)
+    record(character, "award", [Line(item=container, quantity=1)], actor=character.owner.user)
+
+    detail_url = reverse(
+        "characters:detail", kwargs={"club_slug": DEMO_CLUB_SLUG, "pk": character.pk}
+    )
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport=viewport)
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(live_server.url + detail_url)
+            page.wait_for_load_state("networkidle")
+            page.evaluate(SAMPLER)
+
+            pack_row = page.locator('tr:has-text("Test Pack")')
+            pack_row.wait_for()
+            pack_row.locator('button:has-text("Open")').click()
+            page.wait_for_selector(MODAL_CONTENT, state="visible", timeout=5000)
+            page.locator(FANFARE_CONTAINER).wait_for(timeout=5000)
+            # The no-JS row is visible before the run arms; wait for the run first.
+            _wait_for(page, "window.__fanfare.samples > 0", timeout=15.0)
+            _wait_for(page, REVEAL_VISIBLE, timeout=15.0)
+
+            data = page.evaluate("window.__fanfare")
+            assert data["samples"] > 0
+            assert data["violations"] == []
+            final = page.evaluate(
+                "Array.from(document.querySelectorAll('[data-wm-reveal-item]'))"
+                ".map(function (el) { var r = el.getBoundingClientRect();"
+                " return [r.left, r.top]; })"
+            )
+            assert len(final) == len(names)
+            for last, now in zip(data["last"], final, strict=True):
+                assert abs(last[0] - now[0]) <= 2
+                assert abs(last[1] - now[1]) <= 2
+            icon = page.locator(".wm-fanfare-container-icon")
+            assert icon.is_visible()
         finally:
             browser.close()
 

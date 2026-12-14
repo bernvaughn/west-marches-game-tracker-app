@@ -1397,7 +1397,7 @@ A **player-written item** is a free-text entry on a character's inventory. It ha
 ### Loot fanfare
 
 **U164 Items pop out of the container.** As a player, I want the items I get from opening a container to pop out of it one after another, so opening a pack feels like opening a present. *(items, player_characters)*
-- After the server has rolled the contents (U109), the result modal shows the container's icon. The rolled items' icons pop out of it, one by one with a small bounce, and settle in a row with their names and quantities.
+- After the server has rolled the contents (U109), the result modal shows the container's icon. The rolled items' icons pop out of the bottom of it one by one, fall with a small bounce, and land in a centred row below it with their names and quantities. The row wraps on narrow screens, and the icon stays above the row.
 - The result is already decided before the animation starts, so it can never change it. A button replays the animation without rolling again (like D11).
 - Items found through an "unknown" slot show their real icon only after they are rolled, never in the preview (U110).
 - A sound toggle, off by default, matches the downtime wheel's. The page remembers the choice.
