@@ -1,0 +1,42 @@
+{% extends "shops/manage/manage_base.html" %}
+
+{% block title %}Add enchantment to {{ shop.name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+  <div class="col-12">
+    <h2>Add enchantment to {{ shop.name }}</h2>
+  </div>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  <div class="row">
+    <div class="col-12">
+      {{ form.non_field_errors }}
+      <div class="mb-3">
+        {{ form.enchantment.label_tag }}
+        {{ form.enchantment }}
+        {{ form.enchantment.errors }}
+      </div>
+      <div class="mb-3">
+        {{ form.quantity.label_tag }}
+        {{ form.quantity }}
+        {{ form.quantity.errors }}
+      </div>
+      <div class="mb-3">
+        {{ form.sell_percent.label_tag }}
+        {{ form.sell_percent }}
+        {{ form.sell_percent.errors }}
+      </div>
+      <div class="mb-3">
+        {{ form.buy_percent.label_tag }}
+        {{ form.buy_percent }}
+        {{ form.buy_percent.errors }}
+      </div>
+      <button type="submit" class="btn btn-primary">Add enchantment line</button>
+      <a href="{% url 'shops:manage_edit' shop.club.slug shop.pk %}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

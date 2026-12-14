@@ -1,13 +1,15 @@
 from django.contrib import admin
+from shops.models import Shop, ShopDepartment, ShopEnchantment, ShopStock
 
-from .models import FavoriteShop, Rotation, Shop, ShopDepartment, ShopStock, TownFixture
 
-
-class ShopStockInline(admin.TabularInline):
-    model = ShopStock
-    extra = 0
-    show_change_link = True
-    autocomplete_fields = ["item"]
+@admin.register(ShopEnchantment)
+class ShopEnchantmentAdmin(admin.ModelAdmin):
+    list_display = ["enchantment", "shop"]
+    list_filter = ["shop__club"]
+    search_fields = ["enchantment__name_pattern"]
+    ordering = ["shop__name", "enchantment"]
+    autocomplete_fields = ["enchantment"]
+    list_select_related = ["shop", "enchantment"]
 
 
 @admin.register(Shop)
@@ -19,21 +21,17 @@ class ShopAdmin(admin.ModelAdmin):
     autocomplete_fields = ["club"]
     date_hierarchy = "club__created"
     list_select_related = ["club"]
-    inlines = [ShopStockInline]
-    fieldsets = (
-        ("Main", {"fields": ("club", "name", "description")}),
-        (
-            "Keeper and pricing",
-            {"fields": ("keeper_name", "keeper_description", "sell_percent", "buy_percent")},
-        ),
-        (
-            "Appearance",
-            {
-                "fields": ("color", "silhouette", "building", "street_position", "symbol"),
-                "classes": ("collapse",),
-            },
-        ),
-    )
+    inlines = [ShopStockInline, ShopEnchantmentInline]
+
+
+@admin.register(ShopStock)
+class ShopStockAdmin(admin.ModelAdmin):
+    list_display = ["shop", "item", "bundle_units", "quantity"]
+    list_filter = ["shop__club"]
+    search_fields = ["shop__name", "item__name"]
+    ordering = ["shop", "item"]
+    autocomplete_fields = ["shop", "item"]
+    list_select_related = ["shop", "item"]
 
 
 @admin.register(TownFixture)
@@ -53,38 +51,11 @@ class ShopDepartmentAdmin(admin.ModelAdmin):
     list_select_related = ["shop", "tag"]
 
 
-@admin.register(ShopStock)
-class ShopStockAdmin(admin.ModelAdmin):
-    list_display = ["shop", "item", "bundle_units", "quantity"]
-    list_filter = ["shop__club"]
-    search_fields = ["shop__name", "item__name"]
-    ordering = ["shop", "item"]
-    autocomplete_fields = ["shop", "item"]
-    list_select_related = ["shop", "item"]
-
-
 @admin.register(Rotation)
 class RotationAdmin(admin.ModelAdmin):
     list_display = ["name", "club", "open_date", "close_date"]
     list_filter = ["club"]
     search_fields = ["name"]
-    date_hierarchy = "open_date"
     ordering = ["-open_date"]
     autocomplete_fields = ["club", "shops"]
     list_select_related = ["club"]
-
-
-@admin.register(FavoriteShop)
-class FavoriteShopAdmin(admin.ModelAdmin):
-    list_display = ["character", "content_object", "created_at"]
-    list_filter = ["character__club"]
-    search_fields = ["character__name"]
-    date_hierarchy = "created_at"
-    ordering = ["-created_at"]
-    autocomplete_fields = ["character"]
-    readonly_fields = ["created_at"]
-    list_select_related = ["character"]
-
-    def get_queryset(self, request):
-        qs = super().get_queryset(request)
-        return qs.prefetch_related("content_object")

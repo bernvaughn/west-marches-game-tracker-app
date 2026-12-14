@@ -1,0 +1,29 @@
+{% extends "shops/manage/manage_base.html" %}
+
+{% block title %}Remove enchantment line{% endblock %}
+
+{% block content %}
+<div class="row">
+  <div class="col-12">
+    <h2>Remove enchantment line</h2>
+  </div>
+</div>
+
+<p>Are you sure you want to remove the enchantment line for <strong>{{ line.enchantment.name_pattern }}</strong> from <strong>{{ shop.name }}</strong>?</p>
+
+<form method="post">
+  {% csrf_token %}
+  <div class="row">
+    <div class="col-12">
+      {{ form.non_field_errors }}
+      <div class="mb-3">
+        <p>Quantity: {{ line.quantity|default:"Unlimited" }}</p>
+        <p>Sell %: {{ line.sell_percent|default:"default" }}</p>
+        <p>Buy %: {{ line.buy_percent|default:"default" }}</p>
+      </div>
+      <button type="submit" class="btn btn-danger">Remove enchantment line</button>
+      <a href="{% url 'shops:manage_edit' shop.club.slug shop.pk %}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

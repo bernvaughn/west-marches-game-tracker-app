@@ -1,0 +1,5 @@
+summary = "Club admins can now manage enchantment lines on the shop form"
+audience = "admin"
+stories = ["U218", "U219"]
+agent_tools = []
+agent_fields = []

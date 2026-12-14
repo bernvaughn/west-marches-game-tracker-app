@@ -14,7 +14,11 @@ urlpatterns = [
         name="stall_favorite_toggle",
     ),
     path("<int:shop_id>/buy/<int:stock_id>/", buy.buy, name="buy"),
-    path("<int:shop_id>/enchant/<int:line_id>/", enchant.enchant, name="enchant"),
+    path(
+        "<int:shop_id>/enchant/<int:line_id>/",
+        enchant.enchant,
+        name="enchant",
+    ),
     path(
         "<int:shop_id>/remove-enchantment/<int:item_id>/",
         disenchant.remove_enchantment,
@@ -44,6 +48,21 @@ urlpatterns = [
         "manage/<int:shop_id>/stock/<int:stock_id>/remove/",
         manage.stock_remove,
         name="stock_remove",
+    ),
+    path(
+        "manage/<int:shop_id>/enchantments/new/",
+        manage.enchantment_line_add,
+        name="enchantment_line_add",
+    ),
+    path(
+        "manage/<int:shop_id>/enchantments/<int:line_id>/",
+        manage.enchantment_line_edit,
+        name="enchantment_line_edit",
+    ),
+    path(
+        "manage/<int:shop_id>/enchantments/<int:line_id>/remove/",
+        manage.enchantment_line_remove,
+        name="enchantment_line_remove",
     ),
     path("rotations/", rotations.rotation_list, name="rotation_list"),
     path("rotations/new/", rotations.rotation_create, name="rotation_create"),
