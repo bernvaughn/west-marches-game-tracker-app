@@ -74,7 +74,8 @@ SHEET_JS = """() => {
     .filter(tr => tr.querySelector('.wm-sheet-item-name'))
     .map(tr => {
       const name = tr.querySelector('.wm-sheet-item-name').cloneNode(true);
-      name.querySelectorAll('.wm-item-symbol, .wm-item-info, .wm-sheet-note').forEach(e => e.remove());
+      name.querySelectorAll('.wm-item-symbol, .wm-item-info, .wm-sheet-note')
+        .forEach(e => e.remove());
       const inline = tr.querySelector('.wm-sheet-owned-inline');
       const cells = [...tr.querySelectorAll('td.wm-col-optional')].map(td => td.textContent.trim());
       return {name: name.textContent.trim(), inline: inline ? inline.textContent.trim() : null,
@@ -291,7 +292,8 @@ def read_stock_rows(page) -> list[dict]:
         const m = bundleText.match(/bundle of (\d+)/);
         const bundle_units = m ? parseInt(m[1], 10) : 1;
         const clone = (itemTd.querySelector('.wm-stock-name') || itemTd).cloneNode(true);
-        clone.querySelectorAll('.wm-item-symbol, .wm-item-info, small, form').forEach(e => e.remove());
+        clone.querySelectorAll('.wm-item-symbol, .wm-item-info, small, form')
+          .forEach(e => e.remove());
         const item = clone.textContent.trim();
         const price = tds[1].textContent.trim();
         const weight = tds[2].textContent.trim()
@@ -1916,7 +1918,15 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
             checkbox.check()
             wait_until(lambda: checkbox.is_checked(), 3)
 
+        # Sell only the first row, so the dashboard check below still has junk to sell.
+        for i in range(1, rows.count()):
+            if rows.nth(i).is_checked():
+                rows.nth(i).uncheck()
+                page.wait_for_timeout(400)
+        page.wait_for_timeout(1000)
         total_cp = w.read_junk_total()
+        ticked_n = page.locator("#app-modal input[name='item']:checked").count()
+        w.ck("shop junk modal ticks", "rows ticked", ticked_n, ticked_n > 0)
         w.ck("shop junk modal total", "total > 0", total_cp, total_cp is not None and total_cp > 0)
 
         submit = page.locator('#app-modal .modal-content form button[type="submit"]')
