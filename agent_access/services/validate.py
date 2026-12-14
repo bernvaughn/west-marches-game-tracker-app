@@ -80,6 +80,18 @@ def validate_proposal(
                 admin_message = admin_only_message(connection, kind)
                 if admin_message is not None:
                     errors.append(admin_message)
+                if kind_key == "bundle":
+                    from ..change_kinds.bundle import bundle_admin_message, flat_to_children
+
+                    children = payload.get("children")
+                    if children is None:
+                        try:
+                            children = flat_to_children(payload)
+                        except ChangeInvalid:
+                            children = []
+                    child_message = bundle_admin_message(connection, children)
+                    if child_message is not None:
+                        errors.append(child_message)
 
         # Pending cap info (even if kind unknown, we can count)
         pending_count = ProposedChange.objects.filter(
