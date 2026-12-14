@@ -288,7 +288,7 @@ def test_stock_filter_at_390px(live_server):
         console = []
         page.on("console", lambda msg: console.append(msg.text))
         try:
-            page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/")
+            page.goto(f"{live_server.url}/c/{club.slug}/shops/{shop.id}/?view=table")
             page.wait_for_load_state("networkidle")
 
             # Balance shows

@@ -22,7 +22,7 @@ def url(name, club, *args):
 def test_amount_cell_has_wm_stock_qty(login, player, club, shop, always_open, stock):
     """The Amount <td> carries wm-stock-qty and the header string is unchanged."""
     c = login(player)
-    body = c.get(url("detail", club, shop.id)).content.decode()
+    body = c.get(url("detail", club, shop.id) + "?view=table").content.decode()
     assert '<th class="num">Amount in stock</th>' in body
     assert 'class="num wm-stock-qty"' in body
 
@@ -31,7 +31,7 @@ def test_amount_cell_has_wm_stock_qty(login, player, club, shop, always_open, st
 def test_inline_stock_under_item_name(login, player, club, shop, always_open, stock):
     """The Item cell carries wm-stock-qty-inline with the quantity."""
     c = login(player)
-    body = c.get(url("detail", club, shop.id)).content.decode()
+    body = c.get(url("detail", club, shop.id) + "?view=table").content.decode()
     assert 'class="wm-stock-qty-inline"' in body
     assert "d-block wm-stock-qty-inline" not in body
     assert "In stock: 2" in body
@@ -41,7 +41,7 @@ def test_inline_stock_under_item_name(login, player, club, shop, always_open, st
 def test_inline_stock_unlimited(login, player, club, shop, always_open, unlimited_stock):
     """An unlimited row shows "Unlimited" inline."""
     c = login(player)
-    body = c.get(url("detail", club, shop.id)).content.decode()
+    body = c.get(url("detail", club, shop.id) + "?view=table").content.decode()
     assert 'class="wm-stock-qty-inline"' in body
     assert "d-block wm-stock-qty-inline" not in body
     assert "Unlimited" in body
@@ -53,7 +53,7 @@ def test_sold_out_row_badge_inline_once(login, player, club, shop, always_open, 
     stock.quantity = 0
     stock.save()
     c = login(player)
-    body = c.get(url("detail", club, shop.id)).content.decode()
+    body = c.get(url("detail", club, shop.id) + "?view=table").content.decode()
     assert 'class="wm-stock-qty-inline"' in body
     assert "d-block wm-stock-qty-inline" not in body
     assert "Sold out" in body
@@ -67,7 +67,7 @@ def test_need_more_note_renders(login, player, club, shop, always_open, stock, c
     torch = Item.objects.create(club=club, name="Torch", value_cp=100)
     ShopStock.objects.create(shop=shop, item=torch, quantity=1, sell_percent=100)
     c = login(player)
-    body = c.get(url("detail", club, shop.id)).content.decode()
+    body = c.get(url("detail", club, shop.id) + "?view=table").content.decode()
     assert "wm-shop-need" in body
 
 

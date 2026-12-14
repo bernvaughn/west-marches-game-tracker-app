@@ -7,7 +7,6 @@ from django.urls import reverse
 
 from shops.view_mode import (
     COOKIE_NAME,
-    DEFAULT_VIEW,
     MAX_AGE,
     SHELVES,
     TABLE,
@@ -26,9 +25,9 @@ def url(name, club, *args):
 # --- current_view -----------------------------------------------------------
 
 
-def test_default_is_table():
+def test_default_is_shelves():
     request = RequestFactory().get("/")
-    assert current_view(request) == DEFAULT_VIEW
+    assert current_view(request) == SHELVES
 
 
 @pytest.mark.parametrize("value", VIEWS)
@@ -39,8 +38,8 @@ def test_valid_query_value(value):
 
 def test_valid_cookie_is_used():
     request = RequestFactory().get("/")
-    request.COOKIES[COOKIE_NAME] = SHELVES
-    assert current_view(request) == SHELVES
+    request.COOKIES[COOKIE_NAME] = TABLE
+    assert current_view(request) == TABLE
 
 
 def test_query_beats_cookie():
@@ -51,14 +50,14 @@ def test_query_beats_cookie():
 
 def test_bad_query_gives_default_not_cookie():
     request = RequestFactory().get("/?view=garbage")
-    request.COOKIES[COOKIE_NAME] = SHELVES
-    assert current_view(request) == DEFAULT_VIEW
+    request.COOKIES[COOKIE_NAME] = TABLE
+    assert current_view(request) == SHELVES
 
 
 def test_bad_cookie_gives_default():
     request = RequestFactory().get("/")
     request.COOKIES[COOKIE_NAME] = "garbage"
-    assert current_view(request) == DEFAULT_VIEW
+    assert current_view(request) == SHELVES
 
 
 # --- remember_view ----------------------------------------------------------
@@ -93,28 +92,28 @@ def test_remember_view_sets_nothing_without_query():
 def test_detail_view_mode(login, player, club, shop, always_open, stock):
     c = login(player)
     response = c.get(url("detail", club, shop.id))
-    assert response.context["view_mode"] == TABLE
+    assert response.context["view_mode"] == SHELVES
     assert response.context["rows"]
     assert response.context["shop_url"]
 
-    response = c.get(url("detail", club, shop.id) + "?view=shelves")
-    assert response.context["view_mode"] == SHELVES
-    assert response.cookies[COOKIE_NAME].value == SHELVES
+    response = c.get(url("detail", club, shop.id) + "?view=table")
+    assert response.context["view_mode"] == TABLE
+    assert response.cookies[COOKIE_NAME].value == TABLE
 
 
 def test_stock_fragment_default_and_query(login, player, club, shop, always_open, stock):
     c = login(player)
     response = c.get(url("stock_fragment", club, shop.id))
-    assert response.context["view_mode"] == TABLE
+    assert response.context["view_mode"] == SHELVES
     assert response.context["rows"]
     assert response.context["shop_url"]
 
-    response = c.get(url("stock_fragment", club, shop.id) + "?view=shelves")
-    assert response.context["view_mode"] == SHELVES
+    response = c.get(url("stock_fragment", club, shop.id) + "?view=table")
+    assert response.context["view_mode"] == TABLE
 
 
 def test_stock_fragment_honours_cookie(login, player, club, shop, always_open, stock):
     c = login(player)
-    c.cookies[COOKIE_NAME] = SHELVES
+    c.cookies[COOKIE_NAME] = TABLE
     response = c.get(url("stock_fragment", club, shop.id))
-    assert response.context["view_mode"] == SHELVES
+    assert response.context["view_mode"] == TABLE

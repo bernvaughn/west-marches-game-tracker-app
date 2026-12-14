@@ -3,9 +3,6 @@
   {% if all_sold_out %}
 <p class="wm-sold-out-banner" role="status">Everything here has been sold.</p>
   {% endif %}
-  {% if view_mode == "shelves" and shelves %}
-    {% include "shops/browse/_shelves.html" with shelves=shelves stock_character=stock_character shop=shop %}
-  {% else %}
   {% if stock_character %}
 <div class="wm-shop-balance" role="status">
   Balance: {{ stock_coins.owned|coins }}
@@ -13,7 +10,10 @@
     <span class="wm-shop-held">({{ stock_coins.held|coins }} held)</span>
   {% endif %}
 </div>
-{% endif %}
+  {% endif %}
+  {% if view_mode == "shelves" and shelves %}
+    {% include "shops/browse/_shelves.html" with shelves=shelves stock_character=stock_character shop=shop %}
+  {% else %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-shop-stock">
   <thead><tr><th>Item</th><th class="num">Price</th><th class="num wm-col-optional">Weight</th><th class="num">Amount in stock</th><th><span class="visually-hidden">Buy</span></th></tr></thead>
   <tbody>
