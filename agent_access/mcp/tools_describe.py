@@ -430,7 +430,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
 
     # 16. Bundle rule in words
     bundle_rule = (
-        "propose_bundle takes one child list of at most 25 children: item_retires, "
+        "propose_bundle takes one child list of at most 25 children: character_options "
+        "(club admin only: new or changed species, classes and backgrounds; a starting "
+        "class or background entry in the bundle may name the new option), item_retires, "
         "item_updates, items (new items), shops, stock, at most one rotation, at most "
         "one downtime action, at most one quest, and starting_entries. Children apply in order: "
         "item retires, then item updates, then new items, then shops, stock, the "

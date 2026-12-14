@@ -171,7 +171,8 @@ def _build_unsaved_entry(club, template_id, bg_name, coins_cp, lines_data):
         return None
     bg = Background.objects.filter(club=club, name__iexact=bg_name, is_active=True).first()
     if not bg:
-        return None
+        # A background the same bundle adds does not exist yet: preview an unsaved one.
+        bg = Background(name=bg_name, club=club)
     entry = StartingEquipmentBackgroundEntry(
         template=template,
         background_option=bg,

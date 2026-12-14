@@ -65,6 +65,7 @@ def _serialize_children(change: ProposedChange) -> list[dict[str, Any]]:
 def propose_bundle(
     ctx,
     mcp_ctx: Context,
+    character_options: list[dict] | None = None,
     item_retires: list[dict] | None = None,
     item_updates: list[dict] | None = None,
     items: list[dict] | None = None,
@@ -78,8 +79,16 @@ def propose_bundle(
     idempotency_key: str = "",
     starting_entries: list[dict] | None = None,
 ) -> dict[str, Any]:
-    """Propose items, shops, stock, rotations, actions, quests and starting equipment
-    for approval in one bundle.
+    """Propose items, shops, stock, rotations, actions, quests, starting equipment and
+    new character options for approval in one bundle.
+
+    Each ``character_options`` entry (club admin's connection only) takes a ``kind``
+    (``character_option_create`` or ``character_option_update``), the fields of the
+    matching ``propose_character_option`` tool and an optional ``temp_id`` (default
+    ``$option1``, ``$option2``...). A ``starting_class_entry`` or
+    ``starting_background_entry`` in the same bundle names the new class or
+    background by its name, so the option need not exist first. Options are
+    created first, approve before their entries and undo after them.
 
     Each ``item_retires`` entry retires an existing catalogue item: it takes the
     ``propose_item_retire`` fields (``name``) plus an optional ``temp_id``
@@ -193,6 +202,8 @@ def propose_bundle(
     if quest is not None:
         flat["quest"] = quest
 
+    if character_options is not None:
+        flat["character_options"] = character_options
     if starting_entries is not None:
         flat["starting_entries"] = starting_entries
 
@@ -203,8 +214,8 @@ def propose_bundle(
 
     if not children_raw:
         raise ToolError(
-            "A bundle needs 1 or more children: provide item_retires, item_updates, "
-            "items, shops, stock, a rotation, an action, a quest or starting_entries."
+            "A bundle needs 1 or more children: provide character_options, item_retires, "
+            "item_updates, items, shops, stock, a rotation, an action, a quest or starting_entries."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")
