@@ -8,17 +8,23 @@ undo restores them.
 
 from django.db import transaction
 
-from starting_equipment.models import StartingEquipmentLevelCoins, StartingEquipmentTemplate
+from starting_equipment.models import StartingEquipmentLevelCoins
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
-from .starting_common import format_cp, group_level_bands, template_for_apply
+from .starting_common import (
+    band_label,
+    format_cp,
+    group_level_bands,
+    resolve_band_template,
+    template_for_apply,
+    template_for_undo,
+)
 from .starting_level_grant import (
+    BAND_FALLBACK,
     BASE_KEYS,
     _check_not_stale,
-    band_label,
     preview_for_kind,
-    resolve_level_template,
     row_dicts,
     rows_in_range,
     snapshot_rows,
@@ -46,7 +52,7 @@ def validate(club, raw: dict) -> dict:
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
-    template, active_id = resolve_level_template(club, raw)
+    template, active_id = resolve_band_template(club, raw)
     min_level, max_level = validate_levels(raw)
     bands = group_level_bands(template_rows(template))
     if not any(band.min_level == min_level and band.max_level == max_level for band in bands):
@@ -107,15 +113,7 @@ def undo(change, actor) -> None:
         raise ChangeNotUndoable("Only approved changes can be undone")
 
     payload = change.effective_payload or {}
-    template_id = payload.get("template_id")
-    template = (
-        StartingEquipmentTemplate.objects.for_club(change.club).filter(pk=template_id).first()
-        if isinstance(template_id, int) and not isinstance(template_id, bool)
-        else None
-    )
-    if template is None:
-        name = payload.get("template_name") or f"id={template_id}"
-        raise ChangeNotUndoable(f'The template "{name}" no longer exists.')
+    template = template_for_undo(change)
 
     applied = change.applied or {}
     min_level = applied.get("min_level", payload["min_level"])
@@ -151,7 +149,7 @@ def preview(change):
 
 def summary(change) -> str:
     payload = change.effective_payload or {}
-    label = band_label(payload.get("min_level"), payload.get("max_level"))
+    label = band_label(payload.get("min_level"), payload.get("max_level"), BAND_FALLBACK)
     template_name = payload.get("template_name", "unknown template")
     return f"{LABEL}: {label} ({template_name})"
 

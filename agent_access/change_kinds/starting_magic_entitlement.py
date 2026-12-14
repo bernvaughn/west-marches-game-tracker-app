@@ -12,11 +12,17 @@ from django.db import transaction
 from agent_access.mcp.limits import MAGIC_BANDS, MAX_LINE_QUANTITY
 from items.rarity import Rarity
 from starting_equipment.magic import MAGIC
-from starting_equipment.models import MagicEntitlement, StartingEquipmentTemplate
+from starting_equipment.models import MagicEntitlement
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
-from .starting_common import active_template, resolve_template, template_for_apply
+from .starting_common import (
+    band_label,
+    is_int,
+    resolve_band_template,
+    template_for_apply,
+    template_for_undo,
+)
 
 KIND_KEY = "starting_magic_entitlement"
 LABEL = "Starting magic entitlement"
@@ -40,17 +46,8 @@ BASE_KEYS = {
     "min_level",
     "max_level",
 }
+BAND_FALLBACK = "Magic band"
 ENTITLEMENT_KEYS = BASE_KEYS | {"rarities"}
-
-
-def _is_int(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def band_label(min_level, max_level) -> str:
-    if _is_int(min_level) and _is_int(max_level):
-        return f"Levels {min_level}-{max_level}"
-    return "Magic band"
 
 
 def rarity_label(rarity: str) -> str:
@@ -60,58 +57,6 @@ def rarity_label(rarity: str) -> str:
         return str(rarity)
 
 
-def resolve_magic_template(club, raw: dict):
-    """Resolve the proposal template from `template` or `template_id`.
-
-    A `template` value is matched by name first (case-insensitive), then by id
-    when the value is all digits, so the remove router can pass an int id.
-    Returns (template, active_template_id). A given `active_template_id` is
-    kept so the review page can still report an active-template change after an
-    admin edit round trip.
-    """
-    template_id = raw.get("template_id")
-    if template_id is not None:
-        if not _is_int(template_id):
-            raise ChangeInvalid("template_id must be a whole number.")
-        template = StartingEquipmentTemplate.objects.for_club(club).filter(pk=template_id).first()
-        if template is None:
-            raise ChangeInvalid(
-                f"Unknown starting equipment template id {template_id} in this club."
-            )
-    else:
-        value = raw.get("template")
-        if value is None or (isinstance(value, str) and not value.strip()):
-            resolved = resolve_template(club, "")
-            template = resolved["template"]
-        else:
-            if isinstance(value, bool) or not isinstance(value, (str, int)):
-                raise ChangeInvalid("template must be a template name or id.")
-            text = str(value).strip()
-            template = (
-                StartingEquipmentTemplate.objects.for_club(club).filter(name__iexact=text).first()
-            )
-            if template is None and text.isdigit():
-                template = (
-                    StartingEquipmentTemplate.objects.for_club(club).filter(pk=int(text)).first()
-                )
-            if template is None:
-                # Raises the shared unknown-template message that lists names.
-                resolve_template(club, text)
-
-    given_active = raw.get("active_template_id")
-    if given_active is not None:
-        if not _is_int(given_active):
-            raise ChangeInvalid("active_template_id must be a whole number.")
-        active_id = given_active
-    elif "active_template_id" in raw:
-        active_id = None
-    else:
-        active = active_template(club)
-        active_id = active.pk if active else None
-
-    return template, active_id
-
-
 def validate_band(raw: dict) -> tuple[int, int]:
     min_level = raw.get("min_level")
     max_level = raw.get("max_level")
@@ -119,9 +64,9 @@ def validate_band(raw: dict) -> tuple[int, int]:
         raise ChangeInvalid("min_level is required.")
     if max_level is None:
         raise ChangeInvalid("max_level is required.")
-    if not _is_int(min_level):
+    if not is_int(min_level):
         raise ChangeInvalid("min_level must be a whole number.")
-    if not _is_int(max_level):
+    if not is_int(max_level):
         raise ChangeInvalid("max_level must be a whole number.")
     if (min_level, max_level) in BANDS:
         return min_level, max_level
@@ -232,15 +177,7 @@ def undo_band(change) -> None:
         raise ChangeNotUndoable("Only approved changes can be undone")
 
     payload = change.effective_payload or {}
-    template_id = payload.get("template_id")
-    template = (
-        StartingEquipmentTemplate.objects.for_club(change.club).filter(pk=template_id).first()
-        if _is_int(template_id)
-        else None
-    )
-    if template is None:
-        name = payload.get("template_name") or f"id={template_id}"
-        raise ChangeNotUndoable(f'The template "{name}" no longer exists.')
+    template = template_for_undo(change)
 
     min_level = payload["min_level"]
     max_level = payload["max_level"]
@@ -275,7 +212,7 @@ def diff_magic(change, after_rarities) -> list[DiffRow]:
     before = (change.before or {}).get("rarities", [])
     min_level = payload.get("min_level")
     max_level = payload.get("max_level")
-    rows = [DiffRow(label=band_label(min_level, max_level), before="", after="")]
+    rows = [DiffRow(label=band_label(min_level, max_level, BAND_FALLBACK), before="", after="")]
     before_counts = _rarity_counts(before)
     after_counts = _rarity_counts(after_rarities)
     for rarity in MAGIC_RARITIES:
@@ -311,7 +248,7 @@ def preview_magic(change, after_rarities) -> tuple[str, dict]:
     ctx = review_context(change, [], [])
     payload = change.effective_payload or {}
     before = (change.before or {}).get("rarities", [])
-    label = band_label(payload.get("min_level"), payload.get("max_level"))
+    label = band_label(payload.get("min_level"), payload.get("max_level"), BAND_FALLBACK)
     template_name = payload.get("template_name", "")
     ctx["before_blocks"] = [_magic_block(template_name, label, before)] if before else []
     ctx["after_blocks"] = (
@@ -327,7 +264,7 @@ def validate(club, raw: dict) -> dict:
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
-    template, active_id = resolve_magic_template(club, raw)
+    template, active_id = resolve_band_template(club, raw)
     min_level, max_level = validate_band(raw)
     rarities = validate_rarities(raw.get("rarities"))
     return {
@@ -362,7 +299,7 @@ def preview(change):
 
 def summary(change) -> str:
     payload = change.effective_payload or {}
-    label = band_label(payload.get("min_level"), payload.get("max_level"))
+    label = band_label(payload.get("min_level"), payload.get("max_level"), BAND_FALLBACK)
     rarities = payload.get("rarities", [])
     counts = ", ".join(f"{row['count']} {row['rarity']}" for row in rarities)
     template_name = payload.get("template_name", "unknown template")
