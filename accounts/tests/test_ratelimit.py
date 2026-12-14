@@ -288,12 +288,20 @@ WL_CACHE_SETTINGS = {
 }
 
 
+WL_ATTEMPTS = 2
+WL_WINDOW = 90
+
+
 def wl(club):
     return reverse("accounts:whitelist", args=[club.slug])
 
 
 @pytest.mark.story("U1")
-@override_settings(CACHES=WL_CACHE_SETTINGS)
+@override_settings(
+    CACHES=WL_CACHE_SETTINGS,
+    RATELIMIT_WHITELIST_ATTEMPTS=WL_ATTEMPTS,
+    RATELIMIT_WHITELIST_WINDOW=WL_WINDOW,
+)
 def test_whitelist_get_does_not_count_toward_limit(club, club_admin, login):
     """GET requests to whitelist page do not count toward the limit."""
     cache.clear()
@@ -302,39 +310,54 @@ def test_whitelist_get_does_not_count_toward_limit(club, club_admin, login):
     for _ in range(5):
         resp = client.get(wl(club))
         assert resp.status_code == 200, f"GET failed: {resp.content.decode()[:200]}"
-    # A POST should still work (first POST)
-    resp = client.post(wl(club), {"email": "new@example.com", "display_name": "New"})
-    assert resp.status_code == 200
+    for i in range(WL_ATTEMPTS):
+        resp = client.post(wl(club), {"email": f"new{i}@example.com", "display_name": f"New{i}"})
+        assert resp.status_code == 200
+    assert client.post(wl(club)).status_code == 429
+    assert client.get(wl(club)).status_code == 200
 
 
 @pytest.mark.story("U1")
-@override_settings(CACHES=WL_CACHE_SETTINGS)
-def test_whitelist_post_counts_toward_limit(club, club_admin, login):
-    """POST requests to whitelist page count toward the limit (3 per hour)."""
+@override_settings(
+    CACHES=WL_CACHE_SETTINGS,
+    RATELIMIT_WHITELIST_ATTEMPTS=WL_ATTEMPTS,
+    RATELIMIT_WHITELIST_WINDOW=WL_WINDOW,
+)
+def test_whitelist_post_counts_toward_limit(club, club_admin, player, login):
+    """Each admin has a separate budget under the configured POST limit."""
     cache.clear()
     client = login(club_admin)
-    # First 3 POSTs succeed
-    for i in range(3):
-        resp = client.post(wl(club), {"email": f"post{i}@example.com", "display_name": f"Post{i}"})
+    url = wl(club)
+    for i in range(WL_ATTEMPTS):
+        resp = client.post(url, {"email": f"post{i}@example.com", "display_name": f"Post{i}"})
         assert resp.status_code == 200, f"POST {i} failed: {resp.content.decode()[:200]}"
-    # 4th POST gets 429
-    resp = client.post(wl(club), {"email": "post4@example.com", "display_name": "Post4"})
+    extra_post = {"email": "extra@example.com", "display_name": "Extra"}
+    resp = client.post(url, extra_post)
     assert resp.status_code == 429
-    assert resp["Retry-After"]
+    assert resp["X-RateLimit-Limit"] == str(WL_ATTEMPTS)
+    assert resp["X-RateLimit-Remaining"] == "0"
+    assert resp["Retry-After"] == str(WL_WINDOW)
     body = resp.content.decode()
     assert "Too many attempts" in body
     assert "wait" in body.lower()
     assert "Back" in body
 
+    Membership.objects.filter(club=club, user=player).update(is_club_admin=True)
+    assert login(player).post(url, extra_post).status_code == 200
+
 
 @pytest.mark.story("U1")
-@override_settings(CACHES=WL_CACHE_SETTINGS)
+@override_settings(
+    CACHES=WL_CACHE_SETTINGS,
+    RATELIMIT_WHITELIST_ATTEMPTS=WL_ATTEMPTS,
+    RATELIMIT_WHITELIST_WINDOW=WL_WINDOW,
+)
 def test_whitelist_429_page_has_correct_structure(club, club_admin, login):
     """The 429 page for whitelist extends base.html and has required elements."""
     cache.clear()
     client = login(club_admin)
     # Exhaust the limit
-    for i in range(3):
+    for i in range(WL_ATTEMPTS):
         client.post(wl(club), {"email": f"struct{i}@example.com", "display_name": f"Struct{i}"})
     resp = client.post(wl(club), {"email": "struct4@example.com", "display_name": "Struct4"})
     assert resp.status_code == 429

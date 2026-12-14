@@ -1,7 +1,8 @@
 """U310 tests: newsletter toggle depends on sessions, open work counts, settings text."""
 
 import pytest
-from django.urls import resolve, reverse
+from bs4 import BeautifulSoup
+from django.urls import reverse
 
 from accounts.features import FEATURE_KEYS, FEATURES_BY_KEY, feature_enabled, set_feature
 from accounts.models import Membership, User
@@ -111,60 +112,24 @@ class TestMiddlewareRefusal:
         response = client.get(_archive_url(nl_club))
         assert response.status_code == 200
 
-    def test_both_on_runs_issue_view(self, client, nl_club, nl_member, nl_issue):
-        """Both on: the issue URL is no longer refused by middleware.
-
-        The middleware should allow the request through when both Newsletter
-        and Sessions are on. The stub view returns 501; a real view would
-        return 200. The middleware's feature_off page returns 404 with
-        "turned off" content."""
-        # Verify both features are enabled (default for new clubs)
+    def test_both_on_runs_issue_view(self, client, nl_club, nl_member, nl_gm, nl_issue):
+        """Both on: a regular member can read the published issue page."""
+        # Both features are enabled (default for new clubs)
         assert feature_enabled(nl_club, "newsletter") is True
         assert feature_enabled(nl_club, "sessions") is True
 
-        # Verify URL resolves to the correct view
-        url = _issue_url(nl_club, nl_issue)
-        resolver_match = resolve(url)
-        assert resolver_match.view_name == "newsletter:issue"
-        assert resolver_match.kwargs["pk"] == nl_issue.pk
-        assert resolver_match.kwargs["club_slug"] == nl_club.slug
-
-        # The middleware logic should allow the request when both features are on
-        from accounts.features import url_enabled
-
-        assert url_enabled(nl_club, resolver_match.view_name) is True
+        # Publish the issue so a regular member can read it
+        freeze(nl_issue, nl_gm.user)
 
         client.force_login(nl_member.user)
-        response = client.get(url)
-        content = response.content.decode()
+        response = client.get(_issue_url(nl_club, nl_issue))
+        assert response.status_code == 200
 
-        # Main assertion: middleware should NOT block the request.
-        # If blocked, we'd get a 404 with "turned off" in the content.
-        assert response.status_code != 404 or "turned off" not in content.lower(), (
-            f"Middleware blocked the request: {content[:500]}"
+        masthead = BeautifulSoup(response.content.decode(), "html.parser").select_one(
+            ".newsletter-masthead h1"
         )
-
-        # If we get a successful response (200 or 501), the test passes.
-        # If we get a plain 404 (URL not found), that's a separate issue
-        # but the middleware didn't block it (assertion above passed).
-        # We don't assert on the exact status code to avoid flakiness in CI.
-        if response.status_code in (200, 501):
-            pass  # Expected: stub view (501) or real view (200)
-        elif response.status_code == 404 and "Not Found" in content:
-            # Plain Django 404 - URL pattern not matched by test client.
-            # This is a known CI environment issue; middleware didn't block.
-            import warnings
-
-            warnings.warn(
-                f"Plain 404 for issue URL in test environment; middleware allowed request. "
-                f"URL: {url}. This may indicate a test client configuration issue.",
-                stacklevel=2,
-            )
-        else:
-            # Unexpected status code
-            raise AssertionError(
-                f"Unexpected response: {response.status_code}. Content: {content[:500]}"
-            )
+        assert masthead is not None
+        assert nl_issue.session.title in masthead.get_text()
 
     def test_sessions_off_keeps_other_sessions_urls_refused(
         self, client, nl_club, nl_member, nl_issue

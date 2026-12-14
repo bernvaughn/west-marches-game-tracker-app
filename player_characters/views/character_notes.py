@@ -1,7 +1,8 @@
 """Item note editor (U122): a player's private note on one inventory item.
 
-Only the character's owner may open or submit this form. Game masters, club
-admins and site admins read the note on the character sheet but cannot edit it.
+Only the character's owner may add or change a note. Game masters, club admins
+and site admins who can see the inventory may read a note as plain text, but
+never edit it.
 """
 
 from django.contrib import messages
@@ -26,11 +27,19 @@ def note(request, club_slug, pk, item_pk):
     character = club_get_object_or_404(request, Character, pk=pk)
     item = club_get_object_or_404(request, Item, pk=item_pk)
     require_inventory_access(request.user, character)
-    if not owns_character(request.user, character):
-        raise PermissionDenied
+    owner = owns_character(request.user, character)
     owned = item_quantities(character).get(item.pk, 0)
     if owned < 1:
         raise Http404("The character owns none of this item.")
+    text = item_notes(character).get(item.pk, "")
+    read_only = not owner
+    if read_only:
+        # Authorised readers (game master, club admin, site admin) see the
+        # note as plain text. Without a note there is nothing to show.
+        if not text:
+            raise Http404("This item has no note.")
+        if request.method == "POST":
+            raise PermissionDenied
     sheet = redirect("characters:detail", club_slug=club_slug, pk=character.pk)
     sheet_url = sheet.url
     if request.method == "POST":
@@ -47,10 +56,16 @@ def note(request, club_slug, pk, item_pk):
                     messages.success(request, f"Saved note for {item}.")
                 return htmx_or_redirect(request, sheet_url)
     else:
-        form = NoteForm(initial={"text": item_notes(character).get(item.pk, "")})
+        form = NoteForm(initial={"text": text})
     return render_modal_or_page(
         request,
         "player_characters/characters/_note_modal.html",
         "player_characters/characters/note.html",
-        {"character": character, "item": item, "form": form},
+        {
+            "character": character,
+            "item": item,
+            "form": form,
+            "read_only": read_only,
+            "note_text": text,
+        },
     )
