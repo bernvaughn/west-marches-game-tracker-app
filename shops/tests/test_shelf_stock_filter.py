@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import Membership
 from items.models import Item
@@ -90,8 +91,8 @@ def test_need_cue_when_dearer(login, club, shop, always_open, character, rope):
     record(character, "award", [Line(coins=50)])  # 50 cp available
     stock_rows(shop, [(rope, 2)])  # 100 cp price
     c = login(character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
-    assert "Need" not in body
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    assert "Need 5 sp more" in body
     assert 'data-afford="0"' in body
 
 
@@ -99,7 +100,7 @@ def test_no_cue_when_affordable(login, club, shop, always_open, rich_character, 
     # rich_character has 1000 cp; torch costs 10 cp
     stock_rows(shop, [(torch, 2)])
     c = login(rich_character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
     assert "Need" not in body
     assert 'data-afford="1"' in body
 
@@ -108,7 +109,7 @@ def test_exactly_affordable_no_cue(login, club, shop, always_open, character, ro
     record(character, "award", [Line(coins=100)])  # 100 cp available
     stock_rows(shop, [(rope, 2)])  # 100 cp price
     c = login(character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
     assert "Need" not in body
     assert 'data-afford="1"' in body
 
@@ -121,18 +122,18 @@ def test_dead_character_no_cue_no_afford(login, club, shop, always_open, charact
     record(character, "award", [Line(coins=50)])
     stock_rows(shop, [(rope, 2)])  # 100 cp
     c = login(character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
     assert "Need" not in body
     assert "I can afford" not in body
 
 
 def test_archived_character_no_cue_no_afford(login, club, shop, always_open, character, rope):
-    character.archived_at = date.today()
+    character.archived_at = timezone.now()
     character.save()
     record(character, "award", [Line(coins=50)])
     stock_rows(shop, [(rope, 2)])  # 100 cp
     c = login(character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
     assert "Need" not in body
     assert "I can afford" not in body
 
@@ -144,7 +145,7 @@ def test_search_box_absent_under_10_rows(login, club, shop, always_open, charact
     items = [Item.objects.create(club=club, name=f"Item {i}", value_cp=10) for i in range(9)]
     stock_rows(shop, [(it, 1) for it in items])
     c = login(character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("detail", club, shop.id)).content.decode()
     assert 'id="shop-stock-q"' not in body
 
 
@@ -152,7 +153,7 @@ def test_search_box_present_at_10_rows(login, club, shop, always_open, character
     items = [Item.objects.create(club=club, name=f"Item {i}", value_cp=10) for i in range(10)]
     stock_rows(shop, [(it, 1) for it in items])
     c = login(character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("detail", club, shop.id)).content.decode()
     assert 'id="shop-stock-q"' in body
 
 
@@ -160,9 +161,10 @@ def test_search_box_present_at_10_rows(login, club, shop, always_open, character
 
 
 def test_afford_box_present_for_living(login, club, shop, always_open, character, rope):
+    record(character, "award", [Line(coins=1000)])
     stock_rows(shop, [(rope, 1)])
     c = login(character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("detail", club, shop.id)).content.decode()
     assert "I can afford" in body
 
 
@@ -209,7 +211,7 @@ def test_sold_out_row_not_affordable_no_cue(login, club, shop, always_open, char
     record(character, "award", [Line(coins=1000)])  # plenty of coins
     ShopStock.objects.create(shop=shop, item=rope, quantity=0, sell_percent=100)
     c = login(character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
     assert 'data-afford="0"' in body
     assert "Need" not in body
 
@@ -220,7 +222,7 @@ def test_sold_out_row_not_affordable_no_cue(login, club, shop, always_open, char
 def test_no_items_match_when_search_nothing(login, club, shop, always_open, character, rope):
     stock_rows(shop, [(rope, 2)])
     c = login(character.owner.user)
-    body = visible_text(c.get(url("stock_fragment", club, shop.id)))
+    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
     assert 'class="wm-shop-no-matches"' in body
     assert "hidden" in body
 
