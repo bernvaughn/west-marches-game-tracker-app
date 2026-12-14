@@ -11,6 +11,7 @@ from downtime.models import (
     AdventureOutcome,
     AdventurePrompt,
     AdventureRun,
+    AdventureRunStep,
     DowntimeAction,
     DowntimeEntry,
 )
@@ -1022,10 +1023,7 @@ def test_tree_to_dict_serialization():
     assert result["prompts"][0]["is_root"] is True
     assert "key" in result["prompts"][0]
     assert len(result["prompts"][0]["choices"]) == 1
-    assert (
-        result["prompts"][0]["choices"][0]["goes_to"]["prompt"]["key"]
-        == result["prompts"][1]["key"]
-    )
+    assert result["prompts"][0]["choices"][0]["goes_to"]["prompt"] == result["prompts"][1]["key"]
 
     assert result["prompts"][1]["text"] == "Next"
     assert len(result["prompts"][1]["choices"]) == 1
@@ -1401,3 +1399,116 @@ def test_keyed_tree_reports_ambiguous_keys_and_empty_outcomes(club):
         "prompts[2]",
         "prompts[2].key",
     }
+
+
+@pytest.mark.story("D13")
+@pytest.mark.parametrize("unfinished", [False, True])
+def test_keyed_save_replaces_only_omitted_choice(club, character, unfinished):
+    action = DowntimeAction.objects.create(club=club, name="Explore", cost=1)
+    root = _prompt("root")
+    root["is_root"] = True
+    root["choices"] = [_ending() | {"label": "Drop"}, _ending() | {"label": "Keep"}]
+    save_tree(action, {"prompts": [root]})
+
+    before = tree_to_dict(action)
+    root = before["prompts"][0]
+    drop, keep = root["choices"]
+    edited = {"prompts": [root | {"choices": [keep, _ending() | {"label": "Add"}]}]}
+    assert validate_tree(action, edited) == []
+    if unfinished:
+        run = AdventureRun.objects.create(
+            character=character, action=action, current_prompt_id=root["id"]
+        )
+        AdventureRunStep.objects.create(
+            run=run,
+            prompt_id=root["id"],
+            choice_id=drop["id"],
+            order=0,
+            prompt_text=root["text"],
+            choice_label=drop["label"],
+        )
+        with pytest.raises(ValidationError, match="1 unfinished run"):
+            save_tree(action, edited)
+        assert tree_to_dict(action) == before
+        return
+
+    save_tree(action, edited)
+
+    retained, added = tree_to_dict(action)["prompts"][0]["choices"]
+    assert retained == keep
+    assert added["label"] == "Add"
+    assert added["id"] not in {drop["id"], keep["id"]}
+    assert not AdventureChoice.objects.filter(pk=drop["id"]).exists()
+
+
+@pytest.mark.story("D13")
+def test_keyed_save_swaps_retained_choices_outcomes(club):
+    action = DowntimeAction.objects.create(club=club, name="Explore", cost=1)
+    root = _prompt("root") | {
+        "is_root": True,
+        "choices": [_ending(coins=1), _ending(coins=2)],
+    }
+    save_tree(action, {"prompts": [root]})
+    edited = tree_to_dict(action)
+    first, second = edited["prompts"][0]["choices"]
+    first["goes_to"], second["goes_to"] = second["goes_to"], first["goes_to"]
+    assert validate_tree(action, edited) == []
+
+    save_tree(action, edited)
+
+    assert tree_to_dict(action) == edited
+    assert AdventureOutcome.objects.filter(action=action).count() == 2
+
+
+@pytest.mark.story("D13")
+def test_keyed_read_resaves_two_prompts_with_secret_reward(club):
+    action = DowntimeAction.objects.create(club=club, name="Explore", cost=1)
+    root = _prompt("root", "child") | {"is_root": True}
+    child = _prompt("child") | {"choices": [_ending(shown=False)]}
+    save_tree(action, {"prompts": [root, child]})
+
+    before = tree_to_dict(action, include_secret=True)
+    assert validate_tree(action, before) == []
+    reward = before["prompts"][1]["choices"][0]["goes_to"]["outcome"]["entries"][0]
+    assert reward["shown"] is False
+
+    save_tree(action, before)
+
+    assert tree_to_dict(action, include_secret=True) == before
+
+
+@pytest.mark.story("D13")
+def test_keyed_save_uses_first_prompt_as_root_and_keeps_its_id(club):
+    action = DowntimeAction.objects.create(club=club, name="Explore", cost=1)
+    save_tree(action, {"prompts": [_prompt("root", "child"), _prompt("child")]})
+    root_id = action.prompts.get(is_root=True).id
+    edited = tree_to_dict(action)
+    for prompt in edited["prompts"]:
+        del prompt["is_root"]
+    edited["prompts"][0]["text"] = "Explore again?"
+
+    save_tree(action, edited)
+
+    root = action.prompts.get(is_root=True)
+    assert root.id == root_id
+    assert root.text == "Explore again?"
+
+
+@pytest.mark.story("D13")
+def test_keyed_save_replaces_and_restores_root(club):
+    action = DowntimeAction.objects.create(club=club, name="Explore", cost=1)
+    save_tree(action, {"prompts": [_prompt("original") | {"is_root": True}]})
+    before = tree_to_dict(action)
+    original = before["prompts"][0]
+    replacement = _prompt("replacement", original["key"]) | {"is_root": True}
+
+    save_tree(action, {"prompts": [replacement, original | {"is_root": False}]})
+
+    new_root = action.prompts.get(is_root=True)
+    assert new_root.id != original["id"]
+    assert new_root.choices.get().next_prompt_id == original["id"]
+
+    save_tree(action, before)
+
+    assert action.prompts.get(is_root=True).id == original["id"]
+    assert tree_to_dict(action) == before
