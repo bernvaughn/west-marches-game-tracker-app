@@ -17,11 +17,6 @@ def _url(name, club, *args):
 
 
 @pytest.fixture
-def admin_client(login, club_admin):
-    return login(club_admin)
-
-
-@pytest.fixture
 def req_item(club):
     """Item for requirements."""
     return Item.objects.create(club=club, name="Wolf Pelt", value_cp=100)
@@ -85,7 +80,7 @@ def test_requirement_form_queryset_club_scoped(club, other_club, req_item):
 
 
 @pytest.mark.story("S3")
-def test_saved_requirement_data_identical(admin_client, club, req_item):
+def test_saved_requirement_data_identical(club_admin_client, club, req_item):
     """POSTing to create a quest saves requirement data identically to before."""
     data = {
         "name": "Test Quest",
@@ -102,7 +97,7 @@ def test_saved_requirement_data_identical(admin_client, club, req_item):
         "rew-MAX_NUM_FORMS": "1000",
         "rew-0-coins_pp": "1",
     }
-    response = admin_client.post(_url("create", club), data)
+    response = club_admin_client.post(_url("create", club), data)
     assert response.status_code == 302
 
     q = Quest.objects.get(name="Test Quest")
@@ -112,7 +107,7 @@ def test_saved_requirement_data_identical(admin_client, club, req_item):
 
 
 @pytest.mark.story("S3")
-def test_saved_reward_data_identical(admin_client, club, reward_item):
+def test_saved_reward_data_identical(club_admin_client, club, reward_item):
     """POSTing to create a quest saves reward data identically to before."""
     data = {
         "name": "Test Quest",
@@ -132,7 +127,7 @@ def test_saved_reward_data_identical(admin_client, club, reward_item):
         "rew-0-coins_pp": "",
         "rew-1-coins_gp": "5",
     }
-    response = admin_client.post(_url("create", club), data)
+    response = club_admin_client.post(_url("create", club), data)
     assert response.status_code == 302
 
     q = Quest.objects.get(name="Test Quest")
@@ -146,10 +141,10 @@ def test_saved_reward_data_identical(admin_client, club, reward_item):
 
 
 @pytest.mark.story("S3")
-def test_quest_create_page_renders_picker_widget(admin_client, club):
+def test_quest_create_page_renders_picker_widget(club_admin_client, club):
     """The quest create page renders the picker widget for requirements and rewards."""
     url = _url("create", club)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     html = response.content.decode()
@@ -164,10 +159,10 @@ def test_quest_create_page_renders_picker_widget(admin_client, club):
 
 
 @pytest.mark.story("S3")
-def test_quest_edit_page_renders_picker_widget(admin_client, club, quest):
+def test_quest_edit_page_renders_picker_widget(club_admin_client, club, quest):
     """The quest edit page renders the picker widget for requirements and rewards."""
     url = _url("edit", club, quest.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     html = response.content.decode()
@@ -176,10 +171,10 @@ def test_quest_edit_page_renders_picker_widget(admin_client, club, quest):
 
 
 @pytest.mark.story("S3")
-def test_requirement_form_shows_item_value_on_each_row(admin_client, club, quest):
+def test_requirement_form_shows_item_value_on_each_row(club_admin_client, club, quest):
     """Each requirement row shows the item's value."""
     url = _url("edit", club, quest.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     # The item value should be displayed (100 cp = 1 gp)
@@ -188,10 +183,10 @@ def test_requirement_form_shows_item_value_on_each_row(admin_client, club, quest
 
 
 @pytest.mark.story("S3")
-def test_reward_form_shows_item_value_on_each_row(admin_client, club, quest, reward_item):
+def test_reward_form_shows_item_value_on_each_row(club_admin_client, club, quest, reward_item):
     """Each reward row shows the item's value."""
     url = _url("edit", club, quest.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     # The reward item value should be displayed (5000 cp = 50 gp)
@@ -200,10 +195,10 @@ def test_reward_form_shows_item_value_on_each_row(admin_client, club, quest, rew
 
 
 @pytest.mark.story("S3")
-def test_reward_total_shown(admin_client, club, quest, reward_item):
+def test_reward_total_shown(club_admin_client, club, quest, reward_item):
     """A reward total (sum of item value x quantity) is shown under the rewards."""
     url = _url("edit", club, quest.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     # Reward total: 5000 cp * 1 = 5000 cp = 50 gp
@@ -212,7 +207,7 @@ def test_reward_total_shown(admin_client, club, quest, reward_item):
 
 
 @pytest.mark.story("S3")
-def test_reward_total_excludes_coins_only_rewards(admin_client, club, reward_item):
+def test_reward_total_excludes_coins_only_rewards(club_admin_client, club, reward_item):
     """Coins-only rewards contribute zero to the item-value total."""
     data = {
         "name": "Test Quest",
@@ -232,12 +227,12 @@ def test_reward_total_excludes_coins_only_rewards(admin_client, club, reward_ite
         "rew-0-coins_pp": "",
         "rew-1-coins_gp": "10",
     }
-    response = admin_client.post(_url("create", club), data)
+    response = club_admin_client.post(_url("create", club), data)
     assert response.status_code == 302
 
     q = Quest.objects.get(name="Test Quest")
     url = _url("edit", club, q.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     # Reward total: 5000 cp * 2 = 10000 cp = 100 gp (coins-only reward contributes 0)
@@ -246,7 +241,7 @@ def test_reward_total_excludes_coins_only_rewards(admin_client, club, reward_ite
 
 
 @pytest.mark.story("S3")
-def test_reward_total_with_stacked_item(admin_client, club, stacked_reward_item):
+def test_reward_total_with_stacked_item(club_admin_client, club, stacked_reward_item):
     """Stacked items show correct value in reward total."""
     data = {
         "name": "Test Quest",
@@ -265,12 +260,12 @@ def test_reward_total_with_stacked_item(admin_client, club, stacked_reward_item)
         "rew-0-quantity": "10",
         "rew-0-coins_pp": "",
     }
-    response = admin_client.post(_url("create", club), data)
+    response = club_admin_client.post(_url("create", club), data)
     assert response.status_code == 302
 
     q = Quest.objects.get(name="Test Quest")
     url = _url("edit", club, q.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     # Stacked item: 2000 cp for 20 arrows = 100 cp per arrow
@@ -289,7 +284,7 @@ def test_widget_search_url_includes_club_slug(club):
 
 
 @pytest.mark.story("S3")
-def test_requirement_form_validation_unchanged(admin_client, club, req_item):
+def test_requirement_form_validation_unchanged(club_admin_client, club, req_item):
     """RequirementForm validation works identically to before."""
     data = {
         "name": "Test Quest",
@@ -308,19 +303,19 @@ def test_requirement_form_validation_unchanged(admin_client, club, req_item):
     }
 
     # Valid submission
-    response = admin_client.post(_url("create", club), data)
+    response = club_admin_client.post(_url("create", club), data)
     assert response.status_code == 302
 
     # Invalid item (non-existent PK) should fail
     data["req-0-item"] = "99999"
-    response = admin_client.post(_url("create", club), data)
+    response = club_admin_client.post(_url("create", club), data)
     assert response.status_code == 200
     assert "reqs" in response.context
     assert any(f.errors for f in response.context["reqs"].forms)
 
 
 @pytest.mark.story("S3")
-def test_reward_form_validation_unchanged(admin_client, club, reward_item):
+def test_reward_form_validation_unchanged(club_admin_client, club, reward_item):
     """RewardForm validation works identically to before."""
     data = {
         "name": "Test Quest",
@@ -341,27 +336,27 @@ def test_reward_form_validation_unchanged(admin_client, club, reward_item):
     }
 
     # Valid submission
-    response = admin_client.post(_url("create", club), data)
+    response = club_admin_client.post(_url("create", club), data)
     assert response.status_code == 302
 
     # Reward row with quantity but no item and no coins should fail
     data["rew-0-item"] = ""
     data["rew-0-quantity"] = "1"
     data["rew-0-coins_pp"] = ""
-    response = admin_client.post(_url("create", club), data)
+    response = club_admin_client.post(_url("create", club), data)
     assert response.status_code == 200
     assert "rews" in response.context
     assert any(f.errors for f in response.context["rews"].forms)
 
 
 @pytest.mark.story("S3")
-def test_retired_item_not_offered_and_rejected(admin_client, club, req_item, reward_item):
+def test_retired_item_not_offered_and_rejected(club_admin_client, club, req_item, reward_item):
     """Retired items are not offered in the picker and rejected if submitted."""
     retired = Item.objects.create(club=club, name="Old Item", value_cp=1, retired=True)
 
     # Check retired item not in form choices
     url = _url("create", club)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     # The widget's no-JS fallback select should not include retired items
     # For the widget, the queryset should exclude retired items
     from quests.forms import RequirementForm
@@ -387,19 +382,19 @@ def test_retired_item_not_offered_and_rejected(admin_client, club, req_item, rew
         "rew-MAX_NUM_FORMS": "1000",
         "rew-0-coins_gp": "1",
     }
-    response = admin_client.post(url, data)
+    response = club_admin_client.post(url, data)
     assert response.status_code == 200
     assert not Quest.objects.filter(name="Test Quest").exists()
 
 
 @pytest.mark.story("S3")
-def test_existing_retired_item_kept_on_edit(admin_client, club, quest, req_item, reward_item):
+def test_existing_retired_item_kept_on_edit(club_admin_client, club, quest, req_item, reward_item):
     """Existing retired item is kept in queryset on edit."""
     req_item.retired = True
     req_item.save()
 
     url = _url("edit", club, quest.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     # The existing retired item should still be in the queryset for this form
@@ -430,7 +425,7 @@ def test_existing_retired_item_kept_on_edit(admin_client, club, quest, req_item,
         data[f"rew-{i}-item"] = r.item_id or ""
         data[f"rew-{i}-quantity"] = r.quantity
         data[f"rew-{i}-coins_pp"] = "1" if r.coins else ""
-    response = admin_client.post(url, data)
+    response = club_admin_client.post(url, data)
     assert response.status_code == 302
     assert QuestRequirement.objects.get(pk=req.pk).quantity == 3
     quest.refresh_from_db()
@@ -564,10 +559,10 @@ def test_nojs_fallback_selects_current_item(club, req_item):
 
 
 @pytest.mark.story("S3")
-def test_quest_edit_page_shows_selected_item(admin_client, club, quest):
+def test_quest_edit_page_shows_selected_item(club_admin_client, club, quest):
     """The edit page shows the saved requirement item in the picker's selected state."""
     url = _url("edit", club, quest.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     from bs4 import BeautifulSoup
@@ -583,10 +578,10 @@ def test_quest_edit_page_shows_selected_item(admin_client, club, quest):
 
 
 @pytest.mark.story("S3")
-def test_quest_edit_page_shows_search_box_for_empty_rows(admin_client, club, quest):
+def test_quest_edit_page_shows_search_box_for_empty_rows(club_admin_client, club, quest):
     """A requirement row with no item still shows the search box."""
     url = _url("edit", club, quest.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     from bs4 import BeautifulSoup
@@ -600,10 +595,10 @@ def test_quest_edit_page_shows_search_box_for_empty_rows(admin_client, club, que
 
 
 @pytest.mark.story("S3")
-def test_quest_create_page_shows_search_boxes(admin_client, club):
+def test_quest_create_page_shows_search_boxes(club_admin_client, club):
     """The new quest page shows only search boxes (no saved items yet)."""
     url = _url("create", club)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     html = response.content.decode()
@@ -612,10 +607,10 @@ def test_quest_create_page_shows_search_boxes(admin_client, club):
 
 
 @pytest.mark.story("S3")
-def test_quest_edit_modal_shows_selected_item(admin_client, club, quest):
+def test_quest_edit_modal_shows_selected_item(club_admin_client, club, quest):
     """The HTMX-rendered edit modal shows the saved requirement item."""
     url = _url("edit", club, quest.pk)
-    response = admin_client.get(url, HTTP_HX_REQUEST="true")
+    response = club_admin_client.get(url, HTTP_HX_REQUEST="true")
     assert response.status_code == 200
 
     html = response.content.decode()

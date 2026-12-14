@@ -100,6 +100,12 @@ def login():
 
 
 @pytest.fixture
+def club_admin_client(club_admin, login):
+    """Club admin client. Not pytest-django's superuser ``admin_client``."""
+    return login(club_admin)
+
+
+@pytest.fixture
 def make_container(db):
     """Create a container item in a club; delegates to the shared factory."""
 
