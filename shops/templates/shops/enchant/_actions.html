@@ -1,0 +1,8 @@
+{% if character and not sold_out and not block_reason %}
+{% if step == "confirm" %}
+<a class="btn btn-outline-secondary" href="{% url 'shops:enchant' request.club.slug shop.pk line.pk %}?back=1&item={{ row.item.pk }}&units={{ units }}&choice={{ choice|urlencode }}" hx-get="{% url 'shops:enchant' request.club.slug shop.pk line.pk %}?back=1&item={{ row.item.pk }}&units={{ units }}&choice={{ choice|urlencode }}" hx-target="#app-modal .modal-content">Back</a>
+<button class="btn btn-primary" type="submit">Enchant as {{ result_name }}</button>
+{% elif rows %}
+<button class="btn btn-primary" type="submit">Next</button>
+{% endif %}
+{% endif %}

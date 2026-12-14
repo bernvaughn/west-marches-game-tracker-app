@@ -1,0 +1,14 @@
+{% load coins life_tags %}
+<input type="hidden" name="item" value="{{ row.item.pk }}">
+<input type="hidden" name="units" value="{{ units }}">
+<input type="hidden" name="choice" value="{{ choice }}">
+<input type="hidden" name="expected_price" value="{{ price }}">
+{% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div>{% lock_link character error %}</div>{% endif %}
+{% if row.quests %}<div class="alert alert-warning wm-alert wm-alert--warning" role="status"><div>{{ row.item.name }} is needed for: {% for q in row.quests %}{{ q.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div></div>{% endif %}
+<dl class="wm-dl wm-shop-sums">
+  <dt>Item</dt><dd>{{ unit_text }}</dd>
+  <dt>Result</dt><dd>{{ result_name }}</dd>
+  <dt>Price</dt><dd>{{ price|coins }}</dd>
+  <dt>Coins before</dt><dd>{{ before|coins }}</dd>
+  <dt>Coins after</dt><dd>{% if short %}<span class="text-danger">{{ after|coins }} (not enough coins)</span>{% else %}{{ after|coins }}{% endif %}</dd>
+</dl>
