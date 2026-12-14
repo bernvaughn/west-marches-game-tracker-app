@@ -78,7 +78,7 @@ ClassLineFormSet = inlineformset_factory(
     StartingEquipmentClassLine,
     form=ClassLineForm,
     extra=3,
-    can_delete=False,
+    can_delete=True,
 )
 
 
@@ -129,7 +129,7 @@ BackgroundLineFormSet = inlineformset_factory(
     StartingEquipmentBackgroundLine,
     form=BackgroundLineForm,
     extra=3,
-    can_delete=False,
+    can_delete=True,
 )
 
 
