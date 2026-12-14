@@ -19,6 +19,15 @@
     </ol>
   </dd>
   {% endif %}
+  <dt>Buy mode</dt><dd>{{ preview.buy_mode_label }}</dd>
+  {% if preview.buy_list %}
+  <dt>Buy list</dt>
+  <dd>
+    <ul class="mb-0">
+      {% for row in preview.buy_list %}<li>{{ row.target }}{% if row.kind == "tag" %} (tag){% endif %}: {{ row.rate }}</li>{% endfor %}
+    </ul>
+  </dd>
+  {% endif %}
   {% if preview.open_date %}
   <dt>Rotation</dt><dd>{{ preview.rotation_name }}</dd>
   <dt>Opens</dt><dd>{{ preview.open_date }}</dd>

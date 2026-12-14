@@ -41,6 +41,7 @@ def list_shops(ctx) -> dict[str, Any]:
                 "keeper_description": s.keeper_description,
                 "sell_percent": s.sell_percent,
                 "buy_percent": s.buy_percent,
+                "buy_mode": s.buy_mode,
                 "color": s.color,
                 "silhouette": s.silhouette,
                 "building": s.building,
@@ -61,12 +62,30 @@ def get_shop(ctx, shop_id: int) -> dict[str, Any]:
     `propose_shop_stock` tool's change and remove actions.
 
     Departments are returned as an ordered list of tag names (empty if none).
+
+    `buy_mode` is everything, whitelist or stocked. `buy_list` holds the saved
+    buy entries: item entries first (`item_id`, `item_name`, `buy_percent`),
+    then tag entries (`tag`, `buy_percent`). A null `buy_percent` means the
+    shop rate. `propose_shop_stock` changes the list by item_id or tag name.
     """
     shop = Shop.objects.for_club(ctx.club).filter(pk=shop_id).first()
     if not shop:
         raise ToolError(f"No shop with id {shop_id} in this club.")
     stock_rows = shop.stock.select_related("item").order_by("item__name", "bundle_units")
     from shops.departments import department_tag_names
+
+    buy_list = [
+        {
+            "item_id": entry.item_id,
+            "item_name": entry.item.name,
+            "buy_percent": entry.buy_percent,
+        }
+        for entry in sorted(shop.buy_entries.select_related("item"), key=lambda e: e.item.name)
+    ]
+    buy_list += [
+        {"tag": entry.tag.name, "buy_percent": entry.buy_percent}
+        for entry in sorted(shop.buy_tag_entries.select_related("tag"), key=lambda e: e.tag.name)
+    ]
 
     return {
         "shop_id": shop.pk,
@@ -82,6 +101,8 @@ def get_shop(ctx, shop_id: int) -> dict[str, Any]:
         "street_position": shop.street_position,
         "symbol": shop.symbol,
         "departments": department_tag_names(shop),
+        "buy_mode": shop.buy_mode,
+        "buy_list": buy_list,
         "stock": [
             {
                 "stock_id": row.pk,
@@ -115,6 +136,8 @@ def propose_shop(
     start_date: str | None = None,
     end_date: str | None = None,
     departments: list[str] | None = None,
+    buy_mode: str | None = None,
+    buy_list: list[dict[str, Any]] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -136,6 +159,15 @@ def propose_shop(
     repeated or too many names are refused with a clear message. Nothing is
     stored until a club admin approves the proposal; approval writes the
     department rows.
+
+    Optionally pass ``buy_mode``: ``everything`` (the default; the shop buys any
+    item), ``whitelist`` (only items on the buy list; an empty list buys
+    nothing) or ``stocked`` (items in stock plus the buy list). Pass
+    ``buy_list``, a list of at most 50 entries, each ``{"item_id": int}`` or
+    ``{"tag": "<club item tag name>"}`` with an optional ``buy_percent``
+    (0-1000, or null for the shop rate). Entries are kept in every mode.
+    Bad entries are refused together in one message. Nothing is stored until a
+    club admin approves the proposal.
 
     Refused if an active shop in this club already has this name (case-insensitive).
     If you already proposed this name and it is still pending, that proposal is
@@ -207,6 +239,10 @@ def propose_shop(
         raw["end_date"] = end_date
     if departments:
         raw["departments"] = departments
+    if buy_mode is not None:
+        raw["buy_mode"] = buy_mode
+    if buy_list is not None:
+        raw["buy_list"] = buy_list
 
     return submit_proposal(
         ctx,
@@ -226,7 +262,9 @@ def propose_shop_stock(
     ctx,
     mcp_ctx: Context,
     shop_id: int,
-    lines: list[dict[str, Any]],
+    lines: list[dict[str, Any]] | None = None,
+    buy_mode: str | None = None,
+    buy_list: list[dict[str, Any]] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -239,6 +277,14 @@ def propose_shop_stock(
       - Change: {"action": "change", "stock_id": int, "bundle_units"?: int,
                  "quantity"?: int|null, "sell_percent"?: int, "buy_percent"?: int}
       - Remove: {"action": "remove", "stock_id": int}
+    `buy_mode`: optional new buy mode: everything, whitelist or stocked.
+    `buy_list`: optional list of buy list actions (max 50). Each is one of:
+      - Add:    {"action": "add", "item_id": int | "tag": str, "buy_percent"?: int|null}
+      - Change: {"action": "change", "item_id": int | "tag": str, "buy_percent": int|null}
+      - Remove: {"action": "remove", "item_id": int | "tag": str}
+    Buy list entries are keyed by item_id or tag name, not stock_id. Use
+    `get_shop` to see the current buy_mode and buy_list. A null buy_percent
+    means the shop rate. Give at least one of `lines`, `buy_mode` or `buy_list`.
     `note`: optional note for the club admin (max 2000 chars).
     `idempotency_key`: optional key to deduplicate proposals (max 200 chars).
 
@@ -265,8 +311,11 @@ def propose_shop_stock(
         raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
     if not isinstance(shop_id, int):
         raise ToolError("shop_id must be an integer.")
-    if not isinstance(lines, list) or not lines:
-        raise ToolError("lines must be a non-empty list.")
+    if not lines and buy_mode is None and buy_list is None:
+        raise ToolError("Give at least one of lines, buy_mode or buy_list.")
+    lines = lines if lines is not None else []
+    if not isinstance(lines, list):
+        raise ToolError("lines must be a list.")
     if len(lines) > MAX_STOCK_LINES:
         raise ToolError(f"At most {MAX_STOCK_LINES} lines allowed per proposal.")
 
@@ -316,7 +365,13 @@ def propose_shop_stock(
     if not shop:
         raise ToolError(f"No shop with id {shop_id} in this club.")
 
-    raw = {"shop_id": shop_id, "lines": lines}
+    raw = {"shop_id": shop_id}
+    if lines:
+        raw["lines"] = lines
+    if buy_mode is not None:
+        raw["buy_mode"] = buy_mode
+    if buy_list is not None:
+        raw["buy_list"] = buy_list
 
     return submit_proposal(
         ctx,

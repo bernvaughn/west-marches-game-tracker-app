@@ -1,0 +1,4 @@
+summary = "Your agent can now read a shop's buy mode and buy list, and propose new ones for a shop."
+audience = "gm"
+stories = ["A72"]
+agent_tools = ["propose_shop", "propose_shop_stock", "get_shop", "list_shops", "propose_bundle"]

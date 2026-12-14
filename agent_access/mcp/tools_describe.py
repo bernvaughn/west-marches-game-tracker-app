@@ -403,6 +403,27 @@ def describe_mcp(ctx) -> dict[str, Any]:
             "get_shop returns the saved list under departments."
         )
 
+    # 10b. Shop buy list rule. Empty when shops is off.
+    if shops_off:
+        shop_buy_list_rule = ""
+    else:
+        shop_buy_list_rule = (
+            "A shop has a buy_mode: everything (buys any item), whitelist (buys only "
+            "items on its buy list; an empty list buys nothing) or stocked (buys "
+            "items in stock plus the buy list). The buy list holds entries "
+            '{"item_id": int} or {"tag": "<tag name>"}, each with an optional '
+            "buy_percent (0-1000, or null for the shop rate). An item entry beats "
+            "a tag entry, which beats a stock line override, which beats the shop "
+            "buy_percent. propose_shop and bundle shops take buy_mode and buy_list; "
+            "in a bundle an entry may use item_ref for an earlier new item. "
+            "propose_shop_stock takes buy_mode and a buy_list of actions "
+            "(add, change, remove) keyed by item_id or tag name; lines is "
+            "optional but give at least one of lines, buy_mode or buy_list. Bundle "
+            "stock cannot change the buy list. get_shop returns buy_mode and "
+            "buy_list. Nothing changes until a club admin approves; undo restores "
+            "the old mode and list."
+        )
+
     # 11. Starting equipment rule
     starting_equipment_rule = STARTING_EQUIPMENT_RULE
 
@@ -523,6 +544,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "units": units,
         "shop_dates_rule": shop_dates_rule,
         "shop_departments_rule": shop_departments_rule,
+        "shop_buy_list_rule": shop_buy_list_rule,
         "starting_equipment_rule": starting_equipment_rule,
         "item_usage_rule": item_usage_rule,
         "routing_rule": routing_rule,

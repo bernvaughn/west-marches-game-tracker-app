@@ -20,7 +20,24 @@
   </tbody>
 </table>
 </div>
-{% else %}
+{% elif not preview.buy_mode_label and not preview.buy_list %}
 <p class="text-muted">No stock lines.</p>
+{% endif %}
+{% if preview.buy_mode_label %}<p>Buy mode: {{ preview.buy_mode_label }}</p>{% endif %}
+{% if preview.buy_list %}
+<div class="wm-table-scroll">
+<table class="table table-sm table-striped wm-data-table wm-agent-table">
+  <thead><tr><th>Action</th><th>Item / tag</th><th>Buy %</th></tr></thead>
+  <tbody>
+  {% for row in preview.buy_list %}
+    <tr>
+      <td>{{ row.action }}</td>
+      <td>{{ row.target }}{% if row.kind == "tag" %} (tag){% endif %}</td>
+      <td>{{ row.rate }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
 {% endif %}
 {% include "components/card_close.html" %}
