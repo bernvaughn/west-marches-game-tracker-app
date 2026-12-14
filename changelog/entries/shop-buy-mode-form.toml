@@ -1,0 +1,3 @@
+summary = "Club admins can choose a shop's buy mode on the shop form and see its buy list and what it will pay."
+audience = "admin"
+stories = ["U321"]

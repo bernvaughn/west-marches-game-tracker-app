@@ -119,7 +119,7 @@ class ShopForm(forms.ModelForm):
         fields = [
             "name", "description", "keeper_name", "keeper_description",
             "color", "silhouette", "building", "street_position", "symbol",
-            "sell_percent", "buy_percent",
+            "sell_percent", "buy_percent", "buy_mode",
         ]  # fmt: skip
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
@@ -135,6 +135,11 @@ class ShopForm(forms.ModelForm):
         # Left out of a post, these keep their model defaults.
         self.fields["building"].required = False
         self.fields["street_position"].required = False
+        self.fields["buy_mode"].required = False
+        self.fields["buy_mode"].help_text = (
+            "Everything buys any item. Whitelist only buys only items on the buy list. "
+            "Stocked only buys only items this shop sells. Changing the mode keeps the buy list."
+        )
 
         # Determine club: from argument or instance
         form_club = club or (self.instance.club if self.instance.pk else None)
@@ -167,6 +172,10 @@ class ShopForm(forms.ModelForm):
 
     def clean_building(self):
         return self.cleaned_data.get("building") or Shop.Building.GENERAL_STORE
+
+    def clean_buy_mode(self):
+        # A post without the field keeps the saved mode (Everything for a new shop).
+        return self.cleaned_data.get("buy_mode") or self.instance.buy_mode
 
     def clean_street_position(self):
         value = self.cleaned_data.get("street_position")

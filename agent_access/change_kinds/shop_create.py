@@ -127,7 +127,8 @@ def validate(club, raw: dict) -> dict:
             data.pop(field, None)
     # Remove departments from data passed to ShopForm (not a Shop field)
     data.pop(_DEPARTMENTS_FIELD, None)
-    # buy_list is not a form field. buy_mode stays: ShopForm ignores it today.
+    # Neither is a form field here: both were validated above.
+    data.pop("buy_mode", None)
     data.pop("buy_list", None)
 
     # Start with model defaults for optional fields

@@ -4120,6 +4120,14 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - `describe_mcp` documents it.
 - Buy list entries name an item by id (or bundle temp id) or a tag by name, with an optional buy %. `propose_shop_stock` adds, changes and removes entries by item id or tag name.
 
+**U321 Buy mode and buy list on the shop form.** As a club admin, I want to choose a shop's buy mode and manage its buy list on the shop form, so I can set up specialist shops. *(shops)*
+- The shop form has a Buy mode choice: Everything, Whitelist only, Stocked only (U318).
+- A saved shop shows its buy list. Items are added and removed with the shared item picker, each with an optional buy %. An entry without a buy % shows that the default applies: the stock line's buy %, else the shop's buy %.
+- An item can be on the list once. Items of another club and retired items cannot be added. A retired item's entry stays and is marked.
+- Changing the mode keeps every entry. When the mode is not Whitelist only, the form says the list is kept but not in use. In Whitelist only mode with an empty list, it says the shop buys nothing.
+- The stock table's Buy price uses the same rules as a sale, and says when the shop will not buy an item.
+- It fits 390 and 1280 wide.
+
 ## Round 53: session defaults (2026-12-14)
 
 **U320 A default location for new sessions.** As a club admin, I want to set a default session location, so nobody types the same place for every new session. *(sessions)*
