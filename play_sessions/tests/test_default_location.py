@@ -1,4 +1,4 @@
-"""Tests for the club default session location (U319)."""
+"""Tests for the club default session location (U320)."""
 
 from datetime import date, time
 
@@ -10,7 +10,7 @@ from accounts.models import Club, Membership, User
 from play_sessions.models import PlaySession, SessionSettings
 from play_sessions.services import create_sessions
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U319")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U320")]
 
 
 @pytest.fixture

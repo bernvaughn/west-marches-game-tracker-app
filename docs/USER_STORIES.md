@@ -4091,9 +4091,17 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - The buy % comes from the buy list entry, else the stock override, else the shop default. The list is used only in Whitelist only mode.
 - The server refuses a refused item in every way of selling: the sell modal, selling one item, selling several, and selling junk from the shop page and from the dashboard. Player shops do not change.
 
+**U319 Buy list by item tag, with bulk tagging.** As a club admin, I want a buy list entry for an item tag, so a jeweler can take every gem with one entry instead of 53. *(shops, items)*
+- A buy list entry can be an item tag (club item tags, U204), with an optional buy % override. It covers every item with that tag, including items tagged later. Tags match, never the free-text traits field.
+- The buy % is the item entry, else the tag entry (the highest if several match), else the stocked item's override, else the shop default. Tag entries count only in Whitelist only mode.
+- A retired tag is ignored for matching and its entry is kept.
+- The shop form can add and remove tag entries.
+- Bulk tagging: in the item catalogue, select several items (for example everything matching a search) and add a tag to all of them at once. Only people who can edit items.
+- Shop departments use the same tags, so a "Gem" tag serves both. Works at 390 and 1280 wide.
+
 ## Round 53: session defaults (2026-12-14)
 
-**U319 A default location for new sessions.** As a club admin, I want to set a default session location, so nobody types the same place for every new session. *(sessions)*
+**U320 A default location for new sessions.** As a club admin, I want to set a default session location, so nobody types the same place for every new session. *(sessions)*
 - Session settings has an optional "Default session location" field, up to 200 characters.
 - The new session form starts with it filled in. It can be changed or cleared before saving.
 - Editing a session never changes its location. Changing the setting does not change existing sessions.

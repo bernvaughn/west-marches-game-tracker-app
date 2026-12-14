@@ -26,6 +26,16 @@ def balance(character):
     return services.balance(character)
 
 
+def _owned_run(request, pk):
+    """Return the run only when the signed-in member owns its character."""
+    return get_object_or_404(
+        AdventureRun,
+        pk=pk,
+        action__club=request.club,
+        character__owner=request.membership,
+    )
+
+
 class StartAdventureView(ClubContextMixin, CharacterContextMixin, View):
     """Show the Start confirmation page and start a new adventure run."""
 
@@ -118,7 +128,7 @@ class ContinueAdventureView(ClubContextMixin, CharacterContextMixin, View):
     @method_decorator(club_member_required)
     def get(self, request, club_slug, pk):
         # Get the run
-        run = get_object_or_404(AdventureRun, pk=pk, action__club=request.club)
+        run = _owned_run(request, pk)
         character = run.character
         # Check that the character can act
         try:
@@ -174,7 +184,7 @@ class ContinueAdventureView(ClubContextMixin, CharacterContextMixin, View):
     @method_decorator([club_member_required, require_POST])
     def post(self, request, club_slug, pk):
         # Get the run
-        run = get_object_or_404(AdventureRun, pk=pk, action__club=request.club)
+        run = _owned_run(request, pk)
         character = run.character
         # Check life state
         try:

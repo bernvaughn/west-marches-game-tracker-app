@@ -5,6 +5,7 @@ from .models import (
     Rotation,
     Shop,
     ShopBuyEntry,
+    ShopBuyTagEntry,
     ShopDepartment,
     ShopStock,
     TownFixture,
@@ -113,3 +114,13 @@ class FavoriteShopAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         return qs.prefetch_related("content_object")
+
+
+@admin.register(ShopBuyTagEntry)
+class ShopBuyTagEntryAdmin(admin.ModelAdmin):
+    list_display = ["shop", "tag", "buy_percent"]
+    list_filter = ["shop__club"]
+    search_fields = ["shop__name", "tag__name"]
+    ordering = ["shop", "tag"]
+    autocomplete_fields = ["shop", "tag"]
+    list_select_related = ["shop", "tag"]
