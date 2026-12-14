@@ -119,6 +119,8 @@ class Walker:
         # Sheet URL captured from the reveal flow, used to navigate directly
         # to the newly created character's sheet (not Alice's selected one).
         self.sheet_url: str | None = None
+        self.choices_sheet_url: str | None = None
+        self.confirm_button_checked = False
 
     # -- logging ---------------------------------------------------------
 
@@ -486,6 +488,30 @@ def check_form_negative_probes(w: Walker) -> None:
     )
 
 
+def submit_choices_form(w: Walker) -> None:
+    """Click "Confirm choices". If the button is missing, record it and submit by script.
+
+    The button is hidden for a new character while the choices-page bug is open. The
+    fallback lets the flow reach the reveal and the sheet. It uses `requestSubmit`,
+    so browser required validation still runs.
+    """
+    page = w.page
+    button = page.locator('button.btn.btn-primary[type="submit"]')
+    present = button.count() > 0
+    if not w.confirm_button_checked:
+        w.confirm_button_checked = True
+        w.ck(
+            "Confirm choices button present",
+            "visible submit button",
+            "present" if present else "missing",
+            present,
+        )
+    if present:
+        button.first.click()
+    else:
+        page.evaluate("document.querySelector('.wm-form-actions').closest('form').requestSubmit()")
+
+
 def check_choices(w: Walker) -> str | None:
     """Use every control on the starting equipment choices page.
 
@@ -494,6 +520,9 @@ def check_choices(w: Walker) -> str | None:
     page = w.page
     page.wait_for_url(CHOICES_PATH_RE, timeout=10000)
     path = page.evaluate("location.pathname")
+    pk_match = re.search(r"/characters/(\d+)/choices/", path)
+    if pk_match:
+        w.choices_sheet_url = f"/c/demo/characters/{pk_match.group(1)}/"
     w.ck(
         "choices page loads",
         "2xx/3xx at choices URL",
@@ -542,7 +571,7 @@ def check_choices(w: Walker) -> str | None:
         )
 
     # Submit with no picks: browser required blocks (stays on choices page).
-    page.locator('button.btn.btn-primary[type="submit"]').click()
+    submit_choices_form(w)
     still_choices = CHOICES_PATH_RE.search(page.evaluate("location.pathname")) is not None
     w.ck(
         "choices: missing groups triggers required validation",
@@ -643,7 +672,7 @@ def check_choices(w: Walker) -> str | None:
                     break
 
     # Confirm choices (all groups picked).
-    page.locator('button.btn.btn-primary[type="submit"]').click()
+    submit_choices_form(w)
     reveal_path = wait_until(lambda: REVEAL_PATH_RE.search(page.evaluate("location.pathname")), 10)
     path = page.evaluate("location.pathname")
     w.ck(
@@ -1006,6 +1035,10 @@ def check_sheet(
         ("Print sheet", None, None, "button"),  # JavaScript button, no nav
     ]
     for label, _url_name, expect_path, role in controls:
+        # Print item cards, Print slip and Print sheet sit inside the "Print" dropdown.
+        if label.startswith("Print") and not page.locator(".dropdown-menu.show").count():
+            page.get_by_role("button", name="Print", exact=True).first.click()
+            wait_until(lambda: page.locator(".dropdown-menu.show").count() > 0, 3)
         if role == "button":
             el = page.get_by_role("button", name=label, exact=True)
         else:
@@ -1098,6 +1131,15 @@ def check_sheet(
         )
         page.go_back(wait_until="networkidle")
         page.wait_for_url(SHEET_PATH_RE, timeout=10000)
+
+
+def open_more_menu(page) -> None:
+    """Open the sheet "More" dropdown (Archive, Mark dead and Undo live in it)."""
+    more = page.locator('button.dropdown-toggle[aria-label="More"]').first
+    menu = more.locator("xpath=following-sibling::ul")
+    if more.count() and not menu.is_visible():
+        more.click()
+        wait_until(menu.is_visible, 3)
 
 
 def check_sheet_controls(w: Walker) -> None:
@@ -1374,7 +1416,7 @@ def check_sheet_controls(w: Walker) -> None:
         )
 
     # 6. Row "Note" (first item row) - save a note and verify it persists
-    note_btns = page.locator('a[href*="/note/"]').all()
+    note_btns = page.locator('a[aria-label="Add note"]').all()
     if note_btns:
         # Before saving: owner's note button shows "sticky" icon, aria-label "Add note"
         note_btn_before = note_btns[0]
@@ -1414,31 +1456,23 @@ def check_sheet_controls(w: Walker) -> None:
                         status is not None and 200 <= status < 400,
                     )
                     # After save: note button should show "Edit note" (icon changed to sticky-fill)
-                    note_btn_after = page.locator('a[href*="/note/"]').first
-                    aria_after = (
-                        note_btn_after.get_attribute("aria-label") if note_btn_after.count() else ""
-                    )
-                    note_saved = "Edit note" in aria_after
+                    pill_after = page.locator("a.wm-note-pill")
+                    note_saved = pill_after.count() > 0
                     w.ck(
-                        "sheet: row note saved icon",
-                        "note button shows Edit note after save",
-                        aria_after,
+                        "sheet: row note saved pill",
+                        "note pill shows after save",
+                        pill_after.count(),
                         note_saved,
                     )
                     # Reload and check note persists
                     w.reload_and_reassert(EXPECTED_CP, expected_item_count)
                     # After reload: note button should still show "Edit note"
-                    note_btn_reloaded = page.locator('a[href*="/note/"]').first
-                    aria_reloaded = (
-                        note_btn_reloaded.get_attribute("aria-label")
-                        if note_btn_reloaded.count()
-                        else ""
-                    )
-                    note_persists = "Edit note" in aria_reloaded
+                    pill_reloaded = page.locator("a.wm-note-pill")
+                    note_persists = pill_reloaded.count() > 0
                     w.ck(
                         "sheet: row note persists after reload",
-                        "note button shows Edit note after reload",
-                        f"aria={aria_reloaded}",
+                        "note pill shows after reload",
+                        pill_reloaded.count(),
                         note_persists,
                     )
     else:
@@ -1544,6 +1578,7 @@ def check_sheet_controls(w: Walker) -> None:
     # 10. Archive: modal opens; cancel; then confirm; sheet shows archived state;
     # reload keeps it; Unarchive restores
     # Check if Archive button is present (not archived yet)
+    open_more_menu(page)
     archive_link = page.locator('a[href*="/archive/"]').first
     if archive_link.count():
         archive_link.click()
@@ -1571,6 +1606,7 @@ def check_sheet_controls(w: Walker) -> None:
                     gone,
                 )
             # Re-open and confirm
+            open_more_menu(page)
             archive_link.click()
             shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
             if shown:
@@ -1590,6 +1626,7 @@ def check_sheet_controls(w: Walker) -> None:
                         status is not None and 200 <= status < 400,
                     )
                     # Check sheet shows archived state (Unarchive button appears)
+                    open_more_menu(page)
                     unarchive_link = page.locator('a[href*="/unarchive/"]').first
                     archived = wait_until(
                         lambda: unarchive_link.count() > 0 and unarchive_link.first.is_visible(),
@@ -1609,6 +1646,7 @@ def check_sheet_controls(w: Walker) -> None:
                     )
                     # Unarchive
                     if archived:
+                        open_more_menu(page)
                         unarchive_link.click()
                         modal = page.locator("#app-modal .modal-content")
                         shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
@@ -1629,6 +1667,7 @@ def check_sheet_controls(w: Walker) -> None:
                                     status is not None and 200 <= status < 400,
                                 )
                                 # Verify back to normal (Archive button appears)
+                                open_more_menu(page)
                                 archive_link_after = page.locator('a[href*="/archive/"]').first
                                 restored = wait_until(
                                     lambda: (
@@ -1657,6 +1696,7 @@ def check_sheet_controls(w: Walker) -> None:
         )
 
     # 11. Death: modal opens; cancel; confirm; "Undo" restores the character. Do this last.
+    open_more_menu(page)
     death_link = page.locator('a[href*="/death/"]').first
     if death_link.count():
         death_link.click()
@@ -1691,6 +1731,7 @@ def check_sheet_controls(w: Walker) -> None:
                     gone,
                 )
             # Re-open and confirm
+            open_more_menu(page)
             death_link.click()
             shown = wait_until(lambda m=modal: m.is_visible(), timeout=5)
             if shown:
@@ -1722,6 +1763,7 @@ def check_sheet_controls(w: Walker) -> None:
                     )
                     # Check Undo button appears - it's a form with a button
                     # URL is <pk>/death/undo/ (see player_characters/urls_characters.py)
+                    open_more_menu(page)
                     undo_btn = page.locator(
                         'form[action$="/death/undo/"] button[type="submit"]'
                     ).first
@@ -1743,6 +1785,7 @@ def check_sheet_controls(w: Walker) -> None:
                     )
                     # Click Undo
                     if dead:
+                        open_more_menu(page)
                         with page.expect_navigation(wait_until="networkidle") as info:
                             undo_btn.click()
                         resp = info.value
@@ -1754,6 +1797,7 @@ def check_sheet_controls(w: Walker) -> None:
                             status is not None and 200 <= status < 400,
                         )
                         # Verify Death button appears again
+                        open_more_menu(page)
                         death_link_after = page.locator('a[href*="/death/"]').first
                         restored = wait_until(
                             lambda: (
@@ -1851,22 +1895,24 @@ def check_sheet_note(w: Walker) -> None:
         status is not None and 200 <= status < 400,
     )
 
-    note_btns = page.locator('a[aria-label="Edit note"]').all()
+    # U314: a saved note shows as a pill. Its text is the note and its title is "Edit note".
+    note_btns = page.locator("a.wm-note-pill").all()
     if note_btns:
         btn = note_btns[0]
         # Bootstrap moves the title into data-bs-original-title after init.
         title = btn.get_attribute("data-bs-original-title") or btn.get_attribute("title") or ""
+        pill_text = btn.inner_text().strip()
         w.ck(
-            "sheet: note button filled after reload",
-            "aria-label='Edit note'",
-            btn.get_attribute("aria-label"),
-            btn.get_attribute("aria-label") == "Edit note",
+            "sheet: note pill filled after reload",
+            "title='Edit note'",
+            title,
+            title == "Edit note",
         )
         w.ck(
-            "sheet: note tooltip starts with saved text",
-            f"tooltip starts with '{NOTE_TEXT}'",
-            title,
-            title.startswith(NOTE_TEXT),
+            "sheet: note pill starts with saved text",
+            f"pill starts with '{NOTE_TEXT}'",
+            pill_text,
+            pill_text.startswith(NOTE_TEXT),
         )
         # Reopen the modal: the saved text should be prefilled.
         btn.click()
@@ -1892,7 +1938,7 @@ def check_sheet_note(w: Walker) -> None:
             w.ck("sheet: note modal reopens", "opens", "failed", False)
     else:
         w.ck(
-            "sheet: note button filled after reload",
+            "sheet: note pill filled after reload",
             "Edit note",
             "missing",
             False,
@@ -1900,7 +1946,7 @@ def check_sheet_note(w: Walker) -> None:
         return
 
     # Optional: clear the note (empty Save) and confirm it returns to "Add note".
-    page.locator('a[aria-label="Edit note"]').first.click()
+    page.locator("a.wm-note-pill").first.click()
     textarea = page.locator("#app-modal .modal-content textarea[name='text']")
     if wait_until(lambda: textarea.count() == 1, 5):
         textarea.first.fill("")
@@ -2000,6 +2046,10 @@ def run_flow(w: Walker) -> None:
     w.section("reveal", lambda: check_reveal(w))
 
     # Navigate to sheet using the URL captured from the reveal's Skip button.
+    # If the reveal never loaded, use the id from the choices URL so the walk reaches
+    # the new character, not Aria.
+    if not w.sheet_url:
+        w.sheet_url = w.choices_sheet_url
     if w.sheet_url:
         w.page.goto(f"{w.base_url}{w.sheet_url}", wait_until="networkidle")
     else:
@@ -2069,6 +2119,96 @@ def run_flow(w: Walker) -> None:
 
     # --- Second path: custom Other class/background ---
     w.section("second path", lambda: check_second_path(w))
+
+    # --- Favourite star, level up, menu search ---
+    w.section("new controls", lambda: check_new_controls(w))
+
+
+def check_new_controls(w: Walker) -> None:
+    """Favourite star, Add XP and Level up, and the side-menu search box.
+
+    Runs last because it changes the sheet (favourite flag, level).
+    """
+    page = w.page
+    if w.sheet_url:
+        page.goto(f"{w.base_url}{w.sheet_url}", wait_until="networkidle")
+
+    # Favourite star on the first inventory row: flip, reload, check it stuck, flip back.
+    star = page.locator("button.wm-favorite-btn").first
+    if star.count() == 0:
+        w.ck("favourite star present", "star on an inventory row", "missing", False)
+    else:
+        before = star.get_attribute("aria-pressed")
+        star.click()
+        page.wait_for_load_state("networkidle")
+        after = page.locator("button.wm-favorite-btn").first.get_attribute("aria-pressed")
+        w.ck("favourite star flips", f"not {before}", after, after != before)
+        page.reload(wait_until="networkidle")
+        kept = page.locator("button.wm-favorite-btn").first.get_attribute("aria-pressed")
+        w.ck("favourite star survives reload", after, kept, kept == after)
+        page.locator("button.wm-favorite-btn").first.click()
+        page.wait_for_load_state("networkidle")
+        back = page.locator("button.wm-favorite-btn").first.get_attribute("aria-pressed")
+        w.ck("favourite star flips back", before, back, back == before)
+
+    # Add XP, then Level up.
+    xp_input = page.locator('input[name="xp"]').first
+    if xp_input.count() == 0:
+        w.ck("Add XP field present", "XP form on sheet", "missing", False)
+    else:
+        xp_input.fill("1000000")
+        page.get_by_role("button", name="Add XP").click()
+        page.wait_for_load_state("networkidle")
+        level_btn = page.get_by_role("button", name=re.compile(r"Level up to \d+"))
+        ready = level_btn.count() > 0
+        w.ck(
+            "Add XP makes Level up appear",
+            "Level up button",
+            "present" if ready else "missing",
+            ready,
+        )
+        if ready:
+            label = level_btn.first.inner_text()
+            target = first_int(label)
+            level_btn.first.click()
+            page.wait_for_load_state("networkidle")
+            for reloaded in (False, True):
+                if reloaded:
+                    page.reload(wait_until="networkidle")
+                text = page.locator("main").inner_text()
+                shown = f"Level {target}" in text
+                w.ck(
+                    "Level up shows new level" + (" after reload" if reloaded else ""),
+                    f"Level {target}",
+                    "shown" if shown else "missing",
+                    shown,
+                )
+
+    # Side-menu search: type a term, links filter, clear restores them.
+    if w.open_menu("menu search: open side menu"):
+        links = page.locator("#site-menu-results a.wm-menu-link")
+        total = links.count()
+        search = page.locator("#site-menu-search")
+        search.fill("zzzzqqqq")
+        empty_shown = wait_until(lambda: page.locator(".wm-menu-empty").is_visible())
+        w.ck("menu search: no match shows note", "empty note", empty_shown, empty_shown)
+        search.fill("")
+        restored = wait_until(
+            lambda: page.locator("#site-menu-results a.wm-menu-link:visible").count() > 0
+        )
+        w.ck("menu search: clear restores links", f"links visible of {total}", restored, restored)
+        first_text = links.first.inner_text().strip().split()[0] if total else ""
+        if first_text:
+            search.fill(first_text)
+            visible = page.locator("#site-menu-results a.wm-menu-link:visible").count()
+            w.ck(
+                "menu search: term filters links",
+                f"1 to {total} links",
+                visible,
+                0 < visible <= total,
+            )
+            search.fill("")
+        w.close_menu("menu search: close side menu")
 
 
 def _run_form(w: Walker) -> None:
