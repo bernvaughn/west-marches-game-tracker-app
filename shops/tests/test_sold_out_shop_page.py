@@ -41,7 +41,7 @@ def test_sold_out_row_has_visually_hidden_text(login, player, club, shop, always
     """Each sold-out row carries screen-reader text that it cannot be bought."""
     c = login(player)
     _zero_stock(stock)
-    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    body = c.get(url("stock_fragment", club, shop.id) + "?view=table").content.decode()
     assert "cannot be bought" in body
 
 
@@ -49,7 +49,7 @@ def test_sold_out_row_has_visually_hidden_text(login, player, club, shop, always
 def test_stocked_row_keeps_buy_link(login, player, club, shop, always_open, stock):
     """A stocked row still shows its Buy link and no Sold out badge."""
     c = login(player)
-    body = c.get(url("stock_fragment", club, shop.id)).content.decode()
+    body = c.get(url("stock_fragment", club, shop.id) + "?view=table").content.decode()
     assert "Rope" in body
     assert url("buy", club, shop.id, stock.id) in body
     assert "Sold out" not in body

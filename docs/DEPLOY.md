@@ -40,6 +40,11 @@ What already exists on the server (do not recreate it):
 - `uv` at `/home/deploy/.local/bin/uv`; `sqlite3`, `git`, `curl`, `fail2ban` installed
 - `/etc/downtime.env` (root:deploy, 640) with `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_PATH`, `RATELIMIT_TRUST_XFF`, `TIME_ZONE`
 
+The whitelist rate limit counts POSTs per club admin. Set these optional variables in `/etc/downtime.env` to override its defaults.
+
+- `RATELIMIT_WHITELIST_ATTEMPTS` defaults to 30 POSTs per window.
+- `RATELIMIT_WHITELIST_WINDOW` defaults to 3600 seconds.
+
 Do the setup in this order:
 1. Run the first deploy (section 3, first command). It clones the repo into `/srv/app`, installs `/srv/app/.venv`, migrates, and collects static files.
 2. That first deploy then fails at its "restart service" step, because the unit file is not installed yet. This is expected. The health check does not run.

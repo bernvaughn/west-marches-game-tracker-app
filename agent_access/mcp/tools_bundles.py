@@ -76,9 +76,10 @@ def propose_bundle(
     name: str = "",
     note: str = "",
     idempotency_key: str = "",
+    starting_entries: list[dict] | None = None,
 ) -> dict[str, Any]:
-    """Propose a bundle: item retires, item updates, items, shops, stock, at
-    most one rotation, one downtime action and one quest approved in one step.
+    """Propose items, shops, stock, rotations, actions, quests and starting equipment
+    for approval in one bundle.
 
     Each ``item_retires`` entry retires an existing catalogue item: it takes the
     ``propose_item_retire`` fields (``name``) plus an optional ``temp_id``
@@ -113,10 +114,20 @@ def propose_bundle(
     ``item_ref`` (temp id of an item in this bundle) in place of ``item_id``.
     A bundle may hold at most one quest.
 
+    Each ``starting_entries`` entry takes a ``kind``, the fields for that kind
+    and an optional ``temp_id`` (default ``$starting1``, ``$starting2`` and so on).
+    Choose ``starting_class_entry``, ``starting_class_entry_remove``,
+    ``starting_background_entry``, ``starting_background_entry_remove``,
+    ``starting_level_grant``, ``starting_level_remove``,
+    ``starting_magic_entitlement`` or ``starting_magic_remove``.
+    Each child resolves its own template. Class and background lines accept ``lines[*].item_ref`` in
+    place of ``item_id``. A level grant accepts top-level ``item_ref`` in place
+    of ``coin_bag_item_id``. Both refer to an earlier item in the bundle.
+
     Children are created in order: item retires first, then item updates, then
     items, then shops, then stock, then the rotation, then the action, then the
-    quest. Validation runs in the same order, so a name freed by an earlier
-    retire or rename can be reused by a later update or new item: retiring
+    quest and starting entries. Validation lets a later update or new item
+    reuse a name that an earlier retire or rename freed. For example, retiring
     "Rope" and renaming "Hempen rope (50 ft)" to "Rope" in one bundle validates
     and approves in one step. Only one update or retire child may target the
     same item name. Approving one child alone is refused while a child it
@@ -179,6 +190,9 @@ def propose_bundle(
     if quest is not None:
         flat["quest"] = quest
 
+    if starting_entries is not None:
+        flat["starting_entries"] = starting_entries
+
     try:
         children_raw = flat_to_children(flat)
     except ChangeInvalid as exc:
@@ -187,7 +201,7 @@ def propose_bundle(
     if not children_raw:
         raise ToolError(
             "A bundle needs 1 or more children: provide item_retires, item_updates, "
-            "items, shops, stock, a rotation, an action and/or a quest."
+            "items, shops, stock, a rotation, an action, a quest or starting_entries."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")

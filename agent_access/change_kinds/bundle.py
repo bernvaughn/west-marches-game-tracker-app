@@ -10,6 +10,8 @@ or ``shop_id`` at these locations:
 * ``downtime_action_create``: ``entries[*].items[*].item_ref``
 * ``shop_stock_update``: ``lines[*].item_ref`` and top-level ``shop_ref``
 * ``quest_create``: ``requirements[*].item_ref`` and ``rewards[*].item_ref``
+* ``starting_class_entry`` and ``starting_background_entry``: ``lines[*].item_ref``
+* ``starting_level_grant``: top-level ``item_ref`` in place of ``coin_bag_item_id``
 
 Children must be in dependency order: a ref must point to an earlier child,
 so forward refs (and therefore cycles) are refused.
@@ -28,6 +30,7 @@ cleaned payload keeps ``item_ref`` / ``shop_ref`` at ref positions.
 """
 
 import copy
+import json
 import re
 
 from django.db import transaction
@@ -39,12 +42,36 @@ from ..models import ProposedChange, TokenAuditLog
 from ..services import changes as changes_service
 from ..services.audit import write_audit
 from ..services.pending import PendingCapExceeded, check_pending_cap
+from ..summary import change_summary
 from . import feature_off_message, kind_feature_off, register
 from . import get as get_kind
 from .base import ChangeInvalid, ChangeKind, ChangeNotApplicable, ChangeNotUndoable, DiffRow
 from .shop_create import rotation_summary
 
 TEMP_ID_RE = re.compile(r"^\$[a-z][a-z0-9_]{0,38}$")
+
+STARTING_TABLES = {
+    "starting_class_entry": "class",
+    "starting_class_entry_remove": "class",
+    "starting_background_entry": "background",
+    "starting_background_entry_remove": "background",
+    "starting_level_grant": "coins",
+    "starting_level_remove": "coins",
+    "starting_magic_entitlement": "magic",
+    "starting_magic_remove": "magic",
+}
+
+FLAT_KEYS = (
+    "item_retires",
+    "item_updates",
+    "items",
+    "shops",
+    "stock",
+    "rotation",
+    "action",
+    "quest",
+    "starting_entries",
+)
 
 # Child kinds allowed in a bundle (S4). S8 extends this table.
 CHILD_KINDS = {
@@ -56,6 +83,7 @@ CHILD_KINDS = {
     "shop_stock_update",
     "quest_create",
     "rotation_create",
+    *STARTING_TABLES,
 }
 
 # Kinds that act on an existing item by name. They are not ref targets.
@@ -83,6 +111,9 @@ REF_SPECS = {
         ("requirements", None, "item_ref", "item_id", "item"),
         ("rewards", None, "item_ref", "item_id", "item"),
     ],
+    "starting_class_entry": [("lines", None, "item_ref", "item_id", "item")],
+    "starting_background_entry": [("lines", None, "item_ref", "item_id", "item")],
+    "starting_level_grant": [(None, None, "item_ref", "coin_bag_item_id", "item")],
     "rotation_create": [
         ("shops", None, "shop_ref", "shop_id", "shop"),
     ],
@@ -274,6 +305,11 @@ def _resolve_refs(payload, kind, temp_to_id, declared, temp_id_to_kind):
     """
 
     def fn(item, ref_key, value, target_key, target_family):
+        if kind in STARTING_TABLES and ref_key in item:
+            if target_key in item:
+                raise ChangeInvalid(f"Both {target_key} and {ref_key} provided. Use exactly one.")
+            if not isinstance(value, str) or not TEMP_ID_RE.fullmatch(value):
+                raise ChangeInvalid(f"{ref_key} must be a temporary item ID such as $item1.")
         if not (isinstance(value, str) and value.startswith("$")):
             return  # a real id, or no ref at this position
         temp_id = value
@@ -418,56 +454,56 @@ def waiting_names(child, parent, approved_temp_ids):
     return names
 
 
+def _starting_overlap_errors(children):
+    """Compare canonical targets, including both bounds of a moved class entry."""
+    targets = {}
+    errors = {}
+    for child in children:
+        table = STARTING_TABLES.get(child["kind"])
+        payload = child.get("cleaned")
+        if table is None or payload is None:
+            continue
+        temp_id = child["temp_id"]
+        name = payload.get("class_name", payload.get("background", ""))
+        key = (payload["template_id"], table, name)
+        bounds = [(payload.get("min_level", 0), payload.get("max_level", 0))]
+        before = child.get("before", {})
+        if table == "class" and "min_level" in before:
+            bounds.append((before["min_level"], before["max_level"]))
+        previous = targets.setdefault(key, [])
+        for lower, upper in bounds:
+            for other_lower, other_upper, other_id in previous:
+                if lower <= other_upper and other_lower <= upper:
+                    errors[temp_id] = (
+                        f"{temp_id}: starting targets {other_id} and {temp_id} overlap "
+                        f"in {payload['template_name']} ({name or table})."
+                    )
+                    break
+        previous.extend((lower, upper, temp_id) for lower, upper in bounds)
+    return errors
+
+
 def validate(club, raw: dict, applied: dict | None = None) -> dict:
     """Dry-run validate a bundle. Rolls back every write. Returns the cleaned
     bundle payload with ``item_ref`` / ``shop_ref`` restored at ref positions.
 
     Accepts either ``children`` (native bundle format) or ``items``/
-    ``item_updates``/``item_retires``/``shops``/``stock``/``action``/``quest``
-    (the flat format used by the ``propose_bundle`` MCP tool and ``validate("bundle", ...)``).
+    ``item_updates``/``item_retires``/``shops``/``stock``/``rotation``/``action``/
+    ``quest``/``starting_entries`` (the flat MCP tool format).
     Flat entries are converted to ``children`` with appropriate kinds.
 
     ``applied`` maps temp id -> ``{"payload": ..., "before": ...}`` for
-    children already approved in the real database (item_update/item_retire
-    children). Their dry run is skipped and the stored payload/before is
-    reused, because the item is already changed.
+    decided item changes and starting entries. Their stored payload and
+    snapshot are reused.
     """
-    unknown = set(raw.keys()) - {
-        "name",
-        "children",
-        "item_retires",
-        "item_updates",
-        "items",
-        "shops",
-        "stock",
-        "rotation",
-        "action",
-        "quest",
-    }
+    unknown = set(raw) - {"name", "children", *FLAT_KEYS}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
     name = (raw.get("name") or "").strip()
     children_raw = raw.get("children")
-
-    # Convert flat ``item_retires``/``item_updates``/``items``/``shops``/
-    # ``stock``/``rotation``/``action``/``quest`` to ``children`` format.
-    # Order: item_retires, item_updates, items, shops, stock, rotation, action, quest.
     if children_raw is None:
-        flat = {}
-        for key in (
-            "item_retires",
-            "item_updates",
-            "items",
-            "shops",
-            "stock",
-            "rotation",
-            "action",
-            "quest",
-        ):
-            if key in raw:
-                flat[key] = raw[key]
-        children_raw = flat_to_children(flat)
+        children_raw = flat_to_children(raw)
     if not isinstance(children_raw, list):
         raise ChangeInvalid("children must be a list of child proposals.")
     if not children_raw:
@@ -498,7 +534,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
             errors[where] = f"{where}: duplicate temp id {temp_id}."
             continue
         seen.add(temp_id)
-        if kind_key not in CHILD_KINDS:
+        if not isinstance(kind_key, str) or kind_key not in CHILD_KINDS:
             errors[where] = (
                 f"{where}: kind {kind_key!r} is not allowed in a bundle. "
                 f"Allowed: {', '.join(sorted(CHILD_KINDS))}."
@@ -532,12 +568,11 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
     if rotation_count > 1:
         raise ChangeInvalid("A bundle may hold at most one rotation.")
 
-    # Approved item children (from update_bundle_children): reuse their stored
-    # payload and skip their dry run; the item is already changed in the DB.
+    # Decided children have already been checked against the submitted payload.
     applied = applied or {}
     for child in cleaned_children:
         stored = applied.get(child["temp_id"])
-        if stored is not None and child["kind"] in ITEM_CHANGE_KINDS:
+        if stored is not None:
             child["payload"] = copy.deepcopy(stored["payload"])
 
     # One-target-per-name rule: a name may be targeted by only one update/retire.
@@ -616,10 +651,11 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
     with transaction.atomic():
         temp_to_id = {}  # (family, temp_id) -> real id created in this dry run
         id_to_temp = {}  # (family, real_id) -> temp_id (for restoring refs)
+        starting_probes = []
         for child in cleaned_children:
             temp_id = child["temp_id"]
             stored = applied.get(temp_id)
-            if stored is not None and child["kind"] in ITEM_CHANGE_KINDS:
+            if stored is not None:
                 # Already applied for real: reuse the stored payload and before.
                 child["cleaned"] = copy.deepcopy(stored["payload"])
                 child["before"] = stored.get("before", {})
@@ -648,11 +684,15 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 _record_child_error(errors, failed, temp_id, exc)
                 continue
             probe = ProposedChange(club=club, kind=child["kind"], payload=cleaned, before={})
-            if child["kind"] in ITEM_CHANGE_KINDS:
-                # A real before snapshot: item_update/item_retire apply reads it
-                # for the item_id lookup and the stale check. Taken mid-sequence,
-                # so it matches the state at real apply time (same order).
+            if child["kind"] in ITEM_CHANGE_KINDS or child["kind"] in STARTING_TABLES:
                 probe.before = kind.snapshot(club, cleaned)
+            if child["kind"] in STARTING_TABLES:
+                # Resolve every starting target against the original tables before
+                # any starting write can change a target or create a probe entry ID.
+                child["cleaned"] = cleaned
+                child["before"] = probe.before
+                starting_probes.append((temp_id, kind, probe))
+                continue
             try:
                 target = kind.apply(probe, None)
             except ChangeInvalid as exc:
@@ -667,6 +707,15 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 id_to_temp[(family, probe.target_id)] = child["temp_id"]
             child["cleaned"] = cleaned
             child["before"] = probe.before
+        overlaps = _starting_overlap_errors(cleaned_children)
+        errors.update(overlaps)
+        if not overlaps:
+            for temp_id, kind, probe in starting_probes:
+                try:
+                    kind.apply(probe, None)
+                except ChangeInvalid as exc:
+                    _record_child_error(errors, failed, temp_id, exc)
+
         # Restore refs so the stored payload keeps temp ids.
         for child in cleaned_children:
             if "cleaned" in child:
@@ -933,8 +982,8 @@ def _child_name(child) -> str:
                 return f"Stock for {shop.name}"
             return f"Stock for shop {shop_id}"
         return f"Stock for {child.temp_id}"
-    if child.kind == "quest_create":
-        return payload.get("name", child.temp_id)
+    if child.kind in STARTING_TABLES:
+        return change_summary(child)
     return payload.get("name", child.temp_id)
 
 
@@ -1001,6 +1050,14 @@ def diff(change) -> list[DiffRow]:
                     name = f"Stock for {shop_ref}"
                 elif shop_id:
                     name = f"Stock for shop {shop_id}"
+            if child.get("kind") in STARTING_TABLES:
+                probe = ProposedChange(
+                    club=change.club,
+                    kind=child["kind"],
+                    payload=child["payload"],
+                    before=child["before"],
+                )
+                name = change_summary(probe)
             after = f"{kind_label}: {name} (pending)"
             if child.get("kind") == "shop_create":
                 after += rotation_summary(child.get("payload") or {})
@@ -1022,7 +1079,7 @@ def flat_to_children(flat: dict) -> list[dict]:
     Accepts a dict with optional keys: item_retires, item_updates, items,
     shops, stock, action, quest.
     Order: item_retires, item_updates, items, shops, stock, rotation, action,
-    quest. This order ensures refs resolve and names free up: a retire or
+    quest, then starting entries. This order ensures refs resolve and names free up: a retire or
     rename listed earlier frees its old name for a later update or new item;
     items can be referenced by stock, shops can be referenced by stock,
     action can reference items, quest can reference items.
@@ -1176,6 +1233,28 @@ def flat_to_children(flat: dict) -> list[dict]:
             raise ChangeInvalid("quest: temp_id must match ^\\$[a-z][a-z0-9_]{0,38}$")
         children.append({"temp_id": temp_id, "kind": "quest_create", "payload": payload})
 
+    # Starting equipment entries (added last, after quest, so they don't
+    # interfere with item/shop dependencies and are checked for overlap together)
+    starting_entries = flat.get("starting_entries")
+    if starting_entries is not None:
+        if not isinstance(starting_entries, list):
+            raise ChangeInvalid("starting_entries must be a list of child proposals.")
+        for idx, entry in enumerate(starting_entries):
+            where = f"starting_entries[{idx}]"
+            if not isinstance(entry, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(entry)
+            kind = payload.pop("kind", None)
+            if not kind:
+                raise ChangeInvalid(f"{where}: kind is required.")
+            if not isinstance(kind, str) or kind not in STARTING_TABLES:
+                raise ChangeInvalid(
+                    f"{where}: kind {kind!r} is not a valid starting equipment kind."
+                )
+            temp_id = payload.pop("temp_id", f"$starting{idx + 1}")
+            _validate_temp_id(temp_id, where)
+            children.append({"temp_id": temp_id, "kind": kind, "payload": payload})
+
     return children
 
 
@@ -1261,6 +1340,56 @@ class _BundleUpdateResult:
         self.admin_edit_children = admin_edit_children or {}
 
 
+def _same_starting_payload(kind, raw, stored):
+    """Compare a decided row with a public or cleaned resubmission."""
+    raw = copy.deepcopy(raw)
+    expected = dict(stored)
+    template = raw.pop("template", None)
+    if template is not None and (
+        not isinstance(template, str)
+        or (template.strip() and _norm_name(template) != _norm_name(stored["template_name"]))
+    ):
+        return False
+
+    derived = {"template_id", "template_name", "active_template_id"}
+    if kind in {"starting_class_entry_remove", "starting_background_entry_remove"}:
+        derived.update({"class_name", "background", "min_level", "max_level"})
+    if kind == "starting_class_entry" and raw.get("entry_id") is None:
+        # An exact-band match may have resolved this ID at proposal time.
+        raw["entry_id"] = stored.get("entry_id")
+    if kind == "starting_level_grant" and "coin_bag_item_id" in stored:
+        raw.setdefault("coin_bag_item_id", None)
+    for field in derived - raw.keys():
+        expected.pop(field, None)
+
+    for field in ("class_name", "background", "template_name"):
+        if isinstance(raw.get(field), str) and field in expected:
+            raw[field] = _norm_name(raw[field])
+            expected[field] = _norm_name(expected[field])
+    if isinstance(raw.get("lines"), list):
+        for line in raw["lines"]:
+            if not isinstance(line, dict):
+                return False
+            group = line.get("choice_group")
+            if group is None or isinstance(group, str):
+                line.pop("choice_group", None)
+                if group and group.strip():
+                    line["choice_group"] = group.strip()
+            if line.get("item_id") is None and "item_ref" not in line:
+                line.pop("item_id", None)
+            if line.get("item_ref") is None:
+                line.pop("item_ref", None)
+    if "rarities" in raw:
+        from .starting_magic_entitlement import validate_rarities
+
+        try:
+            raw["rarities"] = validate_rarities(raw["rarities"])
+        except ChangeInvalid:
+            return False
+    # JSON comparison distinguishes booleans, numbers and strings.
+    return json.dumps(raw, sort_keys=True) == json.dumps(expected, sort_keys=True)
+
+
 def update_bundle_children(connection, parent, raw, note):
     """Update a pending bundle's children by temp id matching.
 
@@ -1285,20 +1414,7 @@ def update_bundle_children(connection, parent, raw, note):
     # 1. Normalize raw input into children list (flat or native).
     children_raw = raw.get("children")
     if children_raw is None:
-        flat = {}
-        for key in (
-            "item_retires",
-            "item_updates",
-            "items",
-            "shops",
-            "stock",
-            "rotation",
-            "action",
-            "quest",
-        ):
-            if key in raw:
-                flat[key] = raw[key]
-        children_raw = flat_to_children(flat)
+        children_raw = flat_to_children(raw)
 
     # 2. Basic structure validation (minimal shape checks before validate).
     if not isinstance(children_raw, list) or not children_raw:
@@ -1324,7 +1440,7 @@ def update_bundle_children(connection, parent, raw, note):
                 errors={where: f"duplicate temp id {temp_id}."},
             )
         seen.add(temp_id)
-        if kind_key not in CHILD_KINDS:
+        if not isinstance(kind_key, str) or kind_key not in CHILD_KINDS:
             raise ChangeInvalid(
                 f"{where}: kind {kind_key!r} is not allowed in a bundle. "
                 f"Allowed: {', '.join(sorted(CHILD_KINDS))}.",
@@ -1365,28 +1481,27 @@ def update_bundle_children(connection, parent, raw, note):
     if errors:
         raise PendingUpdateError("Frozen child cannot be dropped.", errors=errors)
 
-    # 4. Validate and normalize the WHOLE bundle via bundle.validate.
-    # This returns cleaned children with full defaults and restored refs.
-    # For frozen children, temporarily rename their targets to avoid name clash.
-    # The shop-dates vs rotation clash rule runs inside validate, so updates
-    # are checked by the same rule as new bundles.
-    # Approved item_update/item_retire children are already applied, so their
-    # dry run is skipped: validate reuses their stored payload and before.
-    applied = {
-        temp_id: {"payload": child.payload, "before": child.before}
-        for temp_id, child in existing_children.items()
-        if child.status == ProposedChange.Status.APPROVED and child.kind in ITEM_CHANGE_KINDS
-    }
-    validation_children = []
-    for child_data in children_raw:
-        validation_children.append(
-            {
-                "temp_id": child_data["temp_id"],
-                "kind": child_data["kind"],
-                "payload": child_data["payload"],
-            }
-        )
-    validation_raw = {"name": raw.get("name", ""), "children": validation_children}
+    # Reuse decided starting rows, even if approval deleted their targets.
+    # Refuse changed values before validate replaces the submitted payload.
+    applied = {}
+    for data in children_raw:
+        temp_id = data["temp_id"]
+        if temp_id not in frozen_temp_ids:
+            continue
+        child = existing_children[temp_id]
+        if data["kind"] != child.kind:
+            errors[temp_id] = f"{temp_id} is {child.status} and its kind cannot change."
+        elif child.kind in STARTING_TABLES:
+            if not _same_starting_payload(child.kind, data["payload"], child.payload):
+                errors[temp_id] = f"{temp_id} is {child.status} and cannot be changed."
+            applied[temp_id] = {"payload": child.effective_payload, "before": child.before}
+        elif child.status == ProposedChange.Status.APPROVED and child.kind in ITEM_CHANGE_KINDS:
+            applied[temp_id] = {"payload": child.payload, "before": child.before}
+    if errors:
+        raise PendingUpdateError("Frozen child cannot be changed.", errors=errors)
+
+    # Validate the whole bundle against the same rules as a new proposal.
+    validation_raw = {"name": raw.get("name", ""), "children": children_raw}
 
     if frozen_temp_ids:
         with transaction.atomic():
@@ -1395,7 +1510,7 @@ def update_bundle_children(connection, parent, raw, note):
             # hold the real (post-apply) names, which pending children must see.
             for temp_id in frozen_temp_ids:
                 child = existing_children[temp_id]
-                if child.kind in ITEM_CHANGE_KINDS:
+                if child.kind in ITEM_CHANGE_KINDS or child.kind in STARTING_TABLES:
                     continue
                 if child.target_id and child.target_content_type:
                     model_class = child.target_content_type.model_class()
@@ -1487,6 +1602,8 @@ def update_bundle_children(connection, parent, raw, note):
                 changed_frozen = _normalize_item_raw(raw_by_temp.get(temp_id, {})) != (
                     _normalize_item_raw(stored or {})
                 )
+            elif stored_child.kind in STARTING_TABLES:
+                continue  # Already compared before validation.
             else:
                 changed_frozen = child_data["payload"] != stored
             if changed_frozen:

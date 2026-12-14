@@ -1,8 +1,95 @@
-"""Post-issue content builder (stub)."""
+"""Post-issue content builder (real implementation)."""
 
-from .document import empty_document
+from .core import to_club_local
+from .document import apply_selection, empty_document, item, section
 
 
 def build(issue):
-    """Return the empty post document for the issue (no sections yet)."""
-    return empty_document(issue, "post")
+    """Return the post document for the issue, including recap, deaths, awards, and custom lines."""
+    # Get session and club
+    session = issue.session
+    club = session.club
+
+    # Compute club-local start day (date)
+    starts_at_local = to_club_local(club, session.starts_at)
+    start_date = starts_at_local.date()
+
+    # Build empty document
+    doc = empty_document(issue, "post")
+
+    # Set recap to the session's recap
+    doc["recap"] = session.recap
+
+    # Build death items
+    death_items = []
+    from player_characters.models import CharacterStatusChange
+
+    # Filter CharacterStatusChange: kind = DIED, date = start_date, club = session.club
+    cs_changes = CharacterStatusChange.objects.filter(
+        kind=CharacterStatusChange.Kind.DIED,
+        date=start_date,
+        character__club=club,
+    ).order_by("-at")
+    for cs in cs_changes:
+        character = cs.character
+        char_class = character.char_class or "Unknown"
+        detail = f"Level {character.level} {char_class}: {cs.note}"
+        death_items.append(
+            item(
+                f"death:{cs.pk}",
+                character.name,
+                detail,
+            )
+        )
+
+    # Build award items
+    award_items = []
+    from items.rarity import Rarity
+    from ledger.models import LedgerEntry, LedgerLine
+
+    # Get PKs of entries that have been reversed (i.e., have reversals)
+    reversed_entry_pks = set(
+        LedgerEntry.objects.filter(
+            kind=LedgerEntry.Kind.AWARD,
+            date=start_date,
+            club=club,
+            reversals__isnull=False,
+        ).values_list("pk", flat=True)
+    )
+
+    # Now get award lines that are NOT from reversed entries and have rarity RARE or above
+    award_lines = (
+        LedgerLine.objects.filter(
+            entry__kind=LedgerEntry.Kind.AWARD,
+            entry__date=start_date,
+            entry__club=club,
+        )
+        .exclude(entry__pk__in=reversed_entry_pks)
+        .filter(item__rarity__in=[Rarity.RARE, Rarity.VERY_RARE, Rarity.LEGENDARY])
+        .select_related("entry__character", "item")
+    )
+    for ll in award_lines:
+        # Get the item (if any) and the recipient character
+        item_obj = ll.item
+        recipient = ll.entry.character
+        # Format detail: "Recipient received quantity x item_name"
+        if item_obj:
+            detail = f"{recipient.name} received {ll.quantity} {item_obj.name}"
+        else:
+            detail = f"{recipient.name} received {ll.quantity}"
+        award_items.append(
+            item(
+                f"award:{ll.pk}",
+                item_obj.name if item_obj else "Unknown item",
+                detail,
+            )
+        )
+
+    # Add sections
+    doc["sections"].append(section("deaths", "The fallen", death_items))
+    doc["sections"].append(section("awards", "Notable awards", award_items))
+
+    # Apply selection (drops and custom lines)
+    doc = apply_selection(doc, issue.selection)
+
+    return doc
