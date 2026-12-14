@@ -189,7 +189,13 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                 if character:
                     from ledger.services import item_quantities
 
-                    holdings = item_quantities(character)
+                    if character:
+                        holdings = item_quantities(character)
+                    else:
+                if character:
+                    awards_summary = _get_awards_summary(action, character, holdings=holdings)
+                else:
+                    awards_summary = None
                 else:
                     holdings = None
                 awards_summary = _get_awards_summary(action, character, holdings=holdings)
