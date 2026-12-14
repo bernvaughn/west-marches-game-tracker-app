@@ -1,7 +1,6 @@
 """Forms for enchantment management (club admin only)."""
 
 from django import forms
-from django.db import models
 from django.db.models.functions import Lower
 
 from ledger.coins import CoinsField
@@ -36,13 +35,12 @@ class EnchantmentForm(forms.ModelForm):
             "require_any",
             "require_none",
         ]:
-            qs = ItemTag.objects.filter(club=club)
+            qs = ItemTag.objects.filter(club=club, retired=False)
             if self.instance.pk:
-                chosen = getattr(self.instance, field_name).values("pk")
-                if chosen:
-                    qs = qs.filter(models.Q(retired=False) | models.Q(pk__in=chosen))
-            else:
-                qs = qs.filter(retired=False)
+                chosen = getattr(self.instance, field_name).all()
+                if chosen.exists():
+                    chosen_pks = chosen.values_list("pk", flat=True)
+                    qs = qs | ItemTag.objects.filter(club=club, pk__in=chosen_pks)
             self.fields[field_name].queryset = qs.order_by(Lower("name"))
         # Set initial flat from flat_cp
         if self.instance.pk and self.instance.flat_cp:
@@ -73,6 +71,9 @@ class EnchantmentForm(forms.ModelForm):
         cleaned = super().clean()
         choices = cleaned.get("choices") or []
         choice_label = cleaned.get("choice_label", "").strip()
+        # Assign cleaned choices to the instance so model validation sees them.
+        # This lets an admin clear both choices and choice_label together.
+        self.instance.choices = choices
         if choices and not choice_label:
             self.add_error(
                 "choice_label",
@@ -84,7 +85,7 @@ class EnchantmentForm(forms.ModelForm):
         self.instance.club = self.club
         # Save flat to flat_cp
         self.instance.flat_cp = self.cleaned_data.get("flat") or 0
-        # Save choices as list
+        # Save choices as list (already assigned in clean, but ensure it's set)
         self.instance.choices = self.cleaned_data.get("choices") or []
         return super().save(commit=commit)
 
