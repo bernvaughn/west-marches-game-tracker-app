@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from accounts.mixins import CharacterContextMixin, ClubContextMixin
 from accounts.permissions import club_member_required
 from downtime import services
-from downtime.adventure.awards import action_awards
+from downtime.adventure.awards import action_awards, choice_awards
 from downtime.adventure.gates import HIDDEN, gate_state
 from downtime.models import AdventureChoice, AdventureRun, DowntimeAction
 from ledger.services import item_quantities
@@ -146,26 +146,26 @@ class ContinueAdventureView(ClubContextMixin, CharacterContextMixin, View):
         # Get the current prompt and its choices
         prompt = run.current_prompt
 
-        # Compute gate state for each choice
-        choice_states = []
+        # Hidden choices are dropped here, so the template never sees them
+        visible_choices = []
         for choice in prompt.choices.order_by("order"):
             gs = gate_state(character, choice, holdings=holdings)
-            choice_states.append(
+            if gs.state == HIDDEN:
+                continue
+            visible_choices.append(
                 {
                     "choice": choice,
                     "state": gs.state,
                     "requirement": gs.requirement,
+                    "awards": choice_awards(choice, character, holdings=holdings),
                 }
             )
 
-        # Omit hidden choices
-        visible_choices = [cs for cs in choice_states if cs["state"] != HIDDEN]
-
-        # Render the page
         context = {
             "run": run,
+            "action": run.action,
             "prompt": prompt,
-            "choice_states": choice_states,
+            "steps": run.steps.order_by("order"),
             "visible_choices": visible_choices,
             "holdings": holdings,
         }
