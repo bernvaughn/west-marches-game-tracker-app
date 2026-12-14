@@ -1,7 +1,8 @@
 import pytest
 
 from items.models import Item
-from shops.models import Shop, ShopStock
+from items.tests.factories import make_enchantment
+from shops.models import Shop, ShopEnchantment, ShopStock
 from shops.services import is_sold_out, sold_out_shop_ids
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U187")]
@@ -154,3 +155,64 @@ def test_sold_out_shop_ids_six_shops_one_query(club, django_assert_num_queries):
         result = sold_out_shop_ids(shops)
     assert len(result) == 6
     assert result == {s.pk for s in shops}
+
+
+# --- Enchantment lines count with stock (U220) ---
+
+
+def add_line(club, shop, quantity, retired=False, name="+1"):
+    ench = make_enchantment(club, name_pattern="{base} " + name, flat_cp=100)
+    if retired:
+        ench.retired = True
+        ench.save()
+    return ShopEnchantment.objects.create(shop=shop, enchantment=ench, quantity=quantity)
+
+
+@pytest.mark.story("U220")
+def test_sold_out_stock_and_line_all_zero(club, django_assert_num_queries):
+    shop = make_shop_with_stock(club, "Both", [("A", 0, False)])
+    add_line(club, shop, 0)
+    with django_assert_num_queries(1):
+        assert sold_out_shop_ids([shop]) == {shop.pk}
+
+
+@pytest.mark.story("U220")
+def test_unlimited_line_keeps_shop_open(club):
+    shop = make_shop_with_stock(club, "Open", [("A", 0, False)])
+    add_line(club, shop, None)
+    assert sold_out_shop_ids([shop]) == set()
+
+
+@pytest.mark.story("U220")
+def test_enchanter_lines_all_zero_is_sold_out(club):
+    shop = Shop.objects.create(club=club, name="Enchanter")
+    add_line(club, shop, 0, name="+1")
+    add_line(club, shop, 0, name="+2")
+    assert sold_out_shop_ids([shop]) == {shop.pk}
+
+
+@pytest.mark.story("U220")
+def test_enchanter_unlimited_or_remaining_is_open(club):
+    unlimited = Shop.objects.create(club=club, name="Unlimited")
+    add_line(club, unlimited, None, name="+3")
+    left = Shop.objects.create(club=club, name="Left")
+    add_line(club, left, 0, name="+1")
+    add_line(club, left, 3, name="+2")
+    assert sold_out_shop_ids([unlimited, left]) == set()
+
+
+@pytest.mark.story("U220")
+def test_retired_line_does_not_rescue_or_count(club):
+    shop = make_shop_with_stock(club, "Zero", [("A", 0, False)])
+    add_line(club, shop, 5, retired=True)
+    only_retired = Shop.objects.create(club=club, name="OnlyRetired")
+    add_line(club, only_retired, 0, retired=True, name="+2")
+    assert sold_out_shop_ids([shop, only_retired]) == {shop.pk}
+
+
+@pytest.mark.story("U220")
+def test_lines_of_another_club_do_not_leak(club, other_club):
+    shop = make_shop_with_stock(club, "Mine", [("A", 0, False)])
+    other = Shop.objects.create(club=other_club, name="Theirs")
+    add_line(other_club, other, None)
+    assert sold_out_shop_ids([shop]) == {shop.pk}

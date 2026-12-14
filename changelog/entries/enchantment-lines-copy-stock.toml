@@ -1,0 +1,3 @@
+summary = "Copy stock now copies a shop's enchantment lines too. A shop shows the sold-out ribbon only when its item stock and its enchantment lines are all used up."
+audience = "everyone"
+stories = ["U220"]

@@ -2,7 +2,7 @@ from fractions import Fraction
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
@@ -22,8 +22,16 @@ from accounts.permissions import (
     club_admin_required,
     club_member_required,
 )
+from accounts.scoping import club_get_object_or_404
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
 from player_characters.item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
+from starting_equipment.magic import (
+    ItemNotPickable,
+    StaleDecision,
+    decide_request,
+    pickable_enchantments,
+)
+from starting_equipment.models import MagicItemRequest
 
 from ..availability import available_item_ids
 from ..availability import where_to_buy as find_where_to_buy
@@ -31,7 +39,7 @@ from ..containers import loot_preview, validate_container_config
 from ..enchanting import GeneratedItemLocked, ensure_hand_editable, is_generated
 from ..forms import ConvertToStackedForm, ItemForm, SlotFormSet
 from ..magic_types import NONE_LABEL, MagicType
-from ..models import Item, ItemTag
+from ..models import Enchantment, Item, ItemTag
 from ..picker import search_items
 from ..rarity import Rarity
 from ..references import reference_items
@@ -436,6 +444,94 @@ class ReferencesView(ClubScopedMixin, View):
         return render(request, "items/_references.html", {"items": items})
 
 
+def _load_magic_request(request, pk):
+    magic_request = club_get_object_or_404(request, MagicItemRequest, pk=pk)
+    if magic_request.status != MagicItemRequest.Status.PENDING:
+        raise Http404("This request has already been decided.")
+    return magic_request
+
+
+def _render_create(request, form, next_url, magic_request, error=None, extra=None):
+    ctx = {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request}
+    if error is not None:
+        ctx["error"] = error
+    if extra:
+        ctx.update(extra)
+    return render_modal_or_page(request, "items/_form_modal.html", "items/form.html", ctx)
+
+
+def _grant_enchanted_base(request, magic_request, base_pk, enchantment_pk, choice, next_url):
+    """Grant a base item plus an enchantment to the request's character."""
+
+    def fail(message):
+        form = ItemForm(club=request.club, locked_rarity=magic_request.slot.rarity)
+        return _render_create(request, form, next_url, magic_request, error=message)
+
+    try:
+        base = Item.objects.for_club(request.club).get(pk=base_pk)
+    except Item.DoesNotExist:
+        return fail("Base item not found.")
+    try:
+        enchantment = Enchantment.objects.for_club(request.club).get(pk=enchantment_pk)
+    except Enchantment.DoesNotExist:
+        return fail("Enchantment not found.")
+    try:
+        with transaction.atomic():
+            decide_request(
+                magic_request,
+                request.user,
+                approve=True,
+                base=base,
+                enchantment=enchantment,
+                choice=choice,
+            )
+    except StaleDecision:
+        return fail("This request has already been decided.")
+    except ItemNotPickable as exc:
+        return fail(str(exc))
+
+    if is_htmx(request):
+        return hx_response(
+            trigger={
+                "appModalClose": True,
+                "inboxChanged": True,
+                "itemCreated": {
+                    "id": base.pk,
+                    "name": f"{base.name} + {enchantment.name_pattern}",
+                },
+            }
+        )
+    messages.success(
+        request,
+        f"Granted {base.name} + {enchantment.name_pattern} to {magic_request.character.name}.",
+    )
+    return redirect("accounts:message_inbox", club_slug=request.club.slug)
+
+
+def _save_and_decide(request, form, magic_request, next_url):
+    """Save the item and approve the request in one transaction."""
+    try:
+        with transaction.atomic():
+            item = form.save()
+            decide_request(magic_request, request.user, approve=True, item=item)
+    except StaleDecision:
+        form.add_error(None, "This request has already been decided.")
+        return _render_create(request, form, next_url, magic_request)
+    except (ItemNotPickable, PermissionDenied) as e:
+        form.add_error(None, str(e))
+        return _render_create(request, form, next_url, magic_request)
+    if is_htmx(request):
+        return hx_response(
+            trigger={
+                "appModalClose": True,
+                "inboxChanged": True,
+                "itemCreated": {"id": item.pk, "name": item.name},
+            }
+        )
+    messages.success(request, f"Item created and granted to {magic_request.character.name}.")
+    return redirect("accounts:message_inbox", club_slug=request.club.slug)
+
+
 @method_decorator(club_admin_required, name="dispatch")
 class CreateView(ClubScopedMixin, View):
     def get(self, request, club_slug):
@@ -444,37 +540,17 @@ class CreateView(ClubScopedMixin, View):
         magic_request = None
         locked_rarity = None
         initial = {}
+        extra = None
         if magic_request_pk:
-            from accounts.scoping import club_get_object_or_404
-            from starting_equipment.models import MagicItemRequest
-
-            magic_request = club_get_object_or_404(request, MagicItemRequest, pk=magic_request_pk)
-            if magic_request.status != MagicItemRequest.Status.PENDING:
-                from django.http import Http404
-
-                raise Http404("This request has already been decided.")
+            magic_request = _load_magic_request(request, magic_request_pk)
             locked_rarity = magic_request.slot.rarity
             initial = {
                 "name": magic_request.name,
                 "description": magic_request.description,
             }
+            extra = {"enchantments": pickable_enchantments(request.club, locked_rarity)}
         form = ItemForm(club=request.club, locked_rarity=locked_rarity, initial=initial)
-        context = {
-            "form": form,
-            "item": None,
-            "next_url": next_url,
-            "magic_request": magic_request,
-        }
-        if magic_request:
-            from starting_equipment.magic import pickable_enchantments
-
-            context["enchantments"] = pickable_enchantments(request.club, magic_request.slot.rarity)
-        return render_modal_or_page(
-            request,
-            "items/_form_modal.html",
-            "items/form.html",
-            context,
-        )
+        return _render_create(request, form, next_url, magic_request, extra=extra)
 
     def post(self, request, club_slug):
         next_url = _safe_next(request)
@@ -482,22 +558,7 @@ class CreateView(ClubScopedMixin, View):
         magic_request = None
         locked_rarity = None
         if magic_request_pk:
-            from django.core.exceptions import PermissionDenied
-            from django.db import transaction
-
-            from accounts.scoping import club_get_object_or_404
-            from starting_equipment.magic import (
-                ItemNotPickable,
-                StaleDecision,
-                decide_request,
-            )
-            from starting_equipment.models import MagicItemRequest
-
-            magic_request = club_get_object_or_404(request, MagicItemRequest, pk=magic_request_pk)
-            if magic_request.status != MagicItemRequest.Status.PENDING:
-                from django.http import Http404
-
-                raise Http404("This request has already been decided.")
+            magic_request = _load_magic_request(request, magic_request_pk)
             locked_rarity = magic_request.slot.rarity
 
         # Base plus enchantment grant: skip item creation form, grant directly
@@ -505,166 +566,26 @@ class CreateView(ClubScopedMixin, View):
         enchantment_pk = request.POST.get("enchantment")
         choice = request.POST.get("choice", "").strip()
         if base_pk and enchantment_pk and magic_request:
-            from django.db import transaction
-
-            from items.models import Enchantment, Item
-
-            try:
-                base = Item.objects.for_club(request.club).get(pk=base_pk)
-            except Item.DoesNotExist:
-                ctx = {
-                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
-                    "item": None,
-                    "next_url": next_url,
-                    "magic_request": magic_request,
-                    "error": "Base item not found.",
-                }
-                return render_modal_or_page(
-                    request,
-                    "items/_form_modal.html",
-                    "items/form.html",
-                    ctx,
-                )
-            try:
-                enchantment = Enchantment.objects.for_club(request.club).get(pk=enchantment_pk)
-            except Enchantment.DoesNotExist:
-                ctx = {
-                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
-                    "item": None,
-                    "next_url": next_url,
-                    "magic_request": magic_request,
-                    "error": "Enchantment not found.",
-                }
-                return render_modal_or_page(
-                    request,
-                    "items/_form_modal.html",
-                    "items/form.html",
-                    ctx,
-                )
-
-            try:
-                with transaction.atomic():
-                    decide_request(
-                        magic_request,
-                        request.user,
-                        approve=True,
-                        base=base,
-                        enchantment=enchantment,
-                        choice=choice,
-                    )
-            except StaleDecision:
-                ctx = {
-                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
-                    "item": None,
-                    "next_url": next_url,
-                    "magic_request": magic_request,
-                    "error": "This request has already been decided.",
-                }
-                return render_modal_or_page(
-                    request,
-                    "items/_form_modal.html",
-                    "items/form.html",
-                    ctx,
-                )
-            except ItemNotPickable as exc:
-                ctx = {
-                    "form": ItemForm(club=request.club, locked_rarity=locked_rarity),
-                    "item": None,
-                    "next_url": next_url,
-                    "magic_request": magic_request,
-                    "error": str(exc),
-                }
-                return render_modal_or_page(
-                    request,
-                    "items/_form_modal.html",
-                    "items/form.html",
-                    ctx,
-                )
-
-            if is_htmx(request):
-                return hx_response(
-                    trigger={
-                        "appModalClose": True,
-                        "inboxChanged": True,
-                        "itemCreated": {
-                            "id": base.pk,
-                            "name": f"{base.name} + {enchantment.name_pattern}",
-                        },
-                    }
-                )
-            messages.success(
-                request,
-                f"Granted {base.name} + {enchantment.name_pattern} to "
-                f"{magic_request.character.name}.",
+            return _grant_enchanted_base(
+                request, magic_request, base_pk, enchantment_pk, choice, next_url
             )
-            return redirect("accounts:message_inbox", club_slug=club_slug)
 
         form = ItemForm(request.POST, club=request.club, locked_rarity=locked_rarity)
-        if form.is_valid():
-            if magic_request:
-                # Atomic: save item + decide_request
-                try:
-                    with transaction.atomic():
-                        item = form.save()
-                        decide_request(magic_request, request.user, approve=True, item=item)
-                except StaleDecision:
-                    form.add_error(None, "This request has already been decided.")
-                    ctx = {
-                        "form": form,
-                        "item": None,
-                        "next_url": next_url,
-                        "magic_request": magic_request,
-                    }
-                    return render_modal_or_page(
-                        request,
-                        "items/_form_modal.html",
-                        "items/form.html",
-                        ctx,
-                    )
-                except (ItemNotPickable, PermissionDenied) as e:
-                    form.add_error(None, str(e))
-                    ctx = {
-                        "form": form,
-                        "item": None,
-                        "next_url": next_url,
-                        "magic_request": magic_request,
-                    }
-                    return render_modal_or_page(
-                        request,
-                        "items/_form_modal.html",
-                        "items/form.html",
-                        ctx,
-                    )
-                if is_htmx(request):
-                    return hx_response(
-                        trigger={
-                            "appModalClose": True,
-                            "inboxChanged": True,
-                            "itemCreated": {"id": item.pk, "name": item.name},
-                        }
-                    )
-                msg = f"Item created and granted to {magic_request.character.name}."
-                messages.success(request, msg)
-                return redirect("accounts:message_inbox", club_slug=club_slug)
-            else:
-                item = form.save()
-                if is_htmx(request):
-                    trigger = {
-                        "appModalClose": True,
-                        "itemCreated": {"id": item.pk, "name": item.name},
-                    }
-                    return hx_response(trigger=trigger)
-                messages.success(request, f"Saved {item.name}.")
-                if next_url:
-                    return redirect(_with_item(next_url, item.pk))
-                return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
-        ctx = {"form": form, "item": None, "next_url": next_url, "magic_request": magic_request}
-        return render_modal_or_page(
-            request,
-            "items/_form_modal.html",
-            "items/form.html",
-            ctx,
-        )
+        if not form.is_valid():
+            return _render_create(request, form, next_url, magic_request)
+        if magic_request:
+            return _save_and_decide(request, form, magic_request, next_url)
+        item = form.save()
+        if is_htmx(request):
+            trigger = {
+                "appModalClose": True,
+                "itemCreated": {"id": item.pk, "name": item.name},
+            }
+            return hx_response(trigger=trigger)
+        messages.success(request, f"Saved {item.name}.")
+        if next_url:
+            return redirect(_with_item(next_url, item.pk))
+        return redirect("items:detail", club_slug=request.club.slug, pk=item.pk)
 
 
 @method_decorator(club_admin_required, name="dispatch")

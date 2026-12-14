@@ -7,7 +7,6 @@ the can_see_gm flag.
 
 from typing import Any
 
-from accounts.scoping import club_queryset
 from downtime.models import AdventureChoice, DowntimeEntryItem
 from items.models import ContainerSlotOption, Item, ItemTag
 from player_characters.models import JunkMark
@@ -22,11 +21,6 @@ from starting_equipment.models import (
 )
 
 MAX_ROWS = 25
-
-
-def _club_qs(model, club):
-    """Return a queryset for the model scoped to the club."""
-    return club_queryset(model.objects, club)
 
 
 def item_usage(club, item: Item, *, can_see_gm: bool) -> dict[str, Any]:

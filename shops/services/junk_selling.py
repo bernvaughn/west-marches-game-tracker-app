@@ -30,9 +30,11 @@ def build_junk_rows(character, shop, posted: dict[str, Any] | None = None) -> li
     # Lazy imports to avoid circular dependency
     from player_characters.junk import junk_rows
     from quests.services import needed_by_open_quests
+    from shops.buy_rules import buy_terms
     from shops.selling import sale_total
 
     rows = junk_rows(character)
+    terms = buy_terms(shop, [r.item for r in rows]) if rows else {}
     needs = needed_by_open_quests(character) if rows else {}
     out = []
     for r in rows:
@@ -40,8 +42,9 @@ def build_junk_rows(character, shop, posted: dict[str, Any] | None = None) -> li
         quantity = r.quantity
         if posted is not None:
             quantity = posted["quantities"].get(r.item.pk, quantity)
-        line_total = sale_total(shop, r.item, quantity)
-        ticked = not quests
+        refused = terms[r.item.pk] is None
+        line_total = 0 if refused else sale_total(shop, r.item, quantity)
+        ticked = not quests and not refused
         if posted is not None:
             ticked = str(r.item.pk) in posted["ticked"]
         out.append(
@@ -49,6 +52,7 @@ def build_junk_rows(character, shop, posted: dict[str, Any] | None = None) -> li
                 "item": r.item,
                 "junk": r.quantity,
                 "line_total": line_total,
+                "refused": refused,
                 "pays_zero": line_total == 0,
                 "quests": quests,
                 "ticked": ticked,
@@ -56,6 +60,12 @@ def build_junk_rows(character, shop, posted: dict[str, Any] | None = None) -> li
             }
         )
     return out
+
+
+def split_refused(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Split rows from build_junk_rows into (offered, refused) by the shop's buy rules."""
+    offered = [r for r in rows if not r["refused"]]
+    return offered, [r for r in rows if r["refused"]]
 
 
 def parse_sell_form(data, character, shop) -> tuple[list, str | None, dict]:
@@ -76,6 +86,7 @@ def parse_sell_form(data, character, shop) -> tuple[list, str | None, dict]:
     # Lazy imports to avoid circular dependency
     from items.services import StackedPricingService
     from player_characters.junk import junk_rows
+    from shops.buy_rules import shop_buys
     from shops.selling import sale_total
 
     junk = {r.item.pk: r for r in junk_rows(character)}
@@ -96,6 +107,8 @@ def parse_sell_form(data, character, shop) -> tuple[list, str | None, dict]:
         quantity = quantities.get(pk)
         if quantity is None or not 1 <= quantity <= row.quantity:
             return [], f"{row.item}: choose a quantity from 1 to {row.quantity}.", posted
+        if not shop_buys(shop, row.item):
+            return [], f"{shop} does not buy {row.item}.", posted
         if row.item.is_stacked and sale_total(shop, row.item, quantity) == 0:
             unit_text = StackedPricingService.unit_label(row.item, quantity)
             message = f"{unit_text} is worth less than 1 cp here. Set it aside instead."

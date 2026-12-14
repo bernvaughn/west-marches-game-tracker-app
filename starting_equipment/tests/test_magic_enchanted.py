@@ -445,3 +445,82 @@ def test_pickable_bases_excludes_flagged(club, membership):
 
     assert "Cloak" in names
     assert "Robe" not in names  # flagged
+
+
+# ---- items:create base plus enchantment path ----
+
+
+def _post_enchanted(client, club, data, **extra):
+    from django.urls import reverse
+
+    return client.post(reverse("items:create", kwargs={"club_slug": club.slug}), data, **extra)
+
+
+@pytest.mark.story("U210")
+@pytest.mark.django_db
+def test_create_view_grants_base_plus_enchantment(
+    client, club, club_admin_user, character_with_owner, magic_slot
+):
+    base = _make_base_item(club, "Cloak")
+    enchantment = _make_enchantment(club, "Cloak of {base}")
+    req = _create_request(club, character_with_owner, magic_slot)
+    client.force_login(club_admin_user)
+
+    resp = _post_enchanted(
+        client,
+        club,
+        {"base": base.pk, "enchantment": enchantment.pk, "magic_request": req.pk},
+    )
+
+    assert resp.status_code == 302
+    from django.urls import reverse
+
+    assert resp.url == reverse("accounts:message_inbox", kwargs={"club_slug": club.slug})
+    req.refresh_from_db()
+    assert req.status == MagicItemRequest.Status.APPROVED
+    texts = [str(m) for m in resp.wsgi_request._messages]
+    assert f"Granted Cloak + Cloak of {{base}} to {character_with_owner.name}." in texts
+
+
+@pytest.mark.story("U210")
+@pytest.mark.django_db
+def test_create_view_enchanted_htmx_trigger(
+    client, club, club_admin_user, character_with_owner, magic_slot
+):
+    base = _make_base_item(club, "Cloak")
+    enchantment = _make_enchantment(club, "Cloak of {base}")
+    req = _create_request(club, character_with_owner, magic_slot)
+    client.force_login(club_admin_user)
+
+    resp = _post_enchanted(
+        client,
+        club,
+        {"base": base.pk, "enchantment": enchantment.pk, "magic_request": req.pk},
+        HTTP_HX_REQUEST="true",
+    )
+
+    trigger = resp["HX-Trigger"]
+    assert "appModalClose" in trigger
+    assert "inboxChanged" in trigger
+    assert "itemCreated" in trigger
+
+
+@pytest.mark.story("U210")
+@pytest.mark.django_db
+def test_create_view_enchanted_unknown_base_rerenders(
+    client, club, club_admin_user, character_with_owner, magic_slot
+):
+    enchantment = _make_enchantment(club, "Cloak of {base}")
+    req = _create_request(club, character_with_owner, magic_slot)
+    client.force_login(club_admin_user)
+
+    resp = _post_enchanted(
+        client,
+        club,
+        {"base": 999999, "enchantment": enchantment.pk, "magic_request": req.pk},
+    )
+
+    assert resp.status_code == 200
+    assert resp.context["error"] == "Base item not found."
+    req.refresh_from_db()
+    assert req.status == MagicItemRequest.Status.PENDING

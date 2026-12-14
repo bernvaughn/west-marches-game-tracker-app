@@ -4,6 +4,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from . import core
+from .services import default_location
 
 
 class SessionForm(forms.Form):
@@ -36,6 +37,8 @@ class SessionForm(forms.Form):
                 self.fields["end_time"].initial = ends_local.time()
             self.fields["location"].initial = instance.location
             self.fields["notes"].initial = instance.notes
+        else:
+            self.fields["location"].initial = default_location(club)
 
     def clean(self):
         cleaned = super().clean()

@@ -105,12 +105,14 @@ def annotate_usage(qs, kind_slug):
         "character_count": Count(
             kind.character_reverse_field,
             filter=Q(**{f"{kind.character_reverse_field}__isnull": False}),
+            distinct=True,
         ),
     }
     if kind.entry_model:
         annotations["entry_count"] = Count(
             kind.entry_reverse_field,
             filter=Q(**{f"{kind.entry_reverse_field}__isnull": False}),
+            distinct=True,
         )
     else:
         annotations["entry_count"] = Value(0)

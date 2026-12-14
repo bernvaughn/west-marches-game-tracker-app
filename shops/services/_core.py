@@ -15,6 +15,7 @@ from quests.models import Quest
 from shops.buildings import Building
 from shops.models import (
     Shop,
+    ShopEnchantment,
     ShopStock,
     TownFixture,
 )
@@ -50,11 +51,12 @@ def format_vs_base_text(vs_base_cp):
 
 
 def buy_price(shop, item):
-    stock = ShopStock.objects.filter(shop=shop, item=item).order_by("bundle_units").first()
-    if stock is not None and stock.buy_percent is not None:
-        percent = stock.buy_percent
-    else:
-        percent = shop.buy_percent
+    """Price of one unit the shop pays, or 0 when its buy mode refuses the item."""
+    from shops.buy_rules import buy_percent_for
+
+    percent = buy_percent_for(shop, item)
+    if percent is None:
+        return 0
     return percent_price(item.value_cp, percent)
 
 
@@ -358,17 +360,22 @@ def is_sold_out(quantities):
 def sold_out_shop_ids(shops):
     """Return the set of shop ids that are sold out.
 
-    A shop is sold out when it has at least one live (non-retired) row,
-    no row has unlimited quantity (None), and every row has quantity 0.
+    A live row is a stock row or an enchantment line whose item or enchantment is not
+    retired. A shop is sold out when it has at least one live row, no row has unlimited
+    quantity (None), and every row has quantity 0.
     Runs a single query for any number of shops. Empty input returns an empty set
     with zero queries.
     """
     if not shops:
         return set()
     shop_ids = [s.pk for s in shops]
-    rows = ShopStock.objects.filter(shop_id__in=shop_ids, item__retired=False).values_list(
+    stock = ShopStock.objects.filter(shop_id__in=shop_ids, item__retired=False).values_list(
         "shop_id", "quantity"
     )
+    lines = ShopEnchantment.objects.filter(
+        shop_id__in=shop_ids, enchantment__retired=False
+    ).values_list("shop_id", "quantity")
+    rows = stock.union(lines, all=True)
     by_shop = defaultdict(list)
     for shop_id, quantity in rows:
         by_shop[shop_id].append(quantity)

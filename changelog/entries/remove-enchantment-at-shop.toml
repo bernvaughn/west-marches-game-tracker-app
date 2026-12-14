@@ -1,0 +1,3 @@
+summary = "At a shop that offers enchanting, you can remove the enchantment from an item you own and get a credit."
+audience = "everyone"
+stories = ["U223", "U224"]

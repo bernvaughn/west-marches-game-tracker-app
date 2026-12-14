@@ -1,5 +1,7 @@
 """Tests for starting equipment entry management views."""
 
+from html.parser import HTMLParser
+
 import pytest
 from django.urls import reverse
 
@@ -472,3 +474,182 @@ class TestEntryListSelectRelated:
         c.get(url("magic_entitlement_list", club, template.pk))
         # Should not call select_related at all
         assert not calls, f"select_related called unexpectedly: {calls}"
+
+
+# ---------------------------------------------------------------------------
+# Line formset: round trip, delete, add
+# ---------------------------------------------------------------------------
+
+
+class _FormParser(HTMLParser):
+    """Collect what a browser would submit, skipping ``<template>`` content."""
+
+    def __init__(self):
+        super().__init__()
+        self.data = {}
+        self.names = set()
+        self.labels = set()
+        self._template = 0
+        self._select = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "template":
+            self._template += 1
+        if self._template:
+            return
+        if tag == "label" and a.get("for"):
+            self.labels.add(a["for"])
+        name = a.get("name")
+        if tag == "input" and name:
+            self.names.add(name)
+            kind = a.get("type", "text")
+            if kind in ("checkbox", "radio"):
+                if "checked" in a:
+                    self.data[name] = a.get("value", "on")
+            elif kind != "submit":
+                self.data[name] = a.get("value", "")
+        elif tag == "select" and name:
+            self.names.add(name)
+            self._select = name
+        elif tag == "option" and self._select and "selected" in a:
+            self.data[self._select] = a.get("value", "")
+
+    def handle_endtag(self, tag):
+        if tag == "template":
+            self._template -= 1
+        if tag == "select":
+            self._select = None
+
+
+def _rendered(response):
+    parser = _FormParser()
+    parser.feed(response.content.decode())
+    return parser
+
+
+@pytest.fixture
+def two_line_entry(class_entry, class_line, class_line_choice):
+    return class_entry
+
+
+@pytest.mark.story("U103")
+class TestClassLineFormset:
+    @pytest.mark.parametrize("htmx", [False, True])
+    def test_form_renders_controls(self, login, club_admin, club, template, two_line_entry, htmx):
+        c = login(club_admin)
+        headers = {"HTTP_HX_REQUEST": "true"} if htmx else {}
+        r = c.get(url("class_entry_edit", club, template.pk, two_line_entry.pk), **headers)
+        page = _rendered(r)
+        for field in ("id", "is_choice", "quantity", "choice_group", "DELETE"):
+            assert f"lines-0-{field}" in page.names
+        assert "id_lines-0-is_choice" in page.labels
+        assert "id_lines-0-quantity" in page.labels
+        assert "id_lines-0-choice_group" in page.labels
+        assert 'id="add-line"' in r.content.decode()
+
+    @pytest.mark.parametrize("htmx", [False, True])
+    def test_save_unchanged_keeps_lines(
+        self, login, club_admin, club, template, two_line_entry, class_line_choice, htmx
+    ):
+        c = login(club_admin)
+        headers = {"HTTP_HX_REQUEST": "true"} if htmx else {}
+        target = url("class_entry_edit", club, template.pk, two_line_entry.pk)
+        before = list(two_line_entry.lines.order_by("pk").values())
+        data = _rendered(c.get(target, **headers)).data
+        r = c.post(target, data, **headers)
+        assert r.status_code == (204 if htmx else 302)
+        assert list(two_line_entry.lines.order_by("pk").values()) == before
+        class_line_choice.refresh_from_db()
+        assert class_line_choice.is_choice and class_line_choice.choice_group == "armor"
+
+    def test_create_with_choice_group(self, login, club_admin, club, template, class_item):
+        c = login(club_admin)
+        fighter = CharacterClass.objects.get(club=club, name="Paladin")
+        data = {
+            "class_option": str(fighter.pk),
+            "min_level": 1,
+            "max_level": 20,
+            "coins_cp": 0,
+            "lines-TOTAL_FORMS": "2",
+            "lines-INITIAL_FORMS": "0",
+            "lines-MIN_NUM_FORMS": "0",
+            "lines-MAX_NUM_FORMS": "1000",
+        }
+        for i in range(2):
+            data.update(
+                {
+                    f"lines-{i}-item": str(class_item.pk),
+                    f"lines-{i}-quantity": "1",
+                    f"lines-{i}-is_choice": "on",
+                    f"lines-{i}-choice_group": "weapon",
+                }
+            )
+        assert c.post(url("class_entry_create", club, template.pk), data).status_code == 302
+        entry = StartingEquipmentClassEntry.objects.get(template=template, class_option=fighter)
+        assert entry.lines.filter(is_choice=True, choice_group="weapon").count() == 2
+
+    def test_remove_saved_line(
+        self, login, club_admin, club, template, two_line_entry, class_line, class_line_choice
+    ):
+        c = login(club_admin)
+        target = url("class_entry_edit", club, template.pk, two_line_entry.pk)
+        data = _rendered(c.get(target)).data
+        index = 0 if data["lines-0-id"] == str(class_line.pk) else 1
+        data[f"lines-{index}-DELETE"] = "on"
+        assert c.post(target, data).status_code == 302
+        assert list(two_line_entry.lines.values_list("pk", flat=True)) == [class_line_choice.pk]
+        class_line_choice.refresh_from_db()
+        assert class_line_choice.is_choice and class_line_choice.choice_group == "armor"
+
+    def test_add_more_than_three_lines(self, login, club_admin, club, template, class_entry):
+        from items.models import Item
+
+        items = [Item.objects.create(club=club, name=f"Gear {i}", value_cp=1) for i in range(5)]
+        c = login(club_admin)
+        target = url("class_entry_edit", club, template.pk, class_entry.pk)
+        data = _rendered(c.get(target)).data
+        data["lines-TOTAL_FORMS"] = "5"
+        for i, item in enumerate(items):
+            data[f"lines-{i}-item"] = str(item.pk)
+            data[f"lines-{i}-quantity"] = "1"
+        assert c.post(target, data).status_code == 302
+        assert class_entry.lines.count() == 5
+
+    def test_invalid_create_keeps_typed_lines(self, login, club_admin, club, template, class_item):
+        c = login(club_admin)
+        data = {
+            "class_option": "",
+            "min_level": 1,
+            "max_level": 20,
+            "coins_cp": 0,
+            "lines-TOTAL_FORMS": "1",
+            "lines-INITIAL_FORMS": "0",
+            "lines-MIN_NUM_FORMS": "0",
+            "lines-MAX_NUM_FORMS": "1000",
+            "lines-0-item": str(class_item.pk),
+            "lines-0-quantity": "4",
+            "lines-0-is_choice": "on",
+            "lines-0-choice_group": "kept",
+        }
+        r = c.post(url("class_entry_create", club, template.pk), data)
+        assert r.status_code == 200
+        page = _rendered(r)
+        assert page.data["lines-0-choice_group"] == "kept"
+        assert page.data["lines-0-is_choice"] == "on"
+
+
+@pytest.mark.story("U104")
+def test_background_line_round_trip(login, club_admin, club, template, bg_entry, bg_item):
+    from starting_equipment.models import StartingEquipmentBackgroundLine
+
+    line = StartingEquipmentBackgroundLine.objects.create(
+        background_entry=bg_entry, item=bg_item, quantity=2, is_choice=True, choice_group="tool"
+    )
+    c = login(club_admin)
+    target = url("background_entry_edit", club, template.pk, bg_entry.pk)
+    r = c.get(target)
+    assert 'id="add-line"' in r.content.decode()
+    assert c.post(target, _rendered(r).data).status_code == 302
+    line.refresh_from_db()
+    assert (line.quantity, line.is_choice, line.choice_group) == (2, True, "tool")

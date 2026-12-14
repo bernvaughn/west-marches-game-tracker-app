@@ -1,10 +1,14 @@
 {% load coins units life_tags %}
 {% if not character %}
 {% include "components/empty_state.html" with text="You have no character in this club." icon="person" %}
+{% elif not rows and left_out %}
+{% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div></div>{% endif %}
+{% include "components/empty_state.html" with text="This shop won't buy any of your junk." icon="bag" %}
 {% elif not rows %}
 {% include "components/empty_state.html" with text="No junk to sell. Mark items as junk on your character sheet." icon="bag" %}
 {% else %}
 <p>Selling as <strong>{{ character.name }}</strong> to {{ shop.name }}.</p>
+{% if left_out %}<p class="wm-sheet-note" role="status">{{ left_out }} junk item{{ left_out|pluralize }} this shop won't buy {{ left_out|pluralize:"is,are" }} left out.</p>{% endif %}
 {% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div>{% lock_link character error %}</div>{% endif %}
 <input type="hidden" name="recalc" value="1">
 <div class="wm-table-scroll" hx-get="{{ form_url }}" hx-trigger="change, input changed delay:300ms" hx-include="closest form" hx-target="#junk-total" hx-select="#junk-total" hx-swap="outerHTML"><table class="table table-sm wm-data-table">

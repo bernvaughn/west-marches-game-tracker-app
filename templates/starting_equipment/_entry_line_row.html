@@ -1,0 +1,35 @@
+{% load coins %}
+<div class="line-row mb-3 border-start border-secondary ps-2" data-line-row>
+  {{ line_form.id }}
+  {% for hidden in line_form.hidden_fields %}{% if hidden.name != "id" %}{{ hidden }}{% endif %}{% endfor %}
+  {{ line_form.non_field_errors }}
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-lg-5">
+      {% include "starting_equipment/_item_picker.html" with form=line_form club=club %}
+      {{ line_form.item.errors }}
+      {% if line_form.instance.item %}
+        <div class="small text-muted mt-1">Value: {{ line_form.instance.item|item_value }}</div>
+      {% endif %}
+    </div>
+    <div class="col-4 col-lg-2">
+      <label class="form-label small mb-1" for="{{ line_form.quantity.id_for_label }}">Quantity</label>
+      {{ line_form.quantity }}
+      {{ line_form.quantity.errors }}
+    </div>
+    <div class="col-8 col-lg-3">
+      <label class="form-label small mb-1" for="{{ line_form.choice_group.id_for_label }}">Choice group</label>
+      {{ line_form.choice_group }}
+      {{ line_form.choice_group.errors }}
+    </div>
+    <div class="col-6 col-lg-1">
+      <div class="form-check">
+        {{ line_form.is_choice }}
+        <label class="form-check-label" for="{{ line_form.is_choice.id_for_label }}">Is choice</label>
+      </div>
+    </div>
+    <div class="col-6 col-lg-1">
+      <span class="d-none">{{ line_form.DELETE }}</span>
+      <button type="button" class="btn btn-outline-danger btn-sm remove-line w-100">Remove</button>
+    </div>
+  </div>
+</div>
