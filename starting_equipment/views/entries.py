@@ -138,7 +138,9 @@ class _EntryFormView(StartingEquipmentBaseView):
             form = self.form_class(request.POST, **form_kwargs)
             if not form.is_valid():
                 formset = (
-                    self.formset_class(form_kwargs=form_kwargs) if self.formset_class else None
+                    self.formset_class(request.POST, instance=self.model(), form_kwargs=form_kwargs)
+                    if self.formset_class
+                    else None
                 )
                 return render_modal_or_page(
                     request,
