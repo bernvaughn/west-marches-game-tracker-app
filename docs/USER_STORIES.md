@@ -3997,6 +3997,10 @@ Design principles:
 
 **A59 Agent pages long MCP lists.** As a game master's agent, I want to page through long read lists with `offset` and `limit`, so I can reach rows past the first 100. Each read list returns `total`, `has_more`, `offset` and `limit`, and I page to the end by repeating with `offset += limit` until `has_more` is false. I can filter the item catalogue by rarity, magic type, value range and missing weight, and ask for a compact item row. *(agent_access)*
 
+**A69 Agent reads character options.** As a club admin's agent, I want to read the species, classes and backgrounds of my club, with their order and whether each is active, so I can plan changes. *(agent_access, character_options)*
+
+**A70 Agent proposes character option changes.** As a club admin's agent, I want to propose adding, renaming, reordering, deactivating or reactivating a species, class or background. A club admin approves or undoes the proposal on the review page. Renaming updates the text on characters. Undo is refused when the option changed since, or when a character or starting entry uses an option I added. Only a club admin's connection can propose these changes; a game master's connection is refused with a plain sentence. *(agent_access, character_options)*
+
 Not included: players' agents, spending a player's coins, and anything outside the connecting GM's club.
 
 ## Later
