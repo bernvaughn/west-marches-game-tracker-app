@@ -1073,3 +1073,110 @@ def test_enchantment_edit_empty_tag_field_excludes_retired(client, db, club, clu
     form = response.context["form"]
     tag_pks = [t.pk for t in form.fields["tags_added"].queryset]
     assert retired_tag.pk not in tag_pks
+
+
+@pytest.mark.story("U207")
+def test_enchantment_edit_round_trip_with_retired_tags(client, db, club, club_admin, login):
+    """Round-trip test with retired tags in all five tag fields."""
+    client = login(club_admin)
+    tag_fields = ("tags_added", "tags_removed", "require_all", "require_any", "require_none")
+    saved_tags = {
+        field: ItemTag.objects.create(club=club, name=field, retired=True) for field in tag_fields
+    }
+    active_tag = ItemTag.objects.create(club=club, name="Active")
+    enc = Enchantment.objects.create(
+        club=club,
+        name_pattern="{base} +1",
+        choices=["Fire", "Cold"],
+        choice_label="Damage",
+        retired=True,
+        flat_cp=100,
+    )
+    for field, tag in saved_tags.items():
+        getattr(enc, field).add(tag)
+    url = reverse("items:enchantment_edit", args=[club.slug, enc.pk])
+    list_url = reverse("items:enchantments", args=[club.slug])
+    listing = client.get(list_url, {"retired": "1"})
+    assert f'href="{url}"' in listing.content.decode()
+
+    form = client.get(url).context["form"]
+    assert form["name_pattern"].value() == "{base} +1"
+    assert form["flat"].value() == 100
+    assert form["choices"].value() == "Fire\nCold"
+    assert form["choice_label"].value() == "Damage"
+    for field, tag in saved_tags.items():
+        assert form[field].value() == [tag.pk]
+        assert set(form.fields[field].queryset) == {active_tag, tag}
+
+    response = client.post(
+        url,
+        {
+            "name_pattern": "{base} +2",
+            "flat_cp": 200,
+            "choices": "Lightning\nThunder",
+            "choice_label": "Element",
+            **{field: [active_tag.pk] for field in tag_fields},
+        },
+    )
+    assert response.status_code == 302
+    assert response.url == list_url
+    enc.refresh_from_db()
+    assert enc.name_pattern == "{base} +2"
+    assert enc.flat_cp == 200
+    assert enc.retired
+    form = client.get(url).context["form"]
+    assert form["choices"].value() == "Lightning\nThunder"
+    assert form["choice_label"].value() == "Element"
+    for field in tag_fields:
+        assert form[field].value() == [active_tag.pk]
+
+
+@pytest.mark.story("U207")
+@pytest.mark.parametrize("role", ["game_master", "player"])
+def test_enchantment_edit_non_admin_refused(client, db, club, role, request, login):
+    client = login(request.getfixturevalue(role))
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+    url = reverse("items:enchantment_edit", args=[club.slug, enc.pk])
+
+    assert client.get(url).status_code == 403
+    assert client.post(url, {"name_pattern": "{base} +2"}).status_code == 403
+    enc.refresh_from_db()
+    assert enc.name_pattern == "{base} +1"
+
+
+@pytest.mark.story("U207")
+def test_enchantment_edit_other_club_refused(client, db, club, other_club, club_admin, login):
+    client = login(club_admin)
+    enc = _make_enchantment(other_club, name_pattern="{base} +1")
+    url = reverse("items:enchantment_edit", args=[club.slug, enc.pk])
+
+    assert client.get(url).status_code == 404
+    assert client.post(url, {"name_pattern": "{base} +2"}).status_code == 404
+    enc.refresh_from_db()
+    assert enc.name_pattern == "{base} +1"
+
+
+@pytest.mark.story("U207")
+@pytest.mark.parametrize(
+    ("pattern", "error"),
+    [
+        ("No placeholder", "The pattern must contain {base} exactly once."),
+        ("{base} and {base}", "The pattern must contain {base} exactly once."),
+        ("SILVER {base}", "An enchantment with this pattern already exists."),
+    ],
+)
+def test_enchantment_edit_rejects_invalid_pattern(
+    client, db, club, club_admin, login, pattern, error
+):
+    client = login(club_admin)
+    enc = _make_enchantment(club, name_pattern="{base} +1", flat_cp=100)
+    Enchantment.objects.create(club=club, name_pattern="Silver {base}")
+    url = reverse("items:enchantment_edit", args=[club.slug, enc.pk])
+
+    response = client.post(url, {"name_pattern": pattern, "flat_cp": 200})
+
+    assert response.status_code == 200
+    assert error in response.context["form"].errors["name_pattern"]
+    enc.refresh_from_db()
+    assert enc.name_pattern == "{base} +1"
+    assert enc.flat_cp == 100

@@ -232,7 +232,7 @@ def demo_objects() -> SimpleNamespace:
     from accounts.models import Club, Membership, Message
     from agent_access.models import ProposedBatch, ProposedChange, ProposedItem
     from downtime.models import DowntimeAction, DowntimePointRequest, DowntimeResult
-    from items.models import Item
+    from items.models import Enchantment, Item
     from ledger.services import available_items
     from map.models import Encounter, HexMap, Location, MapRequest
     from play_sessions.models import PlaySession
@@ -249,10 +249,12 @@ def demo_objects() -> SimpleNamespace:
         pk__in=[i for i, q in available_items(aria).items() if q > 0]
     ).first()
     play_session = PlaySession.objects.filter(club=club).first()
+    enchantment = Enchantment.objects.filter(club=club).first()
     return SimpleNamespace(
         owned_item=owned_item,
         club=club,
         slug=club.slug,
+        enchantment=enchantment,
         aria=Character.objects.get(name="Aria Windrunner"),
         borin=Character.objects.get(name="Borin Stonefist"),
         lantern=Shop.objects.get(name="The Rusty Lantern"),
@@ -631,6 +633,7 @@ def _build_pages() -> list[Page]:
         P("items-tags", "club_admin", _c("items:tags")),
         P("items-enchantments", "club_admin", _c("items:enchantments")),
         P("items-enchantment-create", "club_admin", _c("items:enchantment_create")),
+        P("items-enchantment-edit", "club_admin", _c("items:enchantment_edit", "enchantment.pk")),
         P("items-create", "gm", _c("items:create")),
         P("items-detail", "alice", _c("items:detail", "item.pk")),
         P("items-where-to-buy", "alice", _c("items:where_to_buy", "item.pk")),
