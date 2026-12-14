@@ -109,6 +109,23 @@ def _describe_type(schema: Any, defs: dict[str, Any] | None = None) -> dict[str,
     return info
 
 
+ADVENTURE_RULE = (
+    "propose_downtime_action and propose_downtime_action_update accept an optional "
+    "adventure: {prompts: [{key, text, choices: [{label, hint, gate, goes_to}]}]}. "
+    "The first prompt is the root. key is a local name used by goes_to. goes_to is "
+    '{"prompt": key} or {"outcome": {"entries": [...]}}. An outcome entry has label, '
+    "weight (relative chance, 1 or more), coins (copper), items [{item_id, quantity}] "
+    "and shown (default true; false hides it from non-admin readers). A choice has at "
+    "most one gate: {item_id}, {tag} or {ability, min 1 to 30}. Limits: 4 prompts per "
+    "path, 6 choices per prompt, 25 entries per outcome. No loops or merged paths. "
+    "Every problem is listed at once by validate and by the proposal refusal. An "
+    "adventure cannot be combined with plain entries. On update, omit adventure to "
+    "keep the tree. In propose_bundle, a gate or reward item may use item_ref (the "
+    "temp_id of a new item) instead of item_id. get_downtime_action returns the tree; "
+    "secret entries appear only for club admins."
+)
+
+
 @agent_tool(read_only=True)
 def describe_mcp(ctx) -> dict[str, Any]:
     """Describe this MCP server: tools, kinds, limits, and allowed values.
@@ -130,6 +147,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
       stale refusal at approval; past dates allowed)
     - bundle_rule: human-readable rule for bundles (child kinds, order, name reuse,
       dependency refusal, 25-child limit)
+    - adventure_rule: the optional nested adventure on propose_downtime_action and
+      propose_downtime_action_update (keys, gates, targets, limits, secret entries,
+      bundle item_ref)
     - paging_rule: how to page through the read lists that support it
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     - price_rule: value_cp is the price of value_units units, with an example
@@ -413,6 +433,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "items. Starting children cannot overlap in the same template and table."
     )
 
+    adventure_rule = ADVENTURE_RULE
+
     # 16. Starting equipment tables
     starting_tables_rule = STARTING_TABLES_RULE
 
@@ -478,6 +500,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "weight_fields_rule": weight_fields_rule,
         "leaves_behind_rule": leaves_behind_rule,
         "bundle_rule": bundle_rule,
+        "adventure_rule": adventure_rule,
         "starting_tables_rule": starting_tables_rule,
         "starting_equipment_tables": starting_equipment_tables,
     }
