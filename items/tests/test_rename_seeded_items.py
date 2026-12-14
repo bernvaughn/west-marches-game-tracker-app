@@ -228,10 +228,11 @@ def test_every_foreign_key_repointed(club):
     record(char, "award", [Line(item=source, quantity=1)])
 
     # Create one instance of each FK relation (except LedgerLine which is append-only)
-    from shops.models import Shop, ShopStock
+    from shops.models import Shop, ShopBuyEntry, ShopStock
 
     shop = Shop.objects.create(club=club, name="Test Shop")
     ShopStock.objects.create(shop=shop, item=source, quantity=1)
+    ShopBuyEntry.objects.create(shop=shop, item=source)
 
     from quests.models import Quest
 

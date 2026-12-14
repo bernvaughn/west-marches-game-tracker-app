@@ -1,6 +1,15 @@
 from django.contrib import admin
 
-from .models import FavoriteShop, Rotation, Shop, ShopDepartment, ShopStock, TownFixture
+from .models import (
+    FavoriteShop,
+    Rotation,
+    Shop,
+    ShopBuyEntry,
+    ShopBuyTagEntry,
+    ShopDepartment,
+    ShopStock,
+    TownFixture,
+)
 
 
 class ShopStockInline(admin.TabularInline):
@@ -24,7 +33,14 @@ class ShopAdmin(admin.ModelAdmin):
         ("Main", {"fields": ("club", "name", "description")}),
         (
             "Keeper and pricing",
-            {"fields": ("keeper_name", "keeper_description", "sell_percent", "buy_percent")},
+            {
+                "fields": (
+                    "keeper_name",
+                    "keeper_description",
+                    "sell_percent",
+                    "buy_percent",
+                )
+            },
         ),
         (
             "Appearance",
@@ -51,6 +67,16 @@ class ShopDepartmentAdmin(admin.ModelAdmin):
     ordering = ["shop", "position"]
     autocomplete_fields = ["shop", "tag"]
     list_select_related = ["shop", "tag"]
+
+
+@admin.register(ShopBuyEntry)
+class ShopBuyEntryAdmin(admin.ModelAdmin):
+    list_display = ["shop", "item", "buy_percent"]
+    list_filter = ["shop__club"]
+    search_fields = ["shop__name", "item__name"]
+    ordering = ["shop", "item"]
+    autocomplete_fields = ["shop", "item"]
+    list_select_related = ["shop", "item"]
 
 
 @admin.register(ShopStock)
@@ -88,3 +114,13 @@ class FavoriteShopAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         return qs.prefetch_related("content_object")
+
+
+@admin.register(ShopBuyTagEntry)
+class ShopBuyTagEntryAdmin(admin.ModelAdmin):
+    list_display = ["shop", "tag", "buy_percent"]
+    list_filter = ["shop__club"]
+    search_fields = ["shop__name", "tag__name"]
+    ordering = ["shop", "tag"]
+    autocomplete_fields = ["shop", "tag"]
+    list_select_related = ["shop", "tag"]
