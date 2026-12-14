@@ -4091,6 +4091,13 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - The buy % comes from the buy list entry, else the stock override, else the shop default. The list is used only in Whitelist only mode.
 - The server refuses a refused item in every way of selling: the sell modal, selling one item, selling several, and selling junk from the shop page and from the dashboard. Player shops do not change.
 
+**U319 See what a shop will buy.** As a player, I want to see what a shop will buy, so I do not try to sell something it refuses. *(shops)*
+- On the shop page, "Your inventory" shows only items the shop will buy, with no Sell button on the rest. A line such as "3 items this shop won't buy are hidden" shows whenever any are hidden.
+- Sell junk on the shop page offers only junk the shop buys and says how many were left out. When the shop buys none, it says so and hides the Sell button.
+- Prices shown use the same buy % as the sale.
+- It fits 390 and 1280 wide.
+- Delivered later: "Sell junk" from the character sheet and the dashboard offers only shops that buy at least one junk item.
+
 ## Database and feature notes
 
 - **Trade/Transfer models removed from database.** The `Trade` and `TradeLine` models were dropped (player_characters migration 0010) and `LedgerEntry.Kind.TRADE`/`TRANSFER` were dropped (ledger migration 0004). `JunkMark` remains. Old ledger notes stay as text.

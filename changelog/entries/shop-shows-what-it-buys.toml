@@ -1,0 +1,3 @@
+summary = "The shop page hides items the shop will not buy and says how many are hidden. Sell junk there offers only what the shop takes."
+audience = "everyone"
+stories = ["U319"]
