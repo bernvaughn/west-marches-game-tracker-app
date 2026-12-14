@@ -962,38 +962,89 @@ def test_sessions_css_gives_phone_nav_links_44px_tap_target():
     assert "min-height: 44px" in css
 
 
-def test_calendar_coming_up_empty_state_with_add_session_link(
+def _add_links(content):
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(content, "html.parser")
+    return [
+        a
+        for a in soup.find_all("a")
+        if a.get("href", "").split("?")[0].endswith("/sessions/new/")
+        and "wm-menu-link" not in a.get("class", [])
+    ]
+
+
+def test_calendar_empty_state_has_exactly_one_add_session_button(
     client, club, game_master, club_admin, player
 ):
-    """Empty state shows message and 'Add a session' link for GM/admin but not player."""
+    """GM and admin see one 'Add session' button in the empty state; a player sees none."""
     club.timezone = "UTC"
     club.save()
-
     url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
 
-    # Player sees empty state without add link
     client.force_login(player)
-    response = client.get(url)
-    content = response.content.decode()
+    content = client.get(url).content.decode()
     assert "No sessions are scheduled yet." in content
-    assert "Add a session" not in content
+    assert _add_links(content) == []
 
-    # GM sees add link
+    for user in (game_master, club_admin):
+        client.force_login(user)
+        content = client.get(url).content.decode()
+        assert "No sessions are scheduled yet." in content
+        links = [a for a in _add_links(content) if "?date=" not in a["href"]]
+        assert len(links) == 1
+        assert "Add session" in links[0].get_text()
+        assert "Add a session" not in content
+
+
+def test_calendar_add_session_button_shows_with_sessions(client, club, game_master, player):
+    club.timezone = "UTC"
+    club.save()
+    PlaySession.objects.create(
+        club=club,
+        title="Booked",
+        starts_at=timezone.now() + timedelta(days=2),
+        ends_at=timezone.now() + timedelta(days=2, hours=3),
+    )
+    url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
     client.force_login(game_master)
-    response = client.get(url)
-    content = response.content.decode()
-    assert "No sessions are scheduled yet." in content
-    assert "Add a session" in content
-    # Check the link points to session_create with club slug
-    assert f"/{club.slug}/sessions/new/" in content
+    content = client.get(url).content.decode()
+    plain = [a for a in _add_links(content) if "?date=" not in a["href"]]
+    assert len(plain) == 1
+    assert "Add session" in plain[0].get_text()
 
-    # Club admin sees add link
-    client.force_login(club_admin)
-    response = client.get(url)
-    content = response.content.decode()
-    assert "No sessions are scheduled yet." in content
-    assert "Add a session" in content
-    assert f"/{club.slug}/sessions/new/" in content
+    client.force_login(player)
+    assert _add_links(client.get(url).content.decode()) == []
+
+
+def test_calendar_day_numbers_link_for_today_and_future_only(client, club, game_master, player):
+    club.timezone = "UTC"
+    club.save()
+    now = timezone.now()
+    today = core.to_club_local(club, now).date()
+    url = reverse("play_sessions:calendar", kwargs={"club_slug": club.slug})
+    session = PlaySession.objects.create(
+        club=club,
+        title="Grid session",
+        starts_at=now + timedelta(days=1),
+        ends_at=now + timedelta(days=1, hours=2),
+    )
+
+    client.force_login(game_master)
+    content = client.get(url).content.decode()
+    hrefs = {a["href"]: a.get("aria-label") for a in _add_links(content)}
+    label = f"Add session on {today.day} {today:%B %Y}"
+    assert hrefs[f"/c/{club.slug}/sessions/new/?date={today.isoformat()}"] == label
+    future = today + timedelta(days=1)
+    assert f"?date={future.isoformat()}" in "".join(hrefs)
+    past = today - timedelta(days=1)
+    assert f"?date={past.isoformat()}" not in "".join(hrefs)
+    assert f"/sessions/{session.pk}/" in content
+
+    client.force_login(player)
+    content = client.get(url).content.decode()
+    assert "?date=" not in content
+    assert f"/sessions/{session.pk}/" in content
 
 
 def test_calendar_coming_up_club_scoped_other_clubs_excluded(client, club, game_master):

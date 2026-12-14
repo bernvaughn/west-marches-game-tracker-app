@@ -1,5 +1,6 @@
 {% comment %}_month_grid: calendar month grid, Sunday first.
-   Context: grid (weeks), today, club, zone_name, class. Month nav lives in calendar.html.
+   Context: grid (weeks), today, club, zone_name, class, add_session_url (set only for
+   admins and GMs: today and later day numbers link to the new session form). Month nav lives in calendar.html.
    Each day holds date, in_month, is_today, sessions. Each session has local_start
    (aware, club zone), title, yes_count, cancelled, pk.
 {% endcomment %}
@@ -19,7 +20,11 @@
     {% for day in week %}
     {% with day.sessions as sessions %}
     <div class="sessions-cell sessions-day{% if not day.in_month %} sessions-day--other{% endif %}{% if day.is_today %} sessions-day--today{% endif %}">
+      {% if add_session_url and day.date >= today %}
+      <a class="sessions-daynum sessions-daynum-link" href="{{ add_session_url }}?date={{ day.date|date:'Y-m-d' }}" aria-label="Add session on {{ day.date|date:'j F Y' }}">{{ day.date.day }}</a>
+      {% else %}
       <div class="sessions-daynum">{{ day.date.day }}</div>
+      {% endif %}
       {% for s in sessions %}
       <div class="sessions-session{% if s.cancelled %} sessions-session--cancelled{% endif %}">
         <a class="sessions-title" href="{% url 'play_sessions:session_detail' club.slug s.pk %}">{{ s.title }}</a>

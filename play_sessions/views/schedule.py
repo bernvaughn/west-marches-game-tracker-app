@@ -1,5 +1,7 @@
 """Views for creating, editing, and cancelling play sessions."""
 
+from datetime import date
+
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -11,6 +13,14 @@ from accounts.scoping import club_get_object_or_404
 from ..forms import SessionForm
 from ..models import PlaySession
 from ..services import cancel_session, create_sessions, update_session
+
+
+def _date_from_query(request):
+    """Return the ?date=YYYY-MM-DD value as a date, or None if missing or invalid."""
+    try:
+        return date.fromisoformat(request.GET.get("date", ""))
+    except ValueError:
+        return None
 
 
 @admin_or_gm_required
@@ -30,7 +40,11 @@ def session_create(request, club_slug):
                 pk=sessions[0].pk,
             )
     else:
-        form = SessionForm(club, membership)
+        initial = {}
+        prefill = _date_from_query(request)
+        if prefill:
+            initial["date"] = prefill
+        form = SessionForm(club, membership, initial=initial)
 
     back_url = reverse("play_sessions:calendar", args=[club.slug])
 

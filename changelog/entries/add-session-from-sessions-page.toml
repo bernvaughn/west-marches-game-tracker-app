@@ -1,0 +1,3 @@
+summary = "The Sessions page has an Add session button, and on a wide screen you can click a day number to add a session on that day."
+audience = "gm"
+stories = ["P3"]
