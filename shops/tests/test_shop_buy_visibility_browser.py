@@ -1,4 +1,4 @@
-"""Browser test: the shop page hides what the shop will not buy (U319) at 390 and 1280."""
+"""Browser test: the shop page hides what the shop will not buy (U320) at 390 and 1280."""
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
@@ -8,7 +8,7 @@ from shops.models import Shop, ShopBuyEntry
 from shops.tests.test_sell_junk_browser import _seed, _session_id
 
 
-@pytest.mark.story("U319")
+@pytest.mark.story("U320")
 @pytest.mark.browser
 @pytest.mark.django_db
 @pytest.mark.parametrize("width", [1280, 390])

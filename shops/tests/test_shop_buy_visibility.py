@@ -36,7 +36,7 @@ def whitelist(shop, *entries):
         ShopBuyEntry.objects.create(shop=shop, item=item, buy_percent=pct)
 
 
-@pytest.mark.story("U319")
+@pytest.mark.story("U320")
 def test_refused_item_hidden_with_line(login, player, club, open_shop, character, item, gem):
     record(character, "award", [Line(item=item, quantity=1), Line(item=gem, quantity=1)])
     whitelist(open_shop, (item, None))
@@ -47,7 +47,7 @@ def test_refused_item_hidden_with_line(login, player, club, open_shop, character
     assert reverse("shops:sell_item", args=[club.slug, open_shop.id, item.pk]) in c
 
 
-@pytest.mark.story("U319")
+@pytest.mark.story("U320")
 def test_hidden_line_plural(login, player, club, open_shop, character, item, gem):
     record(character, "award", [Line(item=item, quantity=1), Line(item=gem, quantity=1)])
     whitelist(open_shop)
@@ -56,14 +56,14 @@ def test_hidden_line_plural(login, player, club, open_shop, character, item, gem
     assert "No items yet." not in c
 
 
-@pytest.mark.story("U319")
+@pytest.mark.story("U320")
 def test_everything_mode_has_no_hidden_line(login, player, club, open_shop, character, item):
     record(character, "award", [Line(item=item, quantity=1)])
     c = card(login(player), club, open_shop)
     assert "this shop won't buy" not in c and "Rope" in c
 
 
-@pytest.mark.story("U319")
+@pytest.mark.story("U320")
 def test_prices_use_buy_terms(login, player, club, open_shop, character, item):
     from shops.views.browse import _inventory_context
 
@@ -80,7 +80,7 @@ def junk_setup(character, player, item, gem):
     set_junk(character, gem, 1, player)
 
 
-@pytest.mark.story("U319")
+@pytest.mark.story("U320")
 def test_junk_modal_leaves_out_refused(login, player, club, open_shop, character, item, gem):
     junk_setup(character, player, item, gem)
     whitelist(open_shop, (item, None))
@@ -93,7 +93,7 @@ def test_junk_modal_leaves_out_refused(login, player, club, open_shop, character
     assert "Rope" in body and "Gem" not in body
 
 
-@pytest.mark.story("U319")
+@pytest.mark.story("U320")
 def test_all_junk_refused(login, player, club, open_shop, character, item, gem):
     junk_setup(character, player, item, gem)
     whitelist(open_shop)
@@ -105,7 +105,7 @@ def test_all_junk_refused(login, player, club, open_shop, character, item, gem):
     assert "This shop won't buy any of your junk." in c and "Sell junk</a>" not in c
 
 
-@pytest.mark.story("U319")
+@pytest.mark.story("U320")
 def test_split_refused(club, open_shop, character, player, item, gem):
     junk_setup(character, player, item, gem)
     whitelist(open_shop, (gem, None))
