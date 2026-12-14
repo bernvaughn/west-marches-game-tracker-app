@@ -46,6 +46,8 @@ class LedgerEntry(AppendOnlyModel):
         ADJUSTMENT = "adjustment", "Adjustment"
         REVERSAL = "reversal", "Reversal"
         OPENED = "opened", "Opened"
+        ENCHANTED = "enchanted", "Enchanted"
+        DISENCHANTED = "disenchanted", "Enchantment removed"
 
     club = models.ForeignKey(
         "accounts.Club", on_delete=models.PROTECT, related_name="ledger_entries"

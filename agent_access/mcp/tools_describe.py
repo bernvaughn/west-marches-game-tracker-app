@@ -38,6 +38,18 @@ CHANGELOG_RULE = (
     "that changed."
 )
 
+OPTION_NAME_TOOLS = ("propose_character_option", "propose_character_option_update")
+
+CHARACTER_OPTIONS_RULE = (
+    "Character options are species, classes and backgrounds. Use list_character_options "
+    "to read them and their ids. A name has at most 60 characters and is unique per "
+    "club and type, ignoring case. Sort order is a whole number. A proposal can add "
+    "an option, rename it, change its sort order, deactivate it or reactivate it. "
+    "No tool deletes an option. Only a club admin's connection may propose these "
+    "changes, and nothing applies until a club admin approves. Undo restores the "
+    "earlier state."
+)
+
 
 def _is_int_value(value: Any) -> bool:
     """Return True if value is an int (not bool, not list, not tuple, not dict)."""
@@ -159,6 +171,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
       bundle item_ref)
     - app_version: the running app version, or null
     - changelog_rule: how to read what is new with list_changelog
+    - character_options_rule: species, classes and backgrounds: the 60-character unique
+      name, sort order, deactivate and reactivate, no delete, club admin only, undo
     - paging_rule: how to page through the read lists that support it
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     - price_rule: value_cp is the price of value_units units, with an example
@@ -202,6 +216,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
             # Attach limit info if this field is in FIELD_LIMITS
             if field_name in FIELD_LIMITS:
                 limit_key = FIELD_LIMITS[field_name]
+                if field_name == "name" and name in OPTION_NAME_TOOLS:
+                    limit_key = "max_option_name"
                 limit_value = LIMITS.get(limit_key)
                 if limit_value is not None:
                     field_info["limit"] = {"key": limit_key, "value": limit_value}
@@ -499,6 +515,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "coin_rule": coin_rule,
         "coin_range_rule": coin_range_rule,
         "rotation_rule": rotation_rule,
+        "character_options_rule": CHARACTER_OPTIONS_RULE,
         "weight_rule": weight_rule,
         "paging_rule": paging_rule,
         "units": units,

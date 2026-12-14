@@ -222,6 +222,7 @@ from . import (  # noqa: E402,F401
     tools_bundles,
     tools_changelog,
     tools_changes,
+    tools_character_options,
     tools_characters,
     tools_describe,
     tools_downtime,

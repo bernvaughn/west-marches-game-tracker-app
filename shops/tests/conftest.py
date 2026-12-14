@@ -5,9 +5,10 @@ from django.urls import reverse
 
 from accounts.models import Membership
 from items.models import Item
+from items.tests.factories import make_enchantment, make_generated_item
 from ledger.services import Line, record
 from player_characters.models import Character
-from shops.models import Rotation, Shop, ShopDepartment, ShopStock
+from shops.models import Rotation, Shop, ShopDepartment, ShopEnchantment, ShopStock
 
 
 def make_departments(shop, *tags):
@@ -88,3 +89,23 @@ def sell_junk_url():
         return reverse("shops:sell_junk", args=[club_slug, shop_pk])
 
     return _reverse
+
+
+@pytest.fixture
+def plus_one(club):
+    return make_enchantment(club, name_pattern="{base} +1", flat_cp=1000)
+
+
+@pytest.fixture
+def longsword(club):
+    return Item.objects.create(club=club, name="Longsword", value_cp=1500)
+
+
+@pytest.fixture
+def plus_one_longsword(longsword, plus_one):
+    return make_generated_item(longsword, plus_one)
+
+
+@pytest.fixture
+def enchantment_line(shop, plus_one):
+    return ShopEnchantment.objects.create(shop=shop, enchantment=plus_one, quantity=2)

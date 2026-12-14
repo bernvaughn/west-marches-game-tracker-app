@@ -143,6 +143,7 @@ def test_limits_table_contains_all_keys():
     """LIMITS dict contains every expected key."""
     expected = {
         "max_name",
+        "max_option_name",
         "max_description",
         "max_text",
         "max_note",
@@ -321,6 +322,7 @@ def test_limits_keys_unchanged_no_coin_range_key_added():
     """LIMITS keys are unchanged; no coin_range key was added."""
     expected = {
         "max_name",
+        "max_option_name",
         "max_description",
         "max_text",
         "max_note",
