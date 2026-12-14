@@ -4099,7 +4099,8 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - Sell junk on the shop page offers only junk the shop buys and says how many were left out. When the shop buys none, it says so and hides the Sell button.
 - Prices shown use the same buy % as the sale.
 - It fits 390 and 1280 wide.
-- Delivered later: "Sell junk" from the character sheet and the dashboard offers only shops that buy at least one junk item.
+- "Sell junk" from the character sheet lists only open shops that buy at least one junk item. Each shop shows the junk it won't take, and a line says how many open shops buy none of it. When no open shop buys any, it says so. With one such shop it opens that shop's Sell junk at once.
+- The dashboard quick action sells to the best open shop that buys at least one junk item, and says how many items were left out.
 
 **U319 Buy list by item tag, with bulk tagging.** As a club admin, I want a buy list entry for an item tag, so a jeweler can take every gem with one entry instead of 53. *(shops, items)*
 - A buy list entry can be an item tag (club item tags, U204), with an optional buy % override. It covers every item with that tag, including items tagged later. Tags match, never the free-text traits field.

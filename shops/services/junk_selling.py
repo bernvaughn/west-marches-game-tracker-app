@@ -68,6 +68,19 @@ def split_refused(rows: list[dict]) -> tuple[list[dict], list[dict]]:
     return offered, [r for r in rows if r["refused"]]
 
 
+def junk_offers(shops, items):
+    """Yield (shop, refused_items) for each shop that buys at least one of items.
+
+    Calls buy_terms once per shop and keeps the order of shops and items.
+    """
+    from shops.buy_rules import buy_terms
+
+    for shop in shops:
+        terms = buy_terms(shop, items)
+        if any(terms[item.pk] is not None for item in items):
+            yield shop, [item for item in items if terms[item.pk] is None]
+
+
 def parse_sell_form(data, character, shop) -> tuple[list, str | None, dict]:
     """Parse form data into (lines, error, posted).
 
