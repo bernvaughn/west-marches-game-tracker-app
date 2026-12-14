@@ -1060,6 +1060,7 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 - I can change or cancel a session. A cancelled session stays on the calendar, marked cancelled, so nobody turns up.
 - A session in the past can still be edited, to fix its record.
 - Dates and times are entered and shown in the club's time zone (P11).
+- After I schedule a session, the success message has an "Add another session" link to the new-session form.
 
 **P2 Repeat sessions.** As a game master or club admin, I want to make a session repeat weekly or every two weeks, so I do not add every Friday by hand. *(sessions)* *(Removed by P12, round 25.)*
 - Repeating makes a set of ordinary sessions. Changing or cancelling one does not change the others, and I can cancel the rest of a set in one step.

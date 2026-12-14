@@ -5,6 +5,7 @@ from datetime import date
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_or_gm_required
@@ -33,7 +34,17 @@ def session_create(request, club_slug):
         form = SessionForm(club, membership, data=request.POST)
         if form.is_valid():
             sessions = create_sessions(club, membership, form.cleaned_data)
-            messages.success(request, f"Scheduled {len(sessions)} session.")
+            count = len(sessions)
+            messages.success(
+                request,
+                format_html(
+                    'Scheduled {} {}. <a href="{}" class="alert-link wm-alert-action">'
+                    "Add another session</a>",
+                    count,
+                    "session" if count == 1 else "sessions",
+                    reverse("play_sessions:session_create", args=[club.slug]),
+                ),
+            )
             return redirect(
                 "play_sessions:session_detail",
                 club_slug=club.slug,
