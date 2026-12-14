@@ -7,14 +7,10 @@ the attendance_saved signal, feature list, and auto-discovery.
 import importlib
 import importlib.util
 from datetime import UTC
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.dispatch import Signal
-
-try:
-    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-except ImportError:  # pragma: no cover - Python < 3.9
-    from backports.zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 FEATURES = ("schedule", "calendar", "rsvp", "attendance", "report", "wrapup", "recap", "settings")
 
@@ -134,19 +130,19 @@ def discover_module(feature, prefix, package="play_sessions"):
     return importlib.import_module(module_name)
 
 
-def collect_urlpatterns(attr):
-    """Collect urlpatterns from all urls_<feature> modules."""
+def collect_urlpatterns(attr, *, features=FEATURES, package="play_sessions"):
+    """Collect urlpatterns from the urls_<feature> modules of `features` in `package`."""
     patterns = []
-    for feature in FEATURES:
-        module = discover_module(feature, "urls")
+    for feature in features:
+        module = discover_module(feature, "urls", package)
         if module and hasattr(module, attr):
             patterns.extend(getattr(module, attr))
     return patterns
 
 
-def load_hooks():
-    """Call register() on all hooks_<feature> modules."""
-    for feature in FEATURES:
-        module = discover_module(feature, "hooks")
+def load_hooks(*, features=FEATURES, package="play_sessions"):
+    """Call register() on the hooks_<feature> modules of `features` in `package`."""
+    for feature in features:
+        module = discover_module(feature, "hooks", package)
         if module and hasattr(module, "register"):
             module.register()
