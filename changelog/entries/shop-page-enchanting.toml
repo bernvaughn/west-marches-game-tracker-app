@@ -1,0 +1,3 @@
+summary = "A shop page now lists the enchantments the shop offers, with price, what each applies to and how many are left. Shops that only enchant show up like any other shop."
+audience = "everyone"
+stories = ["U218", "U219", "U220"]

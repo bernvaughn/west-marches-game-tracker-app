@@ -7,6 +7,11 @@ urlpatterns = [
     path("", browse.IndexView.as_view(), name="index"),
     path("<int:shop_id>/", browse.ShopDetailView.as_view(), name="detail"),
     path("<int:shop_id>/stock/", browse.StockFragmentView.as_view(), name="stock_fragment"),
+    path(
+        "<int:shop_id>/enchanting/",
+        browse.EnchantingFragmentView.as_view(),
+        name="enchanting_fragment",
+    ),
     path("<int:shop_id>/favorite/", browse.FavoriteToggleView.as_view(), name="favorite_toggle"),
     path(
         "stall/<int:character_id>/favorite/",

@@ -45,6 +45,7 @@
   {% endif %}
 </div>
 <div id="stock" class="wm-shop-counter" hx-get="{% url 'shops:stock_fragment' club.slug shop.id %}" hx-trigger="shopStockChanged from:body" hx-swap="innerHTML">{% include "shops/browse/_stock.html" %}</div>
+{% if enchant_lines %}<section id="shop-enchanting" class="wm-shop-enchanting" aria-labelledby="shop-enchanting-heading" hx-get="{% url 'shops:enchanting_fragment' club.slug shop.id %}" hx-trigger="shopStockChanged from:body" hx-swap="innerHTML">{% include "shops/browse/_enchanting.html" %}</section>{% endif %}
 {% include "shops/browse/_your_inventory.html" %}
 <script src="{% static 'js/shop_banner.js' %}" defer></script>
 <script src="{% static 'js/shop_stock_filter.js' %}" defer></script>

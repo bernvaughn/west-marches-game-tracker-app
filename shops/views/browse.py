@@ -18,12 +18,14 @@ from accounts.mixins import (
     PermissionMixin,
 )
 from accounts.permissions import club_member_required
+from items.enchanting import BASE_PLACEHOLDER, eligible_bases
 from ledger.services import available_coins
 from player_characters.life import can_buy, sell_block_reason
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
 from shops.buildings import FILLER_SHAPES
+from shops.enchant_lines import enchant_price, live_lines
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.services import (
     closing_soon_on,
@@ -302,6 +304,77 @@ class IndexView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         )
 
 
+def _buy_block(character):
+    """Return the buy block reason and the claim link (both "" when buying is allowed)."""
+    from django.utils.html import format_html
+
+    from player_characters.life import buy_block_reason, inventory_lock_reason, inventory_lock_url
+
+    reason = buy_block_reason(character) if character else ""
+    link = ""
+    if reason and reason == inventory_lock_reason(character):
+        url = inventory_lock_url(character)
+        if url:
+            link = format_html(
+                '<a class="wm-lock-link" href="{}">Claim your starting items</a>', url
+            )
+    return reason, link
+
+
+def _tag_names(tags):
+    return ", ".join(sorted((t.name for t in tags), key=str.lower))
+
+
+def _applies_to(enchantment):
+    """The enchantment's tag conditions in plain words."""
+    parts = []
+    if enchantment.require_any.all():
+        parts.append(f"Any of: {_tag_names(enchantment.require_any.all())}")
+    if enchantment.require_all.all():
+        parts.append(f"All of: {_tag_names(enchantment.require_all.all())}")
+    if enchantment.require_none.all():
+        parts.append(f"Not: {_tag_names(enchantment.require_none.all())}")
+    return ". ".join(parts) or "Any non-magic item"
+
+
+def _enchanting_rows(shop):
+    """The shop's live enchantment lines, annotated for display."""
+    lines = list(
+        live_lines(shop).prefetch_related(
+            "enchantment__require_all", "enchantment__require_any", "enchantment__require_none"
+        )
+    )
+    for line in lines:
+        enchantment = line.enchantment
+        line.result_name = enchantment.name_pattern.replace(BASE_PLACEHOLDER, "Item")
+        line.price = enchant_price(line)
+        line.sold_out = line.quantity == 0
+        line.applies_to = _applies_to(enchantment)
+        stacked = eligible_bases(shop.club, enchantment).values_list("is_stacked", flat=True)
+        kinds = set(stacked)
+        if kinds == {True}:
+            line.price_unit = "per unit"
+        elif kinds == {True, False}:
+            line.price_unit = "mixed"
+        else:
+            line.price_unit = ""
+    return lines
+
+
+def _enchanting_context(character, lines):
+    reason, link = _buy_block(character)
+    return {
+        "enchant_lines": lines,
+        "has_enchant_lines": bool(lines),
+        "buy_block_reason": reason,
+        "buy_block_link": link,
+    }
+
+
+def _all_sold_out(rows, lines):
+    return is_sold_out([r.quantity for r in rows] + [line.quantity for line in lines])
+
+
 def _stock_context(character, shop, rows=None, view_mode=None):
     """Build the stock fragment context: rows annotated with afford/need, plus coin balance.
 
@@ -318,19 +391,7 @@ def _stock_context(character, shop, rows=None, view_mode=None):
         view_mode = DEFAULT_VIEW
     shelves = group_rows(rows, shop.ordered_departments()) if view_mode == SHELVES else None
 
-    from django.utils.html import format_html
-
-    from player_characters.life import buy_block_reason, inventory_lock_reason, inventory_lock_url
-
-    # Compute buy block reason and claim link once per render (for all characters)
-    reason = buy_block_reason(character) if character else ""
-    link = ""
-    if reason and reason == inventory_lock_reason(character):
-        url = inventory_lock_url(character)
-        if url:
-            link = format_html(
-                '<a class="wm-lock-link" href="{}">Claim your starting items</a>', url
-            )
+    reason, link = _buy_block(character)
 
     if character is None or not can_buy(character):
         return {
@@ -414,11 +475,14 @@ class ShopDetailView(
         is_admin = self.is_club_admin(request.user, self.club)
         shop, open_now = _load_shop(self, shop_id, is_admin)
         rows = _visible_rows(shop)
+        lines = _enchanting_rows(shop)
         context = {
             "shop": shop,
             "is_open": open_now,
             "rows": rows,
-            "all_sold_out": is_sold_out([r.quantity for r in rows]),
+            "enchant_lines": lines,
+            "has_enchant_lines": bool(lines),
+            "all_sold_out": _all_sold_out(rows, lines),
         }
         if open_now:
             today = timezone.localdate()
@@ -442,11 +506,14 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
         is_admin = self.is_club_admin(request.user, self.club)
         shop, open_now = _load_shop(self, shop_id, is_admin)
         rows = _visible_rows(shop)
+        lines = _enchanting_rows(shop)
         context = {
             "shop": shop,
             "is_open": open_now,
             "rows": rows,
-            "all_sold_out": is_sold_out([r.quantity for r in rows]),
+            "enchant_lines": lines,
+            "has_enchant_lines": bool(lines),
+            "all_sold_out": _all_sold_out(rows, lines),
         }
         character = selected_character(request)
         view_mode = current_view(request)
@@ -455,6 +522,16 @@ class StockFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View
         context["view_mode"] = view_mode
         response = render(request, "shops/browse/_stock.html", context)
         return remember_view(request, response)
+
+
+@method_decorator(club_member_required, name="dispatch")
+class EnchantingFragmentView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
+    def get(self, request, club_slug, shop_id):
+        is_admin = self.is_club_admin(request.user, self.club)
+        shop, open_now = _load_shop(self, shop_id, is_admin)
+        context = {"shop": shop, "is_open": open_now}
+        context.update(_enchanting_context(selected_character(request), _enchanting_rows(shop)))
+        return render(request, "shops/browse/_enchanting.html", context)
 
 
 @method_decorator(club_member_required, name="dispatch")
