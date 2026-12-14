@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load accounts_tags %}
 
-{% block title %}{% if is_create %}New enchantment{% else %}Edit {{ enchantment }}{% endif %} - {{ club.name }}{% endblock %}
+{% block title %}{{ page_title }} - {{ club.name }}{% endblock %}
 
 {% block content %}
 {% url "items:enchantments" club.slug as list_url %}
@@ -177,7 +177,7 @@
   </div>
 
   <div class="wm-form-actions mt-3">
-    <button type="submit" class="btn btn-primary">Save</button>
+    <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
     <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
   </div>
 </form>

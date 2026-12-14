@@ -32,29 +32,23 @@ urlpatterns = [
     path("loot-cards/print/", views.LootCardsPrintView.as_view(), name="loot_cards_print"),
     path("picker/search/", views.PickerSearchView.as_view(), name="picker_search"),
     path(
-        "enchantments/",
-        enchantment_views.enchantment_list,
-        name="enchantments",
+        "picker/enchantments/",
+        picker_views.EnchantmentListView.as_view(),
+        name="picker_enchantments",
     ),
     path(
-        "enchantments/<int:pk>/edit/",
-        enchantment_views.enchantment_edit,
-        name="enchantment_edit",
-    ),
-    path(
-        "enchantments/<int:pk>/bases/",
+        "picker/enchantments/<int:pk>/bases/",
         picker_views.EnchantmentBasesView.as_view(),
         name="picker_enchantment_bases",
     ),
     path(
-        "enchantments/<int:pk>/resolve/",
+        "picker/enchantments/<int:pk>/resolve/",
         picker_views.EnchantmentResolveView.as_view(),
         name="picker_enchantment_resolve",
     ),
+    path("enchantments/", enchantment_views.enchantment_list, name="enchantments"),
     path("enchantments/new/", enchantment_views.enchantment_create, name="enchantment_create"),
     path(
-        "picker/enchantments/",
-        picker_views.EnchantmentListView.as_view(),
-        name="picker_enchantments",
+        "enchantments/<int:pk>/edit/", enchantment_views.enchantment_edit, name="enchantment_edit"
     ),
 ]

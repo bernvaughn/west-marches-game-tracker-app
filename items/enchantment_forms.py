@@ -39,8 +39,7 @@ class EnchantmentForm(forms.ModelForm):
             qs = ItemTag.objects.filter(club=club)
             if self.instance.pk:
                 chosen = getattr(self.instance, field_name).values("pk")
-                if chosen:
-                    qs = qs.filter(models.Q(retired=False) | models.Q(pk__in=chosen))
+                qs = qs.filter(models.Q(retired=False) | models.Q(pk__in=chosen))
             else:
                 qs = qs.filter(retired=False)
             self.fields[field_name].queryset = qs.order_by(Lower("name"))
@@ -71,21 +70,13 @@ class EnchantmentForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        choices = cleaned.get("choices") or []
-        choice_label = cleaned.get("choice_label", "").strip()
-        if choices and not choice_label:
-            self.add_error(
-                "choice_label",
-                "A choice label is required when choices are set.",
-            )
+        self.instance.choices = cleaned.get("choices", [])
         return cleaned
 
     def save(self, commit=True):
         self.instance.club = self.club
         # Save flat to flat_cp
         self.instance.flat_cp = self.cleaned_data.get("flat") or 0
-        # Save choices as list
-        self.instance.choices = self.cleaned_data.get("choices") or []
         return super().save(commit=commit)
 
     class Meta:

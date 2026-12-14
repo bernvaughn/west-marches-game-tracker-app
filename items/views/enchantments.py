@@ -55,7 +55,7 @@ def enchantment_create(request, club_slug):
         "club": request.club,
         "form": form,
         "page_title": "New enchantment",
-        "is_create": True,
+        "submit_label": "Create enchantment",
     }
     return render(request, "items/enchantments/form.html", ctx)
 
@@ -64,13 +64,20 @@ def enchantment_create(request, club_slug):
 def enchantment_edit(request, club_slug, pk):
     """Edit an existing enchantment."""
     enchantment = get_object_or_404(Enchantment.objects.filter(club=request.club), pk=pk)
+    page_title = f"Edit {enchantment}"
     if request.method == "POST":
         form = EnchantmentForm(request.club, data=request.POST, instance=enchantment)
         if form.is_valid():
             try:
                 with transaction.atomic():
                     form.save()
-            except IntegrityError:
+            except IntegrityError as error:
+                constraint = "enchantment_unique_club_pattern_ci"
+                diag = getattr(error.__cause__, "diag", None)
+                if getattr(diag, "constraint_name", None) != constraint and str(error) != (
+                    f"UNIQUE constraint failed: index '{constraint}'"
+                ):
+                    raise
                 form.add_error(
                     "name_pattern",
                     "An enchantment with this pattern already exists.",
@@ -83,8 +90,7 @@ def enchantment_edit(request, club_slug, pk):
     ctx = {
         "club": request.club,
         "form": form,
-        "page_title": f"Edit {enchantment}",
-        "is_create": False,
-        "enchantment": enchantment,
+        "page_title": page_title,
+        "submit_label": "Save changes",
     }
     return render(request, "items/enchantments/form.html", ctx)
