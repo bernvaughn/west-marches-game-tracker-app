@@ -9,7 +9,7 @@ from typing import Any
 
 from django.db import transaction
 
-from agent_access.change_kinds.base import ChangeInvalid
+from agent_access.change_kinds.base import ChangeInvalid, ChangeNotUndoable
 from agent_access.change_kinds.bundle import TEMP_ID_RE
 from agent_access.mcp.limits import MAX_STARTING_LINES
 from character_options.models import (
@@ -114,6 +114,86 @@ def template_for_apply(club, payload: dict) -> StartingEquipmentTemplate:
         tpl_name = payload.get("template_name", f"id={template_id}")
         raise ChangeInvalid(f'The template "{tpl_name}" no longer exists.')
     return tpl
+
+
+# --- Band helpers ---------------------------------------------------------------
+
+
+def is_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def band_label(min_level, max_level, fallback: str) -> str:
+    if is_int(min_level) and is_int(max_level):
+        return f"Levels {min_level}-{max_level}"
+    return fallback
+
+
+def resolve_band_template(club, raw: dict):
+    """Resolve the proposal template from `template` or `template_id`.
+
+    A `template` value is matched by name first (case-insensitive), then by id
+    when the value is all digits, so the remove router can pass an int id.
+    Returns (template, active_template_id). A given `active_template_id` is
+    kept so the review page can still report an active-template change after an
+    admin edit round trip.
+    """
+    template_id = raw.get("template_id")
+    if template_id is not None:
+        if not is_int(template_id):
+            raise ChangeInvalid("template_id must be a whole number.")
+        template = StartingEquipmentTemplate.objects.for_club(club).filter(pk=template_id).first()
+        if template is None:
+            raise ChangeInvalid(
+                f"Unknown starting equipment template id {template_id} in this club."
+            )
+    else:
+        value = raw.get("template")
+        if value is None or (isinstance(value, str) and not value.strip()):
+            resolved = resolve_template(club, "")
+            template = resolved["template"]
+        else:
+            if isinstance(value, bool) or not isinstance(value, (str, int)):
+                raise ChangeInvalid("template must be a template name or id.")
+            text = str(value).strip()
+            template = (
+                StartingEquipmentTemplate.objects.for_club(club).filter(name__iexact=text).first()
+            )
+            if template is None and text.isdigit():
+                template = (
+                    StartingEquipmentTemplate.objects.for_club(club).filter(pk=int(text)).first()
+                )
+            if template is None:
+                # Raises the shared unknown-template message that lists names.
+                resolve_template(club, text)
+
+    given_active = raw.get("active_template_id")
+    if given_active is not None:
+        if not is_int(given_active):
+            raise ChangeInvalid("active_template_id must be a whole number.")
+        active_id = given_active
+    elif "active_template_id" in raw:
+        active_id = None
+    else:
+        active = active_template(club)
+        active_id = active.pk if active else None
+
+    return template, active_id
+
+
+def template_for_undo(change) -> StartingEquipmentTemplate:
+    """Return the template a change targets, or raise ChangeNotUndoable if it is gone."""
+    payload = change.effective_payload or {}
+    template_id = payload.get("template_id")
+    template = (
+        StartingEquipmentTemplate.objects.for_club(change.club).filter(pk=template_id).first()
+        if is_int(template_id)
+        else None
+    )
+    if template is None:
+        name = payload.get("template_name") or f"id={template_id}"
+        raise ChangeNotUndoable(f'The template "{name}" no longer exists.')
+    return template
 
 
 # --- Class and background lookup ------------------------------------------------

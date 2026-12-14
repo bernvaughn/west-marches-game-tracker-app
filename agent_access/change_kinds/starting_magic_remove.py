@@ -7,15 +7,15 @@ three. A remove proposal deletes exactly one fixed band's rows.
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, DiffRow
+from .starting_common import band_label, resolve_band_template
 from .starting_magic_entitlement import (
+    BAND_FALLBACK,
     BASE_KEYS,
     apply_band,
-    band_label,
     band_rows,
     diff_magic,
     preview_magic,
     rarities_from_rows,
-    resolve_magic_template,
     snapshot_band,
     undo_band,
     validate_band,
@@ -32,7 +32,7 @@ def validate(club, raw: dict) -> dict:
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
-    template, active_id = resolve_magic_template(club, raw)
+    template, active_id = resolve_band_template(club, raw)
     min_level, max_level = validate_band(raw)
     rows = rarities_from_rows(band_rows(template, min_level, max_level))
     if not rows:
@@ -70,7 +70,7 @@ def preview(change):
 
 def summary(change) -> str:
     payload = change.effective_payload or {}
-    label = band_label(payload.get("min_level"), payload.get("max_level"))
+    label = band_label(payload.get("min_level"), payload.get("max_level"), BAND_FALLBACK)
     template_name = payload.get("template_name", "unknown template")
     return f"Remove magic entitlement: {label} ({template_name})"
 
