@@ -72,6 +72,7 @@ def propose_downtime_action(
     note: str = "",
     idempotency_key: str = "",
     building: str | None = None,
+    adventure: dict | None = None,
 ) -> dict[str, Any]:
     """Propose a new downtime action. It is not usable until a club admin approves it.
 
@@ -88,6 +89,16 @@ def propose_downtime_action(
     At most 25 entries and 20 items per entry. An entry with no coins and no
     items is allowed (it pays nothing). Unknown item ids are refused.
     Weight is a relative chance, not a percent.
+
+    `adventure` is an optional choose-your-own-adventure: {"prompts": [{"key", "text",
+    "choices": [{"label", "hint", "gate", "goes_to"}]}]}. The first prompt is the
+    root. A choice's goes_to is {"prompt": "<local key>"} or {"outcome": {"entries":
+    [...]}}. An outcome entry is {"label", "weight", "coins", "items": [{"item_id" or
+    "item_ref", "quantity"}], "shown" (default true; false keeps it secret)}. A gate
+    is one of {"item_id"}, {"tag"}, {"ability", "min" 1 to 30}. At most 4 prompts per
+    path, 6 choices per prompt, 25 entries per outcome. The whole tree is validated
+    and every problem is listed. Inside a bundle use item_ref for a new item.
+    An adventure cannot be combined with non-empty `entries`.
 
     Use a building key from describe_mcp allowed_values.buildings.
     An omitted or blank building uses inn.
@@ -128,6 +139,8 @@ def propose_downtime_action(
         raw["end_date"] = end_date
     if entries is not None:
         raw["entries"] = entries
+    if adventure is not None:
+        raw["adventure"] = adventure
 
     return submit_proposal(
         ctx,
@@ -155,12 +168,13 @@ def propose_downtime_action_update(
     note: str = "",
     idempotency_key: str = "",
     building: str | None = None,
+    adventure: dict | None = None,
 ) -> dict[str, Any]:
     """Change named fields of one downtime action.
 
     Identifies the action by name (case-insensitive). At least one of
-    building, description, cost, start_date, end_date or entries must be provided.
-    Nothing changes until a club admin approves it.
+    building, description, cost, start_date, end_date, entries or adventure must be
+    provided. Nothing changes until a club admin approves it.
 
     `entries` replaces the whole reward table when provided; omit it to leave
     the table unchanged, or pass [] to clear it. Each entry is:
@@ -168,6 +182,17 @@ def propose_downtime_action_update(
     "items": [{"item_id", "quantity" (>= 1)}]}.
     At most 25 entries and 20 items per entry. Unknown item ids are refused.
     Weight is a relative chance, not a percent.
+
+    `adventure` is an optional choose-your-own-adventure: {"prompts": [{"key", "text",
+    "choices": [{"label", "hint", "gate", "goes_to"}]}]}. The first prompt is the
+    root. A choice's goes_to is {"prompt": "<local key>"} or {"outcome": {"entries":
+    [...]}}. An outcome entry is {"label", "weight", "coins", "items": [{"item_id" or
+    "item_ref", "quantity"}], "shown" (default true; false keeps it secret)}. A gate
+    is one of {"item_id"}, {"tag"}, {"ability", "min" 1 to 30}. At most 4 prompts per
+    path, 6 choices per prompt, 25 entries per outcome. The whole tree is validated
+    and every problem is listed. Inside a bundle use item_ref for a new item.
+    Omit `adventure` to leave the tree unchanged. An action with plain `entries`
+    needs entries: [] to take an adventure.
 
     Refused if the action changed since the proposal (stale) at approval time.
 
@@ -210,11 +235,13 @@ def propose_downtime_action_update(
         raw["end_date"] = end_date
     if entries is not None:
         raw["entries"] = entries
+    if adventure is not None:
+        raw["adventure"] = adventure
 
     if len(raw) == 1:
         raise ToolError(
-            "At least one of building, description, cost, start_date, end_date or entries "
-            "must be provided."
+            "At least one of building, description, cost, start_date, end_date, entries or "
+            "adventure must be provided."
         )
 
     return submit_proposal(
