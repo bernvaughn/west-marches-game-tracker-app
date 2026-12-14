@@ -236,6 +236,38 @@ class ShopBuyEntry(models.Model):
             raise ValidationError({"item": "This item is not in the shop's club."})
 
 
+class ShopBuyTagEntry(models.Model):
+    """An item tag a shop buys, with an optional buy % override. Covers every item with the tag."""
+
+    club_path = "shop__club"
+
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="buy_tag_entries")
+    tag = models.ForeignKey(
+        "items.ItemTag", on_delete=models.CASCADE, related_name="shop_buy_entries"
+    )
+    buy_percent = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(1000)],
+    )
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        verbose_name_plural = "shop buy tag entries"
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "tag"], name="unique_shop_buy_entry_tag"),
+        ]
+
+    def __str__(self):
+        return f"{self.shop} buys items tagged {self.tag}"
+
+    def clean(self):
+        super().clean()
+        if self.shop_id and self.tag_id and self.tag.club_id != self.shop.club_id:
+            raise ValidationError({"tag": "This tag is not in the shop's club."})
+
+
 class Rotation(models.Model):
     club_path = "club"
 
