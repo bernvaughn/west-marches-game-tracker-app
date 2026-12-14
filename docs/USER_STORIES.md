@@ -4091,6 +4091,14 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - The buy % comes from the buy list entry, else the stock override, else the shop default. The list is used only in Whitelist only mode.
 - The server refuses a refused item in every way of selling: the sell modal, selling one item, selling several, and selling junk from the shop page and from the dashboard. Player shops do not change.
 
+## Round 53: session defaults (2026-12-14)
+
+**U319 A default location for new sessions.** As a club admin, I want to set a default session location, so nobody types the same place for every new session. *(sessions)*
+- Session settings has an optional "Default session location" field, up to 200 characters.
+- The new session form starts with it filled in. It can be changed or cleared before saving.
+- Editing a session never changes its location. Changing the setting does not change existing sessions.
+- Any other way of creating a session uses the default when it gives no location. With no default set, nothing changes.
+
 ## Database and feature notes
 
 - **Trade/Transfer models removed from database.** The `Trade` and `TradeLine` models were dropped (player_characters migration 0010) and `LedgerEntry.Kind.TRADE`/`TRANSFER` were dropped (ledger migration 0004). `JunkMark` remains. Old ledger notes stay as text.
