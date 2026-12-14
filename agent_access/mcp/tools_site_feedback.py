@@ -23,9 +23,9 @@ from mcp.server.mcpserver import Context
 from accounts.models import SiteFeedback
 from accounts.ratelimit import check_rate_limit, get_rate_limit_key
 from accounts.views.feedback import FEEDBACK_LIMIT, FEEDBACK_RATE_PREFIX, FEEDBACK_WINDOW
-from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY
 from agent_access.models import TokenAuditLog
 
+from ._common import check_text_args
 from .server import ToolError, agent_tool
 
 
@@ -79,8 +79,7 @@ def report_to_site_admins(
         raise ToolError("related_tool must be at most 100 characters.")
 
     # Validate idempotency_key
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
+    check_text_args(idempotency_key=idempotency_key, name_required=False)
 
     user = ctx.user
     club = ctx.club
