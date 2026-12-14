@@ -13,7 +13,7 @@
     var affordCb = document.getElementById("shop-stock-afford");
     var q = qInput ? qInput.value.trim().toLowerCase() : "";
     var affordOnly = affordCb ? affordCb.checked : false;
-    var rows = stock.querySelectorAll("tr[data-stock-row]");
+    var rows = stock.querySelectorAll("tr[data-stock-row], li[data-stock-row]");
     var anyVisible = false;
     rows.forEach(function (row) {
       var name = (row.dataset.name || "").toLowerCase();
@@ -24,6 +24,20 @@
         anyVisible = true;
       } else {
         row.setAttribute("hidden", "");
+      }
+    });
+    // Hide department sections when all their items are hidden (shelves view)
+    var departments = stock.querySelectorAll(".wm-shelf-department");
+    departments.forEach(function (dept) {
+      var deptRows = dept.querySelectorAll("li[data-stock-row]");
+      var deptAnyVisible = false;
+      deptRows.forEach(function (row) {
+        if (!row.hasAttribute("hidden")) deptAnyVisible = true;
+      });
+      if (deptAnyVisible) {
+        dept.removeAttribute("hidden");
+      } else {
+        dept.setAttribute("hidden", "");
       }
     });
     var noMatch = stock.querySelector(".wm-shop-no-matches");

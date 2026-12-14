@@ -327,6 +327,16 @@ class TestApplyWithPicks:
 
 
 class TestChoicesViewPermissions:
+    @pytest.mark.story("U132")
+    def test_new_unclaimed_character_sees_confirm_button(
+        self, club, login, player, character_with_choices
+    ):
+        client = login(player)
+        response = client.get(choices_url(club, character_with_choices))
+        html = response.content.decode()
+        assert "Confirm choices" in html
+        assert "cannot trade" not in html
+
     def test_owner_sees_choices(self, club, login, player, character_with_choices):
         client = login(player)
         response = client.get(choices_url(club, character_with_choices))

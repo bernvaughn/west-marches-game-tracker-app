@@ -1,6 +1,7 @@
 """Post-issue edit view: GM or admin only, with form handling."""
 
 from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.permissions import admin_or_gm_required
@@ -96,92 +97,108 @@ def post_edit(request, club_slug, session_pk):
     dropped_keys = set(issue.selection.get("dropped", []))
 
     if request.method == "POST":
-        # Prevent modifications to published issues
-        if issue.status == NewsletterIssue.Status.PUBLISHED:
-            messages.error(
-                request, "Published issues cannot be edited here. Use the correction view."
-            )
-            return redirect("newsletter:correct", club_slug=club_slug, pk=issue.pk)
+        with transaction.atomic():
+            # Re-fetch the issue under lock and recheck status
+            locked = NewsletterIssue.objects.select_for_update().get(pk=issue.pk)
+            if locked.status == NewsletterIssue.Status.PUBLISHED:
+                messages.error(
+                    request, "Published issues cannot be edited here. Use the correction view."
+                )
+                return redirect("newsletter:correct", club_slug=club_slug, pk=locked.pk)
 
-        # Handle drop actions first
-        if "drop_death" in request.POST:
-            drop_key = request.POST["drop_death"]
-            if drop_key.startswith("death:"):
-                selection = issue.selection
-                if drop_key not in selection["dropped"]:
-                    selection["dropped"].append(drop_key)
-                    issue.selection = selection
-                    issue.save()
-                messages.success(request, "Death entry dropped.")
-                return redirect("newsletter:post_edit", club_slug=club_slug, session_pk=session_pk)
+            # Handle drop actions first
+            if "drop_death" in request.POST:
+                drop_key = request.POST["drop_death"]
+                if drop_key.startswith("death:"):
+                    selection = dict(locked.selection or {})
+                    if drop_key not in selection.get("dropped", []):
+                        selection.setdefault("dropped", []).append(drop_key)
+                        locked.selection = selection
+                        locked.save(update_fields=["selection", "updated"])
+                    messages.success(request, "Death entry dropped.")
+                    return redirect(
+                        "newsletter:post_edit", club_slug=club_slug, session_pk=session_pk
+                    )
 
-        if "drop_award" in request.POST:
-            drop_key = request.POST["drop_award"]
-            if drop_key.startswith("award:"):
-                selection = issue.selection
-                if drop_key not in selection["dropped"]:
-                    selection["dropped"].append(drop_key)
-                    issue.save()
-                messages.success(request, "Award entry dropped.")
-                return redirect("newsletter:post_edit", club_slug=club_slug, session_pk=session_pk)
+            if "drop_award" in request.POST:
+                drop_key = request.POST["drop_award"]
+                if drop_key.startswith("award:"):
+                    selection = dict(locked.selection or {})
+                    if drop_key not in selection.get("dropped", []):
+                        selection.setdefault("dropped", []).append(drop_key)
+                        locked.selection = selection
+                        locked.save(update_fields=["selection", "updated"])
+                    messages.success(request, "Award entry dropped.")
+                    return redirect(
+                        "newsletter:post_edit", club_slug=club_slug, session_pk=session_pk
+                    )
 
-        # Handle keep (restore) actions
-        if "keep_death" in request.POST:
-            keep_key = request.POST["keep_death"]
-            if keep_key.startswith("death:"):
-                selection = issue.selection
-                if keep_key in selection["dropped"]:
-                    selection["dropped"].remove(keep_key)
-                    issue.selection = selection
-                    issue.save()
-                messages.success(request, "Death entry restored.")
-                return redirect("newsletter:post_edit", club_slug=club_slug, session_pk=session_pk)
+            # Handle keep (restore) actions
+            if "keep_death" in request.POST:
+                keep_key = request.POST["keep_death"]
+                if keep_key.startswith("death:"):
+                    selection = dict(locked.selection or {})
+                    if keep_key in selection.get("dropped", []):
+                        selection["dropped"].remove(keep_key)
+                        locked.selection = selection
+                        locked.save(update_fields=["selection", "updated"])
+                    messages.success(request, "Death entry restored.")
+                    return redirect(
+                        "newsletter:post_edit", club_slug=club_slug, session_pk=session_pk
+                    )
 
-        if "keep_award" in request.POST:
-            keep_key = request.POST["keep_award"]
-            if keep_key.startswith("award:"):
-                selection = issue.selection
-                if keep_key in selection["dropped"]:
-                    selection["dropped"].remove(keep_key)
-                    issue.save()
-                messages.success(request, "Award entry restored.")
-                return redirect("newsletter:post_edit", club_slug=club_slug, session_pk=session_pk)
+            if "keep_award" in request.POST:
+                keep_key = request.POST["keep_award"]
+                if keep_key.startswith("award:"):
+                    selection = dict(locked.selection or {})
+                    if keep_key in selection.get("dropped", []):
+                        selection["dropped"].remove(keep_key)
+                        locked.selection = selection
+                        locked.save(update_fields=["selection", "updated"])
+                    messages.success(request, "Award entry restored.")
+                    return redirect(
+                        "newsletter:post_edit", club_slug=club_slug, session_pk=session_pk
+                    )
 
-        # Handle form submission (recap and custom lines)
-        recap_form = RecapForm(request.POST, instance=session)
-        if recap_form.is_valid():
-            # Save the recap
-            recap_form.save()
+            # Handle form submission (recap and custom lines)
+            recap_form = RecapForm(request.POST, instance=session)
+            if recap_form.is_valid():
+                # Save the recap
+                recap_form.save()
 
-            # Handle custom lines from the form (if any)
-            custom_lines_data = request.POST.get("custom_lines", "")
-            custom_lines = [line.strip() for line in custom_lines_data.splitlines() if line.strip()]
-            # Validate custom lines: max 20, each max 300 chars
-            if len(custom_lines) > 20:
-                messages.error(request, "You can only submit up to 20 custom lines.")
-            else:
-                for line in custom_lines:
-                    if len(line) > 300:
-                        messages.error(request, "Each custom line must be 300 characters or less.")
-                        break
+                # Handle custom lines from the form (if any)
+                custom_lines_data = request.POST.get("custom_lines", "")
+                custom_lines = [
+                    line.strip() for line in custom_lines_data.splitlines() if line.strip()
+                ]
+                # Validate custom lines: max 20, each max 300 chars
+                if len(custom_lines) > 20:
+                    messages.error(request, "You can only submit up to 20 custom lines.")
                 else:
-                    # Update the issue's selection with custom lines
-                    selection = issue.selection
-                    custom_entries = []
-                    # Use stable IDs based on line content hash
                     for line in custom_lines:
-                        import hashlib
+                        if len(line) > 300:
+                            messages.error(
+                                request, "Each custom line must be 300 characters or less."
+                            )
+                            break
+                    else:
+                        # Update the issue's selection with custom lines
+                        selection = dict(locked.selection or {})
+                        custom_entries = []
+                        # Use stable IDs based on line content hash
+                        for line in custom_lines:
+                            import hashlib
 
-                        stable_id = hashlib.sha256(line.encode()).hexdigest()[:12]
-                        custom_entries.append({"id": f"custom:{stable_id}", "text": line})
+                            stable_id = hashlib.sha256(line.encode()).hexdigest()[:12]
+                            custom_entries.append({"id": f"custom:{stable_id}", "text": line})
 
-                    selection["custom"] = custom_entries
-                    issue.selection = selection
-                    issue.save()
-                    messages.success(request, "Post issue updated successfully.")
-                    return redirect("newsletter:issue", club_slug=club_slug, pk=issue.pk)
-        else:
-            messages.error(request, "Please correct the errors below.")
+                        selection["custom"] = custom_entries
+                        locked.selection = selection
+                        locked.save(update_fields=["selection", "updated"])
+                        messages.success(request, "Post issue updated successfully.")
+                        return redirect("newsletter:issue", club_slug=club_slug, pk=locked.pk)
+            else:
+                messages.error(request, "Please correct the errors below.")
     else:
         # GET request: display the form with current data
         recap_form = RecapForm(instance=session)
