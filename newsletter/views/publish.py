@@ -6,18 +6,18 @@ Both require admin_or_gm_required and newsletter_available permissions.
 
 from django.contrib import messages
 from django.db import transaction
-from django.http import HttpResponse, HttpResponseRedirect
-from django.shortcuts import get_object_or_404, redirect
-from django.template import loader
+from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from accounts.permissions import admin_or_gm_required
 from newsletter.access import newsletter_available_decorator
-from newsletter.document import display_document, freeze
+from newsletter.document import apply_selection, freeze
 from newsletter.email import send_newsletter_email
 from newsletter.models import NewsletterIssue
+from play_sessions.models import PlaySession
 
 
 @admin_or_gm_required
@@ -37,8 +37,6 @@ def publish(request, pk, club_slug=None):
         )
 
     # Check if session is cancelled
-    from play_sessions.models import PlaySession
-
     session = PlaySession.objects.get(pk=issue.session_id)
     if session.cancelled:
         messages.error(request, "Cannot publish a cancelled session.")
@@ -98,89 +96,60 @@ def correct(request, pk, club_slug=None):
             reverse("newsletter:issue", kwargs={"club_slug": request.club.slug, "pk": pk})
         )
 
-    if request.method == "POST":
-        # Lock the issue
-        with transaction.atomic():
-            issue_locked = NewsletterIssue.objects.select_for_update().get(pk=pk)
+    if request.method == "GET":
+        return render_correct_form(request, issue)
 
-            # Get the current frozen document
-            document = display_document(issue_locked)
+    lines = [
+        line.strip() for line in request.POST.get("custom_lines", "").splitlines() if line.strip()
+    ]
+    if len(lines) > 20:
+        return render_correct_form(request, issue, error="Maximum 20 custom lines allowed")
+    if any(len(line) > 300 for line in lines):
+        return render_correct_form(request, issue, error="Custom line too long")
 
-            # Update recap from session recap
-            from play_sessions.models import PlaySession
-
-            session = PlaySession.objects.get(pk=issue.session_id)
-            document["recap"] = session.recap
-
-            # Handle custom lines (max 20, 300 chars each)
-            custom_lines = request.POST.get("custom_lines", "").splitlines()
-            # Keep existing custom items
-            existing_custom_items = issue_locked.selection.get("custom", [])
-
-            # Check max 20 custom lines total
-            new_lines = [ln for ln in custom_lines if ln.strip()]
-            if len(existing_custom_items) + len(new_lines) > 20:
-                return render_correct_form(
-                    request,
-                    issue_locked,
-                    error="Maximum 20 custom lines allowed",
+    with transaction.atomic():
+        issue = NewsletterIssue.objects.select_for_update().get(pk=pk)
+        document = issue.frozen
+        document["sections"] = [sec for sec in document["sections"] if sec["key"] != "gm"]
+        requested = set(request.POST.getlist("remove_items"))
+        removed = [
+            item["key"]
+            for sec in document["sections"]
+            for item in sec["items"]
+            if item["key"] in requested
+        ]
+        if "recap" in request.POST:
+            recap = request.POST["recap"].strip()
+            document["recap"] = recap
+            if issue.kind == NewsletterIssue.Kind.POST:
+                PlaySession.objects.filter(pk=issue.session_id).update(
+                    recap=recap, updated=timezone.now()
                 )
 
-            # Process new custom lines
-            new_custom_items = []
-            for line in custom_lines:
-                if line.strip():
-                    # Validate length
-                    if len(line) > 300:
-                        return render_correct_form(
-                            request, issue_locked, error="Custom line too long"
-                        )
-                    # Create new custom item
-                    new_custom_items.append(
-                        {
-                            "id": f"custom:{len(existing_custom_items) + len(new_custom_items)}",
-                            "text": line.strip(),
-                        }
-                    )
+        issue.selection = {
+            "dropped": list(dict.fromkeys([*issue.selection.get("dropped", []), *removed])),
+            "custom": [{"id": str(index), "text": line} for index, line in enumerate(lines)],
+        }
+        issue.frozen = apply_selection(document, issue.selection)
+        issue.save(update_fields=["selection", "frozen", "updated"])
 
-            # Combine existing and new custom items
-            all_custom_items = list(existing_custom_items) + new_custom_items
-
-            # Update selection
-            issue_locked.selection = {
-                "dropped": issue_locked.selection.get("dropped", []),
-                "custom": all_custom_items,
-            }
-
-            # Apply selection to document to add custom items
-            from newsletter.document import apply_selection
-
-            document = apply_selection(document, issue_locked.selection)
-
-            # Update frozen document
-            issue_locked.frozen = document
-            issue_locked.save()
-            messages.success(request, "Newsletter issue corrected.")
-            return redirect("newsletter:issue", club_slug=request.club.slug, pk=issue_locked.pk)
-
-    # GET request - render form
-    return render_correct_form(request, issue)
+    messages.success(request, "Newsletter issue corrected.")
+    return redirect("newsletter:issue", club_slug=request.club.slug, pk=issue.pk)
 
 
-def render_correct_form(request, issue_locked, error=None):
-    """Render the correction form with existing data."""
-    # Get the document
-    document = display_document(issue_locked)
-    recap = document.get("recap", "")
-    custom_items = issue_locked.selection.get("custom", [])
-    custom_lines_text = "\n".join([item.get("text", "") for item in custom_items])
-
-    template = loader.get_template("newsletter/correct.html")
+def render_correct_form(request, issue, error=None):
+    """Show the current recap and the editable parts of the frozen issue."""
+    sections = issue.frozen["sections"]
+    recap = (
+        issue.session.recap if issue.kind == NewsletterIssue.Kind.POST else issue.frozen["recap"]
+    )
+    custom_lines = "\n".join(entry["text"] for entry in issue.selection.get("custom", []))
     context = {
-        "issue": issue_locked,
-        "recap": recap,
-        "custom_items": custom_items,
-        "custom_lines": custom_lines_text,
+        "issue": issue,
+        "recap": request.POST.get("recap", recap),
+        "custom_lines": request.POST.get("custom_lines", custom_lines),
+        "removable_sections": [sec for sec in sections if sec["key"] != "gm" and sec["items"]],
+        "removed_keys": request.POST.getlist("remove_items"),
         "error": error,
     }
-    return HttpResponse(template.render(context, request))
+    return render(request, "newsletter/correct.html", context)
