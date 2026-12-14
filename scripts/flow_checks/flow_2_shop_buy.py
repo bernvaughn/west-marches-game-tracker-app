@@ -74,7 +74,8 @@ SHEET_JS = """() => {
     .filter(tr => tr.querySelector('.wm-sheet-item-name'))
     .map(tr => {
       const name = tr.querySelector('.wm-sheet-item-name').cloneNode(true);
-      name.querySelectorAll('.wm-item-symbol, .wm-item-info').forEach(e => e.remove());
+      name.querySelectorAll('.wm-item-symbol, .wm-item-info, .wm-sheet-note')
+        .forEach(e => e.remove());
       const inline = tr.querySelector('.wm-sheet-owned-inline');
       const cells = [...tr.querySelectorAll('td.wm-col-optional')].map(td => td.textContent.trim());
       return {name: name.textContent.trim(), inline: inline ? inline.textContent.trim() : null,
@@ -290,8 +291,9 @@ def read_stock_rows(page) -> list[dict]:
         const bundleText = bundleSmall ? bundleSmall.textContent.trim() : '';
         const m = bundleText.match(/bundle of (\d+)/);
         const bundle_units = m ? parseInt(m[1], 10) : 1;
-        const clone = itemTd.cloneNode(true);
-        clone.querySelectorAll('.wm-item-symbol, .wm-item-info, small').forEach(e => e.remove());
+        const clone = (itemTd.querySelector('.wm-stock-name') || itemTd).cloneNode(true);
+        clone.querySelectorAll('.wm-item-symbol, .wm-item-info, small, form')
+          .forEach(e => e.remove());
         const item = clone.textContent.trim();
         const price = tds[1].textContent.trim();
         const weight = tds[2].textContent.trim()
@@ -356,18 +358,18 @@ def check_shop_index(w: Walker) -> dict | None:
     """Use every control on the shop index. Returns the first shop lot's detail path + name."""
     page = w.page
     w.nav_to("Town", re.compile(re.escape(SHOP_INDEX)), "Town")
-    page.get_by_role("heading", name="Shops", exact=True).first.wait_for()
+    page.get_by_role("heading", name="Town", exact=True).first.wait_for()
     w.ck(
         "index heading",
-        "Shops",
+        "Town",
         page.locator("h1").first.inner_text().strip(),
-        "Shops" in page.locator("h1").first.inner_text(),
+        "Town" in page.locator("h1").first.inner_text(),
     )
 
     # Tabs: All / My shops / Favorites, then back to All Shops so the street
     # shows every shop again for the star and lot-link checks below.
-    for label in ("All Shops", "Player Shops", "Favorites", "All Shops"):
-        tab = page.locator(".wm-shop-tabs a.wm-shop-tab", has_text=label).first
+    for label in ("All", "Player Shops", "Favorites", "All"):
+        tab = page.locator(".wm-shop-tabs a.wm-shop-tab", has_text=re.compile(f"^{label}$")).first
         w.click_nav(tab, f'index tab "{label}"', re.compile(re.escape(SHOP_INDEX)))
 
     # Star toggle on a lot: click, toast, aria-pressed flips, persists on reload.
@@ -1584,7 +1586,9 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
             target_row = row_tr
             # Get item name for logging
             name_el = row_tr.locator("td:nth-child(2)")
-            item_name = name_el.first.inner_text().strip() if name_el.count() else f"row {i}"
+            item_name = (
+                name_el.first.inner_text().strip().split("\n")[0] if name_el.count() else f"row {i}"
+            )
             break
 
     if checkbox is None:
@@ -1634,9 +1638,15 @@ def check_sell_junk(w: Walker, shop_path: str, after_sheet: dict) -> dict:
     )
 
     # Submit with none ticked (untick first).
-    if checkbox.is_checked():
-        checkbox.uncheck()
-        wait_until(lambda: not checkbox.is_checked(), 3)
+    # Untick every junk row: the sheet can list more than one.
+    ticked = page.locator("#app-modal input[name='item']:checked")
+    for _ in range(10):
+        if not ticked.count():
+            break
+        ticked.first.uncheck()
+        page.wait_for_timeout(400)
+    # The live total must follow the untick before submit, or a recalc can race the click.
+    wait_until(lambda: w.read_junk_total() == 0, 5)
 
     submit = page.locator('#app-modal .modal-content form button[type="submit"]')
     if submit.count() and submit.is_enabled():
@@ -1908,7 +1918,15 @@ def check_sell_junk_at_shop(w: Walker, shop_path: str, before_sheet: dict) -> di
             checkbox.check()
             wait_until(lambda: checkbox.is_checked(), 3)
 
+        # Sell only the first row, so the dashboard check below still has junk to sell.
+        for i in range(1, rows.count()):
+            if rows.nth(i).is_checked():
+                rows.nth(i).uncheck()
+                page.wait_for_timeout(400)
+        page.wait_for_timeout(1000)
         total_cp = w.read_junk_total()
+        ticked_n = page.locator("#app-modal input[name='item']:checked").count()
+        w.ck("shop junk modal ticks", "rows ticked", ticked_n, ticked_n > 0)
         w.ck("shop junk modal total", "total > 0", total_cp, total_cp is not None and total_cp > 0)
 
         submit = page.locator('#app-modal .modal-content form button[type="submit"]')
@@ -2272,6 +2290,128 @@ def check_header_and_menu_shops(w: Walker) -> None:
     w.close_menu("side menu close button")
 
 
+def _visible_rows(page, row_sel: str) -> int:
+    return page.locator(f"{row_sel}:not([hidden])").count()
+
+
+def _close_modal(w: Walker, control: str) -> None:
+    page = w.page
+    page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").last.click()
+    closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 15)
+    w.ck(control, "modal closed", closed, bool(closed))
+    page.wait_for_timeout(500)
+
+
+def check_stock_filters(w: Walker, row_sel: str, view: str) -> None:
+    """Search box and the 'I can afford' box. Used on shelves and on the table."""
+    page = w.page
+    total = page.locator(row_sel).count()
+    w.ck(f"{view}: stock rows listed", "at least one row", total, total > 0)
+    if not total:
+        return
+    search = page.locator("#shop-stock-q")
+    if search.count():
+        first_name = page.locator(row_sel).first.get_attribute("data-name") or ""
+        search.fill(first_name)
+        shown = _visible_rows(page, row_sel)
+        w.ck(
+            f"{view}: search by name", "matching rows only", f"{shown}/{total}", 0 < shown <= total
+        )
+        search.fill("zzzqqq-no-such-item")
+        none = _visible_rows(page, row_sel)
+        note = page.locator(".wm-shop-no-matches")
+        note_ok = (not note.count()) or note.first.is_visible()
+        w.ck(
+            f"{view}: search with no match",
+            "0 rows, note shown",
+            f"{none} rows",
+            none == 0 and note_ok,
+        )
+        if view == "shelves":
+            depts = page.locator(".wm-shelf-department:not([hidden])").count()
+            w.ck(f"{view}: empty departments hide", "0 departments", depts, depts == 0)
+        search.fill("")
+        back = _visible_rows(page, row_sel)
+        w.ck(f"{view}: clear search", f"{total} rows", back, back == total)
+    else:
+        w.ck(f"{view}: search box", "shown when 10+ rows", f"{total} rows, no box", total < 10)
+    afford = page.locator("#shop-stock-afford")
+    if afford.count():
+        unaffordable = page.locator(f'{row_sel}[data-afford="0"]').count()
+        afford.check()
+        shown = _visible_rows(page, row_sel)
+        hidden_bad = page.locator(f'{row_sel}[data-afford="0"]:not([hidden])').count()
+        w.ck(
+            f"{view}: 'I can afford' on",
+            "unaffordable rows hidden",
+            f"{shown} shown, {unaffordable} unaffordable, {hidden_bad} leaked",
+            hidden_bad == 0 and shown == total - unaffordable,
+        )
+        afford.uncheck()
+        back = _visible_rows(page, row_sel)
+        w.ck(f"{view}: 'I can afford' off", f"{total} rows", back, back == total)
+    else:
+        w.ck(f"{view}: 'I can afford' box", "shown for a character", "0 found", False)
+
+
+def check_shelves_view(w: Walker, shop_path: str) -> None:
+    """Default shelves view, both view switches, shelf Buy and info, and the filters."""
+    page = w.page
+    w.ctx.clear_cookies()
+    lib.login(page, w.base_url, "player")
+    w.goto(shop_path, "open shop with a fresh view cookie")
+    status = page.locator(".wm-shop-status")
+    text = status.first.inner_text().strip() if status.count() else ""
+    w.ck("default view is shelves", "Showing shelves", text, text == "Showing shelves")
+    row_sel = "li[data-stock-row]"
+    n = page.locator(row_sel).count()
+    w.ck("shelves: rows listed", "li rows", n, n > 0)
+
+    buy = page.locator('a.wm-shelf-item[aria-label$="Buy."]')
+    if buy.count():
+        buy.first.click()
+        opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
+        w.ck("shelf item opens Buy modal", "modal opens", opened, opened)
+        if opened:
+            _close_modal(w, "shelf Buy modal Cancel")
+    else:
+        w.ck("shelf item Buy link", "an affordable, open item", "0 found", False)
+    info = page.locator("a.wm-shelf-info")
+    if info.count():
+        info.first.click()
+        opened = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
+        w.ck("shelf info icon opens details", "modal opens", opened, opened)
+        if opened:
+            _close_modal(w, "shelf details modal close")
+        focus = page.evaluate("document.activeElement && document.activeElement.className")
+        w.ck(
+            "focus returns after details close",
+            "info icon focused",
+            focus,
+            "wm-shelf-info" in str(focus),
+        )
+    else:
+        w.ck("shelf info icon", "present", "0 found", False)
+
+    check_stock_filters(w, row_sel, "shelves")
+
+    w.click_nav(page.locator("a.wm-shelf-view-switch"), "Show table switch", re.compile("/shops/"))
+    status = page.locator(".wm-shop-status").first.inner_text().strip()
+    w.ck("view is table after switch", "Showing table", status, status == "Showing table")
+    page.reload(wait_until="networkidle")
+    status = page.locator(".wm-shop-status").first.inner_text().strip()
+    w.ck("table view survives reload", "Showing table", status, status == "Showing table")
+    check_stock_filters(w, "tr[data-stock-row]", "table")
+
+    w.click_nav(
+        page.locator("a.wm-shelf-view-switch"), "Show shelves switch", re.compile("/shops/")
+    )
+    page.reload(wait_until="networkidle")
+    status = page.locator(".wm-shop-status").first.inner_text().strip()
+    w.ck("shelves view survives reload", "Showing shelves", status, status == "Showing shelves")
+    w.goto(f"{shop_path}?view=table", "back to table view")
+
+
 def run_flow(w: Walker) -> None:
     lib.login(w.page, w.base_url, "player")
     w.goto("/c/demo/", "club home")
@@ -2296,6 +2436,7 @@ def run_flow(w: Walker) -> None:
         return
     shop_path = shop["path"]
 
+    w.section("shelves view and filters", lambda: check_shelves_view(w, shop_path))
     w.section("shop detail", lambda: state.setdefault("detail", check_shop_detail(w, shop)))
     detail = state.get("detail") or {}
     rows = detail.get("rows", [])
