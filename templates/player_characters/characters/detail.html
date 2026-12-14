@@ -12,7 +12,6 @@
     <a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:consume' club.slug character.pk %}" data-wm-tooltip title="Mark items as lost or used up, based on what happened during the session.">Consume</a>
   {% endif %}
   {% if can_handover %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'characters:handover' club.slug character.pk %}" data-wm-tooltip title="Give this character to another player.">Hand over</a>{% endif %}
-  {% if can_open_magic_step %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'starting_equipment:magic_step' club.slug character.pk %}" data-wm-tooltip title="Open the magic starting items step to pick or request items for your slots." aria-label="Magic items">{% include "components/icon.html" with name="magic" label="Magic items" %}</a>{% endif %}
   <a class="btn btn-sm btn-outline-secondary" href="{% url 'ledger:character_history' club.slug character.pk %}" data-wm-tooltip title="See every change to this character's coins and items.">History</a>
   <div class="btn-group btn-group-sm" role="group" data-wm-tooltip title="Print options">
     <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Print" data-wm-tooltip>
@@ -87,12 +86,18 @@
       </ul>
     </section>
     {% endif %}
-    {% if lock_reason and not starting_items_marked %}
-    <section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" aria-labelledby="sheet-notice-inventory-lock" role="alert">
+    {% if show_magic_notice or show_lock_notice %}
+    <section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" aria-labelledby="{% if show_magic_notice %}sheet-notice-magic-items{% else %}sheet-notice-inventory-lock{% endif %}" role="alert">
+      {% if show_magic_notice %}
+      <h2 class="wm-sheet-box-title" id="sheet-notice-magic-items">You have magic starting items to choose</h2>
+      {% if lock_reason %}<p class="wm-sheet-notice-text">Inventory locked. {{ lock_reason }}</p>{% endif %}
+      <a class="btn btn-sm btn-primary no-print" href="{{ magic_step_url }}" data-wm-tooltip title="Open the magic starting items step to pick or request items for your slots." aria-label="Choose magic items">{% include "components/icon.html" with name="magic" label="Choose magic items" %} Choose magic items</a>
+      {% else %}
       <h2 class="wm-sheet-box-title" id="sheet-notice-inventory-lock">Inventory locked</h2>
       <p class="wm-sheet-notice-text">{{ lock_reason }}</p>
       {% if lock_url %}<a class="btn btn-sm btn-outline-primary no-print" href="{{ lock_url }}" data-wm-tooltip title="Go to the claim step to unlock your inventory." aria-label="Go to claim step">{% include "components/icon.html" with name="arrow-right" label="Go to claim step" %} Claim starting items</a>{% endif %}
-      {% if can_mark_starting_items %}
+      {% endif %}
+      {% if show_lock_notice and can_mark_starting_items %}
       <form method="post" action="{% url 'characters:starting_items_mark_done' club.slug character.pk %}" class="d-inline mt-2">
         {% csrf_token %}
         <button type="submit" class="btn btn-sm btn-warning no-print" data-wm-tooltip title="Mark this character's starting items as done, lifting the inventory lock. One mark covers both regular and magic starting items." aria-label="Mark starting items done">{% include "components/icon.html" with name="check2-all" label="Mark starting items done" %} Mark starting items done</button>

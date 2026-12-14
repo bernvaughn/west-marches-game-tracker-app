@@ -176,7 +176,7 @@ def test_magic_button_present_for_owner(club, login, player):
     assert response.status_code == 200
     content = response.content.decode()
     assert magic_step_url(club, character) in content
-    assert "Magic items" in content
+    assert "Choose magic items" in content
 
 
 def test_magic_button_present_for_game_master_and_admin(
