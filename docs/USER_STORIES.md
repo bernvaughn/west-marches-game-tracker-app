@@ -3618,7 +3618,7 @@ The pet feature is now built. Demo pets, admin registration, separation tests, a
 
 ## Round 50: the club newsletter (2026-12-12)
 
-This round adds user stories for the club newsletter. It is docs only: it changes no code, no templates, and no migrations. Each session gets a pre-session issue and a post-session issue. The post issue carries the session recap plus suggested deaths and notable awards. A game master publishes each issue. Members read it on the site, in an archive, or in print. The newsletter can also go out by email. It builds on the sessions and wrap-up (Round 25, Round 31/33), the recap field on `PlaySession`, player RSVPs (Round 25), the ledger and item rarity, quests and rotations, the mail system (E-stories), the feature toggles (Round 45, U225, U236), and the side menu (Round 46, U239).
+Newsletter stories U290–U312 are built. Each session gets a pre-session issue and a post-session issue. The post issue carries the session recap plus suggested deaths and notable awards. A game master publishes each issue. Members read it on the site, in an archive, or in print. The newsletter can also go out by email. It builds on the sessions and wrap-up (Round 25, Round 31/33), the recap field on `PlaySession`, player RSVPs (Round 25), the ledger and item rarity, quests and rotations, the mail system (E-stories), the feature toggles (Round 45, U225, U236), and the side menu (Round 46, U239).
 
 ### Rules every story shares
 1. **Two issues per session.** One pre issue and one post issue. Cancelled sessions have none.
