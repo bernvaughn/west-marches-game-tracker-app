@@ -1180,3 +1180,327 @@ def test_enchantment_edit_rejects_invalid_pattern(
     enc.refresh_from_db()
     assert enc.name_pattern == "{base} +1"
     assert enc.flat_cp == 100
+
+
+# --- Retire / restore / delete (U213) ---
+
+
+def htmx_get(client, url, user):
+    client.force_login(user)
+    return client.get(url, HTTP_HX_REQUEST="true")
+
+
+def htmx_post(client, url, data, user, **extra):
+    client.force_login(user)
+    return client.post(url, data, HTTP_HX_REQUEST="true", **extra)
+
+
+def _base(club, name="Longsword", value_cp=1500, **kw):
+    return Item.objects.create(club=club, name=name, value_cp=value_cp, **kw)
+
+
+def _action_url(name, club, pk):
+    return reverse(f"items:{name}", args=[club.slug, pk])
+
+
+@pytest.mark.story("U213")
+def test_enchantment_retire_post_retires_generated_items(client, db, club, club_admin, login):
+    """POST retire flips the flag and the signal retires the generated items."""
+    from items.tests.factories import make_generated_item
+
+    client = login(club_admin)
+    base = _base(club)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+    generated = make_generated_item(base, enc)
+
+    resp = client.post(_action_url("enchantment_retire", club, enc.pk), follow=True)
+    assert resp.status_code == 200
+    enc.refresh_from_db()
+    generated.refresh_from_db()
+    assert enc.retired is True
+    assert generated.retired is True
+
+
+@pytest.mark.story("U213")
+def test_enchantment_retire_htmx(client, db, club, club_admin, login):
+    """HTMX retire answers 204 with a trigger and still flips the flag."""
+    client = login(club_admin)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+
+    resp = htmx_post(client, _action_url("enchantment_retire", club, enc.pk), {}, club_admin)
+    assert resp.status_code == 204
+    assert resp.headers.get("HX-Trigger") is not None
+    enc.refresh_from_db()
+    assert enc.retired is True
+
+
+@pytest.mark.story("U213")
+def test_enchantment_restore_post_brings_back_generated_items(
+    client, db, club, club_admin, login
+):
+    """POST restore clears the flag and the signal unretires the generated items."""
+    from items.tests.factories import make_generated_item
+
+    client = login(club_admin)
+    base = _base(club)
+    enc = _make_enchantment(club, name_pattern="{base} +1", retired=True)
+    generated = make_generated_item(base, enc)
+    generated.refresh_from_db()
+    assert generated.retired is True
+
+    resp = client.post(_action_url("enchantment_restore", club, enc.pk), follow=True)
+    assert resp.status_code == 200
+    enc.refresh_from_db()
+    generated.refresh_from_db()
+    assert enc.retired is False
+    assert generated.retired is False
+
+
+@pytest.mark.story("U213")
+def test_enchantment_restore_keeps_item_retired_when_base_retired(
+    client, db, club, club_admin, login
+):
+    """Restore leaves a generated item retired while its base item is retired."""
+    from items.tests.factories import make_generated_item
+
+    client = login(club_admin)
+    base = _base(club, retired=True)
+    enc = _make_enchantment(club, name_pattern="{base} +1", retired=True)
+    generated = make_generated_item(base, enc)
+    generated.refresh_from_db()
+    assert generated.retired is True
+
+    resp = client.post(_action_url("enchantment_restore", club, enc.pk), follow=True)
+    assert resp.status_code == 200
+    enc.refresh_from_db()
+    generated.refresh_from_db()
+    assert enc.retired is False
+    assert generated.retired is True
+
+
+@pytest.mark.story("U213")
+def test_enchantment_retire_keeps_held_inventory_row(client, db, club, club_admin, character, login):
+    """A held item (an inventory entry) still exists after the enchantment retires."""
+    from items.tests.factories import make_generated_item
+    from ledger.services import Line, record
+    from player_characters.sheet import inventory_rows
+
+    client = login(club_admin)
+    base = _base(club)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+    generated = make_generated_item(base, enc)
+    record(character, "award", [Line(item=generated, quantity=3)])
+
+    resp = client.post(_action_url("enchantment_retire", club, enc.pk), follow=True)
+    assert resp.status_code == 200
+    enc.refresh_from_db()
+    generated.refresh_from_db()
+    assert enc.retired is True
+    assert generated.retired is True
+    rows = inventory_rows(character)
+    assert any(r.item.pk == generated.pk and r.owned == 3 for r in rows)
+
+
+@pytest.mark.story("U213")
+def test_retired_enchantment_not_in_picker(client, db, club, game_master, club_admin, login):
+    """A retired enchantment must not show in the picker for new use."""
+    active = _make_enchantment(club, name_pattern="{base} +1")
+    retired = _make_enchantment(club, name_pattern="Old {base}", retired=True)
+
+    client = login(game_master)
+    resp = client.get(reverse("items:picker_enchantments", args=[club.slug]))
+    assert resp.status_code == 200
+    patterns = [e["name_pattern"] for e in resp.json()["enchantments"]]
+    assert active.name_pattern in patterns
+    assert retired.name_pattern not in patterns
+
+
+@pytest.mark.story("U213")
+def test_enchantment_delete_get_modal_shows_count(client, db, club, club_admin, login):
+    """HTMX GET on delete renders the confirm modal naming the generated-item count."""
+    from items.tests.factories import make_generated_item
+
+    base = _base(club)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+    make_generated_item(base, enc)
+    make_generated_item(_base(club, "Shortsword", 1000), enc)
+
+    resp = htmx_get(client, _action_url("enchantment_delete", club, enc.pk), club_admin)
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "2 generated items use this enchantment" in content
+    # Protected: the modal omits the submit button.
+    assert "cannot be deleted" in content
+
+
+@pytest.mark.story("U213")
+def test_enchantment_delete_get_page_unused_shows_confirm(client, db, club, club_admin, login):
+    """Plain GET on an unused enchantment renders the full confirm page."""
+    client = login(club_admin)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+
+    resp = client.get(_action_url("enchantment_delete", club, enc.pk))
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "No generated items use this enchantment" in content
+    assert 'type="submit"' in content
+    assert "Delete" in content
+
+
+@pytest.mark.story("U213")
+def test_enchantment_delete_get_page_protected_hides_delete(client, db, club, club_admin, login):
+    """Plain GET on a protected enchantment shows the reason and no Delete submit."""
+    from items.tests.factories import make_generated_item
+
+    client = login(club_admin)
+    base = _base(club)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+    make_generated_item(base, enc)
+
+    resp = client.get(_action_url("enchantment_delete", club, enc.pk))
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    assert "1 generated item use this enchantment" in content
+    assert "cannot be deleted" in content
+    assert 'type="submit"' not in content
+
+
+@pytest.mark.story("U213")
+def test_enchantment_delete_post_unused_deletes(client, db, club, club_admin, login):
+    """POST delete works when no generated item uses the enchantment."""
+    client = login(club_admin)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+
+    resp = client.post(_action_url("enchantment_delete", club, enc.pk), follow=True)
+    assert resp.status_code == 200
+    assert not Enchantment.objects.filter(pk=enc.pk).exists()
+    messages = [str(m) for m in resp.wsgi_request._messages]
+    assert any("Deleted" in m for m in messages)
+
+
+@pytest.mark.story("U213")
+def test_enchantment_delete_post_refused_with_count(client, db, club, club_admin, login):
+    """POST delete is refused with a message naming the generated-item count."""
+    from items.tests.factories import make_generated_item
+
+    client = login(club_admin)
+    base = _base(club)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+    make_generated_item(base, enc)
+
+    resp = client.post(_action_url("enchantment_delete", club, enc.pk), follow=True)
+    assert resp.status_code == 200
+    assert Enchantment.objects.filter(pk=enc.pk).exists()
+    messages = [str(m) for m in resp.wsgi_request._messages]
+    assert any("Cannot delete" in m and "1 generated item" in m for m in messages)
+
+
+@pytest.mark.story("U213")
+def test_enchantment_delete_post_protected_error_fallback(client, db, club, club_admin, login):
+    """ProtectedError from the delete is caught and reported with the count."""
+    from unittest.mock import patch
+
+    from django.db import ProtectedError
+
+    from items.tests.factories import make_generated_item
+
+    client = login(club_admin)
+    base = _base(club)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+    generated = make_generated_item(base, enc)
+
+    url = _action_url("enchantment_delete", club, enc.pk)
+    with patch.object(
+        Enchantment, "delete", side_effect=ProtectedError("protected", [generated])
+    ):
+        resp = client.post(url, follow=True)
+    assert resp.status_code == 200
+    assert Enchantment.objects.filter(pk=enc.pk).exists()
+    messages = [str(m) for m in resp.wsgi_request._messages]
+    assert any("Cannot delete" in m and "1 generated item" in m for m in messages)
+
+
+@pytest.mark.story("U213")
+@pytest.mark.parametrize("view_name", ["enchantment_retire", "enchantment_restore"])
+def test_enchantment_retire_restore_get_405(client, db, club, club_admin, login, view_name):
+    """GET on retire or restore is 405 (POST only)."""
+    client = login(club_admin)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+
+    resp = client.get(_action_url(view_name, club, enc.pk))
+    assert resp.status_code == 405
+    enc.refresh_from_db()
+    assert enc.retired is False
+
+
+@pytest.mark.story("U213")
+@pytest.mark.parametrize(
+    "view_name", ["enchantment_retire", "enchantment_restore", "enchantment_delete"]
+)
+@pytest.mark.parametrize("role", ["game_master", "player"])
+def test_enchantment_actions_non_admin_403(
+    client, db, club, role, request, login, view_name
+):
+    """GMs and players get 403 on all three actions."""
+    client = login(request.getfixturevalue(role))
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+    url = _action_url(view_name, club, enc.pk)
+
+    assert client.post(url, {}).status_code == 403
+    enc.refresh_from_db()
+    assert enc.retired is False
+
+
+@pytest.mark.story("U213")
+@pytest.mark.parametrize(
+    "view_name", ["enchantment_retire", "enchantment_restore", "enchantment_delete"]
+)
+def test_enchantment_actions_other_club_404(client, db, club, other_club, club_admin, login, view_name):
+    """Another club's pk gives 404."""
+    client = login(club_admin)
+    enc = _make_enchantment(other_club, name_pattern="{base} +1")
+    url = _action_url(view_name, club, enc.pk)
+
+    assert client.post(url, {}).status_code == 404
+    if view_name == "enchantment_delete":
+        assert client.get(url).status_code == 404
+    enc.refresh_from_db()
+    assert enc.retired is False
+
+
+@pytest.mark.story("U213")
+def test_enchantment_list_row_actions(client, db, club, club_admin, login):
+    """List rows show Retire/Restore and hide Delete with a reason when protected."""
+    from items.tests.factories import make_generated_item
+
+    client = login(club_admin)
+    base = _base(club)
+    unused = _make_enchantment(club, name_pattern="{base} +1")
+    used = _make_enchantment(club, name_pattern="{base} +2")
+    make_generated_item(base, used)
+    retired_enc = _make_enchantment(club, name_pattern="Old {base}", retired=True)
+
+    resp = client.get(reverse("items:enchantments", args=[club.slug]) + "?retired=1")
+    assert resp.status_code == 200
+    content = resp.content.decode()
+    # Active unused row: retire form and delete link.
+    assert f'action="{_action_url("enchantment_retire", club, unused.pk)}"' in content
+    assert f'href="{_action_url("enchantment_delete", club, unused.pk)}"' in content
+    # Protected row: no delete link, but the reason is shown.
+    assert f'href="{_action_url("enchantment_delete", club, used.pk)}"' not in content
+    assert "Cannot delete" in content
+    # Retired row: restore form, no retire form.
+    assert f'action="{_action_url("enchantment_restore", club, retired_enc.pk)}"' in content
+    assert f'action="{_action_url("enchantment_retire", club, retired_enc.pk)}"' not in content
+
+
+@pytest.mark.story("U213")
+def test_enchantment_list_retired_count_before_filter(client, db, club, club_admin, login):
+    """The retired toggle on the default list shows the real retired count."""
+    client = login(club_admin)
+    _make_enchantment(club, name_pattern="Old {base}", retired=True)
+
+    resp = client.get(reverse("items:enchantments", args=[club.slug]))
+    assert resp.status_code == 200
+    assert resp.context["retired_count"] == 1
+    assert "Show retired (1)" in resp.content.decode()

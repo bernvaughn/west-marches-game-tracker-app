@@ -50,6 +50,57 @@
               <svg class="bi" width="16" height="16"><use xlink:href="#pencil"></use></svg>
               <span class="d-none d-md-inline">Edit</span>
             </a>
+
+            {% if enc.retired %}
+            <form method="post" action="{% url 'items:enchantment_restore' club.slug enc.pk %}"
+                  class="d-inline-flex">
+              {% csrf_token %}
+              {% if show_retired %}<input type="hidden" name="retired" value="1">{% endif %}
+              <button type="submit"
+                      class="btn btn-sm btn-outline-success"
+                      data-wm-tooltip
+                      title="Restore {{ enc }}"
+                      aria-label="Restore {{ enc }}">
+                {% include "components/icon.html" with name="arrow-counterclockwise" %}
+              </button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'items:enchantment_retire' club.slug enc.pk %}"
+                  class="d-inline-flex">
+              {% csrf_token %}
+              {% if show_retired %}<input type="hidden" name="retired" value="1">{% endif %}
+              <button type="submit"
+                      class="btn btn-sm btn-outline-secondary"
+                      data-wm-tooltip
+                      title="Retire {{ enc }}"
+                      aria-label="Retire {{ enc }}">
+                {% include "components/icon.html" with name="archive" %}
+              </button>
+            </form>
+            {% endif %}
+
+            {% if enc.generated_count %}
+            <button type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    disabled
+                    data-wm-tooltip
+                    title="Cannot delete {{ enc }}: {{ enc.generated_count }} generated item{{ enc.generated_count|pluralize }} use this enchantment. Retire it instead."
+                    aria-label="Cannot delete {{ enc }}: {{ enc.generated_count }} generated item{{ enc.generated_count|pluralize }} use this enchantment. Retire it instead.">
+              {% include "components/icon.html" with name="trash" %}
+            </button>
+            {% else %}
+            <a href="{% url 'items:enchantment_delete' club.slug enc.pk %}"
+               hx-get="{% url 'items:enchantment_delete' club.slug enc.pk %}"
+               hx-target="#app-modal .modal-content"
+               hx-swap="innerHTML"
+               data-app-modal
+               class="btn btn-sm btn-outline-danger"
+               data-wm-tooltip
+               title="Delete {{ enc }}"
+               aria-label="Delete {{ enc }}">
+              {% include "components/icon.html" with name="trash" %}
+            </a>
+            {% endif %}
           </div>
         </td>
       </tr>

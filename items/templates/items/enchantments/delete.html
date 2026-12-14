@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load accounts_tags %}
+
+{% block title %}Delete {{ enchantment }}? - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label="Enchantments" %}
+
+<div class="card">
+  <div class="card-body">
+    <p>{{ enchantment }} is an enchantment in {{ club.name }}.</p>
+    {% if generated_count %}
+    <p class="fw-bold text-danger">
+      {{ generated_count }} generated item{{ generated_count|pluralize }} use this enchantment,
+      so it cannot be deleted. Retire it instead; held items stay where they are.
+    </p>
+    <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
+    {% else %}
+    <p class="fw-bold">No generated items use this enchantment.</p>
+    <p class="fw-bold">This cannot be undone.</p>
+    <form method="post" action="{{ confirm_url }}">
+      {% csrf_token %}
+      {% if show_retired %}<input type="hidden" name="retired" value="1">{% endif %}
+      <button type="submit" class="btn btn-danger">Delete</button>
+      <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
