@@ -1,6 +1,7 @@
 """Exercise the newsletter through the GM and member pages and the mail queue."""
 
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from bs4 import BeautifulSoup
@@ -197,6 +198,98 @@ def test_post_issue_lifecycle(nl_club, nl_session, nl_gm, nl_member, settings):
     assert issue.frozen == frozen
     assert draft.selection == selection
     assert NewsletterIssue.objects.filter(session=nl_session).count() == 2
+
+
+@pytest.mark.story("U300")
+@pytest.mark.story("U301")
+def test_pre_session_editor_navigates_to_preview_and_publish(
+    nl_club, nl_session, nl_gm, nl_member, settings
+):
+    """Test that pre-session editor has Preview and Review and publish links (Gap 2).
+
+    Covers U300 (pre-session editor links) and U301 (end-to-end flow).
+    """
+    settings.MAIL_ENABLED = True
+    settings.SITE_URL = "https://clubs.example.com"
+
+    gm = Client(enforce_csrf_checks=True)
+    gm.force_login(nl_gm.user)
+    member = Client()
+    member.force_login(nl_member.user)
+    club = {"club_slug": nl_club.slug}
+    session = {**club, "session_pk": nl_session.pk}
+
+    # GM visits session detail page and follows pre editor link
+    detail = reverse("play_sessions:session_detail", kwargs={**club, "pk": nl_session.pk})
+    page = gm.get(detail)
+    assert page.status_code == 200
+
+    # Pre editor link should be present
+    pre_editor = reverse("newsletter:pre_edit", kwargs=session)
+    assert pre_editor in page.content.decode()
+
+    # GM follows pre editor link
+    page = gm.get(pre_editor)
+    assert page.status_code == 200
+
+    # Page should have Preview and Review and publish links
+    content = page.content.decode()
+    preview_url = reverse("newsletter:preview", kwargs={**club, "pk": ""})  # will fill pk
+    issue_url = reverse("newsletter:issue", kwargs={**club, "pk": ""})  # will fill pk
+
+    # Get the pre issue pk
+    pre_issue = NewsletterIssue.objects.get(session=nl_session, kind="pre")
+    assert pre_issue.status == NewsletterIssue.Status.DRAFT
+
+    preview_url = reverse("newsletter:preview", kwargs={**club, "pk": pre_issue.pk})
+    issue_url = reverse("newsletter:issue", kwargs={**club, "pk": pre_issue.pk})
+
+    assert preview_url in content
+    assert issue_url in content
+    assert "Preview" in content
+    assert "Review and publish" in content
+
+    # GM clicks Preview - should see the preview
+    preview = gm.get(preview_url)
+    assert preview.status_code == 200
+
+    # GM clicks Review and publish - should see the issue page with Publish form
+    issue_page = gm.get(issue_url)
+    assert issue_page.status_code == 200
+    publish_url = reverse("newsletter:publish", kwargs={**club, "pk": pre_issue.pk})
+    assert publish_url in issue_page.content.decode()
+    assert "Publish" in issue_page.content.decode()
+
+    # Add a custom line in pre editor
+    custom_line = "Bring a lantern"
+    response = gm.post(
+        pre_editor,
+        data={"action": "add_custom", "custom_text": custom_line},
+    )
+    assert response.status_code == 302
+
+    # Verify custom line appears in preview
+    preview = gm.get(preview_url)
+    assert custom_line.encode() in preview.content
+
+    # GM publishes from the issue page
+    with patch("mail.service.queue_email") as mock_queue:
+        mock_queue.return_value = type("obj", (object,), {"status": "queued", "message": None})()
+        response = gm.post(publish_url, {"email_issue": "on"})
+        assert response.status_code == 302
+        assert response.url == issue_url
+
+    # Verify pre issue is published
+    pre_issue.refresh_from_db()
+    assert pre_issue.status == NewsletterIssue.Status.PUBLISHED
+    assert pre_issue.frozen is not None
+    assert pre_issue.frozen["custom"] == [{"id": "1", "text": "Bring a lantern"}]
+    assert pre_issue.published_by == nl_gm.user
+
+    # Member can read the published pre issue
+    member_response = member.get(issue_url)
+    assert member_response.status_code == 200
+    assert custom_line.encode() in member_response.content
 
 
 @pytest.mark.story("U310")

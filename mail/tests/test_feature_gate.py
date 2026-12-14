@@ -15,6 +15,7 @@ Covers:
   password cards remain; POST of kind=reminder writes no row. Sessions on shows
   all four.
 - Nav entry "Reminders" hidden with sessions off.
+- Gap 3: Newsletter kinds blocked when sessions is off (U310)
 """
 
 import logging
@@ -728,3 +729,199 @@ class TestNavEntry:
         nav = navigation.entries_for(request)
         reminder_links = [link for link in nav["mail"] if link.label == "Reminders"]
         assert len(reminder_links) == 1
+
+
+# =============================================================================
+# Gap 3: Newsletter kinds blocked when sessions is off (U310)
+# =============================================================================
+
+
+class TestNewsletterKindsRequireSessions:
+    """Tests for Gap 3: newsletter and newsletter_reminder blocked when sessions off."""
+
+    @pytest.fixture
+    def club_newsletter_on_sessions_off(self, db):
+        """Club with newsletter on but sessions off."""
+        club = Club.objects.create(name="NL On Sessions Off", slug="nl-on-sess-off", timezone="UTC")
+        for key in (
+            "shops",
+            "quests",
+            "downtime",
+            "map",
+            "sessions",
+            "stats",
+            "pets",
+            "graveyard",
+        ):
+            set_feature(club, key, False)
+        # newsletter stays on
+        club.refresh_from_db()
+        return club
+
+    def test_blocked_feature_newsletter_returns_sessions_when_sessions_off(
+        self, club_newsletter_on_sessions_off
+    ):
+        """blocked_feature('newsletter') returns 'sessions' when sessions is off."""
+        assert blocked_feature("newsletter", club_newsletter_on_sessions_off) == "sessions"
+
+    def test_blocked_feature_newsletter_reminder_returns_sessions_when_sessions_off(
+        self, club_newsletter_on_sessions_off
+    ):
+        """blocked_feature('newsletter_reminder') returns 'sessions' when sessions is off."""
+        assert blocked_feature("newsletter_reminder", club_newsletter_on_sessions_off) == "sessions"
+
+    def test_pref_blocked_feature_newsletter_returns_sessions_when_sessions_off(
+        self, club_newsletter_on_sessions_off
+    ):
+        """pref_blocked_feature('newsletter') returns 'sessions' when sessions is off."""
+        assert pref_blocked_feature("newsletter", club_newsletter_on_sessions_off) == "sessions"
+
+    def test_queue_newsletter_refused_when_sessions_off(self, club_newsletter_on_sessions_off):
+        """queue_email for newsletter returns refused when sessions is off."""
+        result = queue_email(
+            kind="newsletter",
+            to="user@example.com",
+            club=club_newsletter_on_sessions_off,
+            subject="Test",
+            text="Hello",
+        )
+        assert result.status == "refused"
+        assert result.message is None
+        assert EmailMessage.objects.count() == 0
+
+    def test_queue_newsletter_reminder_refused_when_sessions_off(
+        self, club_newsletter_on_sessions_off
+    ):
+        """queue_email for newsletter_reminder returns refused when sessions is off."""
+        result = queue_email(
+            kind="newsletter_reminder",
+            to="user@example.com",
+            club=club_newsletter_on_sessions_off,
+            subject="Test",
+            text="Hello",
+        )
+        assert result.status == "refused"
+        assert result.message is None
+        assert EmailMessage.objects.count() == 0
+
+    def test_send_queued_newsletter_fails_when_sessions_off(
+        self, club_newsletter_on_sessions_off, settings
+    ):
+        """A queued newsletter message fails at send with feature_off: sessions."""
+        # Queue with both on first
+        set_feature(club_newsletter_on_sessions_off, "sessions", True)
+        result = queue_email(
+            kind="newsletter",
+            to="user@example.com",
+            club=club_newsletter_on_sessions_off,
+            subject="Test",
+            text="Hello",
+        )
+        assert result.status == "queued"
+        message = result.message
+
+        # Turn sessions off
+        set_feature(club_newsletter_on_sessions_off, "sessions", False)
+
+        # Send should fail
+        send_message(message)
+        message.refresh_from_db()
+        assert message.status == EmailMessage.Status.FAILED
+        assert message.last_error == "feature_off: sessions"
+
+    def test_send_queued_newsletter_reminder_fails_when_sessions_off(
+        self, club_newsletter_on_sessions_off
+    ):
+        """A queued newsletter_reminder message fails at send with feature_off: sessions."""
+        # Queue with both on first
+        set_feature(club_newsletter_on_sessions_off, "sessions", True)
+        result = queue_email(
+            kind="newsletter_reminder",
+            to="user@example.com",
+            club=club_newsletter_on_sessions_off,
+            subject="Test",
+            text="Hello",
+        )
+        assert result.status == "queued"
+        message = result.message
+
+        # Turn sessions off
+        set_feature(club_newsletter_on_sessions_off, "sessions", False)
+
+        # Send should fail
+        with patch("httpx.Client") as mock_client_class:
+            send_message(message)
+
+        message.refresh_from_db()
+        assert message.status == EmailMessage.Status.FAILED
+        assert message.last_error == "feature_off: sessions"
+        mock_client_class.assert_not_called()
+
+
+class TestNewsletterPreferenceToggleHiddenWhenSessionsOff:
+    """Tests for newsletter preference toggle hidden when sessions is off."""
+
+    @pytest.fixture
+    def club_newsletter_on_sessions_off(self, db):
+        """Club with newsletter on but sessions off."""
+        club = Club.objects.create(name="NL On Sessions Off", slug="nl-on-sess-off", timezone="UTC")
+        for key in (
+            "shops",
+            "quests",
+            "downtime",
+            "map",
+            "sessions",
+            "stats",
+            "pets",
+            "graveyard",
+        ):
+            set_feature(club, key, False)
+        # newsletter stays on
+        club.refresh_from_db()
+        return club
+
+    def test_newsletter_toggle_hidden_when_sessions_off(
+        self, club_newsletter_on_sessions_off, client
+    ):
+        """Newsletter preference toggle is hidden when sessions is off."""
+        user = User.objects.create_user(
+            "user@nl-on-sess-off.example.com", password="pw", display_name="User"
+        )
+        Membership.objects.create(user=user, club=club_newsletter_on_sessions_off)
+        client.force_login(user)
+        url = reverse(
+            "mail:preferences", kwargs={"club_slug": club_newsletter_on_sessions_off.slug}
+        )
+        response = client.get(url)
+        assert response.status_code == 200
+
+        content = response.content.decode()
+        # Newsletter toggle should be hidden
+        assert "Receive newsletter issues" not in content
+        assert 'name="kind" value="newsletter"' not in content
+
+    def test_pref_blocked_feature_newsletter_direct_assertion(
+        self, club_newsletter_on_sessions_off
+    ):
+        """Direct assertion of pref_blocked_feature for newsletter."""
+        # This exposes the shared gate defect - it should return 'sessions' not 'newsletter'
+        assert pref_blocked_feature("newsletter", club_newsletter_on_sessions_off) == "sessions"
+
+    def test_newsletter_post_ignored_when_sessions_off(
+        self, club_newsletter_on_sessions_off, client
+    ):
+        """POST for newsletter preference is ignored when sessions off."""
+        user = User.objects.create_user(
+            "user2@nl-on-sess-off.example.com", password="pw", display_name="User2"
+        )
+        membership = Membership.objects.create(user=user, club=club_newsletter_on_sessions_off)
+        client.force_login(user)
+        url = reverse(
+            "mail:preferences", kwargs={"club_slug": club_newsletter_on_sessions_off.slug}
+        )
+        client.post(url, {"kind": "newsletter", "enabled": "off"})
+
+        # No preference row should be created
+        from mail.models import EmailPreference
+
+        assert not EmailPreference.objects.filter(membership=membership, kind="newsletter").exists()

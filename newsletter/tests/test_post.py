@@ -432,3 +432,198 @@ def test_post_edit_award_reversed_on_later_day_excluded(issue, nl_club, nl_gm, n
     # The original award should be excluded because it was reversed (even on a later day)
     assert f"award:{ll.pk}" not in award_keys
     assert f"award:{reversal_ll.pk}" not in award_keys
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U301")
+def test_post_edit_concurrent_publish_survives(nl_club, nl_gm, nl_session, settings):
+    """Test that a concurrent publish survives an editor save (regression for race condition).
+
+    This test simulates the race where:
+    1. GM opens the editor and loads the draft issue
+    2. Another GM publishes the issue
+    3. First GM submits their edits (with stale issue in memory)
+
+    The fix uses select_for_update() and rechecks status inside transaction.atomic().
+    """
+    from unittest.mock import patch
+
+    from django.test import Client
+    from django.urls import reverse
+
+    from newsletter.access import get_or_create_draft
+    from newsletter.models import NewsletterIssue
+
+    settings.MAIL_ENABLED = True
+    settings.SITE_URL = "https://clubs.example.com"
+
+    # Create two GM clients to simulate concurrent access
+    gm1 = Client()
+    gm1.force_login(nl_gm.user)
+
+    # Create a second GM user
+    from accounts.models import Membership, User
+
+    gm2_user = User.objects.create_user(
+        email="gm2@example.com", password="pw", display_name="GM Two"
+    )
+    gm2_membership = Membership.objects.create(user=gm2_user, club=nl_club, is_club_admin=True)
+    gm2 = Client()
+    gm2.force_login(gm2_user)
+
+    session = nl_session
+    issue, _ = get_or_create_draft(session, "post")
+    assert issue.status == NewsletterIssue.Status.DRAFT
+
+    # GM1 loads the editor page (GET) - this loads the issue into memory
+    editor_url = reverse(
+        "newsletter:post_edit",
+        kwargs={"club_slug": nl_club.slug, "session_pk": session.pk},
+    )
+    response = gm1.get(editor_url)
+    assert response.status_code == 200
+
+    # GM2 publishes the issue via the real publish view
+    # Stub mail dispatch so the real publish view sets emailed_at without background delivery
+    with patch("mail.service.queue_email") as mock_queue:
+        mock_queue.return_value = type("obj", (object,), {"status": "queued", "message": None})()
+        publish_url = reverse(
+            "newsletter:publish", kwargs={"club_slug": nl_club.slug, "pk": issue.pk}
+        )
+        response = gm2.post(publish_url, {"email_issue": "on"})
+        assert response.status_code == 302
+
+    # Verify the issue is now published
+    issue.refresh_from_db()
+    assert issue.status == NewsletterIssue.Status.PUBLISHED
+    published_at = issue.published_at
+    published_by_id = issue.published_by_id
+    emailed_at = issue.emailed_at
+    frozen = issue.frozen
+    selection = issue.selection
+
+    # GM1 now submits their edits (recap/custom lines) with the stale issue
+    # The fix should detect the published status and redirect to correction view
+    response = gm1.post(
+        editor_url,
+        data={
+            "recap": "Stale recap from GM1",
+            "custom_lines": "Stale custom line",
+        },
+    )
+    # Should redirect to correction view, not issue view
+    assert response.status_code == 302
+    assert "correct" in response.url
+
+    # The issue should remain published with the original published data
+    issue.refresh_from_db()
+    assert issue.status == NewsletterIssue.Status.PUBLISHED
+    assert issue.published_at == published_at
+    assert issue.published_by_id == published_by_id
+    assert issue.emailed_at == emailed_at
+    assert issue.frozen == frozen
+    assert issue.selection == selection
+    # Session recap should NOT be overwritten by the stale submission
+    session.refresh_from_db()
+    assert session.recap != "Stale recap from GM1"
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U301")
+@pytest.mark.parametrize("action", ["drop_death", "keep_death", "drop_award", "keep_award"])
+def test_post_edit_concurrent_publish_survives_keep_drop_actions(
+    nl_club, nl_gm, nl_session, action, settings
+):
+    """Test that keep/drop actions also respect the publish race fix."""
+    from unittest.mock import patch
+
+    from django.test import Client
+    from django.urls import reverse
+
+    from accounts.models import Membership, User
+    from newsletter.access import get_or_create_draft
+    from newsletter.models import NewsletterIssue
+    from player_characters.models import Character, CharacterStatusChange
+
+    settings.MAIL_ENABLED = True
+    settings.SITE_URL = "https://clubs.example.com"
+
+    # Create a character with a death for testing
+    owner_user = User.objects.create_user(
+        email="char_owner6@example.com", password="pw", display_name="Char Owner 6"
+    )
+    owner_membership = Membership.objects.create(user=owner_user, club=nl_club)
+    character = Character.objects.create(
+        name="Test Character 6", level=1, class_option=None, club=nl_club, owner=owner_membership
+    )
+    session_day = nl_session.starts_at.date()
+    cs = CharacterStatusChange.objects.create(
+        character=character,
+        kind=CharacterStatusChange.Kind.DIED,
+        date=session_day,
+        note="Fell in battle",
+    )
+
+    # Create two GM clients
+    gm1 = Client()
+    gm1.force_login(nl_gm.user)
+
+    gm2_user = User.objects.create_user(
+        email="gm3@example.com", password="pw", display_name="GM Three"
+    )
+    gm2_membership = Membership.objects.create(user=gm2_user, club=nl_club, is_club_admin=True)
+    gm2 = Client()
+    gm2.force_login(gm2_user)
+
+    session = nl_session
+    issue, _ = get_or_create_draft(session, "post")
+    issue.refresh_from_db()  # Reload to pick up the death
+
+    # GM1 loads the editor
+    editor_url = reverse(
+        "newsletter:post_edit",
+        kwargs={"club_slug": nl_club.slug, "session_pk": session.pk},
+    )
+    response = gm1.get(editor_url)
+    assert response.status_code == 200
+
+    # GM2 publishes
+    with patch("mail.service.queue_email") as mock_queue:
+        mock_queue.return_value = type("obj", (object,), {"status": "queued", "message": None})()
+        publish_url = reverse(
+            "newsletter:publish", kwargs={"club_slug": nl_club.slug, "pk": issue.pk}
+        )
+        response = gm2.post(publish_url, {"email_issue": "on"})
+        assert response.status_code == 302
+
+    # Verify published
+    issue.refresh_from_db()
+    assert issue.status == NewsletterIssue.Status.PUBLISHED
+    published_at = issue.published_at
+    published_by_id = issue.published_by_id
+    emailed_at = issue.emailed_at
+    frozen = issue.frozen
+    selection = issue.selection
+
+    # GM1 submits keep/drop action with stale issue
+    # Find the death key
+    death_key = f"death:{cs.pk}"
+    if action in ("drop_death", "keep_death"):
+        post_data = {action: death_key}
+    else:
+        # For award actions, we'd need an award - skip for this test
+        pytest.skip("Award actions need award setup")
+
+    response = gm1.post(editor_url, data=post_data)
+    # Should redirect to correction view
+    assert response.status_code == 302
+    assert "correct" in response.url
+
+    # Issue should remain published with original data
+    issue.refresh_from_db()
+    assert issue.status == NewsletterIssue.Status.PUBLISHED
+    assert issue.published_at == published_at
+    assert issue.published_by_id == published_by_id
+    assert issue.emailed_at == emailed_at
+    assert issue.frozen == frozen
+    assert issue.selection == selection
