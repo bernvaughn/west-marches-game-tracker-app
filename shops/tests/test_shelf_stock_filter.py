@@ -1,12 +1,13 @@
-import pytest
 from datetime import date
+
+import pytest
 from django.urls import reverse
 
 from accounts.models import Membership
 from items.models import Item
 from ledger.services import Line, record
+from player_characters.life import mark_dead
 from shops.models import Rotation, Shop, ShopStock
-
 from tests.html_utils import visible_text
 
 
