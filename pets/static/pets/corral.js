@@ -1,14 +1,14 @@
 /**
  * Corral sell dialog focus management.
- * 
+ *
  * - Keep Tab inside the sell dialog.
  * - Return focus to the Sell link when the dialog is closed.
  * - Capture the opener element and restore focus on modal hidden.
- * - Use event delegation to handle keypresses for focus trapping.
+ * - Use event delegation to handle dynamically loaded modal content.
  */
 document.addEventListener('DOMContentLoaded', function () {
-  // Find all sell dialogs (modal content loaded via HTMX)
-  const sellDialogs = document.querySelectorAll('#app-modal .modal-content[data-app-modal]');
+  const modal = document.getElementById('app-modal');
+  if (!modal) return;
 
   // Store the currently focused element before opening a dialog
   let lastFocusedElement = null;
@@ -20,7 +20,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const first = focusableElements[0];
     const last = focusableElements[focusableElements.length - 1];
 
-    dialog.addEventListener('keydown', function (e) {
+    // Remove any existing keydown handler to avoid duplicates
+    dialog.removeEventListener('keydown', dialog._trapFocusHandler);
+    dialog._trapFocusHandler = function (e) {
       if (e.key !== 'Tab') return;
 
       if (e.shiftKey) { // Shift + Tab
@@ -34,7 +36,8 @@ document.addEventListener('DOMContentLoaded', function () {
           first.focus();
         }
       }
-    });
+    };
+    dialog.addEventListener('keydown', dialog._trapFocusHandler);
   }
 
   // Function to restore focus to the opener element
@@ -44,16 +47,18 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // Initialize focus trapping for each sell dialog
-  sellDialogs.forEach(function (dialog) {
-    // When the dialog is shown, trap focus
-    dialog.addEventListener('shown.bs.modal', function () {
+  // Use event delegation on the modal to handle dynamically loaded content
+  modal.addEventListener('shown.bs.modal', function (e) {
+    const dialog = e.target;
+    if (dialog.matches('.modal-content[data-app-modal]')) {
       trapFocus(dialog);
-    });
+    }
+  });
 
-    // When the dialog is hidden, restore focus
-    dialog.addEventListener('hidden.bs.modal', function () {
+  modal.addEventListener('hidden.bs.modal', function (e) {
+    const dialog = e.target;
+    if (dialog.matches('.modal-content[data-app-modal]')) {
       restoreFocus();
-    });
+    }
   });
 });

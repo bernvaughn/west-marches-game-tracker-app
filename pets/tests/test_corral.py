@@ -51,7 +51,7 @@ def test_three_pets_show_three_cards(club, player, character, login):
     for name in ("Nibbles", "Mittens", "Tigger"):
         assert name in content
     # One card per pet: one symbol span per pet.
-    assert content.count('aria-hidden="true" class="wm-pet-symbol"') == 3
+    assert content.count('class="wm-pet-symbol" aria-label') == 3
 
 
 def test_no_pets_shows_empty_message(club, player, character, login):
