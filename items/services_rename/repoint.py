@@ -15,7 +15,7 @@ from items.models import (
 )
 from player_characters.models import JunkMark
 from quests.models import QuestRequirement, QuestReward
-from shops.models import ShopStock
+from shops.models import ShopBuyEntry, ShopStock
 from starting_equipment.models import (
     MagicItemStartingOption,
     StartingEquipmentBackgroundLine,
@@ -40,6 +40,7 @@ def _repoint_fk(source: Item, target: Item, log: Callable[[str], None]) -> dict[
         ("container_option_uses", ContainerSlotOption, "item", None),
         ("openings", ContainerOpening, "container", None),
         ("stock_entries", ShopStock, "item", ["shop", "bundle_units"]),
+        ("buy_entries", ShopBuyEntry, "item", ["shop"]),
         ("questrequirement_set", QuestRequirement, "item", None),
         ("questreward_set", QuestReward, "item", None),
         ("downtimeentryitem_set", DowntimeEntryItem, "item", None),
