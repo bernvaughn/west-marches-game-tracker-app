@@ -13,7 +13,7 @@
     var affordCb = document.getElementById("shop-stock-afford");
     var q = qInput ? qInput.value.trim().toLowerCase() : "";
     var affordOnly = affordCb ? affordCb.checked : false;
-    var rows = stock.querySelectorAll("tr[data-stock-row]");
+    var rows = stock.querySelectorAll("tr[data-stock-row], li[data-stock-row]");
     var anyVisible = false;
     rows.forEach(function (row) {
       var name = (row.dataset.name || "").toLowerCase();
