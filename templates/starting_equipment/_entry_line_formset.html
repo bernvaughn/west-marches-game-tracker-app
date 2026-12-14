@@ -1,0 +1,15 @@
+{% load static %}
+<h3 class="mt-4 mb-2">Items</h3>
+{{ formset.management_form }}
+{{ formset.non_form_errors }}
+<div id="line-forms" class="mb-2">
+  {% for line_form in formset.forms %}
+    {% include "starting_equipment/_entry_line_row.html" with line_form=line_form club=club %}
+  {% endfor %}
+</div>
+<template id="line-row-template">
+  {% include "starting_equipment/_entry_line_row.html" with line_form=formset.empty_form club=club %}
+</template>
+<button type="button" class="btn btn-outline-primary btn-sm mb-3" id="add-line">Add item</button>
+<link rel="stylesheet" href="{% static 'css/entry_lines.css' %}">
+<script src="{% static 'js/entry_lines.js' %}" defer></script>
