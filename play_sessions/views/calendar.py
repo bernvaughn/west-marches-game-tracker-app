@@ -47,15 +47,20 @@ def calendar_page(request, club_slug):
     token = get_or_create_token(club)  # creates the token on first use
     feed_url = request.build_absolute_uri(reverse("play_sessions_public:feed", args=[token]))
     webcal_url = "webcal://" + feed_url.split("://", 1)[1]
+    can_manage = core.can_manage_sessions(request.user, club)
+    add_session_url = (
+        reverse("play_sessions:session_create", args=[club.slug]) if can_manage else None
+    )
     context = {
         "club": club,
         "grid": grid,
+        "add_session_url": add_session_url,
         "upcoming": upcoming,
         "today": today,
         "year": year,
         "month": month,
         "zone_name": core.club_zone(club).key,
-        "can_manage": core.can_manage_sessions(request.user, club),
+        "can_manage": can_manage,
         "feed_url": feed_url,
         "webcal_url": webcal_url,
         "month_name": cal_module.month_name[month],

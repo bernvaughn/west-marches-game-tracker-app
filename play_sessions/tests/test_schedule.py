@@ -617,3 +617,21 @@ def test_series_cancel_url_404(client):
         raise AssertionError("series_cancel URL should not exist")
     except NoReverseMatch:
         pass  # Expected
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [("?date=2026-12-20", "2026-12-20"), ("?date=nope", ""), ("?date=2026-02-30", ""), ("", "")],
+)
+def test_session_create_prefills_date_from_query(client, query, expected):
+    from bs4 import BeautifulSoup
+
+    club = make_club()
+    gm = make_user("gm-prefill@test.com")
+    make_membership(gm, club, is_gm=True)
+    client.force_login(gm)
+    url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
+    response = client.get(url + query)
+    assert response.status_code == 200
+    field = BeautifulSoup(response.content, "html.parser").find("input", {"name": "date"})
+    assert (field.get("value") or "") == expected
