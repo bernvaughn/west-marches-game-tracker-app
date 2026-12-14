@@ -86,13 +86,6 @@ def client_id(game_master):
     return register(game_master).json()["client_id"]
 
 
-@pytest.fixture
-def gm_client(game_master):
-    c = Client()
-    c.force_login(game_master)
-    return c
-
-
 def get_token(gm_client, client_id, club):
     _, response = approve(gm_client, client_id, club)
     token = exchange(client_id, code_of(response)["code"])

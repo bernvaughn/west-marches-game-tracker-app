@@ -19,7 +19,7 @@ from ..suggest import suggest_matches as get_suggestions
 def _form_context(club, entries, form, form_action, *, modal_title):
     """Build shared merge-form template context."""
     groups = _summarize_groups(entries)
-    holders = _build_holders(entries)
+    holders = build_holders(entries)
     return {
         "club": club,
         "groups": groups,
@@ -215,7 +215,7 @@ def _summarize_groups(entries):
     return list(groups.values())
 
 
-def _build_holders(entries):
+def build_holders(entries):
     """Group entries into per-holder preview dicts, in first-seen order."""
     holders = {}
     for entry in entries:
@@ -251,7 +251,7 @@ def _build_preview_data(entries, form, club):
     # For each holder, compute their current total from selected entries
     # and what the new total will be.
     # We need to check if they already have the target item (for match mode).
-    holders = _build_holders(entries)
+    holders = build_holders(entries)
 
     for holder in holders:
         character = holder["character"]

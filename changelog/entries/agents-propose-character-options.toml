@@ -1,0 +1,4 @@
+summary = "A club admin's agent can read your species, classes and backgrounds. It can also propose adding, renaming, reordering, deactivating or reactivating one. You approve each change first."
+audience = "admin"
+stories = ["A69", "A70"]
+agent_tools = ["list_character_options", "propose_character_option", "propose_character_option_update"]

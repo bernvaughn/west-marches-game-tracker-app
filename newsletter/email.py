@@ -94,27 +94,3 @@ def send_newsletter_email(issue):
             sent_count += 1
 
     return sent_count
-
-
-def unsubscribe_token_valid(token):
-    """Validate unsubscribe token and check membership.
-
-    This is kept for backward compatibility but the actual unsubscribe
-    is handled by mail.views.unsubscribe via OneTimeToken.
-    """
-    from accounts.models import User
-    from newsletter.models import NewsletterIssue
-
-    try:
-        issue = NewsletterIssue.objects.get(pk=int(token))
-    except (ValueError, NewsletterIssue.DoesNotExist):
-        return False
-
-    # Check if user is a member of the club
-    user = User.objects.filter(email__endswith=issue.club.slug).first()
-    if not user:
-        return False
-
-    # Check token validity (this is simplified - real implementation would verify token)
-    # For now, we just check that the token is a valid issue pk
-    return True

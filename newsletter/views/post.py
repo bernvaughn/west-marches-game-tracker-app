@@ -6,9 +6,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.permissions import admin_or_gm_required
 from newsletter.access import get_or_create_draft, newsletter_available_decorator
-from newsletter.forms import RecapForm
 from newsletter.models import NewsletterIssue
 from play_sessions.models import PlaySession
+from play_sessions.recap_forms import RecapForm
 
 
 @newsletter_available_decorator

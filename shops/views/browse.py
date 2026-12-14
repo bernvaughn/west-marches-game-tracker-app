@@ -19,11 +19,13 @@ from accounts.mixins import (
 )
 from accounts.permissions import club_member_required
 from ledger.services import available_coins
-from player_characters.life import can_buy, sell_block_reason
+from player_characters.life import buy_block_reason, can_buy, sell_block_reason
 from player_characters.models import Character
 from player_characters.player_shop import has_listing
 from player_characters.selection import selected_character
 from shops.buildings import FILLER_SHAPES
+from shops.disenchant import removable_rows
+from shops.enchant_lines import offers_enchanting
 from shops.models import FavoriteShop, Shop, ShopStock
 from shops.services import (
     closing_soon_on,
@@ -392,9 +394,15 @@ def _inventory_context(character, shop):
         }
         for r, v in zip(rows, row_values, strict=False)
     ]
+    can_remove = offers_enchanting(shop) and not buy_block_reason(character)
+    if can_remove:
+        removals = {r.item.pk: r for r in removable_rows(character, shop)}
+        for row in priced:
+            row["removal"] = removals.get(row["item"].pk)
     junk = junk_rows(character)
     sell_reason = sell_block_reason(character)
     return {
+        "inventory_can_remove": can_remove,
         "inventory_has_junk": bool(junk),
         "inventory_junk_value": junk_value(character, junk),
         "inventory_junk_value_at": junk_value_at(character, shop, junk),
