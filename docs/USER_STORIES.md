@@ -3809,6 +3809,13 @@ Newsletter stories U290–U312 are built. Each session gets a pre-session issue 
 - It works on a phone screen and does not widen the table; no new column is added. Without JavaScript the pill links to a plain page.
 - Who can see and change notes, and the 1,000-character limit, do not change. The app never runs HTML in a note.
 
+**U315 A banner when magic starting items are left.** As a player, I want a clear banner when my character still needs magic starting items, so I do not miss it. *(player_characters, starting_equipment)*
+- A banner near the top of the character sheet says "You have magic starting items to choose", with a "Choose magic items" button to the magic step. It replaces the small icon button in the toolbar.
+- It shows while at least one slot is left to fill, including before the step is opened and after a request is declined.
+- It hides once every slot is picked or waiting on an admin, or starting items are marked done.
+- The owner, club admins and game masters see it.
+- If the inventory lock notice also applies, one combined notice shows, not two. It fits at 390 and 1280 wide and does not print.
+
 ## Quests
 
 **Q1 Item quests.** As a club admin, I want to make quests where players can turn in items to get rewards, so we can inspire players to collect interesting items. *(quests, items, player_characters)*

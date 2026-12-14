@@ -337,6 +337,8 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             "lock_url": lock_url,
             "can_mark_starting_items": can_mark_starting_items,
             "starting_items_marked": starting_items_marked,
+            "show_lock_notice": bool(lock_reason) and not starting_items_marked,
+            "show_magic_notice": False,
         }
         if can_view and template is not None:
             ctx["starting_equipment_reasons"] = [
@@ -451,6 +453,10 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
                 (is_owner or admin or gm)
                 and magic_step_open(character, template)
                 and not magic_claim_done(character)
+            )
+            ctx["show_magic_notice"] = ctx["can_open_magic_step"] and not starting_items_marked
+            ctx["magic_step_url"] = reverse(
+                "starting_equipment:magic_step", args=[self.club.slug, character.pk]
             )
             # Player-written items for the inventory table
             ctx["player_entries"] = character.player_items.for_club(request.club).all()
