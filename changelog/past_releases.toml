@@ -1,0 +1,159 @@
+[[release]]
+version = "v0.1.1"
+date = 2026-11-21
+
+[[release.entries]]
+summary = "The first release. Clubs can track characters, inventories, shops, quests, downtime and a club map, with phone-friendly pages and a shop stock warning."
+audience = "everyone"
+
+[[release]]
+version = "v1.0.0"
+date = 2026-11-23
+
+[[release.entries]]
+summary = "The site now sends email: a welcome message, password reset, session reminders and cancel notices. You can change your address and unsubscribe with one click."
+audience = "everyone"
+
+[[release]]
+version = "v1.0.1"
+date = 2026-11-23
+
+[[release.entries]]
+summary = "Bug fixes for club email warnings and error messages."
+audience = "everyone"
+
+[[release]]
+version = "v1.0.2"
+date = 2026-11-23
+
+[[release.entries]]
+summary = "Club admins get clearer club settings cards and can send a test email and see the result at once."
+audience = "admin"
+
+[[release]]
+version = "v1.0.3"
+date = 2026-11-24
+
+[[release.entries]]
+summary = "The inbox message page has a new look, shop selling uses icon buttons, and club admins get better list pages. Email delivery is more reliable."
+audience = "everyone"
+
+[[release]]
+version = "v1.0.4"
+date = 2026-11-24
+
+[[release.entries]]
+summary = "Bug fixes for email delivery reports from the mail service."
+audience = "everyone"
+
+[[release]]
+version = "v1.1.0"
+date = 2026-11-25
+
+[[release.entries]]
+summary = "Players can write their own items. Game masters can review, promote and merge them. Reward tables, quests and containers use a shared item picker, and loot shows a fanfare."
+audience = "everyone"
+
+[[release]]
+version = "v1.2.0"
+date = 2026-11-26
+
+[[release.entries]]
+summary = "The sessions page and dashboards list your upcoming sessions. Times show as EST or EDT, and session emails now go to players."
+audience = "everyone"
+
+[[release]]
+version = "v1.3.0"
+date = 2026-11-27
+
+[[release.entries]]
+summary = "Quest turn-in now shows a celebration with the loot. Many fixes for the inbox, the ledger, the item picker and club email settings."
+audience = "everyone"
+
+[[release]]
+version = "v1.3.1"
+date = 2026-11-27
+
+[[release.entries]]
+summary = "Bug fixes only."
+audience = "everyone"
+
+[[release]]
+version = "v1.4.0"
+date = 2026-11-28
+
+[[release.entries]]
+summary = "The side menu is regrouped by feature, and the club home no longer shows the game master and admin sections twice. Several map and message fixes."
+audience = "everyone"
+
+[[release]]
+version = "v1.4.1"
+date = 2026-11-29
+
+[[release.entries]]
+summary = "The dashboard Switch button lists your other characters, session emails mention the calendar feed, and the phone character sheet header is fixed."
+audience = "everyone"
+
+[[release]]
+version = "v1.4.2"
+date = 2026-11-29
+
+[[release.entries]]
+summary = "Every page has a clear title, and the Adjust, Consume and Downtime points pages have back links."
+audience = "everyone"
+
+[[release]]
+version = "v1.4.3"
+date = 2026-11-29
+
+[[release.entries]]
+summary = "Bug fixes for Give modals, notices, club settings forms, the command palette and missing buttons on starting equipment forms."
+audience = "everyone"
+
+[[release]]
+version = "v1.4.4"
+date = 2026-11-30
+
+[[release.entries]]
+summary = "A keyboard shortcuts help window opens from the footer. Quest forms show clear errors, selling junk shows a toast and the item picker keeps its focus."
+audience = "everyone"
+
+[[release]]
+version = "v1.4.5"
+date = 2026-12-02
+
+[[release.entries]]
+summary = "Game masters can review changes that agents propose, and undo applied changes. Agents can now propose shop stock and downtime actions."
+audience = "gm"
+
+[[release]]
+version = "v1.4.6"
+date = 2026-12-03
+
+[[release.entries]]
+summary = "Character pages have a Print session pack button. Shop buying and selling are rate limited, and agents can look up quests."
+audience = "everyone"
+
+[[release]]
+version = "v1.5.0"
+date = 2026-12-04
+
+[[release.entries]]
+summary = "A Character stats page shows club-wide cards for species, class, levels, wealth and items. Game masters get a checklist for before and after a session."
+audience = "everyone"
+
+[[release]]
+version = "v1.6.0"
+date = 2026-12-05
+
+[[release.entries]]
+summary = "Agents can change a pending proposal. The downtime wheel handles 10 or more outcomes, and item details show on downtime and quest screens."
+audience = "everyone"
+
+[[release]]
+version = "v1.7.0"
+date = 2026-12-06
+
+[[release.entries]]
+summary = "Players can request a magic item for a slot, and game masters decide on the requests. Characters start with a coin range, and the character sheet shows magic item claims."
+audience = "everyone"
