@@ -1,0 +1,6 @@
+{% extends "mail/base.html" %}
+
+{% block content %}
+<p>The post-session newsletter for <strong>{{ session.title }}</strong> has yet to be published.</p>
+{% include "mail/email/_button.html" with href=editor_url label="Edit the post-session newsletter" %}
+{% endblock %}
