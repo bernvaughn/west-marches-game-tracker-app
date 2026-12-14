@@ -12,6 +12,7 @@ from shops.buildings import Building
 from shops.models import Shop
 
 MAX_NAME = 200
+MAX_OPTION_NAME = 60
 MAX_DESCRIPTION = 5000
 MAX_TEXT = MAX_DESCRIPTION
 MAX_NOTE = 2000
@@ -156,6 +157,7 @@ COIN_RANGE_SENTENCE = "Coin range amounts are in copper: 5 gp = 500 cp, 1 pp = 1
 
 LIMITS = {
     "max_name": MAX_NAME,
+    "max_option_name": MAX_OPTION_NAME,
     "max_description": MAX_DESCRIPTION,
     "max_text": MAX_TEXT,
     "max_note": MAX_NOTE,

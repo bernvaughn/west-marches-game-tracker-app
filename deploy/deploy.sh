@@ -111,6 +111,12 @@ step "sync dependencies"
 cd "$APP_DIR"
 "$UV" sync --frozen --no-dev </dev/null
 
+# Stamp each changelog entry with the release that added it. A failure only warns.
+step "stamp changelog"
+if ! .venv/bin/python -m core.changelog stamp --tag "$TAG" </dev/null; then
+    echo "warning: changelog stamp failed; new entries show as not released yet" >&2
+fi
+
 # 6. Migrate and collect static with the production environment loaded.
 step "migrate and collect static"
 if [ -e "$ENV_FILE" ]; then

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}What's new{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="What's new" %}
+{% if current_version %}<p class="text-muted">You are on {{ current_version }}.</p>{% endif %}
+{% for release in releases %}
+<section class="wm-changelog-release"{% if release.version and release.version == current_version %} aria-current="true"{% endif %} aria-labelledby="release-{{ forloop.counter }}">
+  <h2 id="release-{{ forloop.counter }}" class="h5">
+    {% if release.version %}{{ release.version }} · {{ release.date|date:"M j, Y" }}{% else %}Not released yet{% endif %}
+    {% if release.version and release.version == current_version %}<span class="wm-badge wm-badge--success">You are on this version</span>{% endif %}
+  </h2>
+  <ul>
+    {% for entry in release.entries %}
+    <li>{{ entry.summary }}{% if entry.audience == "gm" %} <span class="wm-badge wm-badge--info">Game masters</span>{% elif entry.audience == "admin" %} <span class="wm-badge wm-badge--info">Club admins</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% empty %}
+<p>{% if error %}The list of changes cannot be shown right now.{% else %}Nothing to show yet.{% endif %}</p>
+{% endfor %}
+{% endblock %}

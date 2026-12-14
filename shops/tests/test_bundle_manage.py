@@ -24,11 +24,6 @@ def u(name, club, *ids):
 
 
 @pytest.fixture
-def admin_client(club_admin, login):
-    return login(club_admin)
-
-
-@pytest.fixture
 def arrows(club):
     return make_arrows(club)
 
@@ -43,10 +38,10 @@ def parchment(club):
     return make_parchment(club)
 
 
-def test_add_two_bundle_lines_same_item_different_sizes(admin_client, club, shop, arrows):
+def test_add_two_bundle_lines_same_item_different_sizes(club_admin_client, club, shop, arrows):
     """Admin can add two bundle lines of one item with separate stock."""
     # Add bundle of 5 arrows
-    r = admin_client.post(
+    r = club_admin_client.post(
         u("stock_add", club, shop.pk),
         {"item": arrows.pk, "bundle_units": "5", "quantity": "10"},
     )
@@ -55,7 +50,7 @@ def test_add_two_bundle_lines_same_item_different_sizes(admin_client, club, shop
     assert stock5.quantity == 10
 
     # Add bundle of 100 arrows
-    r = admin_client.post(
+    r = club_admin_client.post(
         u("stock_add", club, shop.pk),
         {"item": arrows.pk, "bundle_units": "100", "quantity": "2"},
     )
@@ -67,13 +62,13 @@ def test_add_two_bundle_lines_same_item_different_sizes(admin_client, club, shop
     assert shop.stock.count() == 2
 
 
-def test_same_bundle_size_twice_refused(admin_client, club, shop, arrows):
+def test_same_bundle_size_twice_refused(club_admin_client, club, shop, arrows):
     """Adding same bundle size twice is refused with message."""
-    admin_client.post(
+    club_admin_client.post(
         u("stock_add", club, shop.pk),
         {"item": arrows.pk, "bundle_units": "5", "quantity": "10"},
     )
-    r = admin_client.post(
+    r = club_admin_client.post(
         u("stock_add", club, shop.pk),
         {"item": arrows.pk, "bundle_units": "5", "quantity": "3"},
     )
@@ -81,12 +76,12 @@ def test_same_bundle_size_twice_refused(admin_client, club, shop, arrows):
     assert "This shop already has a bundle of 5 for this item." in r.content.decode()
 
 
-def test_non_stacked_with_bundle_size_gt_1_refused(admin_client, club, shop):
+def test_non_stacked_with_bundle_size_gt_1_refused(club_admin_client, club, shop):
     """Non-stacked item with bundle size > 1 is refused."""
     normal = ShopStock._meta.get_field("item").related_model.objects.create(
         club=club, name="Torch", value_cp=10
     )
-    r = admin_client.post(
+    r = club_admin_client.post(
         u("stock_add", club, shop.pk),
         {"item": normal.pk, "bundle_units": "5", "quantity": "10"},
     )
@@ -94,25 +89,25 @@ def test_non_stacked_with_bundle_size_gt_1_refused(admin_client, club, shop):
     assert "Non-stacked items must have bundle size 1." in r.content.decode()
 
 
-def test_non_stacked_item_not_offered_again(admin_client, club, shop):
+def test_non_stacked_item_not_offered_again(club_admin_client, club, shop):
     """Non-stacked item with existing line is not offered in add form."""
     normal = ShopStock._meta.get_field("item").related_model.objects.create(
         club=club, name="Torch", value_cp=10
     )
     ShopStock.objects.create(shop=shop, item=normal, quantity=5)
     # GET the add form
-    r = admin_client.get(u("stock_add", club, shop.pk))
+    r = club_admin_client.get(u("stock_add", club, shop.pk))
     assert r.status_code == 200
     # The item should not be in the queryset
     form = r.context["form"]
     assert normal not in form.fields["item"].queryset
 
 
-def test_edit_line_to_clashing_size_refused(admin_client, club, shop, arrows):
+def test_edit_line_to_clashing_size_refused(club_admin_client, club, shop, arrows):
     """Editing a line to a bundle size that already exists is refused."""
     stock5 = ShopStock.objects.create(shop=shop, item=arrows, bundle_units=5, quantity=10)
     ShopStock.objects.create(shop=shop, item=arrows, bundle_units=100, quantity=2)
-    r = admin_client.post(
+    r = club_admin_client.post(
         u("stock_edit", club, shop.pk, stock5.pk),
         {"bundle_units": "100", "quantity": "10"},
     )
@@ -120,10 +115,10 @@ def test_edit_line_to_clashing_size_refused(admin_client, club, shop, arrows):
     assert "This shop already has a bundle of 100 for this item." in r.content.decode()
 
 
-def test_zero_stock_and_unlimited_both_save(admin_client, club, shop, arrows):
+def test_zero_stock_and_unlimited_both_save(club_admin_client, club, shop, arrows):
     """0 stock and unlimited (blank) both save."""
     # Zero stock
-    r = admin_client.post(
+    r = club_admin_client.post(
         u("stock_add", club, shop.pk),
         {"item": arrows.pk, "bundle_units": "5", "quantity": "0"},
     )
@@ -132,7 +127,7 @@ def test_zero_stock_and_unlimited_both_save(admin_client, club, shop, arrows):
     assert stock.quantity == 0
 
     # Unlimited (blank quantity)
-    r = admin_client.post(
+    r = club_admin_client.post(
         u("stock_add", club, shop.pk),
         {"item": arrows.pk, "bundle_units": "10", "quantity": ""},
     )
@@ -141,7 +136,7 @@ def test_zero_stock_and_unlimited_both_save(admin_client, club, shop, arrows):
     assert stock.quantity is None
 
 
-def test_default_bundle_price_rounds_up(admin_client, club, shop, arrows):
+def test_default_bundle_price_rounds_up(club_admin_client, club, shop, arrows):
     """Default bundle price uses ceil rounding."""
     # Arrows: 100 cp per 20 arrows. Bundle of 5 at 100% = ceil(100*5*100/(100*20)) = ceil(25) = 25
     stock = ShopStock.objects.create(shop=shop, item=arrows, bundle_units=5, quantity=10)
@@ -159,7 +154,7 @@ def test_default_bundle_price_rounds_up(admin_client, club, shop, arrows):
     assert sell_price(stock_odd) == 67
 
 
-def test_line_sell_percent_override_wins(admin_client, club, shop, arrows):
+def test_line_sell_percent_override_wins(club_admin_client, club, shop, arrows):
     """Line sell_percent override wins over shop default."""
     shop.sell_percent = 100
     shop.save()
@@ -170,7 +165,7 @@ def test_line_sell_percent_override_wins(admin_client, club, shop, arrows):
     assert sell_price(stock) == 13
 
 
-def test_shop_percent_applied(admin_client, club, shop, arrows):
+def test_shop_percent_applied(club_admin_client, club, shop, arrows):
     """Shop sell_percent is applied when line has no override."""
     shop.sell_percent = 150
     shop.save()
@@ -179,7 +174,7 @@ def test_shop_percent_applied(admin_client, club, shop, arrows):
     assert sell_price(stock) == 38
 
 
-def test_non_stacked_price_unchanged(admin_client, club, shop):
+def test_non_stacked_price_unchanged(club_admin_client, club, shop):
     """Non-stacked items use floor with 1 cp minimum, unchanged from before."""
     normal = ShopStock._meta.get_field("item").related_model.objects.create(
         club=club, name="Torch", value_cp=100
@@ -225,7 +220,7 @@ def test_player_gets_403(view_name, club, shop, player, login, arrows):
 
 @pytest.mark.parametrize("view_name", ["stock_add", "stock_edit", "stock_remove"])
 def test_other_club_admin_gets_404(
-    view_name, club, other_club, other_shop, shop, admin_client, arrows
+    view_name, club, other_club, other_shop, shop, club_admin_client, arrows
 ):
     """Other-club admin gets 404 on manage views."""
     stock = ShopStock.objects.create(shop=other_shop, item=arrows, bundle_units=5, quantity=10)
@@ -235,9 +230,9 @@ def test_other_club_admin_gets_404(
         "stock_remove": [other_shop.pk, stock.pk],
     }[view_name]
     if view_name == "stock_remove":
-        r = admin_client.post(u(view_name, other_club, *ids))
+        r = club_admin_client.post(u(view_name, other_club, *ids))
     else:
-        r = admin_client.get(u(view_name, other_club, *ids))
+        r = club_admin_client.get(u(view_name, other_club, *ids))
     assert r.status_code == 404
 
 
@@ -259,11 +254,11 @@ def test_anonymous_gets_login(view_name, club, shop, client, arrows):
 
 
 @pytest.mark.story("U125")
-def test_bundle_column_in_manage_page(admin_client, club, shop, arrows):
+def test_bundle_column_in_manage_page(club_admin_client, club, shop, arrows):
     """Manage page shows Bundle column with bundle label."""
     ShopStock.objects.create(shop=shop, item=arrows, bundle_units=5, quantity=10)
     ShopStock.objects.create(shop=shop, item=arrows, bundle_units=100, quantity=2)
-    r = admin_client.get(u("manage_edit", club, shop.pk))
+    r = club_admin_client.get(u("manage_edit", club, shop.pk))
     assert r.status_code == 200
     html = r.content.decode()
     assert "bundle of 5 arrow" in html
@@ -271,23 +266,23 @@ def test_bundle_column_in_manage_page(admin_client, club, shop, arrows):
 
 
 @pytest.mark.story("U125")
-def test_edit_form_bundle_units_disabled_for_non_stacked(admin_client, club, shop):
+def test_edit_form_bundle_units_disabled_for_non_stacked(club_admin_client, club, shop):
     """Edit form disables bundle_units for non-stacked items."""
     normal = ShopStock._meta.get_field("item").related_model.objects.create(
         club=club, name="Torch", value_cp=10
     )
     stock = ShopStock.objects.create(shop=shop, item=normal, quantity=5)
-    r = admin_client.get(u("stock_edit", club, shop.pk, stock.pk))
+    r = club_admin_client.get(u("stock_edit", club, shop.pk, stock.pk))
     assert r.status_code == 200
     form = r.context["form"]
     assert form.fields["bundle_units"].disabled is True
 
 
 @pytest.mark.story("U125")
-def test_add_form_allows_stacked_item_again(admin_client, club, shop, arrows):
+def test_add_form_allows_stacked_item_again(club_admin_client, club, shop, arrows):
     """Add form allows adding a stacked item again with different bundle size."""
     ShopStock.objects.create(shop=shop, item=arrows, bundle_units=5, quantity=10)
-    r = admin_client.get(u("stock_add", club, shop.pk))
+    r = club_admin_client.get(u("stock_add", club, shop.pk))
     form = r.context["form"]
     # Arrows should still be in the queryset
     assert arrows in form.fields["item"].queryset

@@ -132,12 +132,13 @@ def test_footer_shows_version_for_signed_in_user(client, settings, player, login
 
 
 @pytest.mark.django_db
-def test_footer_no_version_element_when_empty(client, settings):
+def test_footer_shows_whats_new_link_when_no_version(client, settings):
     settings.APP_VERSION = ""
     resp = client.get(reverse("about"))
     assert resp.status_code == 200
     html = resp.content.decode()
-    assert "wm-site-footer-version" not in html
+    assert "wm-site-footer-version" in html
+    assert "What's new" in html
 
 
 # .gitignore tests
@@ -333,3 +334,53 @@ def test_deploy_script_failed_run_writes_no_version(tmp_path):
     assert result.returncode != 0
     assert "Tag v1.2.3 does not exist" in result.stderr
     assert not (app_dir / "VERSION").exists(), "VERSION should not be created on failure"
+
+
+def _run_deploy_with_python_stub(tmp_path, python_body):
+    """Run deploy.sh with stubs. ``python_body`` is the bash body of .venv/bin/python."""
+    app_dir = tmp_path / "app"
+    (app_dir / ".git").mkdir(parents=True)
+    venv_bin = app_dir / ".venv" / "bin"
+    venv_bin.mkdir(parents=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    logging = '#!/usr/bin/env bash\necho "$(basename "$0") $*" >> "${CALLS_FILE}"\n'
+    for name in ("git", "uv", "sudo", "flock", "systemctl", "journalctl"):
+        (bin_dir / name).write_text(logging + "exit 0\n")
+    (bin_dir / "curl").write_text(logging + "echo ok\nexit 0\n")
+    (venv_bin / "python").write_text(logging + python_body)
+    for path in [*bin_dir.iterdir(), venv_bin / "python"]:
+        path.chmod(0o755)
+    env = dict(os.environ)
+    env["PATH"] = f"{bin_dir}:/usr/bin:/bin"
+    env["CALLS_FILE"] = str(tmp_path / "calls.txt")
+    script = (REPO_ROOT / "deploy/deploy.sh").read_text()
+    for old, new in {
+        "APP_DIR=/srv/app": f"APP_DIR={app_dir}",
+        "LOCK_FILE=/var/lib/downtime/deploy.lock": f"LOCK_FILE={tmp_path / 'deploy.lock'}",
+        "STATE_FILE=/var/lib/downtime/last-deployed-tag": f"STATE_FILE={tmp_path / 'state'}",
+        "UV=/home/deploy/.local/bin/uv": f"UV={bin_dir / 'uv'}",
+        "ENV_FILE=/etc/downtime.env": f"ENV_FILE={tmp_path / 'downtime.env'}",
+    }.items():
+        script = script.replace(old, new)
+    result = subprocess.run(
+        ["bash", "-s", "--", "v1.2.3"], input=script, env=env, capture_output=True, text=True
+    )
+    return result, (tmp_path / "calls.txt").read_text()
+
+
+@pytest.mark.story("U317")
+def test_deploy_stamps_changelog_between_checkout_and_restart(tmp_path):
+    result, calls = _run_deploy_with_python_stub(tmp_path, "exit 0\n")
+    assert result.returncode == 0, result.stderr
+    stamp_idx = calls.index("python -m core.changelog stamp --tag v1.2.3")
+    assert calls.index("checkout") < stamp_idx < calls.index("sudo systemctl restart")
+
+
+@pytest.mark.story("U317")
+def test_deploy_stamp_failure_only_warns(tmp_path):
+    body = 'if [ "$1" = "-m" ]; then exit 3; fi\nexit 0\n'
+    result, calls = _run_deploy_with_python_stub(tmp_path, body)
+    assert result.returncode == 0, result.stderr
+    assert "warning: changelog stamp failed" in result.stderr
+    assert "sudo systemctl restart" in calls

@@ -12,7 +12,7 @@ from agent_access.mcp.server import server
 from agent_access.mcp.tools_describe import describe_mcp
 from agent_access.mcp.tools_validate import validate
 from agent_access.models import ProposedChange
-from character_options.models import Background, CharacterClass
+from character_options.models import Background, CharacterClass, Species
 from character_options.services import seed_default_options
 from downtime.models import DowntimeAction
 from items.models import Item
@@ -369,6 +369,8 @@ def test_validate_covers_every_kind(gm_connection, club, kind_obj):
 
 # Guard test: every kind must have a valid sample payload
 VALID_SAMPLES = {
+    "character_option_create": {"option_type": "species", "name": "Placeholder"},
+    "character_option_update": {"option_type": "species", "option_id": 1, "name": "Placeholder"},
     "downtime_action_create": VALID_PAYLOADS["downtime_action_create"],
     "downtime_action_update": VALID_PAYLOADS["downtime_action_update"],
     "downtime_action_retire": VALID_PAYLOADS["downtime_action_retire"],
@@ -439,6 +441,8 @@ VALID_SAMPLES = {
     "starting_magic_remove": {"template": 1, "min_level": 2, "max_level": 4, "rarity": "common"},
 }
 
+_OPTION_KINDS = {"character_option_create", "character_option_update"}
+
 _STARTING_KINDS = {
     "starting_class_entry",
     "starting_class_entry_remove",
@@ -490,6 +494,13 @@ def _setup_for_kind(club, kind_key):
         Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
     elif kind_key in _STARTING_KINDS:
         return _setup_starting_kind(club, kind_key)
+    elif kind_key in _OPTION_KINDS:
+        # The sample connection is a GM only; these kinds need a club admin.
+        Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
+        if kind_key == "character_option_create":
+            return {"option_type": "species", "name": "Sample Species"}
+        option = Species.objects.create(club=club, name="Old Species")
+        return {"option_type": "species", "option_id": option.pk, "name": "New Species"}
     return None
 
 
@@ -576,7 +587,7 @@ def test_validate_valid_sample(gm_connection, club, kind_key, payload):
     (the static samples above are placeholders kept for the guard test). Their
     per-kind validate behaviour is covered in test_starting_cascade.py.
     """
-    if kind_key in _STARTING_KINDS:
+    if kind_key in _STARTING_KINDS | _OPTION_KINDS:
         payload = _setup_for_kind(club, kind_key)
     else:
         _setup_for_kind(club, kind_key)
@@ -741,6 +752,22 @@ PROPOSE_TOOL_LIMITS = [
         "propose_downtime_action",
         "name",
         "max_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    # Character option tools are club-admin only; the gm_connection fixture is refused,
+    # so the limits-agreement test skips them (test_character_option_tools.py covers them).
+    (
+        "propose_character_option",
+        "name",
+        "max_option_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_character_option_update",
+        "name",
+        "max_option_name",
         lambda lim: "x" * lim,
         lambda lim: "x" * (lim + 1),
     ),
@@ -1288,6 +1315,8 @@ def test_validate_agrees_with_propose_tool_limits(
     Validates that validate agrees.
     """
     if tool_name in {
+        "propose_character_option",
+        "propose_character_option_update",
         "propose_starting_level_remove",
         "propose_starting_magic_entitlement",
         "propose_starting_class_entry",
