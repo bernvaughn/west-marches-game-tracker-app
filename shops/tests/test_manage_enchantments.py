@@ -1,21 +1,8 @@
 import pytest
-from django.urls import reverse
 from django.test import Client
+from django.urls import reverse
+
 from accounts.tests.conftest import login as login_user
-from shops.tests.conftest import (
-    shop,
-    torch,
-    other_shop,
-    always_open,
-    stock,
-    unlimited_stock,
-    rich_character,
-    other_character,
-    closed_shop,
-    departments,
-    sell_junk_url,
-)
-from items.tests.factories import make_enchantment, make_generated_item
 from shops.models import ShopEnchantment
 
 

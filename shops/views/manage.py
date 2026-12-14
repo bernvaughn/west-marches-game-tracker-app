@@ -3,29 +3,19 @@ from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
 
-from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.services import StackedPricingService
 from shops.forms.manage import (
-    FixtureBuildingForm,
     ShopForm,
-    StockAddForm,
-    StockEditForm,
-    StreetSettingsForm,
 )
-from shops.models import Shop, ShopStock, TownFixture
+from shops.models import Shop
 from shops.services import (
     open_shops,
     ordered_shops,
     percent_price,
     sell_price,
-    set_street_layout,
 )
-from shops.street_kinds import street_kind_enabled
-from shops.town import town_places
-from shops.views.browse import STREET_ROW, effective_gaps, street_lots, street_stalls
 
 PLACE_KINDS = ("shop", "quest", "downtime", "cartographer", "graveyard")
 
