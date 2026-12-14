@@ -5,9 +5,8 @@ from typing import Any
 
 from mcp.server.mcpserver import Context
 
-from agent_access.mcp._common import serialize_change, submit_proposal
-from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY, MAX_NOTE
-from agent_access.mcp.server import ToolError, agent_tool
+from agent_access.mcp._common import check_text_args, serialize_change, submit_proposal
+from agent_access.mcp.server import agent_tool
 
 _serialize_change = partial(serialize_change, before_applied=True, note_created=True)
 
@@ -46,10 +45,7 @@ def propose_starting_magic_entitlement(
     At most 20 pending starting_magic_entitlement proposals per connection.
     Limits: note 2000 chars, idempotency_key 200 chars.
     """
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
+    check_text_args(note=note, idempotency_key=idempotency_key, name_required=False)
 
     raw: dict[str, Any] = {}
     if template:

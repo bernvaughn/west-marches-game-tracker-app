@@ -11,7 +11,13 @@ from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import ChangeInvalid
-from agent_access.mcp.limits import MAX_PENDING_PER_CONNECTION
+from agent_access.mcp.limits import (
+    MAX_DESCRIPTION,
+    MAX_IDEMPOTENCY_KEY,
+    MAX_NAME,
+    MAX_NOTE,
+    MAX_PENDING_PER_CONNECTION,
+)
 from agent_access.models import ProposedChange
 from agent_access.services import changes as changes_service
 from agent_access.services.pending import (
@@ -211,3 +217,45 @@ def submit_proposal(
         on_created(change)
 
     return serialize(change, mcp_ctx) | {"created": created}
+
+
+def check_text_args(
+    *,
+    name: str | None = None,
+    description: str | None = None,
+    note: str | None = "",
+    idempotency_key: str | None = "",
+    name_required: bool = True,
+) -> str | None:
+    """Check the shared text arguments of a propose tool and return the stripped name.
+
+    Order: name, description, note, idempotency key. With `name_required=False`
+    and `name=None` the name checks are skipped and `None` is returned.
+    """
+    from .server import ToolError
+
+    if name_required or name is not None:
+        name = (name or "").strip()
+        if name_required and not name:
+            raise ToolError("name is required.")
+        if len(name) > MAX_NAME:
+            raise ToolError(f"name must be at most {MAX_NAME} characters.")
+    if len(description or "") > MAX_DESCRIPTION:
+        raise ToolError(f"description must be at most {MAX_DESCRIPTION} characters.")
+    if len(note or "") > MAX_NOTE:
+        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
+    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
+        raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
+    return name
+
+
+def to_whole_number(value: Any, field: str) -> int | None:
+    """Return `None` for `None`, else `int(value)`, else raise a ToolError."""
+    from .server import ToolError
+
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError) as err:
+        raise ToolError(f"{field} must be a whole number.") from err

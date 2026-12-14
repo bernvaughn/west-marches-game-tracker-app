@@ -1,44 +1,13 @@
-"""Tests that every pets URL name resolves to a stub view (U278, U280)."""
+"""Tests that every pets URL name is registered, reverses and refuses outsiders (U278, U280)."""
 
 import pytest
 from django.test import Client
 from django.urls import NoReverseMatch, reverse
 
+from pets.tests.url_names import EXPECTED_NAMES, NAME_ARGS
 from pets.urls import urlpatterns
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U278")]
-
-EXPECTED_NAMES = [
-    "corral",
-    "activate",
-    "rename",
-    "show",
-    "shared",
-    "manage",
-    "create",
-    "copy",
-    "detail",
-    "edit",
-    "remove",
-    "reassign",
-    "sell",
-]
-
-NAME_ARGS = {
-    "corral": [],
-    "activate": [1],
-    "rename": [1],
-    "show": [1],
-    "shared": [],
-    "manage": [],
-    "create": [],
-    "copy": [1],
-    "detail": [1],
-    "edit": [1],
-    "remove": [1],
-    "reassign": [1],
-    "sell": [1],
-}
 
 
 def test_all_thirteen_names_registered():
@@ -55,45 +24,6 @@ def test_every_name_reverses(club):
             reverse(f"pets:{name}", args=args)
         except NoReverseMatch as exc:
             raise AssertionError(f"pets:{name} did not reverse: {exc}") from exc
-
-
-# ``corral``, ``activate``, ``rename`` and ``show`` are built in this slice and
-# render real pages (activate/rename/show only accept POST), so they are
-# excluded from the stubbed-view GET check and covered by test_corral.py.
-NOT_BUILT = [n for n in EXPECTED_NAMES if n not in ("corral", "activate", "rename", "show")]
-
-
-def test_member_get_returns_not_built(club, player, login):
-    """A GET by a member returns 200 with 'Not built yet' for stub views.
-
-    The corral slice (corral, activate, rename, show) is built and renders real
-    pages. The detail slice (detail, edit, remove, reassign) is built and
-    returns 404 for non-existent pet ID 1. The shared/manage/create/copy
-    views are also built (return 403 for players). The sell slice is built.
-    Skip all of these.
-    """
-    client = login(player)
-    skip_names = {
-        "corral",
-        "activate",
-        "rename",
-        "show",
-        "detail",
-        "edit",
-        "remove",
-        "reassign",
-        "shared",
-        "manage",
-        "create",
-        "copy",
-        "sell",
-    }
-    stub_names = [n for n in EXPECTED_NAMES if n not in skip_names]
-    for name in stub_names:
-        url = reverse(f"pets:{name}", args=[club.slug, *NAME_ARGS[name]])
-        response = client.get(url)
-        assert response.status_code == 200, f"{name}: {response.status_code}"
-        assert "Not built yet" in response.content.decode()
 
 
 def test_built_views_refuse_players(club, player, login):

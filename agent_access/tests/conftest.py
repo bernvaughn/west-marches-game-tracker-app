@@ -10,6 +10,11 @@ from starting_equipment.models import StartingEquipmentTemplate
 
 
 @pytest.fixture
+def gm_client(login, game_master):
+    return login(game_master)
+
+
+@pytest.fixture
 def se_connection(se_club):
     """Agent connection for starting equipment tests."""
     user = User.objects.create_user("se_gm@example.com", password="pw", display_name="SE GM")

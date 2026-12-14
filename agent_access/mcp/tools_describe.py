@@ -6,6 +6,7 @@ Read only. Club scoped (but returns the same data for any club).
 from typing import Any
 
 from asgiref.sync import async_to_sync
+from django.conf import settings
 
 from accounts.features import FEATURES_BY_KEY
 from agent_access.change_kinds import all_kinds, feature_off_message
@@ -30,6 +31,12 @@ from agent_access.mcp.limits import (
 )
 from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
 from agent_access.mcp.tools_features import ROUTING_RULE
+
+CHANGELOG_RULE = (
+    "Call list_changelog with since set to the last app_version you saw to learn "
+    "what is new. An entry's agent_tools and agent_fields name the tools and fields "
+    "that changed."
+)
 
 OPTION_NAME_TOOLS = ("propose_character_option", "propose_character_option_update")
 
@@ -162,6 +169,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
     - adventure_rule: the optional nested adventure on propose_downtime_action and
       propose_downtime_action_update (keys, gates, targets, limits, secret entries,
       bundle item_ref)
+    - app_version: the running app version, or null
+    - changelog_rule: how to read what is new with list_changelog
     - character_options_rule: species, classes and backgrounds: the 60-character unique
       name, sort order, deactivate and reactivate, no delete, club admin only, undo
     - paging_rule: how to page through the read lists that support it
@@ -494,6 +503,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
     }
 
     return {
+        "app_version": settings.APP_VERSION or None,
+        "changelog_rule": CHANGELOG_RULE,
         "tools": tools_out,
         "kinds": kinds_out,
         "limits": limits_out,

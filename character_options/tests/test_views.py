@@ -852,3 +852,71 @@ def test_gm_and_player_do_not_see_nav_link(game_master, player, login, club):
         assert response.status_code == 200
         content = response.content.decode()
         assert "Character options" not in content
+
+
+# --- Usage counts are not multiplied by each other ---
+
+
+def _make_chars(club, count, **options):
+    from accounts.models import Membership, User
+
+    owner = Membership.objects.create(
+        user=User.objects.create_user(f"owner{Membership.objects.count()}@example.com"),
+        club=club,
+    )
+    for i in range(count):
+        Character.objects.create(club=club, owner=owner, name=f"Hero{i}", **options)
+
+
+def _make_templates(club, count):
+    return [StartingEquipmentTemplate.objects.create(club=club, name=f"T{i}") for i in range(count)]
+
+
+@pytest.mark.story("U120")
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "chars,entries,message",
+    [
+        (2, 1, "Used by 2 characters, 1 starting equipment entry."),
+        (1, 2, "Used by 1 character, 2 starting equipment entries."),
+    ],
+)
+def test_class_usage_counts_are_independent(
+    club, club_admin, login, char_class, chars, entries, message
+):
+    from character_options.services import annotate_usage, usage
+
+    _make_chars(club, chars, class_option=char_class)
+    for template in _make_templates(club, entries):
+        StartingEquipmentClassEntry.objects.create(template=template, class_option=char_class)
+
+    assert usage("classes", char_class)[:2] == (chars, entries)
+    row = annotate_usage(CharacterClass.objects.filter(pk=char_class.pk), "classes").get()
+    assert (row.character_count, row.entry_count) == (chars, entries)
+
+    response = login(club_admin).get(reverse("character_options:list", args=[club.slug, "classes"]))
+    html = response.content.decode()
+    assert f'<td class="text-center">{chars}</td>' in html
+    assert f'wm-col-optional">{entries}</td>' in html
+
+
+@pytest.mark.story("U120")
+@pytest.mark.django_db
+def test_background_usage_counts_are_independent(club, background):
+    from character_options.services import usage
+
+    _make_chars(club, 1, background_option=background)
+    for template in _make_templates(club, 2):
+        StartingEquipmentBackgroundEntry.objects.create(
+            template=template, background_option=background
+        )
+    assert usage("backgrounds", background)[:2] == (1, 2)
+
+
+@pytest.mark.story("U120")
+@pytest.mark.django_db
+def test_species_usage_counts(club, species):
+    from character_options.services import usage
+
+    _make_chars(club, 2, species_option=species)
+    assert usage("species", species)[:2] == (2, 0)
