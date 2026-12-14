@@ -238,6 +238,11 @@ def test_pre_session_editor_navigates_to_preview_and_publish(
 
     # Page should have Preview and Review and publish links
     content = page.content.decode()
+    print("=== CONTENT DEBUG ===")
+    for i, line in enumerate(content.split('\n')):
+        if 'preview' in line.lower() or 'review' in line.lower() or 'publish' in line.lower() or 'btn' in line.lower():
+            print(f"Line {i}: {line.strip()}")
+    print("=== END DEBUG ===")
     preview_url = reverse("newsletter:preview", kwargs={**club, "pk": pre_issue.pk})
     issue_url = reverse("newsletter:issue", kwargs={**club, "pk": pre_issue.pk})
 
