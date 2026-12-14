@@ -11,6 +11,7 @@ or ``shop_id`` at these locations:
 * ``downtime_action_create`` adventure: ``adventure.prompts[*].choices[*].gate.item_ref``
   and ``...goes_to.outcome.entries[*].items[*].item_ref``
 * ``shop_stock_update``: ``lines[*].item_ref`` and top-level ``shop_ref``
+* ``shop_create``: ``buy_list[*].item_ref``
 * ``quest_create``: ``requirements[*].item_ref`` and ``rewards[*].item_ref``
 * ``starting_class_entry`` and ``starting_background_entry``: ``lines[*].item_ref``
 * ``starting_level_grant``: top-level ``item_ref`` in place of ``coin_bag_item_id``
@@ -121,6 +122,7 @@ REF_SPECS = {
         ("lines", None, "item_ref", "item_id", "item"),
         (None, None, "shop_ref", "shop_id", "shop"),
     ],
+    "shop_create": [("buy_list", None, "item_ref", "item_id", "item")],
     "quest_create": [
         ("requirements", None, "item_ref", "item_id", "item"),
         ("rewards", None, "item_ref", "item_id", "item"),
@@ -675,6 +677,19 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                         f"{temp_id}: lines[{line_idx}]: "
                         "Bundle stock lines can only add. Use propose_shop_stock to "
                         "change or remove stock."
+                    )
+        if child["kind"] == "shop_stock_update" and (
+            "buy_mode" in payload or "buy_list" in payload
+        ):
+            errors[temp_id] = (
+                f"{temp_id}: Bundle stock entries cannot change a buy list. Use propose_shop_stock."
+            )
+        if child["kind"] == "shop_create":
+            buy_list = payload.get("buy_list")
+            for idx, entry in enumerate(buy_list if isinstance(buy_list, list) else []):
+                if isinstance(entry, dict) and "item_id" in entry and "item_ref" in entry:
+                    errors[f"{temp_id}.buy_list[{idx}]"] = (
+                        f"{temp_id}: buy_list[{idx}]: both item_id and item_ref provided."
                     )
         if child["kind"] == "downtime_action_create":
             for path, obj in _adventure_ref_dicts(payload):
