@@ -5,7 +5,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from items.models import Item
-from shops.models import Rotation, Shop, ShopStock
+from items.tests.factories import make_enchantment
+from shops.models import Rotation, Shop, ShopEnchantment, ShopStock
 from shops.services import is_open, open_shops
 
 pytestmark = pytest.mark.django_db
@@ -369,3 +370,74 @@ def test_copy_stock_player_forbidden(club, player, shop, login):
     c = login(player)
     assert c.get(url("rotation_copy_stock", club, r.pk)).status_code == 403
     assert c.post(url("rotation_copy_stock", club, r.pk), {}).status_code == 403
+
+
+def _post_copy(login, club_admin, club, rotation, data):
+    c = login(club_admin)
+    return c.post(url("rotation_copy_stock", club, rotation.pk), data, HTTP_HX_REQUEST="true")
+
+
+@pytest.mark.story("U220")
+def test_copy_stock_from_shop_copies_enchantment_lines(club, club_admin, shop, login):
+    target = Shop.objects.create(club=club, name="Target")
+    plus_one = make_enchantment(club, name_pattern="{base} +1", flat_cp=1000)
+    plus_two = make_enchantment(club, name_pattern="{base} +2", flat_cp=2000)
+    ShopEnchantment.objects.create(
+        shop=shop, enchantment=plus_one, quantity=4, sell_percent=120, buy_percent=30
+    )
+    ShopEnchantment.objects.create(shop=shop, enchantment=plus_two)
+    r = Rotation.objects.create(club=club, name="R", open_date=date(2030, 1, 1))
+    resp = _post_copy(
+        login,
+        club_admin,
+        club,
+        r,
+        {"source_type": "shop", "source_shop": shop.pk, "target_shops": [target.pk]},
+    )
+    assert resp.status_code == 204
+    assert "Copied 0 stock entries and 2 enchantment lines." in resp.headers["HX-Trigger"]
+    one = ShopEnchantment.objects.get(shop=target, enchantment=plus_one)
+    assert (one.quantity, one.sell_percent, one.buy_percent) == (4, 120, 30)
+    two = ShopEnchantment.objects.get(shop=target, enchantment=plus_two)
+    assert (two.quantity, two.sell_percent, two.buy_percent) == (None, None, None)
+
+
+@pytest.mark.story("U220")
+def test_copy_stock_from_rotation_brings_lines_from_every_shop(club, club_admin, shop, login):
+    other = Shop.objects.create(club=club, name="Other")
+    target = Shop.objects.create(club=club, name="Target")
+    plus_one = make_enchantment(club, name_pattern="{base} +1", flat_cp=1000)
+    plus_two = make_enchantment(club, name_pattern="{base} +2", flat_cp=2000)
+    ShopEnchantment.objects.create(shop=shop, enchantment=plus_one, quantity=1)
+    ShopEnchantment.objects.create(shop=other, enchantment=plus_two, quantity=2)
+    r = Rotation.objects.create(club=club, name="R", open_date=date(2030, 1, 1))
+    r.shops.set([shop, other])
+    resp = _post_copy(
+        login,
+        club_admin,
+        club,
+        r,
+        {"source_type": "rotation", "source_rotation": r.pk, "target_shops": [target.pk]},
+    )
+    assert resp.status_code == 204
+    assert "and 2 enchantment lines" in resp.headers["HX-Trigger"]
+    assert ShopEnchantment.objects.get(shop=target, enchantment=plus_one).quantity == 1
+    assert ShopEnchantment.objects.get(shop=target, enchantment=plus_two).quantity == 2
+
+
+@pytest.mark.story("U220")
+def test_copy_stock_twice_updates_lines_without_duplicates(club, club_admin, shop, login):
+    target = Shop.objects.create(club=club, name="Target")
+    plus_one = make_enchantment(club, name_pattern="{base} +1", flat_cp=1000)
+    ShopEnchantment.objects.create(shop=target, enchantment=plus_one, quantity=9, sell_percent=50)
+    line = ShopEnchantment.objects.create(shop=shop, enchantment=plus_one, quantity=3)
+    r = Rotation.objects.create(club=club, name="R", open_date=date(2030, 1, 1))
+    data = {"source_type": "shop", "source_shop": shop.pk, "target_shops": [target.pk]}
+    _post_copy(login, club_admin, club, r, data)
+    line.quantity = 1
+    line.save()
+    resp = _post_copy(login, club_admin, club, r, data)
+    assert "and 1 enchantment line." in resp.headers["HX-Trigger"]
+    copied = ShopEnchantment.objects.get(shop=target, enchantment=plus_one)
+    assert (copied.quantity, copied.sell_percent) == (1, None)
+    assert ShopEnchantment.objects.filter(shop=target).count() == 1
