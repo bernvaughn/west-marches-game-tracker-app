@@ -10,6 +10,8 @@
 .sessions-day--other { opacity: .45; }
 .sessions-day--today .sessions-daynum { font-weight: 700; text-decoration: underline; color: var(--wm-accent); }
 .sessions-daynum { font-size: var(--wm-text-xs); line-height: 1; margin-bottom: 2px; }
+.sessions-daynum-link { display: block; align-self: flex-start; color: inherit; text-decoration: none; }
+.sessions-daynum-link:hover, .sessions-daynum-link:focus-visible { text-decoration: underline; }
 .sessions-session { font-size: var(--wm-text-xs); line-height: 1.25; text-decoration: none; color: var(--wm-text); }
 .sessions-session--cancelled { opacity: .6; }
 .sessions-session--cancelled .sessions-title { text-decoration: line-through; }

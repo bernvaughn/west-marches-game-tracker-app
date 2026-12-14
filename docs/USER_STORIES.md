@@ -1069,6 +1069,7 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 - The club home page shows the next session (P4).
 - The page offers a link that adds the club's sessions to a phone or desktop calendar app, read-only, that works without signing in to this site. Anyone holding the link can read the schedule, so an admin can reset it.
   - The feed asks calendar apps to refresh about once a day (`REFRESH-INTERVAL` and `X-PUBLISHED-TTL`, one day). Apple and Outlook follow this hint. Google Calendar ignores it and refreshes on its own schedule.
+- Admins and game masters get an "Add session" button at the top of the page. On a wide screen, the day number of today and each later day opens the new session form with that date filled in.
 - This calendar is separate from the availability agenda (U70), which plans shops, quests, and downtime actions. The agenda now shows sessions (U171).
 
 **P4 Say I'm coming.** As a player, I want to say yes, maybe, or no to a session with one of my characters, so my game master knows who to plan for. *(sessions, player_characters)* *(Replaced by P13, round 25: answers are per player.)*
