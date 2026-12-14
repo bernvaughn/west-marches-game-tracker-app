@@ -4002,6 +4002,8 @@ Design principles:
 
 **A70 Agent proposes character option changes.** As a club admin's agent, I want to propose adding, renaming, reordering, deactivating or reactivating a species, class or background. A club admin approves or undoes the proposal on the review page. Renaming updates the text on characters. Undo is refused when the option changed since, or when a character or starting entry uses an option I added. Only a club admin's connection can propose these changes; a game master's connection is refused with a plain sentence. *(agent_access, character_options)*
 
+**A71 Agent bundles new character options with their starting equipment.** As a club admin's agent, I want to propose a new class or background together with its starting equipment entry in one bundle, so a new option arrives complete. The entry names the new option, so the option need not exist first. One review approves all of it in order, and undo reverses all of it. A name that repeats an existing or sibling option is refused, with every problem listed. Only a club admin's connection can propose a bundle with character options. *(agent_access, character_options)*
+
 Not included: players' agents, spending a player's coins, and anything outside the connecting GM's club.
 
 ## Later

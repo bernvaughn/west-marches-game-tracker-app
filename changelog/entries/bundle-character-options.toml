@@ -1,0 +1,4 @@
+summary = "A club admin's agent can propose a new class or background together with its starting equipment in one bundle. You review, approve or undo it as one."
+audience = "admin"
+stories = ["A71"]
+agent_tools = ["propose_bundle"]
