@@ -71,28 +71,58 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _wait_for(url: str, proc: subprocess.Popen, timeout=30):
+def _demo_env(db_path: Path) -> dict:
+    """Environment for the throwaway demo database and the dev server."""
+    return {
+        **os.environ,
+        "DATABASE_PATH": str(db_path),
+        "DJANGO_SETTINGS_MODULE": "config.settings",
+        "DJANGO_DEBUG": "1",
+        # The dev server is HTTP-only; disable the SSL redirect so pages answer
+        # 200 over plain http instead of 301 to https, which runserver cannot serve.
+        "DJANGO_SECURE_SSL_REDIRECT": "0",
+    }
+
+
+def _stop(proc: subprocess.Popen) -> None:
+    """Stop a child process: terminate, then kill if it ignores the signal."""
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+
+
+def _read_log(log: Path | None) -> str:
+    if log is None or not log.exists():
+        return ""
+    return log.read_text(errors="replace")[-2000:]
+
+
+def _wait_for(url: str, proc: subprocess.Popen, timeout=30, log: Path | None = None):
     end = time.time() + timeout
     while time.time() < end:
         if proc.poll() is not None:
-            stdout, stderr = proc.communicate()
             print(f"Dev server exited early. Return code: {proc.returncode}")
-            if stdout:
-                print(f"stdout: {stdout.decode()[:2000]}")
-            if stderr:
-                print(f"stderr: {stderr.decode()[:2000]}")
+            output = _read_log(log)
+            if output:
+                print(f"server log: {output}")
             raise RuntimeError("Dev server exited early.")
         try:
             urllib.request.urlopen(url, timeout=2)
             return
         except Exception:
             time.sleep(0.3)
-    stdout, stderr = proc.communicate()
+    # Stop the server before reading its output: communicate() on a live child
+    # never returns, which is what made this timeout hang forever.
+    _stop(proc)
     print("Dev server did not start in time.")
-    if stdout:
-        print(f"stdout: {stdout.decode()[:2000]}")
-    if stderr:
-        print(f"stderr: {stderr.decode()[:2000]}")
+    output = _read_log(log)
+    if output:
+        print(f"server log: {output}")
     raise RuntimeError("Dev server did not start.")
 
 
@@ -169,12 +199,7 @@ def main() -> int:
     timeout_sec = args.timeout
 
     tmp = Path(tempfile.mkdtemp(prefix="shots-db-"))
-    env = {
-        **os.environ,
-        "DATABASE_PATH": str(tmp / "db.sqlite3"),
-        "DJANGO_SETTINGS_MODULE": "config.settings",
-        "DJANGO_DEBUG": "1",
-    }
+    env = _demo_env(tmp / "db.sqlite3")
     os.environ.update(env)
     demo_password = None
     for cmd in ("migrate", "seed_demo"):
@@ -219,16 +244,25 @@ def main() -> int:
 
     port = _free_port()
     base = f"http://127.0.0.1:{port}"
+    # Send the server's output to a log file, not pipes: nothing reads the pipes
+    # while the server runs, so a full pipe would block the server.
+    server_log = tmp / "server.log"
+    log_file = server_log.open("wb")
     server = subprocess.Popen(
         [sys.executable, "manage.py", "runserver", "--noreload", f"127.0.0.1:{port}"],
         cwd=ROOT,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=log_file,
+        stderr=subprocess.STDOUT,
     )
     failed = overflow = taken = 0
     try:
-        _wait_for(f"{base}/accounts/login/", server, timeout=timeout_sec if timeout_sec else 30)
+        _wait_for(
+            f"{base}/accounts/login/",
+            server,
+            timeout=timeout_sec if timeout_sec else 30,
+            log=server_log,
+        )
         if timeout_sec and time.time() - start_time > timeout_sec:
             raise RuntimeError(f"Overall timeout of {timeout_sec}s exceeded")
         from playwright.sync_api import sync_playwright
@@ -302,8 +336,8 @@ def main() -> int:
                     ctx.close()
             browser.close()
     finally:
-        server.terminate()
-        server.wait(timeout=10)
+        _stop(server)
+        log_file.close()
         if not args.keep_db:
             shutil.rmtree(tmp, ignore_errors=True)
     used = f" at {','.join(map(str, widths))}" if audit_mode else ""
