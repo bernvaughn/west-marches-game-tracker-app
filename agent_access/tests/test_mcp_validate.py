@@ -755,6 +755,22 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * lim,
         lambda lim: "x" * (lim + 1),
     ),
+    # Character option tools are club-admin only; the gm_connection fixture is refused,
+    # so the limits-agreement test skips them (test_character_option_tools.py covers them).
+    (
+        "propose_character_option",
+        "name",
+        "max_option_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
+    (
+        "propose_character_option_update",
+        "name",
+        "max_option_name",
+        lambda lim: "x" * lim,
+        lambda lim: "x" * (lim + 1),
+    ),
     # propose_starting_level_remove is a stub router: the entries exist so
     # test_propose_tool_completeness sees the tool, but the limits-agreement
     # test below skips it because the stub refuses every payload.
@@ -1299,6 +1315,8 @@ def test_validate_agrees_with_propose_tool_limits(
     Validates that validate agrees.
     """
     if tool_name in {
+        "propose_character_option",
+        "propose_character_option_update",
         "propose_starting_level_remove",
         "propose_starting_magic_entitlement",
         "propose_starting_class_entry",
