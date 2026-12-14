@@ -196,8 +196,13 @@ def _prep_while_locked(character, actor, item):
     record(character, "award", [Line(coins=10000)], note="Test prep coins", actor=actor)
     # 10x item
     record(character, "award", [Line(item=item, quantity=10)], note="Test prep items", actor=actor)
+    # 1 enchanted copy of the item, for the disenchant action
+    from items.tests.factories import make_coin_bag, make_enchantment, make_generated_item
+
+    enchantment = make_enchantment(character.club, name_pattern="{base} +1", flat_cp=1000)
+    generated = make_generated_item(item, enchantment)
+    record(character, "award", [Line(item=generated, quantity=1)], actor=actor)
     # 2 coin bags (containers with coin range)
-    from items.tests.factories import make_coin_bag
 
     container1 = make_coin_bag(club=character.club, name="Coin Bag 1")
     container2 = make_coin_bag(club=character.club, name="Coin Bag 2")
@@ -243,6 +248,23 @@ def _do_shop_sell(character, actor, item):
     # Character already has 10x item from _prep_while_locked
     try:
         shop_sell(character, shop, item, 1, actor=actor)
+        return Outcome(ok=True)
+    except InventoryLocked as exc:
+        return Outcome(ok=False, text=str(exc), url=exc.url)
+    except Exception as exc:
+        return Outcome(ok=False, text=f"Unexpected error: {exc}")
+
+
+def _do_shop_disenchant(character, actor, item):
+    """Remove an enchantment via shops.disenchant.remove_enchantment."""
+    from shops.disenchant import remove_enchantment
+    from shops.models import ShopEnchantment
+
+    shop = _make_open_shop(character.club)
+    generated = Item.objects.get(base_item=item)
+    ShopEnchantment.objects.get_or_create(shop=shop, enchantment=generated.enchantment)
+    try:
+        remove_enchantment(character, shop, generated, actor=actor)
         return Outcome(ok=True)
     except InventoryLocked as exc:
         return Outcome(ok=False, text=str(exc), url=exc.url)
@@ -441,6 +463,7 @@ ACTIONS = {
     "shop_buy": _do_shop_buy,
     "shop_sell": _do_shop_sell,
     "sell_junk": _do_sell_junk,
+    "shop_disenchant": _do_shop_disenchant,
     "player_shop_buy": _do_player_shop_buy,
     "player_shop_sell": _do_player_shop_sell,
     "quest_turn_in": _do_quest_turn_in,
@@ -453,6 +476,7 @@ ACTION_LEDGER_KIND = {
     "shop_buy": "purchase",
     "shop_sell": "sale",
     "sell_junk": "sale",
+    "shop_disenchant": "disenchanted",
     "player_shop_buy": "player_shop",
     "player_shop_sell": "player_shop",
     "quest_turn_in": "quest_turn_in",
@@ -700,6 +724,7 @@ SITES: dict[str, str] = {
     # Blocked: character-initiated actions that must check the lock
     "shops/buying::buy": "blocked:shop_buy",
     "shops/selling::sell": "blocked:shop_sell,sell_junk",
+    "shops/disenchant::remove_enchantment": "blocked:shop_disenchant",
     "player_characters/player_shop::buy_from": "blocked:player_shop_buy,player_shop_sell",
     # player_shop_sell is the same function with locked seller
     "quests/services::turn_in": "blocked:quest_turn_in",
@@ -830,6 +855,7 @@ def test_blocked_sites_call_the_lock():
         "shop_buy": "require_can_buy",
         "shop_sell": "require_can_sell",
         "sell_junk": "require_can_sell",
+        "shop_disenchant": "require_can_buy",
         "player_shop_buy": "require_can_buy",
         "player_shop_sell": "require_can_sell",
         "quest_turn_in": "require_can_buy",
