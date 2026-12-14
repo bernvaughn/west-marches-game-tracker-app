@@ -4064,6 +4064,23 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - An item cannot point to itself or another club's item; retired targets and loops are refused. Enchanted (generated) items inherit both fields from the base.
 - The Consume action shows the keep box when the empty item is set and not retired. Ticked, the same ledger entry adds `qty × units` of the empty item; unticked adds nothing. GM/admin consume is unchanged. Retiring or renaming an empty item others point at shows a where-used warning.
 
+## Round 52: what is new (2026-12-14)
+
+**U316 Read what is new from the version number.** As a user, I want to click the version number in the footer and read what is new, so I know which features were added. *(accounts)*
+- The footer version links to a changelog page, grouped by version with its release date, newest first. The running version is marked.
+- Each entry is one or two plain sentences about what a person can now do. Entries for game masters or club admins only are marked.
+- Readable signed in or out. It shows no club data and nothing secret. It fits 390 and 1280 wide.
+
+**U317 The changelog stays current by itself.** As a maintainer, I want one source for the changelog that gets its versions without manual edits. *(core, deploy)*
+- Entries are files in `changelog/entries/`, with past releases in `changelog/past_releases.toml`. The page and the MCP tool both read them through `core.changelog`. Nothing calls GitHub at run time.
+- A change that users or agents can see adds its entry in the same PR (AGENTS.md).
+- At deploy, `python -m core.changelog stamp --tag vX.Y.Z` gives each entry the first tag that added it. A stamp failure only warns. Unstamped entries show as "Not released yet".
+
+**A68 Agent reads what is new.** As an agent, I want to read the changelog through MCP, so I can use new features when I propose things. *(agent_access)*
+- A read-only tool returns the same entries, optionally only those since a given version, paged like other list tools.
+- Entries that change what an agent can propose name the tool or field that changed.
+- `whoami` and `describe_mcp` report the current version and point to the changelog tool.
+
 ## Database and feature notes
 
 - **Trade/Transfer models removed from database.** The `Trade` and `TradeLine` models were dropped (player_characters migration 0010) and `LedgerEntry.Kind.TRADE`/`TRANSFER` were dropped (ledger migration 0004). `JunkMark` remains. Old ledger notes stay as text.

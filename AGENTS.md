@@ -81,3 +81,21 @@ List what you ran and the result, the CI result, what you could not run and why,
 ## Asking for help
 
 Check the plan and the parent task's design first. Ask a person only if they leave the question open.
+
+## Changelog
+
+A change that users or agents can see adds `changelog/entries/<slug>.toml` in the same PR. The slug uses `a-z`, `0-9` and `-`.
+
+```toml
+summary = "You can click the version number at the bottom of any page to see what is new."
+audience = "everyone"   # everyone | gm | admin
+stories = ["U316"]      # optional
+agent_tools = ["list_changelog"]         # optional: MCP tools an agent can now use differently
+agent_fields = ["whoami.app_version"]    # optional: "tool.field"
+```
+
+- Write one or two plain sentences about what a person can now do. Do not copy the PR title.
+- Set `audience` to `gm` or `admin` when only game masters or club admins see the change.
+- Fill `agent_tools` or `agent_fields` when an agent can propose something new.
+- Never write a version or date. The deploy stamps each entry with the release that added it.
+- Skip the entry for bug fixes, tests, docs and internal changes.
