@@ -1,64 +1,62 @@
 /**
  * Corral sell dialog focus management.
  *
- * - Keep Tab inside the sell dialog.
- * - Return focus to the Sell link when the dialog is closed.
- * - Capture the opener element and restore focus on modal hidden.
- * - Use event delegation to handle dynamically loaded modal content.
+ * - Capture the Sell link that opens the modal.
+ * - Keep Tab/Shift+Tab inside the sell dialog.
+ * - Return focus to the Sell link when the dialog closes.
  */
 document.addEventListener('DOMContentLoaded', function () {
   const modal = document.getElementById('app-modal');
   if (!modal) return;
 
-  // Store the currently focused element before opening a dialog
-  let lastFocusedElement = null;
+  let opener = null;
+  let trapHandler = null;
 
-  // Function to trap focus within a dialog
+  function focusableElements(dialog) {
+    return Array.from(dialog.querySelectorAll(
+      'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+    ));
+  }
+
   function trapFocus(dialog) {
-    lastFocusedElement = document.activeElement;
-    const focusableElements = dialog.querySelectorAll('a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])');
-    const first = focusableElements[0];
-    const last = focusableElements[focusableElements.length - 1];
+    const els = focusableElements(dialog);
+    if (!els.length) return;
+    const first = els[0];
+    const last = els[els.length - 1];
 
-    // Remove any existing keydown handler to avoid duplicates
-    dialog.removeEventListener('keydown', dialog._trapFocusHandler);
-    dialog._trapFocusHandler = function (e) {
+    trapHandler = function (e) {
       if (e.key !== 'Tab') return;
-
-      if (e.shiftKey) { // Shift + Tab
-        if (document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else { // Tab
-        if (document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+      e.preventDefault();
+      const atFirst = document.activeElement === first;
+      const atLast = document.activeElement === last;
+      if (e.shiftKey) {
+        (atFirst ? last : first).focus();
+      } else {
+        (atLast ? first : last).focus();
       }
     };
-    dialog.addEventListener('keydown', dialog._trapFocusHandler);
+    dialog.addEventListener('keydown', trapHandler);
   }
 
-  // Function to restore focus to the opener element
-  function restoreFocus() {
-    if (lastFocusedElement) {
-      lastFocusedElement.focus();
-    }
+  function releaseFocus() {
+    if (!trapHandler) return;
+    const content = modal.querySelector('.modal-content[data-app-modal]');
+    if (content) content.removeEventListener('keydown', trapHandler);
+    trapHandler = null;
   }
 
-  // Use event delegation on the modal to handle dynamically loaded content
   modal.addEventListener('shown.bs.modal', function (e) {
-    const dialog = e.target;
-    if (dialog.matches('.modal-content[data-app-modal]')) {
-      trapFocus(dialog);
-    }
+    const trigger = e.relatedTarget;
+    if (trigger && trigger.dataset.appModal) opener = trigger;
+    const content = modal.querySelector('.modal-content[data-app-modal]');
+    if (content) trapFocus(content);
   });
 
-  modal.addEventListener('hidden.bs.modal', function (e) {
-    const dialog = e.target;
-    if (dialog.matches('.modal-content[data-app-modal]')) {
-      restoreFocus();
+  modal.addEventListener('hidden.bs.modal', function () {
+    releaseFocus();
+    if (opener && document.contains(opener)) {
+      opener.focus();
+      opener = null;
     }
   });
 });
