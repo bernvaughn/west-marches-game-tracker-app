@@ -771,3 +771,10 @@
     display: none;
   }
 }
+
+.wm-shop-enchanting .wm-enchant-inline { display: none; }
+@media (max-width: 575.98px) {
+  .wm-shop-enchanting .wm-enchant-inline { display: block; }
+  .wm-shop-enchanting-table th, .wm-shop-enchanting-table td { padding-inline: 0.35rem; }
+  .wm-shop-enchanting-table .wm-stock-qty { white-space: nowrap; }
+}
