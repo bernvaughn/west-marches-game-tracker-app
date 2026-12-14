@@ -46,83 +46,26 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
     Raises:
         ValidationError: If validation fails or protection rules are violated.
     """
-    # Validate the keyed payload first
-    problems = validate_keyed_tree(action, payload)
-    if problems:
-        raise ValidationError("\n".join(problems))
-
-    # Refuse to convert an action that has plain (outcome-less) reward entries
-    if action.entries.filter(outcome__isnull=True).exists():
-        raise ValidationError(
-            "Cannot convert this action to an adventure: it has plain reward entries. "
-            "Remove them first."
-        )
-
-    # Load existing rows for diffing
-    existing_prompts = {
-        p.id: p
-        for p in AdventurePrompt.objects.using(action._state.db)
-        .filter(action=action)
-        .select_related("parent_choice")
-    }
-    existing_choices = {
-        c.id: c
-        for c in AdventureChoice.objects.using(action._state.db)
-        .filter(prompt__action=action)
-        .select_related("next_prompt", "outcome")
-    }
-    existing_outcomes = {
-        o.id: o for o in AdventureOutcome.objects.using(action._state.db).filter(action=action)
-    }
-    existing_entries = {
-        e.id: e for e in DowntimeEntry.objects.using(action._state.db).filter(action=action)
-    }
-
-    # Collect IDs from payload
-    payload_prompt_ids = set()
-    payload_choice_ids = set()
-    payload_outcome_ids = set()
-    payload_entry_ids = set()
-
-    for prompt_data in payload.get("prompts", []):
-        if prompt_data.get("id"):
-            payload_prompt_ids.add(prompt_data["id"])
-        for choice_data in prompt_data.get("choices", []):
-            if choice_data.get("id"):
-                payload_choice_ids.add(choice_data["id"])
-            target = choice_data.get("goes_to", {})
-            if "outcome" in target:
-                outcome_data = target["outcome"]
-                if outcome_data.get("id"):
-                    payload_outcome_ids.add(outcome_data["id"])
-                for entry_data in outcome_data.get("entries", []):
-                    if entry_data.get("id"):
-                        payload_entry_ids.add(entry_data["id"])
-
-    # Check for unfinished runs referencing prompts or choices we might delete
-    prompts_to_delete = set(existing_prompts.keys()) - payload_prompt_ids
-    choices_to_delete = set(existing_choices.keys()) - payload_choice_ids
-
-    if prompts_to_delete or choices_to_delete:
-        _check_unfinished_runs(action, prompts_to_delete, choices_to_delete)
-
-    # Perform the save in a single transaction
     with transaction.atomic(using=action._state.db):
-        # Lock the action row
         DowntimeAction.objects.using(action._state.db).select_for_update().get(pk=action.pk)
 
-        # Re-load rows in case they changed
+        problems = validate_keyed_tree(action, payload)
+        if problems:
+            raise ValidationError("\n".join(problems))
+
+        if action.entries.filter(outcome__isnull=True).exists():
+            raise ValidationError(
+                "Cannot convert this action to an adventure: it has plain reward entries. "
+                "Remove them first."
+            )
+
+        prompts = payload["prompts"]
         existing_prompts = {
-            p.id: p
-            for p in AdventurePrompt.objects.using(action._state.db)
-            .filter(action=action)
-            .select_related("parent_choice")
+            p.id: p for p in AdventurePrompt.objects.using(action._state.db).filter(action=action)
         }
         existing_choices = {
             c.id: c
-            for c in AdventureChoice.objects.using(action._state.db)
-            .filter(prompt__action=action)
-            .select_related("next_prompt", "outcome")
+            for c in AdventureChoice.objects.using(action._state.db).filter(prompt__action=action)
         }
         existing_outcomes = {
             o.id: o for o in AdventureOutcome.objects.using(action._state.db).filter(action=action)
@@ -131,40 +74,28 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
             e.id: e for e in DowntimeEntry.objects.using(action._state.db).filter(action=action)
         }
 
-        # Build prompt key -> DB id mapping for retained prompts
-        retained_prompt_keys = {}  # key -> prompt_id
-        for prompt_data in payload.get("prompts", []):
-            if prompt_data.get("id"):
-                prompt_id = prompt_data["id"]
-                key = prompt_data["key"]
-                retained_prompt_keys[key] = prompt_id
+        retained_prompt_ids = {prompt["id"] for prompt in prompts if prompt.get("id")}
+        choices_by_id = {
+            choice["id"]: choice
+            for prompt in prompts
+            for choice in prompt["choices"]
+            if choice.get("id")
+        }
+        prompts_to_delete = set(existing_prompts) - retained_prompt_ids
+        choices_to_delete = set(existing_choices) - set(choices_by_id)
+        if prompts_to_delete or choices_to_delete:
+            _check_unfinished_runs(action, prompts_to_delete, choices_to_delete)
 
-        # Map for created prompts (key -> prompt_id)
-        created_prompt_ids = {}
+        AdventurePrompt.objects.using(action._state.db).filter(action=action, is_root=True).exclude(
+            pk=prompts[0].get("id")
+        ).update(is_root=False)
 
-        # Demote old root if a different prompt is becoming root
-        new_root_key = None
-        for prompt_data in payload.get("prompts", []):
-            if prompt_data.get("is_root"):
-                new_root_key = prompt_data["key"]
-                break
-
-        if new_root_key:
-            new_root_id = retained_prompt_keys.get(new_root_key) or created_prompt_ids.get(
-                new_root_key
-            )
-            if new_root_id:
-                # Demote any existing root that's not the new root
-                AdventurePrompt.objects.using(action._state.db).filter(
-                    action=action, is_root=True
-                ).exclude(pk=new_root_id).update(is_root=False)
-
-        # Upsert prompts
-        for order_idx, prompt_data in enumerate(payload.get("prompts", [])):
+        prompt_key_to_id = {}
+        for order_idx, prompt_data in enumerate(prompts):
             prompt_id = prompt_data.get("id")
             key = prompt_data["key"]
             text = prompt_data["text"]
-            is_root = prompt_data.get("is_root", False)
+            is_root = order_idx == 0
 
             if prompt_id:
                 # Update existing prompt
@@ -173,7 +104,7 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
                 prompt.order = order_idx
                 prompt.is_root = is_root
                 prompt.save(using=action._state.db)
-                created_prompt_ids[key] = prompt_id
+                prompt_key_to_id[key] = prompt_id
             else:
                 # Create new prompt
                 prompt = AdventurePrompt.objects.using(action._state.db).create(
@@ -182,83 +113,40 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
                     order=order_idx,
                     is_root=is_root,
                 )
-                created_prompt_ids[key] = prompt.id
+                prompt_key_to_id[key] = prompt.id
 
-        # At this point, all prompts in the payload exist in DB with their IDs
-        # Build complete key -> prompt_id map
-        prompt_key_to_id = {**retained_prompt_keys, **created_prompt_ids}
+        retained_outcome_ids = {
+            choice["goes_to"]["outcome"]["id"]
+            for prompt in prompts
+            for choice in prompt["choices"]
+            if choice["goes_to"].get("outcome", {}).get("id")
+        }
+        for choice_id, choice in existing_choices.items():
+            if (
+                choice.next_prompt_id not in retained_prompt_ids
+                and choice.outcome_id not in retained_outcome_ids
+            ):
+                continue
 
-        # First pass: collect all outcome IDs that will be retained from payload
-        retained_outcome_ids = set()
-        for prompt_data in payload.get("prompts", []):
-            for choice_data in prompt_data.get("choices", []):
-                target = choice_data.get("goes_to", {})
-                if "outcome" in target:
-                    outcome_id = target["outcome"].get("id")
-                    if outcome_id:
-                        retained_outcome_ids.add(outcome_id)
+            target = choices_by_id.get(choice_id, {}).get("goes_to", {})
+            next_prompt_id = prompt_key_to_id.get(target.get("prompt"))
+            outcome_id = target.get("outcome", {}).get("id")
+            if (choice.next_prompt_id, choice.outcome_id) == (next_prompt_id, outcome_id):
+                continue
 
-        # Move old choices with retained outcomes to temporary outcomes
-        # This must happen before we create new choices pointing to those outcomes
-        all_choice_ids = set(existing_choices.keys())
-        payload_choice_ids = set()
-        for prompt_data in payload.get("prompts", []):
-            for choice_data in prompt_data.get("choices", []):
-                if choice_data.get("id"):
-                    payload_choice_ids.add(choice_data["id"])
-        # Also include choices matched by index (we'll determine this per prompt)
-        # For now, any choice not explicitly in payload by ID and on a prompt
-        # being deleted will be deleted
-        choices_to_delete = all_choice_ids - payload_choice_ids
+            # Free retained targets before reassignment or the choice deletion signal.
+            # A temporary outcome keeps the exactly-one-target constraint satisfied.
+            choice.outcome = AdventureOutcome.objects.using(action._state.db).create(action=action)
+            choice.next_prompt = None
+            choice.save(using=action._state.db, update_fields=["outcome", "next_prompt"])
 
-        # For choices being deleted that have outcomes we want to retain,
-        # move them to temporary outcomes first to avoid signal deleting the real outcomes
-        if choices_to_delete:
-            choices_with_retained_outcomes = AdventureChoice.objects.using(action._state.db).filter(
-                id__in=choices_to_delete, outcome_id__in=retained_outcome_ids
-            )
-            for choice in choices_with_retained_outcomes:
-                temp_outcome = AdventureOutcome.objects.using(action._state.db).create(
-                    action=action
-                )
-                choice.outcome = temp_outcome
-                choice.next_prompt = None
-                choice.save(using=action._state.db)
-
-        # Also handle choices being deleted that point to retained prompts
-        # Move them to temporary prompts to avoid UNIQUE constraint on next_prompt
-        retained_prompt_ids = set(prompt_key_to_id.values())
-        if choices_to_delete:
-            choices_with_retained_prompts = AdventureChoice.objects.using(action._state.db).filter(
-                id__in=choices_to_delete, next_prompt_id__in=retained_prompt_ids
-            )
-            for choice in choices_with_retained_prompts:
-                temp_prompt = AdventurePrompt.objects.using(action._state.db).create(
-                    action=action,
-                    text="__temp__",
-                    order=9999,
-                    is_root=False,
-                )
-                choice.next_prompt = temp_prompt
-                choice.outcome = None
-                choice.save(using=action._state.db)
-
-        # Handle choices and their targets
-        # All prompts exist now, so we can create choices with correct targets immediately
-
-        # Track outcomes we create or retain
-        outcome_key_to_id = {}  # (prompt_key, choice_index) -> outcome_id
-        # Track which choice IDs are used from payload
-        used_choice_ids = set()
-
-        for prompt_data in payload.get("prompts", []):
-            prompt_key = prompt_data["key"]
-            prompt_id = prompt_key_to_id[prompt_key]
+        saved_outcome_ids = set()
+        for prompt_data in prompts:
+            prompt_id = prompt_key_to_id[prompt_data["key"]]
             prompt = AdventurePrompt.objects.using(action._state.db).get(pk=prompt_id)
 
             for choice_idx, choice_data in enumerate(prompt_data.get("choices", [])):
                 choice_id = choice_data.get("id")
-                choice_key = (prompt_key, choice_idx)
                 target = choice_data.get("goes_to", {})
 
                 # Handle gate
@@ -285,21 +173,9 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
                         gate_ability = gate_data["ability"]
                         gate_min = gate_data["min"]
 
-                # Find or create the choice
-                if choice_id:
-                    # Explicit ID provided
-                    if choice_id in used_choice_ids:
-                        raise ValidationError(f"Choice ID {choice_id} used multiple times.")
-                    used_choice_ids.add(choice_id)
-                    choice = existing_choices.get(choice_id)
-                    if not choice:
-                        raise ValidationError(f"Choice {choice_id} not found.")
-                    if choice.prompt_id != prompt.id:
-                        raise ValidationError(f"Choice {choice_id} belongs to a different prompt.")
-                else:
-                    # No stored ID: this is a new choice. Create it; never overwrite an
-                    # existing choice by index (a removed choice's sibling must keep its ID).
-                    choice = None
+                choice = existing_choices.get(choice_id)
+                if choice_id and (choice is None or choice.prompt_id != prompt.id):
+                    raise ValidationError(f"Choice {choice_id} does not belong to this prompt.")
 
                 if "outcome" in target:
                     outcome_data = target["outcome"]
@@ -318,7 +194,7 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
                         outcome = AdventureOutcome.objects.using(action._state.db).create(
                             action=action
                         )
-                    outcome_key_to_id[choice_key] = outcome.id
+                    saved_outcome_ids.add(outcome.id)
 
                     # Upsert entries for this outcome
                     _upsert_entries(
@@ -395,10 +271,6 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
                             outcome=None,
                         )
 
-        # Delete omitted rows
-        # Delete choices not in payload (not in used_choice_ids)
-        all_choice_ids = set(existing_choices.keys())
-        choices_to_delete = all_choice_ids - used_choice_ids
         if choices_to_delete:
             AdventureChoice.objects.using(action._state.db).filter(
                 id__in=choices_to_delete
@@ -410,21 +282,10 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
                 id__in=prompts_to_delete
             ).delete()
 
-        # Delete outcomes not referenced by any choice
-        retained_outcome_ids = set(outcome_key_to_id.values())
-        all_outcome_ids = set(existing_outcomes.keys())
-        # Also include newly created outcomes
-        all_outcome_ids.update(
-            o.id for o in AdventureOutcome.objects.using(action._state.db).filter(action=action)
-        )
-        outcomes_to_delete = all_outcome_ids - retained_outcome_ids
-        if outcomes_to_delete:
-            AdventureOutcome.objects.using(action._state.db).filter(
-                id__in=outcomes_to_delete
-            ).delete()
-
-        # Delete entries not in payload (for retained outcomes)
-        # Entries are handled in _upsert_entries which deletes omitted ones
+        # Remove omitted outcomes and any temporary outcomes left after reassignment.
+        AdventureOutcome.objects.using(action._state.db).filter(action=action).exclude(
+            pk__in=saved_outcome_ids
+        ).delete()
 
 
 def _check_unfinished_runs(
@@ -687,8 +548,7 @@ def tree_to_dict(action: DowntimeAction, include_secret: bool = True) -> dict[st
 
             # Target
             if choice.next_prompt_id:
-                target_prompt = choice.next_prompt
-                choice_dict["goes_to"] = {"prompt": {"key": prompt_key_map[target_prompt.id]}}
+                choice_dict["goes_to"] = {"prompt": prompt_key_map[choice.next_prompt_id]}
             elif choice.outcome_id:
                 outcome = choice.outcome
                 entries_data = []

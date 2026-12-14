@@ -3,7 +3,8 @@
 Covers U291, U295, U296, U297, U298, U299, U310.
 """
 
-from datetime import UTC, date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
@@ -20,6 +21,15 @@ from quests.models import Quest
 from shops.models import Rotation, Shop
 
 pytestmark = [pytest.mark.django_db]
+
+
+@pytest.fixture
+def shop_club_today(nl_club):
+    nl_club.timezone = "UTC"
+    nl_club.save(update_fields=["timezone"])
+    now = datetime(2027, 1, 1, 0, 30, tzinfo=UTC)
+    with patch("django.utils.timezone.now", return_value=now):
+        yield now.date()
 
 
 class TestPreContentBuilder:
@@ -335,12 +345,10 @@ class TestPreContentBuilder:
         assert sugg["quests"][0]["title"] == "New Quest"
         assert sugg["quests"][0]["key"].startswith("quest:")
 
-    def test_shops_closing_today_through_session_day(self, nl_club):
+    @pytest.mark.story("U299")
+    def test_shops_closing_today_through_session_day(self, client, nl_club, nl_gm, shop_club_today):
         """Shops with close dates after today and through session day included."""
-        nl_club.timezone = "UTC"
-        nl_club.save()
-
-        today = date.today()
+        today = shop_club_today
         session_day = today + timedelta(days=5)
         curr = PlaySession.objects.create(
             club=nl_club,
@@ -379,23 +387,30 @@ class TestPreContentBuilder:
         )
         rot4.shops.add(shop4)
 
-        set_feature(nl_club, "shops", True)
-        issue, _ = get_or_create_draft(curr, "pre")
-        doc = build(issue)
+        closing_today = Shop.objects.create(club=nl_club, name="Shop Closing Today")
+        Rotation.objects.create(
+            club=nl_club,
+            name="Rot Closing Today",
+            open_date=today - timedelta(days=1),
+            close_date=today,
+        ).shops.add(closing_today)
 
-        sections = {sec["key"]: sec for sec in doc["sections"]}
+        set_feature(nl_club, "shops", True)
+        client.force_login(nl_gm.user)
+        url = reverse(
+            "newsletter:pre_edit", kwargs={"club_slug": nl_club.slug, "session_pk": curr.pk}
+        )
+        response = client.get(url)
+        assert response.status_code == 200
+        sections = {sec["key"]: sec for sec in response.context["sections"]}
         assert "shops" in sections
         shop_names = [it["title"] for it in sections["shops"]["items"]]
         # close_date > today (exclusive) and <= session_day (inclusive)
-        # rot1: today+1, rot2: today+2, rot3: session_day all qualify; rot4: session_day+1 does not
         assert shop_names == ["Shop Today", "Shop Mid", "Shop Session Day"]
 
-    def test_shops_past_session_empty(self, nl_club):
+    def test_shops_past_session_empty(self, nl_club, shop_club_today):
         """Past session yields empty shops section."""
-        nl_club.timezone = "UTC"
-        nl_club.save()
-
-        past_day = date.today() - timedelta(days=5)
+        past_day = shop_club_today - timedelta(days=5)
         past_session = PlaySession.objects.create(
             club=nl_club,
             title="Past",
@@ -418,12 +433,9 @@ class TestPreContentBuilder:
         assert "shops" in sections
         assert len(sections["shops"]["items"]) == 0
 
-    def test_shop_multiple_rotations_earliest_close_date(self, nl_club):
+    def test_shop_multiple_rotations_earliest_close_date(self, nl_club, shop_club_today):
         """Shop in multiple qualifying rotations listed once with earliest close date."""
-        nl_club.timezone = "UTC"
-        nl_club.save()
-
-        today = date.today()
+        today = shop_club_today
         session_day = today + timedelta(days=10)
         curr = PlaySession.objects.create(
             club=nl_club,
@@ -459,16 +471,13 @@ class TestPreContentBuilder:
         # Earliest close date should be today + 3 days
         assert f"Closes {(today + timedelta(days=3)).isoformat()}" in shop_items[0]["detail"]
 
-    def test_shop_other_club_excluded(self, nl_club):
+    def test_shop_other_club_excluded(self, nl_club, shop_club_today):
         """Shop from another club excluded even if rotation qualifies."""
         from accounts.models import Club
 
         other_club = Club.objects.create(name="Other", slug="other", timezone="UTC")
 
-        nl_club.timezone = "UTC"
-        nl_club.save()
-
-        today = date.today()
+        today = shop_club_today
         session_day = today + timedelta(days=5)
         curr = PlaySession.objects.create(
             club=nl_club,
@@ -501,7 +510,7 @@ class TestPreContentBuilder:
         shop_names = [it["title"] for it in sections["shops"]["items"]]
         assert shop_names == ["My Shop"]
 
-    def test_shops_feature_off_excludes_section(self, nl_club):
+    def test_shops_feature_off_excludes_section(self, nl_club, shop_club_today):
         """Shops section absent when feature is off."""
         starts_at = timezone.now() + timedelta(days=1)
         session = PlaySession.objects.create(
@@ -511,8 +520,8 @@ class TestPreContentBuilder:
         Rotation.objects.create(
             club=nl_club,
             name="Rot",
-            open_date=date.today() - timedelta(days=1),
-            close_date=date.today() + timedelta(days=1),
+            open_date=shop_club_today - timedelta(days=1),
+            close_date=shop_club_today + timedelta(days=1),
         ).shops.add(shop)
 
         set_feature(nl_club, "shops", False)
@@ -522,12 +531,9 @@ class TestPreContentBuilder:
         sections = {sec["key"]: sec for sec in doc["sections"]}
         assert "shops" not in sections
 
-    def test_shops_suggestions_unfiltered(self, nl_club):
+    def test_shops_suggestions_unfiltered(self, nl_club, shop_club_today):
         """suggestions() returns unfiltered shop data for editor controls."""
-        nl_club.timezone = "UTC"
-        nl_club.save()
-
-        today = date.today()
+        today = shop_club_today
         session_day = today + timedelta(days=5)
         curr = PlaySession.objects.create(
             club=nl_club,
@@ -555,12 +561,9 @@ class TestPreContentBuilder:
         assert sugg["shops"][0]["title"] == "Closing Shop"
         assert sugg["shops"][0]["key"].startswith("shop:")
 
-    def test_quests_and_shops_independent_toggles(self, nl_club):
+    def test_quests_and_shops_independent_toggles(self, nl_club, shop_club_today):
         """Quest and shop sections respect their own feature toggles independently."""
-        nl_club.timezone = "UTC"
-        nl_club.save()
-
-        today = date.today()
+        today = shop_club_today
         session_day = today + timedelta(days=5)
         curr = PlaySession.objects.create(
             club=nl_club,

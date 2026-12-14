@@ -77,7 +77,7 @@ def post_edit(request, club_slug, session_pk):
 
     award_items = []
     for ll in award_lines:
-        recipient = ll.character
+        recipient = ll.entry.character
         if ll.item:
             detail = f"{recipient.name} received {ll.quantity} {ll.item.name}"
             title = ll.item.name
@@ -198,6 +198,11 @@ def post_edit(request, club_slug, session_pk):
         "session": session,
         "club_slug": club_slug,
         "recap_form": recap_form,
+        "custom_lines": (
+            request.POST.get("custom_lines", "")
+            if request.method == "POST"
+            else "\n".join(entry["text"] for entry in issue.selection.get("custom", []))
+        ),
         "deaths": _add_dropped_status(death_items),
         "awards": _add_dropped_status(award_items),
     }

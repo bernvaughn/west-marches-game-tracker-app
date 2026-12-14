@@ -678,6 +678,10 @@
 .wm-shelf-department > h2 {
   font-size: var(--wm-text-lg);
   margin: 0 0 var(--wm-space-2);
+  /* Phone: a long unbroken department name must wrap inside the shelf,
+     never push the page wider than the viewport. */
+  overflow-wrap: break-word;
+  max-width: 100%;
 }
 .wm-shelf {
   list-style: none;

@@ -21,6 +21,7 @@
 
     <button type="submit" class="btn btn-primary">Save Changes</button>
     <a href="{% url 'newsletter:preview' club_slug=club_slug pk=issue.pk %}" class="btn btn-secondary ms-2">Preview</a>
+    <a href="{% url 'newsletter:issue' club_slug=club_slug pk=issue.pk %}" class="btn btn-secondary ms-2">Review and publish</a>
 </form>
 
 <h2>Suggested Deaths</h2>
@@ -30,12 +31,14 @@
         <strong>{{ death.title }}</strong> - {{ death.detail }}
         {% if death.is_dropped %}
         <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" class="d-inline">
+            {% csrf_token %}
             {% comment %} Hidden input to indicate keep/restore {% endcomment %}
             <input type="hidden" name="keep_death" value="{{ death.key }}" />
             <button type="submit" class="btn btn-sm btn-outline-success">Keep</button>
         </form>
         {% else %}
         <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" class="d-inline">
+            {% csrf_token %}
             {% comment %} Hidden input to indicate drop {% endcomment %}
             <input type="hidden" name="drop_death" value="{{ death.key }}" />
             <button type="submit" class="btn btn-sm btn-outline-danger">Drop</button>
@@ -54,12 +57,14 @@
         <strong>{{ award.title }}</strong> - {{ award.detail }}
         {% if award.is_dropped %}
         <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" class="d-inline">
+            {% csrf_token %}
             {% comment %} Hidden input to indicate keep/restore {% endcomment %}
             <input type="hidden" name="keep_award" value="{{ award.key }}" />
             <button type="submit" class="btn btn-sm btn-outline-success">Keep</button>
         </form>
         {% else %}
         <form method="post" action="{% url 'newsletter:post_edit' club_slug=club_slug session_pk=session.pk %}" class="d-inline">
+            {% csrf_token %}
             {% comment %} Hidden input to indicate drop {% endcomment %}
             <input type="hidden" name="drop_award" value="{{ award.key }}" />
             <button type="submit" class="btn btn-sm btn-outline-danger">Drop</button>

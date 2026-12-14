@@ -11,9 +11,13 @@
         {% include "downtime/play/_card_awards.html" with awards=card.awards_summary %}
       {% endif %}
       {% if card.is_adventure %}
-        <div class="adventure-controls">
-          <a href="{% url 'downtime:adventure_start' club.slug card.action.pk %}" class="btn btn-primary btn-sm">Start Adventure</a>
-        </div>
+        {% if character %}
+          <div class="adventure-controls">
+            <a href="{% url 'downtime:adventure_start' club.slug card.action.pk %}" class="btn btn-primary btn-sm">Start Adventure</a>
+          </div>
+        {% else %}
+          <p class="wm-sheet-note" role="status">You have no character.</p>
+        {% endif %}
       {% endif %}
       {% include "downtime/play/_card_action.html" %}
       {% if card.action.description %}<p>{{ card.action.description|linebreaksbr }}</p>{% endif %}

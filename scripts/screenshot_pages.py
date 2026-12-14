@@ -202,6 +202,10 @@ def extra_fixtures(password=None):
     from django.utils import timezone
 
     from accounts.models import Club, Membership
+    from newsletter.access import get_or_create_draft
+    from newsletter.document import freeze
+    from newsletter.models import NewsletterIssue
+    from play_sessions.models import PlaySession
     from player_characters.models import Character
 
     club = Club.objects.get(slug="demo")
@@ -225,6 +229,15 @@ def extra_fixtures(password=None):
     _player_written_items(club, aria)
     _downtime_result(aria)
     _play_session(club)
+    session = PlaySession.objects.filter(club=club, cancelled=False).first()
+    issue, _ = get_or_create_draft(session, NewsletterIssue.Kind.POST)
+    if issue.status == NewsletterIssue.Status.DRAFT:
+        issue.selection = {
+            "dropped": [],
+            "custom": [{"id": "1", "text": "Bring a lantern on the next expedition."}],
+        }
+        gm = Membership.objects.get(club=club, user__email="gm@example.com")
+        freeze(issue, gm.user)
     _pets(aria)
 
 
@@ -232,9 +245,10 @@ def demo_objects() -> SimpleNamespace:
     from accounts.models import Club, Membership, Message
     from agent_access.models import ProposedBatch, ProposedChange, ProposedItem
     from downtime.models import DowntimeAction, DowntimePointRequest, DowntimeResult
-    from items.models import Item
+    from items.models import Enchantment, Item
     from ledger.services import available_items
     from map.models import Encounter, HexMap, Location, MapRequest
+    from newsletter.models import NewsletterIssue
     from play_sessions.models import PlaySession
     from player_characters.models import Character
     from quests.models import Quest
@@ -249,10 +263,15 @@ def demo_objects() -> SimpleNamespace:
         pk__in=[i for i, q in available_items(aria).items() if q > 0]
     ).first()
     play_session = PlaySession.objects.filter(club=club).first()
+    enchantment = Enchantment.objects.filter(club=club).first()
     return SimpleNamespace(
+        newsletter_issue=NewsletterIssue.objects.filter(
+            club=club, status=NewsletterIssue.Status.PUBLISHED
+        ).first(),
         owned_item=owned_item,
         club=club,
         slug=club.slug,
+        enchantment=enchantment,
         aria=Character.objects.get(name="Aria Windrunner"),
         borin=Character.objects.get(name="Borin Stonefist"),
         lantern=Shop.objects.get(name="The Rusty Lantern"),
@@ -484,14 +503,12 @@ EXCLUDED = {
     "pets:remove": "Stub page; P4 builds the real remove action.",
     "pets:reassign": "Stub page; P4 builds the real reassign action.",
     "pets:sell": "Stub page; P5 builds the real sell action.",
-    # Newsletter stub views return 501; screenshots deferred to later slices.
-    "newsletter:archive": "Stub view returning 501; not built yet.",
-    "newsletter:issue": "Stub view returning 501; not built yet.",
-    "newsletter:preview": "Stub view returning 501; not built yet.",
-    "newsletter:pre_edit": "Stub view returning 501; not built yet.",
-    "newsletter:post_edit": "Stub view returning 501; not built yet.",
-    "newsletter:publish": "Stub view returning 501; not built yet.",
-    "newsletter:correct": "Stub view returning 501; not built yet.",
+    # Newsletter management routes need GM actions or draft fixtures.
+    "newsletter:preview": "Needs an unpublished issue and a GM login.",
+    "newsletter:pre_edit": "Opening the editor creates a pre-session draft.",
+    "newsletter:post_edit": "Opening the editor creates a post-session draft.",
+    "newsletter:publish": "POST only. Publishes a draft issue.",
+    "newsletter:correct": "GM correction form for a published issue.",
 }
 
 
@@ -646,6 +663,7 @@ def _build_pages() -> list[Page]:
         P("items-tags", "club_admin", _c("items:tags")),
         P("items-enchantments", "club_admin", _c("items:enchantments")),
         P("items-enchantment-create", "club_admin", _c("items:enchantment_create")),
+        P("items-enchantment-edit", "club_admin", _c("items:enchantment_edit", "enchantment.pk")),
         P("items-create", "gm", _c("items:create")),
         P("items-detail", "alice", _c("items:detail", "item.pk")),
         P("items-where-to-buy", "alice", _c("items:where_to_buy", "item.pk")),
@@ -900,6 +918,9 @@ def _build_pages() -> list[Page]:
             audit_widths=(1920, 1280, 768),
             modal_url=_c("downtime:agenda_add"),
         ),
+        # newsletter
+        P("newsletter-archive", "alice", _c("newsletter:archive")),
+        P("newsletter-issue", "alice", _c("newsletter:issue", "newsletter_issue.pk")),
         # play sessions
         P("play-sessions-detail", "gm", _c("play_sessions:session_detail", "play_session.pk")),
         P(

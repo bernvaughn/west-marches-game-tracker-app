@@ -20,7 +20,7 @@
 <h2 class="wm-section">Published issues</h2>
 
 {% if page_obj %}
-<ul class="wm-card-grid" id="issue-cards" role="list">
+<ul class="wm-card-grid text-break" id="issue-cards" role="list">
   {% for issue in page_obj %}
   <li>
     <a class="wm-card" href="{% url 'newsletter:issue' club.slug issue.pk %}">
