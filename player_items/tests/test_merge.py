@@ -261,11 +261,11 @@ def test_preview_data_merge(club, club_admin, character, other_character):
     make_item(club, other_character, "Health Potion", 4)
 
     from player_items.forms import MergeForm
-    from player_items.views.merge import _build_holders, _build_preview_data
+    from player_items.views.merge import _build_preview_data, build_holders
 
     name_keys = ["potion", "health potion"]
     entries = list(PlayerItem.objects.for_club(club).filter(name_key__in=name_keys))
-    _build_holders(entries)
+    build_holders(entries)
 
     form = MergeForm(
         {
@@ -303,10 +303,10 @@ def test_preview_data_match_shows_existing_quantity(club, club_admin, character,
     make_item(club, character, "potion", 3)
 
     from player_items.forms import MergeForm
-    from player_items.views.merge import _build_holders, _build_preview_data
+    from player_items.views.merge import _build_preview_data, build_holders
 
     entries = list(PlayerItem.objects.for_club(club).filter(name_key="potion"))
-    _build_holders(entries)
+    build_holders(entries)
 
     form = MergeForm(
         {

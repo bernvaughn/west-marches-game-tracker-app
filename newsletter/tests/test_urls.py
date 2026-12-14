@@ -1,4 +1,4 @@
-"""Tests for the newsletter URL stubs and the live issue, preview, and archive routes."""
+"""Tests for the newsletter issue, preview, archive and GM routes."""
 
 import pytest
 from django.urls import reverse
@@ -93,7 +93,7 @@ class TestPreviewAccess:
         assert response.status_code == 200
 
 
-class TestStubAccess:
+class TestAccess:
     def test_member_gets_200_on_archive(self, client, nl_club, nl_member, nl_session):
         client.force_login(nl_member.user)
         url = reverse(ARCHIVE, kwargs={"club_slug": nl_club.slug})
@@ -105,14 +105,6 @@ class TestStubAccess:
         url = reverse(ARCHIVE, kwargs={"club_slug": nl_club.slug})
         response = client.get(url)
         assert response.status_code == 200
-
-    def test_gm_gets_403_on_stub_views(self, client, issue, nl_club, nl_gm, nl_session):
-        client.force_login(nl_gm.user)
-        STUB_VIEWS = ()
-        for name in STUB_VIEWS:
-            url = reverse(name, kwargs=_kwargs(name, nl_club, issue, nl_session))
-            response = client.get(url)
-            assert response.status_code == 501, name
 
     def test_gm_gets_proper_response_on_implemented_views(
         self, client, issue, nl_club, nl_gm, nl_session
