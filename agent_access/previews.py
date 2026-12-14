@@ -75,6 +75,91 @@ def _downtime_reward_entries(payload):
     return out
 
 
+def _gate_text(gate, item_names):
+    """One-line requirement text for a choice gate, or ''."""
+    if not gate:
+        return ""
+    if gate.get("item_id") is not None:
+        return f"Needs item: {item_names.get(gate['item_id'], '#' + str(gate['item_id']))}"
+    if gate.get("item_ref"):
+        return f"Needs item: pending new item ({gate['item_ref']})"
+    if gate.get("tag"):
+        return f"Needs an item tagged {gate['tag']}"
+    if gate.get("ability"):
+        return f"Needs {gate['ability']} {gate.get('min')} or more"
+    return ""
+
+
+def _outcome_rows(entries, item_names):
+    """Rows for one outcome table. Percent is of the whole table, secrets included."""
+    from ledger.coins import format_coins
+
+    total = sum(int(e.get("weight", 1) or 1) for e in entries)
+    rows = []
+    for entry in entries:
+        weight = int(entry.get("weight", 1) or 1)
+        items = []
+        for item in entry.get("items") or []:
+            if item.get("item_id") is not None:
+                name = item_names.get(item["item_id"], f"#{item['item_id']}")
+            else:
+                name = f"pending new item ({item.get('item_ref', '?')})"
+            items.append(f"{item.get('quantity', 1)} x {name}")
+        coins = int(entry.get("coins") or 0)
+        rows.append(
+            {
+                "label": entry.get("label", ""),
+                "weight": weight,
+                "chance": _chance(weight, total),
+                "coins": coins,
+                "coins_text": format_coins(coins) if coins else "",
+                "items": items,
+                "secret": entry.get("shown", True) is False,
+            }
+        )
+    return rows
+
+
+def _adventure_view(tree):
+    """Prompts, choices, gates and outcome tables of a tree payload, for the admin preview."""
+    if not tree or not tree.get("prompts"):
+        return []
+    from items.models import Item
+
+    ids = set()
+    for prompt in tree["prompts"]:
+        for choice in prompt.get("choices", []):
+            ids.add((choice.get("gate") or {}).get("item_id"))
+            outcome = (choice.get("goes_to") or {}).get("outcome") or {}
+            for entry in outcome.get("entries", []):
+                ids.update(i.get("item_id") for i in entry.get("items") or [])
+    ids.discard(None)
+    item_names = dict(Item.objects.filter(pk__in=ids).values_list("pk", "name")) if ids else {}
+
+    view = []
+    for index, prompt in enumerate(tree["prompts"]):
+        choices = []
+        for choice in prompt.get("choices", []):
+            goes_to = choice.get("goes_to") or {}
+            outcome = goes_to.get("outcome")
+            choices.append(
+                {
+                    "label": choice.get("label", ""),
+                    "hint": choice.get("hint", ""),
+                    "gate": _gate_text(choice.get("gate"), item_names),
+                    "target_prompt": goes_to.get("prompt"),
+                    "rows": _outcome_rows(outcome.get("entries", []), item_names)
+                    if outcome is not None
+                    else None,
+                }
+            )
+        view.append(
+            {"key": prompt.get("key", ""), "text": prompt.get("text", ""), "root": index == 0}
+            | {"choices": choices}
+        )
+    return view
+
+
 def preview_downtime_action(change):
     """Preview card for create/update/retire downtime actions."""
     payload = change.effective_payload or {}
@@ -82,7 +167,14 @@ def preview_downtime_action(change):
     if change.kind == "downtime_action_create":
         building = building or DEFAULT_ACTION_BUILDING
     entries = _downtime_reward_entries(payload)
+    if "adventure" in payload:
+        tree, adventure_note = payload["adventure"], ""
+    else:
+        tree = (change.before or {}).get("adventure")
+        adventure_note = "Unchanged by this proposal." if tree else ""
     ctx = {
+        "adventure": _adventure_view(tree),
+        "adventure_note": adventure_note,
         "change": change,
         "payload": payload,
         "name": payload.get("name", ""),

@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('items', '0018_item_leaves_behind_item_leaves_behind_qty_and_more'),
-        ('shops', '0010_town_street_positions'),
+        ('shops', '0011_shopenchantment'),
     ]
 
     operations = [

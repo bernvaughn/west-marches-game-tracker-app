@@ -10,7 +10,7 @@ from shops.buy_rules import buy_percent_for, shop_buys
 from shops.models import Shop, ShopBuyEntry, ShopStock
 from shops.selling import NotBought, SellLineError, sale_total, sell, sell_many
 
-pytestmark = [pytest.mark.story("U316"), pytest.mark.django_db]
+pytestmark = [pytest.mark.story("U318"), pytest.mark.django_db]
 
 
 @pytest.fixture

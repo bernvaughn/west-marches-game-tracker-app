@@ -433,9 +433,12 @@ def get_quest(ctx, quest_id: int) -> dict[str, Any]:
 def action_detail(ctx, action_id: int) -> dict[str, Any]:
     """Return full downtime action detail including reward entries and chances.
 
-    Used by `get_downtime_action`. All callers see the reward table; there are
-    no GM-only fields on actions.
+    Used by `get_downtime_action`. All callers see the plain reward table. An
+    adventure tree is returned under `adventure`; secret entries (shown: false)
+    appear only for club admins.
     """
+    from accounts.permissions import is_club_admin
+    from agent_access.change_kinds.downtime_action import project_adventure, tree_snapshot
     from downtime.models import DowntimeAction
     from downtime.services import chances
 
@@ -448,7 +451,19 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
     entries = list(entries_qs)
     entry_chances = chances(entries)
 
-    return {
+    adventure = tree_snapshot(action)
+    if adventure is not None and not is_club_admin(ctx.user, ctx.club):
+        adventure = project_adventure(adventure)
+    has_adventure_rewards = bool(
+        adventure
+        and any(
+            (choice.get("goes_to") or {}).get("outcome", {}).get("entries")
+            for prompt in adventure["prompts"]
+            for choice in prompt["choices"]
+        )
+    )
+
+    detail = {
         "action_id": action.pk,
         "name": action.name,
         "description": action.description,
@@ -475,8 +490,11 @@ def action_detail(ctx, action_id: int) -> dict[str, Any]:
             }
             for entry, pct in entry_chances
         ],
-        "has_rewards": bool(entries),
+        "has_rewards": bool(entries) or has_adventure_rewards,
     }
+    if adventure is not None:
+        detail["adventure"] = adventure
+    return detail
 
 
 @agent_tool(read_only=True)

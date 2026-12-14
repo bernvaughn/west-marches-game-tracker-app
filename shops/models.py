@@ -182,6 +182,30 @@ class ShopStock(models.Model):
         return f"{self.item} in {self.shop}"
 
 
+class ShopEnchantment(models.Model):
+    """One enchantment a shop offers (U218). Null quantity means unlimited."""
+
+    club_path = "shop__club"
+
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="enchantment_lines")
+    enchantment = models.ForeignKey(
+        "items.Enchantment", on_delete=models.CASCADE, related_name="shop_lines"
+    )
+    quantity = models.PositiveIntegerField(null=True, blank=True)
+    sell_percent = models.PositiveIntegerField(null=True, blank=True)
+    buy_percent = models.PositiveIntegerField(null=True, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "enchantment"], name="unique_shop_enchantment")
+        ]
+
+    def __str__(self):
+        return f"{self.enchantment} at {self.shop}"
+
+
 class ShopBuyEntry(models.Model):
     """An item a shop buys, with an optional buy % override. Kept apart from stock."""
 

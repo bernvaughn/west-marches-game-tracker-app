@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import browse, buy, manage, player_shop, rotations, sell, sell_junk
+from .views import browse, buy, disenchant, enchant, manage, player_shop, rotations, sell, sell_junk
 
 app_name = "shops"
 urlpatterns = [
@@ -14,6 +14,12 @@ urlpatterns = [
         name="stall_favorite_toggle",
     ),
     path("<int:shop_id>/buy/<int:stock_id>/", buy.buy, name="buy"),
+    path("<int:shop_id>/enchant/<int:line_id>/", enchant.enchant, name="enchant"),
+    path(
+        "<int:shop_id>/remove-enchantment/<int:item_id>/",
+        disenchant.remove_enchantment,
+        name="remove_enchantment",
+    ),
     path("<int:shop_id>/sell/<int:item_id>/", sell.sell_item, name="sell_item"),
     path("<int:shop_id>/sell-junk/", sell_junk.sell_junk, name="sell_junk"),
     path("sell-junk-pick/", sell_junk.pick_shop, name="sell_junk_pick"),

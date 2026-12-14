@@ -23,7 +23,43 @@
   </tbody>
 </table>
 {% include "components/card_close.html" %}
-{% else %}
+{% elif not preview.adventure %}
 <p class="text-muted"><strong>No rewards yet.</strong> This action cannot be spent on until at least one reward entry is added.</p>
+{% endif %}
+{% if preview.adventure %}
+{% include "components/card_open.html" with title="Adventure" %}
+{% if preview.adventure_note %}<p class="text-muted">{{ preview.adventure_note }}</p>{% endif %}
+{% for prompt in preview.adventure %}
+<h3 class="h6">{% if prompt.root %}Start: {% endif %}{{ prompt.key }}: {{ prompt.text }}</h3>
+<ul class="wm-adventure-choices">
+{% for choice in prompt.choices %}
+  <li>
+    <strong>{{ choice.label }}</strong>
+    {% if choice.hint %}<em>({{ choice.hint }})</em>{% endif %}
+    {% if choice.gate %}<span class="badge text-bg-secondary">{{ choice.gate }}</span>{% endif %}
+    {% if choice.target_prompt %}&rarr; prompt {{ choice.target_prompt }}{% endif %}
+    {% if choice.rows is not None %}
+    &rarr; outcome
+    <table class="table table-sm table-striped wm-data-table wm-agent-table">
+      <thead><tr><th>Label</th><th>Weight</th><th>Chance</th><th>Coins</th><th>Items</th><th>Secret</th></tr></thead>
+      <tbody>
+      {% for row in choice.rows %}
+        <tr>
+          <td>{{ row.label }}</td>
+          <td>{{ row.weight }}</td>
+          <td>{{ row.chance }}%</td>
+          <td>{{ row.coins_text|default:"—" }}</td>
+          <td>{{ row.items|join:", "|default:"—" }}</td>
+          <td>{% if row.secret %}Secret{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </li>
+{% endfor %}
+</ul>
+{% endfor %}
+{% include "components/card_close.html" %}
 {% endif %}
 {% include "components/card_close.html" %}
