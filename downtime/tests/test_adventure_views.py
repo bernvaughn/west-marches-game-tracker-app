@@ -278,3 +278,139 @@ class TestContinueAdventureView:
         )
         assert response.status_code == 200
         assert "Choice not found" in response.content.decode()
+
+
+class TestPlayViewNoCharacter:
+    """Test the Downtime job board for members without a character."""
+
+    @pytest.fixture
+    def adventure_action(self, club):
+        """Create an adventure action with a Strength-gated choice and visible award."""
+        action = models.DowntimeAction.objects.create(
+            club=club,
+            name="Strength Test Adventure",
+            cost=1,
+        )
+        root_prompt = models.AdventurePrompt.objects.create(
+            action=action,
+            text="Test your might",
+            order=0,
+            is_root=True,
+        )
+        # Create a Strength-gated choice (gate_min=10)
+        outcome = models.AdventureOutcome.objects.create(action=action)
+        models.AdventureChoice.objects.create(
+            prompt=root_prompt,
+            label="Force the door",
+            order=0,
+            next_prompt=None,
+            outcome=outcome,
+            gate_kind="ability",
+            gate_ability="strength",
+            gate_min=10,
+        )
+        # Visible award entry
+        models.DowntimeEntry.objects.create(
+            action=action,
+            outcome=outcome,
+            label="Ancient Sword",
+            weight=10,
+            coins=0,
+        )
+        return action
+
+    @pytest.fixture
+    def client_no_character(self, client, club, user):
+        """Client logged in as a member without a character."""
+        Membership.objects.create(user=user, club=club)
+        client.force_login(user)
+        return client
+
+    @pytest.fixture
+    def client_with_character(
+        self, client_logged_in, club, character, selected_character, adventure_action
+    ):
+        """Client logged in as a member with a character that has high Strength."""
+        # Give character enough Strength to pass the gate
+        character.strength = 14
+        character.save()
+        # Award downtime points
+        services.award(character, 1)
+        return client_logged_in
+
+    def test_play_full_page_no_character(self, client_no_character, club, adventure_action):
+        """Full page GET returns 200 and shows the adventure card without awards or start links."""
+        response = client_no_character.get(reverse("downtime:play", args=[club.slug]))
+        assert response.status_code == 200
+        content = response.content.decode()
+        # Full page shows the alert
+        assert "You need a character to spend downtime points." in content
+        # Adventure card is present
+        assert "Strength Test Adventure" in content
+        # No awards summary (since no character)
+        assert "Ancient Sword" not in content
+        # No Start Adventure text link
+        assert "Start Adventure" not in content
+        # Find in town link is present
+        assert "Find in town" in content or "search" in content
+        # Card notice for no character
+        assert "You have no character." in content
+
+    def test_play_htmx_fragment_no_character(self, client_no_character, club, adventure_action):
+        """HTMX GET returns 200 and shows the adventure card without awards or start links."""
+        response = client_no_character.get(
+            reverse("downtime:play", args=[club.slug]),
+            HTTP_HX_REQUEST="true",
+        )
+        assert response.status_code == 200
+        content = response.content.decode()
+        # Fragment does NOT have the full-page alert
+        assert "You need a character to spend downtime points." not in content
+        # Adventure card is present
+        assert "Strength Test Adventure" in content
+        # No awards summary
+        assert "Ancient Sword" not in content
+        # No Start Adventure text link
+        assert "Start Adventure" not in content
+        # No Start Adventure icon link (play icon)
+        # Find in town link is present
+        assert "Find in town" in content or "search" in content
+        # Card notice for no character
+        assert "You have no character." in content
+
+    def test_play_full_page_with_character(
+        self, client_with_character, club, adventure_action, character
+    ):
+        """Full page GET with a character that meets the gate shows awards and start links."""
+        response = client_with_character.get(reverse("downtime:play", args=[club.slug]))
+        assert response.status_code == 200
+        content = response.content.decode()
+        # No alert
+        assert "You need a character to spend downtime points." not in content
+        # Adventure card is present
+        assert "Strength Test Adventure" in content
+        # Awards summary shows (character has Strength 14 >= gate_min 10)
+        assert "Ancient Sword" in content
+        # Start Adventure text link is present
+        assert "Start Adventure" in content
+        # Find in town link is present
+        assert "Find in town" in content or "search" in content
+
+    def test_play_htmx_fragment_with_character(
+        self, client_with_character, club, adventure_action, character
+    ):
+        """HTMX GET with a character that meets the gate shows awards and start links."""
+        response = client_with_character.get(
+            reverse("downtime:play", args=[club.slug]),
+            HTTP_HX_REQUEST="true",
+        )
+        assert response.status_code == 200
+        content = response.content.decode()
+        # Adventure card is present
+        assert "Strength Test Adventure" in content
+        # Awards summary shows
+        assert "Ancient Sword" in content
+        # Start Adventure text link is present
+        assert "Start Adventure" in content
+        # Find in town link is present
+        assert "Find in town" in content or "search" in content

@@ -190,20 +190,17 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
                     from ledger.services import item_quantities
 
                     holdings = item_quantities(character)
+                    awards_summary = _get_awards_summary(action, character, holdings=holdings)
                 else:
-                    holdings = None
-                awards_summary = _get_awards_summary(action, character, holdings=holdings)
+                    awards_summary = None
             else:
                 # Should not happen, but fallback
                 rewards = []
                 awards_summary = None
 
-            reason = ""
-            if character is None:
-                reason = "You have no character."
-            elif life.act_block_reason(character):
-                reason = life.act_block_reason(character)
-            elif balance < action.cost:
+            # Determine reason for not being able to take the action
+            reason = life.act_block_reason(character)
+            if not reason and balance is not None and balance < action.cost:
                 reason = "Not enough downtime points."
             cards.append(
                 {
