@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Enchant at {{ shop.name }}{% endblock %}
+{% block content %}
+{% url "shops:detail" request.club.slug shop.pk as back_url %}{% include "components/page_header.html" with title="Enchant at "|add:shop.name back_url=back_url back_label="Back to "|add:shop.name %}
+{% include "components/card_open.html" %}
+{% url 'shops:enchant' request.club.slug shop.pk line.pk as enchant_url %}
+<form method="{% if step == 'confirm' %}post{% else %}get{% endif %}" action="{{ enchant_url }}" class="wm-form">
+  {% if step == "confirm" %}{% csrf_token %}{% endif %}
+  {% include "shops/enchant/_body.html" %}
+  <div class="wm-form-actions">{% include "shops/enchant/_actions.html" %}</div>
+</form>
+{% include "components/card_close.html" %}
+{% endblock %}

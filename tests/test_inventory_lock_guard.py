@@ -1,6 +1,6 @@
 """Guard test for the inventory lock.
 
-- Matrix: 8 blocked actions x 4 unlock routes (claim, magic_pick, magic_request, admin_mark)
+- Matrix: 9 blocked actions x 4 unlock routes (claim, magic_pick, magic_request, admin_mark)
 - Admin/GM adjustments work while locked
 - SITES list + AST scan: every function that calls record/record_many/ledger_record
   is listed as blocked:<action> or exempt:<reason>
@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from accounts.models import Membership
 from character_options.models import CharacterClass
-from items.models import Item
+from items.models import Enchantment, Item
 from ledger.models import LedgerEntry
 from ledger.services import Line, record
 from player_characters.life import InventoryLocked, inventory_lock_reason, inventory_lock_url
@@ -26,7 +26,8 @@ from player_characters.player_shop import buy_from as player_shop_buy_from
 from quests.models import Quest, QuestRequirement, QuestReward
 from quests.services import turn_in
 from shops.buying import buy as shop_buy
-from shops.models import Rotation, Shop, ShopStock
+from shops.enchant import enchant as shop_enchant
+from shops.models import Rotation, Shop, ShopEnchantment, ShopStock
 from shops.selling import sell as shop_sell
 from shops.services import execute_sell_junk
 from starting_equipment.lock import mark_starting_items_done
@@ -235,6 +236,24 @@ def _do_shop_buy(character, actor, item):
     )
     try:
         shop_buy(character, stock, 1, actor=actor)
+        return Outcome(ok=True)
+    except InventoryLocked as exc:
+        return Outcome(ok=False, text=str(exc), url=exc.url)
+    except Exception as exc:
+        return Outcome(ok=False, text=f"Unexpected error: {exc}")
+
+
+def _do_shop_enchant(character, actor, item):
+    """Enchant an owned item at a shop via shops.enchant.enchant."""
+    shop = _make_open_shop(character.club)
+    enchantment, _ = Enchantment.objects.get_or_create(
+        club=character.club,
+        name_pattern="{base} of Guarding",
+        defaults={"flat_cp": 0, "rarity": "uncommon"},
+    )
+    line = ShopEnchantment.objects.create(shop=shop, enchantment=enchantment, quantity=1)
+    try:
+        shop_enchant(character, line, item, actor=actor)
         return Outcome(ok=True)
     except InventoryLocked as exc:
         return Outcome(ok=False, text=str(exc), url=exc.url)
@@ -461,6 +480,7 @@ def _do_player_consume(character, actor, item):
 
 ACTIONS = {
     "shop_buy": _do_shop_buy,
+    "shop_enchant": _do_shop_enchant,
     "shop_sell": _do_shop_sell,
     "sell_junk": _do_sell_junk,
     "shop_disenchant": _do_shop_disenchant,
@@ -474,6 +494,7 @@ ACTIONS = {
 # Expected ledger kinds for each action after unlock
 ACTION_LEDGER_KIND = {
     "shop_buy": "purchase",
+    "shop_enchant": "enchanted",
     "shop_sell": "sale",
     "sell_junk": "sale",
     "shop_disenchant": "disenchanted",
@@ -723,6 +744,7 @@ def test_admin_consume_works_while_locked(club_admin, locked_character, club, pl
 SITES: dict[str, str] = {
     # Blocked: character-initiated actions that must check the lock
     "shops/buying::buy": "blocked:shop_buy",
+    "shops/enchant::enchant": "blocked:shop_enchant",
     "shops/selling::sell": "blocked:shop_sell,sell_junk",
     "shops/disenchant::remove_enchantment": "blocked:shop_disenchant",
     "player_characters/player_shop::buy_from": "blocked:player_shop_buy,player_shop_sell",
@@ -853,6 +875,7 @@ def test_blocked_sites_call_the_lock():
     # Map blocked action to expected lock helper substring
     LOCK_HELPER_BY_ACTION = {
         "shop_buy": "require_can_buy",
+        "shop_enchant": "require_can_buy",
         "shop_sell": "require_can_sell",
         "sell_junk": "require_can_sell",
         "shop_disenchant": "require_can_buy",

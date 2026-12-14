@@ -1,0 +1,20 @@
+{% extends "components/modal_frame.html" %}
+{% block content %}
+{% url 'shops:enchant' request.club.slug shop.pk line.pk as enchant_url %}
+{% if step == "confirm" %}
+<form method="post" action="{{ enchant_url }}" hx-post="{{ enchant_url }}" hx-target="#app-modal .modal-content">
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% else %}
+<form method="get" action="{{ enchant_url }}" hx-get="{{ enchant_url }}" hx-target="#app-modal .modal-content">
+  {{ block.super }}
+</form>
+{% endif %}
+{% endblock %}
+{% block title %}Enchant: {{ enchantment.name_pattern }}{% endblock %}
+{% block body %}{% include "shops/enchant/_body.html" %}{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% include "shops/enchant/_actions.html" %}
+{% endblock %}

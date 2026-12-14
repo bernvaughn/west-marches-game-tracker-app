@@ -1,0 +1,3 @@
+summary = "You can pay a shop to enchant an item you own, choosing how many units for a stacked item."
+audience = "everyone"
+stories = ["U221", "U222", "U224"]
