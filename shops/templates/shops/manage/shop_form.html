@@ -30,6 +30,29 @@
 </tbody>
 </table></div>
 </section>
+<section class="wm-section">
+<div class="wm-section-bar"><h2>Enchantments</h2><a class="btn btn-primary" href="{% url 'shops:enchantment_line_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add enchantment</a></div>
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+<thead><tr><th>Enchantment</th><th class="num">Flat amount</th><th class="num">Amount left</th><th class="num">Sell %</th><th class="num">Buy %</th><th class="num">Enchant price</th><th class="num">Removal credit</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+<tbody>
+{% for row in enchantment_rows %}
+<tr>
+<td>{{ row.line.enchantment.name_pattern }}{% if row.line.enchantment.rarity %} ({{ row.line.enchantment.get_rarity_display }}){% endif %}{% if row.line.enchantment.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}</td>
+<td class="num">{{ row.line.enchantment.flat_cp|coins }}</td>
+<td class="num">{% if row.line.quantity is None %}Unlimited{% else %}{{ row.line.quantity }}{% endif %}</td>
+<td class="num">{% if row.line.sell_percent is None %}default{% else %}{{ row.line.sell_percent }}{% endif %}</td>
+<td class="num">{% if row.line.buy_percent is None %}default{% else %}{{ row.line.buy_percent }}{% endif %}</td>
+<td class="num">{{ row.price|coins }}{% if row.per_unit %} per unit{% endif %}</td>
+<td class="num">{{ row.credit|coins }}{% if row.per_unit %} per unit{% endif %}</td>
+<td class="actions"><a class="btn btn-sm btn-outline-secondary" href="{% url 'shops:enchantment_line_edit' club.slug shop.pk row.line.pk %}">Edit</a>
+<form method="post" action="{% url 'shops:enchantment_line_remove' club.slug shop.pk row.line.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remove</button></form></td>
+</tr>
+{% empty %}
+{% include "components/data_table_empty.html" with cols=8 text="No enchantment lines." %}
+{% endfor %}
+</tbody>
+</table></div>
+</section>
 {% endif %}
 {% endblock %}
 {% block extra_scripts %}
