@@ -194,4 +194,4 @@
 .last-session-milestone.locked .last-session-milestone-badge { background: var(--wm-border); color: var(--wm-text-muted); }
 .last-session-new-badge { font-size: var(--wm-text-xxs); font-weight: 700; padding: .125rem .375rem; border-radius: .25rem; background: var(--wm-warning); color: #fff; text-transform: uppercase; letter-spacing: .025em; }
 .last-session-next-milestone { font-size: var(--wm-text-xs); }
-@media print { .last-session { display: none !important; } }
+@media print { .last-session { display: none !important; } }@media (max-width: 575.98px) { .wm-alert-action { display: inline-flex; align-items: center; min-height: 44px; } }

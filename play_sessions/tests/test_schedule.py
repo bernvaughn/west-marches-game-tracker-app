@@ -617,3 +617,98 @@ def test_series_cancel_url_404(client):
         raise AssertionError("series_cancel URL should not exist")
     except NoReverseMatch:
         pass  # Expected
+
+
+# ---------------------------------------------------------------------------
+# "Add another session" link in the success banner
+# ---------------------------------------------------------------------------
+
+
+def _gm_with_club(client):
+    club = make_club()
+    gm = make_user("gm@test.com")
+    make_membership(gm, club, is_gm=True)
+    login_client(client, gm)
+    return club
+
+
+def _alerts(response):
+    from bs4 import BeautifulSoup
+
+    return BeautifulSoup(response.content, "html.parser").select("li.alert")
+
+
+def _post_new(client, club, title="Link session"):
+    url = reverse("play_sessions:session_create", kwargs={"club_slug": club.slug})
+    return client.post(
+        url,
+        {"title": title, "date": "2026-03-01", "start_time": "19:00", "end_time": "21:00"},
+        follow=True,
+    )
+
+
+def test_success_banner_has_add_another_session_link(client):
+    club = _gm_with_club(client)
+    response = _post_new(client, club)
+    alert = next(a for a in _alerts(response) if "Scheduled 1 session." in a.get_text())
+    links = alert.find_all("a")
+    assert [a.get_text(strip=True) for a in links] == ["Add another session"]
+    expected = reverse("play_sessions:session_create", args=[club.slug])
+    assert links[0]["href"] == expected
+
+
+def test_success_banner_does_not_include_user_text(client):
+    club = _gm_with_club(client)
+    response = _post_new(client, club, title="<script>alert(1)</script>")
+    alert = next(a for a in _alerts(response) if "Scheduled 1 session." in a.get_text())
+    assert "script" not in str(alert).lower()
+
+
+def test_edit_and_cancel_banners_have_no_link(client):
+    club = _gm_with_club(client)
+    _post_new(client, club)
+    session = PlaySession.objects.get(title="Link session")
+    kwargs = {"club_slug": club.slug, "pk": session.pk}
+    edit = client.post(
+        reverse("play_sessions:session_edit", kwargs=kwargs),
+        {"title": "Renamed", "date": "2026-03-01", "start_time": "19:00"},
+        follow=True,
+    )
+    cancel = client.post(reverse("play_sessions:session_cancel", kwargs=kwargs), follow=True)
+    for resp, text in ((edit, "Session updated."), (cancel, "Session cancelled.")):
+        alert = next(a for a in _alerts(resp) if text in a.get_text())
+        assert alert.find("a") is None
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 1280])
+def test_add_another_link_visible_and_tappable(transactional_db, live_server, width):
+    from django.core.management import call_command
+    from django.test import Client
+    from playwright.sync_api import sync_playwright
+
+    call_command("seed_demo")
+    user = User.objects.get(email="gm@example.com")
+    c = Client()
+    c.force_login(user)
+    session_id = c.cookies["sessionid"].value
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(viewport={"width": width, "height": 800})
+        context.add_cookies([{"name": "sessionid", "value": session_id, "url": live_server.url}])
+        page = context.new_page()
+        try:
+            page.goto(f"{live_server.url}/c/demo/sessions/new/")
+            page.fill("input[name=title]", "Browser link session")
+            page.fill("input[name=date]", "2026-03-01")
+            page.fill("input[name=start_time]", "19:00")
+            page.locator("form[method=post]:has(input[name=title]) button[type=submit]").click()
+            page.wait_for_load_state("networkidle")
+            link = page.get_by_role("link", name="Add another session")
+            assert link.is_visible()
+            box = link.bounding_box()
+            assert 0 <= box["x"] and box["x"] + box["width"] <= width
+            if width == 390:
+                assert box["height"] >= 44
+        finally:
+            browser.close()
