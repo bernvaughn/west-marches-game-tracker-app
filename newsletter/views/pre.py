@@ -31,14 +31,8 @@ PAGE = """{% extends "base.html" %}
 <p>Draft pre-session issue for <strong>{{ session.title }}</strong>.</p>
 
 <div class="mb-3">
-    <a href="{% url 'newsletter:preview' club_slug=session.club.slug
-         pk=issue.pk %}"
-       class="btn btn-secondary"
-    >Preview</a>
-    <a href="{% url 'newsletter:issue' club_slug=session.club.slug
-         pk=issue.pk %}"
-       class="btn btn-secondary ms-2"
-    >Review and publish</a>
+    <a href="{{ preview_url }}" class="btn btn-secondary">Preview</a>
+    <a href="{{ issue_url }}" class="btn btn-secondary ms-2">Review and publish</a>
 </div>
 
 {% for sec in sections %}
@@ -116,6 +110,14 @@ def _correct_url(request, issue):
     return reverse("newsletter:correct", kwargs={"club_slug": request.club.slug, "pk": issue.pk})
 
 
+def _preview_url(request, issue):
+    return reverse("newsletter:preview", kwargs={"club_slug": request.club.slug, "pk": issue.pk})
+
+
+def _issue_url(request, issue):
+    return reverse("newsletter:issue", kwargs={"club_slug": request.club.slug, "pk": issue.pk})
+
+
 def _highest_custom_id(custom):
     """Return the highest numeric custom-line id in use, or 0."""
     highest = 0
@@ -150,6 +152,8 @@ def _render(request, session, issue, error=None, custom_text=""):
         "custom_text": custom_text,
         "error": error,
         "edit_url": _edit_url(request, session),
+        "preview_url": _preview_url(request, issue),
+        "issue_url": _issue_url(request, issue),
     }
     from django.template import RequestContext
 

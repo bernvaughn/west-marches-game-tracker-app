@@ -238,11 +238,6 @@ def test_pre_session_editor_navigates_to_preview_and_publish(
 
     # Page should have Preview and Review and publish links
     content = page.content.decode()
-    print("=== CONTENT DEBUG ===")
-    for i, line in enumerate(content.split('\n')):
-        if 'preview' in line.lower() or 'review' in line.lower() or 'publish' in line.lower() or 'btn' in line.lower():
-            print(f"Line {i}: {line.strip()}")
-    print("=== END DEBUG ===")
     preview_url = reverse("newsletter:preview", kwargs={**club, "pk": pre_issue.pk})
     issue_url = reverse("newsletter:issue", kwargs={**club, "pk": pre_issue.pk})
 
@@ -262,22 +257,19 @@ def test_pre_session_editor_navigates_to_preview_and_publish(
     assert publish_url in issue_page.content.decode()
     assert "Publish" in issue_page.content.decode()
 
-    # Add a custom line in pre editor
+    # Add a custom line in pre editor using CSRF-aware form submission
     custom_line = "Bring a lantern"
-    response = gm.post(
-        pre_editor,
-        data={"action": "add_custom", "custom_text": custom_line},
-    )
+    response = _submit(gm, page, 'form:has(textarea[name="custom_text"])', action="add_custom", custom_text=custom_line)
     assert response.status_code == 302
 
     # Verify custom line appears in preview
     preview = gm.get(preview_url)
     assert custom_line.encode() in preview.content
 
-    # GM publishes from the issue page
+    # GM publishes from the issue page using CSRF-aware form submission
     with patch("mail.service.queue_email") as mock_queue:
         mock_queue.return_value = type("obj", (object,), {"status": "queued", "message": None})()
-        response = gm.post(publish_url, {"email_issue": "on"})
+        response = _submit(gm, gm.get(issue_url), f'form[action="{publish_url}"]', email_issue="on")
         assert response.status_code == 302
         assert response.url == issue_url
 
@@ -285,7 +277,8 @@ def test_pre_session_editor_navigates_to_preview_and_publish(
     pre_issue.refresh_from_db()
     assert pre_issue.status == NewsletterIssue.Status.PUBLISHED
     assert pre_issue.frozen is not None
-    assert pre_issue.frozen["custom"] == [{"id": "1", "text": "Bring a lantern"}]
+    gm_section = next(s for s in pre_issue.frozen["sections"] if s["key"] == "gm")
+    assert gm_section["items"] == [{"key": "custom:1", "title": "Bring a lantern", "detail": ""}]
     assert pre_issue.published_by == nl_gm.user
 
     # Member can read the published pre issue
