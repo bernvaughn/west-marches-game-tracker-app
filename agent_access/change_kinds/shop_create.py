@@ -111,7 +111,7 @@ def validate(club, raw: dict) -> dict:
                             departments_cleaned = [tag.name for tag in tags]
                         # Empty list: departments_cleaned stays None, so no key in result
 
-    # Buy mode and buy list (A71). Problems join the same error dict.
+    # Buy mode and buy list (A72). Problems join the same error dict.
     buy_mode = "everything"
     if "buy_mode" in raw:
         buy_mode = clean_buy_mode(raw["buy_mode"], errors) or "everything"
@@ -490,7 +490,7 @@ def diff(change) -> list[DiffRow]:
         after = payload.get(field_key, "")
         rows.append(DiffRow(label=label, before="", after=fmt(after)))
 
-    # Buy mode and buy list rows (A71)
+    # Buy mode and buy list rows (A72)
     if "buy_mode" in payload:
         mode = payload["buy_mode"]
         mode_labels = dict(Shop.BuyMode.choices)

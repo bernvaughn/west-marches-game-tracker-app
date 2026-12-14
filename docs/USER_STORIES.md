@@ -4108,7 +4108,7 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - Bulk tagging: in the item catalogue, select several items (for example everything matching a search) and add a tag to all of them at once. Only people who can edit items.
 - Shop departments use the same tags, so a "Gem" tag serves both. Works at 390 and 1280 wide.
 
-**A71 Agents set a shop's buy mode and buy list.** As a game master's agent, I want to set a shop's buy mode and buy list, so I can propose specialist shops. *(agent_access, shops)*
+**A72 Agents set a shop's buy mode and buy list.** As a game master's agent, I want to set a shop's buy mode and buy list, so I can propose specialist shops. *(agent_access, shops)*
 - `propose_shop` and bundle shops accept the buy mode and buy list entries (items by id or bundle temp id, tags by name, optional buy %).
 - `propose_shop_stock` can change the mode and buy list of an existing shop (add, change, remove).
 - `get_shop` returns the mode and the buy list.

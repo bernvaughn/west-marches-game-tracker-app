@@ -1,4 +1,4 @@
-"""Tests for shop_create with a buy mode and buy list (story A71)."""
+"""Tests for shop_create with a buy mode and buy list (story A72)."""
 
 import pytest
 
@@ -11,7 +11,7 @@ from agent_access.services.validate import validate_proposal
 from items.models import Item, ItemTag
 from shops.models import Shop, ShopBuyEntry, ShopBuyTagEntry
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("A71")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("A72")]
 
 _n = 0
 

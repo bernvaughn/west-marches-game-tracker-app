@@ -1,4 +1,4 @@
-"""Tests for a bundle shop with a buy list (story A71)."""
+"""Tests for a bundle shop with a buy list (story A72)."""
 
 import pytest
 
@@ -9,7 +9,7 @@ from agent_access.services.changes import approve
 from items.models import Item
 from shops.models import Shop
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("A71")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("A72")]
 
 
 def _item(temp="$ruby"):
