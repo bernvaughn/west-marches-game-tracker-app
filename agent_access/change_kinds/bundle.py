@@ -16,6 +16,11 @@ or ``shop_id`` at these locations:
 * ``starting_class_entry`` and ``starting_background_entry``: ``lines[*].item_ref``
 * ``starting_level_grant``: top-level ``item_ref`` in place of ``coin_bag_item_id``
 
+``character_option_create`` and ``character_option_update`` children (club admin
+only) add or change a species, class or background. A ``starting_class_entry``
+or ``starting_background_entry`` child names the new option by name: it needs no
+ref, only a name link that orders the dry run, approval and undo.
+
 Children must be in dependency order: a ref must point to an earlier child,
 so forward refs (and therefore cycles) are refused.
 
@@ -65,6 +70,7 @@ STARTING_TABLES = {
 }
 
 FLAT_KEYS = (
+    "character_options",
     "item_retires",
     "item_updates",
     "items",
@@ -86,8 +92,14 @@ CHILD_KINDS = {
     "shop_stock_update",
     "quest_create",
     "rotation_create",
+    "character_option_create",
+    "character_option_update",
     *STARTING_TABLES,
 }
+
+# Character option children (club admin only). A starting class or background
+# entry in the same bundle names the new option, so the option goes first.
+OPTION_KINDS = {"character_option_create", "character_option_update"}
 
 # Kinds that act on an existing item by name. They are not ref targets.
 ITEM_CHANGE_KINDS = {"item_update", "item_retire"}
@@ -185,6 +197,23 @@ def _name_predecessors(children) -> dict:
         elif kind == "item_create":
             if name:
                 claimed.setdefault(temp_id, set()).add(name)
+    # Character option names are keyed by option type, apart from item names.
+    for child in children:
+        temp_id = child["temp_id"]
+        kind = child["kind"]
+        payload = child.get("payload") or {}
+        if kind in OPTION_KINDS:
+            new_name = _norm_name(payload.get("name"))
+            if new_name:
+                claimed.setdefault(temp_id, set()).add((payload.get("option_type"), new_name))
+        elif kind == "starting_class_entry":
+            class_name = _norm_name(payload.get("class_name"))
+            if class_name:
+                target.setdefault(temp_id, set()).add(("classes", class_name))
+        elif kind == "starting_background_entry":
+            background = _norm_name(payload.get("background"))
+            if background:
+                target.setdefault(temp_id, set()).add(("backgrounds", background))
     edges = {child["temp_id"]: set() for child in children}
     for b in children:
         bid = b["temp_id"]
@@ -700,6 +729,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
     # errors join the same dict and every problem reports at once.
     errors.update(_shop_date_clash_errors(cleaned_children))
 
+    option_predecessors = _name_predecessors(cleaned_children)
     declared = {child["temp_id"] for child in cleaned_children}
     # Map temp_id -> kind for type checking refs.
     temp_id_to_kind = {child["temp_id"]: child["kind"] for child in cleaned_children}
@@ -723,6 +753,13 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
             kind = get_kind(child["kind"])
             payload = copy.deepcopy(child["payload"])
 
+            # Cascade: skip a starting entry whose new option failed.
+            if child["kind"] in STARTING_TABLES and (
+                option_predecessors.get(temp_id, set()) & failed
+            ):
+                failed.add(temp_id)
+                continue
+
             # Cascade: skip children that reference a failed child.
             child_refs = [
                 ref_temp
@@ -744,7 +781,11 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 _record_child_error(errors, failed, temp_id, exc)
                 continue
             probe = ProposedChange(club=club, kind=child["kind"], payload=cleaned, before={})
-            if child["kind"] in ITEM_CHANGE_KINDS or child["kind"] in STARTING_TABLES:
+            if (
+                child["kind"] in ITEM_CHANGE_KINDS
+                or child["kind"] in OPTION_KINDS
+                or child["kind"] in STARTING_TABLES
+            ):
                 probe.before = kind.snapshot(club, cleaned)
             if child["kind"] in STARTING_TABLES:
                 # Resolve every starting target against the original tables before
@@ -1136,13 +1177,17 @@ def diff(change) -> list[DiffRow]:
 def flat_to_children(flat: dict) -> list[dict]:
     """Convert and validate flat bundle format to children list.
 
-    Accepts a dict with optional keys: item_retires, item_updates, items,
+    Accepts a dict with optional keys: character_options, item_retires, item_updates, items,
     shops, stock, action, quest.
-    Order: item_retires, item_updates, items, shops, stock, rotation, action,
+    Order: character_options, item_retires, item_updates, items, shops, stock, rotation, action,
     quest, then starting entries. This order ensures refs resolve and names free up: a retire or
     rename listed earlier frees its old name for a later update or new item;
     items can be referenced by stock, shops can be referenced by stock,
     action can reference items, quest can reference items.
+
+    Each character_options entry takes a ``kind`` (character_option_create or
+    character_option_update), the fields for that kind and an optional
+    ``temp_id`` (default $option1..).
 
     Each item/shop/stock/action/quest dict must have a ``temp_id`` field (required for
     items and shops; optional for stock, action and quest with defaults
@@ -1186,6 +1231,26 @@ def flat_to_children(flat: dict) -> list[dict]:
             raise ChangeInvalid("quest must be an object.")
 
     children = []
+    # Character options (first: a starting entry names the new option)
+    character_options = flat.get("character_options")
+    if character_options is not None and not isinstance(character_options, list):
+        raise ChangeInvalid("character_options must be a list of child proposals.")
+    for idx, entry in enumerate(character_options or []):
+        where = f"character_options[{idx}]"
+        if not isinstance(entry, dict):
+            raise ChangeInvalid(f"{where} must be an object.")
+        payload = dict(entry)
+        kind = payload.pop("kind", None)
+        if not kind:
+            raise ChangeInvalid(f"{where}: kind is required.")
+        if kind not in OPTION_KINDS:
+            raise ChangeInvalid(
+                f"{where}: kind {kind!r} is not a character option kind. "
+                f"Use {' or '.join(sorted(OPTION_KINDS))}."
+            )
+        temp_id = payload.pop("temp_id", f"$option{idx + 1}")
+        _validate_temp_id(temp_id, where)
+        children.append({"temp_id": temp_id, "kind": kind, "payload": payload})
     # Item retires (first: they free item names for later children)
     if item_retires:
         for idx, entry in enumerate(item_retires):
@@ -1335,6 +1400,23 @@ register(bundle)
 # Service: propose a bundle (parent row + child rows in one transaction)
 
 
+def bundle_admin_message(connection, children_raw) -> str | None:
+    """Sentence for the first child that needs a club admin, else None."""
+    from . import admin_only_message
+
+    for child in children_raw if isinstance(children_raw, list) else []:
+        if not isinstance(child, dict):
+            continue
+        try:
+            kind = get_kind(child.get("kind"))
+        except ChangeInvalid:
+            continue
+        message = admin_only_message(connection, kind)
+        if message is not None:
+            return f"{child.get('temp_id')}: {message}"
+    return None
+
+
 def propose_bundle(connection, children_raw, name="", note="", idempotency_key=""):
     """Propose a bundle: one parent row plus one child row per child.
 
@@ -1353,6 +1435,10 @@ def propose_bundle(connection, children_raw, name="", note="", idempotency_key="
 
     club = connection.club
     raw = {"name": name, "children": children_raw}
+
+    admin_message = bundle_admin_message(connection, children_raw)
+    if admin_message is not None:
+        raise ChangeInvalid(admin_message)
 
     # Validate up front (dry run, rolled back) so the child rows can be created
     # from the cleaned result without re-reading the stored payload after propose.
@@ -1450,6 +1536,14 @@ def _same_starting_payload(kind, raw, stored):
     return json.dumps(raw, sort_keys=True) == json.dumps(expected, sort_keys=True)
 
 
+def _option_raw(payload) -> dict:
+    """An option payload with the name stripped, for comparing raw with stored."""
+    payload = dict(payload or {})
+    if isinstance(payload.get("name"), str):
+        payload["name"] = payload["name"].strip()
+    return payload
+
+
 def update_bundle_children(connection, parent, raw, note):
     """Update a pending bundle's children by temp id matching.
 
@@ -1479,6 +1573,9 @@ def update_bundle_children(connection, parent, raw, note):
     # 2. Basic structure validation (minimal shape checks before validate).
     if not isinstance(children_raw, list) or not children_raw:
         raise ChangeInvalid("A bundle needs 1 or more children.")
+    admin_message = bundle_admin_message(connection, children_raw)
+    if admin_message is not None:
+        raise ChangeInvalid(admin_message)
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ChangeInvalid(
             f"children exceeds the maximum of {MAX_BUNDLE_CHILDREN}.",
@@ -1555,6 +1652,10 @@ def update_bundle_children(connection, parent, raw, note):
             if not _same_starting_payload(child.kind, data["payload"], child.payload):
                 errors[temp_id] = f"{temp_id} is {child.status} and cannot be changed."
             applied[temp_id] = {"payload": child.effective_payload, "before": child.before}
+        elif child.status == ProposedChange.Status.APPROVED and child.kind in OPTION_KINDS:
+            if _option_raw(data["payload"]) != _option_raw(child.payload):
+                errors[temp_id] = f"{temp_id} is {child.status} and cannot be changed."
+            applied[temp_id] = {"payload": child.payload, "before": child.before}
         elif child.status == ProposedChange.Status.APPROVED and child.kind in ITEM_CHANGE_KINDS:
             applied[temp_id] = {"payload": child.payload, "before": child.before}
     if errors:
@@ -1570,7 +1671,11 @@ def update_bundle_children(connection, parent, raw, note):
             # hold the real (post-apply) names, which pending children must see.
             for temp_id in frozen_temp_ids:
                 child = existing_children[temp_id]
-                if child.kind in ITEM_CHANGE_KINDS or child.kind in STARTING_TABLES:
+                if (
+                    child.kind in ITEM_CHANGE_KINDS
+                    or child.kind in OPTION_KINDS
+                    or child.kind in STARTING_TABLES
+                ):
                     continue
                 if child.target_id and child.target_content_type:
                     model_class = child.target_content_type.model_class()
@@ -1662,7 +1767,10 @@ def update_bundle_children(connection, parent, raw, note):
                 changed_frozen = _normalize_item_raw(raw_by_temp.get(temp_id, {})) != (
                     _normalize_item_raw(stored or {})
                 )
-            elif stored_child.kind in STARTING_TABLES:
+            elif stored_child.kind in STARTING_TABLES or (
+                stored_child.kind in OPTION_KINDS
+                and stored_child.status == ProposedChange.Status.APPROVED
+            ):
                 continue  # Already compared before validation.
             else:
                 changed_frozen = child_data["payload"] != stored

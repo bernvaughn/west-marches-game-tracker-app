@@ -4,7 +4,7 @@
   {% for hidden in line_form.hidden_fields %}{% if hidden.name != "id" %}{{ hidden }}{% endif %}{% endfor %}
   {{ line_form.non_field_errors }}
   <div class="row g-2 align-items-end">
-    <div class="col-12 col-lg-5">
+    <div class="col-12 col-lg-4">
       {% include "starting_equipment/_item_picker.html" with form=line_form club=club %}
       {{ line_form.item.errors }}
       {% if line_form.instance.item %}
@@ -16,18 +16,18 @@
       {{ line_form.quantity }}
       {{ line_form.quantity.errors }}
     </div>
-    <div class="col-8 col-lg-3">
+    <div class="col-8 col-lg-2">
       <label class="form-label small mb-1" for="{{ line_form.choice_group.id_for_label }}">Choice group</label>
       {{ line_form.choice_group }}
       {{ line_form.choice_group.errors }}
     </div>
-    <div class="col-6 col-lg-1">
-      <div class="form-check">
+    <div class="col-6 col-lg-2">
+      <div class="form-check text-nowrap mb-1">
         {{ line_form.is_choice }}
         <label class="form-check-label" for="{{ line_form.is_choice.id_for_label }}">Is choice</label>
       </div>
     </div>
-    <div class="col-6 col-lg-1">
+    <div class="col-6 col-lg-2">
       <span class="d-none">{{ line_form.DELETE }}</span>
       <button type="button" class="btn btn-outline-danger btn-sm remove-line w-100">Remove</button>
     </div>
