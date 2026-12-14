@@ -1,0 +1,43 @@
+{% extends "components/modal_frame.html" %}
+{% load coins quest_needs %}
+{% block content %}
+<form method="post" action="{% url 'shops:remove_enchantment' request.club.slug shop.pk item.pk %}" hx-post="{% url 'shops:remove_enchantment' request.club.slug shop.pk item.pk %}" hx-target="#app-modal .modal-content">
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% endblock %}
+{% block title %}Remove enchantment{% endblock %}
+{% block body %}
+<h2 class="h5">{% include "items/_item_name.html" with item=item %}</h2>
+{% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div></div>{% endif %}
+<dl class="wm-dl wm-shop-sums">
+  <dt>Returns to</dt><dd>{% if base %}{% include "items/_item_name.html" with item=base %}{% endif %}</dd>
+  <dt>Credit rate</dt><dd>{{ buy_percent }}% of the enchantment's value</dd>
+</dl>
+{% if character %}
+{% if item.is_stacked %}
+<p>
+  <label class="form-label" for="disenchant-units">Units</label>
+  <input type="number" name="units" id="disenchant-units" min="1" max="{{ available }}" value="{{ units }}" class="form-control w-auto"
+    hx-get="{% url 'shops:remove_enchantment' request.club.slug shop.pk item.pk %}" hx-trigger="input changed delay:300ms" hx-target="#disenchant-summary" hx-select="#disenchant-summary" hx-swap="outerHTML" hx-include="closest form">
+</p>
+{% else %}
+<input type="hidden" name="units" value="{{ units }}">
+{% endif %}
+<div id="disenchant-summary">
+  <dl class="wm-dl wm-shop-sums">
+    <dt>Units</dt><dd>{{ unit_text }}</dd>
+    <dt>Credit</dt><dd>{{ credit|coins }}</dd>
+  </dl>
+  <input type="hidden" name="expected_credit" value="{{ credit }}">
+</div>
+{% quest_needs character as needs %}
+{% with names=needs|needed_for:item.pk %}{% if names %}
+<p class="wm-quest-needed-warning text-warning-emphasis">Warning: {{ item.name }} is needed for the quest {{ names|join:", " }}. You may not be able to finish it if you remove the enchantment.</p>
+{% endif %}{% endwith %}
+{% endif %}
+{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% if character and not error %}<button class="btn btn-primary" type="submit">Remove as {{ character.name }}</button>{% endif %}
+{% endblock %}
