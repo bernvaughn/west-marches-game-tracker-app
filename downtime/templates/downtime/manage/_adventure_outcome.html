@@ -1,0 +1,44 @@
+<section class="card card-body mb-3" aria-labelledby="outcome-heading">
+  <h2 id="outcome-heading" class="h5">Outcome table · {{ choice.label }}</h2>
+  {% if reward_rows %}
+    <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th scope="col">Reward</th><th scope="col">Chance</th><th scope="col">Show to players</th></tr></thead>
+        <tbody>
+          {% for reward, chance in reward_rows %}
+            <tr>
+              <th scope="row"><a href="?prompt={{ prompt.key|urlencode }}&amp;choice={{ choice_index }}&amp;entry={{ forloop.counter0 }}">{{ reward.label }}</a></th>
+              <td>{{ chance|floatformat:1 }}%</td>
+              <td>{{ reward.shown|yesno:"Yes,No" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p>This outcome needs at least one reward.</p>
+  {% endif %}
+  {% if may_add_reward %}
+    <p><a href="?prompt={{ prompt.key|urlencode }}&amp;choice={{ choice_index }}&amp;entry=new">Add reward</a></p>
+  {% endif %}
+  {% if reward_form %}
+    <h3 class="h6">{% if entry %}Edit {{ entry.label }}{% else %}New reward{% endif %}</h3>
+    <form method="post" class="wm-form">
+      {% csrf_token %}
+      <input type="hidden" name="revision" value="{{ revision }}">
+      {{ reward_form }}
+      <fieldset>
+        <legend class="h6">Items</legend>
+        {{ reward_items.management_form }}
+        {{ reward_items.non_form_errors }}
+        {% for item_form in reward_items %}
+          <div class="border rounded p-2 mb-2">
+            {{ item_form }}
+          </div>
+        {% endfor %}
+      </fieldset>
+      <button class="btn btn-outline-primary" name="operation" value="reward">{% if entry %}Update reward{% else %}Create reward{% endif %}</button>
+      {% if entry %}<button class="btn btn-outline-danger" name="operation" value="remove_reward" formnovalidate>Remove reward</button>{% endif %}
+    </form>
+  {% endif %}
+</section>

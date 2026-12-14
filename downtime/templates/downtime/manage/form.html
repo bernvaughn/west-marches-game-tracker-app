@@ -4,8 +4,17 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/areas/downtime.css' %}">
 {% if action %}{% include "components/page_header.html" with title="Edit "|add:action.name %}{% else %}{% include "components/page_header.html" with title="New downtime action" %}{% endif %}
+<section class="mb-4" aria-labelledby="adventure-heading">
+  <h2 id="adventure-heading" class="h5">Adventure</h2>
+  {% if action %}
+    <a class="btn btn-outline-primary" href="{% url 'downtime:adventure_builder' club.slug action.pk %}">{% if is_adventure %}Edit adventure{% else %}Add an adventure{% endif %}</a>
+  {% else %}
+    <p>Save this action before adding an adventure.</p>
+  {% endif %}
+</section>
 <form method="post" class="wm-form" data-downtime-entries>{% csrf_token %}
   {{ form }}
+  {% if entries %}
   <h2>Reward table</h2>
   <p class="text-muted">Each entry's chance is its weight divided by the total weight. Leave all entries out to hide the action from players.</p>
   {{ entries.management_form }}
@@ -37,10 +46,11 @@
   {% if entries|expected_value_total %}
     <div class="wm-reward-ev text-muted small mt-2">Expected value: {{ entries|expected_value_total }}</div>
   {% endif %}
+  {% endif %}
   <div class="wm-form-actions">
     <button class="btn btn-primary" type="submit">Save</button>
     <a class="btn btn-outline-secondary" href="{% url 'downtime:actions' club.slug %}">Cancel</a>
   </div>
 </form>
-<script src="{% static 'js/downtime_chances.js' %}" defer></script>
+{% if entries %}<script src="{% static 'js/downtime_chances.js' %}" defer></script>{% endif %}
 {% endblock %}

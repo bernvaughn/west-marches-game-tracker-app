@@ -295,6 +295,7 @@ def demo_objects() -> SimpleNamespace:
         result=DowntimeResult.objects.first(),
         point_request=DowntimePointRequest.objects.first(),
         bakery=DowntimeAction.objects.get(club=club, name="Work at a bakery"),
+        adventure=DowntimeAction.objects.get(club=club, name="Explore the old watchtower"),
         play_session=play_session,
     )
 
@@ -525,6 +526,20 @@ def _get(d, path):
     for part in path.split("."):
         obj = getattr(obj, part)
     return obj
+
+
+def _adventure_builder(d):
+    from downtime.models import AdventureChoice
+
+    choice = (
+        AdventureChoice.objects.filter(prompt__action=d.adventure, outcome__entries__shown=False)
+        .order_by("prompt__order", "pk")
+        .first()
+    )
+    url = reverse("downtime:adventure_builder", args=[d.slug, d.adventure.pk])
+    if choice is None:
+        return url
+    return f"{url}?prompt=prompt_{choice.prompt_id}&choice={choice.order}"
 
 
 def _tile(d):
@@ -890,6 +905,7 @@ def _build_pages() -> list[Page]:
         P("downtime-result", "alice", _c("downtime:result", "result.pk")),
         P("downtime-replay", "alice", _c("downtime:replay", "result.pk")),
         P("downtime-action-edit", "gm", _c("downtime:action_edit", "bakery.pk")),
+        P("downtime-adventure-builder", "club_admin", _adventure_builder, widths=(390,)),
         P("downtime-agenda-add", "gm", _c("downtime:agenda_add")),
         P("downtime-agenda-action-edit", "gm", _c("downtime:agenda_action_edit", "bakery.pk")),
         P(
