@@ -350,8 +350,8 @@ def test_rotation_copy_stock_keeps_both_lines(admin_client, club, shop, arrows):
     class FakeRotation:
         shops = type("obj", (object,), {"all": lambda self: Shop.objects.filter(pk=shop.pk)})()
 
-    count = _copy_stock(form, FakeRotation())
-    assert count == 2
+    count, line_count = _copy_stock(form, FakeRotation())
+    assert (count, line_count) == (2, 0)
 
     # Both lines copied
     copied5 = ShopStock.objects.get(shop=other_shop, item=arrows, bundle_units=5)

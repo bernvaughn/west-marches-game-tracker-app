@@ -10,15 +10,11 @@ from django.db.models import Q
 from django.utils import timezone
 from mcp.server.mcpserver import Context
 
-from agent_access.mcp.limits import (
-    MAX_IDEMPOTENCY_KEY,
-    MAX_NAME,
-    MAX_NOTE,
-)
 from shops.models import Rotation
 from shops.services._core import open_shops
 
 from ._common import (
+    check_text_args,
     serialize_change,
     submit_proposal,
 )
@@ -105,15 +101,7 @@ def propose_rotation(
 
     Limits: name 200 chars, note 2000 chars, idempotency_key 200 chars.
     """
-    name = (name or "").strip()
-    if not name:
-        raise ToolError("name is required.")
-    if len(name) > MAX_NAME:
-        raise ToolError(f"name must be at most {MAX_NAME} characters.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
+    name = check_text_args(name=name, note=note, idempotency_key=idempotency_key)
     if shops is None:
         shops = []
 
@@ -173,12 +161,9 @@ def propose_rotation_update(
         raise ToolError("rotation_id is required.")
     if isinstance(rotation_id, bool) or not isinstance(rotation_id, int):
         raise ToolError("rotation_id must be a whole number.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
-    if name is not None and len(name) > MAX_NAME:
-        raise ToolError(f"name must be at most {MAX_NAME} characters.")
+    name = check_text_args(
+        name=name, note=note, idempotency_key=idempotency_key, name_required=False
+    )
 
     raw = {"rotation_id": rotation_id}
     if name is not None:
@@ -234,10 +219,7 @@ def propose_rotation_retire(
         raise ToolError("rotation_id is required.")
     if isinstance(rotation_id, bool) or not isinstance(rotation_id, int):
         raise ToolError("rotation_id must be a whole number.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
+    check_text_args(note=note, idempotency_key=idempotency_key, name_required=False)
 
     raw = {"rotation_id": rotation_id}
     if end_date is not None:

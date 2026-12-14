@@ -15,6 +15,7 @@ from quests.models import Quest
 from shops.buildings import Building
 from shops.models import (
     Shop,
+    ShopEnchantment,
     ShopStock,
     TownFixture,
 )
@@ -359,17 +360,22 @@ def is_sold_out(quantities):
 def sold_out_shop_ids(shops):
     """Return the set of shop ids that are sold out.
 
-    A shop is sold out when it has at least one live (non-retired) row,
-    no row has unlimited quantity (None), and every row has quantity 0.
+    A live row is a stock row or an enchantment line whose item or enchantment is not
+    retired. A shop is sold out when it has at least one live row, no row has unlimited
+    quantity (None), and every row has quantity 0.
     Runs a single query for any number of shops. Empty input returns an empty set
     with zero queries.
     """
     if not shops:
         return set()
     shop_ids = [s.pk for s in shops]
-    rows = ShopStock.objects.filter(shop_id__in=shop_ids, item__retired=False).values_list(
+    stock = ShopStock.objects.filter(shop_id__in=shop_ids, item__retired=False).values_list(
         "shop_id", "quantity"
     )
+    lines = ShopEnchantment.objects.filter(
+        shop_id__in=shop_ids, enchantment__retired=False
+    ).values_list("shop_id", "quantity")
+    rows = stock.union(lines, all=True)
     by_shop = defaultdict(list)
     for shop_id, quantity in rows:
         by_shop[shop_id].append(quantity)

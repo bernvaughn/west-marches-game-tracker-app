@@ -469,7 +469,7 @@ def test_rotation_copy_stock_with_generated_item(club, generated_item, shop, clu
 
     from shops.views.rotations import _copy_stock
 
-    count = _copy_stock(form, rotation)
+    count, _lines = _copy_stock(form, rotation)
     assert count == 1
 
     # Verify copied stock has all attributes
@@ -510,7 +510,7 @@ def test_copy_stock_from_shop_with_generated_item(club, generated_item, shop, cl
     class FakeRotation:
         shops = type("obj", (object,), {"all": lambda self: Shop.objects.filter(pk=shop.pk)})()
 
-    count = _copy_stock(form, FakeRotation())
+    count, _lines = _copy_stock(form, FakeRotation())
     assert count == 1
 
     copied = ShopStock.objects.get(shop=target_shop, item=generated_item)

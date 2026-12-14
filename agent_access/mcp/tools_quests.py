@@ -8,16 +8,11 @@ from typing import Any
 
 from mcp.server.mcpserver import Context
 
-from agent_access.mcp.limits import (
-    MAX_DESCRIPTION,
-    MAX_IDEMPOTENCY_KEY,
-    MAX_NAME,
-    MAX_NOTE,
-)
-
 from ._common import (
+    check_text_args,
     serialize_change,
     submit_proposal,
+    to_whole_number,
 )
 from .server import ToolError, agent_tool
 
@@ -72,27 +67,11 @@ def propose_quest(
 
     Units: Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
-    name = (name or "").strip()
-    if not name:
-        raise ToolError("name is required.")
-    if len(name) > MAX_NAME:
-        raise ToolError(f"name must be at most {MAX_NAME} characters.")
-    if len(description or "") > MAX_DESCRIPTION:
-        raise ToolError(f"description must be at most {MAX_DESCRIPTION} characters.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
-    if max_completions is not None:
-        try:
-            max_completions = int(max_completions)
-        except (TypeError, ValueError) as err:
-            raise ToolError("max_completions must be a whole number.") from err
-    if max_per_character is not None:
-        try:
-            max_per_character = int(max_per_character)
-        except (TypeError, ValueError) as err:
-            raise ToolError("max_per_character must be a whole number.") from err
+    name = check_text_args(
+        name=name, description=description, note=note, idempotency_key=idempotency_key
+    )
+    max_completions = to_whole_number(max_completions, "max_completions")
+    max_per_character = to_whole_number(max_per_character, "max_per_character")
 
     raw = {"name": name}
     if building is not None:
@@ -170,27 +149,11 @@ def propose_quest_update(
 
     Units: Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
-    name = (name or "").strip()
-    if not name:
-        raise ToolError("name is required.")
-    if len(name) > MAX_NAME:
-        raise ToolError(f"name must be at most {MAX_NAME} characters.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
-    if description is not None and len(description) > MAX_DESCRIPTION:
-        raise ToolError(f"description must be at most {MAX_DESCRIPTION} characters.")
-    if max_completions is not None:
-        try:
-            max_completions = int(max_completions)
-        except (TypeError, ValueError) as err:
-            raise ToolError("max_completions must be a whole number.") from err
-    if max_per_character is not None:
-        try:
-            max_per_character = int(max_per_character)
-        except (TypeError, ValueError) as err:
-            raise ToolError("max_per_character must be a whole number.") from err
+    name = check_text_args(
+        name=name, description=description, note=note, idempotency_key=idempotency_key
+    )
+    max_completions = to_whole_number(max_completions, "max_completions")
+    max_per_character = to_whole_number(max_per_character, "max_per_character")
 
     raw = {"name": name}
     if building is not None:
@@ -252,15 +215,7 @@ def propose_quest_retire(
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp,
     so 5 sp is 50.
     """
-    name = (name or "").strip()
-    if not name:
-        raise ToolError("name is required.")
-    if len(name) > MAX_NAME:
-        raise ToolError(f"name must be at most {MAX_NAME} characters.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
+    name = check_text_args(name=name, note=note, idempotency_key=idempotency_key)
 
     raw = {"name": name}
     if end_date is not None:
