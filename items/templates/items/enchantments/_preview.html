@@ -1,0 +1,12 @@
+{% load coins %}
+{% if invalid %}
+<p class="text-muted mb-0">Fix the form to see a preview.</p>
+{% else %}
+{% if base %}
+<p class="mb-1"><strong>Name:</strong> {{ name }}</p>
+<p class="mb-1"><strong>Price on {{ base.name }}:</strong> {{ price_cp|coins }}</p>
+{% else %}
+<p class="text-muted mb-1">This club has no sample base item for a name and price preview.</p>
+{% endif %}
+<p class="mb-0">{{ count }} eligible base{{ count|pluralize }}</p>
+{% endif %}

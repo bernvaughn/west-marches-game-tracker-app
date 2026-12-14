@@ -176,6 +176,22 @@
     </div>
   </div>
 
+  <div class="wm-preview card card-body mb-3"
+       hx-post="{% url 'items:enchantment_preview' club.slug %}"
+       hx-trigger="load, input changed delay:300ms from:closest form, change from:closest form"
+       hx-include="closest form"
+       hx-target="#enchantment-preview"
+       hx-swap="innerHTML">
+    <h2 class="h6">Preview</h2>
+    <div class="mb-2">
+      <label for="sample-base" class="form-label small">Sample base item</label>
+      <select name="sample_base" id="sample-base" class="form-select form-select-sm">
+        {% for b in sample_bases %}<option value="{{ b.pk }}">{{ b.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div id="enchantment-preview" aria-live="polite"></div>
+  </div>
+
   <div class="wm-form-actions mt-3">
     <button type="submit" class="btn btn-primary">Save</button>
     <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>

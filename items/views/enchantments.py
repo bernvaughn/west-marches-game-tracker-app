@@ -9,8 +9,9 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_admin_required
+from items.enchanting import generated_name
 from items.enchantment_forms import EnchantmentForm
-from items.models import Enchantment
+from items.models import Enchantment, Item
 
 
 def _list_url(request):
@@ -19,6 +20,35 @@ def _list_url(request):
     if request.POST.get("retired") == "1" or request.GET.get("retired") == "1":
         return f"{url}?retired=1"
     return url
+
+
+SAMPLE_BASE_LIMIT = 200
+
+
+def _base_items(club):
+    """This club's items that can be enchanted, before tag conditions."""
+    return Item.objects.for_club(club).filter(
+        retired=False, base_item__isnull=True, rarity="", is_container=False
+    )
+
+
+def _sample_bases(club):
+    """Items offered as the sample base in the live preview."""
+    return list(_base_items(club).order_by("name")[:SAMPLE_BASE_LIMIT])
+
+
+def _count_eligible(club, cleaned):
+    """Count eligible bases from cleaned form tags (the enchantment is not saved yet)."""
+    qs = _base_items(club)
+    for tag in cleaned.get("require_all") or []:
+        qs = qs.filter(tags=tag)
+    require_any = list(cleaned.get("require_any") or [])
+    if require_any:
+        qs = qs.filter(tags__in=require_any)
+    require_none = list(cleaned.get("require_none") or [])
+    if require_none:
+        qs = qs.exclude(tags__in=require_none)
+    return qs.distinct().count()
 
 
 def _protected_message(name, count):
@@ -73,6 +103,7 @@ def enchantment_create(request, club_slug):
     ctx = {
         "club": request.club,
         "form": form,
+        "sample_bases": _sample_bases(request.club),
         "page_title": "New enchantment",
     }
     return render(request, "items/enchantments/form.html", ctx)
@@ -108,6 +139,7 @@ def enchantment_edit(request, club_slug, pk):
         "club": request.club,
         "form": form,
         "enchantment": enchantment,
+        "sample_bases": _sample_bases(request.club),
         "page_title": f"Edit {enchantment}",
     }
     return render(request, "items/enchantments/form.html", ctx)
@@ -196,3 +228,33 @@ def enchantment_delete(request, club_slug, pk):
     if deleted:
         messages.success(request, f"Deleted {name}.")
     return htmx_or_redirect(request, _list_url(request), trigger={"enchantmentsChanged": True})
+
+
+@club_admin_required
+@require_POST
+def enchantment_preview(request, club_slug):
+    """Live preview of name, price and eligible-base count. Saves nothing."""
+    form = EnchantmentForm(request.club, data=request.POST)
+    if not form.is_valid():
+        return render(request, "items/enchantments/_preview.html", {"invalid": True})
+
+    bases = _sample_bases(request.club)
+    base = bases[0] if bases else None
+    try:
+        wanted = int(request.POST.get("sample_base", ""))
+    except ValueError:
+        wanted = None
+    for candidate in bases:
+        if candidate.pk == wanted:
+            base = candidate
+            break
+
+    cleaned = form.cleaned_data
+    count = _count_eligible(request.club, cleaned)
+    ctx = {"invalid": False, "base": base, "count": count}
+    if base is not None:
+        choices = cleaned.get("choices") or []
+        pattern = Enchantment(name_pattern=cleaned["name_pattern"])
+        ctx["name"] = generated_name(base, pattern, choices[0] if choices else "")
+        ctx["price_cp"] = base.value_cp + (cleaned.get("flat") or 0) * base.value_units
+    return render(request, "items/enchantments/_preview.html", ctx)
