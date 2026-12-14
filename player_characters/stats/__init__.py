@@ -13,8 +13,6 @@ from .ranking import Ranked, top_n
 from .registry import Card, cards_for, discover
 from .viewer import Viewer, request_viewer
 
-default_app_config = "player_characters.stats.apps.StatsConfig"
-
 __all__ = [
     "counted_characters",
     "coin_balances",
