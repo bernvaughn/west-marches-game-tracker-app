@@ -256,13 +256,6 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
             prompt_id = prompt_key_to_id[prompt_key]
             prompt = AdventurePrompt.objects.using(action._state.db).get(pk=prompt_id)
 
-            # Get existing choices for this prompt, ordered by order
-            existing_prompt_choices = list(
-                AdventureChoice.objects.using(action._state.db)
-                .filter(prompt=prompt)
-                .order_by("order", "id")
-            )
-
             for choice_idx, choice_data in enumerate(prompt_data.get("choices", [])):
                 choice_id = choice_data.get("id")
                 choice_key = (prompt_key, choice_idx)
@@ -303,12 +296,9 @@ def save_tree(action: DowntimeAction, payload: dict[str, Any]) -> None:
                         raise ValidationError(f"Choice {choice_id} not found.")
                     if choice.prompt_id != prompt.id:
                         raise ValidationError(f"Choice {choice_id} belongs to a different prompt.")
-                elif choice_idx < len(existing_prompt_choices):
-                    # Match by index
-                    choice = existing_prompt_choices[choice_idx]
-                    used_choice_ids.add(choice.id)
                 else:
-                    # Create new choice
+                    # No stored ID: this is a new choice. Create it; never overwrite an
+                    # existing choice by index (a removed choice's sibling must keep its ID).
                     choice = None
 
                 if "outcome" in target:

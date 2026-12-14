@@ -56,6 +56,7 @@ class AdventureDraft:
             }
             self.store()
         self.tree = self.state["tree"]
+        self._normalize_targets(self.tree)
         self.prompts = {prompt["key"]: prompt for prompt in self.tree["prompts"]}
         key = request.GET.get("prompt", next(iter(self.prompts)))
         if key not in self.prompts:
@@ -70,6 +71,21 @@ class AdventureDraft:
         self.problems = []
         self.prompt_form = PromptForm(initial=self.prompt)
         self.choice_form = self.reward_form = self.reward_items = None
+
+    @staticmethod
+    def _normalize_targets(tree):
+        """Convert tree_to_dict's nested prompt targets to key strings.
+
+        tree_to_dict writes prompt targets as {"prompt": {"key": "..."}}. save_tree and the
+        validator expect key strings {"prompt": "..."}. Normalize on load so the rest of the
+        editor (depth, remove_branch, templates) works with plain key strings.
+        """
+        for prompt in tree.get("prompts", []):
+            for choice in prompt.get("choices", []):
+                target = choice.get("goes_to", {})
+                prompt_target = target.get("prompt")
+                if isinstance(prompt_target, dict):
+                    target["prompt"] = prompt_target.get("key")
 
     def store(self):
         self.state["revision"] = uuid4().hex
