@@ -467,7 +467,7 @@ def test_post_edit_concurrent_publish_survives(nl_club, nl_gm, nl_session, setti
     gm2_user = User.objects.create_user(
         email="gm2@example.com", password="pw", display_name="GM Two"
     )
-    gm2_membership = Membership.objects.create(user=gm2_user, club=nl_club, is_club_admin=True)
+    Membership.objects.create(user=gm2_user, club=nl_club, is_club_admin=True)
     gm2 = Client()
     gm2.force_login(gm2_user)
 
@@ -571,7 +571,7 @@ def test_post_edit_concurrent_publish_survives_keep_drop_actions(
     gm2_user = User.objects.create_user(
         email="gm3@example.com", password="pw", display_name="GM Three"
     )
-    gm2_membership = Membership.objects.create(user=gm2_user, club=nl_club, is_club_admin=True)
+    Membership.objects.create(user=gm2_user, club=nl_club, is_club_admin=True)
     gm2 = Client()
     gm2.force_login(gm2_user)
 

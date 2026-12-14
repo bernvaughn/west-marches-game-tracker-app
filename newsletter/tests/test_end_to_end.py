@@ -232,15 +232,12 @@ def test_pre_session_editor_navigates_to_preview_and_publish(
     page = gm.get(pre_editor)
     assert page.status_code == 200
 
-    # Page should have Preview and Review and publish links
-    content = page.content.decode()
-    preview_url = reverse("newsletter:preview", kwargs={**club, "pk": ""})  # will fill pk
-    issue_url = reverse("newsletter:issue", kwargs={**club, "pk": ""})  # will fill pk
-
     # Get the pre issue pk
     pre_issue = NewsletterIssue.objects.get(session=nl_session, kind="pre")
     assert pre_issue.status == NewsletterIssue.Status.DRAFT
 
+    # Page should have Preview and Review and publish links
+    content = page.content.decode()
     preview_url = reverse("newsletter:preview", kwargs={**club, "pk": pre_issue.pk})
     issue_url = reverse("newsletter:issue", kwargs={**club, "pk": pre_issue.pk})
 

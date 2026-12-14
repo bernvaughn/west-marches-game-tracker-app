@@ -31,8 +31,14 @@ PAGE = """{% extends "base.html" %}
 <p>Draft pre-session issue for <strong>{{ session.title }}</strong>.</p>
 
 <div class="mb-3">
-    <a href="{% url 'newsletter:preview' club_slug=request.club.slug pk=issue.pk %}" class="btn btn-secondary">Preview</a>
-    <a href="{% url 'newsletter:issue' club_slug=request.club.slug pk=issue.pk %}" class="btn btn-secondary ms-2">Review and publish</a>
+    <a href="{% url 'newsletter:preview' club_slug=request.club.slug
+         pk=issue.pk %}"
+       class="btn btn-secondary"
+    >Preview</a>
+    <a href="{% url 'newsletter:issue' club_slug=request.club.slug
+         pk=issue.pk %}"
+       class="btn btn-secondary ms-2"
+    >Review and publish</a>
 </div>
 
 {% for sec in sections %}
