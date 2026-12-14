@@ -141,6 +141,14 @@ def change_summary(change) -> str:
         text = str(payload.get("text") or payload.get("request") or "")
         return text[:60]
     if kind == "shop_stock_update":
-        lines = payload.get("lines") or []
-        return f"{len(lines)} stock line(s)"
+        from .change_kinds.shop_buy_list import buy_mode_label
+
+        parts = []
+        if payload.get("lines"):
+            parts.append(f"{len(payload['lines'])} stock line(s)")
+        if payload.get("buy_mode"):
+            parts.append(f"buy mode → {buy_mode_label(payload['buy_mode'])}")
+        if payload.get("buy_list"):
+            parts.append(f"{len(payload['buy_list'])} buy list change(s)")
+        return ", ".join(parts) or "0 stock line(s)"
     return kind
