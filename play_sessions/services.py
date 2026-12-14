@@ -5,7 +5,15 @@ from datetime import datetime
 from django.db import transaction
 
 from . import core
-from .models import PlaySession
+from .models import PlaySession, SessionSettings
+
+
+def default_location(club):
+    """Return the club's default session location, or "" when none is set."""
+    value = (
+        SessionSettings.objects.filter(club=club).values_list("default_location", flat=True).first()
+    )
+    return value or ""
 
 
 @transaction.atomic
@@ -26,12 +34,15 @@ def create_sessions(club, membership, data):
     else:
         ends_at = None
 
+    location = data.get("location")
+    if location is None:
+        location = default_location(club)
     session = PlaySession.objects.create(
         club=club,
         title=data["title"],
         starts_at=starts_at,
         ends_at=ends_at,
-        location=data.get("location", ""),
+        location=location,
         notes=data.get("notes", ""),
     )
     return [session]

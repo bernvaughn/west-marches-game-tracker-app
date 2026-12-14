@@ -11,7 +11,7 @@ class SessionSettingsForm(forms.ModelForm):
 
     class Meta:
         model = SessionSettings
-        fields = ["award_points"]
+        fields = ["award_points", "default_location"]
         widgets = {
             "award_points": NumberInput(attrs={"min": "0", "max": "10", "step": "1"}),
         }
@@ -19,6 +19,10 @@ class SessionSettingsForm(forms.ModelForm):
             "award_points": (
                 "Whole downtime points per character that played. "
                 "0 means no award. Past awards never change."
+            ),
+            "default_location": (
+                "Filled in on each new session form. You can change or clear it there. "
+                "Existing sessions keep their location."
             ),
         }
 
