@@ -44,14 +44,6 @@ def _resolve_item(line, n, problems):
     return None
 
 
-def archived_lines(lines):
-    """Return a list of (line_number, line) for lines whose character is archived.
-
-    The view and template share this logic.
-    """
-    return [(n, line) for n, line in enumerate(lines, start=1) if line.character.is_archived]
-
-
 def confirm_batch(*, club, batch_id, actor, confirm_archived=False):
     with transaction.atomic():
         batch = ProposedBatch.objects.for_club(club).get(pk=batch_id)

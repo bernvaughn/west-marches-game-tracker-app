@@ -1,14 +1,13 @@
 """Tests for the eight starting equipment stub change kinds.
 
-The stubs register, refuse "not built yet", and still render the shared
-review template through ``preview_for`` so the review page shows the notices.
+The kinds register and render the shared review template through
+``preview_for``. The router routes ``propose_starting_level_remove``.
 """
 
 import pytest
 from django.urls import reverse
 
 from agent_access.change_kinds import get
-from agent_access.change_kinds.base import ChangeInvalid
 from agent_access.models import ProposedChange
 from agent_access.previews import preview_for
 from starting_equipment.models import StartingEquipmentTemplate
@@ -37,10 +36,6 @@ STARTING_LABELS = {
 
 STARTING_TEMPLATE = "agent_access/changes/preview/starting_equipment.html"
 
-# Kinds that are already built refuse with their own messages; the stub test
-# skips them dynamically so parallel slices can land in any order.
-STUB_KINDS = [key for key in STARTING_KINDS if get(key).validate.__name__ == "_not_built_yet"]
-
 
 @pytest.mark.django_db
 def test_all_eight_stub_kinds_registered(club):
@@ -48,23 +43,6 @@ def test_all_eight_stub_kinds_registered(club):
         kind = get(key)
         assert kind.key == key
         assert kind.label == STARTING_LABELS[key]
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("key", STUB_KINDS)
-def test_stub_refuses_not_built_yet(club, key):
-    kind = get(key)
-    if kind.validate.__name__ != "_not_built_yet":
-        pytest.skip("kind is built; it has its own tests")
-    with pytest.raises(ChangeInvalid, match="not built yet"):
-        kind.validate(club, {})
-    with pytest.raises(ChangeInvalid, match="not built yet"):
-        kind.snapshot(club, {})
-    with pytest.raises(ChangeInvalid, match="not built yet"):
-        kind.apply(None, None)
-    with pytest.raises(ChangeInvalid, match="not built yet"):
-        kind.undo(None, None)
-    assert kind.diff(None) == []
 
 
 @pytest.mark.django_db
