@@ -455,6 +455,7 @@ EXCLUDED = {
     "items:tag_delete": "GET shows confirm modal; POST deletes.",
     "items:enchantment_retire": "POST only.",
     "items:enchantment_restore": "POST only.",
+    "items:enchantment_preview": "POST only; the live preview fragment.",
     "items:enchantment_delete": "GET shows confirm modal; POST deletes.",
     # play_sessions schedule - club-scoped, need specific session/club state
     "play_sessions:session_create": "Needs a club and GM; create form.",

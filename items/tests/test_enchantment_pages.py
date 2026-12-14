@@ -1523,3 +1523,144 @@ def test_enchantment_list_retired_count_before_filter(client, db, club, club_adm
     assert resp.status_code == 200
     assert resp.context["retired_count"] == 1
     assert "Show retired (1)" in resp.content.decode()
+
+
+# --- Live preview (U207, U208) ---
+def _preview_url(club):
+    return reverse("items:enchantment_preview", args=[club.slug])
+
+
+def _preview_data(**extra):
+    data = {"name_pattern": "{base} of {x}", "flat_cp": 0}
+    data.update(extra)
+    return data
+
+
+def _plain_item(club, name, **kwargs):
+    kwargs.setdefault("value_cp", 100)
+    return Item.objects.create(club=club, name=name, **kwargs)
+
+
+@pytest.mark.story("U207")
+def test_preview_shows_name_price_count_and_choice(client, db, club, club_admin, login):
+    client = login(club_admin)
+    base = _plain_item(club, "Sword", value_cp=100, value_units=5)
+    response = client.post(
+        _preview_url(club),
+        _preview_data(flat_cp=10, choice_label="Kind", choices="Fire\nCold", sample_base=base.pk),
+    )
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Sword of {x} (Fire)" in content
+    assert "1 gp" in content and "5 sp" in content
+    assert "1 eligible base" in content
+    assert "1 eligible bases" not in content
+    assert not Enchantment.objects.exists()
+
+
+@pytest.mark.story("U207")
+def test_preview_without_choices_has_no_parenthesis(client, db, club, club_admin, login):
+    client = login(club_admin)
+    _plain_item(club, "Sword")
+    content = client.post(_preview_url(club), _preview_data()).content.decode()
+    assert "Sword of {x}" in content
+    assert "(" not in content.split("Name:")[1].split("</p>")[0]
+
+
+@pytest.mark.story("U207")
+def test_preview_invalid_form_is_neutral(client, db, club, club_admin, login):
+    client = login(club_admin)
+    response = client.post(_preview_url(club), {"name_pattern": "no placeholder"})
+    assert response.status_code == 200
+    assert "Fix the form to see a preview" in response.content.decode()
+    assert not Enchantment.objects.exists()
+
+
+@pytest.mark.story("U207")
+def test_preview_permissions(client, db, club, club_admin, game_master, player, login):
+    assert login(club_admin).get(_preview_url(club)).status_code == 405
+    assert login(game_master).post(_preview_url(club), _preview_data()).status_code == 403
+    assert login(player).post(_preview_url(club), _preview_data()).status_code == 403
+
+
+@pytest.mark.story("U207")
+def test_preview_ignores_foreign_sample_base_and_tags(
+    client, db, club, other_club, club_admin, login
+):
+    client = login(club_admin)
+    _plain_item(club, "Mine")
+    foreign = _plain_item(other_club, "Theirs")
+    foreign_tag = ItemTag.objects.create(club=other_club, name="Foreign")
+    content = client.post(
+        _preview_url(club), _preview_data(sample_base=foreign.pk)
+    ).content.decode()
+    assert "Mine of {x}" in content
+    assert "Theirs" not in content
+    response = client.post(_preview_url(club), _preview_data(require_all=[foreign_tag.pk]))
+    assert response.status_code == 200
+    assert "Fix the form to see a preview" in response.content.decode()
+    response = client.post(_preview_url(club), _preview_data(sample_base="abc"))
+    assert response.status_code == 200
+
+
+@pytest.mark.story("U207")
+def test_count_eligible_matches_eligible_bases(db, club):
+    from items.views.enchantments import _count_eligible
+
+    a, b, c, bad = (ItemTag.objects.create(club=club, name=n) for n in "abcd")
+    enc = _make_enchantment(
+        club, name_pattern="{base} +1", require_all=[a], require_any=[b, c], require_none=[bad]
+    )
+    both = _plain_item(club, "Both")
+    both.tags.set([a, b, c])
+    ok = _plain_item(club, "Ok")
+    ok.tags.set([a, c])
+    _plain_item(club, "NoAny").tags.set([a])
+    _plain_item(club, "Forbidden").tags.set([a, b, bad])
+    _plain_item(club, "Retired", retired=True).tags.set([a, b])
+    _plain_item(club, "Magic", rarity="rare").tags.set([a, b])
+    _plain_item(club, "Chest", is_container=True).tags.set([a, b])
+    gen = _plain_item(club, "Gen", base_item=ok, enchantment=enc)
+    gen.tags.set([a, b])
+    from items.enchanting import eligible_bases
+
+    cleaned = {"require_all": [a], "require_any": [b, c], "require_none": [bad]}
+    assert eligible_bases(club, enc).count() == 2
+    assert _count_eligible(club, cleaned) == 2
+
+
+@pytest.mark.story("U208")
+def test_form_pages_have_preview_panel_with_club_bases_only(
+    client, db, club, other_club, club_admin, login
+):
+    client = login(club_admin)
+    _plain_item(club, "Mine")
+    _plain_item(club, "Chest", is_container=True)
+    _plain_item(other_club, "Theirs")
+    enc = _make_enchantment(club, name_pattern="{base} +1")
+    for url in (
+        reverse("items:enchantment_create", args=[club.slug]),
+        reverse("items:enchantment_edit", args=[club.slug, enc.pk]),
+    ):
+        content = client.get(url).content.decode()
+        assert reverse("items:enchantment_preview", args=[club.slug]) in content
+        assert 'name="sample_base"' in content
+        assert "Mine" in content
+        assert "Theirs" not in content
+        assert "Chest" not in content
+
+
+@pytest.mark.story("U207")
+def test_preview_on_edit_pattern_no_false_duplicate_error(client, db, club, club_admin, login):
+    client = login(club_admin)
+    _plain_item(club, "Sword")
+    _make_enchantment(club, name_pattern="{base} of {x}")
+    content = client.post(_preview_url(club), _preview_data()).content.decode()
+    assert "Sword of {x}" in content
+
+
+@pytest.mark.story("U207")
+def test_admin_lists_enchantment(client, db, site_admin):
+    client.force_login(site_admin)
+    response = client.get(reverse("admin:items_enchantment_changelist"))
+    assert response.status_code == 200
