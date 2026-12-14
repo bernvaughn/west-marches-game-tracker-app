@@ -115,6 +115,14 @@
 }
 
 .wm-stock-section { margin-top: var(--wm-space-6); }
+.wm-bulk-tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wm-space-2);
+  align-items: center;
+  margin-bottom: var(--wm-space-2);
+}
+
 @media (max-width: 575.98px) {
   .wm-inline-form .btn, .wm-quest-turnin .btn, td.actions .btn { min-height: var(--wm-size-touch); }
 }

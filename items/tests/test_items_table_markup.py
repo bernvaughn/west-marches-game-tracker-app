@@ -33,7 +33,7 @@ def test_weight_header_off_state(login, club_admin, club, sample_items):
 
     # Find the weight header (5th th in thead)
     headers = table.select("thead th")
-    weight_th = headers[4]  # Name, Rarity, Magic type, Value, Weight
+    weight_th = headers[5]  # Name, Rarity, Magic type, Value, Weight
     assert "Weight" in weight_th.get_text()
 
     # Should have no aria-sort
@@ -68,7 +68,7 @@ def test_weight_header_asc_state(login, club_admin, club, sample_items):
 
     table = soup.select_one("table.wm-items-table")
     headers = table.select("thead th")
-    weight_th = headers[4]
+    weight_th = headers[5]
 
     # Should have aria-sort="ascending"
     assert weight_th.get("aria-sort") == "ascending"
@@ -97,7 +97,7 @@ def test_weight_header_desc_state(login, club_admin, club, sample_items):
 
     table = soup.select_one("table.wm-items-table")
     headers = table.select("thead th")
-    weight_th = headers[4]
+    weight_th = headers[5]
 
     # Should have aria-sort="descending"
     assert weight_th.get("aria-sort") == "descending"
@@ -127,9 +127,9 @@ def test_other_headers_are_plain_text(login, club_admin, club, sample_items):
     table = soup.select_one("table.wm-items-table")
     headers = table.select("thead th")
 
-    # Check each header except Weight (index 4) and Actions (last)
+    # Check each header except Weight (index 5) and Actions (last)
     for i, th in enumerate(headers):
-        if i == 4:  # Weight header - skip, tested separately
+        if i == 5:  # Weight header - skip, tested separately
             continue
         if i == len(headers) - 1:  # Actions header - has visually-hidden span
             continue
@@ -257,8 +257,8 @@ def test_weight_header_with_show_counts(login, club_admin, club, sample_items):
 
     # With show_counts, columns are: Name, Rarity, Magic type,
     # Value, Weight, Characters, Held, Actions
-    # Weight is at index 4
-    weight_th = headers[4]
+    # Weight is at index 5 (after the select column)
+    weight_th = headers[5]
     assert "Weight" in weight_th.get_text()
 
     link = weight_th.find("a")
@@ -266,8 +266,8 @@ def test_weight_header_with_show_counts(login, club_admin, club, sample_items):
     assert "wm-sort-link" in link.get("class", [])
 
     # Characters and Held headers should be plain text
-    chars_th = headers[5]
-    held_th = headers[6]
+    chars_th = headers[6]
+    held_th = headers[7]
     assert chars_th.find("a") is None
     assert held_th.find("a") is None
 
@@ -281,4 +281,8 @@ def test_no_weight_equals_in_markup_desc_mode(login, club_admin, club, sample_it
 
     # The test_weight_sort_toggle_cycles_off_asc_desc asserts "weight=" not in content in desc mode
     # This ensures we don't accidentally include weight= in the off URL
-    assert "weight=" not in content
+    # The admin bulk tag form keeps the page URL in its hidden "next" input.
+    soup = BeautifulSoup(content, "html.parser")
+    for field in soup.select('input[name="next"]'):
+        field.decompose()
+    assert "weight=" not in str(soup)

@@ -326,7 +326,7 @@ def test_manage_lists_every_pet_in_the_club(club, game_master, player, character
     assert "squirrel" in content and "cat" in content
     assert c1.name in content and c2.name in content
     assert "Owned" in content and "Removed" in content
-    assert "50" in content
+    assert "5 sp" in content
 
 
 @pytest.mark.story("U272")

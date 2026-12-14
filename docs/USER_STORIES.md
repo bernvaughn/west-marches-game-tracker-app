@@ -1070,6 +1070,7 @@ A **play session** is one scheduled game night. The club keeps a calendar of the
 - The club home page shows the next session (P4).
 - The page offers a link that adds the club's sessions to a phone or desktop calendar app, read-only, that works without signing in to this site. Anyone holding the link can read the schedule, so an admin can reset it.
   - The feed asks calendar apps to refresh about once a day (`REFRESH-INTERVAL` and `X-PUBLISHED-TTL`, one day). Apple and Outlook follow this hint. Google Calendar ignores it and refreshes on its own schedule.
+- Admins and game masters get an "Add session" button at the top of the page. On a wide screen, the day number of today and each later day opens the new session form with that date filled in.
 - This calendar is separate from the availability agenda (U70), which plans shops, quests, and downtime actions. The agenda now shows sessions (U171).
 
 **P4 Say I'm coming.** As a player, I want to say yes, maybe, or no to a session with one of my characters, so my game master knows who to plan for. *(sessions, player_characters)* *(Replaced by P13, round 25: answers are per player.)*
@@ -4002,6 +4003,8 @@ Design principles:
 
 **A70 Agent proposes character option changes.** As a club admin's agent, I want to propose adding, renaming, reordering, deactivating or reactivating a species, class or background. A club admin approves or undoes the proposal on the review page. Renaming updates the text on characters. Undo is refused when the option changed since, or when a character or starting entry uses an option I added. Only a club admin's connection can propose these changes; a game master's connection is refused with a plain sentence. *(agent_access, character_options)*
 
+**A71 Agent bundles new character options with their starting equipment.** As a club admin's agent, I want to propose a new class or background together with its starting equipment entry in one bundle, so a new option arrives complete. The entry names the new option, so the option need not exist first. One review approves all of it in order, and undo reverses all of it. A name that repeats an existing or sibling option is refused, with every problem listed. Only a club admin's connection can propose a bundle with character options. *(agent_access, character_options)*
+
 Not included: players' agents, spending a player's coins, and anything outside the connecting GM's club.
 
 ## Later
@@ -4097,7 +4100,8 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - Sell junk on the shop page offers only junk the shop buys and says how many were left out. When the shop buys none, it says so and hides the Sell button.
 - Prices shown use the same buy % as the sale.
 - It fits 390 and 1280 wide.
-- Delivered later: "Sell junk" from the character sheet and the dashboard offers only shops that buy at least one junk item.
+- "Sell junk" from the character sheet lists only open shops that buy at least one junk item. Each shop shows the junk it won't take, and a line says how many open shops buy none of it. When no open shop buys any, it says so. With one such shop it opens that shop's Sell junk at once.
+- The dashboard quick action sells to the best open shop that buys at least one junk item, and says how many items were left out.
 
 **U319 Buy list by item tag, with bulk tagging.** As a club admin, I want a buy list entry for an item tag, so a jeweler can take every gem with one entry instead of 53. *(shops, items)*
 - A buy list entry can be an item tag (club item tags, U204), with an optional buy % override. It covers every item with that tag, including items tagged later. Tags match, never the free-text traits field.
@@ -4106,6 +4110,15 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - The shop form can add and remove tag entries.
 - Bulk tagging: in the item catalogue, select several items (for example everything matching a search) and add a tag to all of them at once. Only people who can edit items.
 - Shop departments use the same tags, so a "Gem" tag serves both. Works at 390 and 1280 wide.
+
+**A72 Agents set a shop's buy mode and buy list.** As a game master's agent, I want to set a shop's buy mode and buy list, so I can propose specialist shops. *(agent_access, shops)*
+- `propose_shop` and bundle shops accept the buy mode and buy list entries (items by id or bundle temp id, tags by name, optional buy %).
+- `propose_shop_stock` can change the mode and buy list of an existing shop (add, change, remove).
+- `get_shop` returns the mode and the buy list.
+- `validate` checks them and reports all problems.
+- Admin review shows before and after. Nothing applies until approved. Undo restores the earlier mode and list.
+- `describe_mcp` documents it.
+- Buy list entries name an item by id (or bundle temp id) or a tag by name, with an optional buy %. `propose_shop_stock` adds, changes and removes entries by item id or tag name.
 
 ## Round 53: session defaults (2026-12-14)
 

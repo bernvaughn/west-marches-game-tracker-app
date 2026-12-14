@@ -26,6 +26,7 @@ from shops.services import (
 from shops.street_kinds import street_kind_enabled
 from shops.town import town_places
 from shops.views.browse import STREET_ROW, effective_gaps, street_lots, street_stalls
+from shops.views.manage_enchantments import line_rows
 
 PLACE_KINDS = ("shop", "quest", "downtime", "cartographer", "graveyard")
 
@@ -265,7 +266,9 @@ def shop_edit(request, club_slug, shop_id):
             }
         )
     return render(
-        request, "shops/manage/shop_form.html", {"form": form, "shop": shop, "rows": rows}
+        request,
+        "shops/manage/shop_form.html",
+        {"form": form, "shop": shop, "rows": rows, "enchantment_rows": line_rows(shop)},
     )
 
 

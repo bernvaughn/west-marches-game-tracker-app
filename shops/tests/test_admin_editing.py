@@ -78,6 +78,10 @@ class TestShopAdminEditing:
             "stock-0-sell_percent": "",
             "stock-0-buy_percent": "",
             "stock-0-id": ShopStock.objects.get(shop=shop, item=item).pk,
+            "enchantment_lines-TOTAL_FORMS": "0",
+            "enchantment_lines-INITIAL_FORMS": "0",
+            "enchantment_lines-MIN_NUM_FORMS": "0",
+            "enchantment_lines-MAX_NUM_FORMS": "1000",
         }
         response = client.post(url, data)
         assert response.status_code == 302

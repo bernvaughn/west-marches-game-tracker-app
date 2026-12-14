@@ -11,7 +11,10 @@
 </form>
 {% endblock %}
 {% block title %}Sell junk{% endblock %}
-{% block body %}{% include "shops/sell/_junk_body.html" with form_url=form_url %}{% endblock %}
+{% block body %}{% if no_buyer %}
+{% if error %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">{% include "components/icon.html" with name="x-octagon-fill" %}<div>{{ error }}</div></div>{% endif %}
+{% include "components/empty_state.html" with text="No open shop buys any of your junk." icon="bag" %}
+{% else %}{% include "shops/sell/_junk_body.html" with form_url=form_url %}{% endif %}{% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
 {% if character and rows %}<button class="btn btn-primary" type="submit">Sell ticked items</button>{% endif %}

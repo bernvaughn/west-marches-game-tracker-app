@@ -5,6 +5,13 @@ from django.db import transaction
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, validate_name
 from .downtime_action import _date_iso, _parse_date
+from .shop_buy_list import (
+    buy_list_state,
+    buy_list_text,
+    clean_buy_list,
+    clean_buy_mode,
+    resolve_buy_list,
+)
 
 # The 11 form fields that validate accepts and returns
 _SHOP_FIELDS = [
@@ -23,7 +30,7 @@ _SHOP_FIELDS = [
 
 # Optional shorthand / extra fields. Not Shop fields; never passed to Shop.objects.create.
 _DATE_FIELDS = ["start_date", "end_date"]
-_EXTRA_FIELDS = ["departments"]
+_EXTRA_FIELDS = ["departments", "buy_mode", "buy_list"]
 
 # Optional departments field: list of club item tag names (max 12, case-insensitive).
 _DEPARTMENTS_FIELD = "departments"
@@ -104,6 +111,14 @@ def validate(club, raw: dict) -> dict:
                             departments_cleaned = [tag.name for tag in tags]
                         # Empty list: departments_cleaned stays None, so no key in result
 
+    # Buy mode and buy list (A72). Problems join the same error dict.
+    buy_mode = "everything"
+    if "buy_mode" in raw:
+        buy_mode = clean_buy_mode(raw["buy_mode"], errors) or "everything"
+    buy_list_cleaned = None
+    if "buy_list" in raw:
+        buy_list_cleaned = clean_buy_list(club, raw["buy_list"], errors)
+
     # Blank look values fall back to the model default (parchment / hooded_trader /
     # general_store) so an explicit blank means "use the default".
     data = dict(raw)
@@ -112,6 +127,8 @@ def validate(club, raw: dict) -> dict:
             data.pop(field, None)
     # Remove departments from data passed to ShopForm (not a Shop field)
     data.pop(_DEPARTMENTS_FIELD, None)
+    # buy_list is not a form field. buy_mode stays: ShopForm ignores it today.
+    data.pop("buy_list", None)
 
     # Start with model defaults for optional fields
     defaults = {}
@@ -207,6 +224,10 @@ def validate(club, raw: dict) -> dict:
     result = {k: cleaned[k] for k in _SHOP_FIELDS if k in cleaned}
     if departments_cleaned:
         result["departments"] = departments_cleaned
+    if "buy_mode" in raw:
+        result["buy_mode"] = buy_mode
+    if buy_list_cleaned:
+        result["buy_list"] = buy_list_cleaned
     if start_date is not None:
         result["start_date"] = _date_iso(start_date)
     if end_date is not None:
@@ -281,7 +302,7 @@ def apply(change, actor):
     Re-validates departments at apply time (retired check).
     """
     from shops.departments import set_departments
-    from shops.models import Rotation, Shop
+    from shops.models import Rotation, Shop, ShopBuyEntry, ShopBuyTagEntry
 
     fields = {k: change.effective_payload[k] for k in _SHOP_FIELDS}
 
@@ -294,9 +315,24 @@ def apply(change, actor):
     # pending with nothing created.
     tags = _department_tags(change, change.effective_payload.get("departments"))
 
-    shop = Shop.objects.create(club=change.club, **fields)
+    buy_list = change.effective_payload.get("buy_list")
+    item_rows, tag_rows = resolve_buy_list(change.club, buy_list)
+
+    buy_mode = change.effective_payload.get("buy_mode") or Shop.BuyMode.EVERYTHING
+    shop = Shop.objects.create(club=change.club, buy_mode=buy_mode, **fields)
+    ShopBuyEntry.objects.bulk_create(
+        ShopBuyEntry(shop=shop, item=item, buy_percent=pct) for item, pct in item_rows
+    )
+    ShopBuyTagEntry.objects.bulk_create(
+        ShopBuyTagEntry(shop=shop, tag=tag, buy_percent=pct) for tag, pct in tag_rows
+    )
 
     applied = _shop_fields(shop)
+    # Kept only when set, so a plain shop stores the same fields as before.
+    if shop.buy_mode != Shop.BuyMode.EVERYTHING:
+        applied["buy_mode"] = shop.buy_mode
+    if item_rows or tag_rows:
+        applied["buy_list_state"] = buy_list_state(shop)
     if tags:
         from shops.departments import set_departments
 
@@ -368,6 +404,13 @@ def undo(change, actor) -> None:
     applied_tag_ids = change.applied.get("department_tag_ids") or []
     live_tag_ids = list(shop.departments.order_by("position").values_list("tag_id", flat=True))
     if applied_tag_ids != live_tag_ids:
+        raise ChangeNotUndoable("The shop was edited after it was created")
+
+    # Refuse if the buy mode or buy list changed. Old changes stored neither:
+    # they compare against "everything" and an empty list.
+    applied_mode = change.applied.get("buy_mode", "everything")
+    applied_list = change.applied.get("buy_list_state") or {"items": [], "tags": []}
+    if shop.buy_mode != applied_mode or buy_list_state(shop) != applied_list:
         raise ChangeNotUndoable("The shop was edited after it was created")
 
     # 4. Refuse if the shop has stock.
@@ -446,6 +489,14 @@ def diff(change) -> list[DiffRow]:
     for field_key, label, fmt in field_order:
         after = payload.get(field_key, "")
         rows.append(DiffRow(label=label, before="", after=fmt(after)))
+
+    # Buy mode and buy list rows (A72)
+    if "buy_mode" in payload:
+        mode = payload["buy_mode"]
+        mode_labels = dict(Shop.BuyMode.choices)
+        rows.append(DiffRow(label="Buy mode", before="", after=str(mode_labels.get(mode, mode))))
+    if payload.get("buy_list"):
+        rows.append(DiffRow(label="Buy list", before="", after=buy_list_text(payload["buy_list"])))
 
     # Departments row (only when the proposal carries the key)
     departments = payload.get("departments")

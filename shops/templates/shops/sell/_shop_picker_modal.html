@@ -3,9 +3,12 @@
 {% block body %}
 {% if no_shops %}
   {% include "components/empty_state.html" with text="No shops are open right now." icon="bag" %}
+{% elif no_buyer %}
+  {% include "components/empty_state.html" with text="No open shop buys any of your junk." icon="bag" %}
 {% else %}
+  {% if refusing %}<p class="wm-sheet-note" role="status">{{ refusing }} open shop{{ refusing|pluralize }} won't buy any of your junk.</p>{% endif %}
   <div class="wm-shop-picker">
-    {% for shop in open_shops %}
+    {% for offer in offers %}{% with shop=offer.shop %}
       <a class="btn btn-outline-secondary w-100 text-start mb-2"
          href="{% url 'shops:sell_junk' request.club.slug shop.pk %}"
          hx-get="{% url 'shops:sell_junk' request.club.slug shop.pk %}"
@@ -13,8 +16,9 @@
          hx-swap="innerHTML"
          data-app-modal>
         {{ shop.name }}{% if shop.keeper_name %} ({{ shop.keeper_name }}){% endif %}
+        {% if offer.refused %}<span class="d-block small text-muted text-wrap">Won't buy: {{ offer.refused }}</span>{% endif %}
       </a>
-    {% endfor %}
+    {% endwith %}{% endfor %}
   </div>
 {% endif %}
 {% endblock %}

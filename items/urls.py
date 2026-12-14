@@ -14,6 +14,7 @@ urlpatterns = [
     # Spell scroll import (club admin only)
     path("spell-scrolls/", spell_scroll_views.spell_scrolls, name="spell_scrolls"),
     # Tag management (club admin only)
+    path("bulk-tag/", tag_views.bulk_tag, name="bulk_tag"),
     path("tags/", tag_views.tag_list, name="tags"),
     path("tags/new/", tag_views.tag_create, name="tag_create"),
     path("tags/<int:pk>/rename/", tag_views.tag_rename, name="tag_rename"),

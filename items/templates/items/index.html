@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% load coins %}
 {% load weights %}
 {% load loot_tags %}
@@ -59,11 +60,31 @@
 {% if searching %}
 <p role="status">{{ result_count }} item{{ result_count|pluralize }} match{{ result_count|pluralize:"es," }} "{{ q }}".</p>
 {% endif %}
+{% if is_admin %}
+<form method="post" action="{% url 'items:bulk_tag' club.slug %}" class="wm-bulk-tag" data-wm-bulk-limit="{{ bulk_tag_limit }}">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="wm-bulk-tag-bar no-print">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-wm-check-all data-wm-check-all-for="items" hidden>Select all</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-wm-check-none data-wm-check-all-for="items" hidden>Clear</button>
+    {% if bulk_tags %}
+    <label for="id_bulk_tag" class="form-label mb-0">Tag</label>
+    <select name="tag" id="id_bulk_tag" class="form-select form-select-sm w-auto">
+      {% for t in bulk_tags %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Add tag</button>
+    {% else %}
+    <span>No active tags. <a href="{% url 'items:tags' club.slug %}">Manage tags</a></span>
+    {% endif %}
+  </div>
+  <p class="text-danger" data-wm-bulk-limit-line role="alert" hidden>Tick at most {{ bulk_tag_limit }} items at a time. Search to narrow the list.</p>
+{% endif %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-items-table">
-  <thead><tr><th>Name</th><th class="wm-col-optional">Rarity</th><th class="wm-col-optional">Magic type</th><th class="num">Value</th><th class="num wm-col-optional"{% if weight_sort == 'asc' %} aria-sort="ascending"{% elif weight_sort == 'desc' %} aria-sort="descending"{% endif %}><a href="{% if weight_sort == 'asc' %}{{ weight_desc_url }}{% elif weight_sort == 'desc' %}{{ weight_off_url }}{% else %}{{ weight_asc_url }}{% endif %}" class="wm-sort-link"{% if weight_sort == 'asc' %} aria-label="Weight, sorted ascending. Sort descending"{% elif weight_sort == 'desc' %} aria-label="Weight, sorted descending. Clear sort"{% else %} aria-label="Sort by weight"{% endif %}>{% if weight_sort == 'asc' %}{% include "components/icon.html" with name="sort-up" %}{% elif weight_sort == 'desc' %}{% include "components/icon.html" with name="sort-down" %}{% else %}{% include "components/icon.html" with name="arrow-down-up" %}{% endif %} Weight</a></th>{% if show_counts %}<th class="num wm-col-optional">Characters</th><th class="num wm-col-optional">Held</th>{% endif %}{% feature_on "shops" %}<th class="actions"><span class="visually-hidden">Where to buy</span></th>{% endfeature_on %}</tr></thead>
+  <thead><tr>{% if is_admin %}<th><span class="visually-hidden">Select</span></th>{% endif %}<th>Name</th><th class="wm-col-optional">Rarity</th><th class="wm-col-optional">Magic type</th><th class="num">Value</th><th class="num wm-col-optional"{% if weight_sort == 'asc' %} aria-sort="ascending"{% elif weight_sort == 'desc' %} aria-sort="descending"{% endif %}><a href="{% if weight_sort == 'asc' %}{{ weight_desc_url }}{% elif weight_sort == 'desc' %}{{ weight_off_url }}{% else %}{{ weight_asc_url }}{% endif %}" class="wm-sort-link"{% if weight_sort == 'asc' %} aria-label="Weight, sorted ascending. Sort descending"{% elif weight_sort == 'desc' %} aria-label="Weight, sorted descending. Clear sort"{% else %} aria-label="Sort by weight"{% endif %}>{% if weight_sort == 'asc' %}{% include "components/icon.html" with name="sort-up" %}{% elif weight_sort == 'desc' %}{% include "components/icon.html" with name="sort-down" %}{% else %}{% include "components/icon.html" with name="arrow-down-up" %}{% endif %} Weight</a></th>{% if show_counts %}<th class="num wm-col-optional">Characters</th><th class="num wm-col-optional">Held</th>{% endif %}{% feature_on "shops" %}<th class="actions"><span class="visually-hidden">Where to buy</span></th>{% endfeature_on %}</tr></thead>
   <tbody>
   {% for i in items %}
     <tr>
+      {% if is_admin %}<td><input class="form-check-input" type="checkbox" name="items" value="{{ i.pk }}" aria-label="Select {{ i.name }}"></td>{% endif %}
       <td><a href="{% url 'items:detail' club.slug i.pk %}">{% if i.symbol %}<span class="wm-item-symbol" aria-hidden="true">{{ i.symbol }}</span> {% endif %}{{ i.name }}</a>{% if i.retired %} {% include "components/badge.html" with status="neutral" text="Retired" %}{% endif %}{% if i.no_starting_equipment %} {% include "components/badge.html" with status="neutral" text="Not starting equipment" %}{% endif %}{% if i.traits %}<div class="small text-muted">{{ i.traits|truncatewords:12 }}</div>{% endif %}{% if i.tags.all %}<div class="no-print">{% for t in i.tags.all %}{% include "components/badge.html" with status="neutral" text=t.name %}{% endfor %}</div>{% endif %}{% with r=i|coin_range %}{% if r %}<div class="small text-muted">Coins: {{ r }}</div>{% endif %}{% endwith %}{% url 'items:details_modal' club.slug i.pk as modal_url %}<a class="wm-item-info no-print" href="{% url 'items:detail' club.slug i.pk %}" hx-get="{{ modal_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Details for {{ i.name }}">{% include "components/icon.html" with name="info-circle" %}</a></td>
       <td class="wm-col-optional">{{ i.get_rarity_display|default:"—" }}</td>
       <td class="wm-col-optional">{{ i.get_magic_type_display|default:"—" }}</td>
@@ -73,8 +94,13 @@
       <td class="actions">{% feature_on "shops" %}{% if i.for_sale and not i.retired %}{% url 'items:where_to_buy' club.slug i.pk as wtb_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ wtb_url }}" hx-get="{{ wtb_url }}" hx-target="#app-modal .modal-content" data-app-modal data-wm-tooltip title="Where to buy" aria-label="Where to buy {{ i.name }}">{% include "components/icon.html" with name="shop" %}</a>{% endif %}{% endfeature_on %}</td>
     </tr>
   {% empty %}
-    {% include "components/data_table_empty.html" with cols=show_counts|yesno:"8,6" text=empty_text action_url=clear_url action_label="Clear" %}
+    {% include "components/data_table_empty.html" with cols=table_cols text=empty_text action_url=clear_url action_label="Clear" %}
   {% endfor %}
   </tbody>
 </table></div>
+{% if is_admin %}</form>{% endif %}
 {% endblock %}
+{% block extra_scripts %}{% if is_admin %}
+<script src="{% static 'js/check_all.js' %}" defer></script>
+<script src="{% static 'js/bulk_tag.js' %}" defer></script>
+{% endif %}{% endblock %}

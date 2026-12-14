@@ -443,7 +443,7 @@ def test_weight_sort_link_keeps_two_tags(login, club_admin, club, items_with_tag
     # Find the weight sort link header cell
     table = soup.select_one("table.wm-items-table")
     headers = table.select("thead th")
-    weight_th = headers[4]
+    weight_th = headers[5]
     link = weight_th.find("a")
     assert link is not None
 
