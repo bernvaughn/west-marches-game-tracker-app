@@ -18,11 +18,6 @@ BATCH_DATE = datetime.date(2026, 5, 1)
 
 
 @pytest.fixture
-def gm_client(login, game_master):
-    return login(game_master)
-
-
-@pytest.fixture
 def batch(club, game_master, gm_connection, character, item):
     b = ProposedBatch.objects.create(
         club=club,

@@ -14,11 +14,6 @@ def _url(name, club, *args):
     return reverse(f"quests:{name}", args=[club.slug, *args])
 
 
-@pytest.fixture
-def admin_client(login, club_admin):
-    return login(club_admin)
-
-
 def _quest_post(building=None, **over):
     data = {
         "name": "Test quest",
@@ -55,8 +50,8 @@ def _checked_value(html):
 
 
 @pytest.mark.story("U244")
-def test_new_quest_form_lists_all_buildings_default_guild_hall(admin_client, club, item):
-    resp = admin_client.get(_url("create", club))
+def test_new_quest_form_lists_all_buildings_default_guild_hall(club_admin_client, club, item):
+    resp = club_admin_client.get(_url("create", club))
     assert resp.status_code == 200
     radios = _building_radios(resp.content.decode())
     assert len(radios) == len(Building.choices)
@@ -67,8 +62,8 @@ def test_new_quest_form_lists_all_buildings_default_guild_hall(admin_client, clu
 
 
 @pytest.mark.story("U244")
-def test_new_quest_modal_lists_all_buildings_default_guild_hall(admin_client, club, item):
-    resp = admin_client.get(_url("create", club), **HX)
+def test_new_quest_modal_lists_all_buildings_default_guild_hall(club_admin_client, club, item):
+    resp = club_admin_client.get(_url("create", club), **HX)
     assert resp.status_code == 200
     radios = _building_radios(resp.content.decode())
     assert len(radios) == len(Building.choices)
@@ -76,8 +71,8 @@ def test_new_quest_modal_lists_all_buildings_default_guild_hall(admin_client, cl
 
 
 @pytest.mark.story("U244")
-def test_post_saves_chosen_building(admin_client, club, item):
-    resp = admin_client.post(
+def test_post_saves_chosen_building(club_admin_client, club, item):
+    resp = club_admin_client.post(
         _url("create", club),
         _quest_post(building=Building.SMITHY.value, **{"req-0-item": item.pk}),
     )
@@ -86,24 +81,24 @@ def test_post_saves_chosen_building(admin_client, club, item):
 
 
 @pytest.mark.story("U244")
-def test_post_blank_saves_default_guild_hall(admin_client, club, item):
-    resp = admin_client.post(_url("create", club), _quest_post(**{"req-0-item": item.pk}))
+def test_post_blank_saves_default_guild_hall(club_admin_client, club, item):
+    resp = club_admin_client.post(_url("create", club), _quest_post(**{"req-0-item": item.pk}))
     assert resp.status_code == 302, resp.content.decode()
     assert Quest.objects.get().building == Building.GUILD_HALL.value
 
 
 @pytest.mark.story("U244")
-def test_edit_shows_stored_building(admin_client, club, quest, item):
+def test_edit_shows_stored_building(club_admin_client, club, quest, item):
     quest.building = Building.TOWER.value
     quest.save()
-    resp = admin_client.get(_url("edit", club, quest.pk))
+    resp = club_admin_client.get(_url("edit", club, quest.pk))
     assert resp.status_code == 200
     assert _checked_value(resp.content.decode()) == Building.TOWER.value
 
 
 @pytest.mark.story("U244")
-def test_bad_building_key_is_form_error(admin_client, club, item):
-    resp = admin_client.post(
+def test_bad_building_key_is_form_error(club_admin_client, club, item):
+    resp = club_admin_client.post(
         _url("create", club),
         _quest_post(building="not_a_building", **{"req-0-item": item.pk}),
     )

@@ -18,11 +18,6 @@ def u(name, club, *ids):
 
 
 @pytest.fixture
-def admin_client(club_admin, login):
-    return login(club_admin)
-
-
-@pytest.fixture
 def stacked_item(club):
     """A stacked item (e.g., arrows) with value."""
     return Item.objects.create(
@@ -78,10 +73,12 @@ def test_stock_add_form_allows_multiple_stacked_bundles(club, shop, stacked_item
 
 
 @pytest.mark.story("S5")
-def test_saved_stock_data_identical_to_before(admin_client, club, shop, plain_item):
+def test_saved_stock_data_identical_to_before(club_admin_client, club, shop, plain_item):
     """POSTing to stock_add saves the same data as before the picker change."""
     url = u("stock_add", club, shop.pk)
-    response = admin_client.post(url, {"item": plain_item.pk, "quantity": "3", "bundle_units": "1"})
+    response = club_admin_client.post(
+        url, {"item": plain_item.pk, "quantity": "3", "bundle_units": "1"}
+    )
     assert response.status_code == 302
 
     stock = ShopStock.objects.get(shop=shop, item=plain_item)
@@ -92,10 +89,10 @@ def test_saved_stock_data_identical_to_before(admin_client, club, shop, plain_it
 
 
 @pytest.mark.story("S5")
-def test_stock_add_page_renders_picker_widget(admin_client, club, shop):
+def test_stock_add_page_renders_picker_widget(club_admin_client, club, shop):
     """The stock add page renders the picker widget (search input, hidden input)."""
     url = u("stock_add", club, shop.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     html = response.content.decode()
@@ -109,10 +106,10 @@ def test_stock_add_page_renders_picker_widget(admin_client, club, shop):
 
 
 @pytest.mark.story("S5")
-def test_browse_catalogue_button_still_works(admin_client, club, shop):
+def test_browse_catalogue_button_still_works(club_admin_client, club, shop):
     """The 'New item' button (create new item) is still present and functional."""
     url = u("stock_add", club, shop.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     # The button to create a new item is still there (URL is /c/<club>/items/new/)
@@ -121,23 +118,29 @@ def test_browse_catalogue_button_still_works(admin_client, club, shop):
 
 
 @pytest.mark.story("S5")
-def test_stock_add_form_validation_unchanged(admin_client, club, shop, plain_item, stacked_item):
+def test_stock_add_form_validation_unchanged(
+    club_admin_client, club, shop, plain_item, stacked_item
+):
     """Form validation works identically to before."""
     url = u("stock_add", club, shop.pk)
 
     # Valid submission with plain item
-    response = admin_client.post(url, {"item": plain_item.pk, "quantity": "5", "bundle_units": "1"})
+    response = club_admin_client.post(
+        url, {"item": plain_item.pk, "quantity": "5", "bundle_units": "1"}
+    )
     assert response.status_code == 302
 
     # Duplicate non-stacked item rejected
-    response = admin_client.post(url, {"item": plain_item.pk, "quantity": "2", "bundle_units": "1"})
+    response = club_admin_client.post(
+        url, {"item": plain_item.pk, "quantity": "2", "bundle_units": "1"}
+    )
     assert response.status_code == 200
     form = response.context["form"]
     assert form.errors
 
     # Non-stacked item with bundle_units != 1 rejected (use a different plain item)
     plain_item_2 = Item.objects.create(club=club, name="Dagger", value_cp=200)
-    response = admin_client.post(
+    response = club_admin_client.post(
         url, {"item": plain_item_2.pk, "quantity": "1", "bundle_units": "5"}
     )
     assert response.status_code == 200
@@ -145,7 +148,7 @@ def test_stock_add_form_validation_unchanged(admin_client, club, shop, plain_ite
     assert "bundle_units" in form.errors
 
     # Stacked item with bundle_units > 1 accepted
-    response = admin_client.post(
+    response = club_admin_client.post(
         url, {"item": stacked_item.pk, "quantity": "10", "bundle_units": "20"}
     )
     assert response.status_code == 302
