@@ -1,5 +1,7 @@
 """Tests for the weight column in the item catalogue (U166)."""
 
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -164,7 +166,8 @@ def test_weight_sort_toggle_cycles_off_asc_desc(login, club_admin, club, weighte
     # Desc
     r = c.get(url("index", club) + "?weight=desc")
     content = r.content.decode()
-    # Link should go to off (no weight param)
+    # Link should go to off (no weight param). The bulk tag form keeps the page URL.
+    content = re.sub(r'<input[^>]*name="next"[^>]*>', "", content)
     assert "weight=" not in content
 
 

@@ -52,6 +52,7 @@ from ..services import (
 )
 from ..usage import ownership_counts
 from ..weights import weight_per_unit_key
+from .tags import BULK_TAG_LIMIT
 
 
 @method_decorator(club_member_required, name="dispatch")
@@ -202,6 +203,13 @@ class IndexView(ClubScopedMixin, PermissionMixin, View):
                 "empty_text": empty_text,
                 "tag_options": tag_options,
                 "selected_tag_ids": valid_tag_ids,
+                "bulk_tags": (
+                    ItemTag.objects.filter(club=request.club, retired=False).order_by("name")
+                    if is_admin
+                    else ItemTag.objects.none()
+                ),
+                "bulk_tag_limit": BULK_TAG_LIMIT,
+                "table_cols": 6 + (2 if show_counts else 0) + (1 if is_admin else 0),
             },
         )
 

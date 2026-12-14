@@ -1,16 +1,19 @@
 """Views for managing item tags (club admin only)."""
 
 from django.contrib import messages
+from django.core.exceptions import TooManyFieldsSent
 from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
-from items.models import ItemTag
+from items.enchanting import is_generated
+from items.models import Item, ItemTag
 from items.services import _gate_choices_for_tag, _gate_refusal_message
 from items.tag_forms import ItemTagForm
 from items.where_used import tag_usage
@@ -170,3 +173,76 @@ def tag_delete(request, pk, club_slug=None):
     if is_htmx(request):
         return hx_response(trigger={"tagsChanged": True, "appModalClose": True})
     return redirect("items:tags", club_slug=request.club.slug)
+
+
+BULK_TAG_LIMIT = 500
+
+
+def _count_text(n):
+    return f"{n} item" if n == 1 else f"{n} items"
+
+
+def _bulk_redirect(request):
+    target = request.POST.get("next") if not _too_many(request) else None
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(target)
+    return redirect("items:index", club_slug=request.club.slug)
+
+
+def _too_many(request):
+    try:
+        request.POST  # noqa: B018
+    except TooManyFieldsSent:
+        return True
+    return False
+
+
+@club_admin_required
+@require_POST
+def bulk_tag(request, club_slug=None):
+    """Add one active club tag to the ticked items."""
+    try:
+        raw_ids = request.POST.getlist("items")
+        tag_pk = request.POST.get("tag", "")
+    except TooManyFieldsSent:
+        messages.error(
+            request, f"Tick at most {BULK_TAG_LIMIT} items at a time. Search to narrow the list."
+        )
+        return _bulk_redirect(request)
+    ids = set()
+    for raw in raw_ids:
+        try:
+            ids.add(int(raw))
+        except (TypeError, ValueError):
+            continue
+    if not ids:
+        messages.error(request, "Tick at least one item.")
+        return _bulk_redirect(request)
+    if len(ids) > BULK_TAG_LIMIT:
+        messages.error(
+            request, f"Tick at most {BULK_TAG_LIMIT} items at a time. Search to narrow the list."
+        )
+        return _bulk_redirect(request)
+    tag = None
+    if tag_pk.isdigit():
+        tag = ItemTag.objects.filter(club=request.club, retired=False, pk=int(tag_pk)).first()
+    if tag is None:
+        messages.error(request, "Choose an active tag.")
+        return _bulk_redirect(request)
+    items = list(Item.objects.filter(club=request.club, pk__in=ids))
+    have = set(tag.items.filter(pk__in=[i.pk for i in items]).values_list("pk", flat=True))
+    skipped = [i for i in items if is_generated(i)]
+    already = [i for i in items if not is_generated(i) and i.pk in have]
+    to_add = [i for i in items if not is_generated(i) and i.pk not in have]
+    if to_add:
+        with transaction.atomic():
+            tag.items.add(*to_add)
+    parts = [f"Tagged {_count_text(len(to_add))} with {tag.name}."]
+    if already:
+        parts.append(f"{len(already)} already had it.")
+    if skipped:
+        parts.append(f"{len(skipped)} skipped: generated items take their tags from the base item.")
+    messages.success(request, " ".join(parts))
+    return _bulk_redirect(request)

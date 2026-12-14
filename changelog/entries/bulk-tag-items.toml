@@ -1,0 +1,3 @@
+summary = "In the item catalogue, club admins can tick items, or select all search results, and add one tag to all of them at once."
+audience = "admin"
+stories = ["U319"]

@@ -1,5 +1,7 @@
 """Tests for the item catalogue search feature."""
 
+import re
+
 import pytest
 from django.urls import reverse
 from django.utils.html import escape
@@ -515,6 +517,8 @@ def test_sort_links_carry_q(login, club_admin, club):
     assert r3.status_code == 200
     content3 = r3.content.decode()
     assert "?q=test" in content3
+    # The bulk tag form keeps the page URL in a hidden "next" input.
+    content3 = re.sub(r'<input[^>]*name="next"[^>]*>', "", content3)
     assert "weight=" not in content3  # off link has no weight param
 
 
