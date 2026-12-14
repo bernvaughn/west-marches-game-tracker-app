@@ -11,11 +11,6 @@ pytestmark = [pytest.mark.story("A4"), pytest.mark.django_db]
 
 
 @pytest.fixture
-def gm_client(login, game_master):
-    return login(game_master)
-
-
-@pytest.fixture
 def batch_with_lines(club, game_master, gm_connection, character):
     """Create a batch with different line types for testing."""
     b = ProposedBatch.objects.create(

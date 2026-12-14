@@ -50,11 +50,12 @@ def format_vs_base_text(vs_base_cp):
 
 
 def buy_price(shop, item):
-    stock = ShopStock.objects.filter(shop=shop, item=item).order_by("bundle_units").first()
-    if stock is not None and stock.buy_percent is not None:
-        percent = stock.buy_percent
-    else:
-        percent = shop.buy_percent
+    """Price of one unit the shop pays, or 0 when its buy mode refuses the item."""
+    from shops.buy_rules import buy_percent_for
+
+    percent = buy_percent_for(shop, item)
+    if percent is None:
+        return 0
     return percent_price(item.value_cp, percent)
 
 

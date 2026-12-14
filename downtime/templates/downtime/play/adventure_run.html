@@ -5,21 +5,28 @@
 {% url 'downtime:play' club.slug as play_url %}
 {% include "components/page_header.html" with title="Adventure" subtitle=action.name back_url=play_url back_label="Back to Downtime" %}
 <div class="wm-chalkboard">
+  {% if steps %}
+    <div class="mb-3">
+      <h5>Your choices so far</h5>
+      <ol class="list-unstyled">
+        {% for step in steps %}
+          <li>{{ step.prompt_text }} &mdash; <strong>{{ step.choice_label }}</strong></li>
+        {% endfor %}
+      </ol>
+    </div>
+  {% endif %}
   <div class="wm-chalk-header">
     <h4>Current Prompt: {{ prompt.text }}</h4>
     <ul class="list-unstyled">
-      {% for cs in choice_states %}
-        <li>
-          {% if cs.state == "locked" %}
-            <span class="text-muted">Needs: {{ cs.requirement }}</span><br>
-          {% elif cs.state == "hidden" %}
-            <span class="text-secondary">Hidden</span><br>
-          {% endif %}
+      {% for cs in visible_choices %}
+        <li data-choice-id="{{ cs.choice.id }}">
           {% if cs.state == "open" %}
             <button type="submit" class="btn btn-sm btn-link choose-btn" form="choice-form" name="choice_id" value="{{ cs.choice.id }}">{{ cs.choice.label }}</button>
           {% else %}
+            <span class="text-muted">Needs: {{ cs.requirement }}</span><br>
             <span class="text-secondary">{{ cs.choice.label }}</span>
           {% endif %}
+          {% include "downtime/play/_card_awards.html" with awards=cs.awards for_choice=True %}
         </li>
       {% endfor %}
     </ul>

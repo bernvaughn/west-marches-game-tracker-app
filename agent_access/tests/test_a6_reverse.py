@@ -13,11 +13,6 @@ pytestmark = [pytest.mark.story("A6"), pytest.mark.django_db]
 
 
 @pytest.fixture
-def gm_client(login, game_master):
-    return login(game_master)
-
-
-@pytest.fixture
 def character2(club, other_player):
     owner = Membership.objects.get(user=other_player, club=club)
     return Character.objects.create(club=club, owner=owner, name="Bram")

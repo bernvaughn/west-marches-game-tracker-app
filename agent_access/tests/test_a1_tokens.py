@@ -22,11 +22,6 @@ def revoke_url(club, pk):
 
 
 @pytest.fixture
-def gm_client(login, game_master):
-    return login(game_master)
-
-
-@pytest.fixture
 def second_gm(club):
     user = User.objects.create_user("gm3@example.com", password="pw", display_name="GM Three")
     Membership.objects.create(user=user, club=club, is_game_master=True)

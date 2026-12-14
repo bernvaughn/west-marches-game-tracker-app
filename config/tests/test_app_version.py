@@ -132,12 +132,13 @@ def test_footer_shows_version_for_signed_in_user(client, settings, player, login
 
 
 @pytest.mark.django_db
-def test_footer_no_version_element_when_empty(client, settings):
+def test_footer_shows_whats_new_link_when_no_version(client, settings):
     settings.APP_VERSION = ""
     resp = client.get(reverse("about"))
     assert resp.status_code == 200
     html = resp.content.decode()
-    assert "wm-site-footer-version" not in html
+    assert "wm-site-footer-version" in html
+    assert "What's new" in html
 
 
 # .gitignore tests

@@ -30,6 +30,7 @@ def build_junk_rows(character, shop, posted: dict[str, Any] | None = None) -> li
     # Lazy imports to avoid circular dependency
     from player_characters.junk import junk_rows
     from quests.services import needed_by_open_quests
+    from shops.buy_rules import shop_buys
     from shops.selling import sale_total
 
     rows = junk_rows(character)
@@ -40,8 +41,9 @@ def build_junk_rows(character, shop, posted: dict[str, Any] | None = None) -> li
         quantity = r.quantity
         if posted is not None:
             quantity = posted["quantities"].get(r.item.pk, quantity)
-        line_total = sale_total(shop, r.item, quantity)
-        ticked = not quests
+        refused = not shop_buys(shop, r.item)
+        line_total = 0 if refused else sale_total(shop, r.item, quantity)
+        ticked = not quests and not refused
         if posted is not None:
             ticked = str(r.item.pk) in posted["ticked"]
         out.append(
@@ -49,6 +51,7 @@ def build_junk_rows(character, shop, posted: dict[str, Any] | None = None) -> li
                 "item": r.item,
                 "junk": r.quantity,
                 "line_total": line_total,
+                "refused": refused,
                 "pays_zero": line_total == 0,
                 "quests": quests,
                 "ticked": ticked,
@@ -76,6 +79,7 @@ def parse_sell_form(data, character, shop) -> tuple[list, str | None, dict]:
     # Lazy imports to avoid circular dependency
     from items.services import StackedPricingService
     from player_characters.junk import junk_rows
+    from shops.buy_rules import shop_buys
     from shops.selling import sale_total
 
     junk = {r.item.pk: r for r in junk_rows(character)}
@@ -96,6 +100,8 @@ def parse_sell_form(data, character, shop) -> tuple[list, str | None, dict]:
         quantity = quantities.get(pk)
         if quantity is None or not 1 <= quantity <= row.quantity:
             return [], f"{row.item}: choose a quantity from 1 to {row.quantity}.", posted
+        if not shop_buys(shop, row.item):
+            return [], f"{shop} does not buy {row.item}.", posted
         if row.item.is_stacked and sale_total(shop, row.item, quantity) == 0:
             unit_text = StackedPricingService.unit_label(row.item, quantity)
             message = f"{unit_text} is worth less than 1 cp here. Set it aside instead."

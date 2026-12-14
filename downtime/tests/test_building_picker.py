@@ -14,11 +14,6 @@ def _url(name, club, *args):
     return reverse(f"downtime:{name}", args=[club.slug, *args])
 
 
-@pytest.fixture
-def admin_client(login, club_admin):
-    return login(club_admin)
-
-
 def _action_post(building=None, **over):
     data = {
         "name": "Fishing",
@@ -61,8 +56,8 @@ def _checked_value(html):
 
 
 @pytest.mark.story("U245")
-def test_new_action_form_lists_all_buildings_default_inn(admin_client, club):
-    resp = admin_client.get(_url("action_new", club))
+def test_new_action_form_lists_all_buildings_default_inn(club_admin_client, club):
+    resp = club_admin_client.get(_url("action_new", club))
     assert resp.status_code == 200
     radios = _building_radios(resp.content.decode())
     assert len(radios) == len(Building.choices)
@@ -73,31 +68,33 @@ def test_new_action_form_lists_all_buildings_default_inn(admin_client, club):
 
 
 @pytest.mark.story("U245")
-def test_post_saves_chosen_building(admin_client, club):
-    resp = admin_client.post(_url("action_new", club), _action_post(building=Building.TOWER.value))
+def test_post_saves_chosen_building(club_admin_client, club):
+    resp = club_admin_client.post(
+        _url("action_new", club), _action_post(building=Building.TOWER.value)
+    )
     assert resp.status_code == 302, resp.content.decode()
     assert DowntimeAction.objects.get().building == Building.TOWER.value
 
 
 @pytest.mark.story("U245")
-def test_post_blank_saves_default_inn(admin_client, club):
-    resp = admin_client.post(_url("action_new", club), _action_post())
+def test_post_blank_saves_default_inn(club_admin_client, club):
+    resp = club_admin_client.post(_url("action_new", club), _action_post())
     assert resp.status_code == 302, resp.content.decode()
     assert DowntimeAction.objects.get().building == Building.INN.value
 
 
 @pytest.mark.story("U245")
-def test_edit_shows_stored_building(admin_client, club, action):
+def test_edit_shows_stored_building(club_admin_client, club, action):
     action.building = Building.SMITHY.value
     action.save()
-    resp = admin_client.get(_url("action_edit", club, action.pk))
+    resp = club_admin_client.get(_url("action_edit", club, action.pk))
     assert resp.status_code == 200
     assert _checked_value(resp.content.decode()) == Building.SMITHY.value
 
 
 @pytest.mark.story("U245")
-def test_bad_building_key_is_form_error(admin_client, club):
-    resp = admin_client.post(_url("action_new", club), _action_post(building="not_a_building"))
+def test_bad_building_key_is_form_error(club_admin_client, club):
+    resp = club_admin_client.post(_url("action_new", club), _action_post(building="not_a_building"))
     assert resp.status_code == 200
     assert "building" in resp.context["form"].errors
     assert not DowntimeAction.objects.exists()
