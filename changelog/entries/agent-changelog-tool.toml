@@ -1,0 +1,5 @@
+summary = "Agents can now read what is new in each release with list_changelog, and whoami and describe_mcp show the running version."
+audience = "gm"
+stories = ["A68"]
+agent_tools = ["list_changelog"]
+agent_fields = ["whoami.app_version", "whoami.changelog_tool", "describe_mcp.app_version", "describe_mcp.changelog_rule"]
