@@ -4,7 +4,7 @@ Maps each email kind to the feature that controls it. Kinds not in the map
 are never blocked (welcome, password_reset, email_change, test, unsubscribe).
 """
 
-from accounts.features import feature_enabled
+from accounts.features import FEATURES_BY_KEY, feature_enabled
 
 # Map of mail kind -> feature key that controls it.
 # Welcome, password_reset, email_change, test, unsubscribe are absent so never blocked.
@@ -27,6 +27,25 @@ PREF_KIND_FEATURES: dict[str, str] = {
 }
 
 
+def _check_required_features(club, feature_key: str) -> str | None:
+    """Check if required features for a feature are enabled.
+
+    Returns the first disabled required feature key, or None if all are enabled.
+    """
+    if club is None:
+        return None
+
+    feature = FEATURES_BY_KEY.get(feature_key)
+    if not feature:
+        return None
+
+    for required_key in feature.requires:
+        if not feature_enabled(club, required_key):
+            return required_key
+
+    return None
+
+
 def blocked_feature(kind: str, club) -> str | None:
     """Return the off feature key for a mail kind, or None if not blocked.
 
@@ -45,8 +64,14 @@ def blocked_feature(kind: str, club) -> str | None:
         # Kind not in map (welcome, password_reset, email_change, test, unsubscribe)
         return None
 
+    # Check the feature itself first
     if not feature_enabled(club, feature_key):
         return feature_key
+
+    # Then check required features
+    required_off = _check_required_features(club, feature_key)
+    if required_off:
+        return required_off
 
     return None
 
@@ -71,7 +96,13 @@ def pref_blocked_feature(kind: str, club) -> str | None:
         # Kind not in map (welcome, password_reset)
         return None
 
+    # Check the feature itself first
     if not feature_enabled(club, feature_key):
         return feature_key
+
+    # Then check required features
+    required_off = _check_required_features(club, feature_key)
+    if required_off:
+        return required_off
 
     return None
