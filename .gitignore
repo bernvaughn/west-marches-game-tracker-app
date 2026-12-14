@@ -32,3 +32,4 @@ staticfiles/
 /pr_body.md
 /review_handoff_comment.md
 /artifact.json
+/changelog/stamped.json

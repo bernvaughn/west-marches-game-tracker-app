@@ -345,3 +345,7 @@ uv run python manage.py send_test_email you@example.com
 - `last_error` contains only a short error code and message (max 200 chars), never the key
 - Webhook endpoint validates Svix signatures using `RESEND_WEBHOOK_SECRET`
 
+
+## Changelog stamp
+
+After `uv sync`, `deploy.sh` runs `python -m core.changelog stamp --tag <tag>`. It writes the gitignored `changelog/stamped.json`. That file gives each entry file the first release tag that added it. A failed stamp prints a warning and the deploy goes on. New entries then show as "Not released yet" until the next deploy.
