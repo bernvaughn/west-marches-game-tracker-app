@@ -7,6 +7,9 @@
     <div class="col-12 col-lg-5">
       {% include "starting_equipment/_item_picker.html" with form=line_form club=club %}
       {{ line_form.item.errors }}
+      {% if line_form.instance.item %}
+        <div class="small text-muted mt-1">Value: {{ line_form.instance.item|item_value }}</div>
+      {% endif %}
     </div>
     <div class="col-4 col-lg-2">
       <label class="form-label small mb-1" for="{{ line_form.quantity.id_for_label }}">Quantity</label>
