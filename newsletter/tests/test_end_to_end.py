@@ -259,7 +259,13 @@ def test_pre_session_editor_navigates_to_preview_and_publish(
 
     # Add a custom line in pre editor using CSRF-aware form submission
     custom_line = "Bring a lantern"
-    response = _submit(gm, page, 'form:has(textarea[name="custom_text"])', action="add_custom", custom_text=custom_line)
+    response = _submit(
+        gm,
+        page,
+        'form:has(textarea[name="custom_text"])',
+        action="add_custom",
+        custom_text=custom_line,
+    )
     assert response.status_code == 302
 
     # Verify custom line appears in preview
