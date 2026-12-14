@@ -5,21 +5,9 @@ for that specific date (e.g. "7:00 PM EDT", "7:00 PM EST").
 """
 
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.conf import settings
-
-try:
-    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-except ImportError:  # pragma: no cover - Python < 3.9
-    from backports.zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
-
-def club_zone(club):
-    """Return a ZoneInfo for the club's timezone, falling back to settings.TIME_ZONE."""
-    try:
-        return ZoneInfo(club.timezone)
-    except ZoneInfoNotFoundError:
-        return ZoneInfo(getattr(settings, "TIME_ZONE", "UTC"))
+from .core import club_zone
 
 
 def to_club_local(club, dt):
