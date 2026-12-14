@@ -8,7 +8,7 @@ from items.models import Item, ItemTag
 from items.widgets import ItemPickerWidget
 from shops.buildings import Building
 from shops.departments import MAX_DEPARTMENTS, validate_department_tags
-from shops.models import Shop, ShopStock
+from shops.models import Shop, ShopBuyEntry, ShopStock
 from shops.widgets import BuildingSelect
 
 PERCENT = [MinValueValidator(0), MaxValueValidator(1000)]
@@ -268,6 +268,45 @@ class StockAddForm(_StockBundleMixin, _StockPercentMixin, forms.ModelForm):
         self._setup_bundle(shop)
         # Default bundle_units to 1
         self.fields["bundle_units"].initial = 1
+
+
+BUY_PERCENT_HELP = "Leave blank to use the default: the stock line's buy %, else the shop's buy %."
+
+
+class _BuyPercentMixin:
+    def _setup_buy_percent(self):
+        field = self.fields["buy_percent"]
+        field.validators.extend(PERCENT)
+        field.help_text = BUY_PERCENT_HELP
+
+
+class ShopBuyEntryAddForm(_BuyPercentMixin, forms.ModelForm):
+    class Meta:
+        model = ShopBuyEntry
+        fields = ["item", "buy_percent"]
+
+    def __init__(self, *args, shop, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.shop = shop
+        self.fields["item"].queryset = Item.objects.for_club(shop.club).filter(retired=False)
+        self.fields["item"].widget = ItemPickerWidget(club=shop.club, allow_enchanted=True)
+        self._setup_buy_percent()
+
+    def clean_item(self):
+        item = self.cleaned_data["item"]
+        if ShopBuyEntry.objects.filter(shop=self.shop, item=item).exists():
+            raise forms.ValidationError("This item is already on the buy list.")
+        return item
+
+
+class ShopBuyEntryEditForm(_BuyPercentMixin, forms.ModelForm):
+    class Meta:
+        model = ShopBuyEntry
+        fields = ["buy_percent"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._setup_buy_percent()
 
 
 class StockEditForm(_StockBundleMixin, _StockPercentMixin, forms.ModelForm):

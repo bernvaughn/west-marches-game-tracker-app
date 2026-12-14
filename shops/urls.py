@@ -6,6 +6,7 @@ from .views import (
     disenchant,
     enchant,
     manage,
+    manage_buy_list,
     manage_enchantments,
     player_shop,
     rotations,
@@ -55,6 +56,17 @@ urlpatterns = [
         "manage/<int:shop_id>/stock/<int:stock_id>/remove/",
         manage.stock_remove,
         name="stock_remove",
+    ),
+    path("manage/<int:shop_id>/buy-list/new/", manage_buy_list.buy_entry_add, name="buy_entry_add"),
+    path(
+        "manage/<int:shop_id>/buy-list/<int:entry_id>/",
+        manage_buy_list.buy_entry_edit,
+        name="buy_entry_edit",
+    ),
+    path(
+        "manage/<int:shop_id>/buy-list/<int:entry_id>/remove/",
+        manage_buy_list.buy_entry_remove,
+        name="buy_entry_remove",
     ),
     path(
         "manage/<int:shop_id>/enchantments/new/",
