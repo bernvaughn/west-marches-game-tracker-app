@@ -9,12 +9,20 @@ from accounts.features import feature_required
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
+from player_characters.junk import junk_rows
 from player_characters.selection import selected_character
 from shops.buying import buy as buy_service
 from shops.forms.buy import BuyForm
 from shops.models import ShopStock
 from shops.services import get_healing_potion_stock, is_open, open_shops, sell_price
-from shops.services.junk_selling import build_junk_rows, parse_sell_form, rows_total, sell_junk_post
+from shops.services.junk_selling import (
+    build_junk_rows,
+    junk_offers,
+    parse_sell_form,
+    rows_total,
+    sell_junk_post,
+    split_refused,
+)
 
 
 @club_member_required
@@ -31,7 +39,13 @@ def quick_action_sell_junk(request, club_slug):
     open_shop_qs = open_shops(club, today).order_by(
         "-buy_percent", "street_position", "name", "keeper_name", "id"
     )
-    shop = open_shop_qs.first()
+    shop, no_buyer = None, False
+    items = [r.item for r in junk_rows(character)]
+    if items:
+        shop = next((s for s, _ in junk_offers(open_shop_qs, items)), None)
+        no_buyer = shop is None
+    if shop is None:
+        shop = open_shop_qs.first()
     if shop is None:
         raise Http404("No open shops available.")
 
@@ -48,6 +62,7 @@ def quick_action_sell_junk(request, club_slug):
         _, _, posted = parse_sell_form(request.GET, character, shop)
 
     rows = build_junk_rows(character, shop, posted)
+    rows, refused = split_refused(rows)
     form_url = reverse("accounts:quick_action_sell_junk", args=[club_slug])
     return render_modal_or_page(
         request,
@@ -57,6 +72,8 @@ def quick_action_sell_junk(request, club_slug):
             "shop": shop,
             "character": character,
             "rows": rows,
+            "left_out": len(refused),
+            "no_buyer": no_buyer,
             "error": error,
             "total": rows_total(rows),
             "form_url": form_url,

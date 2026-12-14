@@ -5,6 +5,7 @@ from django.utils import timezone
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
+from player_characters.junk import junk_rows
 from player_characters.life import (
     InventoryLocked,
     inventory_lock_reason,
@@ -17,6 +18,7 @@ from shops.models import Shop
 from shops.services import is_open, open_shops
 from shops.services.junk_selling import (
     build_junk_rows,
+    junk_offers,
     parse_sell_form,
     rows_total,
     sell_junk_post,
@@ -40,17 +42,37 @@ def pick_shop(request, club_slug):
             request,
             "shops/sell/_shop_picker_modal.html",
             "shops/sell/shop_pickers_page.html",
-            {"character": character, "open_shops": [], "no_shops": True},
+            {"character": character, "offers": [], "no_shops": True},
         )
-    if len(open_shop_list) == 1:
-        shop = open_shop_list[0]
+    junk = junk_rows(character)
+    offers = [
+        {"shop": shop, "refused": ", ".join(item.name for item in refused)}
+        for shop, refused in junk_offers(open_shop_list, [r.item for r in junk])
+    ]
+    if not junk:
+        offers = [{"shop": shop, "refused": ""} for shop in open_shop_list]
+    if junk and not offers:
+        return render_modal_or_page(
+            request,
+            "shops/sell/_shop_picker_modal.html",
+            "shops/sell/shop_pickers_page.html",
+            {"character": character, "offers": [], "no_shops": False, "no_buyer": True},
+        )
+    if len(offers) == 1:
+        shop = offers[0]["shop"]
         shop_url = reverse("shops:sell_junk", args=[club_slug, shop.pk])
         return htmx_or_redirect(request, shop_url)
     return render_modal_or_page(
         request,
         "shops/sell/_shop_picker_modal.html",
         "shops/sell/shop_pickers_page.html",
-        {"character": character, "open_shops": open_shop_list, "no_shops": False},
+        {
+            "character": character,
+            "offers": offers,
+            "refusing": len(open_shop_list) - len(offers),
+            "no_shops": False,
+            "no_buyer": False,
+        },
     )
 
 
