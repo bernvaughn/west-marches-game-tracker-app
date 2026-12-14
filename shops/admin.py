@@ -7,6 +7,7 @@ from .models import (
     ShopBuyEntry,
     ShopBuyTagEntry,
     ShopDepartment,
+    ShopEnchantment,
     ShopStock,
     TownFixture,
 )
@@ -19,6 +20,12 @@ class ShopStockInline(admin.TabularInline):
     autocomplete_fields = ["item"]
 
 
+class ShopEnchantmentInline(admin.TabularInline):
+    model = ShopEnchantment
+    extra = 0
+    autocomplete_fields = ["enchantment"]
+
+
 @admin.register(Shop)
 class ShopAdmin(admin.ModelAdmin):
     list_display = ["name", "club", "building", "silhouette", "street_position"]
@@ -28,7 +35,7 @@ class ShopAdmin(admin.ModelAdmin):
     autocomplete_fields = ["club"]
     date_hierarchy = "club__created"
     list_select_related = ["club"]
-    inlines = [ShopStockInline]
+    inlines = [ShopStockInline, ShopEnchantmentInline]
     fieldsets = (
         ("Main", {"fields": ("club", "name", "description")}),
         (

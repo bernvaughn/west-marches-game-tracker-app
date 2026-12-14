@@ -1,6 +1,17 @@
 from django.urls import path
 
-from .views import browse, buy, disenchant, enchant, manage, player_shop, rotations, sell, sell_junk
+from .views import (
+    browse,
+    buy,
+    disenchant,
+    enchant,
+    manage,
+    manage_enchantments,
+    player_shop,
+    rotations,
+    sell,
+    sell_junk,
+)
 
 app_name = "shops"
 urlpatterns = [
@@ -44,6 +55,21 @@ urlpatterns = [
         "manage/<int:shop_id>/stock/<int:stock_id>/remove/",
         manage.stock_remove,
         name="stock_remove",
+    ),
+    path(
+        "manage/<int:shop_id>/enchantments/new/",
+        manage_enchantments.enchantment_line_add,
+        name="enchantment_line_add",
+    ),
+    path(
+        "manage/<int:shop_id>/enchantments/<int:line_id>/",
+        manage_enchantments.enchantment_line_edit,
+        name="enchantment_line_edit",
+    ),
+    path(
+        "manage/<int:shop_id>/enchantments/<int:line_id>/remove/",
+        manage_enchantments.enchantment_line_remove,
+        name="enchantment_line_remove",
     ),
     path("rotations/", rotations.rotation_list, name="rotation_list"),
     path("rotations/new/", rotations.rotation_create, name="rotation_create"),
