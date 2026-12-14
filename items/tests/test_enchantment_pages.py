@@ -1235,16 +1235,20 @@ def test_enchantment_retire_htmx(client, db, club, club_admin, login):
 
 
 @pytest.mark.story("U213")
-def test_enchantment_restore_post_brings_back_generated_items(
-    client, db, club, club_admin, login
-):
+def test_enchantment_restore_post_brings_back_generated_items(client, db, club, club_admin, login):
     """POST restore clears the flag and the signal unretires the generated items."""
     from items.tests.factories import make_generated_item
 
     client = login(club_admin)
     base = _base(club)
-    enc = _make_enchantment(club, name_pattern="{base} +1", retired=True)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
     generated = make_generated_item(base, enc)
+    generated.refresh_from_db()
+    assert generated.retired is False
+
+    # Now retire the enchantment
+    enc.retired = True
+    enc.save(update_fields=["retired"])
     generated.refresh_from_db()
     assert generated.retired is True
 
@@ -1264,22 +1268,35 @@ def test_enchantment_restore_keeps_item_retired_when_base_retired(
     from items.tests.factories import make_generated_item
 
     client = login(club_admin)
-    base = _base(club, retired=True)
-    enc = _make_enchantment(club, name_pattern="{base} +1", retired=True)
+    base = _base(club)
+    enc = _make_enchantment(club, name_pattern="{base} +1")
     generated = make_generated_item(base, enc)
     generated.refresh_from_db()
+    assert generated.retired is False
+
+    # Now retire the base item
+    base.retired = True
+    base.save(update_fields=["retired"])
+    generated.refresh_from_db()
     assert generated.retired is True
+
+    # Also retire the enchantment
+    enc.retired = True
+    enc.save(update_fields=["retired"])
 
     resp = client.post(_action_url("enchantment_restore", club, enc.pk), follow=True)
     assert resp.status_code == 200
     enc.refresh_from_db()
     generated.refresh_from_db()
     assert enc.retired is False
+    # Base is still retired, so generated item stays retired
     assert generated.retired is True
 
 
 @pytest.mark.story("U213")
-def test_enchantment_retire_keeps_held_inventory_row(client, db, club, club_admin, character, login):
+def test_enchantment_retire_keeps_held_inventory_row(
+    client, db, club, club_admin, character, login
+):
     """A held item (an inventory entry) still exists after the enchantment retires."""
     from items.tests.factories import make_generated_item
     from ledger.services import Line, record
@@ -1362,7 +1379,11 @@ def test_enchantment_delete_get_page_protected_hides_delete(client, db, club, cl
     content = resp.content.decode()
     assert "1 generated item use this enchantment" in content
     assert "cannot be deleted" in content
-    assert 'type="submit"' not in content
+    # The delete form with submit button should not be present in the card body
+    assert 'class="btn btn-danger">Delete</button>' not in content
+    # The confirm URL should not appear in a form action
+    confirm_url = _action_url("enchantment_delete", club, enc.pk)
+    assert f'action="{confirm_url}"' not in content
 
 
 @pytest.mark.story("U213")
@@ -1400,7 +1421,7 @@ def test_enchantment_delete_post_protected_error_fallback(client, db, club, club
     """ProtectedError from the delete is caught and reported with the count."""
     from unittest.mock import patch
 
-    from django.db import ProtectedError
+    from django.db.models import ProtectedError
 
     from items.tests.factories import make_generated_item
 
@@ -1410,9 +1431,7 @@ def test_enchantment_delete_post_protected_error_fallback(client, db, club, club
     generated = make_generated_item(base, enc)
 
     url = _action_url("enchantment_delete", club, enc.pk)
-    with patch.object(
-        Enchantment, "delete", side_effect=ProtectedError("protected", [generated])
-    ):
+    with patch.object(Enchantment, "delete", side_effect=ProtectedError("protected", [generated])):
         resp = client.post(url, follow=True)
     assert resp.status_code == 200
     assert Enchantment.objects.filter(pk=enc.pk).exists()
@@ -1438,9 +1457,7 @@ def test_enchantment_retire_restore_get_405(client, db, club, club_admin, login,
     "view_name", ["enchantment_retire", "enchantment_restore", "enchantment_delete"]
 )
 @pytest.mark.parametrize("role", ["game_master", "player"])
-def test_enchantment_actions_non_admin_403(
-    client, db, club, role, request, login, view_name
-):
+def test_enchantment_actions_non_admin_403(client, db, club, role, request, login, view_name):
     """GMs and players get 403 on all three actions."""
     client = login(request.getfixturevalue(role))
     enc = _make_enchantment(club, name_pattern="{base} +1")
@@ -1455,7 +1472,9 @@ def test_enchantment_actions_non_admin_403(
 @pytest.mark.parametrize(
     "view_name", ["enchantment_retire", "enchantment_restore", "enchantment_delete"]
 )
-def test_enchantment_actions_other_club_404(client, db, club, other_club, club_admin, login, view_name):
+def test_enchantment_actions_other_club_404(
+    client, db, club, other_club, club_admin, login, view_name
+):
     """Another club's pk gives 404."""
     client = login(club_admin)
     enc = _make_enchantment(other_club, name_pattern="{base} +1")

@@ -1,8 +1,8 @@
 """Views for enchantment list, create, edit, retire, restore and delete (club admin only)."""
 
 from django.contrib import messages
-from django.db import IntegrityError, ProtectedError, transaction
-from django.db.models import Count
+from django.db import IntegrityError, transaction
+from django.db.models import Count, ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
@@ -25,10 +25,7 @@ def _protected_message(name, count):
     """Refusal message for deleting an enchantment that still has generated items."""
     noun = "item" if count == 1 else "items"
     verb = "uses" if count == 1 else "use"
-    return (
-        f"Cannot delete {name}: {count} generated {noun} still {verb} it. "
-        "Retire it instead."
-    )
+    return f"Cannot delete {name}: {count} generated {noun} still {verb} it. Retire it instead."
 
 
 @club_admin_required
@@ -172,7 +169,7 @@ def enchantment_delete(request, club_slug, pk):
             ),
             "list_url": _list_url(request),
             "show_retired": request.GET.get("retired") == "1",
-            "page_title": f"Delete {enchantment}?",,
+            "page_title": f"Delete {enchantment}?",
         }
         return render_modal_or_page(
             request,
