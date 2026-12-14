@@ -127,6 +127,17 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         "Ordered list of club item tag names (at most 12). Highest rank first.",
         None,
     ),
+    "buy_mode": (
+        "Buy mode",
+        "What the shop buys: everything, whitelist (buy list only) or stocked "
+        "(stock plus buy list).",
+        None,
+    ),
+    "buy_list": (
+        "Buy list",
+        "Entries with item_id or tag and an optional buy_percent (0-1000, null = shop rate).",
+        None,
+    ),
     # Stock lines
     "lines": (
         "Lines",

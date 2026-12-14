@@ -26,6 +26,7 @@ from .change_kinds.downtime_action import DEFAULT_BUILDING as DEFAULT_ACTION_BUI
 from .change_kinds.item import item_names
 from .change_kinds.quest import DEFAULT_BUILDING as DEFAULT_QUEST_BUILDING
 from .change_kinds.rotation import find_rotation, rotation_fields, shop_labels
+from .change_kinds.shop_buy_list import buy_mode_label
 
 # Coin range keys read straight from the raw proposal payload (plain keys, no
 # model or change-kind change here).
@@ -194,6 +195,32 @@ def preview_downtime_action(change):
 # ---------------------------------------------------------------------------
 
 
+def _buy_list_rows(club, entries, with_action=False):
+    """Rows for a buy list: target, kind and rate text."""
+    from .change_kinds.shop_buy_list import buy_rate_text
+
+    entries = [e for e in (entries or []) if isinstance(e, dict)]
+    names = item_names(club, [e["item_id"] for e in entries if isinstance(e.get("item_id"), int)])
+    rows = []
+    for entry in entries:
+        if entry.get("tag") is not None:
+            target, kind = entry["tag"], "tag"
+        elif entry.get("item_ref"):
+            target, kind = entry["item_ref"], "item"
+        else:
+            item_id = entry.get("item_id")
+            target, kind = names.get(item_id, f"#{item_id}"), "item"
+        if entry.get("action") == "remove":
+            rate = "—"
+        else:
+            rate = buy_rate_text(entry.get("buy_percent"))
+        row = {"target": target, "kind": kind, "rate": rate}
+        if with_action:
+            row["action"] = entry.get("action", "")
+        rows.append(row)
+    return rows
+
+
 def preview_shop_create(change):
     """Shop card for shop_create."""
     payload = change.effective_payload or {}
@@ -216,6 +243,8 @@ def preview_shop_create(change):
             "sell_percent": payload.get("sell_percent", 100),
             "buy_percent": payload.get("buy_percent", 50),
             "departments": payload.get("departments"),
+            "buy_mode_label": buy_mode_label(payload.get("buy_mode") or "everything"),
+            "buy_list": _buy_list_rows(change.club, payload.get("buy_list")),
             "rotation_name": payload.get("name", ""),
             "open_date": start_date,
             "close_date": end_date,
@@ -240,6 +269,10 @@ def preview_shop_stock_update(change):
             "shop_id": payload.get("shop_id"),
             "shop_ref": payload.get("shop_ref"),
             "lines": lines,
+            "buy_mode_label": buy_mode_label(payload["buy_mode"])
+            if payload.get("buy_mode")
+            else "",
+            "buy_list": _buy_list_rows(change.club, payload.get("buy_list"), with_action=True),
         },
     )
 
