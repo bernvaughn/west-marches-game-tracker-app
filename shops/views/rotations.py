@@ -11,7 +11,7 @@ from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from shops.forms.rotations import CopyStockForm, RotationForm
-from shops.models import Rotation, Shop, ShopStock
+from shops.models import Rotation, Shop, ShopEnchantment, ShopStock
 from shops.services import ordered_shops
 
 
@@ -90,9 +90,10 @@ def rotation_delete(request, club_slug, rotation_id):
 
 
 def _copy_stock(form, rotation):
-    """Copy source stock entries to every target shop.
+    """Copy source stock entries and enchantment lines to every target shop.
 
-    Returns the number of stock entries written (created or updated).
+    Returns (stock_count, line_count): the number of stock entries and
+    enchantment lines written (created or updated).
     All writes happen in a single transaction.
     """
     source_type = form.cleaned_data["source_type"]
@@ -103,11 +104,18 @@ def _copy_stock(form, rotation):
         source_stocks = ShopStock.objects.filter(
             shop__in=source_rotation.shops.all()
         ).select_related("item")
+        source_lines = ShopEnchantment.objects.filter(
+            shop__in=source_rotation.shops.all()
+        ).select_related("enchantment")
     else:
         source_shop = form.cleaned_data["source_shop"]
         source_stocks = ShopStock.objects.filter(shop=source_shop).select_related("item")
+        source_lines = ShopEnchantment.objects.filter(shop=source_shop).select_related(
+            "enchantment"
+        )
 
-    count = 0
+    stock_count = 0
+    line_count = 0
     with transaction.atomic():
         for target in target_shops:
             for source in source_stocks:
@@ -121,14 +129,26 @@ def _copy_stock(form, rotation):
                         "buy_percent": source.buy_percent,
                     },
                 )
-                count += 1
-    return count
+                stock_count += 1
+            for source in source_lines:
+                ShopEnchantment.objects.update_or_create(
+                    shop=target,
+                    enchantment=source.enchantment,
+                    defaults={
+                        "quantity": source.quantity,
+                        "sell_percent": source.sell_percent,
+                        "buy_percent": source.buy_percent,
+                    },
+                )
+                line_count += 1
+    return stock_count, line_count
 
 
-def _copy_result(count):
+def _copy_result(stock_count, line_count):
     """A success message and HTMX trigger for a completed copy."""
-    entry = "entry" if count == 1 else "entries"
-    message = f"Copied {count} stock {entry}."
+    entry = "entry" if stock_count == 1 else "entries"
+    line = "line" if line_count == 1 else "lines"
+    message = f"Copied {stock_count} stock {entry} and {line_count} enchantment {line}."
     trigger = {
         "appModalClose": True,
         "toast": {"message": message, "type": "success"},
@@ -142,8 +162,8 @@ def rotation_copy_stock(request, club_slug, rotation_id):
     if request.method == "POST":
         form = CopyStockForm(request.POST, club=request.club, rotation=rotation)
         if form.is_valid():
-            count = _copy_stock(form, rotation)
-            message, trigger = _copy_result(count)
+            stock_count, line_count = _copy_stock(form, rotation)
+            message, trigger = _copy_result(stock_count, line_count)
             if is_htmx(request):
                 return hx_response(trigger=trigger)
             messages.success(request, message)

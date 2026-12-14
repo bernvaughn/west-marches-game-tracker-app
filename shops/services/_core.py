@@ -15,6 +15,7 @@ from quests.models import Quest
 from shops.buildings import Building
 from shops.models import (
     Shop,
+    ShopEnchantment,
     ShopStock,
     TownFixture,
 )
@@ -347,7 +348,8 @@ def is_sold_out(quantities):
     """Return True when the shop has at least one live row, no quantity is None,
     and every quantity is 0.
 
-    A live row means the item is not retired (filtered before calling).
+    A live row is a live stock row (item not retired) or a live enchantment
+    line (enchantment not retired); both are filtered before calling.
     None means unlimited stock, so any None makes the shop not sold out.
     An empty list means no live rows, so the shop is not sold out.
     """
@@ -358,17 +360,22 @@ def is_sold_out(quantities):
 def sold_out_shop_ids(shops):
     """Return the set of shop ids that are sold out.
 
-    A shop is sold out when it has at least one live (non-retired) row,
-    no row has unlimited quantity (None), and every row has quantity 0.
+    A shop is sold out when it has at least one live row (a live stock row or a
+    live enchantment line), no row has unlimited quantity (None), and every row
+    has quantity 0. An enchanter with only unlimited lines is never sold out.
     Runs a single query for any number of shops. Empty input returns an empty set
     with zero queries.
     """
     if not shops:
         return set()
     shop_ids = [s.pk for s in shops]
-    rows = ShopStock.objects.filter(shop_id__in=shop_ids, item__retired=False).values_list(
+    stock_rows = ShopStock.objects.filter(shop_id__in=shop_ids, item__retired=False).values_list(
         "shop_id", "quantity"
     )
+    line_rows = ShopEnchantment.objects.filter(
+        shop_id__in=shop_ids, enchantment__retired=False
+    ).values_list("shop_id", "quantity")
+    rows = stock_rows.union(line_rows, all=True)
     by_shop = defaultdict(list)
     for shop_id, quantity in rows:
         by_shop[shop_id].append(quantity)

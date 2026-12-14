@@ -5,7 +5,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from items.models import Item
-from shops.models import Rotation, Shop, ShopStock
+from items.tests.factories import make_enchantment
+from shops.models import Rotation, Shop, ShopEnchantment, ShopStock
 from shops.services import is_open, open_shops
 
 pytestmark = pytest.mark.django_db
@@ -353,6 +354,102 @@ def test_copy_stock_target_subset(club, club_admin, shop, item, login):
     assert ShopStock.objects.filter(shop=target_a, item=item, quantity=2).exists()
     assert ShopStock.objects.filter(shop=target_b, item=item, quantity=2).exists()
     assert not ShopStock.objects.filter(shop=skipped, item=item).exists()
+
+
+@pytest.mark.story("U220")
+def test_copy_stock_copies_enchantment_lines(club, club_admin, shop, plus_one, login):
+    target = Shop.objects.create(club=club, name="Target")
+    ShopEnchantment.objects.create(
+        shop=shop, enchantment=plus_one, quantity=3, sell_percent=90, buy_percent=40
+    )
+    r = make(club, shop, date(2030, 1, 1))
+    c = login(club_admin)
+    resp = c.post(
+        url("rotation_copy_stock", club, r.pk),
+        {
+            "source_type": "shop",
+            "source_shop": shop.pk,
+            "target_shops": [target.pk],
+        },
+        HTTP_HX_REQUEST="true",
+    )
+    assert resp.status_code == 204
+    assert "Copied 0 stock entries and 1 enchantment line" in resp.headers["HX-Trigger"]
+    line = ShopEnchantment.objects.get(shop=target, enchantment=plus_one)
+    assert line.quantity == 3
+    assert line.sell_percent == 90
+    assert line.buy_percent == 40
+
+
+@pytest.mark.story("U220")
+def test_copy_stock_line_nulls_stay_null(club, club_admin, shop, plus_one, login):
+    target = Shop.objects.create(club=club, name="Target")
+    ShopEnchantment.objects.create(
+        shop=shop, enchantment=plus_one, quantity=None, sell_percent=None, buy_percent=None
+    )
+    r = make(club, shop, date(2030, 1, 1))
+    login(club_admin).post(
+        url("rotation_copy_stock", club, r.pk),
+        {
+            "source_type": "shop",
+            "source_shop": shop.pk,
+            "target_shops": [target.pk],
+        },
+        HTTP_HX_REQUEST="true",
+    )
+    line = ShopEnchantment.objects.get(shop=target, enchantment=plus_one)
+    assert line.quantity is None
+    assert line.sell_percent is None
+    assert line.buy_percent is None
+
+
+@pytest.mark.story("U220")
+def test_copy_stock_from_rotation_brings_lines(club, club_admin, shop, plus_one, login):
+    target = Shop.objects.create(club=club, name="Target")
+    other = Shop.objects.create(club=club, name="Other")
+    flame = make_enchantment(club, name_pattern="{base} flaming", flat_cp=500)
+    ShopEnchantment.objects.create(shop=shop, enchantment=plus_one, quantity=2)
+    ShopEnchantment.objects.create(shop=other, enchantment=flame, quantity=5, sell_percent=80)
+    r = Rotation.objects.create(club=club, name="R", open_date=date(2030, 1, 1))
+    r.shops.set([shop, other])
+    c = login(club_admin)
+    resp = c.post(
+        url("rotation_copy_stock", club, r.pk),
+        {
+            "source_type": "rotation",
+            "source_rotation": r.pk,
+            "target_shops": [target.pk],
+        },
+        HTTP_HX_REQUEST="true",
+    )
+    assert resp.status_code == 204
+    assert "and 2 enchantment lines" in resp.headers["HX-Trigger"]
+    assert ShopEnchantment.objects.filter(shop=target, enchantment=plus_one, quantity=2).exists()
+    assert ShopEnchantment.objects.filter(
+        shop=target, enchantment=flame, quantity=5, sell_percent=80
+    ).exists()
+    assert ShopEnchantment.objects.filter(shop=target).count() == 2
+
+
+@pytest.mark.story("U220")
+def test_copy_stock_twice_updates_lines_without_duplicates(club, club_admin, shop, plus_one, login):
+    target = Shop.objects.create(club=club, name="Target")
+    ShopEnchantment.objects.create(shop=target, enchantment=plus_one, quantity=99)
+    ShopEnchantment.objects.create(shop=shop, enchantment=plus_one, quantity=2, sell_percent=100)
+    r = make(club, shop, date(2030, 1, 1))
+    c = login(club_admin)
+    payload = {
+        "source_type": "shop",
+        "source_shop": shop.pk,
+        "target_shops": [target.pk],
+    }
+    c.post(url("rotation_copy_stock", club, r.pk), payload, HTTP_HX_REQUEST="true")
+    ShopEnchantment.objects.filter(shop=shop, enchantment=plus_one).update(quantity=7)
+    c.post(url("rotation_copy_stock", club, r.pk), payload, HTTP_HX_REQUEST="true")
+    assert ShopEnchantment.objects.filter(shop=target, enchantment=plus_one).count() == 1
+    line = ShopEnchantment.objects.get(shop=target, enchantment=plus_one)
+    assert line.quantity == 7
+    assert line.sell_percent == 100
 
 
 @pytest.mark.story("S2")

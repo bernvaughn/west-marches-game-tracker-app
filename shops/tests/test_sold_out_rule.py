@@ -1,10 +1,18 @@
 import pytest
 
 from items.models import Item
-from shops.models import Shop, ShopStock
+from items.tests.factories import make_enchantment
+from shops.models import Shop, ShopEnchantment, ShopStock
 from shops.services import is_sold_out, sold_out_shop_ids
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("U187")]
+
+
+def make_line(shop, flat_cp=100, retired=False, **kw):
+    enchantment = make_enchantment(
+        shop.club, name_pattern=f"{{base}} e{flat_cp}", flat_cp=flat_cp, retired=retired
+    )
+    return ShopEnchantment.objects.create(shop=shop, enchantment=enchantment, **kw)
 
 
 # --- Pure function tests for is_sold_out ---
@@ -154,3 +162,90 @@ def test_sold_out_shop_ids_six_shops_one_query(club, django_assert_num_queries):
         result = sold_out_shop_ids(shops)
     assert len(result) == 6
     assert result == {s.pk for s in shops}
+
+
+# --- Enchantment lines count with stock rows (U220) ---
+
+
+@pytest.mark.story("U220")
+def test_sold_out_stock_zero_plus_line_zero(club, django_assert_num_queries):
+    """Live stock all 0 plus a live line at 0 -> sold out."""
+    shop = make_shop_with_stock(club, "StockZero", [("A", 0, False)])
+    make_line(shop, quantity=0)
+    with django_assert_num_queries(1):
+        result = sold_out_shop_ids([shop])
+    assert result == {shop.pk}
+
+
+@pytest.mark.story("U220")
+def test_sold_out_stock_zero_plus_unlimited_line(club, django_assert_num_queries):
+    """Live stock all 0 plus an unlimited line -> not sold out."""
+    shop = make_shop_with_stock(club, "StockZeroLineNone", [("A", 0, False)])
+    make_line(shop, quantity=None)
+    with django_assert_num_queries(1):
+        result = sold_out_shop_ids([shop])
+    assert result == set()
+
+
+@pytest.mark.story("U220")
+def test_sold_out_enchanter_lines_all_zero(club, django_assert_num_queries):
+    """A shop with only lines, all at 0, is sold out."""
+    shop = Shop.objects.create(club=club, name="Enchanter")
+    make_line(shop, flat_cp=100, quantity=0)
+    make_line(shop, flat_cp=200, quantity=0)
+    with django_assert_num_queries(1):
+        result = sold_out_shop_ids([shop])
+    assert result == {shop.pk}
+
+
+@pytest.mark.story("U220")
+def test_sold_out_enchanter_only_unlimited_lines(club, django_assert_num_queries):
+    """An enchanter with only unlimited lines is never sold out."""
+    shop = Shop.objects.create(club=club, name="UnlimitedEnchanter")
+    make_line(shop, flat_cp=100, quantity=None)
+    make_line(shop, flat_cp=200, quantity=None)
+    with django_assert_num_queries(1):
+        result = sold_out_shop_ids([shop])
+    assert result == set()
+
+
+@pytest.mark.story("U220")
+def test_sold_out_enchanter_line_quantity_left(club, django_assert_num_queries):
+    """An enchanter with a line that still has quantity is not sold out."""
+    shop = Shop.objects.create(club=club, name="EnchanterLeft")
+    make_line(shop, flat_cp=100, quantity=0)
+    make_line(shop, flat_cp=200, quantity=4)
+    with django_assert_num_queries(1):
+        result = sold_out_shop_ids([shop])
+    assert result == set()
+
+
+@pytest.mark.story("U220")
+def test_sold_out_retired_line_does_not_rescue(club, django_assert_num_queries):
+    """A retired-enchantment line with quantity left does not rescue an all-zero shop."""
+    shop = make_shop_with_stock(club, "RetiredLineLiveZero", [("A", 0, False)])
+    make_line(shop, quantity=5, retired=True)
+    with django_assert_num_queries(1):
+        result = sold_out_shop_ids([shop])
+    assert result == {shop.pk}
+
+
+@pytest.mark.story("U220")
+def test_sold_out_retired_only_lines(club, django_assert_num_queries):
+    """A shop with only retired lines and no live rows is not sold out."""
+    shop = Shop.objects.create(club=club, name="RetiredLinesOnly")
+    make_line(shop, quantity=0, retired=True)
+    with django_assert_num_queries(1):
+        result = sold_out_shop_ids([shop])
+    assert result == set()
+
+
+@pytest.mark.story("U220")
+def test_sold_out_other_club_lines_do_not_count(club, other_club, django_assert_num_queries):
+    """Lines of another club's shop do not affect this club's result."""
+    shop = make_shop_with_stock(club, "AllZero", [("A", 0, False)])
+    foreign = Shop.objects.create(club=other_club, name="Foreign")
+    make_line(foreign, quantity=9)
+    with django_assert_num_queries(1):
+        result = sold_out_shop_ids([shop])
+    assert result == {shop.pk}
