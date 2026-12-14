@@ -356,12 +356,12 @@ def check_shop_index(w: Walker) -> dict | None:
     """Use every control on the shop index. Returns the first shop lot's detail path + name."""
     page = w.page
     w.nav_to("Town", re.compile(re.escape(SHOP_INDEX)), "Town")
-    page.get_by_role("heading", name="Shops", exact=True).first.wait_for()
+    page.get_by_role("heading", name="Town", exact=True).first.wait_for()
     w.ck(
         "index heading",
-        "Shops",
+        "Town",
         page.locator("h1").first.inner_text().strip(),
-        "Shops" in page.locator("h1").first.inner_text(),
+        page.locator("h1").first.inner_text().strip() == "Town",
     )
 
     # Tabs: All / My shops / Favorites, then back to All Shops so the street
@@ -440,8 +440,307 @@ def check_shop_index(w: Walker) -> dict | None:
     shop_name = name_el.first.inner_text().strip() if name_el.count() else ""
     shop_path = shop_link.get_attribute("href")
     w.click_nav(shop_link, f"shop lot link: {shop_name}", SHOP_DETAIL_RE)
-    w.goto(f"{shop_path}?view=table", "open shop in table view")
+    # Land on the default shelves view (fresh cookie). The shelves section
+    # walks it and ends on ?view=table so the shop detail section walks the
+    # table view exactly as before.
     return {"path": shop_path, "name": shop_name}
+
+
+def check_shop_shelves(w: Walker, shop: dict) -> dict | None:
+    """Walk the default shelves view: buy and info modals, the search box,
+    the "I can afford" filter, and the shelves<->table view switch.
+
+    Each view switch is checked in both directions and survives a reload
+    (the wm_shop_view cookie remembers the choice). Ends on ?view=table.
+    """
+    page = w.page
+    page.get_by_role("heading", name=shop["name"], exact=True).first.wait_for()
+
+    def shelf_visible() -> int:
+        return page.locator("li[data-stock-row]:not([hidden])").count()
+
+    def table_visible() -> int:
+        return page.locator("tr[data-stock-row]:not([hidden])").count()
+
+    def shelf_total() -> int:
+        return page.locator("li[data-stock-row]").count()
+
+    def affordable_total() -> int:
+        return page.evaluate(
+            "([...document.querySelectorAll('li[data-stock-row]')])"
+            ".filter(r => r.dataset.afford === '1').length"
+        )
+
+    total = shelf_total()
+    w.ck(
+        "shelves: default view is shelves",
+        "status 'Showing shelves'",
+        page.locator(".wm-shop-status").first.inner_text().strip(),
+        page.locator(".wm-shop-status").first.inner_text().strip() == "Showing shelves",
+    )
+    w.ck(
+        "shelves: stock rows present",
+        f"{total} shelf rows",
+        total,
+        total > 0,
+    )
+
+    # --- Buy modal from a shelf item: open, Cancel leaves coins unchanged ---
+    inv_before = None
+    if page.locator(".wm-your-inventory-coins").count():
+        inv_before = parse_coins_text(page.locator(".wm-your-inventory-coins").first.inner_text())
+    first_item = page.locator("a.wm-shelf-item").first
+    shelf_item_name = (
+        first_item.locator(".wm-shelf-item-name").first.inner_text().strip()
+        if first_item.count()
+        else ""
+    )
+    first_item.click()
+    modal_open = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
+    modal_text = page.locator("#app-modal .modal-content").inner_text()[:80] if modal_open else ""
+    w.ck(
+        "shelves: shelf item opens Buy modal",
+        f"modal shows Buy {shelf_item_name}",
+        modal_text,
+        modal_open and shelf_item_name in modal_text,
+    )
+    if modal_open:
+        page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").last.click()
+        modal_closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
+        w.ck("shelves: Buy modal Cancel closes it", "modal closed", modal_closed, modal_closed)
+        page.wait_for_timeout(300)
+        inv_after = None
+        if page.locator(".wm-your-inventory-coins").count():
+            inv_after = parse_coins_text(
+                page.locator(".wm-your-inventory-coins").first.inner_text()
+            )
+        w.ck(
+            "shelves: Buy Cancel leaves coins unchanged",
+            f"{inv_before} cp",
+            inv_after,
+            inv_before is not None and inv_after == inv_before,
+        )
+
+    # --- Item-info popover from a shelf item: open, Close, focus returns ---
+    info = page.locator("a.wm-shelf-info").first
+    if info.count():
+        info.click()
+        info_open = wait_until(lambda: page.locator("#app-modal.show").count() == 1, 5)
+        info_text = page.locator("#app-modal .modal-content").inner_text()[:60] if info_open else ""
+        w.ck(
+            "shelves: item-info opens details modal",
+            f"modal shows {shelf_item_name}",
+            info_text,
+            info_open and shelf_item_name in info_text,
+        )
+        if info_open:
+            page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").last.click()
+            info_closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 5)
+            focused_back = wait_until(
+                lambda: page.evaluate(
+                    "(document.activeElement || {}).matches"
+                    " && document.activeElement.matches('a.wm-shelf-info')"
+                ),
+                5,
+            )
+            w.ck(
+                "shelves: info modal Close returns focus",
+                "focus back on the info link",
+                "focused" if focused_back else "elsewhere",
+                info_closed and focused_back,
+            )
+
+    # --- Search box (shows only when the shop has 10+ rows) ---
+    if page.locator("#shop-stock-q").count():
+        q = page.locator("#shop-stock-q")
+        q.fill("rope")
+        narrowed = wait_until(lambda: shelf_visible() < total, 5)
+        w.ck(
+            "shelves: search hides non-matching rows",
+            f"< {total} rows visible",
+            shelf_visible(),
+            narrowed,
+        )
+        q.fill("zzzqwx-nonexistent")
+        none_visible = wait_until(lambda: shelf_visible() == 0, 5)
+        no_match = page.locator(".wm-shop-no-matches")
+        no_match_visible = bool(no_match.count() and no_match.first.get_attribute("hidden") is None)
+        w.ck(
+            "shelves: nonsense search shows the no matches note",
+            "'No items match.' visible",
+            "visible" if no_match_visible else "hidden",
+            none_visible and no_match_visible,
+        )
+        q.fill("")
+        restored = wait_until(lambda: shelf_visible() == total, 5)
+        w.ck(
+            "shelves: clearing search restores all rows",
+            f"{total} rows",
+            shelf_visible(),
+            restored,
+        )
+    else:
+        w.ck("shelves: search box", "present (shop has 10+ rows)", "0 found", True)
+
+    # --- "I can afford" box ---
+    afford = page.locator("#shop-stock-afford")
+    if afford.count():
+        affordable = affordable_total()
+        afford.check()
+        filtered = wait_until(lambda: shelf_visible() == affordable, 5)
+        bad = page.evaluate(
+            "([...document.querySelectorAll('li[data-stock-row]:not([hidden])')])"
+            ".filter(r => r.dataset.afford !== '1').length"
+        )
+        w.ck(
+            "shelves: 'I can afford' hides unaffordable rows",
+            f"{affordable} affordable rows visible, none unaffordable",
+            f"visible={shelf_visible()} unaffordable_visible={bad}",
+            filtered and bad == 0,
+        )
+        afford.uncheck()
+        restored = wait_until(lambda: shelf_visible() == total, 5)
+        w.ck(
+            "shelves: unticking 'I can afford' restores all rows",
+            f"{total} rows",
+            shelf_visible(),
+            restored,
+        )
+        # Survive a stock swap (the htmx event fired after a buy or sell).
+        afford.check()
+        wait_until(lambda: shelf_visible() == affordable, 5)
+        page.evaluate("() => htmx.trigger(document.body, 'shopStockChanged')")
+        page.wait_for_timeout(500)
+        survived = shelf_visible() == affordable and afford.first.is_checked()
+        w.ck(
+            "shelves: 'I can afford' survives a stock swap",
+            f"{affordable} rows still filtered",
+            f"visible={shelf_visible()} checked={afford.first.is_checked()}",
+            survived,
+        )
+    else:
+        w.ck("shelves: 'I can afford' box", "present (stock character + rows)", "0 found", True)
+
+    # --- View switch: shelves <-> table, each surviving a reload ---
+    if page.locator("a.wm-shelf-view-switch").count():
+        # Show table.
+        page.locator("a.wm-shelf-view-switch").first.click()
+        table_view = wait_until(
+            lambda: (
+                "view=table" in page.evaluate("location.href")
+                and page.locator("table.wm-shop-stock").count() > 0
+            ),
+            8,
+        )
+        status = (
+            page.locator(".wm-shop-status").first.inner_text().strip()
+            if page.locator(".wm-shop-status").count()
+            else ""
+        )
+        w.ck(
+            "shelves: 'Show table' opens the table view",
+            "?view=table, status 'Showing table', stock rows",
+            f"url={page.evaluate('location.href')} status={status}",
+            table_view and status == "Showing table",
+        )
+        table_total = table_visible()
+        w.ck(
+            "table: stock rows present",
+            f"{table_total} table rows",
+            table_total,
+            table_total > 0,
+        )
+        # Search on table view.
+        if page.locator("#shop-stock-q").count():
+            q = page.locator("#shop-stock-q")
+            q.fill("rope")
+            narrowed = wait_until(lambda: table_visible() < table_total, 5)
+            w.ck(
+                "table: search hides non-matching rows",
+                f"< {table_total} rows visible",
+                table_visible(),
+                narrowed,
+            )
+            q.fill("")
+            restored = wait_until(lambda: table_visible() == table_total, 5)
+            w.ck(
+                "table: clearing search restores all rows",
+                f"{table_total} rows",
+                table_visible(),
+                restored,
+            )
+        # "I can afford" on table view.
+        if page.locator("#shop-stock-afford").count():
+            page.locator("#shop-stock-afford").check()
+            t_affordable = page.evaluate(
+                "([...document.querySelectorAll('tr[data-stock-row]')])"
+                ".filter(r => r.dataset.afford === '1').length"
+            )
+            tf = wait_until(lambda: table_visible() == t_affordable, 5)
+            w.ck(
+                "table: 'I can afford' hides unaffordable rows",
+                f"{t_affordable} affordable rows visible",
+                table_visible(),
+                tf,
+            )
+            page.locator("#shop-stock-afford").uncheck()
+            trestored = wait_until(lambda: table_visible() == table_total, 5)
+            w.ck(
+                "table: unticking 'I can afford' restores all rows",
+                f"{table_total} rows",
+                table_visible(),
+                trestored,
+            )
+        # Reload keeps the table view.
+        resp = page.reload(wait_until="networkidle")
+        tstatus = (
+            page.locator(".wm-shop-status").first.inner_text().strip()
+            if page.locator(".wm-shop-status").count()
+            else ""
+        )
+        treload = "view=table" in page.evaluate("location.href") and tstatus == "Showing table"
+        status_resp = resp.status if resp else None
+        w.ck(
+            "table: view survives a reload",
+            "?view=table and 'Showing table' after reload",
+            f"status={status_resp} view_status={tstatus}",
+            status_resp is not None and 200 <= status_resp < 400 and treload,
+        )
+        # Show shelves returns.
+        page.locator("a.wm-shelf-view-switch").first.click()
+        shelves_back = wait_until(
+            lambda: (
+                page.locator("li[data-stock-row]").count() > 0
+                and page.locator(".wm-shop-status").first.inner_text().strip() == "Showing shelves"
+            ),
+            8,
+        )
+        # Reload keeps the shelves view.
+        resp = page.reload(wait_until="networkidle")
+        sstatus = (
+            page.locator(".wm-shop-status").first.inner_text().strip()
+            if page.locator(".wm-shop-status").count()
+            else ""
+        )
+        sresp = resp.status if resp else None
+        shelves_stick = (
+            sstatus == "Showing shelves"
+            and page.locator("li[data-stock-row]").count() > 0
+            and sresp is not None
+            and 200 <= sresp < 400
+        )
+        w.ck(
+            "shelves: 'Show shelves' returns and survives a reload",
+            "shelves view, 'Showing shelves' after reload",
+            f"status={sresp} view_status={sstatus}",
+            shelves_back and shelves_stick,
+        )
+        # End on the table view for the shop detail section.
+        page.locator("a.wm-shelf-view-switch").first.click()
+        wait_until(lambda: "view=table" in page.evaluate("location.href"), 8)
+    else:
+        w.ck("shelves: view switch", "present", "0 found", True)
+    return {"path": shop.get("path"), "name": shop.get("name")}
 
 
 def check_shop_detail(w: Walker, shop: dict) -> dict | None:
@@ -2295,6 +2594,8 @@ def run_flow(w: Walker) -> None:
     if shop is None:
         return
     shop_path = shop["path"]
+
+    w.section("shop shelves", lambda: state.setdefault("shelves", check_shop_shelves(w, shop)))
 
     w.section("shop detail", lambda: state.setdefault("detail", check_shop_detail(w, shop)))
     detail = state.get("detail") or {}
