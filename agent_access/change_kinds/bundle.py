@@ -8,6 +8,8 @@ or ``shop_id`` at these locations:
 
 * ``item_create``: ``slots[*].options[*].item_ref``
 * ``downtime_action_create``: ``entries[*].items[*].item_ref``
+* ``downtime_action_create`` adventure: ``adventure.prompts[*].choices[*].gate.item_ref``
+  and ``...goes_to.outcome.entries[*].items[*].item_ref``
 * ``shop_stock_update``: ``lines[*].item_ref`` and top-level ``shop_ref``
 * ``quest_create``: ``requirements[*].item_ref`` and ``rewards[*].item_ref``
 * ``starting_class_entry`` and ``starting_background_entry``: ``lines[*].item_ref``
@@ -259,6 +261,40 @@ def _record_child_error(errors, failed, temp_id, exc):
         errors[temp_id] = f"{temp_id}: {exc}"
 
 
+def _adventure_ref_dicts(payload):
+    """Yield ``(path, dict)`` for each adventure gate and outcome reward item.
+
+    Levels with a bad shape are skipped: the tree validator reports them.
+    """
+    adventure = payload.get("adventure") if isinstance(payload, dict) else None
+    prompts = adventure.get("prompts") if isinstance(adventure, dict) else None
+    if not isinstance(prompts, list):
+        return
+    for p_idx, prompt in enumerate(prompts):
+        choices = prompt.get("choices") if isinstance(prompt, dict) else None
+        if not isinstance(choices, list):
+            continue
+        for c_idx, choice in enumerate(choices):
+            if not isinstance(choice, dict):
+                continue
+            base = f"prompts[{p_idx}].choices[{c_idx}]"
+            gate = choice.get("gate")
+            if isinstance(gate, dict):
+                yield f"{base}.gate", gate
+            goes_to = choice.get("goes_to")
+            outcome = goes_to.get("outcome") if isinstance(goes_to, dict) else None
+            entries = outcome.get("entries") if isinstance(outcome, dict) else None
+            if not isinstance(entries, list):
+                continue
+            for e_idx, entry in enumerate(entries):
+                items = entry.get("items") if isinstance(entry, dict) else None
+                if not isinstance(items, list):
+                    continue
+                for i_idx, item in enumerate(items):
+                    if isinstance(item, dict):
+                        yield f"{base}.goes_to.outcome.entries[{e_idx}].items[{i_idx}]", item
+
+
 def _walk_refs(payload, kind, fn):
     """Walk every ref location.
 
@@ -293,6 +329,9 @@ def _walk_refs(payload, kind, fn):
         for item in items:
             if isinstance(item, dict):
                 fn(item, ref_key, item.get(ref_key), target_key, target_family)
+    if kind == "downtime_action_create":
+        for _path, d in _adventure_ref_dicts(payload):
+            fn(d, "item_ref", d.get("item_ref"), "item_id", "item")
 
 
 def _resolve_refs(payload, kind, temp_to_id, declared, temp_id_to_kind):
@@ -607,6 +646,12 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                         f"{temp_id}: lines[{line_idx}]: "
                         "Bundle stock lines can only add. Use propose_shop_stock to "
                         "change or remove stock."
+                    )
+        if child["kind"] == "downtime_action_create":
+            for path, obj in _adventure_ref_dicts(payload):
+                if "item_id" in obj and "item_ref" in obj:
+                    errors[f"{temp_id}.adventure.{path}"] = (
+                        f"{temp_id}: adventure.{path}: both item_id and item_ref provided."
                     )
         if child["kind"] == "quest_create":
             payload = child["payload"]

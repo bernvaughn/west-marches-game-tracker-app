@@ -107,7 +107,10 @@ def propose_bundle(
     one rotation.
 
     The action takes the ``propose_downtime_action`` fields plus an optional
-    ``temp_id`` (default ``$action``).
+    ``temp_id`` (default ``$action``). An adventure accepts ``item_ref`` (temp id
+    of an item in this bundle) in place of ``item_id`` in two places: a choice
+    ``gate`` and an outcome reward item. Do not give ``item_id`` and ``item_ref``
+    in the same object.
 
     The quest takes the ``propose_quest`` fields plus an optional
     ``temp_id`` (default ``$quest``). Quest requirement and reward items accept
