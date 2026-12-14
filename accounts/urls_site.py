@@ -6,6 +6,7 @@ from .views.core import donate
 urlpatterns = [
     path("about/", public.about, name="about"),
     path("plans/", public.plans, name="plans"),
+    path("changelog/", public.changelog, name="changelog"),
     path("accounts/login/", core.rate_limited_login, name="login"),
     path("accounts/password_change/", passwords.password_change, name="password_change"),
     path("feedback/", feedback.feedback_new, name="feedback_new"),

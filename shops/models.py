@@ -1,5 +1,7 @@
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -31,6 +33,11 @@ class Shop(models.Model):
         WANDERING_BARD = "wandering_bard", "Wandering bard"
         VEILED_MERCHANT = "veiled_merchant", "Veiled merchant"
 
+    class BuyMode(models.TextChoices):
+        EVERYTHING = "everything", "Everything"
+        WHITELIST = "whitelist", "Whitelist only"
+        STOCKED = "stocked", "Stocked only"
+
     # Shared catalog alias: shops.buildings.Building (Round 46 Town contract).
     Building = Building
 
@@ -43,6 +50,7 @@ class Shop(models.Model):
     keeper_description = models.TextField(blank=True)
     sell_percent = models.PositiveIntegerField(default=100)
     buy_percent = models.PositiveIntegerField(default=50)
+    buy_mode = models.CharField(max_length=16, choices=BuyMode.choices, default=BuyMode.EVERYTHING)
     color = models.CharField(max_length=16, choices=Color.choices, default=Color.PARCHMENT)
     silhouette = models.CharField(
         max_length=24, choices=Silhouette.choices, default=Silhouette.HOODED_TRADER
@@ -172,6 +180,92 @@ class ShopStock(models.Model):
 
     def __str__(self):
         return f"{self.item} in {self.shop}"
+
+
+class ShopEnchantment(models.Model):
+    """One enchantment a shop offers (U218). Null quantity means unlimited."""
+
+    club_path = "shop__club"
+
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="enchantment_lines")
+    enchantment = models.ForeignKey(
+        "items.Enchantment", on_delete=models.CASCADE, related_name="shop_lines"
+    )
+    quantity = models.PositiveIntegerField(null=True, blank=True)
+    sell_percent = models.PositiveIntegerField(null=True, blank=True)
+    buy_percent = models.PositiveIntegerField(null=True, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "enchantment"], name="unique_shop_enchantment")
+        ]
+
+    def __str__(self):
+        return f"{self.enchantment} at {self.shop}"
+
+
+class ShopBuyEntry(models.Model):
+    """An item a shop buys, with an optional buy % override. Kept apart from stock."""
+
+    club_path = "shop__club"
+
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="buy_entries")
+    item = models.ForeignKey("items.Item", on_delete=models.CASCADE, related_name="buy_entries")
+    buy_percent = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(1000)],
+    )
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        verbose_name_plural = "shop buy entries"
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "item"], name="unique_shop_buy_entry_item"),
+        ]
+
+    def __str__(self):
+        return f"{self.shop} buys {self.item}"
+
+    def clean(self):
+        super().clean()
+        if self.shop_id and self.item_id and self.item.club_id != self.shop.club_id:
+            raise ValidationError({"item": "This item is not in the shop's club."})
+
+
+class ShopBuyTagEntry(models.Model):
+    """An item tag a shop buys, with an optional buy % override. Covers every item with the tag."""
+
+    club_path = "shop__club"
+
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="buy_tag_entries")
+    tag = models.ForeignKey(
+        "items.ItemTag", on_delete=models.CASCADE, related_name="shop_buy_entries"
+    )
+    buy_percent = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(1000)],
+    )
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        verbose_name_plural = "shop buy tag entries"
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "tag"], name="unique_shop_buy_entry_tag"),
+        ]
+
+    def __str__(self):
+        return f"{self.shop} buys items tagged {self.tag}"
+
+    def clean(self):
+        super().clean()
+        if self.shop_id and self.tag_id and self.tag.club_id != self.shop.club_id:
+            raise ValidationError({"tag": "This tag is not in the shop's club."})
 
 
 class Rotation(models.Model):

@@ -30,9 +30,10 @@ from player_characters.life import (
 )
 from player_characters.lock_ui import flash_lock
 from player_characters.selection import selected_character
+from shops.buy_rules import buy_percent_for, shop_buys
 from shops.forms.sell import SellForm
 from shops.models import Shop
-from shops.selling import buy_percent_for, sale_total
+from shops.selling import sale_total
 from shops.selling import sell as do_sell
 from shops.services import ShopError, buy_price, is_open
 from shops.views.browse import (
@@ -96,7 +97,9 @@ def sell_item(request, club_slug, shop_id, item_id):
         else:
             available = available_items(character).get(item.pk, 0)
             junk = {r.item.pk: r.quantity for r in junk_rows(character)}
-            if quantity > available:
+            if not shop_buys(shop, item):
+                error = f"{shop} does not buy {item}."
+            elif quantity > available:
                 error = f"Not enough {item} available to sell."
             elif quantity > junk.get(item.pk, 0) and request.POST.get("confirmed") != "1":
                 total = sale_total(shop, item, quantity)
@@ -190,7 +193,9 @@ def _sell_modal_context(request, shop, character, item):
     total = sale_total(shop, item, quantity)
     units = quantity
     unit_text = StackedPricingService.unit_label(item, quantity)
-    if item.is_stacked and total == 0:
+    if not shop_buys(shop, item):
+        error = f"{shop} does not buy {item}."
+    elif item.is_stacked and total == 0:
         error = f"{unit_text} is worth less than 1 cp here. Set it aside instead."
     return _confirm_modal_context(
         character,

@@ -139,6 +139,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+.wm-site-footer-version a {
+  color: inherit;
+}
+
+.wm-site-footer-version a:hover {
+  text-decoration: underline;
+}
+
+.wm-changelog-release {
+  margin-bottom: var(--wm-space-4);
+}
+
+.wm-changelog-release h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wm-space-2);
+}
+
+.wm-changelog-release ul {
+  padding-left: var(--wm-space-4);
+}
+
 .wm-site-footer-links {
   display: flex;
   flex-wrap: wrap;

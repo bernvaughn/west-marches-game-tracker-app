@@ -13,19 +13,22 @@ from django.db import transaction
 
 from agent_access.mcp.limits import MAX_INT, STARTING_LEVEL_MAX, STARTING_LEVEL_MIN
 from items.models import Item
-from starting_equipment.models import StartingEquipmentLevelCoins, StartingEquipmentTemplate
+from starting_equipment.models import StartingEquipmentLevelCoins
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .starting_common import (
     Band,
-    active_template,
+    band_label,
     format_cp,
     group_level_bands,
-    resolve_template,
+    is_int,
+    resolve_band_template,
     template_for_apply,
+    template_for_undo,
 )
 
+BAND_FALLBACK = "Level band"
 KIND_KEY = "starting_level_grant"
 LABEL = "Starting level grant"
 
@@ -40,68 +43,6 @@ BASE_KEYS = {
 GRANT_KEYS = BASE_KEYS | {"coins_cp", "coin_bag_item_id"}
 
 
-def _is_int(value) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def band_label(min_level, max_level) -> str:
-    if _is_int(min_level) and _is_int(max_level):
-        return f"Levels {min_level}-{max_level}"
-    return "Level band"
-
-
-def resolve_level_template(club, raw: dict):
-    """Resolve the proposal template from `template` or `template_id`.
-
-    A `template` value is matched by name first (case-insensitive), then by id
-    when the value is all digits, so the remove router can pass an int id.
-    Returns (template, active_template_id). A given `active_template_id` is
-    kept so the review page can still report an active-template change after an
-    admin edit round trip.
-    """
-    template_id = raw.get("template_id")
-    if template_id is not None:
-        if not _is_int(template_id):
-            raise ChangeInvalid("template_id must be a whole number.")
-        template = StartingEquipmentTemplate.objects.for_club(club).filter(pk=template_id).first()
-        if template is None:
-            raise ChangeInvalid(
-                f"Unknown starting equipment template id {template_id} in this club."
-            )
-    else:
-        value = raw.get("template")
-        if value is None or (isinstance(value, str) and not value.strip()):
-            resolved = resolve_template(club, "")
-            template = resolved["template"]
-        else:
-            if isinstance(value, bool) or not isinstance(value, (str, int)):
-                raise ChangeInvalid("template must be a template name or id.")
-            text = str(value).strip()
-            template = (
-                StartingEquipmentTemplate.objects.for_club(club).filter(name__iexact=text).first()
-            )
-            if template is None and text.isdigit():
-                template = (
-                    StartingEquipmentTemplate.objects.for_club(club).filter(pk=int(text)).first()
-                )
-            if template is None:
-                # Raises the shared unknown-template message that lists names.
-                resolve_template(club, text)
-
-    given_active = raw.get("active_template_id")
-    if given_active is not None:
-        if not _is_int(given_active):
-            raise ChangeInvalid("active_template_id must be a whole number.")
-        active_id = given_active
-    elif "active_template_id" in raw:
-        active_id = None
-    else:
-        active = active_template(club)
-        active_id = active.pk if active else None
-
-    return template, active_id
-
-
 def validate_levels(raw: dict) -> tuple[int, int]:
     min_level = raw.get("min_level")
     max_level = raw.get("max_level")
@@ -110,7 +51,7 @@ def validate_levels(raw: dict) -> tuple[int, int]:
     if max_level is None:
         raise ChangeInvalid("max_level is required.")
     for name, value in (("min_level", min_level), ("max_level", max_level)):
-        if not _is_int(value):
+        if not is_int(value):
             raise ChangeInvalid(
                 f"{name} must be a whole number between {STARTING_LEVEL_MIN} and "
                 f"{STARTING_LEVEL_MAX}."
@@ -128,7 +69,7 @@ def validate_coins(raw: dict) -> int:
     coins_cp = raw.get("coins_cp")
     if coins_cp is None:
         raise ChangeInvalid("coins_cp is required.")
-    if not _is_int(coins_cp):
+    if not is_int(coins_cp):
         raise ChangeInvalid("coins_cp must be a whole number of copper.")
     if coins_cp < 0 or coins_cp > MAX_INT:
         raise ChangeInvalid(f"coins_cp must be between 0 and {MAX_INT}.")
@@ -140,7 +81,7 @@ def validate_bag(club, raw: dict) -> int | None:
     bag_id = raw.get("coin_bag_item_id")
     if bag_id is None:
         return None
-    if not _is_int(bag_id):
+    if not is_int(bag_id):
         raise ChangeInvalid("coin_bag_item_id must be a whole number (an item id).")
     item = Item.objects.for_club(club).filter(pk=bag_id).first()
     if item is None:
@@ -271,15 +212,7 @@ def undo(change, actor) -> None:
         raise ChangeNotUndoable("Only approved changes can be undone")
 
     payload = change.effective_payload or {}
-    template_id = payload.get("template_id")
-    template = (
-        StartingEquipmentTemplate.objects.for_club(change.club).filter(pk=template_id).first()
-        if _is_int(template_id)
-        else None
-    )
-    if template is None:
-        name = payload.get("template_name") or f"id={template_id}"
-        raise ChangeNotUndoable(f'The template "{name}" no longer exists.')
+    template = template_for_undo(change)
 
     applied = change.applied or {}
     min_level = applied.get("min_level", payload["min_level"])
@@ -310,7 +243,7 @@ def validate(club, raw: dict) -> dict:
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
-    template, active_id = resolve_level_template(club, raw)
+    template, active_id = resolve_band_template(club, raw)
     min_level, max_level = validate_levels(raw)
     coins_cp = validate_coins(raw)
     bag_id = validate_bag(club, raw)
@@ -371,7 +304,7 @@ def diff(change) -> list[DiffRow]:
     before_bands = group_level_bands(before_rows)
     after = after_band(payload)
     items_by_id = _items_by_id(change.club, before_rows + ([after] if after else []))
-    label = band_label(payload.get("min_level"), payload.get("max_level"))
+    label = band_label(payload.get("min_level"), payload.get("max_level"), BAND_FALLBACK)
 
     rows: list[DiffRow] = []
     for band in before_bands:
@@ -382,13 +315,14 @@ def diff(change) -> list[DiffRow]:
         )
         rows.append(
             DiffRow(
-                label=band_label(band.min_level, band.max_level),
+                label=band_label(band.min_level, band.max_level, BAND_FALLBACK),
                 before=band_text(band, items_by_id),
                 after=band_text(after, items_by_id) if covered else "—",
             )
         )
     if after is not None and not any(
-        band_label(b.min_level, b.max_level) == band_label(after.min_level, after.max_level)
+        band_label(b.min_level, b.max_level, BAND_FALLBACK)
+        == band_label(after.min_level, after.max_level, BAND_FALLBACK)
         for b in before_bands
     ):
         extends = not before_bands or (
@@ -398,7 +332,7 @@ def diff(change) -> list[DiffRow]:
         if extends:
             rows.append(
                 DiffRow(
-                    label=band_label(after.min_level, after.max_level),
+                    label=band_label(after.min_level, after.max_level, BAND_FALLBACK),
                     before="—",
                     after=band_text(after, items_by_id),
                 )
@@ -415,7 +349,7 @@ def _band_block(band: Band, items_by_id: dict, template_name: str) -> dict:
         if item is not None:
             lines.append({"item": item, "quantity": 1, "choice_group": "", "is_choice": False})
     return {
-        "heading": band_label(band.min_level, band.max_level),
+        "heading": band_label(band.min_level, band.max_level, BAND_FALLBACK),
         "coins_text": format_cp(band.coins_cp),
         "note": template_name,
         "lines": lines,
@@ -445,7 +379,7 @@ def preview(change):
 
 def summary(change) -> str:
     payload = change.effective_payload or {}
-    label = band_label(payload.get("min_level"), payload.get("max_level"))
+    label = band_label(payload.get("min_level"), payload.get("max_level"), BAND_FALLBACK)
     template_name = payload.get("template_name", "unknown template")
     after = after_band(payload)
     if after is None:
