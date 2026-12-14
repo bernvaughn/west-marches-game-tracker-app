@@ -10,6 +10,7 @@ from typing import Any
 from mcp.server.mcpserver import Context
 
 from agent_access.change_kinds import all_kinds, off_feature_label
+from agent_access.change_kinds.downtime_action import project_snapshot_for
 from agent_access.mcp.limits import CHANGE_STATUSES, LIST_STATUS_ALL
 from agent_access.models import ProposedChange
 
@@ -167,8 +168,14 @@ def _serialize_change_full(change: ProposedChange, mcp_ctx: Context) -> dict[str
         {
             "decided": decided_at(change),
             "decision_note": change.decision_note,
-            "edited_payload": with_coins_formatted(change.edited_payload),
-            "effective_payload": with_coins_formatted(effective_payload),
+            "edited_payload": with_coins_formatted(
+                project_snapshot_for(change, change.edited_payload)
+            ),
+            "effective_payload": with_coins_formatted(
+                project_snapshot_for(change, effective_payload)
+                if change.edited_payload is not None
+                else effective_payload
+            ),
             "revision": change.revision,
             "changed_at": change.changed_at.isoformat() if change.changed_at else None,
             "target_type": target_type,

@@ -359,3 +359,150 @@ def _entry_table_string(entries, names, percents):
     return " | ".join(
         _entry_string(entry, names, pct) for entry, pct in zip(entries, percents, strict=True)
     )
+
+
+# --- Mini adventure trees -------------------------------------------------
+
+
+def clean_adventure(context, raw):
+    """Validate a keyed adventure tree without writing. Return a JSON-safe copy.
+
+    Each tree problem becomes its own `ChangeInvalid.errors` value.
+    """
+    import copy
+
+    from downtime.adventure.tree import validate_tree
+
+    problems = validate_tree(context, raw)
+    if problems:
+        errors = {f"adventure[{index}]": text for index, text in enumerate(problems)}
+        raise ChangeInvalid("The adventure is invalid: " + " ".join(problems), errors=errors)
+    return copy.deepcopy(raw)
+
+
+def tree_snapshot(action):
+    """Full admin snapshot of the action's tree (hidden rewards and row IDs), or None."""
+    from downtime.adventure.tree import tree_to_dict
+
+    return tree_to_dict(action, include_secret=True)
+
+
+def full_snapshot(action):
+    """Scalar fields, plain rewards and, when present, the full adventure tree."""
+    snap = action_fields(action) | {"entries": entries_snapshot(action)}
+    tree = tree_snapshot(action)
+    if tree is not None:
+        snap["adventure"] = tree
+    return snap
+
+
+def snapshot_mismatch(current, recorded):
+    """Return "fields", "entries" or "adventure" for the first difference, else None.
+
+    An older record may omit building or the adventure key; omission means no tree.
+    """
+    scalars = {k: v for k, v in current.items() if k not in ("entries", "adventure")}
+    if not fields_match(scalars, recorded, details=("entries", "adventure")):
+        return "fields"
+    if current.get("entries", []) != recorded.get("entries", []):
+        return "entries"
+    if current.get("adventure") != recorded.get("adventure"):
+        return "adventure"
+    return None
+
+
+def service_errors(err):
+    """Flatten a Django ValidationError into one message."""
+    return " ".join(err.messages)
+
+
+def _strip_ids(tree, keep):
+    """Copy a tree payload, dropping row IDs that are not in `keep` (by row type)."""
+    import copy
+
+    tree = copy.deepcopy(tree)
+    for prompt in tree["prompts"]:
+        if prompt.get("id") not in keep["prompt"]:
+            prompt.pop("id", None)
+        for choice in prompt["choices"]:
+            if choice.get("id") not in keep["choice"]:
+                choice.pop("id", None)
+            outcome = (choice.get("goes_to") or {}).get("outcome")
+            if outcome is not None:
+                if outcome.get("id") not in keep["outcome"]:
+                    outcome.pop("id", None)
+                for entry in outcome.get("entries", []):
+                    if entry.get("id") not in keep["entry"]:
+                        entry.pop("id", None)
+    return tree
+
+
+def tree_ids(tree):
+    """Row IDs in a tree payload, grouped by type."""
+    ids = {"prompt": set(), "choice": set(), "outcome": set(), "entry": set()}
+    for prompt in (tree or {}).get("prompts", []):
+        ids["prompt"].add(prompt.get("id"))
+        for choice in prompt["choices"]:
+            ids["choice"].add(choice.get("id"))
+            outcome = (choice.get("goes_to") or {}).get("outcome")
+            if outcome is not None:
+                ids["outcome"].add(outcome.get("id"))
+                ids["entry"].update(e.get("id") for e in outcome.get("entries", []))
+    return {kind: {i for i in values if i} for kind, values in ids.items()}
+
+
+def restore_tree(action, wanted, current):
+    """Restore `wanted` over `current`: retain live IDs, recreate removed rows."""
+    from django.core.exceptions import ValidationError
+
+    from downtime.adventure.tree import save_tree
+
+    payload = _strip_ids(wanted, tree_ids(current))
+    try:
+        save_tree(action, payload)
+    except ValidationError as err:
+        from .base import ChangeNotUndoable
+
+        raise ChangeNotUndoable(service_errors(err)) from err
+
+
+def tree_diff_rows(before, after):
+    """One Adventure diff row when the tree differs."""
+    if before == after:
+        return []
+
+    def describe(tree):
+        if not tree:
+            return "—"
+        prompts = tree["prompts"]
+        choices = sum(len(p["choices"]) for p in prompts)
+        return f"{len(prompts)} prompts, {choices} choices"
+
+    return [DiffRow(label="Adventure", before=describe(before), after=describe(after))]
+
+
+def project_adventure(tree):
+    """Copy a stored tree without hidden (secret) entries, for non-admin MCP callers."""
+    import copy
+
+    if not tree:
+        return tree
+    tree = copy.deepcopy(tree)
+    for prompt in tree.get("prompts", []):
+        for choice in prompt.get("choices", []):
+            outcome = (choice.get("goes_to") or {}).get("outcome")
+            if outcome is not None:
+                outcome["entries"] = [e for e in outcome.get("entries", []) if e.get("shown", True)]
+    return tree
+
+
+def project_snapshot_for(change, value):
+    """Copy a stored snapshot or admin-edited payload, hiding secret rewards from non-admins."""
+    if not isinstance(value, dict) or not value.get("adventure"):
+        return value
+    from accounts.permissions import is_club_admin
+
+    connection = getattr(change, "connection", None)
+    if connection is not None and is_club_admin(connection.user, change.club):
+        return value
+    return {**value, "adventure": project_adventure(value["adventure"])}

@@ -1,5 +1,8 @@
 """The downtime_action_create change kind."""
 
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 from .downtime_action import (
@@ -8,12 +11,14 @@ from .downtime_action import (
     DEFAULT_BUILDING,
     FIELDS,
     _date_iso,
-    action_fields,
     active_name_clash,
-    entries_snapshot,
+    clean_adventure,
     entry_diff_rows,
-    fields_match,
+    full_snapshot,
     replace_entries,
+    service_errors,
+    snapshot_mismatch,
+    tree_diff_rows,
     validate_building,
     validate_cost,
     validate_dates,
@@ -32,7 +37,7 @@ def validate(club, raw: dict) -> dict:
     - `entries` is validated and always present in the cleaned dict (default [])
     - Refuses if an active action in the club already has this name (case-insensitive)
     """
-    unknown = set(raw.keys()) - set(CREATE_FIELDS) - {"entries"}
+    unknown = set(raw.keys()) - set(CREATE_FIELDS) - {"entries", "adventure"}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
@@ -45,6 +50,12 @@ def validate(club, raw: dict) -> dict:
     cost = validate_cost(cost)
     start_date, end_date = validate_dates(raw.get("start_date"), raw.get("end_date"))
     entries = validate_entries(club, raw.get("entries", []))
+    adventure = None
+    if "adventure" in raw:
+        if entries:
+            message = "An adventure cannot be combined with plain rewards. Send entries: []."
+            raise ChangeInvalid(message, errors={"entries": message})
+        adventure = clean_adventure(club, raw["adventure"])
 
     clash = active_name_clash(club, name)
     if clash is not None:
@@ -55,7 +66,7 @@ def validate(club, raw: dict) -> dict:
             },
         )
 
-    return {
+    cleaned = {
         "name": name,
         "building": building,
         "description": description,
@@ -64,6 +75,9 @@ def validate(club, raw: dict) -> dict:
         "end_date": _date_iso(end_date),
         "entries": entries,
     }
+    if adventure is not None:
+        cleaned["adventure"] = adventure
+    return cleaned
 
 
 def snapshot(club, cleaned: dict) -> dict:
@@ -88,9 +102,18 @@ def apply(change, actor):
             f"An active downtime action with this name already exists (id={clash.pk})"
         )
 
-    action = DowntimeAction.objects.create(club=change.club, **fields)
-    replace_entries(action, change.effective_payload["entries"])
-    change.applied = action_fields(action) | {"entries": entries_snapshot(action)}
+    adventure = change.effective_payload.get("adventure")
+    with transaction.atomic():
+        action = DowntimeAction.objects.create(club=change.club, **fields)
+        replace_entries(action, change.effective_payload["entries"])
+        if adventure is not None:
+            from downtime.adventure.tree import save_tree
+
+            try:
+                save_tree(action, adventure)
+            except ValidationError as err:
+                raise ChangeInvalid(service_errors(err)) from err
+        change.applied = full_snapshot(action)
     return action
 
 
@@ -116,13 +139,15 @@ def undo(change, actor) -> None:
     if action is None:
         raise ChangeNotUndoable("The action no longer exists")
 
-    if not fields_match(action_fields(action), change.applied, details=("entries",)):
+    mismatch = snapshot_mismatch(full_snapshot(action), change.applied)
+    if mismatch == "fields":
         raise ChangeNotUndoable("The action was edited after it was created")
-
-    if entries_snapshot(action) != change.applied.get("entries", []):
+    if mismatch == "entries":
         raise ChangeNotUndoable("The entries were changed after it was created")
+    if mismatch == "adventure":
+        raise ChangeNotUndoable("The adventure was changed after it was created")
 
-    if action.results.exists():
+    if action.results.exists() or action.runs.exists():
         raise ChangeNotUndoable("The action was used since it was created")
 
     action.delete()
@@ -146,6 +171,7 @@ def diff(change) -> list[DiffRow]:
             value = BUILDING_LABELS.get(value or DEFAULT_BUILDING)
         rows.append(DiffRow(label=labels[field], before="—", after=fmt_value(value)))
     rows.extend(entry_diff_rows(change.club, [], payload.get("entries", [])))
+    rows.extend(tree_diff_rows(None, payload.get("adventure")))
     return rows
 
 
