@@ -35,11 +35,6 @@ def _url(name, club, *args):
     return reverse(f"quests:{name}", args=[club.slug, *args])
 
 
-@pytest.fixture
-def admin_client(login, club_admin):
-    return login(club_admin)
-
-
 def _create(client, club, **kw):
     return client.post(_url("create", club), _post(**kw))
 
@@ -52,10 +47,10 @@ def _all_errors(resp):
 
 
 @pytest.mark.story("Q1")
-def test_create_with_mixed_rewards(admin_client, club, item, reward_item):
+def test_create_with_mixed_rewards(club_admin_client, club, item, reward_item):
     other = Item.objects.create(club=club, name="Pelt", value_cp=10)
     resp = _create(
-        admin_client,
+        club_admin_client,
         club,
         reqs=[(item, 2), (other, 1)],
         rews=[
@@ -87,8 +82,8 @@ def test_non_admins_get_403(request, login, club, quest, who):
 
 
 @pytest.mark.story("Q1")
-def test_no_requirement(admin_client, club, item):
-    resp = _create(admin_client, club, rews=[{"cp": 5}])
+def test_no_requirement(club_admin_client, club, item):
+    resp = _create(club_admin_client, club, rews=[{"cp": 5}])
     assert resp.status_code == 200
     assert "Add at least one requirement: an item and how many." in str(
         resp.context["reqs"].non_form_errors()
@@ -98,8 +93,8 @@ def test_no_requirement(admin_client, club, item):
 
 
 @pytest.mark.story("Q1")
-def test_no_reward(admin_client, club, item):
-    resp = _create(admin_client, club, reqs=[(item, 1)])
+def test_no_reward(club_admin_client, club, item):
+    resp = _create(club_admin_client, club, reqs=[(item, 1)])
     assert resp.status_code == 200
     assert "Add at least one reward: an item or coins." in str(
         resp.context["rews"].non_form_errors()
@@ -109,51 +104,51 @@ def test_no_reward(admin_client, club, item):
 
 
 @pytest.mark.story("Q1")
-def test_requirement_quantity_zero(admin_client, club, item):
-    resp = _create(admin_client, club, reqs=[(item, 0)], rews=[{"cp": 5}])
+def test_requirement_quantity_zero(club_admin_client, club, item):
+    resp = _create(club_admin_client, club, reqs=[(item, 0)], rews=[{"cp": 5}])
     assert resp.status_code == 200
     assert not Quest.objects.exists()
 
 
 @pytest.mark.story("Q1")
-def test_duplicate_requirement_items(admin_client, club, item):
-    resp = _create(admin_client, club, reqs=[(item, 1), (item, 2)], rews=[{"cp": 5}])
+def test_duplicate_requirement_items(club_admin_client, club, item):
+    resp = _create(club_admin_client, club, reqs=[(item, 1), (item, 2)], rews=[{"cp": 5}])
     assert resp.status_code == 200
     assert "only once" in str(resp.context["reqs"].non_form_errors())
 
 
 @pytest.mark.story("Q1")
-def test_empty_reward_row_rejected(admin_client, club, item):
-    resp = _create(admin_client, club, reqs=[(item, 1)], rews=[{"cp": 5}, {"quantity": 3}])
+def test_empty_reward_row_rejected(club_admin_client, club, item):
+    resp = _create(club_admin_client, club, reqs=[(item, 1)], rews=[{"cp": 5}, {"quantity": 3}])
     assert resp.status_code == 200
     assert "Give this reward an item or coins." in str(resp.context["rews"].forms[1].errors)
 
 
 @pytest.mark.story("Q1")
-def test_reward_item_quantity_zero(admin_client, club, item, reward_item):
+def test_reward_item_quantity_zero(club_admin_client, club, item, reward_item):
     resp = _create(
-        admin_client, club, reqs=[(item, 1)], rews=[{"item": reward_item, "quantity": 0}]
+        club_admin_client, club, reqs=[(item, 1)], rews=[{"item": reward_item, "quantity": 0}]
     )
     assert resp.status_code == 200
     assert "Quantity must be 1 or more." in str(resp.context["rews"].forms[0].errors)
 
 
 @pytest.mark.story("Q1")
-def test_untouched_extra_reward_row_is_ignored(admin_client, club, item):
+def test_untouched_extra_reward_row_is_ignored(club_admin_client, club, item):
     data = _post(reqs=[(item, 1)], rews=[{"cp": 5}, {}])
-    resp = admin_client.post(_url("create", club), data)
+    resp = club_admin_client.post(_url("create", club), data)
     assert resp.status_code == 302, _all_errors(resp)
     assert Quest.objects.get().rewards.count() == 1
 
 
 @pytest.mark.story("Q1")
-def test_quest_manage_rows_have_labels(admin_client, club, quest):
+def test_quest_manage_rows_have_labels(club_admin_client, club, quest):
     """Rows show Item and Quantity labels (Coins on rewards), a Remove label
     only on saved rows, the quantity help text, and no inline styles.
     Rows render in formset order: requirement rows first, then reward rows."""
     for url in (_url("create", club), _url("edit", club, quest.pk)):
         for headers in ({}, HX):
-            resp = admin_client.get(url, **headers)
+            resp = club_admin_client.get(url, **headers)
             assert resp.status_code == 200, resp.content.decode()
             html = resp.content.decode()
             # The quantity help text appears once per section, never inside a row.
@@ -190,13 +185,13 @@ def test_quest_manage_rows_have_labels(admin_client, club, quest):
 
 
 @pytest.mark.story("Q1")
-def test_one_spare_row_per_section_outside_details(admin_client, club, quest):
+def test_one_spare_row_per_section_outside_details(club_admin_client, club, quest):
     """Only the first spare row of each section shows outside
     <details class="wm-quest-more">; the rest hide in it. The block is closed
     on a valid GET, on the page and in the HTMX modal."""
     for url in (_url("create", club), _url("edit", club, quest.pk)):
         for headers in ({}, HX):
-            resp = admin_client.get(url, **headers)
+            resp = club_admin_client.get(url, **headers)
             assert resp.status_code == 200, resp.content.decode()
             soup = BeautifulSoup(resp.content.decode(), "html.parser")
             details = soup.select_one("details.wm-quest-more")
@@ -223,12 +218,12 @@ def test_one_spare_row_per_section_outside_details(admin_client, club, quest):
 
 
 @pytest.mark.story("Q1")
-def test_value_text_not_in_footer(admin_client, club, quest):
+def test_value_text_not_in_footer(club_admin_client, club, quest):
     """The "Value: ..." text sits under the item picker, away from the
     Remove checkbox in the row footer. Page and HTMX modal."""
     for url in (_url("edit", club, quest.pk),):
         for headers in ({}, HX):
-            resp = admin_client.get(url, **headers)
+            resp = club_admin_client.get(url, **headers)
             assert resp.status_code == 200, resp.content.decode()
             html = resp.content.decode()
             assert "Value:" in html, f"no value text on {url}"
@@ -240,7 +235,7 @@ def test_value_text_not_in_footer(admin_client, club, quest):
 
 
 @pytest.mark.story("Q1")
-def test_details_open_when_spare_row_has_errors(admin_client, club, item):
+def test_details_open_when_spare_row_has_errors(club_admin_client, club, item):
     """A spare row inside <details> that fails validation opens the block, so
     the GM sees the error. Page and HTMX modal."""
     # rews[1] has a quantity but no item and no coins -> row error; form index
@@ -248,7 +243,7 @@ def test_details_open_when_spare_row_has_errors(admin_client, club, item):
     data = _post(reqs=[(item, 1)], rews=[{"cp": 5}, {"quantity": 3}])
     for url in (_url("create", club),):
         for headers in ({}, HX):
-            resp = admin_client.post(url, data, **headers)
+            resp = club_admin_client.post(url, data, **headers)
             assert resp.status_code == 200, resp.content.decode()
             soup = BeautifulSoup(resp.content.decode(), "html.parser")
             details = soup.select_one("details.wm-quest-more")
@@ -257,33 +252,33 @@ def test_details_open_when_spare_row_has_errors(admin_client, club, item):
 
 
 @pytest.mark.story("Q1")
-def test_delete_without_completions(admin_client, club, quest):
-    resp = admin_client.post(_url("delete", club, quest.pk))
+def test_delete_without_completions(club_admin_client, club, quest):
+    resp = club_admin_client.post(_url("delete", club, quest.pk))
     assert resp.status_code == 302
     assert not Quest.objects.filter(pk=quest.pk).exists()
 
 
 @pytest.mark.story("Q1")
-def test_delete_with_completions_refused(admin_client, club, quest, character):
+def test_delete_with_completions_refused(club_admin_client, club, quest, character):
     QuestCompletion.objects.create(quest=quest, character=character, date=TODAY())
-    resp = admin_client.post(_url("delete", club, quest.pk), follow=True)
+    resp = club_admin_client.post(_url("delete", club, quest.pk), follow=True)
     assert Quest.objects.filter(pk=quest.pk).exists()
     assert "has completions" in resp.content.decode()
 
 
 @pytest.mark.story("Q1")
-def test_retired_item_not_offered_and_rejected(admin_client, club, item):
+def test_retired_item_not_offered_and_rejected(club_admin_client, club, item):
     retired = Item.objects.create(club=club, name="Old", value_cp=1, retired=True)
-    resp = admin_client.get(_url("create", club))
+    resp = club_admin_client.get(_url("create", club))
     choices = [c[0].value for c in resp.context["reqs"].forms[0].fields["item"].choices if c[0]]
     assert item.pk in choices and retired.pk not in choices
-    resp = _create(admin_client, club, reqs=[(retired, 1)], rews=[{"cp": 5}])
+    resp = _create(club_admin_client, club, reqs=[(retired, 1)], rews=[{"cp": 5}])
     assert resp.status_code == 200
     assert not Quest.objects.exists()
 
 
 @pytest.mark.story("Q1")
-def test_existing_retired_item_kept_on_edit(admin_client, club, quest, item):
+def test_existing_retired_item_kept_on_edit(club_admin_client, club, quest, item):
     item.retired = True
     item.save()
     req = quest.requirements.get()
@@ -306,7 +301,7 @@ def test_existing_retired_item_kept_on_edit(admin_client, club, quest, item):
         data[f"rew-{i}-item"] = r.item_id or ""
         data[f"rew-{i}-quantity"] = r.quantity
         data[f"rew-{i}-coins_pp"] = "1" if r.coins else ""
-    resp = admin_client.post(_url("edit", club, quest.pk), data)
+    resp = club_admin_client.post(_url("edit", club, quest.pk), data)
     assert resp.status_code == 302, resp.context["reqs"].errors if resp.context else ""
     assert QuestRequirement.objects.get(pk=req.pk).quantity == 3
     quest.refresh_from_db()
@@ -315,24 +310,24 @@ def test_existing_retired_item_kept_on_edit(admin_client, club, quest, item):
 
 
 @pytest.mark.story("Q2")
-def test_future_quest_listed_upcoming(admin_client, club, item):
+def test_future_quest_listed_upcoming(club_admin_client, club, item):
     start = TODAY() + timedelta(days=5)
     resp = _create(
-        admin_client,
+        club_admin_client,
         club,
         reqs=[(item, 1)],
         rews=[{"cp": 5}],
         start_date=start.isoformat(),
     )
     assert resp.status_code == 302
-    html = admin_client.get(_url("manage", club)).content.decode()
+    html = club_admin_client.get(_url("manage", club)).content.decode()
     assert '<span class="wm-badge wm-badge--info">Upcoming</span>' in html
 
 
 @pytest.mark.story("Q2")
-def test_start_after_end_rejected(admin_client, club, item):
+def test_start_after_end_rejected(club_admin_client, club, item):
     resp = _create(
-        admin_client,
+        club_admin_client,
         club,
         reqs=[(item, 1)],
         rews=[{"cp": 5}],
@@ -345,8 +340,8 @@ def test_start_after_end_rejected(admin_client, club, item):
 
 
 @pytest.mark.story("Q2")
-def test_list_labels(admin_client, club, quest, upcoming_quest, ended_quest):
-    resp = admin_client.get(_url("manage", club))
+def test_list_labels(club_admin_client, club, quest, upcoming_quest, ended_quest):
+    resp = club_admin_client.get(_url("manage", club))
     status = {r["quest"].name: r["status"] for r in resp.context["rows"]}
     assert status == {
         "Pelts for the Tanner": "live",
@@ -356,9 +351,9 @@ def test_list_labels(admin_client, club, quest, upcoming_quest, ended_quest):
 
 
 @pytest.mark.story("Q3")
-def test_limits_save_and_show(admin_client, club, item):
+def test_limits_save_and_show(club_admin_client, club, item):
     resp = _create(
-        admin_client,
+        club_admin_client,
         club,
         reqs=[(item, 1)],
         rews=[{"cp": 5}],
@@ -368,67 +363,69 @@ def test_limits_save_and_show(admin_client, club, item):
     assert resp.status_code == 302
     q = Quest.objects.get()
     assert (q.max_completions, q.max_per_character) == (5, 2)
-    html = admin_client.get(_url("edit", club, q.pk)).content.decode()
+    html = club_admin_client.get(_url("edit", club, q.pk)).content.decode()
     assert 'value="5"' in html and 'value="2"' in html
 
 
 @pytest.mark.story("Q3")
-def test_empty_limits_mean_no_limit(admin_client, club, item):
-    _create(admin_client, club, reqs=[(item, 1)], rews=[{"cp": 5}])
+def test_empty_limits_mean_no_limit(club_admin_client, club, item):
+    _create(club_admin_client, club, reqs=[(item, 1)], rews=[{"cp": 5}])
     q = Quest.objects.get()
     assert q.max_completions is None and q.max_per_character is None
-    assert "No limit" in admin_client.get(_url("manage", club)).content.decode()
+    assert "No limit" in club_admin_client.get(_url("manage", club)).content.decode()
 
 
 @pytest.mark.story("Q3")
 @pytest.mark.parametrize("field", ["max_completions", "max_per_character"])
-def test_zero_limit_rejected(admin_client, club, item, field):
-    resp = _create(admin_client, club, reqs=[(item, 1)], rews=[{"cp": 5}], **{field: 0})
+def test_zero_limit_rejected(club_admin_client, club, item, field):
+    resp = _create(club_admin_client, club, reqs=[(item, 1)], rews=[{"cp": 5}], **{field: 0})
     assert resp.status_code == 200
     assert field in resp.context["form"].errors
     assert not Quest.objects.exists()
 
 
 @pytest.mark.story("Q3")
-def test_full_status(admin_client, club, limited_quest, character):
+def test_full_status(club_admin_client, club, limited_quest, character):
     QuestCompletion.objects.create(quest=limited_quest, character=character, date=TODAY())
-    resp = admin_client.get(_url("manage", club))
+    resp = club_admin_client.get(_url("manage", club))
     row = resp.context["rows"][0]
     assert row["status"] == "full" and row["count"] == 1
 
 
 @pytest.mark.story("Q4")
-def test_list_only_own_club(admin_client, club, quest, other_club_quest):
-    resp = admin_client.get(_url("manage", club))
+def test_list_only_own_club(club_admin_client, club, quest, other_club_quest):
+    resp = club_admin_client.get(_url("manage", club))
     names = [r["quest"].name for r in resp.context["rows"]]
     assert names == [quest.name]
 
 
 @pytest.mark.story("Q4")
-def test_other_club_quest_404(admin_client, club, other_club_quest):
-    assert admin_client.get(_url("edit", club, other_club_quest.pk)).status_code == 404
-    assert admin_client.post(_url("delete", club, other_club_quest.pk)).status_code == 404
+def test_other_club_quest_404(club_admin_client, club, other_club_quest):
+    assert club_admin_client.get(_url("edit", club, other_club_quest.pk)).status_code == 404
+    assert club_admin_client.post(_url("delete", club, other_club_quest.pk)).status_code == 404
     assert Quest.objects.filter(pk=other_club_quest.pk).exists()
 
 
 @pytest.mark.story("Q4")
-def test_other_club_items_not_offered_or_accepted(admin_client, club, item, other_club_quest):
+def test_other_club_items_not_offered_or_accepted(club_admin_client, club, item, other_club_quest):
     foreign = other_club_quest.requirements.get().item
-    resp = admin_client.get(_url("create", club))
+    resp = club_admin_client.get(_url("create", club))
     for formset in (resp.context["reqs"], resp.context["rews"]):
         choices = [c[0].value for c in formset.forms[0].fields["item"].choices if c[0]]
         assert foreign.pk not in choices
-    resp = _create(admin_client, club, reqs=[(foreign, 1)], rews=[{"cp": 5}])
+    resp = _create(club_admin_client, club, reqs=[(foreign, 1)], rews=[{"cp": 5}])
     assert resp.status_code == 200
-    resp = _create(admin_client, club, reqs=[(item, 1)], rews=[{"item": foreign, "quantity": 1}])
+    resp = _create(
+        club_admin_client, club, reqs=[(item, 1)], rews=[{"item": foreign, "quantity": 1}]
+    )
     assert resp.status_code == 200
     assert not Quest.objects.filter(name="Test quest").exists()
 
 
 @pytest.mark.story("Q1")
-def test_error_summary_on_page(admin_client, club, item):
+def test_error_summary_on_page(club_admin_client, club, item):
     """Failed Save on full page includes error_summary in context."""
-    resp = _create(admin_client, club, reqs=[(item, 1)])
+    resp = _create(club_admin_client, club, reqs=[(item, 1)])
     assert resp.status_code == 200
     assert "error_summary" in resp.context
     summary = resp.context["error_summary"]
@@ -437,9 +434,9 @@ def test_error_summary_on_page(admin_client, club, item):
 
 
 @pytest.mark.story("Q1")
-def test_error_summary_on_htmx(admin_client, club, item):
+def test_error_summary_on_htmx(club_admin_client, club, item):
     """Failed Save via HTMX (modal) includes error_summary in context."""
-    resp = admin_client.post(
+    resp = club_admin_client.post(
         _url("create", club),
         _post(reqs=[(item, 1)]),
         HTTP_HX_Request="true",
@@ -452,10 +449,10 @@ def test_error_summary_on_htmx(admin_client, club, item):
 
 
 @pytest.mark.story("Q1")
-def test_summary_link_and_field_error_class(admin_client, club, item):
+def test_summary_link_and_field_error_class(club_admin_client, club, item):
     """Field error has summary link and wm-field-error class on the field."""
     resp = _create(
-        admin_client,
+        club_admin_client,
         club,
         reqs=[(item, 1)],
         rews=[{"cp": 5}],
@@ -470,9 +467,9 @@ def test_summary_link_and_field_error_class(admin_client, club, item):
 
 
 @pytest.mark.story("Q1")
-def test_requirement_row_error_shows_on_page(admin_client, club, item):
+def test_requirement_row_error_shows_on_page(club_admin_client, club, item):
     """Requirement row quantity error shows on full page response."""
-    resp = _create(admin_client, club, reqs=[(item, 0)], rews=[{"cp": 5}])
+    resp = _create(club_admin_client, club, reqs=[(item, 0)], rews=[{"cp": 5}])
     assert resp.status_code == 200
     html = resp.content.decode()
     assert "Ensure this value is greater than or equal to 1." in html
@@ -480,10 +477,10 @@ def test_requirement_row_error_shows_on_page(admin_client, club, item):
 
 
 @pytest.mark.story("Q1")
-def test_reward_row_error_shows_once_in_modal(admin_client, club, item):
+def test_reward_row_error_shows_once_in_modal(club_admin_client, club, item):
     """Reward row non-field error shows once per row in modal (HTMX) response
     (not duplicated by {{ f }} as before). Appears in row and in summary."""
-    resp = admin_client.post(
+    resp = club_admin_client.post(
         _url("create", club),
         _post(reqs=[(item, 1)], rews=[{"quantity": 3}]),
         HTTP_HX_Request="true",
@@ -495,19 +492,19 @@ def test_reward_row_error_shows_once_in_modal(admin_client, club, item):
 
 
 @pytest.mark.story("Q1")
-def test_summary_absent_on_valid_get(admin_client, club, item):
+def test_summary_absent_on_valid_get(club_admin_client, club, item):
     """Valid GET shows no error_summary."""
-    resp = admin_client.get(_url("create", club))
+    resp = club_admin_client.get(_url("create", club))
     assert resp.status_code == 200
     assert "error_summary" in resp.context
     assert resp.context["error_summary"] == []
 
 
 @pytest.mark.story("Q1")
-def test_summary_links_point_to_existing_elements_page(admin_client, club, item):
+def test_summary_links_point_to_existing_elements_page(club_admin_client, club, item):
     """Every summary link href points to an element in the page HTML."""
     resp = _create(
-        admin_client,
+        club_admin_client,
         club,
         reqs=[(item, 0)],
         rews=[{"item": item, "quantity": 0}],
@@ -524,9 +521,9 @@ def test_summary_links_point_to_existing_elements_page(admin_client, club, item)
 
 
 @pytest.mark.story("Q1")
-def test_summary_links_point_to_existing_elements_modal(admin_client, club, item):
+def test_summary_links_point_to_existing_elements_modal(club_admin_client, club, item):
     """Every summary link href points to an element in the modal (HTMX) HTML."""
-    resp = admin_client.post(
+    resp = club_admin_client.post(
         _url("create", club),
         _post(
             reqs=[(item, 0)],

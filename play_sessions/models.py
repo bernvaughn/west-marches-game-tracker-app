@@ -212,6 +212,7 @@ class SessionSettings(models.Model):
         "accounts.Club", on_delete=models.CASCADE, related_name="session_settings"
     )
     award_points = models.PositiveSmallIntegerField(default=0)
+    default_location = models.CharField("Default session location", max_length=200, blank=True)
     feed_token = models.CharField(max_length=64, blank=True)
 
     objects = ClubScopedManager()

@@ -35,11 +35,6 @@ def u(name, club, *ids):
 
 
 @pytest.fixture
-def admin_client(club_admin, login):
-    return login(club_admin)
-
-
-@pytest.fixture
 def class_item(club):
     """Item for class equipment."""
     return Item.objects.create(club=club, name="Longsword", value_cp=1500)
@@ -139,12 +134,14 @@ def test_class_line_form_queryset_club_scoped(club, other_club, class_entry, cla
 
 
 @pytest.mark.story("S5")
-def test_saved_class_line_data_identical(admin_client, club, template, class_entry, class_item):
+def test_saved_class_line_data_identical(
+    club_admin_client, club, template, class_entry, class_item
+):
     """POSTing to create a class line saves the same data as before."""
     url = u("class_entry_edit", club, template.pk, class_entry.pk)
     formset_prefix = "lines"
 
-    response = admin_client.post(
+    response = club_admin_client.post(
         url,
         {
             "class_option": class_entry.class_option.pk,
@@ -170,12 +167,12 @@ def test_saved_class_line_data_identical(admin_client, club, template, class_ent
 
 
 @pytest.mark.story("S5")
-def test_saved_background_line_data_identical(admin_client, club, template, bg_entry, bg_item):
+def test_saved_background_line_data_identical(club_admin_client, club, template, bg_entry, bg_item):
     """POSTing to create a background line saves the same data as before."""
     url = u("background_entry_edit", club, template.pk, bg_entry.pk)
     formset_prefix = "lines"
 
-    response = admin_client.post(
+    response = club_admin_client.post(
         url,
         {
             "background_option": bg_entry.background_option.pk,
@@ -198,11 +195,11 @@ def test_saved_background_line_data_identical(admin_client, club, template, bg_e
 
 
 @pytest.mark.story("S5")
-def test_saved_magic_entitlement_data_identical(admin_client, club, template):
+def test_saved_magic_entitlement_data_identical(club_admin_client, club, template):
     """POSTing to create a magic entitlement saves the same data as before."""
     url = u("magic_entitlement_create", club, template.pk)
 
-    response = admin_client.post(
+    response = club_admin_client.post(
         url,
         {
             "band": "5-10",
@@ -219,10 +216,10 @@ def test_saved_magic_entitlement_data_identical(admin_client, club, template):
 
 
 @pytest.mark.story("S5")
-def test_entry_form_page_renders_picker_widget(admin_client, club, template, class_entry):
+def test_entry_form_page_renders_picker_widget(club_admin_client, club, template, class_entry):
     """The entry edit page renders the picker widget for class lines."""
     url = u("class_entry_edit", club, template.pk, class_entry.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     html = response.content.decode()
@@ -236,10 +233,10 @@ def test_entry_form_page_renders_picker_widget(admin_client, club, template, cla
 
 
 @pytest.mark.story("S5")
-def test_magic_entitlement_form_page_renders_band_rarity(admin_client, club, template):
+def test_magic_entitlement_form_page_renders_band_rarity(club_admin_client, club, template):
     """The magic entitlement create page renders band and rarity fields."""
     url = u("magic_entitlement_create", club, template.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     html = response.content.decode()
@@ -255,7 +252,7 @@ def test_magic_entitlement_form_page_renders_band_rarity(admin_client, club, tem
 
 
 @pytest.mark.story("S5")
-def test_entry_form_has_back_link_and_cancel_href(admin_client, club, template, class_entry):
+def test_entry_form_has_back_link_and_cancel_href(club_admin_client, club, template, class_entry):
     """Back link and Cancel button point to the entry list URL."""
     cases = [
         (u("class_entry_create", club, template.pk), "class_entry_list"),
@@ -264,7 +261,7 @@ def test_entry_form_has_back_link_and_cancel_href(admin_client, club, template, 
     ]
     for entry_url, list_name in cases:
         list_url = reverse(f"starting_equipment:{list_name}", args=[club.slug, template.pk])
-        response = admin_client.get(entry_url)
+        response = club_admin_client.get(entry_url)
         assert response.status_code == 200, entry_url
         html = response.content.decode()
         assert f'href="{list_url}"' in html, f"no Back link to {list_url} in {entry_url}"
@@ -275,11 +272,11 @@ def test_entry_form_has_back_link_and_cancel_href(admin_client, club, template, 
 
 @pytest.mark.story("S5")
 def test_entry_form_shows_item_value_on_each_line(
-    admin_client, club, template, class_entry, class_line
+    club_admin_client, club, template, class_entry, class_line
 ):
     """Each class line shows the item's value."""
     url = u("class_entry_edit", club, template.pk, class_entry.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     # The item value should be displayed (1500 cp = 15 gp)
@@ -288,10 +285,10 @@ def test_entry_form_shows_item_value_on_each_line(
 
 
 @pytest.mark.story("S5")
-def test_magic_entitlement_form_no_item_value(admin_client, club, template, magic_entitlement):
+def test_magic_entitlement_form_no_item_value(club_admin_client, club, template, magic_entitlement):
     """The magic entitlement form does not show item value."""
     url = u("magic_entitlement_edit", club, template.pk, magic_entitlement.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     # No item value since there's no item field
@@ -300,11 +297,11 @@ def test_magic_entitlement_form_no_item_value(admin_client, club, template, magi
 
 @pytest.mark.story("S5")
 def test_browse_catalogue_button_still_works_in_entry_form(
-    admin_client, club, template, class_entry
+    club_admin_client, club, template, class_entry
 ):
     """The 'Browse catalogue' button is present in entry form."""
     url = u("class_entry_edit", club, template.pk, class_entry.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     assert "Browse catalogue" in html
@@ -312,10 +309,12 @@ def test_browse_catalogue_button_still_works_in_entry_form(
 
 
 @pytest.mark.story("S5")
-def test_browse_catalogue_button_absent_in_magic_entitlement_form(admin_client, club, template):
+def test_browse_catalogue_button_absent_in_magic_entitlement_form(
+    club_admin_client, club, template
+):
     """The 'Browse catalogue' button is NOT present in magic entitlement form."""
     url = u("magic_entitlement_create", club, template.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     assert "Browse catalogue" not in html
@@ -332,14 +331,14 @@ def test_widget_search_url_includes_club_slug(club, class_entry):
 
 @pytest.mark.story("S5")
 def test_class_line_form_validation_unchanged(
-    admin_client, club, template, class_entry, class_item
+    club_admin_client, club, template, class_entry, class_item
 ):
     """ClassLineForm validation works identically to before."""
     url = u("class_entry_edit", club, template.pk, class_entry.pk)
     formset_prefix = "lines"
 
     # Valid submission
-    response = admin_client.post(
+    response = club_admin_client.post(
         url,
         {
             "class_option": class_entry.class_option.pk,
@@ -359,7 +358,7 @@ def test_class_line_form_validation_unchanged(
     assert response.status_code == 302
 
     # Invalid item (non-existent PK) should fail
-    response = admin_client.post(
+    response = club_admin_client.post(
         url,
         {
             "class_option": class_entry.class_option.pk,
@@ -382,7 +381,7 @@ def test_class_line_form_validation_unchanged(
 
 
 @pytest.mark.story("S5")
-def test_stacked_item_value_display(admin_client, club, template, class_entry):
+def test_stacked_item_value_display(club_admin_client, club, template, class_entry):
     """Stacked items show 'N gp per unit' format."""
     stacked = Item.objects.create(
         club=club, name="Arrow", value_cp=2000, is_stacked=True, value_units=20, unit_name="arrow"
@@ -394,7 +393,7 @@ def test_stacked_item_value_display(admin_client, club, template, class_entry):
         class_entry=class_entry, item=stacked, quantity=1, is_choice=False
     )
 
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     html = response.content.decode()
 
     # 2000 cp for 20 arrows = 100 cp per arrow = 1 gp per arrow
@@ -425,10 +424,12 @@ def test_background_line_form_accepts_generated_item(club, bg_entry):
 
 
 @pytest.mark.story("U212")
-def test_class_line_entry_page_renders_enchanted_attr(admin_client, club, template, class_entry):
+def test_class_line_entry_page_renders_enchanted_attr(
+    club_admin_client, club, template, class_entry
+):
     """Class line entry page renders data-enchanted-starting='1' on the picker rows."""
     url = u("class_entry_edit", club, template.pk, class_entry.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     html = response.content.decode()
@@ -436,10 +437,12 @@ def test_class_line_entry_page_renders_enchanted_attr(admin_client, club, templa
 
 
 @pytest.mark.story("U212")
-def test_background_line_entry_page_renders_enchanted_attr(admin_client, club, template, bg_entry):
+def test_background_line_entry_page_renders_enchanted_attr(
+    club_admin_client, club, template, bg_entry
+):
     """Background line entry page renders data-enchanted-starting='1' on the picker rows."""
     url = u("background_entry_edit", club, template.pk, bg_entry.pk)
-    response = admin_client.get(url)
+    response = club_admin_client.get(url)
     assert response.status_code == 200
 
     html = response.content.decode()

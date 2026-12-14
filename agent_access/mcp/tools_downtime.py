@@ -8,17 +8,13 @@ from typing import Any
 
 from mcp.server.mcpserver import Context
 
-from agent_access.mcp.limits import (
-    MAX_DESCRIPTION,
-    MAX_IDEMPOTENCY_KEY,
-    MAX_NAME,
-    MAX_NOTE,
-)
 from downtime.models import DowntimeAction
 
 from ._common import (
+    check_text_args,
     serialize_change,
     submit_proposal,
+    to_whole_number,
 )
 from .server import ToolError, agent_tool
 
@@ -109,22 +105,10 @@ def propose_downtime_action(
     Units: cost is in downtime points. Entry weight is a relative chance.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
-    name = (name or "").strip()
-    if not name:
-        raise ToolError("name is required.")
-    if len(name) > MAX_NAME:
-        raise ToolError(f"name must be at most {MAX_NAME} characters.")
-    if len(description or "") > MAX_DESCRIPTION:
-        raise ToolError(f"description must be at most {MAX_DESCRIPTION} characters.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
-    if cost is not None:
-        try:
-            cost = int(cost)
-        except (TypeError, ValueError) as err:
-            raise ToolError("cost must be a whole number.") from err
+    name = check_text_args(
+        name=name, description=description, note=note, idempotency_key=idempotency_key
+    )
+    cost = to_whole_number(cost, "cost")
 
     raw = {"name": name}
     if building is not None:
@@ -205,22 +189,10 @@ def propose_downtime_action_update(
     Units: cost is in downtime points. Entry weight is a relative chance.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
     """
-    name = (name or "").strip()
-    if not name:
-        raise ToolError("name is required.")
-    if len(name) > MAX_NAME:
-        raise ToolError(f"name must be at most {MAX_NAME} characters.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
-    if description is not None and len(description) > MAX_DESCRIPTION:
-        raise ToolError(f"description must be at most {MAX_DESCRIPTION} characters.")
-    if cost is not None:
-        try:
-            cost = int(cost)
-        except (TypeError, ValueError) as err:
-            raise ToolError("cost must be a whole number.") from err
+    name = check_text_args(
+        name=name, description=description, note=note, idempotency_key=idempotency_key
+    )
+    cost = to_whole_number(cost, "cost")
 
     raw = {"name": name}
     if building is not None:
@@ -276,15 +248,7 @@ def propose_downtime_action_retire(
     Limits: name 200 chars, note 2000 chars.
     At most 20 pending downtime_action_retire proposals per connection.
     """
-    name = (name or "").strip()
-    if not name:
-        raise ToolError("name is required.")
-    if len(name) > MAX_NAME:
-        raise ToolError(f"name must be at most {MAX_NAME} characters.")
-    if len(note or "") > MAX_NOTE:
-        raise ToolError(f"note must be at most {MAX_NOTE} characters.")
-    if idempotency_key and len(idempotency_key) > MAX_IDEMPOTENCY_KEY:
-        raise ToolError("idempotency_key must be at most 200 characters.")
+    name = check_text_args(name=name, note=note, idempotency_key=idempotency_key)
 
     raw = {"name": name}
     if end_date is not None:

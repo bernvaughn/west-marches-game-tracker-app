@@ -267,7 +267,7 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 - **SessionAttendance**: a character's attendance at a session. Session, character, played (bool), confirmed_by (User), confirmed_at. Unique per session and character.
 - **AttendanceChange**: append-only history of attendance corrections. Session, character, old_played (nullable), new_played, changed_by (User), changed_at (auto). Extends AppendOnlyModel; update/delete raise error.
 - **SessionAward**: downtime points awarded for attending a session. Session, character, points (positive small int), and held_points (nullable positive small int: target points held while downtime is off, paid on switch-on). Unique per session and character. Used to compute difference on corrections.
-- **SessionSettings**: per-club settings for play sessions. One-to-one with Club. award_points (0-10, default 0), feed_token (64-char, blank until calendar feed creates it). Conditional unique constraint on feed_token where not blank.
+- **SessionSettings**: per-club settings for play sessions. One-to-one with Club. award_points (0-10, default 0), default_location (200 chars, blank = none; read when a new session form opens or `create_sessions` gets no location), feed_token (64-char, blank until calendar feed creates it). Conditional unique constraint on feed_token where not blank.
 
 All models are club-scoped with `club_path` set and use `ClubScopedManager`. Child tables (RSVP, Attendance, AttendanceChange, Award) use `club_path = "session__club"`.
 

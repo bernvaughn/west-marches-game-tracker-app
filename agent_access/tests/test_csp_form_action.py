@@ -35,13 +35,6 @@ def client_id(game_master):
     return reg.json()["client_id"]
 
 
-@pytest.fixture
-def gm_client(game_master):
-    c = Client()
-    c.force_login(game_master)
-    return c
-
-
 @pytest.mark.django_db
 def test_consent_get_has_redirect_origin_in_form_action(gm_client, client_id, club):
     """GET consent page includes the redirect URI origin in form-action."""
