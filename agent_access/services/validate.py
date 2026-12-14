@@ -10,7 +10,12 @@ from datetime import date
 from django.db import transaction
 
 from accounts.permissions import can_see_gm_details
-from agent_access.change_kinds import ChangeInvalid, all_kinds, feature_off_message
+from agent_access.change_kinds import (
+    ChangeInvalid,
+    admin_only_message,
+    all_kinds,
+    feature_off_message,
+)
 from agent_access.change_kinds import get as get_kind
 from agent_access.mcp.limits import FIELD_LIMITS, LIMITS
 from agent_access.models import ProposedChange
@@ -69,6 +74,12 @@ def validate_proposal(
                 off_message = feature_off_message(connection.club, feature)
                 if off_message is not None:
                     errors.append(off_message)
+
+            # Admin-only kinds: report it and keep collecting the other errors.
+            if kind is not None:
+                admin_message = admin_only_message(connection, kind)
+                if admin_message is not None:
+                    errors.append(admin_message)
 
         # Pending cap info (even if kind unknown, we can count)
         pending_count = ProposedChange.objects.filter(

@@ -7,6 +7,7 @@ from ..change_kinds import (
     ChangeInvalid,
     ChangeNotApplicable,
     ChangeNotUndoable,
+    admin_only_message,
     kind_feature_off,
     refuse_if_off,
 )
@@ -45,6 +46,11 @@ def propose(
 
     # Refuse proposals of an off feature: nothing is written.
     refuse_if_off(connection.club, kind)
+
+    # Admin-only kinds need a club admin's connection.
+    admin_message = admin_only_message(connection, kind)
+    if admin_message is not None:
+        raise ChangeInvalid(admin_message)
 
     # Idempotency: check for existing row first
     if idempotency_key:

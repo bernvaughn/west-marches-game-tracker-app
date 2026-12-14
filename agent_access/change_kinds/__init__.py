@@ -66,6 +66,20 @@ def refuse_if_off(club, kind: ChangeKind) -> None:
             raise ChangeInvalid(message)
 
 
+def admin_only_message(connection, kind: ChangeKind) -> str | None:
+    """Return a plain sentence when the kind needs a club admin and the connection has none."""
+    from accounts.permissions import is_club_admin
+
+    if not getattr(kind, "club_admin_only", False):
+        return None
+    if is_club_admin(connection.user, connection.club):
+        return None
+    return (
+        "Only a club admin's connection can propose this change. "
+        "Ask a club admin to connect their agent."
+    )
+
+
 def kind_feature_off(change) -> str | None:
     """Return the off-feature sentence for a change's kind, or None if it can proceed."""
     try:
@@ -102,6 +116,7 @@ def off_feature_label(change) -> str | None:
 # Import starting equipment kinds to register them
 from . import (  # noqa: E402
     bundle,  # noqa: F401
+    character_option,  # noqa: F401
     downtime_action_create,  # noqa: F401
     downtime_action_retire,  # noqa: F401
     downtime_action_update,  # noqa: F401
@@ -139,6 +154,7 @@ __all__ = [
     "all_kinds",
     "feature_off_message",
     "refuse_if_off",
+    "admin_only_message",
     "kind_feature_off",
     "off_feature_label",
 ]

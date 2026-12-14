@@ -31,6 +31,8 @@ class ChangeKind:
     refused and the kind stays pending ("feature off"). Always-on kinds
     (item_*, feature_request, bundle) leave this unset.
     """
+    club_admin_only: bool = False
+    """True when only a club admin's connection may propose this kind."""
 
 
 class ChangeInvalid(Exception):
