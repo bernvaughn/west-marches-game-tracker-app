@@ -1,4 +1,4 @@
-"""Shared checks for a shop's buy mode and buy list (A71).
+"""Shared checks for a shop's buy mode and buy list (A72).
 
 A buy list entry names one item (``item_id``) or one club tag (``tag``, by
 name), with an optional ``buy_percent`` (0..1000 or null).
