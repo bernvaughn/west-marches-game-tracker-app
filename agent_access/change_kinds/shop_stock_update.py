@@ -2,6 +2,7 @@
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
+from .shop_buy_list import buy_list_state, buy_mode_label, buy_rate_text
 
 MAX_LINES = 50
 VALID_ACTIONS = {"add", "change", "remove"}
@@ -79,7 +80,11 @@ def validate(club, raw: dict) -> dict:
 
     Input:
     - shop_id: int (required)
-    - lines: list of line changes (required, max 50)
+    - lines: list of line changes (max 50)
+    - buy_mode: everything | whitelist | stocked (optional)
+    - buy_list: add/change/remove actions on the buy list (optional, max 50)
+    At least one of lines, buy_mode and buy_list is required. Every problem
+    is reported at once in ``errors``.
     - note: str (optional, max 2000)
 
     Each line is one of:
@@ -100,30 +105,70 @@ def validate(club, raw: dict) -> dict:
     - Reuse ShopStock form validation (percents 0-1000,
       bundle_units >= 1, non-stacked items require bundle_units=1)
     """
-    from items.models import Item
-    from shops.models import Shop, ShopStock
+    from shops.models import Shop
 
-    # Validate top-level fields
+    from .shop_buy_list import (
+        clean_buy_list_actions,
+        clean_buy_mode,
+    )
+
     if "shop_id" not in raw:
         raise ChangeInvalid("shop_id is required")
     shop_id = raw["shop_id"]
     if not isinstance(shop_id, int):
         raise ChangeInvalid("shop_id must be an integer")
 
-    lines = raw.get("lines")
-    if not lines or not isinstance(lines, list):
-        raise ChangeInvalid("lines is required and must be a non-empty list")
-    if len(lines) > MAX_LINES:
-        raise ChangeInvalid(f"At most {MAX_LINES} lines allowed per proposal")
+    lines = raw.get("lines") or None
+    buy_mode = raw.get("buy_mode")
+    buy_list = raw.get("buy_list") or None
+    if lines is None and buy_mode is None and buy_list is None:
+        raise ChangeInvalid("lines is required unless buy_mode or buy_list is given.")
 
-    # Validate each line structure
-    for idx, line in enumerate(lines):
-        _validate_line(line, idx)
+    errors = {}
+    if lines is not None:
+        if not isinstance(lines, list):
+            errors["lines"] = "lines must be a list"
+        else:
+            try:
+                if len(lines) > MAX_LINES:
+                    raise ChangeInvalid(f"At most {MAX_LINES} lines allowed per proposal")
+                for idx, line in enumerate(lines):
+                    _validate_line(line, idx)
+            except ChangeInvalid as exc:
+                errors["lines"] = str(exc)
+    if buy_mode is not None:
+        clean_buy_mode(buy_mode, errors)
 
-    # Verify shop exists and belongs to club
     shop = Shop.objects.for_club(club).filter(pk=shop_id).first()
     if not shop:
-        raise ChangeInvalid(f"No shop with id {shop_id} in this club")
+        errors["shop_id"] = f"No shop with id {shop_id} in this club"
+    elif lines is not None and "lines" not in errors:
+        try:
+            _check_lines(club, shop, lines)
+        except ChangeInvalid as exc:
+            errors["lines"] = str(exc)
+
+    cleaned_actions = None
+    if buy_list is not None:
+        cleaned_actions = clean_buy_list_actions(club, shop, buy_list, errors)
+
+    if errors:
+        raise ChangeInvalid(next(iter(errors.values())), errors=errors)
+
+    cleaned = {"shop_id": shop_id}
+    if lines is not None:
+        cleaned["lines"] = _clean_lines(lines)
+    if buy_mode is not None:
+        cleaned["buy_mode"] = buy_mode
+    if cleaned_actions is not None:
+        cleaned["buy_list"] = cleaned_actions
+    return cleaned
+
+
+def _check_lines(club, shop, lines) -> None:
+    """Run the checks that need the shop. Raise ChangeInvalid on the first problem."""
+    from items.models import Item
+    from shops.models import ShopStock
 
     # Collect item_ids for "add" actions
     add_item_ids = [line["item_id"] for line in lines if line["action"] == "add"]
@@ -222,7 +267,9 @@ def validate(club, raw: dict) -> dict:
             f"Cannot both change and remove stock_id(s): {', '.join(map(str, conflict))}"
         )
 
-    # Return cleaned data with normalized values (0 -> None for quantity, sell_percent, buy_percent)
+
+def _clean_lines(lines) -> list:
+    """Return the lines with normalized values (0 -> None for quantity and percents)."""
     cleaned_lines = []
     for line in lines:
         cleaned_line = {"action": line["action"]}
@@ -238,7 +285,7 @@ def validate(club, raw: dict) -> dict:
                     cleaned_line[field] = _normalize_value(line[field], field)
         cleaned_lines.append(cleaned_line)
 
-    return {"shop_id": shop_id, "lines": cleaned_lines}
+    return cleaned_lines
 
 
 def snapshot(club, cleaned: dict) -> dict:
@@ -258,14 +305,18 @@ def snapshot(club, cleaned: dict) -> dict:
     add_mapping = {}  # Maps synthetic key -> (item_id, bundle_units)
 
     # Snapshot existing lines that will be changed
-    change_stock_ids = [line["stock_id"] for line in cleaned["lines"] if line["action"] == "change"]
+    change_stock_ids = [
+        line["stock_id"] for line in cleaned.get("lines", []) if line["action"] == "change"
+    ]
     if change_stock_ids:
         existing = ShopStock.objects.filter(shop=shop, pk__in=change_stock_ids)
         for stock_line in existing:
             before[str(stock_line.pk)] = _snapshot_stock_line(stock_line)
 
     # Snapshot existing lines that will be removed (mark with action: remove and item_id)
-    remove_stock_ids = [line["stock_id"] for line in cleaned["lines"] if line["action"] == "remove"]
+    remove_stock_ids = [
+        line["stock_id"] for line in cleaned.get("lines", []) if line["action"] == "remove"
+    ]
     if remove_stock_ids:
         existing = ShopStock.objects.filter(shop=shop, pk__in=remove_stock_ids)
         for stock_line in existing:
@@ -277,7 +328,7 @@ def snapshot(club, cleaned: dict) -> dict:
     # For "add" lines, store the proposed values under a synthetic key
     # Also build a mapping to match applied stock_ids later
     add_idx = 0
-    for line in cleaned["lines"]:
+    for line in cleaned.get("lines", []):
         if line["action"] == "add":
             add_idx += 1
             key = f"add_{add_idx}"
@@ -296,7 +347,104 @@ def snapshot(club, cleaned: dict) -> dict:
     # Store the add_mapping for use in undo
     before["_add_mapping"] = add_mapping
 
+    if "buy_mode" in cleaned or "buy_list" in cleaned:
+        before["_buy"] = {
+            "mode": shop.buy_mode,
+            "entries": [_live_entry_percent(shop, a) for a in cleaned.get("buy_list", [])],
+        }
+
     return before
+
+
+def _live_entry(shop, action):
+    """Return the shop's buy entry row for one cleaned action, or None."""
+    if "item_id" in action:
+        return shop.buy_entries.filter(item_id=action["item_id"]).first()
+    return shop.buy_tag_entries.filter(tag__name__iexact=action["tag"].strip()).first()
+
+
+def _live_entry_percent(shop, action) -> dict:
+    entry = _live_entry(shop, action)
+    return {"exists": entry is not None, "buy_percent": entry.buy_percent if entry else None}
+
+
+_STALE_BUY = (
+    "The shop's buy mode or buy list changed after this proposal was made. "
+    "Re-propose with current values."
+)
+
+
+def _resolve_buy_target(club, action):
+    """Re-resolve the item or tag of a buy action. Raise ChangeInvalid when gone or retired."""
+    from items.models import Item, ItemTag
+
+    if "item_id" in action:
+        target = Item.objects.for_club(club).filter(pk=action["item_id"]).first()
+        name = f"item id={action['item_id']}"
+    else:
+        target = ItemTag.objects.for_club(club).filter(name__iexact=action["tag"].strip()).first()
+        name = f'tag "{action["tag"]}"'
+    if target is None:
+        raise ChangeInvalid(f"The {name} no longer exists")
+    if target.retired and action["action"] != "remove":
+        raise ChangeInvalid(f"The {name} is retired")
+    return target
+
+
+def _check_buy_fresh(change, shop, payload) -> list:
+    """Check the buy mode and entries against the snapshot. Return the resolved targets."""
+    snap = (change.before or {}).get("_buy")
+    actions = payload.get("buy_list") or []
+    if "buy_mode" in payload and snap and shop.buy_mode != snap["mode"]:
+        raise ChangeInvalid(_STALE_BUY)
+    targets = []
+    for idx, action in enumerate(actions):
+        target = _resolve_buy_target(change.club, action)
+        live = _live_entry_percent(shop, action)
+        saved = snap["entries"][idx] if snap and idx < len(snap["entries"]) else None
+        if saved is not None:
+            if live != saved:
+                raise ChangeInvalid(_STALE_BUY)
+        elif (action["action"] == "add") == live["exists"]:
+            raise ChangeInvalid(_STALE_BUY)
+        targets.append((target, live))
+    return targets
+
+
+def _write_buy(shop, payload, targets) -> dict:
+    """Write the mode and entries. Return the undo record."""
+    from shops.models import ShopBuyEntry, ShopBuyTagEntry
+
+    mode_before = shop.buy_mode
+    new_mode = payload.get("buy_mode")
+    if new_mode is not None and new_mode != mode_before:
+        shop.buy_mode = new_mode
+        shop.save(update_fields=["buy_mode"])
+    records = []
+    for action, (target, live) in zip(payload.get("buy_list") or [], targets, strict=True):
+        is_item = "item_id" in action
+        model = ShopBuyEntry if is_item else ShopBuyTagEntry
+        field = "item" if is_item else "tag"
+        lookup = {"shop": shop, field: target}
+        if action["action"] == "remove":
+            model.objects.filter(**lookup).delete()
+        else:
+            model.objects.update_or_create(
+                **lookup, defaults={"buy_percent": action.get("buy_percent")}
+            )
+        records.append(
+            {
+                "item_id" if is_item else "tag_id": target.pk,
+                "existed": live["exists"],
+                "buy_percent": live["buy_percent"],
+            }
+        )
+    return {
+        "mode_before": mode_before,
+        "mode_changed": shop.buy_mode != mode_before,
+        "entries": records,
+        "state": {"mode": shop.buy_mode, "list": buy_list_state(shop)},
+    }
 
 
 def _stock_fields(stock_line) -> dict:
@@ -328,7 +476,7 @@ def apply(change, actor):
 
     payload = change.effective_payload
     shop_id = payload["shop_id"]
-    lines = payload["lines"]
+    lines = payload.get("lines") or []
 
     with transaction.atomic():
         # Lock the shop row
@@ -430,6 +578,8 @@ def apply(change, actor):
                             f"{stock_line.item.name})"
                         )
 
+        buy_targets = _check_buy_fresh(change, shop, payload)
+
         # Apply changes
         applied = {}
         # Track which applied stock_ids correspond to add actions
@@ -475,6 +625,8 @@ def apply(change, actor):
 
         # Store the add_stock_ids mapping in applied for undo to use
         applied["_add_stock_ids"] = add_stock_ids
+        if "buy_mode" in payload or "buy_list" in payload:
+            applied["_buy"] = _write_buy(shop, payload, buy_targets)
 
         change.applied = applied
         change.target = shop
@@ -513,6 +665,7 @@ def undo(change, actor) -> None:
 
     # Get the add_stock_ids mapping from applied (new way) or build from before (old way)
     add_stock_ids = applied.pop("_add_stock_ids", {})
+    buy = applied.get("_buy")
     if not add_stock_ids:
         # Fallback: build from before's _add_mapping
         before.get("_add_mapping", {})
@@ -569,8 +722,17 @@ def undo(change, actor) -> None:
                 if current_fields != applied_val:
                     edited_lines.append(f"stock_id {stock_id} (changed): was edited after approval")
 
+    if buy is not None and buy["state"] != {
+        "mode": shop.buy_mode,
+        "list": buy_list_state(shop),
+    }:
+        edited_lines.append("the buy mode or buy list changed after approval")
+
     if edited_lines:
         raise ChangeNotUndoable("Cannot undo: " + "; ".join(edited_lines))
+
+    if buy is not None:
+        _undo_buy(shop, buy)
 
     # 4. All checks passed, perform undo
     for applied_key in real_applied_keys:
@@ -612,6 +774,25 @@ def undo(change, actor) -> None:
                 current.sell_percent = before_entry.get("sell_percent")
                 current.buy_percent = before_entry.get("buy_percent")
                 current.save()
+
+
+def _undo_buy(shop, buy) -> None:
+    from shops.models import ShopBuyEntry, ShopBuyTagEntry
+
+    if buy["mode_changed"]:
+        shop.buy_mode = buy["mode_before"]
+        shop.save(update_fields=["buy_mode"])
+    for rec in reversed(buy["entries"]):
+        is_item = "item_id" in rec
+        model = ShopBuyEntry if is_item else ShopBuyTagEntry
+        lookup = {
+            "shop": shop,
+            ("item_id" if is_item else "tag_id"): rec["item_id" if is_item else "tag_id"],
+        }
+        if rec["existed"]:
+            model.objects.update_or_create(**lookup, defaults={"buy_percent": rec["buy_percent"]})
+        else:
+            model.objects.filter(**lookup).delete()
 
 
 def _get_item_name(item_id, club):
@@ -761,6 +942,47 @@ def diff(change) -> list[DiffRow]:
                 )
             )
 
+    rows.extend(_buy_rows(change, payload, before))
+    return rows
+
+
+def _buy_rows(change, payload, before) -> list[DiffRow]:
+    from items.models import Item
+
+    rows = []
+    snap = before.get("_buy") or {}
+    if "buy_mode" in payload:
+        old = snap.get("mode")
+        rows.append(
+            DiffRow(
+                label="Buy mode",
+                before=buy_mode_label(old) if old else "—",
+                after=buy_mode_label(payload["buy_mode"]),
+            )
+        )
+    actions = payload.get("buy_list") or []
+    ids = [a["item_id"] for a in actions if "item_id" in a]
+    names = dict(Item.objects.filter(pk__in=ids).values_list("pk", "name")) if ids else {}
+    saved = snap.get("entries") or []
+    for idx, action in enumerate(actions):
+        if "item_id" in action:
+            who = f"{names.get(action['item_id'], 'item ' + str(action['item_id']))} (item)"
+        else:
+            who = f"{action['tag']} (tag)"
+        old = saved[idx] if idx < len(saved) else None
+        if old and old["exists"]:
+            before_text = buy_rate_text(old["buy_percent"])
+        else:
+            before_text = "—"
+        if action["action"] == "remove":
+            after_text = "— (removed)"
+        else:
+            after_text = buy_rate_text(action.get("buy_percent"))
+        rows.append(
+            DiffRow(
+                label=f"Buy list: {action['action']} {who}", before=before_text, after=after_text
+            )
+        )
     return rows
 
 
