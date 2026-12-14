@@ -6,10 +6,11 @@ This module provides functions to build email contexts for the newsletter remind
 from datetime import timedelta
 
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import Membership
 from mail.builders import render_email
-from newsletter.access import newsletter_available
+from newsletter.access import newsletter_available, release_cutoff
 from newsletter.models import NewsletterIssue
 from play_sessions.models import PlaySession
 
@@ -42,29 +43,30 @@ def build_email_context(session: PlaySession, user, issue: NewsletterIssue) -> d
         return {}
 
     # Build absolute issue URL
-    issue_url = reverse(
-        "newsletter:issue",
-        kwargs={"club_slug": club.slug, "pk": issue.pk}
-    )
+    issue_url = reverse("newsletter:issue", kwargs={"club_slug": club.slug, "pk": issue.pk})
 
     # Build subject
     subject = f"{club.name} newsletter: {session.title} (post)"
 
     # Check if session effective end is within 2-14 day window:
-    # - effective end must be at or before cutoff (2 days ago) i.e., at least 2 days old
+    # - effective end must be at or before now - 2 days i.e., at least 2 days old
     #   (inclusive of 2)
-    # - effective end must be strictly after (cutoff - 12 days) i.e., less than 14 days old
+    # - effective end must be strictly after now - 14 days i.e., less than 14 days old
     #   (exclusive of 14)
-    from newsletter.utils import get_release_cutoff
-    cutoff = get_release_cutoff()
+    # - effective end must be strictly after release cutoff (no backfill)
+    now = timezone.now()
+    cutoff = release_cutoff()
 
     # Get effective end of session (after ends_at or starts_at)
     effective_end = session.ends_at or session.starts_at
     # The 2-14 day window: session ended between 2 and 14 days ago
-    # cutoff = now - 2 days, so:
-    #   effective_end <= cutoff means ended at least 2 days ago (inclusive)
-    #   effective_end > cutoff - 12 days means ended less than 14 days ago (exclusive)
-    if effective_end > cutoff or effective_end <= cutoff - timedelta(days=12):
+    #   effective_end <= now - 2 days means ended at least 2 days ago (inclusive)
+    #   effective_end > now - 14 days means ended less than 14 days ago (exclusive)
+    if effective_end > now - timedelta(days=2):
+        return {}
+    if effective_end <= now - timedelta(days=14):
+        return {}
+    if effective_end <= cutoff:
         return {}
 
     # Build context for email rendering

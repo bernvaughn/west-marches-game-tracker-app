@@ -7,14 +7,16 @@ about unpublished post-session issues.
 
 from datetime import timedelta
 
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
 from accounts.models import Membership
 from mail.jobs import register_job
 from mail.models import EmailMessage, NoticeSent
 from mail.service import queue_email
-from newsletter.access import newsletter_available
+from newsletter.access import newsletter_available, release_cutoff
 from newsletter.builders_reminder import build_email_context
 from newsletter.models import NewsletterIssue
-from newsletter.utils import get_release_cutoff
 from play_sessions.models import PlaySession
 
 
@@ -24,7 +26,7 @@ def send_newsletter_reminders() -> int:
     Eligibility criteria:
     - Club feature flag `newsletter` is on
     - Club feature flag `sessions` is on
-    - Session is within 2-14 days ago (inclusive of 2, exclusive of 14)
+    - Session effective end is within 2-14 days ago (inclusive of 2, exclusive of 14)
     - Effective end of session (after `ends_at` or `starts_at`) is after
       release cutoff
     - Session is not cancelled
@@ -37,22 +39,32 @@ def send_newsletter_reminders() -> int:
     str(session.pk) + ":" + recipient.user_id.
     Returns the number of emails sent.
     """
-    cutoff = get_release_cutoff()
+    now = timezone.now()
+    cutoff = release_cutoff()
 
     # Get all sessions within the 2-14 day window (effective end after
-    # cutoff - 14 days, starts_at before cutoff - 2 days), not cancelled,
-    # with unpublished post issue
+    # now - 14 days, effective end at or before now - 2 days), not cancelled,
+    # with unpublished post issue, and effective end after release cutoff
+    # Use Coalesce(ends_at, starts_at) for effective end comparison
+    # Exclude sessions that have a PUBLISHED POST issue using a subquery
+    published_post_issue_sessions = NewsletterIssue.objects.filter(
+        kind=NewsletterIssue.Kind.POST,
+        status=NewsletterIssue.Status.PUBLISHED,
+    ).values("session_id")
+
     sessions = (
-        PlaySession.objects.filter(
-            cancelled=False,
-            ends_at__gte=cutoff - timedelta(days=14),
-            starts_at__lte=cutoff - timedelta(days=2),
-        )
-        .exclude(
-            newsletter_issues__kind=NewsletterIssue.Kind.POST,
-            newsletter_issues__status=NewsletterIssue.Status.PUBLISHED,
-        )
+        PlaySession.objects.filter(cancelled=False)
+        .exclude(pk__in=published_post_issue_sessions)
         .select_related("club")
+    )
+
+    # Filter by effective end window using Coalesce
+    # effective_end = Coalesce(ends_at, starts_at)
+    # effective_end > now - 14 days (exclusive of 14)
+    # effective_end <= now - 2 days (inclusive of 2)
+    sessions = sessions.annotate(effective_end=Coalesce("ends_at", "starts_at")).filter(
+        effective_end__gt=now - timedelta(days=14),
+        effective_end__lte=now - timedelta(days=2),
     )
 
     sent_count = 0
@@ -64,26 +76,31 @@ def send_newsletter_reminders() -> int:
 
         # Find the post-session issue for this session
         try:
-            issue = NewsletterIssue.objects.get(
-                session=session, kind=NewsletterIssue.Kind.POST
-            )
+            issue = NewsletterIssue.objects.get(session=session, kind=NewsletterIssue.Kind.POST)
         except NewsletterIssue.DoesNotExist:
             continue  # no post issue, skip
 
-        # Check effective end is within 2-14 day window:
-        # - effective end must be at or before cutoff (2 days ago) i.e.,
+        # Check effective end is within 2-14 day window relative to now:
+        # - effective end must be at or before now - 2 days i.e.,
         #   at least 2 days old (inclusive of 2)
-        # - effective end must be strictly after (cutoff - 12 days) i.e.,
+        # - effective end must be strictly after now - 14 days i.e.,
         #   less than 14 days old (exclusive of 14)
+        # - effective end must be strictly after release cutoff (no backfill)
         effective_end = session.ends_at or session.starts_at
-        if effective_end > cutoff or effective_end <= cutoff - timedelta(days=12):
+        if effective_end > now - timedelta(days=2):
+            continue
+        if effective_end <= now - timedelta(days=14):
+            continue
+        if effective_end <= cutoff:
             continue
 
         # Get eligible recipients: club members with GM/admin role and
         # newsletter enabled
-        memberships = Membership.objects.filter(club=club).select_related(
-            "user"
-        ).prefetch_related("email_preferences")
+        memberships = (
+            Membership.objects.filter(club=club)
+            .select_related("user")
+            .prefetch_related("email_preferences")
+        )
 
         for membership in memberships:
             user = membership.user
@@ -100,9 +117,7 @@ def send_newsletter_reminders() -> int:
 
             # Deduplicate using NoticeSent
             key = f"{session.pk}:{user.id}"
-            if NoticeSent.objects.filter(
-                kind="newsletter_reminder", key=key, user=user
-            ).exists():
+            if NoticeSent.objects.filter(kind="newsletter_reminder", key=key, user=user).exists():
                 continue  # already sent, skip
 
             # Build email context and render
