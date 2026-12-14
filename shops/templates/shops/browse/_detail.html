@@ -25,10 +25,10 @@
 <div class="wm-shop-toolbar">
   {% if rows %}
     {% if view_mode == "shelves" %}
-  <a class="btn btn-outline-secondary" href="{% url 'shops:detail' club.slug shop.id %}?view=table" role="button">Show table</a>
+  <a class="btn btn-outline-secondary wm-shelf-view-switch" href="{% url 'shops:detail' club.slug shop.id %}?view=table" role="button">Show table</a>
   <span class="wm-shop-status" role="status">Showing shelves</span>
     {% else %}
-  <a class="btn btn-outline-secondary" href="{% url 'shops:detail' club.slug shop.id %}?view=shelves" role="button">Show shelves</a>
+  <a class="btn btn-outline-secondary wm-shelf-view-switch" href="{% url 'shops:detail' club.slug shop.id %}?view=shelves" role="button">Show shelves</a>
   <span class="wm-shop-status" role="status">Showing table</span>
     {% endif %}
   {% endif %}
@@ -48,3 +48,4 @@
 {% include "shops/browse/_your_inventory.html" %}
 <script src="{% static 'js/shop_banner.js' %}" defer></script>
 <script src="{% static 'js/shop_stock_filter.js' %}" defer></script>
+<script src="{% static 'js/shop_shelf_controls.js' %}" defer></script>
