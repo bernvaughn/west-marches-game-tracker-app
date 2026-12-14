@@ -1,9 +1,10 @@
 """Flow 9: switch character, then use the dashboard.
 
 As a player with more than one character (alice: Aria, Wren; Pip is archived):
-switch character from the top bar, then use the dashboard. Check that the
-dashboard, top bar badges and links follow the new character, and that the
-choice survives a reload.
+use every control as Aria (top bar links, side menu, dashboard), then switch
+character from the top bar and from the dashboard Switch dropdown. Check that
+the dashboard, top bar badges and links follow the new character, and that the
+choice survives a reload. Any failed check fails the run.
 
 Runs at 1280 and 390 wide. Each width gets its own fresh seeded demo database
 and server. Firefox is used if it launches, else Chromium; the browser name is
@@ -38,17 +39,6 @@ SHEET_RE = re.compile(r"^/c/demo/characters/\d+/$")
 
 ARIA = "Aria Windrunner"
 WREN = "Wren Thistledown"
-
-# Bug excused per review: the dashboard "Switch" button re-selects the current
-# character and does nothing. Tracked as bug 01a224b6-1fb9-7703-9604-184dc5689fc2
-# under epic 01a22463-c721-7dae-a482-1b1d0ebaac6d. Do not fix the template here.
-EXCUSED_BUG_ID = "01a224b6-1fb9-7703-9604-184dc5689fc2"
-
-
-def is_excused(problem: str) -> bool:
-    """True if a problem is the known Switch-button bug, excused by id."""
-    return EXCUSED_BUG_ID in problem
-
 
 # One dashboard read captures every stat label once, so baselines compare like
 # for like across characters and widths.
@@ -458,53 +448,75 @@ def section_sheet_follows(w: Walker) -> None:
     )
 
 
-def section_dashboard_switch_button(w: Walker) -> None:
-    """Dashboard 'Switch' button: it posts the current character's own pk.
+SWITCH_BUTTON = '.wm-dashboard-header button[aria-label="Switch acting character"]'
+SWITCH_MENU = ".wm-dashboard-header .dropdown-menu.show"
 
-    Expected: clicking Switch changes the acting character (or opens a picker).
-    Actual: it re-selects the current character and nothing changes — a dead
-    control. The "changes the acting character" check is logged as failed and
-    excused under bug 01a224b6-1fb9-7703-9604-184dc5689fc2. Do not fix the
-    template here.
-    """
+
+def switch_via_dashboard(w: Walker, current: str, target: str, check_escape: bool) -> None:
+    """Dashboard Switch dropdown: lists the other living characters; pick ``target``."""
     page = w.page
-    w.goto(DASHBOARD, "dashboard before Switch button")
-    h_before = w.header()
-    btn = page.locator('.wm-dashboard-header button:has-text("Switch")')
-    w.ck("dashboard Switch button present", "1", btn.count(), btn.count() == 1)
-    if not btn.count():
+    tag = f"dashboard Switch {current.split()[0]} -> {target.split()[0]}"
+    w.goto(DASHBOARD, f"dashboard before {tag}")
+    before = w.header()
+    w.ck(
+        f"{tag}: acting as {current} first",
+        f"Acting as {current}",
+        before["acting"],
+        before["acting"] == f"Acting as {current}",
+    )
+    btn = page.locator(SWITCH_BUTTON)
+    w.ck(f"{tag}: Switch button present", "1", btn.count(), btn.count() == 1)
+    if btn.count() != 1:
         return
     btn.click()
-    page.wait_for_load_state("networkidle")
-    # Real expectation: the acting character changes (or a picker opens).
-    # It does not: Switch re-selects the current character. Failed control,
-    # excused under bug 01a224b6-1fb9-7703-9604-184dc5689fc2.
-    h_after = w.header()
+    shown = wait_until(lambda: page.locator(SWITCH_MENU).count() == 1)
+    w.ck(f"{tag}: Switch opens a menu", "menu visible", "visible" if shown else "hidden", shown)
+    if not shown:
+        return
+    items = page.locator(f"{SWITCH_MENU} button.dropdown-item")
+    names = [items.nth(i).inner_text().strip() for i in range(items.count())]
     w.ck(
-        "dashboard Switch button changes the acting character",
-        f"acting character differs from {h_before['name']}",
-        (
-            f"still acting as {h_after['acting']} "
-            f"(known bug {EXCUSED_BUG_ID}: Switch re-selects the current character)"
-        ),
-        h_after["acting"] != h_before["acting"],
+        f"{tag}: menu lists only the other living character",
+        f"only {target} (not {current}, not archived Pip)",
+        names,
+        len(names) == 1 and target in names[0] and current not in names[0],
+    )
+    if check_escape:
+        page.keyboard.press("Escape")
+        closed = wait_until(lambda: page.locator(SWITCH_MENU).count() == 0)
+        w.ck(f"{tag}: Escape closes the menu", "menu hidden", closed, closed)
+        btn.click()
+        wait_until(lambda: page.locator(SWITCH_MENU).count() == 1)
+    w.click_nav(
+        page.locator(f"{SWITCH_MENU} button.dropdown-item").filter(has_text=target).first,
+        f"{tag}: pick {target}",
+        DASHBOARD,
+    )
+    after = w.header()
+    w.ck(
+        f"{tag}: dashboard and top bar follow",
+        f"heading and top bar show {target}",
+        f"{after['name']} | {after['acting']}",
+        after["name"] == target and after["acting"] == f"Acting as {target}",
     )
     resp = page.reload(wait_until="networkidle")
     status = resp.status if resp else None
+    again = w.header()
     w.ck(
-        "reload after Switch button",
-        "2xx/3xx",
-        status,
-        status is not None and 200 <= status < 400,
+        f"{tag}: choice survives a reload",
+        f"{status} 2xx and still {target}",
+        f"{status} {again['name']} | {again['acting']}",
+        status is not None
+        and status < 400
+        and again["name"] == target
+        and again["acting"] == f"Acting as {target}",
     )
-    final_path = page.evaluate("location.pathname")
-    h_final = w.header()
-    w.ck(
-        "dashboard still loads after Switch button",
-        "dashboard path and header present after reload",
-        f"path={final_path} header={bool(h_final['name'])}",
-        final_path == DASHBOARD and bool(h_final["name"]),
-    )
+
+
+def section_dashboard_switch_button(w: Walker) -> None:
+    """Dashboard Switch dropdown, both ways: Wren -> Aria, then Aria -> Wren."""
+    switch_via_dashboard(w, WREN, ARIA, check_escape=True)
+    switch_via_dashboard(w, ARIA, WREN, check_escape=False)
 
 
 def section_character_controls(w: Walker) -> None:
@@ -641,6 +653,19 @@ def section_bob(browser, w: Walker, base_url: str) -> None:
             f"{h['name']} acting={h['acting']}",
             h["name"] and "Dashboard" in page.locator("h1").first.inner_text(),
         )
+        page.locator(SWITCH_BUTTON).click()
+        wait_until(lambda: page.locator(SWITCH_MENU).count() == 1)
+        switch_names = page.locator(f"{SWITCH_MENU} button.dropdown-item").all_inner_texts()
+        w.ck(
+            "bob's dashboard Switch menu lists Tilda and Garrick, not Borin",
+            "Tilda and Garrick only",
+            switch_names,
+            len(switch_names) == 2
+            and any("Tilda" in n for n in switch_names)
+            and any("Garrick" in n for n in switch_names)
+            and not any("Borin" in n for n in switch_names),
+        )
+        page.keyboard.press("Escape")
         page.locator(".character-selector .dropdown-toggle").click()
         menu = page.locator(".wm-character-dropdown")
         shown = wait_until(lambda: menu.is_visible())
@@ -708,6 +733,391 @@ def section_bob(browser, w: Walker, base_url: str) -> None:
         ctx.close()
 
 
+TOP_BAR_LINKS = (
+    ("Dashboard", DASHBOARD),
+    ("Character", f"{CLUB}/characters/mine/"),
+    ("Town", f"{CLUB}/shops/"),
+    ("Sessions", f"{CLUB}/sessions/"),
+    ("Stats", f"{CLUB}/characters/stats/"),
+)
+MENU = "#site-menu"
+LOGIN_PATH = "/accounts/login/"
+
+
+def open_menu(w: Walker, control: str = "Open menu opens the side menu") -> bool:
+    page = w.page
+    if page.locator(f"{MENU}.show").count() == 0:
+        page.locator('a[aria-label="Open menu"]').click()
+    shown = wait_until(lambda: page.locator(f"{MENU}.show").count() == 1)
+    if shown:
+        page.wait_for_timeout(450)  # let the slide-in finish before a click
+    return w.ck(control, "side menu visible", "visible" if shown else "hidden", shown)
+
+
+def close_menu(w: Walker) -> bool:
+    page = w.page
+    page.locator(f'{MENU} button[aria-label="Close menu"]').click()
+    closed = wait_until(lambda: page.locator(f"{MENU}.show").count() == 0)
+    return w.ck("Close menu closes the side menu", "menu hidden", closed, closed)
+
+
+def section_aria_top_bar(w: Walker) -> None:
+    """The five top bar links, used one by one as Aria."""
+    page = w.page
+    w.goto(DASHBOARD, "dashboard for the top bar")
+    for label, path in TOP_BAR_LINKS:
+        link = page.locator(f'nav.site-header a[href="{path}"]').first
+        visible = link.count() == 1 and link.is_visible()
+        if not visible:
+            # Narrow screens move the five links into the side menu.
+            in_menu = page.locator(f'{MENU} a[href="{path}"]').count() >= 1
+            w.ck(
+                f"top bar link {label} (hidden at {w.width}px, reachable in the side menu)",
+                "side menu has the same link",
+                in_menu,
+                in_menu and w.width < 1280,
+            )
+            continue
+        w.click_nav(link, f"top bar link {label}", None if label == "Character" else path)
+        landed = page.evaluate("location.pathname")
+        w.ck(
+            f"top bar link {label} stays signed in",
+            f"not {LOGIN_PATH}",
+            landed,
+            LOGIN_PATH not in landed and landed.startswith(CLUB),
+        )
+        w.goto(DASHBOARD, f"back to the dashboard after {label}")
+
+
+def section_aria_side_menu(w: Walker) -> None:
+    """Open the side menu, search it, click every link once, then close it."""
+    page = w.page
+    w.goto(DASHBOARD, "dashboard for the side menu")
+    if not open_menu(w):
+        return
+    hrefs = page.evaluate(
+        "() => [...document.querySelectorAll('#site-menu a[href]')]"
+        ".map(a => a.getAttribute('href'))"
+    )
+    w.ck("side menu link count", "25 or more links", len(hrefs), len(hrefs) >= 25)
+    shown_hrefs = {path for _label, path in TOP_BAR_LINKS}
+    w.ck(
+        "side menu holds the five top bar links too",
+        "all five paths",
+        sorted(shown_hrefs - set(hrefs)),
+        shown_hrefs <= set(hrefs),
+    )
+
+    search = page.locator("#site-menu-search")
+    search.fill("shop")
+    page.wait_for_timeout(500)
+    filtered = page.locator(f"{MENU} a[href]:visible").count()
+    w.ck(
+        "side menu search narrows the list",
+        f"fewer than {len(hrefs)} links",
+        filtered,
+        filtered < len(hrefs),
+    )
+    search.fill("")
+    page.wait_for_timeout(500)
+    restored = page.locator(f"{MENU} a[href]:visible").count()
+    w.ck(
+        "clearing the menu search restores the list",
+        f"{len(hrefs)} links",
+        restored,
+        restored == len(hrefs),
+    )
+    close_menu(w)
+
+    for href in hrefs:
+        if page.locator(f"{MENU}.show").count() == 0 and not open_menu(w, f"open menu for {href}"):
+            continue
+        link = page.locator(f'{MENU} a[href="{href}"]').first
+        w.click_nav(link, f"side menu link {href}", None)
+        landed = page.evaluate("location.pathname")
+        w.ck(
+            f"side menu link {href} stays signed in",
+            f"not {LOGIN_PATH}",
+            landed,
+            LOGIN_PATH not in landed,
+        )
+    w.goto(DASHBOARD, "back to the dashboard after the side menu")
+
+
+def section_aria_logout(browser, w: Walker) -> None:
+    """Log out from the side menu in a separate session, as the last step."""
+    page = browser.new_page(viewport={"width": w.width, "height": 800})
+    page.set_default_timeout(8000)
+    w.rec.attach(page)
+    try:
+        lib.login(page, w.base_url, "player")
+        page.goto(f"{w.base_url}{DASHBOARD}", wait_until="networkidle")
+        page.locator('a[aria-label="Open menu"]').click()
+        wait_until(lambda: page.locator(f"{MENU}.show").count() == 1)
+        page.wait_for_timeout(450)
+        with page.expect_navigation(wait_until="networkidle") as info:
+            page.locator(f"{MENU} .logout button").click()
+        status = info.value.status if info.value else None
+        w.ck("Log out", "2xx/3xx", status, status is not None and status < 400)
+        resp = page.goto(f"{w.base_url}{DASHBOARD}", wait_until="networkidle")
+        path = page.evaluate("location.pathname")
+        w.ck(
+            "dashboard needs a login after Log out",
+            f"redirect to {LOGIN_PATH}",
+            f"{resp.status if resp else None} {path}",
+            LOGIN_PATH in path,
+        )
+    finally:
+        page.close()
+
+
+def open_modal(w: Walker, control: str, opener) -> str | None:
+    """Click ``opener``; return the modal title if the shared modal opens."""
+    page = w.page
+    opener.click()
+    shown = wait_until(lambda: page.locator("#app-modal.show .modal-title").count() >= 1, 8)
+    title = page.locator("#app-modal .modal-title").first.inner_text().strip() if shown else ""
+    w.ck(
+        control, "modal opens with a title", f"shown={bool(shown)} title={title!r}", shown and title
+    )
+    return title or None
+
+
+def close_modal(w: Walker, control: str) -> None:
+    page = w.page
+    page.locator("#app-modal .modal-content [data-bs-dismiss=modal]").last.click()
+    closed = wait_until(lambda: page.locator("#app-modal.show").count() == 0)
+    w.ck(control, "modal closes", "closed" if closed else "still open", closed)
+
+
+def section_aria_dashboard_links(w: Walker) -> None:
+    """Jump links, page links, footer links, read-only modals: no state change."""
+    page = w.page
+    w.goto(DASHBOARD, "Aria dashboard for links")
+    links = page.evaluate(
+        """() => [...document.querySelectorAll('main a[href], footer a[href]')]
+          .filter(a => a.offsetParent !== null)
+          .map(a => [a.textContent.trim().replace(/\\s+/g, ' ').slice(0, 40),
+                     a.getAttribute('href')])"""
+    )
+    w.ck("dashboard link count", "10 or more visible links", len(links), len(links) >= 10)
+    seen: dict[str, int] = {}
+    for text, href in links:
+        index = seen.get(href, 0)
+        seen[href] = index + 1
+        loc = page.locator(f'main a[href="{href}"], footer a[href="{href}"]').nth(index)
+        label = f"link {text!r} {href}"
+        if href.startswith("http"):
+            w.ck(label, "external https link, href checked only", href, href.startswith("https://"))
+        elif href == "#wm-keyboard-help":
+            loc.click()
+            shown = wait_until(lambda: page.locator("#wm-keyboard-help.show").count() == 1)
+            w.ck("Keyboard shortcuts opens", "dialog visible", shown, shown)
+            if shown:
+                page.locator(
+                    "#wm-keyboard-help button.btn-close, #wm-keyboard-help [data-bs-dismiss=modal]"
+                ).first.click()
+                closed = wait_until(lambda: page.locator("#wm-keyboard-help.show").count() == 0)
+                w.ck("Keyboard shortcuts closes", "dialog hidden", closed, closed)
+        elif href.startswith("#"):
+            loc.click()
+            page.wait_for_timeout(150)
+            hit = page.evaluate("location.hash")
+            exists = page.locator(href).count() == 1
+            w.ck(
+                label,
+                f"hash {href} and the card exists",
+                f"{hit} exists={exists}",
+                hit == href and exists,
+            )
+        else:
+            w.click_nav(loc, label, href.split("?")[0])
+            w.goto(DASHBOARD, f"back to the dashboard after {text!r}")
+
+    # Print session pack: open and close (opened from the header).
+    w.goto(DASHBOARD, "Aria dashboard for read-only modals")
+    pack = page.locator('a[data-app-modal]:has-text("Print session pack")').first
+    if open_modal(w, "Print session pack opens", pack):
+        close_modal(w, "Print session pack closes")
+    for label in ("Sell junk", "Buy potions", "Turn in", "Spend", "Use 1"):
+        btn = page.locator(f'main button:has-text("{label}")').first
+        if btn.count() == 0:
+            w.ck(f'"{label}" button present for Aria', "1 or more", 0, False)
+            continue
+        if open_modal(w, f'"{label}" opens its modal', btn):
+            close_modal(w, f'"{label}" modal closes with Cancel')
+
+
+def post_in_modal(w: Walker, control: str, submit_text: str) -> bool:
+    """Submit the open modal's form; check the POST answers below 400."""
+    page = w.page
+    with page.expect_response(lambda r: r.request.method == "POST") as info:
+        page.locator(f'#app-modal button[type=submit]:has-text("{submit_text}")').click()
+    status = info.value.status
+    page.wait_for_timeout(800)  # a redirect after the POST may still be loading
+    page.wait_for_load_state("networkidle")
+    gone = wait_until(lambda: page.locator("#app-modal.show").count() == 0, 6)
+    return w.ck(
+        control,
+        "POST below 400, modal closes",
+        f"{status} closed={bool(gone)}",
+        status < 400 and gone,
+    )
+
+
+def coin_total(w: Walker) -> int | None:
+    page = w.page
+    texts = page.evaluate(
+        "() => [...document.querySelectorAll('.wm-dashboard-stat')]"
+        ".filter(d => d.querySelector('.wm-stat-label')?.textContent.includes('Coins'))"
+        ".map(d => d.querySelector('.wm-stat-value').textContent.trim())"
+    )
+    return parse_coins(re.findall(r"[\d,]+\s*(?:pp|gp|sp|cp)", texts[0])) if texts else None
+
+
+def stat(w: Walker, label: str) -> int | None:
+    return first_int(w.header()["stats"].get(label))
+
+
+def section_aria_dashboard_actions(w: Walker) -> None:
+    """Every mutating dashboard control as Aria. Each result is read after a reload."""
+    page = w.page
+
+    def reload_dashboard(control: str) -> None:
+        w.goto(DASHBOARD, control)
+
+    reload_dashboard("Aria dashboard for actions")
+
+    # Turn in the first quest: coins go up, one fewer Turn in button.
+    coins, buttons = coin_total(w), page.locator('main button:has-text("Turn in")').count()
+    if open_modal(
+        w, "Turn in opens before confirming", page.locator('main button:has-text("Turn in")').first
+    ):
+        post_in_modal(w, "Turn in confirmed", "Turn in as")
+        reload_dashboard("dashboard after Turn in")
+        after, left = coin_total(w), page.locator('main button:has-text("Turn in")').count()
+        w.ck(
+            "Turn in pays out and survives a reload",
+            f"coins above {coins}, {buttons - 1} Turn in buttons",
+            f"coins {after}, {left} buttons",
+            coins is not None and after is not None and after > coins and left == buttons - 1,
+        )
+
+    # Sell junk: tick the first row and sell.
+    coins = coin_total(w)
+    sell = page.locator('main button:has-text("Sell junk")').first
+    if sell.count() and open_modal(w, "Sell junk opens before selling", sell):
+        page.locator('#app-modal input[name="item"]').first.check()
+        post_in_modal(w, "Sell ticked items confirmed", "Sell ticked items")
+        reload_dashboard("dashboard after Sell junk")
+        after = coin_total(w)
+        w.ck(
+            "Sell junk pays out and survives a reload",
+            f"coins above {coins}",
+            after,
+            coins is not None and after is not None and after > coins,
+        )
+
+    # Buy a healing potion: coins go down.
+    coins = coin_total(w)
+    buy = page.locator('main button:has-text("Buy potions")').first
+    if buy.count() and open_modal(w, "Buy potions opens before buying", buy):
+        page.locator('#app-modal input[name="stock_id"]').first.check()
+        post_in_modal(w, "Buy as Aria confirmed", "Buy as")
+        reload_dashboard("dashboard after Buy potions")
+        after = coin_total(w)
+        w.ck(
+            "Buy potions charges coins and survives a reload",
+            f"coins below {coins}",
+            after,
+            coins is not None and after is not None and after < coins,
+        )
+
+    # Use 1 healing potion.
+    use = page.locator('main button:has-text("Use 1")').first
+    before_text = page.locator("main").inner_text()
+    if use.count() and open_modal(w, "Use 1 opens before consuming", use):
+        post_in_modal(w, "Consume confirmed", "Consume")
+        reload_dashboard("dashboard after Use 1")
+        w.ck(
+            "Use 1 changes the consumables and survives a reload",
+            "page text differs",
+            "changed" if page.locator("main").inner_text() != before_text else "same",
+            page.locator("main").inner_text() != before_text,
+        )
+
+    # Downtime Spend: one point less.
+    points = stat(w, "Downtime Points")
+    spend = page.locator('main button:has-text("Spend")').first
+    if spend.count() and open_modal(w, "Spend opens before the downtime action", spend):
+        with page.expect_response(lambda r: r.request.method == "POST") as info:
+            page.locator('#app-modal button[type=submit]:has-text("Take the job")').click()
+        w.ck("Take the job confirmed", "POST below 400", info.value.status, info.value.status < 400)
+        # The result is revealed in the modal; "Close & Refresh" reloads the dashboard.
+        refresh = page.locator('#app-modal button:has-text("Close & Refresh")')
+        revealed = wait_until(lambda: refresh.count() == 1 and refresh.is_visible(), 15)
+        w.ck("downtime result shows Close & Refresh", "button visible", bool(revealed), revealed)
+        if revealed:
+            refresh.click()
+            page.wait_for_timeout(800)
+            page.wait_for_load_state("networkidle")
+        reload_dashboard("dashboard after Spend")
+        after = stat(w, "Downtime Points")
+        w.ck(
+            "Spend costs a downtime point and survives a reload",
+            f"{points} minus 1",
+            after,
+            points is not None and after == points - 1,
+        )
+
+    # XP: add 10.
+    xp = stat(w, "XP")
+    field = page.locator('main input[name="xp"]').first
+    field.fill("10")
+    w.click_nav(page.locator('main button:has-text("Add XP")').first, "Add XP", DASHBOARD)
+    after = stat(w, "XP")
+    w.ck(
+        "Add XP raises XP and survives a reload",
+        f"{xp} plus 10",
+        after,
+        xp is not None and after == xp + 10,
+    )
+
+    # Dismiss the notice: it disappears and stays gone after a reload.
+    notices = page.locator('main button:has-text("Dismiss")').count()
+    page.locator('main button:has-text("Dismiss")').first.click()
+    gone = wait_until(
+        lambda: page.locator('main button:has-text("Dismiss")').count() == notices - 1
+    )
+    w.ck("Dismiss removes the notice", f"{notices - 1} notices", gone, gone)
+    reload_dashboard("dashboard after Dismiss")
+    left = page.locator('main button:has-text("Dismiss")').count()
+    w.ck(
+        "dismissed notice stays gone after a reload",
+        f"{notices - 1} notices",
+        left,
+        left == notices - 1,
+    )
+
+    # RSVP: Maybe, No, Yes on each session. The pressed button follows, also after a reload.
+    forms = page.locator('main form[action$="/rsvp/"]')
+    actions = [forms.nth(i).get_attribute("action") for i in range(forms.count())]
+    w.ck("RSVP forms present", "1 or more", len(actions), len(actions) >= 1)
+    for action in actions:
+        for answer in ("maybe", "no", "yes"):
+            button = page.locator(f'main form[action="{action}"] button[value="{answer}"]').first
+            w.click_nav(button, f"RSVP {answer} on {action}", DASHBOARD)
+            pressed = page.locator(
+                f'main form[action="{action}"] button[value="{answer}"]'
+            ).first.get_attribute("aria-pressed")
+            w.ck(
+                f"RSVP {answer} on {action} shows as pressed after a reload",
+                "aria-pressed=true",
+                pressed,
+                pressed == "true",
+            )
+
+
 def check_server_log(text: str) -> list[str]:
     """Return 4xx/5xx lines from the server log, excluding favicon/static noise."""
     problems: list[str] = []
@@ -724,6 +1134,10 @@ def run_flow(browser, w: Walker) -> None:
     base: dict[str, dict] = {}
     w.section("login and baseline", lambda: section_login_and_baseline(w, base))
     w.section("top bar dropdown", lambda: section_top_bar_dropdown(w))
+    w.section("Aria top bar", lambda: section_aria_top_bar(w))
+    w.section("Aria side menu", lambda: section_aria_side_menu(w))
+    w.section("Aria dashboard links", lambda: section_aria_dashboard_links(w))
+    w.section("Aria dashboard actions", lambda: section_aria_dashboard_actions(w))
     w.section("switch to Wren", lambda: section_switch_to_wren(w, base))
     w.section("reload keeps Wren", lambda: section_reload_keeps_wren(w))
     w.section("sheet follows switch", lambda: section_sheet_follows(w))
@@ -731,6 +1145,7 @@ def run_flow(browser, w: Walker) -> None:
     w.section("character controls", lambda: section_character_controls(w))
     w.section("top bar badges", lambda: section_top_bar_badges(w, base))
     w.section("bob separate session", lambda: section_bob(browser, w, w.base_url))
+    w.section("log out", lambda: section_aria_logout(browser, w))
 
 
 def run_width(browser, width: int, height: int) -> tuple[int, list[str], str]:
@@ -771,26 +1186,15 @@ def main() -> int:
 
     total = sum(per_width.values())
     counts = ", ".join(f"{w}px={n}" for w, n in per_width.items())
-    unexcused = [p for p in problems if not is_excused(p)]
-    excused = [p for p in problems if is_excused(p)]
-    if unexcused:
+    if problems:
         print(
-            f"Flow 9 switch check: PROBLEMS ({len(unexcused)}), browser={browser_name}, "
+            f"Flow 9 switch check: PROBLEMS ({len(problems)}), browser={browser_name}, "
             f"controls tried={total} ({counts})"
         )
-        for p in unexcused:
+        for p in problems:
             print(f"  {p}")
-        if excused:
-            print("  (known problems excused by bug id):")
-            for p in excused:
-                print(f"  {p}")
         return 1
-    status = "clean"
-    if excused:
-        status = f"clean ({len(excused)} known problem(s) excused by bug id)"
-    print(
-        f"Flow 9 switch check: {status}, browser={browser_name}, controls tried={total} ({counts})"
-    )
+    print(f"Flow 9 switch check: clean, browser={browser_name}, controls tried={total} ({counts})")
     return 0
 
 
