@@ -1,0 +1,19 @@
+{% extends "components/_confirm_modal.html" %}
+{% block title %}Delete {{ enchantment }}?{% endblock %}
+{% block summary %}
+{% if generated_count %}
+<p class="fw-bold text-danger">
+  {{ generated_count }} generated item{{ generated_count|pluralize }} use this enchantment,
+  so it cannot be deleted. Retire it instead; held items stay where they are.
+</p>
+{% else %}
+<p>No generated items use this enchantment. This cannot be undone.</p>
+{% endif %}
+{% endblock %}
+{% block confirm_label %}Delete{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% if not generated_count %}
+<button class="btn btn-danger" type="submit">Delete</button>
+{% endif %}
+{% endblock %}

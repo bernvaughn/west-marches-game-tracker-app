@@ -51,4 +51,19 @@ urlpatterns = [
     path(
         "enchantments/<int:pk>/edit/", enchantment_views.enchantment_edit, name="enchantment_edit"
     ),
+    path(
+        "enchantments/<int:pk>/retire/",
+        enchantment_views.enchantment_retire,
+        name="enchantment_retire",
+    ),
+    path(
+        "enchantments/<int:pk>/restore/",
+        enchantment_views.enchantment_restore,
+        name="enchantment_restore",
+    ),
+    path(
+        "enchantments/<int:pk>/delete/",
+        enchantment_views.enchantment_delete,
+        name="enchantment_delete",
+    ),
 ]
