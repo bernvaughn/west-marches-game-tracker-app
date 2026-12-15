@@ -1,0 +1,331 @@
+"""Admin views for the features of a species, class, subclass or background."""
+
+from types import SimpleNamespace
+
+from django.contrib import messages
+from django.db import IntegrityError
+from django.db.models import ProtectedError
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from accounts.htmx import is_htmx
+from character_options import rules
+from character_options import views_content as content
+from character_options.forms_features import (
+    FeatureForm,
+    FeatureOptionForm,
+    features_of,
+)
+from character_options.models import (
+    Background,
+    CharacterClass,
+    FeatureOption,
+    Species,
+    Subclass,
+)
+from character_options.services import content_delete_blocker
+from character_options.views import option_admin_required
+
+FEATURE_KIND = SimpleNamespace(singular="Feature", plural="Features")
+
+# URL slug: (model, singular label, list tab to highlight)
+SOURCES = {
+    "species": (Species, "Species", "species"),
+    "classes": (CharacterClass, "Class", "classes"),
+    "subclasses": (Subclass, "Subclass", "classes"),
+    "backgrounds": (Background, "Background", "backgrounds"),
+}
+
+
+def _source(club, source_kind, source_pk):
+    if source_kind not in SOURCES:
+        raise Http404
+    model = SOURCES[source_kind][0]
+    return get_object_or_404(model.objects.for_club(club), pk=source_pk)
+
+
+def _feature(club, source, pk):
+    return get_object_or_404(features_of(club, source), pk=pk)
+
+
+def _url(name, club, source_kind, source, *args):
+    return reverse(
+        f"character_options:feature_{name}", args=[club.slug, source_kind, source.pk, *args]
+    )
+
+
+def _back(club, source_kind, source):
+    if source_kind == "subclasses":
+        return reverse(
+            "character_options:subclass_list", args=[club.slug, source.character_class_id]
+        )
+    return reverse("character_options:list", args=[club.slug, source_kind])
+
+
+def _base_ctx(club, source_kind, source):
+    _model, label, tab = SOURCES[source_kind]
+    return {
+        "club": club,
+        "source": source,
+        "source_kind": source_kind,
+        "source_label": label,
+        "active_tab": tab,
+        "kind_obj": FEATURE_KIND,
+        "list_url": _url("list", club, source_kind, source),
+        "back_url": _back(club, source_kind, source),
+    }
+
+
+def _summary(feature):
+    parts = []
+    if feature.grants_skills:
+        parts.append("Skills: " + ", ".join(rules.skill_label(k) for k in feature.grants_skills))
+    if feature.grants_saves:
+        labels = dict(rules.SAVES)
+        parts.append("Saves: " + ", ".join(labels.get(k, k) for k in feature.grants_saves))
+    if feature.choice_kind:
+        kind = dict(rules.CHOICE_KINDS)[feature.choice_kind]
+        parts.append(f"Choose {feature.choice_count}: {kind}")
+    return parts
+
+
+@option_admin_required
+def feature_list(request, club, source_kind, source_pk):
+    """List a source's features, grouped by level."""
+    source = _source(club, source_kind, source_pk)
+    rows = list(features_of(club, source).order_by("level", "sort_order", "name"))
+    for row in rows:
+        row.summary = _summary(row)
+    ctx = {**_base_ctx(club, source_kind, source), "rows": rows, **content.srd_context(rows)}
+    return render(request, "character_options/feature_list.html", ctx)
+
+
+def _options_ctx(club, source_kind, source, feature, **extra):
+    options = list(feature.options.order_by("sort_order", "name"))
+    return {
+        **_base_ctx(club, source_kind, source),
+        "feature": feature,
+        "feature_options": options,
+        "no_active_option": feature.choice_kind == "option"
+        and not any(o.is_active for o in options),
+        "add_form": FeatureOptionForm(feature=feature),
+        **extra,
+    }
+
+
+def _feature_form_view(request, club, source_kind, source, instance):
+    is_create = instance is None
+    if request.method == "POST":
+        form = FeatureForm(request.POST, club=club, source=source, instance=instance)
+        if form.is_valid():
+            try:
+                feature = form.save()
+            except IntegrityError:
+                form.add_error("name", "This source already has a feature with that name.")
+            else:
+                messages.success(request, f"Feature {'created' if is_create else 'updated'}.")
+                if (
+                    feature.choice_kind == "option"
+                    and not feature.options.filter(is_active=True).exists()
+                ):
+                    messages.info(request, "Add the options now.")
+                    return redirect(_url("edit", club, source_kind, source, feature.pk))
+                return redirect(_url("list", club, source_kind, source))
+    else:
+        form = FeatureForm(club=club, source=source, instance=instance)
+    ctx = {
+        **_base_ctx(club, source_kind, source),
+        "form": form,
+        "is_create": is_create,
+        "feature": instance,
+        "page_title": "New feature" if is_create else f"Edit {instance}",
+        "choice_kinds": dict(rules.CHOICE_KINDS),
+    }
+    if instance is not None:
+        ctx.update(_options_ctx(club, source_kind, source, instance))
+    return render(request, "character_options/feature_form.html", ctx)
+
+
+@option_admin_required
+def feature_create(request, club, source_kind, source_pk):
+    source = _source(club, source_kind, source_pk)
+    return _feature_form_view(request, club, source_kind, source, None)
+
+
+@option_admin_required
+def feature_edit(request, club, source_kind, source_pk, pk):
+    source = _source(club, source_kind, source_pk)
+    return _feature_form_view(request, club, source_kind, source, _feature(club, source, pk))
+
+
+@option_admin_required
+@require_POST
+def feature_archive(request, club, source_kind, source_pk, pk):
+    source = _source(club, source_kind, source_pk)
+    feature = _feature(club, source, pk)
+    return content.set_active(
+        request, feature, FEATURE_KIND, _url("list", club, source_kind, source), False
+    )
+
+
+@option_admin_required
+@require_POST
+def feature_restore(request, club, source_kind, source_pk, pk):
+    source = _source(club, source_kind, source_pk)
+    feature = _feature(club, source, pk)
+    list_url = _url("list", club, source_kind, source)
+    fields = {
+        "name": feature.name,
+        "level": feature.level,
+        "choice_kind": feature.choice_kind,
+        "choice_count": feature.choice_count,
+        "choice_from": feature.choice_from,
+        "grants_skills": feature.grants_skills,
+        "grants_saves": feature.grants_saves,
+        "is_active": True,
+    }
+    errors = rules.validate_feature(club, source, fields, instance=feature)
+    if errors:
+        messages.error(request, " ".join(errors.values()))
+        return redirect(list_url)
+    return content.set_active(request, feature, FEATURE_KIND, list_url, True)
+
+
+@option_admin_required
+def feature_delete(request, club, source_kind, source_pk, pk):
+    source = _source(club, source_kind, source_pk)
+    feature = _feature(club, source, pk)
+    return content.delete_view(
+        request,
+        club,
+        feature,
+        kind_obj=FEATURE_KIND,
+        list_url=_url("list", club, source_kind, source),
+        confirm_url=_url("delete", club, source_kind, source, feature.pk),
+    )
+
+
+@option_admin_required
+@require_POST
+def feature_move(request, club, source_kind, source_pk, pk):
+    """Move a feature up or down within its level."""
+    source = _source(club, source_kind, source_pk)
+    feature = _feature(club, source, pk)
+    same_level = features_of(club, source).filter(level=feature.level)
+    return content.move_view(
+        request, feature, _url("list", club, source_kind, source), queryset=same_level
+    )
+
+
+# --- Options of a feature -------------------------------------------------
+
+
+def _options_response(request, club, source_kind, source, feature, status=200, **extra):
+    """Return the options partial over htmx, else go back to the edit page."""
+    if is_htmx(request):
+        ctx = _options_ctx(club, source_kind, source, feature, **extra)
+        return render(request, "character_options/_feature_options.html", ctx, status=status)
+    edit_url = _url("edit", club, source_kind, source, feature.pk)
+    for message in extra.get("error_messages", []):
+        messages.error(request, message)
+    return redirect(edit_url)
+
+
+def _option(feature, opt_pk):
+    return get_object_or_404(FeatureOption, feature=feature, pk=opt_pk)
+
+
+def _form_errors(form):
+    return [f"{msg}" for errs in form.errors.values() for msg in errs]
+
+
+@option_admin_required
+@require_POST
+def option_add(request, club, source_kind, source_pk, pk):
+    source = _source(club, source_kind, source_pk)
+    feature = _feature(club, source, pk)
+    form = FeatureOptionForm(request.POST, feature=feature)
+    if form.is_valid():
+        form.save()
+        return _options_response(request, club, source_kind, source, feature)
+    return _options_response(
+        request,
+        club,
+        source_kind,
+        source,
+        feature,
+        status=400,
+        add_form=form,
+        error_messages=_form_errors(form),
+    )
+
+
+@option_admin_required
+@require_POST
+def option_edit(request, club, source_kind, source_pk, pk, opt_pk):
+    source = _source(club, source_kind, source_pk)
+    feature = _feature(club, source, pk)
+    option = _option(feature, opt_pk)
+    form = FeatureOptionForm(request.POST, instance=option, feature=feature)
+    if form.is_valid():
+        form.save()
+        return _options_response(request, club, source_kind, source, feature)
+    return _options_response(
+        request,
+        club,
+        source_kind,
+        source,
+        feature,
+        status=400,
+        row_errors={option.pk: _form_errors(form)},
+        error_messages=_form_errors(form),
+    )
+
+
+def _set_option_active(request, club, source_kind, source_pk, pk, opt_pk, active):
+    source = _source(club, source_kind, source_pk)
+    feature = _feature(club, source, pk)
+    option = _option(feature, opt_pk)
+    option.is_active = active
+    option.save(update_fields=["is_active"])
+    return _options_response(request, club, source_kind, source, feature)
+
+
+@option_admin_required
+@require_POST
+def option_archive(request, club, source_kind, source_pk, pk, opt_pk):
+    return _set_option_active(request, club, source_kind, source_pk, pk, opt_pk, False)
+
+
+@option_admin_required
+@require_POST
+def option_restore(request, club, source_kind, source_pk, pk, opt_pk):
+    return _set_option_active(request, club, source_kind, source_pk, pk, opt_pk, True)
+
+
+@option_admin_required
+@require_POST
+def option_delete(request, club, source_kind, source_pk, pk, opt_pk):
+    source = _source(club, source_kind, source_pk)
+    feature = _feature(club, source, pk)
+    option = _option(feature, opt_pk)
+    blocker = content_delete_blocker(option)
+    if not blocker:
+        try:
+            option.delete()
+        except ProtectedError:
+            blocker = "Used by recorded picks. Archive it instead."
+    if blocker:
+        return _options_response(
+            request,
+            club,
+            source_kind,
+            source,
+            feature,
+            status=400,
+            row_errors={option.pk: [blocker]},
+            error_messages=[blocker],
+        )
+    return _options_response(request, club, source_kind, source, feature)
