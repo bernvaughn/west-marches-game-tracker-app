@@ -1,8 +1,8 @@
 {% load coins loot_tags units weights wishlist_tags %}
-{% if rows %}
-  {% if all_sold_out %}
+{% if all_sold_out %}
 <p class="wm-sold-out-banner" role="status">Everything here has been sold.</p>
-  {% endif %}
+{% endif %}
+{% if rows %}
   {% if stock_character %}
 <div class="wm-shop-balance" role="status">
   Balance: {{ stock_coins.owned|coins }}
@@ -39,6 +39,6 @@
 </table></div>
   {% endif %}
 <div class="wm-shop-no-matches" hidden>No items match.</div>
-{% else %}
+{% elif not has_enchant_lines %}
 {% include "components/empty_state.html" with text="Nothing in stock right now." icon="bag" %}
 {% endif %}

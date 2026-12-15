@@ -771,3 +771,12 @@
     display: none;
   }
 }
+
+.wm-shop-enchanting .wm-enchant-inline, .wm-shop-enchanting .wm-enchant-qty-inline { display: none; }
+@media (max-width: 575.98px) {
+  .wm-shop-enchanting .wm-enchant-inline, .wm-shop-enchanting .wm-enchant-qty-inline { display: block; }
+  .wm-shop-enchanting-table th, .wm-shop-enchanting-table td { padding-inline: 0.35rem; }
+  .wm-shop-enchanting-table .wm-stock-qty, .wm-shop-enchanting-table thead th:nth-child(5) { display: none; }
+  .wm-shop-enchanting-table td.num small { white-space: normal; display: block; }
+  .wm-shop-enchanting-table td.actions .wm-sheet-note { white-space: normal; max-width: 7rem; margin: 0; }
+}

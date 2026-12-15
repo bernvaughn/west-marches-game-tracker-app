@@ -95,10 +95,10 @@ def test_query_count_flat(login, player, club, open_shop, character, django_asse
         it = Item.objects.create(club=club, name=f"Thing{n}", value_cp=10 + n)
         record(character, "award", [Line(item=it, quantity=1)])
     # Base ~46 + ~10 for todo_count + 3 for inventory lock lookups
-    # + 1 for sell_block_reason.
+    # + 1 for sell_block_reason, +1 for the live enchantment lines.
     # +2 for item tags prefetch and view-mode helper in stock fragment.
     # +1 for offers_enchanting (the Remove enchantment button).
-    with django_assert_max_num_queries(65):
+    with django_assert_max_num_queries(66):
         card(client, club, open_shop, query="?view=table")
 
 

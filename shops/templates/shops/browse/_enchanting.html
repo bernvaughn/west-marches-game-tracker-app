@@ -1,0 +1,25 @@
+{% load coins %}
+{% if enchant_lines %}
+<h2 id="shop-enchanting-heading">Enchanting</h2>
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table wm-shop-enchanting-table">
+  <thead><tr><th>Enchantment</th><th class="wm-col-optional">Rarity</th><th class="wm-col-optional">Applies to</th><th class="num">Price</th><th class="num">Quantity</th><th><span class="visually-hidden">Enchant</span></th></tr></thead>
+  <tbody>
+  {% for line in enchant_lines %}
+    <tr data-enchant-line-id="{{ line.id }}"{% if line.sold_out %} class="wm-stock-row--sold-out"{% endif %}>
+      <td>
+        <span class="wm-stock-name">{{ line.result_name }}</span>
+        {% if line.enchantment.description %}<small class="d-block text-muted">{{ line.enchantment.description }}</small>{% endif %}
+        <small class="d-block text-muted wm-enchant-inline">{% if line.enchantment.rarity %}{{ line.enchantment.get_rarity_display }}. {% endif %}{{ line.applies_to }}</small>
+        <small class="d-block text-muted wm-enchant-qty-inline">{% if line.sold_out %}Sold out{% elif line.quantity is None %}Unlimited{% else %}{{ line.quantity }} left{% endif %}</small>
+        {% if line.enchantment.choices %}<small class="d-block text-muted">Choose {{ line.enchantment.choice_label }}: {{ line.enchantment.choices|join:", " }}</small>{% endif %}
+      </td>
+      <td class="wm-col-optional">{{ line.enchantment.get_rarity_display|default:"—" }}</td>
+      <td class="wm-col-optional">{{ line.applies_to }}</td>
+      <td class="num">{{ line.price|coins }}{% if line.price_unit == "per unit" %} <small class="text-muted">per unit</small>{% elif line.price_unit == "mixed" %}<small class="d-block text-muted">Per unit for stacked items</small>{% endif %}</td>
+      <td class="num wm-stock-qty">{% if line.sold_out %}<span class="badge wm-sold-out-badge">Sold out</span><span class="visually-hidden"> – cannot be enchanted</span>{% elif line.quantity is None %}Unlimited{% else %}{{ line.quantity }}{% endif %}</td>
+      <td class="actions">{% if line.sold_out %}{% elif buy_block_reason %}<p class="wm-sheet-note" role="status">{{ buy_block_reason }}{{ buy_block_link|safe }}</p>{% else %}<a class="btn btn-sm btn-primary" href="{% url 'shops:enchant' club.slug shop.id line.id %}" hx-get="{% url 'shops:enchant' club.slug shop.id line.id %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal>Enchant</a>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
