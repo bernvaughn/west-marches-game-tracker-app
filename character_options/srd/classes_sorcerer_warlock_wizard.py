@@ -33,6 +33,7 @@ def _core(cls, die, saves, skills, weapons, armor):
         choice_kind="skill",
         choice_count=2,
         choice_from=skills,
+        class_role="first",
     )
 
 

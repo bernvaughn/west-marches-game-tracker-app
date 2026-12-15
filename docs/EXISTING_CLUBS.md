@@ -24,6 +24,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Bundle weights for stacked items and corrected ammunition and gear weights | 2026-12-11 ([#912](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/912)) | `seed_item_weights --all --apply` |
 | Owner's example enchantments | 2026-12-12 ([#1005](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/1005)) | `seed_enchantments` |
 | SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` |
+| SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
@@ -149,7 +150,9 @@ Converts one item to a stacked item. It is not a seed command. Use it for an ite
 
 Needed for clubs created before 2026-12-14.
 
-Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, species and backgrounds by name, ignoring case and including archived ones. It adds only what is missing. It never edits an existing entry and never creates a class, species or background. A renamed option (for example "Fighter" renamed to "Warrior") gets nothing and shows in the "No matching option" list. Dry run by default; `--apply` writes. Idempotent.
+Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, species and backgrounds by name, ignoring case and including archived ones. It adds only what is missing. It never edits an existing entry, with one exception: it changes `class_role` from `any` to `first` on SRD Core Traits. It never creates a class, species or background. A renamed option (for example "Fighter" renamed to "Warrior") gets nothing and shows in the "No matching option" list. Dry run by default; `--apply` writes. Idempotent.
+
+Run `seed_srd_features --all --apply` once after the multiclass traits deploy (U355). It adds the "Multiclass <Class> Traits" features and marks each SRD "Core <Class> Traits" as first class only.
 
 ## Suggested order for a club that is far behind
 
