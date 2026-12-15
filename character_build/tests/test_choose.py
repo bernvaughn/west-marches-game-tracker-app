@@ -59,7 +59,7 @@ def _post(client, club, character, feature, slot, value, note=""):
     prefix = f"pick-{feature.pk}-{slot}"
     return client.post(
         _url(club, character),
-        {"feature": feature.pk, "slot": slot, f"{prefix}-value": value, f"{prefix}-note": note},
+        {f"{prefix}-value": value, f"{prefix}-note": note},
     )
 
 
@@ -156,7 +156,7 @@ def test_club_scoping(club, other_club, character, player, login, setup):
     user = other_member.user if other_member else player
     resp = login(user).get(_url(other_club, character))
     assert resp.status_code in (403, 404)
-    resp = login(player).post(_url(club, character), {"feature": 999999, "slot": 0})
+    resp = login(player).post(_url(club, character), {"defer": "999999-0"})
     assert resp.status_code == 404
 
 

@@ -1,8 +1,5 @@
 {% with form=card.form feature=card.feature %}
-<form method="post" action="#{{ card.anchor }}" id="{{ card.anchor }}" class="wm-choice-card wm-form">
-  {% csrf_token %}
-  <input type="hidden" name="feature" value="{{ feature.pk }}">
-  <input type="hidden" name="slot" value="{{ card.slot }}">
+<div id="{{ card.anchor }}" class="wm-choice-card wm-form">
   <fieldset>
     <legend>
       {{ feature.name }}{% if feature.choice_count > 1 %} <small>(choice {{ card.number }} of {{ feature.choice_count }})</small>{% endif %}
@@ -40,8 +37,11 @@
       <label for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
       {{ form.note }}
     </div>
-    <button type="submit" class="btn btn-primary mt-2">Save</button>
     {% endif %}
+    <div class="wm-choice-actions">
+      {% if card.waiting %}<button type="submit" name="restore" value="{{ card.key }}" class="btn btn-link">Put back</button>
+      {% else %}<button type="submit" name="defer" value="{{ card.key }}" class="btn btn-link">Decide later</button>{% endif %}
+    </div>
   </fieldset>
-</form>
+</div>
 {% endwith %}
