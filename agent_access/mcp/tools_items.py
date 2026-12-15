@@ -89,6 +89,7 @@ def propose_item(
     coins_round_cp: CoinValue = None,
     leaves_behind_item_id: CoinValue = None,
     leaves_behind_qty: CoinValue = None,
+    tags: list[str] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -122,6 +123,9 @@ def propose_item(
     Pass leaves_behind_item_id to set the empty item this item leaves behind when
     consumed (same club, not itself, not retired, no loops) and leaves_behind_qty
     for how many per unit consumed (1-99, default 1).
+    `tags` is a list of existing club tag names (case-insensitive; see list_item_tags).
+    An unknown or retired name is refused; agents cannot create tags. The list
+    replaces the item's tags.
     """
     name = (name or "").strip()
     if not name:
@@ -186,6 +190,8 @@ def propose_item(
         raw["leaves_behind_item_id"] = leaves_behind_item_id
     if leaves_behind_qty is not None:
         raw["leaves_behind_qty"] = leaves_behind_qty
+    if tags is not None:
+        raw["tags"] = tags
 
     club = ctx.club
 
@@ -232,6 +238,7 @@ def propose_item_update(
     coins_round_cp: CoinValue = None,
     leaves_behind_item_id: CoinValue = None,
     leaves_behind_qty: CoinValue = None,
+    tags: list[str] | None = None,
     new_name: str | None = None,
     note: str = "",
     idempotency_key: str = "",
@@ -271,6 +278,11 @@ def propose_item_update(
     club, not itself, not retired, no loops); send blank ("") to clear it. Unset
     (None) keeps the current value. leaves_behind_qty is how many of the empty
     item each consumed unit leaves (1-99, default 1).
+    `tags` is a list of existing club tag names (case-insensitive; see list_item_tags).
+    An unknown or retired name is refused; agents cannot create tags. The list
+    replaces the item's tags.
+    Omit `tags` to keep them; send [] to clear them. A generated (enchanted) item
+    cannot be changed; its tags come from its base and enchantment.
     """
     name = (name or "").strip()
     if not name:
@@ -325,6 +337,8 @@ def propose_item_update(
         raw["leaves_behind_item_id"] = leaves_behind_item_id
     if leaves_behind_qty is not None:
         raw["leaves_behind_qty"] = leaves_behind_qty
+    if tags is not None:
+        raw["tags"] = tags
     if new_name is not None:
         raw["new_name"] = new_name
 

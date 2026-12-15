@@ -9,11 +9,15 @@ from .item import (
     ITEM_FIELDS,
     active_name_clash,
     format_slots_text,
+    format_tag_names,
     item_fields,
     item_names,
     item_slots,
+    item_tag_names,
     replace_slots,
+    resolve_tag_names,
     saved_payload_to_raw,
+    tags_for_apply,
     validate_coin_fields,
     validate_leaves_behind_fields,
     validate_magic_type,
@@ -99,7 +103,7 @@ def validate(club, raw: dict) -> dict:
     )
     cleaned_slots = validate_slots(club, is_container, slots, allow_empty=has_range)
 
-    return {
+    cleaned = {
         "name": name,
         "symbol": symbol,
         "description": description,
@@ -123,6 +127,9 @@ def validate(club, raw: dict) -> dict:
         "leaves_behind_item_id": leaves_behind_fields["leaves_behind_item_id"],
         "leaves_behind_qty": leaves_behind_fields["leaves_behind_qty"],
     }
+    if "tags" in raw:
+        cleaned["tags"] = resolve_tag_names(club, raw["tags"], "tags")
+    return cleaned
 
 
 def snapshot(club, cleaned: dict) -> dict:
@@ -145,11 +152,15 @@ def apply(change, actor):
             f"An active catalogue item with this name already exists (item_id={clash.pk})"
         )
 
-    create_payload = {k: v for k, v in payload.items() if k != "slots"}
+    tags = tags_for_apply(change.club, payload["tags"]) if "tags" in payload else None
+
+    create_payload = {k: v for k, v in payload.items() if k not in ("slots", "tags")}
     # The MCP-facing name is leaves_behind_item_id; the model column is leaves_behind_id.
     if "leaves_behind_item_id" in create_payload:
         create_payload["leaves_behind_id"] = create_payload.pop("leaves_behind_item_id")
     item = Item.objects.create(club=change.club, **create_payload)
+    if tags is not None:
+        item.tags.set(tags)
     if payload.get("slots"):
         replace_slots(item, payload["slots"])
         # Run full container config validation (depth, cycles)
@@ -162,6 +173,8 @@ def apply(change, actor):
         "slots": item_slots(item),
         "item_id": item.pk,
     }
+    if tags is not None:
+        change.applied["tags"] = item_tag_names(item)
     change.target = item
     return item
 
@@ -192,6 +205,8 @@ def undo(change, actor) -> None:
         raise ChangeNotUndoable("The item was edited after it was created")
     if item_slots(item) != applied.get("slots"):
         raise ChangeNotUndoable("The item's slots were edited after it was created")
+    if "tags" in applied and item_tag_names(item) != applied["tags"]:
+        raise ChangeNotUndoable("The item's tags were edited after it was created")
 
     # Check references - skip own slots
     for rel in item._meta.related_objects:
@@ -211,7 +226,7 @@ def diff(change) -> list[DiffRow]:
     payload = change.effective_payload or {}
     rows = []
     for field in ITEM_FIELDS:
-        if field == "slots":
+        if field in ("slots", "tags"):
             continue
         value = payload.get(field)
         if field == "value_cp":
@@ -240,6 +255,8 @@ def diff(change) -> list[DiffRow]:
         else:
             after = str(value) if value not in (None, "") else "—"
         rows.append(DiffRow(label=field_label(field), before="—", after=after))
+
+    rows.append(DiffRow(label="Tags", before="—", after=format_tag_names(payload.get("tags"))))
 
     # Slots
     slots_after = payload.get("slots", [])
