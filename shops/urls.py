@@ -64,6 +64,16 @@ urlpatterns = [
         name="buy_entry_edit",
     ),
     path(
+        "manage/<int:shop_id>/buy-list/tags/new/",
+        manage_buy_list.buy_tag_entry_add,
+        name="buy_tag_entry_add",
+    ),
+    path(
+        "manage/<int:shop_id>/buy-list/tags/<int:entry_id>/remove/",
+        manage_buy_list.buy_tag_entry_remove,
+        name="buy_tag_entry_remove",
+    ),
+    path(
         "manage/<int:shop_id>/buy-list/<int:entry_id>/remove/",
         manage_buy_list.buy_entry_remove,
         name="buy_entry_remove",

@@ -8,7 +8,7 @@ from items.models import Item, ItemTag
 from items.widgets import ItemPickerWidget
 from shops.buildings import Building
 from shops.departments import MAX_DEPARTMENTS, validate_department_tags
-from shops.models import Shop, ShopBuyEntry, ShopStock
+from shops.models import Shop, ShopBuyEntry, ShopBuyTagEntry, ShopStock
 from shops.widgets import BuildingSelect
 
 PERCENT = [MinValueValidator(0), MaxValueValidator(1000)]
@@ -297,6 +297,24 @@ class ShopBuyEntryAddForm(_BuyPercentMixin, forms.ModelForm):
         if ShopBuyEntry.objects.filter(shop=self.shop, item=item).exists():
             raise forms.ValidationError("This item is already on the buy list.")
         return item
+
+
+class ShopBuyTagEntryAddForm(_BuyPercentMixin, forms.ModelForm):
+    class Meta:
+        model = ShopBuyTagEntry
+        fields = ["tag", "buy_percent"]
+
+    def __init__(self, *args, shop, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.shop = shop
+        self.fields["tag"].queryset = ItemTag.objects.for_club(shop.club).filter(retired=False)
+        self._setup_buy_percent()
+
+    def clean_tag(self):
+        tag = self.cleaned_data["tag"]
+        if ShopBuyTagEntry.objects.filter(shop=self.shop, tag=tag).exists():
+            raise forms.ValidationError("This tag is already on the buy list.")
+        return tag
 
 
 class ShopBuyEntryEditForm(_BuyPercentMixin, forms.ModelForm):
