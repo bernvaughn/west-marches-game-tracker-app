@@ -63,7 +63,31 @@ def _get_awards_summary(action, character, *, holdings=None):
     return action_awards(action, character, holdings=holdings)
 
 
-def _result_context(res, spin=False):
+def _used_not_spent(res):
+    """Names of items an adventure path needed but did not use up (item and tag gates)."""
+    from downtime.models import AdventureRun
+
+    run = AdventureRun.objects.filter(result=res).first()
+    if run is None:
+        return []
+    names = []
+    steps = run.steps.select_related("choice__gate_item", "choice__gate_tag")
+    for step in steps:
+        choice = step.choice
+        if choice is None:
+            continue
+        if choice.gate_kind == "item" and choice.gate_item:
+            name = choice.gate_item.name
+        elif choice.gate_kind == "tag" and choice.gate_tag:
+            name = f"an item tagged {choice.gate_tag.name}"
+        else:
+            continue
+        if name not in names:
+            names.append(name)
+    return names
+
+
+def _result_context(res, spin=False, full_page=False):
     entry = res.entry
     items = list(entry.items.select_related("item")) if entry else []
     return {
@@ -72,6 +96,8 @@ def _result_context(res, spin=False):
         "items": items,
         "wheel": wheel_payload(res) if spin else None,
         "spin": spin,
+        "full_page": full_page,
+        "used_not_spent": _used_not_spent(res),
         "balance": services.balance(res.character),
         "coin_balance": ledger_services.coin_balance(res.character),
     }
@@ -82,7 +108,7 @@ def _result_response(request, res, spin=False):
         request,
         "downtime/play/_result_modal.html",
         "downtime/play/result.html",
-        _result_context(res, spin),
+        _result_context(res, spin, full_page=not is_htmx(request)),
     )
 
 
@@ -270,7 +296,7 @@ class ResultView(ClubScopedMixin, PermissionMixin, View):
             return render(
                 request, "downtime/play/_result_body.html", _result_context(res, spin=False)
             )
-        return _result_response(request, res)
+        return _result_response(request, res, spin=request.GET.get("spin") == "1")
 
 
 @method_decorator(club_member_required, name="dispatch")
