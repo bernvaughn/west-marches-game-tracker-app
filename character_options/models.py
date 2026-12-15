@@ -151,6 +151,7 @@ class OptionFeature(models.Model):
         default=0, validators=[MaxValueValidator(rules.CHOICE_COUNT_MAX)]
     )
     choice_from = models.JSONField(default=list, blank=True)
+    class_role = models.CharField(max_length=10, choices=rules.CLASS_ROLES, default="any")
 
     objects = ClubScopedManager()
 
@@ -204,6 +205,7 @@ class OptionFeature(models.Model):
                 "choice_kind": self.choice_kind,
                 "choice_count": self.choice_count,
                 "choice_from": self.choice_from,
+                "class_role": self.class_role,
                 "is_active": self.is_active,
             },
             instance=self,
