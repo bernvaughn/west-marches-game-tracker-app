@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load coins downtime_points accounts_tags static character_tags units life_tags death_tags %}
+{% load coins downtime_points accounts_tags static character_tags units life_tags death_tags character_build_tags %}
 {% block title %}{{ character.name }}{% endblock %}
 {% block content %}
 {% url 'characters:index' club.slug as index_url %}
@@ -69,6 +69,7 @@
   {% flash_messages %}
   {% if can_view %}
   <div class="wm-sheet-grid wm-sheet-layout">
+    {% build_choices_notice character %}
     {% if can_claim_starting_equipment %}
     <section class="wm-sheet-box wm-sheet-full wm-sheet-notice" aria-labelledby="sheet-notice-starting-equipment" role="alert">
       <h2 class="wm-sheet-box-title" id="sheet-notice-starting-equipment">Starting equipment available</h2>
@@ -140,6 +141,7 @@
         {% endfor %}
       </div>
     </section>
+    {% build_skills_panel character %}
     <section class="wm-sheet-box wm-sheet-half" aria-labelledby="sheet-combat">
       <h2 class="wm-sheet-box-title" id="sheet-combat">Combat</h2>
       <dl class="wm-sheet-stats">
@@ -163,6 +165,7 @@
       {% if character.description %}{{ character.description|linebreaks }}
       {% else %}<p class="wm-sheet-note">No description yet.{% if can_edit %} <a class="no-print" href="{% url 'characters:edit' club.slug character.pk %}" data-wm-tooltip title="Change this character's details: name, level, class, ability scores and more.">Edit</a>{% endif %}</p>{% endif %}
     </section>
+    {% build_features_panel character %}
     <section class="wm-sheet-box wm-sheet-full" aria-labelledby="sheet-items" id="sheet-inventory">
       <h2 class="wm-sheet-box-title" id="sheet-items">Inventory</h2>
       {% if can_view %}
