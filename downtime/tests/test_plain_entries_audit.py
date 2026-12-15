@@ -61,7 +61,7 @@ def test_plain_play_filters_and_rewards(login, player, plain_action):
     response = login(player).get(
         reverse("downtime:play", args=[plain_action.club.slug]),
         {
-            "reward": "coins",
+            "type": "simple",
         },
     )
     assert response.status_code == 200

@@ -26,7 +26,7 @@ from ledger import services as ledger_services
 from player_characters import life
 
 COST_CHOICES = ("1", "2", "3+")
-REWARD_CHOICES = ("coins", "items", "mixed")
+TYPE_CHOICES = ("adventure", "simple")
 AVAILABILITY_CHOICES = ("now", "upcoming")
 
 
@@ -36,25 +36,6 @@ def _live_q(today):
         Q(start_date__isnull=True) | Q(start_date__lte=today),
         Q(end_date__isnull=True) | Q(end_date__gte=today),
     )
-
-
-def _reward_type(action):
-    """Reward type of an action from its entries: coins, items, or mixed.
-
-    Coins: outcomes can include coins but never items. Items: outcomes can
-    include items but never coins. Mixed: outcomes can include both (across
-    entries), or neither.
-    Entries are expected to be prefetched by the caller.
-    """
-    can_coins = any(entry.coins > 0 for entry in action.plain_rows())
-    can_items = any(entry.items.exists() for entry in action.plain_rows())
-    if can_coins and can_items:
-        return "mixed"
-    if can_coins:
-        return "coins"
-    if can_items:
-        return "items"
-    return "mixed"
 
 
 def _get_awards_summary(action, character, *, holdings=None):
@@ -126,7 +107,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
         balance = char_ctx["downtime_balance"] if character else None
 
         costs = request.GET.getlist("cost")
-        reward_types = request.GET.getlist("reward")
+        types = [t for t in request.GET.getlist("type") if t in TYPE_CHOICES]
         avails = request.GET.getlist("availability")
 
         # Get actions with plain entries OR adventure (root prompt)
@@ -174,18 +155,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             plain_qs = plain_qs.filter(cond)
             adventure_qs = adventure_qs.filter(cond)
 
-        if reward_types:
-            # Reward type filter only applies to plain actions
-            plain_actions = list(plain_qs)
-            filtered_plain = []
-            for action in plain_actions:
-                rtype = _reward_type(action)
-                if rtype in reward_types:
-                    filtered_plain.append(action)
-            plain_qs = filtered_plain
-        else:
-            plain_actions = list(plain_qs)
-            filtered_plain = plain_actions
+        filtered_plain = list(plain_qs)
 
         adventure_actions = list(adventure_qs)
 
@@ -196,6 +166,11 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             if action.pk not in seen:
                 seen.add(action.pk)
                 actions.append(action)
+
+        # Both or neither type ticked shows everything.
+        if len(set(types)) == 1:
+            want_adventure = types[0] == "adventure"
+            actions = [a for a in actions if a.is_adventure == want_adventure]
 
         cards = []
         for action in actions:
@@ -248,12 +223,11 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "cost_1": "1" in costs,
             "cost_2": "2" in costs,
             "cost_3plus": "3+" in costs,
-            "reward_coins": "coins" in reward_types,
-            "reward_items": "items" in reward_types,
-            "reward_mixed": "mixed" in reward_types,
+            "type_adventure": "adventure" in types,
+            "type_simple": "simple" in types,
             "avail_now": "now" in avails,
             "avail_upcoming": "upcoming" in avails,
-            "has_filters": bool(costs or reward_types or avails),
+            "has_filters": bool(costs or types or avails),
             "is_htmx": is_htmx(request),
         }
         return render_modal_or_page(

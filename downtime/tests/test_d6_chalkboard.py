@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from accounts.design_tokens import contrast_ratio, read_tokens
 from downtime import services
-from downtime.models import DowntimeAction, DowntimeEntry, DowntimeEntryItem
+from downtime.models import AdventurePrompt, DowntimeAction, DowntimeEntry
 from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db, pytest.mark.story("D6")]
@@ -92,59 +92,58 @@ def test_cost_filter_or_within_group(login, club, player, character, action, ent
     assert "Cost two" not in body
 
 
-def test_reward_filter_coins_items_mixed(login, club, player, character, action, entries, item):
+def _type_jobs(club):
+    simple = DowntimeAction.objects.create(
+        club=club, name="Simple sweep", cost=1, start_date=_today() - timedelta(days=1)
+    )
+    DowntimeEntry.objects.create(action=simple, label="Pay", weight=1, coins=5)
+    quest = DowntimeAction.objects.create(
+        club=club, name="Quest haul", cost=1, start_date=_today() - timedelta(days=1)
+    )
+    AdventurePrompt.objects.create(action=quest, text="A door.", order=0, is_root=True)
+    return simple, quest
+
+
+@pytest.mark.story("U392")
+def test_filters_render_above_the_chalkboard(login, club, player, character, action, entries):
+    body = play(login, player, club)
+    form_start = body.index('id="downtime-filters"')
+    form_end = body.index("</form>", form_start)
+    board = body.index('class="wm-chalkboard"')
+    assert form_end < board
+    assert body.index("Jobs on the board") > board
+    assert body.index("Type</span>") < board
+
+
+@pytest.mark.story("U392")
+def test_reward_filter_is_gone_and_old_param_is_ignored(
+    login, club, player, character, action, entries
+):
     services.award(character, 2)
-    coins_action = DowntimeAction.objects.create(
-        club=club, name="Coins only", cost=1, start_date=_today() - timedelta(days=1)
-    )
-    DowntimeEntry.objects.create(action=coins_action, label="Pay", weight=1, coins=10)
-    items_action = DowntimeAction.objects.create(
-        club=club, name="Items only", cost=1, start_date=_today() - timedelta(days=1)
-    )
-    entry = DowntimeEntry.objects.create(action=items_action, label="Gear", weight=1, coins=0)
-    DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=1)
-    mixed_action = DowntimeAction.objects.create(
-        club=club, name="Mixed bag", cost=1, start_date=_today() - timedelta(days=1)
-    )
-    mixed_entry = DowntimeEntry.objects.create(action=mixed_action, label="Both", weight=1, coins=5)
-    DowntimeEntryItem.objects.create(entry=mixed_entry, item=item, quantity=1)
-    split_action = DowntimeAction.objects.create(
-        club=club, name="Split bag", cost=1, start_date=_today() - timedelta(days=1)
-    )
-    DowntimeEntry.objects.create(action=split_action, label="Pay", weight=1, coins=5)
-    split_entry = DowntimeEntry.objects.create(action=split_action, label="Gear", weight=1, coins=0)
-    DowntimeEntryItem.objects.create(entry=split_entry, item=item, quantity=1)
-
-    body = play(login, player, club, reward="coins")
-    assert "Coins only" in body
-    assert "Items only" not in body and "Mixed bag" not in body
-
-    body = play(login, player, club, reward="items")
-    assert "Items only" in body
-    assert "Coins only" not in body and "Mixed bag" not in body
-
-    body = play(login, player, club, reward="mixed")
-    assert "Mixed bag" in body and "Split bag" in body
-    assert "Coins only" not in body and "Items only" not in body
-
-    # The fixture action pays coins or nothing: Coins (no items possible).
-    body = play(login, player, club, reward="coins")
-    assert action.name in body
+    body = play(login, player, club)
+    assert "Reward type" not in body and 'name="reward"' not in body
+    old = play(login, player, club, reward="coins")
+    assert action.name in old and "No jobs match your filters." not in old
 
 
-def test_reward_filter_or_within_group(login, club, player, character, item):
+@pytest.mark.story("U392")
+def test_type_filter(login, club, player, character):
     services.award(character, 2)
-    coins_action = DowntimeAction.objects.create(
-        club=club, name="Coins only", cost=1, start_date=_today() - timedelta(days=1)
-    )
-    DowntimeEntry.objects.create(action=coins_action, label="Pay", weight=1, coins=10)
-    items_action = DowntimeAction.objects.create(
-        club=club, name="Items only", cost=1, start_date=_today() - timedelta(days=1)
-    )
-    entry = DowntimeEntry.objects.create(action=items_action, label="Gear", weight=1, coins=0)
-    DowntimeEntryItem.objects.create(entry=entry, item=item, quantity=1)
-    body = play(login, player, club, reward=["coins", "items"])
-    assert "Coins only" in body and "Items only" in body
+    _type_jobs(club)
+    body = play(login, player, club, type="adventure")
+    assert "Quest haul" in body and "Simple sweep" not in body
+    body = play(login, player, club, type="simple")
+    assert "Simple sweep" in body and "Quest haul" not in body
+    for params in ({}, {"type": ["adventure", "simple"]}, {"type": "bogus"}):
+        body = play(login, player, club, **params)
+        assert "Simple sweep" in body and "Quest haul" in body
+
+
+@pytest.mark.story("U392")
+def test_type_filter_empty_message(login, club, player, character, action, entries):
+    services.award(character, 2)
+    body = play(login, player, club, type="adventure")
+    assert "No jobs match your filters." in body
 
 
 def test_availability_filters(login, club, player, character, action, entries):

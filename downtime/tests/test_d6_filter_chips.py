@@ -132,24 +132,24 @@ def test_filter_chips_follow_back_and_forward(transactional_db, live_server, wid
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
             page.wait_for_load_state("networkidle")
 
-            page.locator('#downtime-filters .wm-filter-chip:has-text("Coins")').click()
-            page.wait_for_url("**/c/demo/downtime/?reward=coins")
+            page.locator('#downtime-filters .wm-filter-chip:has-text("Simple")').click()
+            page.wait_for_url("**/c/demo/downtime/?type=simple")
             page.locator('#downtime-filters .wm-filter-chip:has-text("Now")').click()
-            page.wait_for_url("**/c/demo/downtime/?reward=coins&availability=now")
-            assert _chip_active(page, "Coins") is True
+            page.wait_for_url("**/c/demo/downtime/?type=simple&availability=now")
+            assert _chip_active(page, "Simple") is True
             assert _chip_active(page, "Now") is True
 
-            # Back: only Coins is on.
+            # Back: only Simple is on.
             page.go_back()
-            page.wait_for_url("**/c/demo/downtime/?reward=coins")
-            assert _wait_for(lambda: _chip_active(page, "Coins") is True)
+            page.wait_for_url("**/c/demo/downtime/?type=simple")
+            assert _wait_for(lambda: _chip_active(page, "Simple") is True)
             assert _chip_active(page, "Now") is False
 
             # Forward: both are on again.
             page.go_forward()
-            page.wait_for_url("**/c/demo/downtime/?reward=coins&availability=now")
+            page.wait_for_url("**/c/demo/downtime/?type=simple&availability=now")
             assert _wait_for(lambda: _chip_active(page, "Now") is True)
-            assert _chip_active(page, "Coins") is True
+            assert _chip_active(page, "Simple") is True
         finally:
             browser.close()
 
@@ -174,14 +174,14 @@ def test_filter_chips_survive_leaving_the_page_and_going_back(transactional_db, 
         try:
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/downtime/")
             page.wait_for_load_state("networkidle")
-            page.locator('#downtime-filters .wm-filter-chip:has-text("Coins")').click()
-            page.wait_for_url("**/c/demo/downtime/?reward=coins")
+            page.locator('#downtime-filters .wm-filter-chip:has-text("Simple")').click()
+            page.wait_for_url("**/c/demo/downtime/?type=simple")
 
             page.goto(f"{live_server.url}/c/{DEMO_CLUB_SLUG}/")
             page.wait_for_load_state("networkidle")
             page.go_back()
-            page.wait_for_url("**/c/demo/downtime/?reward=coins")
-            assert _wait_for(lambda: _chip_active(page, "Coins") is True)
+            page.wait_for_url("**/c/demo/downtime/?type=simple")
+            assert _wait_for(lambda: _chip_active(page, "Simple") is True)
             assert page.locator("#downtime-filters").count() == 1
         finally:
             browser.close()
