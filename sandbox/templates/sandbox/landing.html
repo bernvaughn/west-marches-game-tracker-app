@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Try the demo - {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  {% include "components/page_header.html" with title="Try the demo" %}
+
+  <div class="row">
+    <div class="col-lg-8">
+      <div class="card wm-card">
+        <div class="card-body">
+          <p>Try {{ APP_NAME }} without signing up. You get your own private club. Make one character, shop, and try a few quests and downtime actions.</p>
+          <ul>
+            <li>No sign-up and no email.</li>
+            <li>You play as one character in a club of your own.</li>
+            <li>Nobody else sees your data.</li>
+            <li>The demo is deleted after 1 hour idle, and after 24 hours at most.</li>
+          </ul>
+          {% if demo_sandbox %}
+            <a href="{% url 'characters:create' club_slug=demo_sandbox.club.slug %}" class="btn btn-primary">Continue your demo</a>
+          {% else %}
+            <form method="post" action="{% url 'sandbox:start' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary">Start the demo</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

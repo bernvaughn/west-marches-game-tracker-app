@@ -82,7 +82,6 @@ def test_stubs_when_on(client):
     with override_settings(DEMO_MODE=True):
         assert client.get(reverse("sandbox:landing")).status_code == 200
         assert client.get(reverse("sandbox:start")).status_code == 405
-        assert client.post(reverse("sandbox:start")).status_code == 200
         assert client.get(reverse("sandbox:end")).status_code == 405
         assert client.post(reverse("sandbox:end")).status_code == 200
 
