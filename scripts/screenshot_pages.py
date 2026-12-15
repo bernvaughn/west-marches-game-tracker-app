@@ -741,6 +741,7 @@ def _build_pages() -> list[Page]:
         ),
         P("map-create", "gm", _c("map:map_create")),
         P("map-edit", "gm", _c("map:map_edit", "map.pk")),
+        P("map-terrain-paint", "gm", _c("map:terrain_paint", "map.pk")),
         P(
             "map-location-create",
             "gm",

@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from django.db.models import prefetch_related_objects
+
 from .inventory import USE_CIRCLE_CAP
 
 CARD_CAP = 90
@@ -29,6 +31,9 @@ def too_many(pairs, copies):
 
 
 def build_cards(pairs, copies="type"):
+    pairs = list(pairs)
+    if pairs:
+        prefetch_related_objects([item for item, _ in pairs], "tags")
     cards = []
     for item, qty in pairs:
         if item.is_stacked:

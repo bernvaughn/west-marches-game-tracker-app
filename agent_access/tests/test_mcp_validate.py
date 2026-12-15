@@ -445,6 +445,7 @@ VALID_SAMPLES = {
     "enchantment_update": {"enchantment_id": 1, "flat_cp": 7500},
     "enchantment_retire": {"enchantment_id": 1},
     "enchanted_item_create": {"base_item_id": 1, "enchantment_id": 1},
+    "map_terrain": {"map_id": 1, "tiles": [{"q": 3, "r": 0, "terrain": "forest"}]},
     # Subclass, feat and feature kinds: final payload shapes (stubs until M2, M3).
     "subclass_create": {"class_id": 1, "name": "Placeholder", "description": "d"},
     "subclass_update": {"subclass_id": 1, "name": "Placeholder"},
@@ -470,7 +471,7 @@ _ENCHANTMENT_KINDS = {
 }
 # Stubs refuse every payload ("not built yet"). Each slice removes its own kind
 # from this set when it lands, so test_validate_valid_sample then covers it.
-_ENCHANTMENT_STUB_KINDS = {"enchantment_create"}
+_ENCHANTMENT_STUB_KINDS: set[str] = set()
 
 # Admin-only build kinds. Each slice removes its kinds from this set when it lands.
 _BUILD_STUB_KINDS = {
@@ -507,6 +508,11 @@ def test_every_kind_has_valid_sample():
 
 def _setup_for_kind(club, kind_key):
     """Set up prerequisite objects for a kind's valid sample."""
+    if kind_key == "map_terrain":
+        from map.models import HexMap
+
+        hex_map = HexMap.objects.create(club=club, name="Wilds")
+        return {"map_id": hex_map.pk, "tiles": [{"q": 3, "r": 0, "terrain": "forest"}]}
     if kind_key == "downtime_action_update":
         DowntimeAction.objects.create(club=club, name="Existing Action", cost=1)
     elif kind_key == "downtime_action_retire":
@@ -643,7 +649,7 @@ def test_validate_valid_sample(gm_connection, club, kind_key, payload):
     """
     if kind_key in _ENCHANTMENT_STUB_KINDS | _BUILD_STUB_KINDS:
         pytest.skip("stub kinds refuse every payload until their slice lands")
-    if kind_key in _STARTING_KINDS | _OPTION_KINDS | _ENCHANTMENT_KINDS:
+    if kind_key in _STARTING_KINDS | _OPTION_KINDS | _ENCHANTMENT_KINDS | {"map_terrain"}:
         payload = _setup_for_kind(club, kind_key)
     else:
         _setup_for_kind(club, kind_key)
@@ -813,6 +819,7 @@ PROPOSE_TOOL_LIMITS = [
             "propose_enchantment_update",
             "propose_enchantment_retire",
             "propose_enchanted_item",
+            "propose_map_terrain",
         )
         for field, limit_key in (("note", "max_note"), ("idempotency_key", "max_idempotency_key"))
     ],
@@ -1410,6 +1417,7 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_enchantment_update",
         "propose_enchantment_retire",
         "propose_enchanted_item",
+        "propose_map_terrain",
         "propose_subclass",
         "propose_subclass_update",
         "propose_feat",

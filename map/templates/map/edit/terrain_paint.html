@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Paint terrain{% endblock %}
+{% block main_class %}wm-main--full{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'map/map.css' %}">
+<script src="{% static 'map/terrain_paint.js' %}" defer></script>
+{% include "components/page_header.html" with title="Paint terrain" subtitle=hex_map.name back_url=back_url back_label="Back to map" %}
+{% if error %}{% include "components/alert.html" with level="danger" text=error %}{% endif %}
+<form method="post">
+{% csrf_token %}
+<input type="hidden" name="q" value="{{ q }}">
+<input type="hidden" name="r" value="{{ r }}">
+<input type="hidden" name="radius" value="{{ radius }}">
+<div class="wm-card"><div class="wm-card-body">
+<p><label for="paint-terrain">Terrain</label>
+<select name="terrain" id="paint-terrain">
+<option value=""{% if not selected_terrain %} selected{% endif %}>None (clear)</option>
+{% for t in terrains %}<option value="{{ t.key }}"{% if t.key == selected_terrain %} selected{% endif %}>{{ t.label }}</option>
+{% endfor %}</select>
+<button type="submit" class="btn btn-primary">Apply to selected tiles</button>
+<button type="button" class="btn btn-outline-secondary" data-paint-clear hidden>Clear selection</button></p>
+<p aria-live="polite" data-paint-count></p>
+<nav class="pan-links" aria-label="Pan">
+{% for link in pan %}<a class="btn btn-sm btn-outline-secondary pan-{{ link.name|lower }}" href="{{ link.url }}">{{ link.name }}</a>{% endfor %}
+</nav>
+<div class="hexmap">
+<svg viewBox="{{ viewbox }}" role="group" aria-label="Tiles to paint" data-paint-map>
+{% include "map/_terrain_defs.html" %}
+{% for c in cells %}<polygon points="{{ c.points }}" data-tile="{{ c.value }}" tabindex="0" role="checkbox" aria-checked="false" aria-label="Tile ({{ c.q }}, {{ c.r }}) {{ c.label }}" fill="{% if c.terrain %}url(#paint-terrain-{{ c.terrain }}){% else %}#ffffff{% endif %}" stroke="#6b625a" stroke-width="1"><title>({{ c.q }}, {{ c.r }}) {{ c.label }}</title></polygon>
+<text class="hex-coord" x="{{ c.x }}" y="{{ c.y }}" text-anchor="middle" dominant-baseline="middle">{{ c.q }},{{ c.r }}</text>
+{% endfor %}</svg>
+</div>
+<details class="map-legend-details"><summary>Tiles in this view</summary>
+<ul class="list-unstyled">
+{% for c in cells %}<li><label><input type="checkbox" name="tile" value="{{ c.value }}" id="paint-tile-{{ c.q }}-{{ c.r }}"> ({{ c.q }}, {{ c.r }}) {{ c.label }}</label></li>
+{% endfor %}</ul>
+</details>
+</div></div>
+</form>
+{% endblock %}

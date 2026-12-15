@@ -1,0 +1,5 @@
+summary = "An agent connected for a game master can now list the club's maps and read the terrain of a map area."
+audience = "gm"
+stories = ["A74"]
+agent_tools = ["list_maps", "get_map_terrain"]
+agent_fields = ["describe_mcp.features"]

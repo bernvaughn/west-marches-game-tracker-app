@@ -234,6 +234,7 @@ from . import (  # noqa: E402,F401
     tools_features,
     tools_items,
     tools_lookup,
+    tools_map,
     tools_option_features,
     tools_pending,
     tools_quests,
@@ -246,5 +247,6 @@ from . import (  # noqa: E402,F401
     tools_starting_magic,
     tools_starting_read,
     tools_subclasses_feats,
+    tools_terrain_changes,
     tools_validate,
 )

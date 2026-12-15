@@ -1,5 +1,6 @@
 from urllib.parse import urlencode
 
+from accounts.models import Membership
 from accounts.permissions import is_club_admin, is_game_master
 from player_characters.models import Character
 from player_characters.selection import own_characters as _own_characters
@@ -36,6 +37,18 @@ def visible_positions(hex_map, characters):
     )
     positions.add((0, 0))
     return positions
+
+
+def visible_positions_for(user, club, hex_map):
+    """Positions a user may see without a request. None means everything (map editors)."""
+    if is_map_editor(user, club):
+        return None
+    membership = Membership.objects.filter(user=user, club=club).first()
+    if membership is None:
+        characters = Character.objects.none()
+    else:
+        characters = Character.objects.for_club(club).filter(owner=membership).not_archived()
+    return visible_positions(hex_map, characters)
 
 
 def resolve_view(request, hex_map):
