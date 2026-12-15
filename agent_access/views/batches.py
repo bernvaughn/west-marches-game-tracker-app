@@ -27,7 +27,11 @@ def batch_list(request, club_slug):
 
 
 def _render_detail(request, batch, bound=None, status=200):
-    lines = list(batch.lines.select_related("character", "item", "proposed_item").order_by("pk"))
+    lines = list(
+        batch.lines.select_related("character", "item", "proposed_item", "enchantment").order_by(
+            "pk"
+        )
+    )
     rows = []
     archived_rows = []
     for n, line in enumerate(lines, start=1):
@@ -71,6 +75,9 @@ def batch_line_edit(request, club_slug, pk, line_pk):
         return _render_detail(request, batch, bound=form, status=400)
     d = form.cleaned_data
     line.character = d["character"]
+    if d["item"] != line.item:
+        line.enchantment = None
+        line.enchantment_choice = ""
     line.item = d["item"]
     line.proposed_item = d["proposed_item"]
     line.quantity = d["quantity"] or 0
