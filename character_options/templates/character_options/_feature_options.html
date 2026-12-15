@@ -1,0 +1,65 @@
+{# Options of one feature. Swapped by htmx; every form also works as a plain POST. #}
+<div id="feature-options" data-swap-on-400>
+  {% if no_active_option %}
+  <div class="alert alert-warning" role="status">Players cannot pick until one option is active.</div>
+  {% endif %}
+  <ul class="list-unstyled mb-3">
+    {% for opt in feature_options %}
+    {% url 'character_options:feature_option_edit' club.slug source_kind source.pk feature.pk opt.pk as edit_url %}
+    {% url 'character_options:feature_option_archive' club.slug source_kind source.pk feature.pk opt.pk as archive_url %}
+    {% url 'character_options:feature_option_restore' club.slug source_kind source.pk feature.pk opt.pk as restore_url %}
+    {% url 'character_options:feature_option_delete' club.slug source_kind source.pk feature.pk opt.pk as delete_url %}
+    <li class="border rounded p-2 mb-2">
+      <form method="post" action="{{ edit_url }}" hx-post="{{ edit_url }}" hx-target="#feature-options" hx-swap="outerHTML">
+        {% csrf_token %}
+        <div class="mb-2">
+          <label class="form-label" for="opt-name-{{ opt.pk }}">Option name{% if not opt.is_active %} <span class="badge bg-secondary">Archived</span>{% endif %}</label>
+          <input type="text" name="name" id="opt-name-{{ opt.pk }}" class="form-control" maxlength="80" value="{{ opt.name }}" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label" for="opt-desc-{{ opt.pk }}">Description</label>
+          <textarea name="description" id="opt-desc-{{ opt.pk }}" class="form-control" rows="2" maxlength="1000">{{ opt.description }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-primary">Save option</button>
+      </form>
+      <div class="d-flex gap-2 mt-2">
+        {% if opt.is_active %}
+        <form method="post" action="{{ archive_url }}" hx-post="{{ archive_url }}" hx-target="#feature-options" hx-swap="outerHTML">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Archive option {{ opt.name }}">Archive</button>
+        </form>
+        {% else %}
+        <form method="post" action="{{ restore_url }}" hx-post="{{ restore_url }}" hx-target="#feature-options" hx-swap="outerHTML">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-success" aria-label="Restore option {{ opt.name }}">Restore</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ delete_url }}" hx-post="{{ delete_url }}" hx-target="#feature-options" hx-swap="outerHTML" hx-confirm="Remove option {{ opt.name }}?">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Remove option {{ opt.name }}">Remove</button>
+        </form>
+      </div>
+      {% for key, errs in row_errors.items %}{% if key == opt.pk %}{% for e in errs %}<div class="text-danger mt-1" role="alert">{{ e }}</div>{% endfor %}{% endif %}{% endfor %}
+    </li>
+    {% empty %}
+    <li class="text-muted">No options yet.</li>
+    {% endfor %}
+  </ul>
+  {% url 'character_options:feature_option_add' club.slug source_kind source.pk feature.pk as add_url %}
+  <form method="post" action="{{ add_url }}" hx-post="{{ add_url }}" hx-target="#feature-options" hx-swap="outerHTML">
+    {% csrf_token %}
+    <h3 class="h6">Add an option</h3>
+    {{ add_form.non_field_errors }}
+    <div class="mb-2">
+      <label class="form-label" for="{{ add_form.name.id_for_label }}">Option name</label>
+      {{ add_form.name }}
+      {% if add_form.name.errors %}<div class="text-danger mt-1" role="alert">{{ add_form.name.errors }}</div>{% endif %}
+    </div>
+    <div class="mb-2">
+      <label class="form-label" for="{{ add_form.description.id_for_label }}">Description</label>
+      {{ add_form.description }}
+      {% if add_form.description.errors %}<div class="text-danger mt-1" role="alert">{{ add_form.description.errors }}</div>{% endif %}
+    </div>
+    <button type="submit" class="btn btn-sm btn-primary">Add option</button>
+  </form>
+</div>

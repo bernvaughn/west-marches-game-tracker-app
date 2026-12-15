@@ -54,7 +54,7 @@ def list_options(request, club, kind):
 
     # Get all records (active and archived) with usage annotations
     qs = model.objects.for_club(club).order_by("sort_order", "name")
-    qs = annotate_usage(qs, kind)
+    qs = annotate_usage(qs, kind).annotate(feature_count=Count("features", distinct=True))
     if kind == "classes":
         qs = qs.annotate(subclass_count=Count("subclasses", distinct=True))
 
