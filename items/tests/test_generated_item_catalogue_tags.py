@@ -69,14 +69,13 @@ def test_generated_item_tag_filter_base_tags_remain(login, club, game_master):
     assert gen.name in content
 
 
-def test_generated_item_search_by_merged_traits(login, club, game_master):
-    """Catalogue search (q param) finds generated items by merged traits."""
-    base = Item.objects.create(club=club, name="Sword", value_cp=100, traits="Sharp")
-    enchantment = make_enchantment(club, traits="Magical")
+def test_generated_item_search_by_merged_description(login, club, game_master):
+    """Catalogue search (q param) finds generated items by merged description."""
+    base = Item.objects.create(club=club, name="Sword", value_cp=100, description="Sharp")
+    enchantment = make_enchantment(club, description="Magical")
     gen = make_generated_item(base, enchantment)
-    # Merged traits should contain both
-    assert "Sharp" in gen.traits
-    assert "Magical" in gen.traits
+    assert "Sharp" in gen.description
+    assert "Magical" in gen.description
 
     resp = login(game_master).get(f"{_index_url(club)}?q=Magical")
     assert resp.status_code == 200

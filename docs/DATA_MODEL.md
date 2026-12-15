@@ -248,7 +248,7 @@ There is no separate purchase record. A purchase or sale changes the stock and w
 ### map
 
 - **Hex map**: belongs to a club. A name, an archived flag, and no size limit (M1, M2). Safe town sits at position 0,0.
-- **Tile**: a map, a position, and an optional color. Only tiles that have a location or encounter are stored; every other position is drawn blank. A tile's location count is counted from its locations (M3).
+- **Tile**: a map, a position, an optional color, and an optional terrain (M20). Only tiles that have a location or encounter are stored; a tile is also stored when it is the safe town or has a terrain, even with no location. Every other position is drawn blank. A tile's location count is counted from its locations (M3).
 - **Location**: a tile, a name, a color, a symbol, player notes, GM notes, and a target level (M3-M5, M11). A tile can have several.
 - **XP level**: per club, one row per target level band (CR 1-2 to CR 19-20) with the XP for discovering and for exploring. Filled from the default table and editable by a club admin (M13).
 - **Encounter**: a location, a date, and a description of what happened (M6). Can be added during play or later.

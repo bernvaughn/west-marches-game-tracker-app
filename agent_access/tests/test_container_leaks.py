@@ -164,8 +164,8 @@ def test_search_items_prefetch_avoids_n_plus_one(mcp, gm_connection, club):
     select_queries = [
         q for q in ctx.captured_queries if q["sql"].strip().upper().startswith("SELECT")
     ]
-    # At most 6 SELECT queries (items + count + slots + options + maybe club + session)
-    assert len(select_queries) <= 6, (
+    # At most 7 SELECT queries (items + count + tags + slots + options + maybe club + session)
+    assert len(select_queries) <= 7, (
         f"Too many queries: {len(select_queries)}: {[q['sql'] for q in select_queries]}"
     )
 

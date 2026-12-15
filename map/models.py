@@ -2,6 +2,8 @@ from django.db import models
 
 from accounts.scoping import ClubScopedManager
 
+from .terrain import Terrain
+
 BANDS = [
     ("1-2", "Levels 1-2"),
     ("3-4", "Levels 3-4"),
@@ -46,6 +48,7 @@ class Tile(models.Model):
     r = models.IntegerField()
     color = models.CharField(max_length=20, blank=True)
     is_safe_town = models.BooleanField(default=False)
+    terrain = models.CharField(max_length=20, choices=Terrain.choices, blank=True, default="")
 
     objects = ClubScopedManager()
 
