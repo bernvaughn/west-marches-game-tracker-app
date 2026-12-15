@@ -45,11 +45,14 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from accounts.plan_limits import LimitReached
+
 from ..mcp.limits import MAX_BUNDLE_CHILDREN
 from ..models import ProposedChange, TokenAuditLog
 from ..services import changes as changes_service
 from ..services.audit import write_audit
-from ..services.pending import PendingCapExceeded, check_pending_cap
+from ..services.pending import PendingCapExceeded, check_pending_cap, find_by_idempotency_key
+from ..services.plan_room import refused_from, require_agent_room
 from ..summary import change_summary
 from . import feature_off_message, kind_feature_off, register
 from . import get as get_kind
@@ -864,7 +867,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
                 continue
             try:
                 target = kind.apply(probe, None)
-            except ChangeInvalid as exc:
+            except (ChangeInvalid, LimitReached) as exc:
                 _record_child_error(errors, failed, temp_id, exc)
                 continue
             # Register ref targets: only the kinds in REF_TARGET_FAMILY provide
@@ -882,7 +885,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
             for temp_id, kind, probe in starting_probes:
                 try:
                     kind.apply(probe, None)
-                except ChangeInvalid as exc:
+                except (ChangeInvalid, LimitReached) as exc:
                     _record_child_error(errors, failed, temp_id, exc)
 
         # Restore refs so the stored payload keeps temp ids.
@@ -1000,7 +1003,11 @@ def apply_child(child, actor, ids):
     probe = ProposedChange(
         club=child.club, kind=child.kind, payload=payload, before=child.before or {}
     )
-    target = kind.apply(probe, actor)
+    require_agent_room(child.club, [child.kind])
+    try:
+        target = kind.apply(probe, actor)
+    except LimitReached as exc:
+        raise refused_from(exc) from exc
     child.applied = probe.applied
     child.target = target
     child.status = ProposedChange.Status.APPROVED
@@ -1044,6 +1051,10 @@ def apply(change, actor):
     by_pk = {c.pk: c for c in children}
     ordered_locked = [by_pk[c.pk] for c in ordered if c.pk in by_pk]
 
+    require_agent_room(
+        change.club,
+        [c.kind for c in ordered_locked if c.status == ProposedChange.Status.PENDING],
+    )
     ids = _temp_to_id_map(change)
     applied_children = {}
     for child in ordered_locked:
@@ -1592,6 +1603,8 @@ def propose_bundle(connection, children_raw, name="", note="", idempotency_key="
     cleaned = validate(club, raw)
 
     with transaction.atomic():
+        if find_by_idempotency_key(connection, idempotency_key) is None:
+            require_agent_room(club, [child["kind"] for child in cleaned["children"]])
         try:
             check_pending_cap(connection, "bundle", "bundle")
         except PendingCapExceeded:

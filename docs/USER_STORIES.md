@@ -4555,9 +4555,16 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Versioned static files are cached for a year, and HTML is not cached.
 - `docs/DEPLOY.md` gives the owner's steps, checks and rollback.
 
-## Round 64: Downtime filters above the board (2026-12-15)
+## Round 64: starting equipment template header (2026-12-15)
 
-**U392 Downtime job filters above the board.** As a player, I want the job filters above the job board and a filter for adventure or simple jobs, so the board holds only jobs. *(downtime)*
+**U392 Edit and Delete on a starting equipment template.** As a club admin, I want Edit and Delete buttons on a template page, so I can change or remove the template. *(starting_equipment)*
+- The header shows exactly Edit and Delete, and both links work.
+- The header shows no empty buttons.
+- A check stops any template passing `secondary` to the page header as text.
+
+## Round 65: Downtime filters above the board (2026-12-15)
+
+**U393 Downtime job filters above the board.** As a player, I want the job filters above the job board and a filter for adventure or simple jobs, so the board holds only jobs. *(downtime)*
 - The Cost, Type and Availability groups sit above the chalkboard in the normal page style.
 - Type has Adventure and Simple. Both or neither shows all jobs. The Reward type filter is gone and old links still load.
 - "N choices waiting" stays on the board. Filters still update the job list with htmx and keep the URL.

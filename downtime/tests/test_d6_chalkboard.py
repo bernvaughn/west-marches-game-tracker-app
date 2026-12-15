@@ -104,7 +104,7 @@ def _type_jobs(club):
     return simple, quest
 
 
-@pytest.mark.story("U392")
+@pytest.mark.story("U393")
 def test_filters_render_above_the_chalkboard(login, club, player, character, action, entries):
     body = play(login, player, club)
     form_start = body.index('id="downtime-filters"')
@@ -115,7 +115,7 @@ def test_filters_render_above_the_chalkboard(login, club, player, character, act
     assert body.index("Type</span>") < board
 
 
-@pytest.mark.story("U392")
+@pytest.mark.story("U393")
 def test_reward_filter_is_gone_and_old_param_is_ignored(
     login, club, player, character, action, entries
 ):
@@ -126,7 +126,7 @@ def test_reward_filter_is_gone_and_old_param_is_ignored(
     assert action.name in old and "No jobs match your filters." not in old
 
 
-@pytest.mark.story("U392")
+@pytest.mark.story("U393")
 def test_type_filter(login, club, player, character):
     services.award(character, 2)
     _type_jobs(club)
@@ -139,7 +139,7 @@ def test_type_filter(login, club, player, character):
         assert "Simple sweep" in body and "Quest haul" in body
 
 
-@pytest.mark.story("U392")
+@pytest.mark.story("U393")
 def test_type_filter_empty_message(login, club, player, character, action, entries):
     services.award(character, 2)
     body = play(login, player, club, type="adventure")
