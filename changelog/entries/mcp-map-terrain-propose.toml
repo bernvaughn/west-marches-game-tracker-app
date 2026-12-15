@@ -1,0 +1,5 @@
+summary = "An agent can propose terrain for many map tiles in one change that a club admin approves and can undo."
+audience = "gm"
+stories = ["A75"]
+agent_tools = ["propose_map_terrain"]
+agent_fields = ["describe_mcp.allowed_values.terrains"]

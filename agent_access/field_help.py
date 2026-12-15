@@ -9,6 +9,14 @@ Falls back to the key and empty string when a field has no entry.
 # Help text is one line and does not repeat the label.
 # Unit: None means no explicit unit; the MCP layer can still infer units.
 FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
+    # Map terrain
+    "map_id": ("Map", "Existing map ID in this club.", None),
+    "tiles": (
+        "Tiles",
+        "A list of {q, r, terrain}. terrain is a key from allowed_values.terrains, "
+        "or empty to clear. Up to 200.",
+        None,
+    ),
     # Items
     "name": ("Name", "Up to 200 characters.", None),
     "new_name": ("New name", "Up to 200 characters.", None),

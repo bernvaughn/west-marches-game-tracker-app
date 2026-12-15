@@ -247,5 +247,6 @@ from . import (  # noqa: E402,F401
     tools_starting_magic,
     tools_starting_read,
     tools_subclasses_feats,
+    tools_terrain_changes,
     tools_validate,
 )

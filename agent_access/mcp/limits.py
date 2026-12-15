@@ -8,6 +8,7 @@ from items.leaves_behind import MAX_LEAVES_BEHIND_QTY  # noqa: F401 (re-exported
 from items.magic_types import MagicType
 from items.rarity import GROUPS
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
+from map.terrain import Terrain
 from shops.buildings import Building
 from shops.models import Shop
 
@@ -27,6 +28,7 @@ MAX_INT = 2147483647
 MAX_SLOTS = 50
 MAX_SLOT_OPTIONS = 20
 MAX_BUNDLE_CHILDREN = 25
+MAX_TERRAIN_TILES = 200
 
 # Starting equipment limits
 MAX_STARTING_LINES = 50
@@ -75,6 +77,8 @@ MAGIC_TYPES = tuple(MagicType.values)
 
 # GROUPS is [(label, [(value, label), ...]), ...]
 RARITIES = tuple(value for _label, choices in GROUPS for value, _label in choices)
+
+TERRAINS = tuple(Terrain.values)
 
 # Shop look choices, read from the shop model (never copied).
 SHOP_COLORS = tuple({"value": value, "label": label} for value, label in Shop.Color.choices)
@@ -186,6 +190,8 @@ LIMITS = {
     "max_slots": MAX_SLOTS,
     "max_slot_options": MAX_SLOT_OPTIONS,
     "max_bundle_children": MAX_BUNDLE_CHILDREN,
+    "max_terrain_tiles": MAX_TERRAIN_TILES,
+    "terrains": TERRAINS,
     "shop_colors": SHOP_COLORS,
     "shop_silhouettes": SHOP_SILHOUETTES,
     "buildings": BUILDINGS,
