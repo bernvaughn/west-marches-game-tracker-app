@@ -25,6 +25,8 @@ SQLite (/var/lib/downtime/db.sqlite3, WAL mode)
 
 The server already exists: Ubuntu 24.04, Caddy installed, a Linux user `deploy` who owns `/srv/app`, `/var/lib/downtime`, and `/var/backups/downtime`, and `/etc/downtime.env` holding the production settings. DNS is a Cloudflare A record for `app.downtimemarket.com`.
 
+An optional demo instance runs beside it (`demo.downtimemarket.com`, gunicorn on `127.0.0.1:8001`, its own SQLite file). See section 10.
+
 Deploy flow (4 lines):
 1. Publish a GitHub release with a tag such as `v0.1.0`.
 2. The workflow streams `deploy/deploy.sh` from that tag onto the Droplet over SSH.
@@ -278,6 +280,7 @@ tail -n 50 /var/log/downtime-backup.log
 - 400 Bad Request: `DJANGO_ALLOWED_HOSTS` does not match the host name (check `/etc/downtime.env`).
 - Redirect loop: the proxy header is missing — Caddy must set `X-Forwarded-Proto: https` (Django trusts it and redirects plain HTTP to HTTPS).
 - If gunicorn will not start, check `/etc/downtime.env` and `sudo systemctl status downtime`.
+- Demo problems: see section 10. Use `journalctl -u downtime-demo` and `sudo systemctl status downtime-demo`.
 
 
 ## 9. Sending email
@@ -345,6 +348,128 @@ uv run python manage.py send_test_email you@example.com
 - `last_error` contains only a short error code and message (max 200 chars), never the key
 - Webhook endpoint validates Svix signatures using `RESEND_WEBHOOK_SECRET`
 
+
+## 10. Demo instance
+
+The demo runs the same code as a second service at `https://demo.downtimemarket.com`. It has its own Linux user, its own SQLite file, and its own gunicorn on `127.0.0.1:8001`. It cannot read the live database, the live env file, or the network beyond localhost. Merge and deploy all demo changes first.
+
+### Install
+
+1. Check that the venv does not point into `/home`, and that the demo user can read the app. Make the user first (step 2), then run these:
+
+```bash
+readlink -f /srv/app/.venv/bin/python
+```
+```bash
+sudo -u downtime-demo test -r /srv/app/manage.py && echo readable
+```
+
+2. Make the system user and the data directories.
+
+```bash
+sudo adduser --system --group --no-create-home downtime-demo
+```
+```bash
+sudo install -d -m 750 -o downtime-demo -g downtime-demo /var/lib/downtime-demo /var/lib/downtime-demo/cache
+```
+
+3. Install the env file, then edit it. Set a new secret key that differs from the live key.
+
+```bash
+sudo install -m 640 -o root -g downtime-demo /srv/app/deploy/downtime-demo.env.example /etc/downtime-demo.env
+```
+```bash
+sudo nano /etc/downtime-demo.env
+```
+
+4. Let `deploy` restart the demo. Paste one line: `deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart downtime-demo`
+
+```bash
+sudo visudo -f /etc/sudoers.d/downtime-demo
+```
+
+5. DNS. In Cloudflare, add a proxied (orange cloud) record for `demo`. Set SSL/TLS to Full (strict). Leave "Always Use HTTPS" off until Caddy has its first certificate, or make sure `/.well-known/acme-challenge/` is not redirected.
+
+6. Add the rate limit plugin to Caddy, and check it.
+
+```bash
+sudo caddy add-package github.com/mholt/caddy-ratelimit
+```
+```bash
+caddy list-modules | grep rate_limit
+```
+```bash
+sudo apt-mark hold caddy
+```
+
+An apt upgrade replaces the Caddy binary and removes the plugin. Caddy then rejects the whole config, and the live site goes down too. To upgrade Caddy: run `sudo apt-mark unhold caddy`, upgrade, run `sudo caddy add-package github.com/mholt/caddy-ratelimit` again, check `caddy list-modules | grep rate_limit`, then hold the package again.
+
+7. Copy the Caddy files. Validate before you reload. A failed validate leaves the old config running.
+
+```bash
+sudo cp /srv/app/deploy/Caddyfile /srv/app/deploy/cloudflare-ips.caddy /etc/caddy/
+```
+```bash
+caddy validate --config /etc/caddy/Caddyfile
+```
+```bash
+sudo systemctl reload caddy
+```
+
+8. Install the units. The first start migrates the demo database.
+
+```bash
+sudo cp /srv/app/deploy/downtime-demo.service /srv/app/deploy/downtime-demo-maintain.service /srv/app/deploy/downtime-demo-maintain.timer /etc/systemd/system/
+```
+```bash
+sudo systemctl daemon-reload
+```
+```bash
+sudo systemctl enable --now downtime-demo
+```
+```bash
+sudo systemctl start downtime-demo-maintain
+```
+```bash
+sudo systemctl enable --now downtime-demo-maintain.timer
+```
+
+From now on, `deploy.sh` restarts the demo after each live deploy while `/etc/downtime-demo.env` exists. A demo failure prints a warning and does not fail the live deploy.
+
+### Check
+
+```bash
+curl -s -H "Host: demo.downtimemarket.com" -H "X-Forwarded-Proto: https" http://127.0.0.1:8001/healthz
+```
+```bash
+systemctl list-timers | grep demo
+```
+
+Then open `https://demo.downtimemarket.com`. A request that does not come from Cloudflare gets 403.
+
+### Logs
+
+```bash
+journalctl -u downtime-demo
+```
+```bash
+journalctl -u downtime-demo-maintain
+```
+
+### Refresh the Cloudflare ranges
+
+Get the new lists from `https://www.cloudflare.com/ips-v4` and `https://www.cloudflare.com/ips-v6`. Put them in `deploy/cloudflare-ips.caddy`, merge, copy the file to `/etc/caddy/`, then run `caddy validate` and reload Caddy.
+
+### Turn the demo off
+
+```bash
+sudo systemctl disable --now downtime-demo-maintain.timer downtime-demo
+```
+```bash
+sudo mv /etc/downtime-demo.env /root/downtime-demo.env.off
+```
+
+Moving the env file matters: `deploy.sh` keys on it. Then remove the `demo.downtimemarket.com` block from `/etc/caddy/Caddyfile` (or replace its body with `respond 503`), validate, and reload Caddy. To delete the data, run `sudo rm -r /var/lib/downtime-demo`.
 
 ## Changelog stamp
 

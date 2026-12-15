@@ -151,6 +151,19 @@ A player's email is shown only to club admins (U17). Email is optional and never
 - **Character class**: a club-scoped class option (name unique per club, case-insensitive). Is-active flag; sort order.
 - **Background**: a club-scoped background option (name unique per club, case-insensitive). Is-active flag; sort order.
 - Each option belongs to one club and has no default text snapshot; starting-equipment entries link to options by FK only (U97, U98, D1, D2, U104).
+- **Subclass**: a club-scoped option that extends the same base as the others. It belongs to one character class (name unique per class, case-insensitive; the base per-club constraint is replaced). Description (4000) and `is_srd`.
+- **Feat**: a club-scoped option (name unique per club, case-insensitive). Category (origin, general, fighting style, epic boon, other), prerequisite (200), repeatable flag, description (4000) and `is_srd`.
+- **Option feature** (`OptionFeature`): a feature of a species, class, subclass or background. A check constraint requires exactly one of the four source FKs. It has its own `club` FK. Name (80) is unique per source, case-insensitive. Level 1 to 20, description (4000), sort order, active and SRD flags. `grants_skills` and `grants_saves` are JSON lists of keys. `choice_kind` (blank, skill, expertise, feat, option, subclass), `choice_count` (0 to 10) and `choice_from` (skill keys or feat categories) describe a choice the player makes. A subclass choice is only on a class feature, and a class has at most one active one. The name avoids `Feature`, because `accounts.features` means club feature toggles.
+- **Feature option** (`FeatureOption`): one named option (name 80, description 1000) a player can pick when a feature has choice kind option. Name unique per feature, case-insensitive.
+- Fixed values (18 skills with abilities, saves, choice kinds, feat categories, limits) and `validate_feature` live in `character_options/rules.py`. The admin form and the MCP kinds call it.
+- SRD data shape: frozen dataclasses and `iter_srd_modules()` in `character_options/srd/`. A module exposes any of `CLASSES`, `SPECIES`, `BACKGROUNDS`, `FEATS`. A shape test checks every module.
+- A recorded pick or pick history blocks deleting an option, subclass, feat, feature or choice option (`services.pick_usage`, `delete_blockers`). Archive it instead. Features with no picks delete with their source.
+
+### character_build
+
+- **Character choice**: one pick of a character for a feature slot. Unique on character, feature and slot. Exactly one value is set: a skill key, a feat, a feature option or a subclass. The feature and each picked value are PROTECT. Note (200), chosen by and chosen at.
+- **Character choice change**: append-only history of picks (like `CharacterStatusChange`). Action (made, changed, cleared), old and new value as text, note, by and at. Its character and feature FKs are PROTECT.
+- **Proficiency mark**: a manual skill or saving-throw proficiency, for what the app does not model. Unique on character, kind and key. Level is proficient or expertise. A save is proficient only. Note (200).
 
 ### player_characters
 
@@ -294,6 +307,21 @@ All models are club-scoped with `club_path` set and use `ClubScopedManager`. Chi
 
 All three models are club-scoped via `club_path` and `ClubScopedManager` (or `AppendOnlyManager` for PlayerItemChange).
 
+## Demo sandboxes
+
+Used only when `DJANGO_DEMO_MODE=1` (app `sandbox`).
+
+- `DemoSandbox`: one row per sandbox club. `slot` is unique and limited to 1..10, so the
+  slot column is the hard cap. A row with `claimed_at` empty is a spare.
+- `DemoIpClaim`: one row per claim, keyed by a hashed IP. It outlives the sandbox.
+- Pool: `demo_prepare` calls `prepare_spare()` until `DEMO_SPARE_SANDBOXES` unclaimed
+  rows exist or no slot is free.
+- Rename rule: the seed runs under club `demo` and the `*@example.com` logins inside one
+  transaction. It then renames at once to club `s<slot>-<token>` and
+  `<role>-<token>@sandbox.invalid`. No club `demo` survives. Users have unusable
+  passwords and there is no site admin.
+- The seeded agent connection gets a random token hash and is revoked.
+
 ## Settled since the first draft
 
 1. Memberships are created when an email is whitelisted, so characters can be assigned before first sign-in.
@@ -360,3 +388,9 @@ Character stats (U174-U185) read existing data; no new models or stored statisti
 8. A position with both an id and a ref (e.g., `item_id` and `item_ref`) is refused.
 9. Plain `propose_shop_stock` is unchanged and rejects `shop_ref`/`item_ref`.
 10. Undo order: stock, then shops, then items, then action. Undo refuses if the shop, an item, or a stock line changed or was used since approval.
+
+## Decisions: character build (Round 55)
+
+1. **Multiclass seam.** `character_build.build.class_levels(character)` (built in C2) is the only map from a character to its classes and levels. Today it returns one row from `class_option` and the total level. Nothing else reads `character.class_option` for features, so multiclass adds rows there and nowhere else.
+2. **Protect, then archive.** Picks and history keep PROTECT links to features and picked values. A used option, subclass, feat or feature cannot be deleted. It is archived with `is_active`, and its stored picks stay.
+3. **Own club link.** `OptionFeature` has its own `club` FK, because one `club_path` cannot cover four source FKs.

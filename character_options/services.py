@@ -9,7 +9,15 @@ from character_options.defaults import (
     DEFAULT_SPECIES,
 )
 from character_options.kinds import KINDS
-from character_options.models import Background, CharacterClass, Species
+from character_options.models import (
+    Background,
+    CharacterClass,
+    Feat,
+    FeatureOption,
+    OptionFeature,
+    Species,
+    Subclass,
+)
 from player_characters.models import Character
 
 
@@ -134,6 +142,40 @@ def usage(kind_slug, option):
     return result.character_count, result.entry_count
 
 
+def pick_usage(obj):
+    """Return (picks, history) counts of recorded picks tied to a content object.
+
+    Works for Species, CharacterClass, Background, Subclass, Feat, OptionFeature
+    and FeatureOption. Picks and history rows both block a delete.
+    """
+    from character_build.models import CharacterChoice, CharacterChoiceChange
+
+    if isinstance(obj, CharacterClass):
+        pick_q = Q(feature__character_class=obj) | Q(feature__subclass__character_class=obj)
+        pick_q |= Q(subclass__character_class=obj)
+        history_q = Q(feature__character_class=obj) | Q(feature__subclass__character_class=obj)
+    elif isinstance(obj, Subclass):
+        pick_q = Q(feature__subclass=obj) | Q(subclass=obj)
+        history_q = Q(feature__subclass=obj)
+    elif isinstance(obj, Feat):
+        pick_q = Q(feat=obj)
+        history_q = None
+    elif isinstance(obj, OptionFeature):
+        pick_q = history_q = Q(feature=obj)
+    elif isinstance(obj, FeatureOption):
+        pick_q = Q(option=obj)
+        history_q = None
+    elif isinstance(obj, Species):
+        pick_q = history_q = Q(feature__species=obj)
+    elif isinstance(obj, Background):
+        pick_q = history_q = Q(feature__background=obj)
+    else:
+        return 0, 0
+    picks = CharacterChoice.objects.filter(pick_q).count()
+    history = CharacterChoiceChange.objects.filter(history_q).count() if history_q else 0
+    return picks, history
+
+
 def delete_blockers(kind_slug, option):
     """Check if an option can be deleted.
 
@@ -152,6 +194,11 @@ def delete_blockers(kind_slug, option):
         parts.append(f"{char_count} character{'s' if char_count != 1 else ''}")
     if entry_count:
         parts.append(f"{entry_count} starting equipment entr{'y' if entry_count == 1 else 'ies'}")
+    picks, history = pick_usage(option)
+    if picks:
+        parts.append(f"{picks} recorded pick{'s' if picks != 1 else ''}")
+    elif history:
+        parts.append("pick history")
     if parts:
         return f"Used by {', '.join(parts)}. Archive it instead."
     return None

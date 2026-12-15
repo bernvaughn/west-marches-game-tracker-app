@@ -445,6 +445,19 @@ VALID_SAMPLES = {
     "enchantment_update": {"enchantment_id": 1, "flat_cp": 7500},
     "enchantment_retire": {"enchantment_id": 1},
     "enchanted_item_create": {"base_item_id": 1, "enchantment_id": 1},
+    # Subclass, feat and feature kinds: final payload shapes (stubs until M2, M3).
+    "subclass_create": {"class_id": 1, "name": "Placeholder", "description": "d"},
+    "subclass_update": {"subclass_id": 1, "name": "Placeholder"},
+    "feat_create": {"name": "Placeholder", "category": "general", "description": "d"},
+    "feat_update": {"feat_id": 1, "name": "Placeholder"},
+    "option_feature_create": {
+        "source_type": "classes",
+        "source_id": 1,
+        "name": "Placeholder",
+        "level": 1,
+        "description": "d",
+    },
+    "option_feature_update": {"feature_id": 1, "name": "Placeholder"},
 }
 
 _OPTION_KINDS = {"character_option_create", "character_option_update"}
@@ -458,6 +471,16 @@ _ENCHANTMENT_KINDS = {
 # Stubs refuse every payload ("not built yet"). Each slice removes its own kind
 # from this set when it lands, so test_validate_valid_sample then covers it.
 _ENCHANTMENT_STUB_KINDS = {"enchantment_create"}
+
+# Admin-only build kinds. Each slice removes its kinds from this set when it lands.
+_BUILD_STUB_KINDS = {
+    "subclass_create",
+    "subclass_update",
+    "feat_create",
+    "feat_update",
+    "option_feature_create",
+    "option_feature_update",
+}
 
 _STARTING_KINDS = {
     "starting_class_entry",
@@ -618,8 +641,8 @@ def test_validate_valid_sample(gm_connection, club, kind_key, payload):
     (the static samples above are placeholders kept for the guard test). Their
     per-kind validate behaviour is covered in test_starting_cascade.py.
     """
-    if kind_key in _ENCHANTMENT_STUB_KINDS:
-        pytest.skip("enchantment stub kinds refuse every payload until their slice lands")
+    if kind_key in _ENCHANTMENT_STUB_KINDS | _BUILD_STUB_KINDS:
+        pytest.skip("stub kinds refuse every payload until their slice lands")
     if kind_key in _STARTING_KINDS | _OPTION_KINDS | _ENCHANTMENT_KINDS:
         payload = _setup_for_kind(club, kind_key)
     else:
@@ -816,6 +839,20 @@ PROPOSE_TOOL_LIMITS = [
         lambda lim: "x" * lim,
         lambda lim: "x" * (lim + 1),
     ),
+    # Admin-only build tools: stubs for good here (a GM connection is refused);
+    # their own slice tests cover the limits.
+    *[
+        (tool, field, limit_key, lambda lim: "x" * lim, lambda lim: "x" * (lim + 1))
+        for tool in (
+            "propose_subclass",
+            "propose_subclass_update",
+            "propose_feat",
+            "propose_feat_update",
+            "propose_option_feature",
+            "propose_option_feature_update",
+        )
+        for field, limit_key in (("note", "max_note"), ("idempotency_key", "max_idempotency_key"))
+    ],
     # propose_starting_level_remove is a stub router: the entries exist so
     # test_propose_tool_completeness sees the tool, but the limits-agreement
     # test below skips it because the stub refuses every payload.
@@ -1373,6 +1410,12 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_enchantment_update",
         "propose_enchantment_retire",
         "propose_enchanted_item",
+        "propose_subclass",
+        "propose_subclass_update",
+        "propose_feat",
+        "propose_feat_update",
+        "propose_option_feature",
+        "propose_option_feature_update",
     }:
         pytest.skip("tool base payload is covered in its own test module")
     _, secret = gm_connection

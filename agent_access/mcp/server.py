@@ -222,6 +222,7 @@ from . import (  # noqa: E402,F401
     tools_bundles,
     tools_changelog,
     tools_changes,
+    tools_character_build,
     tools_character_options,
     tools_characters,
     tools_describe,
@@ -233,6 +234,7 @@ from . import (  # noqa: E402,F401
     tools_features,
     tools_items,
     tools_lookup,
+    tools_option_features,
     tools_pending,
     tools_quests,
     tools_rotations,
@@ -243,5 +245,6 @@ from . import (  # noqa: E402,F401
     tools_starting_level,
     tools_starting_magic,
     tools_starting_read,
+    tools_subclasses_feats,
     tools_validate,
 )
