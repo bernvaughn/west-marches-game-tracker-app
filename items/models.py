@@ -18,7 +18,6 @@ class Item(models.Model):
     name = models.CharField(max_length=200)
     symbol = models.CharField(max_length=8, blank=True)
     description = models.TextField(blank=True)
-    traits = models.TextField(blank=True)
     details = models.TextField(blank=True)
     gm_details = models.TextField(
         blank=True,
@@ -376,7 +375,6 @@ class Enchantment(models.Model):
         help_text="Magic rarity of the generated item. Blank means no rarity.",
     )
     description = models.TextField(blank=True)
-    traits = models.TextField(blank=True)
     gm_details = models.TextField(
         blank=True,
         verbose_name="GM-only details",

@@ -172,8 +172,7 @@ def convert_legacy_traits(raw, item=None, *, tags=None, description=None):
 def normalize_legacy_snapshot(fields, tags, item):
     """Bring a snapshot with ``fields["traits"]`` to the tag shape.
 
-    Returns ``(fields, tags)``. An item still holding the same traits text was
-    not converted, so the snapshot stays as it is (minus the key).
+    Returns ``(fields, tags)`` with the traits key removed.
     """
     if "traits" not in fields:
         return fields, tags
@@ -181,7 +180,7 @@ def normalize_legacy_snapshot(fields, tags, item):
 
     fields = dict(fields)
     traits = fields.pop("traits")
-    if not traits or (item is not None and item.traits == traits):
+    if not traits:
         return fields, tags
     names, extras = split_traits(traits)
     fields["description"] = append_to_description(fields.get("description", ""), extras)
