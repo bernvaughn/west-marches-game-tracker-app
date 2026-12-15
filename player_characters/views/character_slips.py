@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
 from accounts.scoping import club_queryset
+from player_characters.classes import prefetch_classes
 
 from ..forms_slips import SlipsForm
 from ..models import Character
@@ -14,7 +15,11 @@ T = "player_characters/characters/"
 
 
 def slip_queryset(request):
-    qs = club_queryset(request, Character).select_related("owner__user").order_by(Lower("name"))
+    qs = (
+        prefetch_classes(club_queryset(request, Character))
+        .select_related("owner__user")
+        .order_by(Lower("name"))
+    )
     club = getattr(request, "club", None)
     if is_club_admin(request.user, club) or is_game_master(request.user, club):
         return qs
@@ -34,7 +39,9 @@ def _slip(c):
         "player": c.owner.user.display_name or c.owner.user.email,
         "name": c.name,
         "pronouns": c.pronouns or "",
-        "pills_top": _pills([("Species", c.species), ("Class", c.char_class), ("Level", c.level)]),
+        "pills_top": _pills(
+            [("Species", c.species), ("Class", c.class_summary), ("Level", c.level)]
+        ),
         "pills_bottom": _pills(
             [
                 ("AC", c.armor_class),

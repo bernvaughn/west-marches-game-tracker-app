@@ -8,6 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from accounts.permissions import club_member_required
+from player_characters.classes import prefetch_classes
 from player_characters.models import Character
 
 
@@ -17,7 +18,7 @@ def fallen(request, club_slug):
     club = request.club
 
     qs = (
-        Character.objects.filter(club=club, died_on__isnull=False)
+        prefetch_classes(Character.objects.filter(club=club, died_on__isnull=False))
         .select_related("owner__user")
         .order_by("-died_on", "name")
     )
