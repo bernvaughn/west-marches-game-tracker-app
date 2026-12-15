@@ -1,7 +1,7 @@
 from django.urls import path, register_converter
 
 from .converters import SignedIntConverter
-from .views import core, credit, edit, requests, views, xp
+from .views import core, credit, edit, requests, terrain_paint, views, xp
 
 register_converter(SignedIntConverter, "signed")
 
@@ -43,4 +43,6 @@ urlpatterns = [
     path("requests/bulk-approve/", requests.bulk_approve, name="request_bulk_approve"),
     # views
     path("<int:map_id>/print/", views.print_map, name="print"),
+    # terrain
+    path("<int:map_id>/terrain/", terrain_paint.terrain_paint, name="terrain_paint"),
 ]
