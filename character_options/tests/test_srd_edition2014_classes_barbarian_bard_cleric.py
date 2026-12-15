@@ -149,7 +149,7 @@ def club(db):
 
 @pytest.mark.django_db
 def test_seed_2014_next_to_2024(club):
-    seed_srd_features(club)
+    seed_srd_features(club, editions=("2024",))
     before = _snapshot(club)
     assert before[0] and before[1]
     assert not OptionFeature.objects.filter(club=club, edition="2014").exists()

@@ -117,7 +117,20 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
         return [(name, {"fields": list(fields)}) for name, fields in ABILITY_GROUPS]
 
     fieldsets = [
-        ("Identity", {"fields": ["club", "owner", "name", "pronouns", "alignment", "description"]}),
+        (
+            "Identity",
+            {
+                "fields": [
+                    "club",
+                    "owner",
+                    "name",
+                    "rules_edition",
+                    "pronouns",
+                    "alignment",
+                    "description",
+                ]
+            },
+        ),
         (
             "Build",
             {

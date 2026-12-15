@@ -4,7 +4,6 @@ import pytest
 
 from accounts.models import Club
 from character_options import srd_seed
-from character_options.editions import SEEDED_EDITIONS
 from character_options.models import FeatureOption, OptionFeature, Subclass
 from character_options.services import seed_default_options
 from character_options.srd import classes_paladin_ranger_rogue as module24
@@ -188,7 +187,7 @@ def _snapshot(club, edition):
 def test_seed_2014_next_to_2024(club_with_classes, monkeypatch):
     club = club_with_classes
     monkeypatch.setattr(srd_seed, "iter_srd_modules", lambda: [module24, module])
-    seed_srd_features(club)
+    seed_srd_features(club, editions=("2024",))
     before = _snapshot(club, "2024")
     assert before[0] and before[1]
     assert not OptionFeature.objects.filter(club=club, edition="2014").exists()
@@ -217,9 +216,8 @@ def test_seed_2014_next_to_2024(club_with_classes, monkeypatch):
 
 @pytest.mark.django_db
 def test_gate_closed_adds_no_2014_rows(club_with_classes):
-    assert SEEDED_EDITIONS == ("2024",)
     club = club_with_classes
-    seed_srd_features(club)
+    seed_srd_features(club, editions=("2024",))
     assert not OptionFeature.objects.filter(club=club, edition="2014").exists()
     assert not Subclass.objects.filter(club=club, edition="2014").exists()
 

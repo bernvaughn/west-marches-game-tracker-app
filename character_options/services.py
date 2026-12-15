@@ -9,6 +9,7 @@ from character_options.defaults import (
     DEFAULT_SPECIES,
     SPECIES_EDITIONS,
 )
+from character_options.editions import edition_q
 from character_options.kinds import KINDS
 from character_options.models import (
     Background,
@@ -93,7 +94,7 @@ def match_option(club, model, text):
 # --- Admin services ---
 
 
-def active_options(club, model):
+def active_options(club, model, edition=None):
     """Return active records for a club, ordered by sort_order then name.
 
     Pickers (character form, equipment entries) should use this.
@@ -105,7 +106,10 @@ def active_options(club, model):
     Returns:
         QuerySet of active records.
     """
-    return model.objects.for_club(club).filter(is_active=True).order_by("sort_order", "name")
+    qs = model.objects.for_club(club).filter(is_active=True)
+    if edition:
+        qs = qs.filter(edition_q(edition))
+    return qs.order_by("sort_order", "name")
 
 
 def annotate_usage(qs, kind_slug):

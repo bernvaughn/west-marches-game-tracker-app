@@ -236,7 +236,7 @@ def test_seeding_2014_leaves_2024_rows_alone(monkeypatch):
     club = Club.objects.create(name="Edition Club")
     seed_default_options(club)
     monkeypatch.setattr(srd_seed, "iter_srd_modules", lambda: [classes_druid_fighter_monk, module])
-    first = seed_srd_features(club)
+    first = seed_srd_features(club, editions=("2024",))
     assert not first.conflicts
     assert _count_2014(club) == (0, 0, 0)
     before = _rows(club)

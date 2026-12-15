@@ -65,7 +65,7 @@ def test_data_shape():
 @pytest.mark.story("U372")
 def test_gate_closed_adds_only_both_rows(club):
     before = OptionFeature.objects.for_club(club).filter(edition="2014").count()
-    report = seed_srd_features(club)
+    report = seed_srd_features(club, editions=("2024",))
     assert report.conflicts == []
     assert OptionFeature.objects.for_club(club).filter(edition="2014").count() == before
     assert not Feat.objects.for_club(club).filter(name="Grappler", edition="2014").exists()
@@ -81,7 +81,7 @@ def test_gate_closed_adds_only_both_rows(club):
 
 @pytest.mark.story("U372")
 def test_open_2014_keeps_2024_rows(club):
-    seed_srd_features(club)
+    seed_srd_features(club, editions=("2024",))
     snapshot = _snapshot_2024(club)
     report = seed_srd_features(club, editions=("2014",))
     assert report.conflicts == []

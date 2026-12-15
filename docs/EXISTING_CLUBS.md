@@ -26,6 +26,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` |
 | SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` |
 | Goliath species and its SRD features | 2026-12-15 (U334) | `seed_srd_features --all --apply` |
+| SRD 5.1 (2014) option set, used only under 2014 rules | 2026-12-15 (U372) | `seed_srd_features --all --apply` |
 | 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` |
 | General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` |
 | Club owner (every real club has one) | 2026-12-15 (U375) | `assign_club_owners --owner <email> --apply` |

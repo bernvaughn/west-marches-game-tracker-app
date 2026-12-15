@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from django.db.models import Prefetch, Q
 
 from character_options import rules
+from character_options.editions import club_edition, edition_q
 from character_options.models import Feat, FeatureOption, OptionFeature, Subclass
 from player_characters.classes import class_rows
 from player_characters.sheet import ability_modifier, format_modifier
@@ -157,6 +158,7 @@ def load_build(character):
     class_level = {cl.character_class.pk: cl.level for cl in levels}
     class_first = {cl.character_class.pk: cl.is_first for cl in levels}
     club = character.club
+    edition_filter = edition_q(character.rules_edition or club_edition(club))
 
     parts = []
     if character.species_option_id:
@@ -178,7 +180,7 @@ def load_build(character):
     if source_q is not None:
         candidates = list(
             OptionFeature.objects.for_club(club)
-            .filter(source_q, is_active=True)
+            .filter(edition_filter, source_q, is_active=True)
             .select_related("species", "character_class", "subclass", "background")
             .prefetch_related(options)
         )
@@ -192,10 +194,10 @@ def load_build(character):
     subclasses = {}
     if class_ids:
         for sub in Subclass.objects.for_club(club).filter(
-            character_class_id__in=class_ids, is_active=True
+            edition_filter, character_class_id__in=class_ids, is_active=True
         ):
             subclasses.setdefault(sub.character_class_id, []).append(sub)
-    feats = tuple(Feat.objects.for_club(club).filter(is_active=True))
+    feats = tuple(Feat.objects.for_club(club).filter(edition_filter, is_active=True))
 
     def slots_for(feature):
         if not feature.choice_kind:

@@ -1,6 +1,7 @@
 from django import forms
 
 from accounts.models import Membership
+from character_options.editions import club_edition, edition_q
 from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
 
@@ -41,13 +42,15 @@ def _dropdown_with_other(choices):
     return [*_dropdown(choices), (OTHER, OTHER)]
 
 
-def _option_choices(model, club, current_value=None):
+def _option_choices(model, club, current_value=None, edition=None):
     """Build choices for a club-scoped option field.
 
     Includes active records, plus the current record even if archived.
     Returns a list of (value, label) tuples where value is the record name.
     """
     qs = model.objects.for_club(club).filter(is_active=True)
+    if edition:
+        qs = qs.filter(edition_q(edition))
     if current_value:
         # Include the current record even if archived, for edit preselection.
         qs = qs | model.objects.for_club(club).filter(name__iexact=current_value)
@@ -147,16 +150,17 @@ class CharacterForm(forms.ModelForm):
             self.fields["owner"] = _OwnerChoice(queryset=_club_members(club))
             self.order_fields(["owner", *self.Meta.fields])
 
+        edition = self.instance.rules_edition or club_edition(club)
         # Build dropdown choices from club records.
         # Pass current value to include archived record if the character uses it.
         self.fields["char_class"].widget.choices = _dropdown_with_other(
-            _option_choices(CharacterClass, club, self.instance.char_class)
+            _option_choices(CharacterClass, club, self.instance.char_class, edition)
         )
         self.fields["species"].widget.choices = _dropdown_with_other(
-            _option_choices(Species, club, self.instance.species)
+            _option_choices(Species, club, self.instance.species, edition)
         )
         self.fields["background"].widget.choices = _dropdown_with_other(
-            _option_choices(Background, club, self.instance.background)
+            _option_choices(Background, club, self.instance.background, edition)
         )
 
         if self.instance.pk and self.instance.added_classes.exists():
