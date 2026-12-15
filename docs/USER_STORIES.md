@@ -4528,3 +4528,11 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Every tag gets a stable default color from a small fixed palette with readable contrast. Color is never the only information.
 - A club admin picks a palette color, or resets to default, on the existing Item tags page.
 - Colors are per club. Acceptance: the same tag name in two clubs can have two colors.
+
+## Round 59: weekly release in a busy week (2026-12-15)
+
+**U362 Weekly release copes with a busy week.** As the site owner, I want the weekly release to work when many commits piled up, so I do not publish by hand. *(ops)*
+- It reads every page of the compare result and takes the head from the tip of `main`.
+- It finds merged PRs with one list call, and keeps the feature / enhancement / story-title bump rule.
+- A truncated file list is never called "docs only".
+- More than 1,000 commits stops with the number and "Release by hand".

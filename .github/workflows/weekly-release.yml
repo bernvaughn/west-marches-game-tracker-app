@@ -3,6 +3,8 @@ name: weekly-release
 # Every Wednesday at 00:00 UTC (midnight at the start of Wednesday): if code changed since the last release
 # and CI on main is green, publish the next release and start the deploy.
 # Rules and the version bump are in scripts/weekly_release.py.
+# One release covers up to 1,000 commits. More than that stops for a release by hand.
+# GitHub can start a scheduled run hours late, so the run time is not exactly 00:00.
 #
 # It publishes nothing until you set the repository variable RELEASE_LIVE to "true"
 # (Settings > Secrets and variables > Actions > Variables). Until then a scheduled
