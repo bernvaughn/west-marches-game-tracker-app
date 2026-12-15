@@ -6,7 +6,6 @@ from django.db.models.functions import Lower
 from ledger.coins import CoinsField
 
 from .models import Enchantment, ItemTag
-from .traits import normalize_traits
 
 
 class EnchantmentForm(forms.ModelForm):
@@ -49,9 +48,6 @@ class EnchantmentForm(forms.ModelForm):
         # Set initial choices from JSON list
         if self.instance.pk and self.instance.choices:
             self.initial["choices"] = "\n".join(self.instance.choices)
-
-    def clean_traits(self):
-        return normalize_traits(self.cleaned_data.get("traits"))
 
     def clean_name_pattern(self):
         pattern = self.cleaned_data["name_pattern"].strip()
@@ -99,7 +95,6 @@ class EnchantmentForm(forms.ModelForm):
             "name_pattern",
             "rarity",
             "description",
-            "traits",
             "gm_details",
             "no_starting_equipment",
             "cannot_be_removed",
@@ -114,7 +109,6 @@ class EnchantmentForm(forms.ModelForm):
             "name_pattern": forms.TextInput(attrs={"class": "form-control"}),
             "rarity": forms.Select(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
-            "traits": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "gm_details": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
             "choice_label": forms.TextInput(attrs={"class": "form-control"}),
             "tags_added": forms.CheckboxSelectMultiple(attrs={"class": "form-control"}),

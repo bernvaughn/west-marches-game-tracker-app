@@ -82,12 +82,10 @@ def test_generated_item_inventory_print_render(login, club, game_master, charact
         name="Longsword",
         value_cp=1500,
         description="A fine blade.",
-        traits="Versatile",
     )
     enchantment = make_enchantment(
         club,
         name_pattern="{base} +1",
-        traits="Magical",
     )
     gen = make_generated_item(base, enchantment)
 
@@ -109,8 +107,6 @@ def test_generated_item_inventory_print_render(login, club, game_master, charact
     assert resp.status_code == 200
     content = resp.content.decode()
     assert gen.name in content
-    assert "Versatile" in content
-    assert "Magical" in content
 
 
 def test_generated_stacked_item_ledger_units(login, club, game_master, character):

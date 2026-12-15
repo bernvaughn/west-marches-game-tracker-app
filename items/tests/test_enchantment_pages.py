@@ -243,7 +243,6 @@ def test_enchantment_create_page_renders_all_fields(client, db, club, club_admin
         "flat",
         "rarity",
         "description",
-        "traits",
         "gm_details",
         "no_starting_equipment",
         "cannot_be_removed",
@@ -280,7 +279,6 @@ def test_enchantment_create_post_saves_all_fields(client, db, club, club_admin, 
             "flat_cp": 0,  # 1 gp + 5 sp = 150 cp
             "rarity": "rare",
             "description": "A magical sword",
-            "traits": "Sharp, glowing",
             "gm_details": "Only GM sees this",
             "no_starting_equipment": "on",
             "cannot_be_removed": "on",
@@ -300,7 +298,6 @@ def test_enchantment_create_post_saves_all_fields(client, db, club, club_admin, 
     assert enc.flat_cp == 150
     assert enc.rarity == "rare"
     assert enc.description == "A magical sword"
-    assert enc.traits == "Sharp, glowing"
     assert enc.gm_details == "Only GM sees this"
     assert enc.no_starting_equipment is True
     assert enc.cannot_be_removed is True
@@ -516,7 +513,6 @@ def test_enchantment_edit_page_loads_saved_values(client, db, club, club_admin, 
         flat_cp=250,
         rarity="rare",
         description="Original desc",
-        traits="Original traits",
         gm_details="Original GM",
         no_starting_equipment=True,
         cannot_be_removed=True,
@@ -539,7 +535,6 @@ def test_enchantment_edit_page_loads_saved_values(client, db, club, club_admin, 
     assert form.initial["flat"] == 250
     assert form.initial["rarity"] == "rare"
     assert form.initial["description"] == "Original desc"
-    assert form.initial["traits"] == "Original traits"
     assert form.initial["gm_details"] == "Original GM"
     assert form.initial["no_starting_equipment"] is True
     assert form.initial["cannot_be_removed"] is True
@@ -585,7 +580,6 @@ def test_enchantment_edit_post_updates_all_fields(client, db, club, club_admin, 
             "flat_cp": 0,  # 3 gp = 300 cp
             "rarity": "uncommon",
             "description": "Updated desc",
-            "traits": "Updated traits",
             "gm_details": "Updated GM",
             "no_starting_equipment": "on",
             "cannot_be_removed": "",
@@ -608,7 +602,6 @@ def test_enchantment_edit_post_updates_all_fields(client, db, club, club_admin, 
     assert enc.flat_cp == 300
     assert enc.rarity == "uncommon"
     assert enc.description == "Updated desc"
-    assert enc.traits == "Updated traits"
     assert enc.gm_details == "Updated GM"
     assert enc.no_starting_equipment is True
     assert enc.cannot_be_removed is False

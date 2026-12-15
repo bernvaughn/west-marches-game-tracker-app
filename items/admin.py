@@ -80,7 +80,6 @@ class ItemAdminForm(AdventureGateRetirementForm):
             "name",
             "symbol",
             "description",
-            "traits",
             "details",
             "gm_details",
             "rarity",

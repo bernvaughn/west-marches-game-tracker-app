@@ -30,27 +30,24 @@ def test_loot_cards_picker_shows_generated_items(login, club, game_master):
 
 
 def test_loot_cards_print_shows_merged_traits_details(login, club, game_master):
-    """Loot cards print view shows merged traits and details from base+enchantment."""
+    """Loot cards print view shows merged details from base+enchantment."""
     base = Item.objects.create(
         club=club,
         name="Longsword",
         value_cp=1500,
         description="A fine blade.",
-        traits="Versatile",
         details="Made of steel.",
     )
     enchantment = make_enchantment(
         club,
         name_pattern="{base} +1",
         description="It glows.",
-        traits="Magical",
         gm_details="Cursed",
     )
     gen = make_generated_item(base, enchantment)
 
     # Merged fields
     assert "A fine blade.\n\nIt glows." == gen.description
-    assert "Versatile\n\nMagical" == gen.traits
     assert "Cursed" in gen.gm_details
 
     # Print cards
@@ -58,8 +55,6 @@ def test_loot_cards_print_shows_merged_traits_details(login, club, game_master):
     assert resp.status_code == 200
     content = resp.content.decode()
     assert gen.name in content
-    assert "Versatile" in content
-    assert "Magical" in content
     # Description should be merged
     assert "A fine blade" in content
     assert "It glows" in content
@@ -91,7 +86,7 @@ def test_loot_cards_print_stacked_generated_item(login, club, game_master):
 
 
 def test_loot_cards_character_card_shows_generated_item(login, club, game_master, character):
-    """Character card (U44 style) shows generated item with merged traits."""
+    """Character card (U44 style) shows generated item with merged text."""
     # This tests that the character sheet/item card rendering works
     # with generated items - similar to player_characters/tests/characters/test_u44_cards.py
     from player_characters.item_cards import build_cards
@@ -101,13 +96,11 @@ def test_loot_cards_character_card_shows_generated_item(login, club, game_master
         name="Longsword",
         value_cp=1500,
         description="A fine blade.",
-        traits="Versatile",
     )
     enchantment = make_enchantment(
         club,
         name_pattern="{base} +1",
         description="It glows.",
-        traits="Magical",
     )
     gen = make_generated_item(base, enchantment)
 
@@ -115,9 +108,6 @@ def test_loot_cards_character_card_shows_generated_item(login, club, game_master
     assert len(cards) == 1
     card = cards[0]
     assert card.item.name == gen.name
-    # Card item should have merged traits
-    assert "Versatile" in card.item.traits
-    assert "Magical" in card.item.traits
     # Card item should have merged description
     assert "A fine blade" in card.item.description
     assert "It glows" in card.item.description

@@ -6,8 +6,6 @@ from types import SimpleNamespace
 import pytest
 from django.apps import apps
 
-from items.enchantment_forms import EnchantmentForm
-from items.forms import ItemForm
 from items.models import Enchantment, Item
 from items.traits import PALETTE_KEYS, default_color, normalize_traits, parse_traits
 
@@ -46,61 +44,6 @@ def test_default_color_is_stable_and_ignores_case():
     assert default_color("Magical") == default_color("magical")
     assert default_color("Magical") in PALETTE_KEYS
     assert default_color("Light") == default_color("Light")
-
-
-def _item_data(**overrides):
-    data = {
-        "name": "Gale-Sworn Handaxe",
-        "symbol": "",
-        "description": "",
-        "traits": "",
-        "details": "",
-        "gm_details": "",
-        "rarity": "",
-        "magic_type": "",
-        "tags": [],
-        "value": "5 gp",
-        "unit_name": "",
-        "value_units": "1",
-        "weight": "",
-        "weight_units": "1",
-    }
-    data.update(overrides)
-    return data
-
-
-@pytest.mark.django_db
-def test_item_form_stores_comma_text(club):
-    form = ItemForm(data=_item_data(traits="['Weapon', 'Handaxe', 'weapon']"), club=club)
-    assert form.is_valid(), form.errors
-    item = form.save()
-    item.refresh_from_db()
-    assert item.traits == "Weapon, Handaxe"
-
-
-@pytest.mark.django_db
-def test_item_form_keeps_comma_text(club):
-    form = ItemForm(data=_item_data(traits="Magical,  Light"), club=club)
-    assert form.is_valid(), form.errors
-    assert form.save().traits == "Magical, Light"
-
-
-@pytest.mark.django_db
-def test_enchantment_form_stores_comma_text(club):
-    form = EnchantmentForm(
-        club,
-        data={
-            "name_pattern": "{base} of Gales",
-            "flat_pp": 0,
-            "flat_gp": 1,
-            "flat_sp": 0,
-            "flat_cp": 0,
-            "rarity": "common",
-            "traits": "['Magical', 'Wind']",
-        },
-    )
-    assert form.is_valid(), form.errors
-    assert form.save().traits == "Magical, Wind"
 
 
 @pytest.mark.django_db

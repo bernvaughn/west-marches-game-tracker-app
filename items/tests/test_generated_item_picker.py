@@ -26,19 +26,19 @@ def test_picker_search_finds_generated_item_by_name():
     assert found
 
 
-def test_picker_search_finds_generated_item_by_merged_traits():
-    """items.picker.search_items finds generated item by merged traits."""
+def test_picker_search_finds_generated_item_by_enchantment_name():
+    """items.picker.search_items finds generated item by name."""
     from accounts.models import Club, Membership, User
 
     club = Club.objects.create(name="Test Club 2", slug="test-club-2")
     user = User.objects.create_user(email="test@example.com", password="testpass")
     membership = Membership.objects.create(user=user, club=club)
 
-    base = Item.objects.create(club=club, name="Armor", value_cp=1000, traits="Heavy")
-    enchantment = make_enchantment(club, traits="Magical")
+    base = Item.objects.create(club=club, name="Armor", value_cp=1000)
+    enchantment = make_enchantment(club, name_pattern="{base} of Magic")
     gen = make_generated_item(base, enchantment)
 
-    results = picker_search(club, membership, "Magical")
+    results = picker_search(club, membership, "of Magic")
     found = any(r.pk == gen.pk for r in results)
     assert found
 
