@@ -83,7 +83,8 @@
 .wm-chalk-button:hover, .wm-chalk-button:focus-visible { background: var(--wm-chalk); color: var(--wm-slate); border-color: var(--wm-chalk); }
 .wm-chalk-button:focus-visible { outline: 3px solid var(--wm-chalk-accent); outline-offset: 2px; }
 .wm-chalk-button:disabled { color: var(--wm-chalk-muted); border-color: var(--wm-chalk-muted); opacity: 1; }
-.wm-chalk-button--primary { background: var(--wm-chalk-accent); color: var(--wm-slate); border-color: var(--wm-chalk-accent); }
+.wm-chalk-button--primary, .wm-chalkboard a.wm-chalk-button--primary { background: var(--wm-chalk-accent); color: var(--wm-slate); border-color: var(--wm-chalk-accent); }
+.wm-chalk-button--primary:hover, .wm-chalk-button--primary:focus-visible, .wm-chalkboard a.wm-chalk-button--primary:hover, .wm-chalkboard a.wm-chalk-button--primary:focus-visible { background: var(--wm-chalk); color: var(--wm-slate); border-color: var(--wm-chalk); }
 .wm-chalk-rewards { margin: .6rem 0; }
 .wm-chalk-rewards > summary { color: var(--wm-chalk); font-weight: 600; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .wm-chalk-rewards > summary:focus-visible { outline: 3px solid var(--wm-chalk-accent); outline-offset: 2px; }
