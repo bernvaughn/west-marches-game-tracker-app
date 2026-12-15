@@ -19,6 +19,7 @@ from agent_access.mcp.limits import (
     MAGIC_BANDS,
     MAX_CHOICE_GROUP,
     MAX_LINE_QUANTITY,
+    MAX_OPTION_NAME,
     MAX_STARTING_LINES,
     STACKED_PRICE_RULE,
     STARTING_EQUIPMENT_RULE,
@@ -31,6 +32,7 @@ from agent_access.mcp.limits import (
 )
 from agent_access.mcp.server import TOOL_FEATURES, agent_tool, server
 from agent_access.mcp.tools_features import ROUTING_RULE
+from character_options import rules
 
 CHANGELOG_RULE = (
     "Call list_changelog with since set to the last app_version you saw to learn "
@@ -48,6 +50,51 @@ CHARACTER_OPTIONS_RULE = (
     "No tool deletes an option. Only a club admin's connection may propose these "
     "changes, and nothing applies until a club admin approves. Undo restores the "
     "earlier state."
+)
+
+
+# Per tool field limits that differ from the shared FIELD_LIMITS: (tool, field) -> (key, value).
+BUILD_FIELD_LIMITS = {
+    **{
+        (tool, "name"): ("max_subclass_feat_name", MAX_OPTION_NAME)
+        for tool in (
+            "propose_subclass",
+            "propose_subclass_update",
+            "propose_feat",
+            "propose_feat_update",
+        )
+    },
+    **{
+        (tool, "name"): ("max_feature_name", rules.FEATURE_NAME_MAX)
+        for tool in ("propose_option_feature", "propose_option_feature_update")
+    },
+    **{
+        (tool, "description"): ("max_build_description", rules.DESCRIPTION_MAX)
+        for tool in (
+            "propose_subclass",
+            "propose_subclass_update",
+            "propose_feat",
+            "propose_feat_update",
+            "propose_option_feature",
+            "propose_option_feature_update",
+        )
+    },
+}
+
+CHARACTER_BUILD_RULE = (
+    "Subclasses, feats and features build a character. Read them with list_subclasses, "
+    "list_feats and list_option_features. A subclass or feat name has at most 60 "
+    f"characters. A feature or feature option name has at most {rules.FEATURE_NAME_MAX}. "
+    f"A description has at most {rules.DESCRIPTION_MAX}, an option description "
+    f"{rules.OPTION_DESCRIPTION_MAX} and a prerequisite {rules.PREREQUISITE_MAX}. "
+    f"A feature level is {rules.LEVEL_MIN} to {rules.LEVEL_MAX} and choice_count is 0 to "
+    f"{rules.CHOICE_COUNT_MAX}. The choice kinds are skill, expertise, feat, option and "
+    "subclass. choice_from holds skill keys for skill and expertise, and feat "
+    "categories for feat. It is empty for option and subclass. Empty means any. "
+    "A subclass choice is only on a class feature, and a class has one active "
+    "subclass choice. options replaces the whole list of a feature. "
+    "Only a club admin's connection may propose these changes. No tool deletes: "
+    "set is_active false to deactivate. Nothing applies until a club admin approves."
 )
 
 
@@ -173,6 +220,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
     - changelog_rule: how to read what is new with list_changelog
     - character_options_rule: species, classes and backgrounds: the 60-character unique
       name, sort order, deactivate and reactivate, no delete, club admin only, undo
+    - character_build_rule: subclasses, feats and features: limits, choice kinds, club admin only
     - paging_rule: how to page through the read lists that support it
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     - price_rule: value_cp is the price of value_units units, with an example
@@ -219,6 +267,8 @@ def describe_mcp(ctx) -> dict[str, Any]:
                 if field_name == "name" and name in OPTION_NAME_TOOLS:
                     limit_key = "max_option_name"
                 limit_value = LIMITS.get(limit_key)
+                if (name, field_name) in BUILD_FIELD_LIMITS:
+                    limit_key, limit_value = BUILD_FIELD_LIMITS[(name, field_name)]
                 if limit_value is not None:
                     field_info["limit"] = {"key": limit_key, "value": limit_value}
 
@@ -539,6 +589,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "coin_range_rule": coin_range_rule,
         "rotation_rule": rotation_rule,
         "character_options_rule": CHARACTER_OPTIONS_RULE,
+        "character_build_rule": CHARACTER_BUILD_RULE,
         "weight_rule": weight_rule,
         "paging_rule": paging_rule,
         "units": units,

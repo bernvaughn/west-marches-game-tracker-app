@@ -1,0 +1,189 @@
+"""Agent tools: propose subclasses and feats (A78). Stubs: later slices build the kinds."""
+
+from functools import partial
+from typing import Any
+
+from mcp.server.mcpserver import Context
+
+from agent_access.mcp._common import check_text_args, serialize_change, submit_proposal
+from agent_access.mcp.server import agent_tool
+
+_serialize_change = partial(serialize_change, before_applied=True, note_created=True)
+
+
+def _submit(ctx, mcp_ctx, kind, noun, values, note, idempotency_key):
+    check_text_args(note=note, idempotency_key=idempotency_key, name_required=False)
+    raw = {k: v for k, v in values.items() if v is not None}
+    return submit_proposal(
+        ctx, mcp_ctx, kind, noun, raw, note, idempotency_key, _serialize_change, dedupe=None
+    )
+
+
+@agent_tool()
+def propose_subclass(
+    ctx,
+    mcp_ctx: Context,
+    class_id: int | None = None,
+    name: str = "",
+    description: str = "",
+    sort_order: int | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Propose a new subclass of a class.
+
+    Never deletes. Nothing changes until a club admin approves it. Only a club
+    admin's connection may propose; others are refused. Every problem is
+    reported at once.
+
+    `class_id` comes from list_character_options (option_type classes). The name
+    has at most 60 characters and is unique per class, ignoring case. The
+    description has at most 4000 characters. `sort_order` is optional.
+
+    Limits: name 60 chars, description 4000 chars, note 2000 chars,
+    idempotency_key 200 chars.
+    """
+    return _submit(
+        ctx,
+        mcp_ctx,
+        "subclass_create",
+        "subclass",
+        {"class_id": class_id, "name": name, "description": description, "sort_order": sort_order},
+        note,
+        idempotency_key,
+    )
+
+
+@agent_tool()
+def propose_subclass_update(
+    ctx,
+    mcp_ctx: Context,
+    subclass_id: int | None = None,
+    name: str | None = None,
+    description: str | None = None,
+    sort_order: int | None = None,
+    is_active: bool | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Propose a change to a subclass: rename, describe, reorder, deactivate or reactivate.
+
+    Never deletes. Nothing changes until a club admin approves it. Only a club
+    admin's connection may propose; others are refused. Every problem is
+    reported at once.
+
+    Name the subclass by `subclass_id` (from list_subclasses). Send only what
+    changes. The class cannot change. `is_active` false deactivates, true
+    reactivates. Undo restores the earlier state.
+
+    Limits: name 60 chars, description 4000 chars, note 2000 chars,
+    idempotency_key 200 chars.
+    """
+    return _submit(
+        ctx,
+        mcp_ctx,
+        "subclass_update",
+        "subclass",
+        {
+            "subclass_id": subclass_id,
+            "name": name,
+            "description": description,
+            "sort_order": sort_order,
+            "is_active": is_active,
+        },
+        note,
+        idempotency_key,
+    )
+
+
+@agent_tool()
+def propose_feat(
+    ctx,
+    mcp_ctx: Context,
+    name: str = "",
+    category: str = "general",
+    prerequisite: str = "",
+    repeatable: bool = False,
+    description: str = "",
+    sort_order: int | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Propose a new feat.
+
+    Never deletes. Nothing changes until a club admin approves it. Only a club
+    admin's connection may propose; others are refused. Every problem is
+    reported at once.
+
+    `category` is origin, general, fighting_style, epic_boon or other.
+    `prerequisite` is free text, at most 200 characters. `repeatable` says
+    whether a character may take the feat more than once. The name has at most
+    60 characters and is unique per club, ignoring case. `sort_order` is optional.
+
+    Limits: name 60 chars, description 4000 chars, note 2000 chars,
+    idempotency_key 200 chars.
+    """
+    return _submit(
+        ctx,
+        mcp_ctx,
+        "feat_create",
+        "feat",
+        {
+            "name": name,
+            "category": category,
+            "prerequisite": prerequisite,
+            "repeatable": repeatable,
+            "description": description,
+            "sort_order": sort_order,
+        },
+        note,
+        idempotency_key,
+    )
+
+
+@agent_tool()
+def propose_feat_update(
+    ctx,
+    mcp_ctx: Context,
+    feat_id: int | None = None,
+    name: str | None = None,
+    category: str | None = None,
+    prerequisite: str | None = None,
+    repeatable: bool | None = None,
+    description: str | None = None,
+    sort_order: int | None = None,
+    is_active: bool | None = None,
+    note: str = "",
+    idempotency_key: str = "",
+) -> dict[str, Any]:
+    """Propose a change to a feat.
+
+    Never deletes. Nothing changes until a club admin approves it. Only a club
+    admin's connection may propose; others are refused. Every problem is
+    reported at once.
+
+    Name the feat by `feat_id` (from list_feats). Send only what changes.
+    `is_active` false deactivates, true reactivates. Undo restores the earlier
+    state.
+
+    Limits: name 60 chars, description 4000 chars, note 2000 chars,
+    idempotency_key 200 chars.
+    """
+    return _submit(
+        ctx,
+        mcp_ctx,
+        "feat_update",
+        "feat",
+        {
+            "feat_id": feat_id,
+            "name": name,
+            "category": category,
+            "prerequisite": prerequisite,
+            "repeatable": repeatable,
+            "description": description,
+            "sort_order": sort_order,
+            "is_active": is_active,
+        },
+        note,
+        idempotency_key,
+    )
