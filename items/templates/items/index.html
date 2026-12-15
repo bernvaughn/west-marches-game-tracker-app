@@ -4,6 +4,7 @@
 {% load weights %}
 {% load loot_tags %}
 {% load accounts_tags %}
+{% load trait_tags %}
 {% block title %}Items{% endblock %}
 {% block content %}
 {% url 'items:create' club.slug as create_url %}
@@ -85,7 +86,7 @@
   {% for i in items %}
     <tr>
       {% if is_admin %}<td><input class="form-check-input" type="checkbox" name="items" value="{{ i.pk }}" aria-label="Select {{ i.name }}"></td>{% endif %}
-      <td><a href="{% url 'items:detail' club.slug i.pk %}">{% if i.symbol %}<span class="wm-item-symbol" aria-hidden="true">{{ i.symbol }}</span> {% endif %}{{ i.name }}</a>{% if i.retired %} {% include "components/badge.html" with status="neutral" text="Retired" %}{% endif %}{% if i.no_starting_equipment %} {% include "components/badge.html" with status="neutral" text="Not starting equipment" %}{% endif %}{% if i.tags.all %}<div class="no-print">{% for t in i.tags.all %}{% include "components/badge.html" with status="neutral" text=t.name %}{% endfor %}</div>{% endif %}{% with r=i|coin_range %}{% if r %}<div class="small text-muted">Coins: {{ r }}</div>{% endif %}{% endwith %}{% url 'items:details_modal' club.slug i.pk as modal_url %}<a class="wm-item-info no-print" href="{% url 'items:detail' club.slug i.pk %}" hx-get="{{ modal_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Details for {{ i.name }}">{% include "components/icon.html" with name="info-circle" %}</a></td>
+      <td><a href="{% url 'items:detail' club.slug i.pk %}">{% if i.symbol %}<span class="wm-item-symbol" aria-hidden="true">{{ i.symbol }}</span> {% endif %}{{ i.name }}</a>{% if i.retired %} {% include "components/badge.html" with status="neutral" text="Retired" %}{% endif %}{% if i.no_starting_equipment %} {% include "components/badge.html" with status="neutral" text="Not starting equipment" %}{% endif %}{% with tags=i.sorted_tags %}{% if tags %}<div class="no-print">{% tag_pills tags %}</div>{% endif %}{% endwith %}{% with r=i|coin_range %}{% if r %}<div class="small text-muted">Coins: {{ r }}</div>{% endif %}{% endwith %}{% url 'items:details_modal' club.slug i.pk as modal_url %}<a class="wm-item-info no-print" href="{% url 'items:detail' club.slug i.pk %}" hx-get="{{ modal_url }}" hx-target="#app-modal .modal-content" data-app-modal aria-label="Details for {{ i.name }}">{% include "components/icon.html" with name="info-circle" %}</a></td>
       <td class="wm-col-optional">{{ i.get_rarity_display|default:"—" }}</td>
       <td class="wm-col-optional">{{ i.get_magic_type_display|default:"—" }}</td>
       <td class="num">{{ i.value_cp|coins }}</td>

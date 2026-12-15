@@ -72,10 +72,13 @@ def clean_proposed_tags(club, names, current=()) -> list[str]:
 
 def tag_rows(club, names) -> list[dict]:
     """One row per name for a preview: the name and whether no such tag exists yet."""
-    return [
-        {"name": tag.name if tag is not None else name.strip(), "new": tag is None}
-        for name, tag in _tags_by_name(club, names or [])
-    ]
+    rows = []
+    for name, tag in _tags_by_name(club, names or []):
+        row = {"name": tag.name if tag is not None else name.strip(), "new": tag is None}
+        if tag is not None:
+            row["color"] = tag.pill_color
+        rows.append(row)
+    return rows
 
 
 def new_tag_names(club, names) -> list[str]:
