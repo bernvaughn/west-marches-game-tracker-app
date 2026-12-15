@@ -124,10 +124,12 @@ from . import (  # noqa: E402
     enchantment_create,  # noqa: F401
     enchantment_retire,  # noqa: F401
     enchantment_update,  # noqa: F401
+    feat,  # noqa: F401
     feature_request,  # noqa: F401
     item_create,  # noqa: F401
     item_retire,  # noqa: F401
     item_update,  # noqa: F401
+    option_feature,  # noqa: F401
     quest_create,  # noqa: F401
     quest_retire,  # noqa: F401
     quest_update,  # noqa: F401
@@ -144,6 +146,7 @@ from . import (  # noqa: E402
     starting_level_remove,  # noqa: F401
     starting_magic_entitlement,  # noqa: F401
     starting_magic_remove,  # noqa: F401
+    subclass,  # noqa: F401
 )
 
 # Re-export for convenience
