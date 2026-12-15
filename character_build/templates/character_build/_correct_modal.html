@@ -1,0 +1,33 @@
+{% extends "components/modal_frame.html" %}
+{% block content %}
+{% if mode == "change" %}{% url 'character_build:choice_change' request.club.slug character.pk feature.pk slot as action %}{% else %}{% url 'character_build:choice_clear' request.club.slug character.pk feature.pk slot as action %}{% endif %}
+<form method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#app-modal .modal-content">
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% endblock %}
+{% block title %}{% if mode == "change" %}Change{% else %}Clear{% endif %}: {{ feature.name }} (slot {{ number }}){% endblock %}
+{% block body %}
+{% if mode == "clear" %}
+<p>Clear {% if pick %}{{ pick.value_text }}{% else %}this pick{% endif %} from {{ feature.name }} slot {{ number }}? The history keeps it.</p>
+{% elif not form.allowed %}
+<p>Nothing can be picked here.</p>
+{% else %}
+{% if form.non_field_errors %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert"><div>{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+<div class="mb-3">
+  <label class="form-label" for="{{ form.value.id_for_label }}">{{ form.value.label }}</label>
+  {{ form.value }}
+  {% for e in form.value.errors %}<span class="error text-danger d-block" role="alert">{{ e }}</span>{% endfor %}
+</div>
+<div class="mb-3">
+  <label class="form-label" for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
+  {{ form.note }}
+  {% for e in form.note.errors %}<span class="error text-danger d-block" role="alert">{{ e }}</span>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+{% if mode == "clear" %}<button class="btn btn-danger" type="submit">Clear</button>
+{% elif form.allowed %}<button class="btn btn-primary" type="submit">Save</button>{% endif %}
+{% endblock %}

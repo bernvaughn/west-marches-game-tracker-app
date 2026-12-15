@@ -5,6 +5,7 @@ tests can monkeypatch ``accounts.club_seeding.<name>``.
 """
 
 from character_options.services import seed_default_options
+from character_options.srd_seed import seed_srd_features
 from items.enchantment_seed import seed_club_enchantments
 from items.srd_tags import tag_srd_items
 from items.tags import seed_club_tags
@@ -20,12 +21,14 @@ def seed_new_club(club) -> dict:
 
     1. ``copy_default_xp_table`` - the club's XP bands.
     2. ``seed_default_options`` - species, character classes, backgrounds.
-    3. ``seed_default_starting_equipment`` - the item catalogue and the
+    3. ``seed_srd_features`` - SRD 5.2.1 class, species, background, subclass
+       and feat features.
+    4. ``seed_default_starting_equipment`` - the item catalogue and the
        active "2024 D&D Default" starting-equipment template.
-    4. ``seed_default_general_store`` - the General Store with Mabel Packwell.
-    5. ``seed_club_tags`` then ``tag_srd_items`` - the ten SRD item tags
+    5. ``seed_default_general_store`` - the General Store with Mabel Packwell.
+    6. ``seed_club_tags`` then ``tag_srd_items`` - the ten SRD item tags
        and tagged SRD items.
-    6. ``seed_club_enchantments`` - example enchantments and their tags.
+    7. ``seed_club_enchantments`` - example enchantments and their tags.
 
     This function opens no transaction and creates no club admin. The caller
     owns both and must call this inside its own ``transaction.atomic()``
@@ -36,6 +39,7 @@ def seed_new_club(club) -> dict:
 
     Returns:
         dict: ``{"options": <seed_default_options result>,
+                 "srd_features": <SeedReport>,
                  "starting_equipment": <SeedSummary>,
                  "general_store": <GeneralStoreSummary>,
                  "item_tags": {"tags_created": [str], "srd_items": <SrdTagResult>,
@@ -43,6 +47,7 @@ def seed_new_club(club) -> dict:
     """
     copy_default_xp_table(club)
     options = seed_default_options(club)
+    srd_features = seed_srd_features(club)
     starting_equipment = seed_default_starting_equipment(club)
     general_store = seed_default_general_store(club)
     tags_created = seed_club_tags(club)
@@ -50,6 +55,7 @@ def seed_new_club(club) -> dict:
     enchantment_result = seed_club_enchantments(club)
     return {
         "options": options,
+        "srd_features": srd_features,
         "starting_equipment": starting_equipment,
         "general_store": general_store,
         "item_tags": {

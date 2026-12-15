@@ -79,3 +79,6 @@
   .map-legend-details[open] > summary { display: none; }
   .map-legend-details ul { margin-top: 0; }
 }
+.hex-inner { stroke: var(--wm-text-muted); stroke-width: 0.5; pointer-events: none; }
+.map-legend-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.map-legend-group { font-weight: 600; margin: var(--wm-space-3) 0 var(--wm-space-2); color: var(--wm-text-muted); font-size: var(--wm-text-sm); }

@@ -23,6 +23,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | Item tags (ten SRD tags and tagged SRD items) | 2026-12-11 ([#964](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/964)) | `seed_item_tags` |
 | Bundle weights for stacked items and corrected ammunition and gear weights | 2026-12-11 ([#912](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/912)) | `seed_item_weights --all --apply` |
 | Owner's example enchantments | 2026-12-12 ([#1005](https://github.com/bernvaughn/west-marches-game-tracker-app/pull/1005)) | `seed_enchantments` |
+| SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
@@ -52,6 +53,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_coin_bags` | Dry run | `--apply` |
 | `seed_item_tags` | Dry run | `--apply` |
 | `seed_enchantments` | Dry run | `--apply` |
+| `seed_srd_features` | Dry run | `--apply` |
 | `convert_seeded_bundles` | Dry run | `--apply` |
 | `rename_seeded_items` | Dry run | `--apply` |
 | `convert_to_stacked` | **Writes** | Use `--dry-run` to preview |
@@ -143,6 +145,12 @@ Brings the club's seeded item names up to the current seed. It merges duplicates
 
 Converts one item to a stacked item. It is not a seed command. Use it for an item the GM wants counted in units, such as sheets, feet or arrows. Owned quantities are multiplied by `--factor` once, shop lines become bundle lines of that size, and junk marks scale. It is all or nothing: if it refuses, it writes nothing.
 
+### `seed_srd_features (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-14.
+
+Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, species and backgrounds by name, ignoring case and including archived ones. It adds only what is missing. It never edits an existing entry and never creates a class, species or background. A renamed option (for example "Fighter" renamed to "Warrior") gets nothing and shows in the "No matching option" list. Dry run by default; `--apply` writes. Idempotent.
+
 ## Suggested order for a club that is far behind
 
 1. `seed_starting_equipment --club <slug>` (the template, items and packs)
@@ -153,6 +161,7 @@ Converts one item to a stacked item. It is not a seed command. Use it for an ite
 6. `seed_coin_bags --club <slug>`, then again with `--apply`
 7. `seed_item_tags --club <slug>`, then again with `--apply`
 8. `seed_enchantments --club <slug>`, then again with `--apply`
+9. `seed_srd_features --club <slug>`, then again with `--apply`
 
 Preview each dry run before you apply it.
 

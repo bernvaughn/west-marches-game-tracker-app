@@ -1,0 +1,4 @@
+summary = "An agent on a club admin connection can propose new subclasses and feats, and changes to them, for the admin to approve."
+audience = "admin"
+stories = ["A78"]
+agent_tools = ["propose_subclass", "propose_subclass_update", "propose_feat", "propose_feat_update"]

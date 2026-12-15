@@ -150,6 +150,8 @@ def test_limits_table_contains_all_keys():
         "max_idempotency_key",
         "max_pending_per_connection",
         "max_stock_lines",
+        "max_choice_label",
+        "max_enchantment_lines",
         "max_starting_lines",
         "max_line_quantity",
         "max_choice_group",
@@ -331,6 +333,8 @@ def test_limits_keys_unchanged_no_coin_range_key_added():
         "max_idempotency_key",
         "max_pending_per_connection",
         "max_stock_lines",
+        "max_choice_label",
+        "max_enchantment_lines",
         "max_starting_lines",
         "max_line_quantity",
         "max_choice_group",
@@ -366,3 +370,14 @@ def test_limits_keys_unchanged_no_coin_range_key_added():
     assert "coins_min_cp" not in LIMITS
     assert "coins_max_cp" not in LIMITS
     assert "coins_round_cp" not in LIMITS
+
+
+@pytest.mark.story("A58")
+def test_enchantment_limits_match_the_change_kinds():
+    from agent_access.change_kinds import enchantment, shop_enchantment_lines
+    from agent_access.mcp.limits import MAX_CHOICE_LABEL, MAX_ENCHANTMENT_LINES
+
+    assert MAX_CHOICE_LABEL == enchantment.MAX_CHOICE_LABEL == 100
+    assert MAX_ENCHANTMENT_LINES == shop_enchantment_lines.MAX_ENCHANTMENT_LINES
+    assert LIMITS["max_choice_label"] == 100
+    assert LIMITS["max_enchantment_lines"] == MAX_ENCHANTMENT_LINES

@@ -29,6 +29,8 @@ from player_characters.life import (
     inventory_lock_url,
 )
 from quests.services import needed_by_open_quests
+from sandbox.conf import demo_mode
+from sandbox.player_rules import existing_character, grant_starting_points
 from starting_equipment.magic import MAGIC, magic_claim_done, magic_step_open
 from starting_equipment.models import (
     MagicItemRequest,
@@ -180,7 +182,19 @@ class IndexView(ClubScopedMixin, View):
 
 @method_decorator(club_member_required, name="dispatch")
 class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
+    def _demo_repeat(self, request):
+        """In demo mode a visitor keeps one character: send a repeat try back to it."""
+        if not demo_mode():
+            return None
+        existing = existing_character(self.club, self.membership)
+        if existing is None:
+            return None
+        messages.info(request, "The demo allows one character. Here is yours.")
+        return redirect("characters:detail", club_slug=self.club.slug, pk=existing.pk)
+
     def get(self, request, club_slug):
+        if (repeat := self._demo_repeat(request)) is not None:
+            return repeat
         can_pick = self.is_club_admin(request.user, self.club) or self.is_game_master(
             request.user, self.club
         )
@@ -193,6 +207,8 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         )
 
     def post(self, request, club_slug):
+        if (repeat := self._demo_repeat(request)) is not None:
+            return repeat
         can_pick = self.is_club_admin(request.user, self.club) or self.is_game_master(
             request.user, self.club
         )
@@ -203,6 +219,8 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             if not can_pick:
                 character.owner = self.membership
             character.save()
+            if demo_mode():
+                grant_starting_points(character, request.user)
             template = StartingEquipmentTemplate.objects.filter(
                 club=self.club, is_active=True
             ).first()

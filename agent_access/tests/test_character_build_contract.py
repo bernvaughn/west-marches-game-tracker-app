@@ -3,21 +3,11 @@
 import pytest
 
 from accounts.models import Membership, User
-from agent_access.change_kinds import ChangeInvalid
-from agent_access.change_kinds import get as get_kind
 from agent_access.mcp.server import server
 from agent_access.mcp.tools_describe import CHARACTER_BUILD_RULE
-from agent_access.models import ProposedChange
 from agent_access.tokens import create_token
 
 pytestmark = pytest.mark.django_db
-
-KINDS = [
-    "subclass_create",
-    "subclass_update",
-    "feat_create",
-    "feat_update",
-]
 
 TOOL_PARAMS = {
     "list_subclasses": ["class_id", "active_only", "limit", "offset"],
@@ -80,16 +70,6 @@ def _tool(name):
     return tools[name]
 
 
-@pytest.mark.story("A78")
-@pytest.mark.parametrize("key", KINDS)
-def test_kind_is_registered_admin_only_and_refuses(club, key):
-    kind = get_kind(key)
-    assert kind.club_admin_only
-    assert kind.feature is None
-    with pytest.raises(ChangeInvalid, match="not built yet"):
-        kind.validate(club, {})
-
-
 @pytest.mark.story("A76")
 @pytest.mark.parametrize("name,params", TOOL_PARAMS.items())
 def test_tool_exists_with_final_parameters(name, params):
@@ -109,24 +89,6 @@ def test_read_stubs_return_empty_pages(call, gm_connection, name):
     data = res["structuredContent"]
     assert data["total"] == 0 and data["has_more"] is False
     assert data["limit"] == 25 and data["offset"] == 0
-
-
-@pytest.mark.story("A78")
-@pytest.mark.parametrize(
-    "tool_name,kwargs",
-    [
-        ("propose_subclass", {"class_id": 1, "name": "X"}),
-        ("propose_subclass_update", {"subclass_id": 1, "name": "X"}),
-        ("propose_feat", {"name": "X"}),
-        ("propose_feat_update", {"feat_id": 1, "name": "X"}),
-    ],
-)
-def test_stub_tool_refuses_admin_and_gm(call, admin_secret, gm_connection, tool_name, kwargs):
-    err, res = call(admin_secret, tool_name, **kwargs)
-    assert err and "not built yet" in res["content"][0]["text"]
-    err, res = call(gm_connection[1], tool_name, **kwargs)
-    assert err and "club admin" in res["content"][0]["text"].lower()
-    assert ProposedChange.objects.count() == 0
 
 
 @pytest.mark.story("A79")

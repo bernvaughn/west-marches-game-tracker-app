@@ -2508,7 +2508,7 @@ Open questions:
 - Conditions: must have all of, must have at least one of, must have none of.
 - Worked example, Mithral: all of armor and metal; at least one of medium or heavy; none of shield.
 - Empty condition lists mean no limit.
-- Only non-magic base items can be enchanted. "Non-magic" means the item has no rarity and is not itself a generated item.
+- Only non-magic base items can be enchanted. "Non-magic" means the item has no magic rarity (common to legendary) and is not itself a generated item. The everyday price bands and Special are not magic.
 - One enchantment per item.
 
 **U209 Price of an enchanted item.** As a club admin, I want the price of an enchanted item to be clear, so players know what they pay. *(items)*
@@ -2656,13 +2656,17 @@ Open questions:
 
 ### MCP
 
+Built (A52 to A58).
+
 **A52 Read tags and enchantments.** As a game master's agent, I want to read tags and enchantments, so I can build correct proposals. *(agent_access)*
 - `list_item_tags` and `list_enchantments` are read only and club scoped.
 - `search_items` and `get_item` return tags, base, enchantment, and choice.
+- Status: built.
 
 **A53 Propose tags on an item.** As a game master's agent, I want to set tags on an item in a proposal, so items are tagged through MCP. *(agent_access, items)*
 - Tags in `propose_item` and `propose_item_update` use existing tag names only.
 - Creating tag names stays admin-only.
+- Status: built.
 
 Open questions:
 - **Agent-created tag names.** Can an agent create a new tag name in a proposal? Options: no, admin-only; yes.
@@ -2671,21 +2675,26 @@ Open questions:
 - Three kinds: create, change, retire.
 - Whole fields as U207.
 - Stale check, undo, and refusal rules as in other change kinds.
+- Status: built.
 
 **A55 Propose an enchanted item.** As a game master's agent, I want to propose an enchanted item, base plus enchantment plus choice, so a GM can award "Longsword +1". *(agent_access, items)*
 - Base plus enchantment plus choice, by id or bundle temp id.
 - Creates the generated item on approval.
 - Allowed as a line in an award (A3).
+- Status: built.
 
 **A56 Propose enchantment lines and pre-enchanted stock.** As a game master's agent, I want to propose enchantment lines and pre-enchanted stock lines, so shop stock can include enchanting. *(agent_access, shops)*
 - `propose_shop_stock` gets enchantment lines: add, change, remove.
 - Stock lines may name a base plus enchantment pair.
+- Status: built.
 
 **A57 Bundles.** As a game master's agent, I want temp ids for enchantments and tags, so a bundle can create them and reference them later. *(agent_access)*
 - Temp id family `enchantment` and `tag`.
 - Apply order: tags, items, enchantments, generated items, shops, stock and lines, rotations.
 - Undo in reverse.
 - Extends A20 and A31.
+- Built without a `tag` family: agents cannot create tags (decision 1).
+- Status: built.
 
 **A58 Review, rules and the cascade.** As a club admin, I want to review an enchantment proposal before and after, so I can check it before I approve. *(agent_access, docs)*
 - Review page before and after; a club admin approves (A25).
@@ -2693,6 +2702,7 @@ Open questions:
 - `validate` (A24), `describe_mcp` (A30), `demo.py`, `field_help.py`, `previews.py`, `tools_describe.py`, `limits.py`, the README tool list, and `docs/DATA_MODEL.md` (starting_equipment section and Items section) list the files like A51.
 - Player enchanting is not an MCP action; it stays on the site.
 - Nothing applies until a person approves it.
+- Status: built.
 
 ### How the rules meet existing behaviour
 
@@ -2737,13 +2747,28 @@ Earlier stories touched: U8 coins; U9 and S1 stock and shop percentages; U45 and
 5. Do held generated items get hidden when enchantment conditions change (U213)?
 6. Does the street show a badge for enchanters (U218)?
 7. Does the sold-out ribbon count item and enchantment lines together (U220)?
-8. Can an agent create a new tag name in a proposal (A53)?
+8. Can an agent create a new tag name in a proposal (A53)? (Answered: no, see Decisions: MCP enchantments.)
 9. Are the owner's examples shipped as seeded enchantments (U216/U217)?
 10. Are junk-marked units used first, or does the player pick (U222)?
 
+### Decisions: MCP enchantments (A52 to A58)
+
+1. Agents cannot create tag names. A tag in a proposal must name an existing club tag. An unknown name is refused.
+2. Any connection can propose enchantment kinds. A club admin approves them (A25).
+3. An update or retire targets `enchantment_id`. An update changes only the keys given. A list field replaces the whole list.
+4. A retire is allowed when shops have lines for the enchantment. The lines stay. The review shows how many lines and items it affects.
+5. An update saves the enchantment, and the existing signal re-syncs its generated items (U211). The review shows the count.
+6. An enchanted item that exists is reused on approval. Undo leaves a reused item alone.
+7. A name clash with a hand-written item is refused at validate and at apply.
+8. Undo of a pre-enchanted stock line removes the stock line. The generated item stays.
+9. An award line takes `base_item_id`, `enchantment_id` and `enchantment_choice`. Eligibility is checked at propose and at confirm.
+10. `propose_shop` takes no enchantment lines. An enchanter shop in a bundle is `shops` plus a `stock` child with `shop_ref` and `enchantment_lines`.
+11. Enchantment kinds are always on. Enchantment lines follow the `shops` toggle.
+12. No MCP tool enchants or strips an item a character holds. A guard test checks this.
+
 ### Decisions made without the owner
 
-1. "Non-magic" means the item has no rarity and is not itself a generated item.
+1. "Non-magic" means the item has no magic rarity (common to legendary) and is not itself a generated item.
 2. A generated item is not hand-editable; editing the base or the enchantment overwrites it. (Proposed, owner to confirm; see open question 4.)
 3. Removal credit rounds down.
 4. Removal does not change a line's quantity.
@@ -4324,38 +4349,42 @@ This round adds user stories for character features, level choices and subclasse
 
 ## Round 55: public demo (2026-12-14)
 
-**U340 Public demo site.** As a curious visitor, I want to open the demo site and press one button to try the app without an invite, so I need no sign-up and no email. *(sandbox)*
-- The demo runs as a second instance with `DJANGO_DEMO_MODE=1`. With it unset, the live site works as before and the `/demo/` pages answer 404.
-- The demo has its own database, cookie names and host-only cookies. The demo never sends email.
+Stories U340 to U347 are built.
 
-**U341 Demo sandbox cap.** As the site owner, I want at most 10 demo sandboxes to exist, spares included, so the demo cannot grow without limit. *(sandbox)*
+**U340 Try the demo.** As a curious visitor, I want to open the demo site and press one button to try the app without an invite, so I need no sign-up and no email. *(sandbox)*
+- The demo runs as a second instance with `DJANGO_DEMO_MODE=1`. With it unset, the live site works as before and the `/demo/` pages answer 404.
+- The demo has its own database, cookie names and host-only cookies.
+- One press of the button creates a visitor and a player membership. The visitor cannot see another sandbox.
+- The visitor can end the demo, which deletes the sandbox.
+
+**U341 Demo is full, and one IP.** As the site owner, I want at most 10 demo sandboxes to exist and one IP address to claim only a few, so the demo cannot grow without limit. *(sandbox)*
 - Each sandbox has a slot from 1 to 10. A slot is unique, and the database refuses slot 0, slot 11 or a repeated slot.
 - When all slots are taken, a new visitor sees a plain "demo is full" answer with status 503.
+- One IP address may claim 3 sandboxes in 24 hours. Past that the visitor sees status 429.
 
-**U342 Demo sandbox expiry.** As the site owner, I want a sandbox to expire after 1 hour idle or 24 hours of age, so old demo data is deleted. *(sandbox)*
+**U342 Sandbox expiry and deletion.** As the site owner, I want a sandbox to expire after 1 hour idle or 24 hours of age, so old demo data is deleted. *(sandbox)*
 - A spare sandbox never expires.
 - A claimed sandbox expires at the earlier of 1 hour after last use and 24 hours after the claim.
 
-**U343 Spare sandboxes ready.** As a visitor, I want a sandbox club to be ready when I press the button, so I land in the demo club at once. *(sandbox)*
+**U343 Ready club and one character.** As a visitor, I want a sandbox club to be ready when I press the button, and one character to play, so I land in the demo club at once. *(sandbox)*
 - A timer keeps 2 spare sandbox clubs prepared, seeded with a demo club, items, shops and quests.
 - A claim takes a spare and does no seeding.
+- A visitor makes one character. A second try goes back to the first one. The character starts with 3 downtime points.
 
-**U344 Private sandbox per visitor.** As a visitor, I want my own private sandbox club as a player, so what I do is not seen by other visitors. *(sandbox)*
-- One press of the button creates a visitor and a player membership. The visitor cannot see another sandbox.
-- One IP address may claim 3 sandboxes in 24 hours. Past that the visitor sees status 429.
-- The visitor can end the demo, which deletes the sandbox.
+**U344 Demo lockdown.** As the site owner, I want risky pages to be closed on the demo, so visitors only reach the shop, character, quest and downtime pages. *(sandbox)*
+- Print, export, feed, calendar, agent, OAuth, admin, feedback, newsletter, password and token pages answer 404.
+- The demo sends `X-Robots-Tag: noindex` and a robots file that disallows all.
 
 **U345 No email in the demo.** As the site owner, I want the demo to send no email, so the demo cannot be used to spam anyone. *(sandbox)*
 - In demo mode the mail backend is the disabled backend and mail is switched off.
 - No page of the demo asks for an email address or sends a message.
 
-**U346 Demo lockdown.** As the site owner, I want risky pages to be closed on the demo, so visitors only reach the shop, character, quest and downtime pages. *(sandbox)*
-- Print, export, feed, calendar, agent, OAuth, admin, feedback, newsletter, password and token pages answer 404.
-- The demo sends `X-Robots-Tag: noindex` and a robots file that disallows all.
-
-**U347 Demo request limits.** As the site owner, I want limits on requests and storage on the demo, so one visitor cannot overload the server. *(sandbox)*
+**U346 Demo request limits.** As the site owner, I want limits on requests and storage on the demo, so one visitor cannot overload the server. *(sandbox)*
 - A visitor gets status 429 above 60 requests or 15 posts a minute, and a sandbox allows 300 writes.
 - A body over 32768 bytes gets status 413. The daily transfer and the database size have a cap.
+
+**U347 Demo install notes.** As the site owner, I want install notes for the demo instance, so I can run it as a second service. *(sandbox)*
+- `docs/DEPLOY.md` describes the second service, its database, secret key and limits.
 
 ## Database and feature notes
 

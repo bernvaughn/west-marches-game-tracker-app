@@ -53,8 +53,8 @@ class HexMapAdmin(admin.ModelAdmin):
 
 @admin.register(Tile)
 class TileAdmin(admin.ModelAdmin):
-    list_display = ["map", "q", "r", "is_safe_town"]
-    list_filter = ["map__club", "is_safe_town"]
+    list_display = ["map", "q", "r", "terrain", "is_safe_town"]
+    list_filter = ["map__club", "terrain", "is_safe_town"]
     search_fields = ["map__name"]
     ordering = ["map", "q", "r"]
     autocomplete_fields = ["map"]
