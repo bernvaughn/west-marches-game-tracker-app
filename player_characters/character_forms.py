@@ -4,6 +4,7 @@ from accounts.models import Membership
 from character_options.models import Background, CharacterClass, Species
 from character_options.services import match_option
 
+from .classes import check_edit, class_summary
 from .models import (
     ABILITIES,
     ABILITY_GROUPS,
@@ -158,6 +159,12 @@ class CharacterForm(forms.ModelForm):
             _option_choices(Background, club, self.instance.background)
         )
 
+        if self.instance.pk and self.instance.added_classes.exists():
+            self.fields["level"].label = "Total level"
+            self.fields[
+                "level"
+            ].help_text = f"{class_summary(self.instance)}. Change the split on the Classes page."
+
         # The record as saved, before the dropdowns are matched below. The edit
         # page shows these as the "Current" values.
         self.saved_values = dict(self.initial)
@@ -237,7 +244,28 @@ class CharacterForm(forms.ModelForm):
         if cleaned_data.get("pronouns") == OTHER:
             cleaned_data["pronouns"] = cleaned_data.get("pronouns_freetext") or ""
 
+        if self.instance.pk and "level" not in self.errors:
+            self._check_class_levels(cleaned_data)
         return cleaned_data
+
+    def _check_class_levels(self, cleaned_data):
+        """Refuse an edit that breaks the levels of added classes."""
+        level = cleaned_data.get("level")
+        first = self._options.get("char_class")
+        name = cleaned_data.get("char_class", "")
+        clash = (
+            first is not None and self.instance.added_classes.filter(character_class=first).exists()
+        )
+        for message in check_edit(self.instance, level, first, name):
+            if level is None:
+                field = "level"
+            elif first is None and not name:
+                field = "char_class"
+            elif clash and message.startswith("That class"):
+                field = "char_class"
+            else:
+                field = "level"
+            self.add_error(field, message)
 
     def save(self, commit=True):
         # Assign the FKs on the instance before saving.
