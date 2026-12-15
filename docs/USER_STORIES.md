@@ -3241,7 +3241,7 @@ The owner wants buying to feel like the shop street. Today a shop page is a tabl
 **U267 Existing shops on release.** As a club admin, I want existing shops to work on release with no setup, so nothing breaks. *(shops)*
 - Existing shops have an empty department list, so they show one plain shelf of every item.
 - No data is changed for the table or for buying. Prices, stock and ledger entries are as before.
-- The seeded General Store and other seeded shops get no departments automatically. An admin sets them.
+- Other seeded shops get no departments automatically. An admin sets them. The seeded General Store gets departments (U373).
 - Acceptance: after release a shop with stock opens as shelves with every item in one shelf; the table shows the same rows, in the same order, as before.
 
 **A63 Agents read and propose departments.** As a game master's agent, I want to read a shop's department tags and propose changes to them, so a new shop can be set up with its departments. *(agent_access, shops)*
@@ -4534,6 +4534,13 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Each item row shows its tags as pills under the name.
 - A divider sits between favourites and the other rows only when both kinds exist.
 
+## Round 63: live site behind Cloudflare (2026-12-14)
+
+**U348 Live site behind Cloudflare.** As the site owner, I want app.downtimemarket.com behind the Cloudflare proxy, so floods and bots stop before the server. *(deploy)*
+- Caddy refuses peers outside Cloudflare's ranges and passes CF-Connecting-IP, so per-IP limits still work.
+- Versioned static files are cached for a year, and HTML is not cached.
+- `docs/DEPLOY.md` gives the owner's steps, checks and rollback.
+
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
 **U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*
@@ -4577,9 +4584,12 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The seed adds 2014 rows tagged "2014" when that edition is allowed.
 - Rows tagged for both editions are never duplicated.
 
-## Round 61: live site behind Cloudflare (2026-12-14)
+## Round 61: General Store departments (2026-12-15)
 
-**U348 Live site behind Cloudflare.** As the site owner, I want app.downtimemarket.com behind the Cloudflare proxy, so floods and bots stop before the server. *(deploy)*
-- Caddy refuses peers outside Cloudflare's ranges and passes CF-Connecting-IP, so per-IP limits still work.
-- Versioned static files are cached for a year, and HTML is not cached.
-- `docs/DEPLOY.md` gives the owner's steps, checks and rollback.
+**U373 Seeded General Store departments.** As a player browsing the General Store, I want its goods sorted into departments, so the shelves are easy to scan. *(shops)*
+- A new club and the demo get ten departments on the General Store, in order: ammunition, packs and kits, spellcasting focus, alchemy, lighting, tools, containers, clothing, camp and food, writing. Every seeded item sits in one of them.
+- Departments are club item tags, so admins can rename, reorder or remove them as for any shop.
+- The command `seed_shop_departments (--club <slug> | --all) [--apply]` does the same for an existing club. It is a dry run without `--apply` and a second run changes nothing.
+- The command never moves an item that already has a department tag. It never renames, removes or reorders a department and never un-retires a tag. It stops at 12 departments.
+- The search box and the "I can afford" filter keep working with departments.
+- Acceptance: after the command, the seeded General Store shows ten sections and no General section.

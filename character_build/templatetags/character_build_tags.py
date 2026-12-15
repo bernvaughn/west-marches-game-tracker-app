@@ -29,3 +29,10 @@ def build_skills_panel(context, character):
 @register.simple_tag(takes_context=True)
 def build_features_panel(context, character):
     return _render(context, panel_features, "character_build/_panel_features.html", character)
+
+
+@register.simple_tag(takes_context=True)
+def build_choices_count(context, character):
+    if not character:
+        return ""
+    return _render(context, panel_choices, "character_build/_choices_count.html", character)

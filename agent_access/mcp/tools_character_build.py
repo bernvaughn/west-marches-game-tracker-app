@@ -135,7 +135,7 @@ def list_subclasses(
     subclasses.
 
     Each row: subclass_id, class_id, class_name, name, description, sort_order,
-    is_active, is_srd. Rows are ordered by class sort order and name, then
+    is_active, is_srd, edition. Rows are ordered by class sort order and name, then
     sort_order, name, id. Returns subclasses, total, has_more, offset and limit.
     """
     qs = Subclass.objects.for_club(ctx.club).select_related("character_class")
@@ -164,6 +164,7 @@ def list_subclasses(
             "sort_order": s.sort_order,
             "is_active": s.is_active,
             "is_srd": s.is_srd,
+            "edition": s.edition,
         }
         for s in page
     ]
@@ -185,7 +186,7 @@ def list_feats(
     hides deactivated feats.
 
     Each row: feat_id, name, category, prerequisite, repeatable, description,
-    sort_order, is_active, is_srd. Rows are ordered by sort_order, name, id.
+    sort_order, is_active, is_srd, edition. Rows are ordered by sort_order, name, id.
     Returns feats, total, has_more, offset and limit.
     """
     category = category.strip()
@@ -209,6 +210,7 @@ def list_feats(
             "sort_order": f.sort_order,
             "is_active": f.is_active,
             "is_srd": f.is_srd,
+            "edition": f.edition,
         }
         for f in page
     ]
@@ -231,7 +233,7 @@ def list_option_features(
     list to one source. `active_only` hides deactivated features.
 
     Each row: feature_id, source_type, source_id, source_name, name, level,
-    description, sort_order, is_active, is_srd, grants_skills, grants_saves,
+    description, sort_order, is_active, is_srd, edition, grants_skills, grants_saves,
     choice_kind, choice_count, choice_from, class_role and options. Each option has
     option_id, name, description, sort_order and is_active. Rows are ordered by
     source type, source, level, sort_order, name, id. Returns features, total,
@@ -309,6 +311,7 @@ def list_option_features(
                 "sort_order": f.sort_order,
                 "is_active": f.is_active,
                 "is_srd": f.is_srd,
+                "edition": f.edition,
                 "grants_skills": list(f.grants_skills or []),
                 "grants_saves": list(f.grants_saves or []),
                 "choice_kind": f.choice_kind,

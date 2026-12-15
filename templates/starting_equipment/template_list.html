@@ -6,6 +6,8 @@
 {% url 'starting_equipment:template_create' club.slug as new_url %}
 {% include "components/page_header.html" with title="Templates" subtitle="Starting equipment templates" action_url=new_url action_label="New template" action_icon="plus-lg" %}
 
+<p class="text-body-secondary">Only one template is active. New characters claim their kit from it. "2024 D&amp;D Default" follows the 2024 rules. Set "2014 D&amp;D Default" active to give new claims the older kits.</p>
+
 {% if templates %}
 <table class="table table-striped align-middle">
   <thead>

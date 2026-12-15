@@ -4,6 +4,8 @@ from django import forms
 from django.db.models import Max
 
 from character_options import rules
+from character_options.editions import BOTH, clash_q
+from character_options.forms import edition_field
 from character_options.models import Feat, Subclass
 
 
@@ -16,11 +18,13 @@ class SubclassForm(forms.ModelForm):
 
     class Meta:
         model = Subclass
-        fields = ["name", "description"]
+        fields = ["name", "edition", "description"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 5}),
         }
+
+    edition = edition_field()
 
     def __init__(self, *args, club, character_class, **kwargs):
         super().__init__(*args, **kwargs)
@@ -31,14 +35,22 @@ class SubclassForm(forms.ModelForm):
         name = self.cleaned_data["name"].strip()
         if not name:
             raise forms.ValidationError("Name is required.")
-        taken = Subclass.objects.for_club(self.club).filter(
-            character_class=self.character_class, name__iexact=name
-        )
-        if self.instance.pk:
-            taken = taken.exclude(pk=self.instance.pk)
-        if taken.exists():
-            raise forms.ValidationError(f"A subclass named {name} already exists in this class.")
         return name
+
+    def clean(self):
+        data = super().clean()
+        name = data.get("name")
+        if name and "name" not in self.errors:
+            taken = Subclass.objects.for_club(self.club).filter(
+                clash_q(data.get("edition") or BOTH),
+                character_class=self.character_class,
+                name__iexact=name,
+            )
+            if self.instance.pk:
+                taken = taken.exclude(pk=self.instance.pk)
+            if taken.exists():
+                self.add_error("name", f"A subclass named {name} already exists in this class.")
+        return data
 
     def save(self, commit=True):
         obj = super().save(commit=False)
@@ -58,7 +70,7 @@ class FeatForm(forms.ModelForm):
 
     class Meta:
         model = Feat
-        fields = ["name", "category", "prerequisite", "repeatable", "description"]
+        fields = ["name", "edition", "category", "prerequisite", "repeatable", "description"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "category": forms.Select(attrs={"class": "form-select"}, choices=rules.FEAT_CATEGORIES),
@@ -66,6 +78,8 @@ class FeatForm(forms.ModelForm):
             "repeatable": forms.CheckboxInput(attrs={"class": "form-check-input"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 5}),
         }
+
+    edition = edition_field()
 
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)
@@ -75,12 +89,20 @@ class FeatForm(forms.ModelForm):
         name = self.cleaned_data["name"].strip()
         if not name:
             raise forms.ValidationError("Name is required.")
-        taken = Feat.objects.for_club(self.club).filter(name__iexact=name)
-        if self.instance.pk:
-            taken = taken.exclude(pk=self.instance.pk)
-        if taken.exists():
-            raise forms.ValidationError(f"A feat named {name} already exists.")
         return name
+
+    def clean(self):
+        data = super().clean()
+        name = data.get("name")
+        if name and "name" not in self.errors:
+            taken = Feat.objects.for_club(self.club).filter(
+                clash_q(data.get("edition") or BOTH), name__iexact=name
+            )
+            if self.instance.pk:
+                taken = taken.exclude(pk=self.instance.pk)
+            if taken.exists():
+                self.add_error("name", f"A feat named {name} already exists.")
+        return data
 
     def save(self, commit=True):
         obj = super().save(commit=False)

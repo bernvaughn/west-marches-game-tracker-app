@@ -19,6 +19,7 @@
       {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
     </div>
     {% endif %}{% endfor %}
+    {% include "character_options/_edition_field.html" %}
     {% if form.show_class_role %}
     <div class="mb-3">
       <label for="{{ form.class_role.id_for_label }}" class="form-label">{{ form.class_role.label }}</label>

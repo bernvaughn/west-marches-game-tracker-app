@@ -1,6 +1,6 @@
 """Rules editions: which rule set an option row belongs to."""
 
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 
 BOTH = ""
 EDITION_2014 = "2014"
@@ -25,6 +25,33 @@ BACKFILL_SPECIES = ("orc", "aasimar")
 def edition_q(edition, prefix=""):
     """Return a Q that matches rows tagged for both editions or for `edition`."""
     return Q(**{f"{prefix}edition": BOTH}) | Q(**{f"{prefix}edition": edition})
+
+
+def clash_q(edition, prefix=""):
+    """Return a Q for rows that clash with a row of `edition`.
+
+    A "both" row clashes with every edition. Other rows clash with their own
+    edition and with "both" rows.
+    """
+    if edition == BOTH:
+        return Q()
+    return edition_q(edition, prefix)
+
+
+def club_edition(club):
+    """Return the club's rules edition, 2024 until the club has the field."""
+    return getattr(club, "rules_edition", "") or DEFAULT_EDITION
+
+
+def prefer_edition(qs, edition):
+    """Return the best row for `edition`: its own, then "both", then any other."""
+    rank = Case(
+        When(edition=edition, then=Value(0)),
+        When(edition=BOTH, then=Value(1)),
+        default=Value(2),
+        output_field=IntegerField(),
+    )
+    return qs.annotate(_edition_rank=rank).order_by("_edition_rank", "pk").first()
 
 
 def backfill_editions(subclass_model, feat_model, feature_model, species_model):

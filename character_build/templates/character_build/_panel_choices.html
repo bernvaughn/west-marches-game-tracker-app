@@ -1,5 +1,10 @@
+{% if open_count %}
 <section class="wm-sheet-box wm-sheet-full wm-sheet-notice no-print" aria-labelledby="sheet-notice-choices" role="status">
-  <h2 class="wm-sheet-box-title" id="sheet-notice-choices">You have {{ count }} choice{{ count|pluralize }} to make</h2>
+  <h2 class="wm-sheet-box-title" id="sheet-notice-choices">You have {{ open_count }} choice{{ open_count|pluralize }} to make</h2>
   <p class="wm-sheet-notice-text">Your level gives you picks to make.</p>
   <a class="btn btn-primary no-print" href="{{ url }}">Make choices</a>
+  {% if waiting_count %}<p class="wm-sheet-notice-text small text-muted mb-0 mt-2"><a class="text-reset" href="{{ waiting_url }}">{{ waiting_count }} choice{{ waiting_count|pluralize }} waiting</a></p>{% endif %}
 </section>
+{% else %}
+<p class="wm-sheet-full small text-muted no-print mb-0"><a class="text-reset" href="{{ waiting_url }}">{{ waiting_count }} choice{{ waiting_count|pluralize }} waiting</a></p>
+{% endif %}

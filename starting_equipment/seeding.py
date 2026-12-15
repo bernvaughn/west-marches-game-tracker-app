@@ -18,6 +18,11 @@ from items.pack_seeding import PackSeedingError, seed_pack_containers
 from items.seed_coin_range import coin_range_fields
 from items.seed_weights import STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
 from starting_equipment.coin_bags import COIN_BAGS, bag_for_level
+from starting_equipment.kits_2024_backgrounds import (
+    BACKGROUND_EQUIPMENT_2024,
+    BACKGROUNDS_WITHOUT_SRD_KIT,
+)
+from starting_equipment.kits_2024_classes import CLASS_EQUIPMENT_2024
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
     MagicEntitlement,
@@ -52,7 +57,8 @@ STACKED_AMMO_SPECS = {
 # Seeded coin bags are added directly in _create_items from COIN_BAGS, not through this dict.
 ITEM_COIN_RANGES: dict[str, dict] = {}
 
-# 2024 D&D Class starting equipment (PHB 2024)
+# 2014 style class starting equipment. Seeded into "2014 D&D Default".
+# The 2024 kits are in kits_2024_classes.py.
 # Each item tuple: (name, value_cp, symbol, rarity, magic_type, quantity, is_choice, choice_group)
 #
 # Modelling rules for choice groups:
@@ -309,7 +315,8 @@ CLASS_EQUIPMENT = {
     },
 }
 
-# 2024 D&D Background starting equipment (PHB 2024)
+# 2014 style background starting equipment. Seeded into "2014 D&D Default".
+# The 2024 kits are in kits_2024_backgrounds.py.
 # Choice groups only where the 2024 PHB lets the player pick a variant of an item
 # ("same as above" tool/instrument/gaming set). The default is the first line.
 # - Artisan: tools (one type of artisan's tools)
@@ -480,8 +487,28 @@ BACKGROUND_EQUIPMENT = {
 }
 
 DEFAULT_TEMPLATE_NAME = "2024 D&D Default"
-DEFAULT_TEMPLATE_DESCRIPTION = (
+LEGACY_TEMPLATE_NAME = "2014 D&D Default"
+
+# The only description the old seeder ever wrote. The catch-up command uses it to
+# tell a template that was seeded the old way from one an admin has edited.
+OLD_DEFAULT_TEMPLATE_DESCRIPTION = (
     "Default starting equipment per 2024 D&D Player's Handbook and Dungeon Master's Guide."
+)
+
+
+def _join_names(names) -> str:
+    names = list(names)
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+DEFAULT_TEMPLATE_DESCRIPTION = (
+    "Starting kits from the SRD 5.2.1 (Option A). "
+    f"{_join_names(BACKGROUNDS_WITHOUT_SRD_KIT)} have no SRD kit, "
+    "so they give 50 GP and no items. Add a kit from your own book if you like."
+)
+LEGACY_TEMPLATE_DESCRIPTION = (
+    "Holds the 2014 style starting kits, with weapon and armour choices and small coin "
+    "amounts. Set it active to give these kits to new claims."
 )
 
 
@@ -494,6 +521,7 @@ class SeedSummary:
     """Summary of a seeding operation."""
 
     template_created: bool = False
+    legacy_template_created: bool = False
     skipped: bool = False
     items_created: int = 0
     class_entries_created: int = 0
@@ -514,69 +542,46 @@ def _create_items(club: Club) -> int:
     """
     item_specs = {}
 
-    # Collect all unique items from class equipment
-    for class_data in CLASS_EQUIPMENT.values():
-        for item_data in class_data["items"]:
+    # Collect all unique items from every kit data set. 2014 data comes first; the
+    # kit tests pin equal specs for items in both sets.
+    all_kits = [
+        *(d["items"] for d in CLASS_EQUIPMENT.values()),
+        *(d["items"] for d in BACKGROUND_EQUIPMENT.values()),
+        *(d["items"] for d in CLASS_EQUIPMENT_2024.values()),
+        *(d["items"] for d in BACKGROUND_EQUIPMENT_2024.values()),
+    ]
+    for kit_items in all_kits:
+        for item_data in kit_items:
             name, value_cp, symbol, rarity, magic_type, qty, is_choice, choice_group = item_data
-            if name not in item_specs:
-                specs = {
-                    "value_cp": value_cp,
-                    "symbol": symbol,
-                    "rarity": rarity,
-                    "magic_type": magic_type,
-                }
-                # Add stacked fields for ammunition and gear
-                if name in STACKED_AMMO_SPECS:
-                    _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
-                    specs["is_stacked"] = True
-                    specs["unit_name"] = unit_name
-                    specs["value_units"] = value_units
-                    # Weight for stacked items comes from STACKED_SEED_WEIGHTS
-                    if name in STACKED_SEED_WEIGHTS:
-                        weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
-                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
-                        specs["weight_units"] = weight_units
-                else:
-                    weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
-                    if weight_lb is not None:
-                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
-                # Add coin range fields (empty ITEM_COIN_RANGES for now)
-                coin_fields = coin_range_fields(ITEM_COIN_RANGES.get(name, {}))
-                specs.update(coin_fields)
-                if coin_fields:
-                    specs["is_container"] = True
-                item_specs[name] = specs
-
-    # Collect all unique items from background equipment
-    for bg_data in BACKGROUND_EQUIPMENT.values():
-        for item_data in bg_data["items"]:
-            name, value_cp, symbol, rarity, magic_type, qty, is_choice, choice_group = item_data
-            if name not in item_specs:
-                specs = {
-                    "value_cp": value_cp,
-                    "symbol": symbol,
-                    "rarity": rarity,
-                    "magic_type": magic_type,
-                }
-                if name in STACKED_AMMO_SPECS:
-                    _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
-                    specs["is_stacked"] = True
-                    specs["unit_name"] = unit_name
-                    specs["value_units"] = value_units
-                    if name in STACKED_SEED_WEIGHTS:
-                        weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
-                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
-                        specs["weight_units"] = weight_units
-                else:
-                    weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
-                    if weight_lb is not None:
-                        specs["weight_hundredth_lb"] = round(weight_lb * 100)
-                # Add coin range fields (empty ITEM_COIN_RANGES for now)
-                coin_fields = coin_range_fields(ITEM_COIN_RANGES.get(name, {}))
-                specs.update(coin_fields)
-                if coin_fields:
-                    specs["is_container"] = True
-                item_specs[name] = specs
+            if name in item_specs:
+                continue
+            specs = {
+                "value_cp": value_cp,
+                "symbol": symbol,
+                "rarity": rarity,
+                "magic_type": magic_type,
+            }
+            # Add stacked fields for ammunition and gear
+            if name in STACKED_AMMO_SPECS:
+                _, _, _, _, unit_name, value_units = STACKED_AMMO_SPECS[name]
+                specs["is_stacked"] = True
+                specs["unit_name"] = unit_name
+                specs["value_units"] = value_units
+                # Weight for stacked items comes from STACKED_SEED_WEIGHTS
+                if name in STACKED_SEED_WEIGHTS:
+                    weight_lb, weight_units = STACKED_SEED_WEIGHTS[name]
+                    specs["weight_hundredth_lb"] = round(weight_lb * 100)
+                    specs["weight_units"] = weight_units
+            else:
+                weight_lb = STARTING_EQUIPMENT_WEIGHTS.get(name)
+                if weight_lb is not None:
+                    specs["weight_hundredth_lb"] = round(weight_lb * 100)
+            # Add coin range fields (empty ITEM_COIN_RANGES for now)
+            coin_fields = coin_range_fields(ITEM_COIN_RANGES.get(name, {}))
+            specs.update(coin_fields)
+            if coin_fields:
+                specs["is_container"] = True
+            item_specs[name] = specs
 
     # Add the four coin bag items from COIN_BAGS
     for bag in COIN_BAGS:
@@ -681,7 +686,9 @@ def _sync_lines(line_model, entry_field: str, entry, items: list[tuple]) -> None
     )
 
 
-def _create_class_entries(template: StartingEquipmentTemplate, force: bool) -> tuple[int, int]:
+def _create_class_entries(
+    template: StartingEquipmentTemplate, class_equipment: dict, force: bool
+) -> tuple[int, int]:
     """Create StartingEquipmentClassEntry for each class.
 
     Returns (created_count, updated_count).
@@ -690,7 +697,7 @@ def _create_class_entries(template: StartingEquipmentTemplate, force: bool) -> t
     created_count = 0
     updated_count = 0
 
-    for class_name, class_data in CLASS_EQUIPMENT.items():
+    for class_name, class_data in class_equipment.items():
         class_option = CharacterClass.objects.for_club(club).get(name=class_name)
         entry, created = StartingEquipmentClassEntry.objects.get_or_create(
             template=template,
@@ -714,7 +721,9 @@ def _create_class_entries(template: StartingEquipmentTemplate, force: bool) -> t
     return created_count, updated_count
 
 
-def _create_background_entries(template: StartingEquipmentTemplate, force: bool) -> tuple[int, int]:
+def _create_background_entries(
+    template: StartingEquipmentTemplate, background_equipment: dict, force: bool
+) -> tuple[int, int]:
     """Create StartingEquipmentBackgroundEntry for each background.
 
     Returns (created_count, updated_count).
@@ -723,7 +732,7 @@ def _create_background_entries(template: StartingEquipmentTemplate, force: bool)
     created_count = 0
     updated_count = 0
 
-    for bg_name, bg_data in BACKGROUND_EQUIPMENT.items():
+    for bg_name, bg_data in background_equipment.items():
         bg_option = Background.objects.for_club(club).get(name=bg_name)
         entry, created = StartingEquipmentBackgroundEntry.objects.get_or_create(
             template=template,
@@ -800,13 +809,98 @@ def _create_magic_entitlements(template: StartingEquipmentTemplate, force: bool)
     return created_count, updated_count
 
 
+def ensure_seed_items(club: Club) -> tuple[int, int]:
+    """Create the seed items and configure the packs. Idempotent.
+
+    Returns (items_created, packs_configured).
+    """
+    items_created = _create_items(club)
+    try:
+        packs = seed_pack_containers(club).configured
+    except PackSeedingError as err:
+        raise StartingEquipmentSeedError(str(err)) from err
+    return items_created, packs
+
+
+def seed_template_contents(
+    template: StartingEquipmentTemplate,
+    *,
+    class_data: dict,
+    background_data: dict,
+    force: bool = False,
+    summary: SeedSummary | None = None,
+) -> SeedSummary:
+    """Fill a template with class and background kits, level coins and magic entitlements.
+
+    Items must exist already (see `ensure_seed_items`). Entries and rows that exist
+    are left alone unless `force` is True.
+    """
+    summary = summary or SeedSummary()
+    (
+        summary.class_entries_created,
+        summary.class_entries_updated,
+    ) = _create_class_entries(template, class_data, force)
+    (
+        summary.background_entries_created,
+        summary.background_entries_updated,
+    ) = _create_background_entries(template, background_data, force)
+    (
+        summary.level_coins_created,
+        summary.level_coins_updated,
+    ) = _create_level_coins(template, force)
+    (
+        summary.magic_entitlements_created,
+        summary.magic_entitlements_updated,
+    ) = _create_magic_entitlements(template, force)
+    return summary
+
+
+def _data_for(name: str) -> tuple[dict, dict, str]:
+    if name == LEGACY_TEMPLATE_NAME:
+        return CLASS_EQUIPMENT, BACKGROUND_EQUIPMENT, LEGACY_TEMPLATE_DESCRIPTION
+    return CLASS_EQUIPMENT_2024, BACKGROUND_EQUIPMENT_2024, DEFAULT_TEMPLATE_DESCRIPTION
+
+
+def _seed_one_template(club: Club, name: str, force: bool) -> tuple[SeedSummary, bool]:
+    """Seed one template by name. Returns (summary, skipped)."""
+    class_data, background_data, description = _data_for(name)
+    has_active = StartingEquipmentTemplate.objects.filter(club=club, is_active=True).exists()
+    template, created = StartingEquipmentTemplate.objects.get_or_create(
+        club=club,
+        name=name,
+        defaults={"description": description, "is_active": not has_active},
+    )
+    summary = SeedSummary(template_created=created)
+    if not created and not force:
+        summary.skipped = True
+        return summary, True
+    seed_template_contents(
+        template,
+        class_data=class_data,
+        background_data=background_data,
+        force=force,
+        summary=summary,
+    )
+    return summary, False
+
+
 def seed_default_starting_equipment(
     club: Club,
     *,
-    name: str = DEFAULT_TEMPLATE_NAME,
+    name: str | None = None,
     force: bool = False,
 ) -> SeedSummary:
-    """Seed the default starting equipment template for a club.
+    """Seed the default starting equipment templates for a club.
+
+    With `name=None` this seeds "2024 D&D Default" (SRD 5.2.1 kits). When that
+    template is created in this run, "2014 D&D Default" (the 2014 style kits) is
+    created too, inactive. A club that already has the 2024 template never gets a
+    new template from this path; `seed_rules_edition_templates` does that.
+
+    With `name` given, only that template is seeded. "2014 D&D Default" gets the
+    2014 data, any other name gets the 2024 data.
+
+    A new template is active only when the club has no active template.
 
     This function is idempotent: if the template already exists and `force`
     is False, it returns a summary with `skipped=True` and makes no changes
@@ -816,14 +910,6 @@ def seed_default_starting_equipment(
     are made to match the data exactly (stale lines are removed). A forced run
     on a template that already matches writes no lines.
 
-    Args:
-        club: The club to seed equipment for.
-        name: Name of the template (default: "2024 D&D Default").
-        force: If True, update existing entries; if False, skip when template exists.
-
-    Returns:
-        SeedSummary with counts of created/updated objects.
-
     Raises:
         StartingEquipmentSeedError: If duplicate items exist or items are missing.
     """
@@ -831,52 +917,20 @@ def seed_default_starting_equipment(
         # First, seed default character options (classes, backgrounds) for this club
         seed_default_options(club)
 
-        # Create or get template
-        template, created = StartingEquipmentTemplate.objects.get_or_create(
-            club=club,
-            name=name,
-            defaults={
-                "description": DEFAULT_TEMPLATE_DESCRIPTION,
-                "is_active": True,
-            },
-        )
-
-        summary = SeedSummary(template_created=created)
-
         # Items and pack containers are seeded on every run, even when the
         # template is skipped. Both steps are idempotent.
-        summary.items_created = _create_items(club)
-        try:
-            summary.packs_configured = seed_pack_containers(club).configured
-        except PackSeedingError as err:
-            raise StartingEquipmentSeedError(str(err)) from err
+        items_created, packs = ensure_seed_items(club)
 
-        if not created and not force:
-            summary.skipped = True
-            return summary
+        primary = name or DEFAULT_TEMPLATE_NAME
+        summary, skipped = _seed_one_template(club, primary, force)
+        summary.items_created = items_created
+        summary.packs_configured = packs
 
-        # Create class entries
-        (
-            summary.class_entries_created,
-            summary.class_entries_updated,
-        ) = _create_class_entries(template, force)
-
-        # Create background entries
-        (
-            summary.background_entries_created,
-            summary.background_entries_updated,
-        ) = _create_background_entries(template, force)
-
-        # Create level coins
-        (
-            summary.level_coins_created,
-            summary.level_coins_updated,
-        ) = _create_level_coins(template, force)
-
-        # Create magic entitlements
-        (
-            summary.magic_entitlements_created,
-            summary.magic_entitlements_updated,
-        ) = _create_magic_entitlements(template, force)
-
+        if name is None and (summary.template_created or force):
+            exists = StartingEquipmentTemplate.objects.filter(
+                club=club, name=LEGACY_TEMPLATE_NAME
+            ).exists()
+            if summary.template_created or exists:
+                legacy, _ = _seed_one_template(club, LEGACY_TEMPLATE_NAME, force)
+                summary.legacy_template_created = legacy.template_created
         return summary

@@ -59,12 +59,16 @@ def _unknown(raw, allowed, errors):
 
 
 def _name_taken(class_id, name, exclude_pk=None) -> bool:
+    from character_options.editions import BOTH, clash_q
     from character_options.models import Subclass
 
+    # An update checks against its own edition; a new agent row is "both".
+    edition = BOTH
     qs = Subclass.objects.filter(character_class_id=class_id, name__iexact=name)
     if exclude_pk is not None:
+        edition = Subclass.objects.filter(pk=exclude_pk).values_list("edition", flat=True).first()
         qs = qs.exclude(pk=exclude_pk)
-    return qs.exists()
+    return qs.filter(clash_q(edition or BOTH)).exists()
 
 
 def _taken_message(name) -> str:

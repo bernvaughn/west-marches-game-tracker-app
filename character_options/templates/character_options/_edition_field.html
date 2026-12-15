@@ -1,0 +1,6 @@
+<div class="mb-3">
+  <label for="{{ form.edition.id_for_label }}" class="form-label">{{ form.edition.label }}</label>
+  {{ form.edition }}
+  <div id="id_edition_help" class="form-text">{{ form.edition.help_text }}</div>
+  {% if form.edition.errors %}<div class="text-danger mt-1">{{ form.edition.errors }}</div>{% endif %}
+</div>

@@ -10,6 +10,7 @@ from items.enchantment_seed import seed_club_enchantments
 from items.srd_tags import tag_srd_items
 from items.tags import seed_club_tags
 from map.xp import copy_default_xp_table
+from shops.department_seed import seed_general_store_departments
 from shops.seeding import seed_default_general_store
 from starting_equipment.seeding import seed_default_starting_equipment
 
@@ -24,11 +25,13 @@ def seed_new_club(club) -> dict:
     3. ``seed_srd_features`` - SRD 5.2.1 class, species, background, subclass
        and feat features.
     4. ``seed_default_starting_equipment`` - the item catalogue and the
-       active "2024 D&D Default" starting-equipment template.
+       active "2024 D&D Default" starting-equipment template and the inactive
+       "2014 D&D Default" template.
     5. ``seed_default_general_store`` - the General Store with Mabel Packwell.
     6. ``seed_club_tags`` then ``tag_srd_items`` - the ten SRD item tags
        and tagged SRD items.
     7. ``seed_club_enchantments`` - example enchantments and their tags.
+    8. ``seed_general_store_departments`` - the General Store's ten departments.
 
     This function opens no transaction and creates no club admin. The caller
     owns both and must call this inside its own ``transaction.atomic()``
@@ -43,7 +46,8 @@ def seed_new_club(club) -> dict:
                  "starting_equipment": <SeedSummary>,
                  "general_store": <GeneralStoreSummary>,
                  "item_tags": {"tags_created": [str], "srd_items": <SrdTagResult>,
-                               "enchantments": <EnchantmentSeedResult>}}``.
+                               "enchantments": <EnchantmentSeedResult>},
+                 "general_store_departments": <DepartmentSeedResult>}``.
     """
     copy_default_xp_table(club)
     options = seed_default_options(club)
@@ -53,6 +57,7 @@ def seed_new_club(club) -> dict:
     tags_created = seed_club_tags(club)
     srd_result = tag_srd_items(club)
     enchantment_result = seed_club_enchantments(club)
+    department_result = seed_general_store_departments(club)
     return {
         "options": options,
         "srd_features": srd_features,
@@ -63,4 +68,5 @@ def seed_new_club(club) -> dict:
             "srd_items": srd_result,
             "enchantments": enchantment_result,
         },
+        "general_store_departments": department_result,
     }
