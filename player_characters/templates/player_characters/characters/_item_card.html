@@ -1,4 +1,4 @@
-{% load coins units weights %}<article class="wm-item-card wm-pass{% if full %} wm-item-card--full{% endif %}">
+{% load coins units weights trait_tags %}<article class="wm-item-card wm-pass{% if full %} wm-item-card--full{% endif %}">
   <div class="wm-item-card-body">
   <p class="wm-item-card-brand wm-wordmark">✦ downtime market ✦</p>
   {% if card.item.symbol %}<p class="wm-item-card-icon" aria-hidden="true">{{ card.item.symbol }}</p>{% endif %}
@@ -18,7 +18,7 @@
   </ul>
   <hr class="wm-pass-rule">
   {% if card.item.description %}<div><strong>Description</strong>{{ card.item.description|linebreaks }}</div>{% endif %}
-  {% if card.item.traits %}<div><strong>Traits</strong>{{ card.item.traits|linebreaks }}</div>{% endif %}
+  {% if card.item.traits %}<div><strong>Traits</strong>{% trait_pills card.item.traits %}</div>{% endif %}
   {% if card.item.details %}<div><strong>Details</strong>{{ card.item.details|linebreaks }}</div>{% endif %}
   {% if card.use_circles %}{% if card.item.description or card.item.traits or card.item.details %}<hr class="wm-pass-rule">{% endif %}<div class="wm-item-card-uses"><strong>Used</strong> <span class="visually-hidden">{{ card.qty }} boxes to tick</span>{% for _ in card.use_circles %}<span class="wm-use-circle" aria-hidden="true"></span>{% endfor %}{% if card.use_overflow %} <span class="wm-use-more">+{{ card.use_overflow }}</span>{% endif %}</div>{% endif %}
   </div>

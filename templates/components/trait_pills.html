@@ -1,0 +1,1 @@
+{% if traits %}<ul class="wm-trait-pills" aria-label="Traits">{% for t in traits %}<li class="wm-trait wm-trait--{{ t.color }}">{{ t.name }}</li>{% endfor %}{% if more %}<li class="wm-trait-more">+{{ more }} more</li>{% endif %}</ul>{% endif %}
