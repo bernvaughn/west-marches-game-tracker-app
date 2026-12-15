@@ -3,6 +3,7 @@
 from django.contrib import messages
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
+from django.urls import reverse
 
 from items.models import ClubWeightSettings
 
@@ -13,6 +14,7 @@ from ..forms.club_settings import (
     ClubWeightSettingsForm,
     FeaturesForm,
     PetSettingsForm,
+    RulesEditionForm,
 )
 from ..permissions import club_admin_required
 
@@ -115,6 +117,25 @@ def club_settings(request, club_slug):
                 club, form, weight_form, features_form_unbound, pets_form=pets_form
             )
             return render(request, "accounts/clubs/settings.html", context)
+        elif form_key == "rules_edition":
+            # Rules edition card. Writes only Club.rules_edition.
+            rules_form = RulesEditionForm(request.POST, instance=club)
+            if rules_form.is_valid():
+                club = rules_form.save(commit=False)
+                club.save(update_fields=["rules_edition"])
+                messages.success(
+                    request, f"Rules edition saved: {club.get_rules_edition_display()}."
+                )
+                return redirect(
+                    f"{reverse('accounts:club_settings', args=[club.slug])}#rules-edition"
+                )
+            form = ClubSettingsForm(instance=club)
+            weight_form = ClubWeightSettingsForm(instance=weight_settings)
+            features_form_unbound = FeaturesForm(club)
+            context = _build_context(
+                club, form, weight_form, features_form_unbound, rules_form=rules_form
+            )
+            return render(request, "accounts/clubs/settings.html", context)
         elif form_key == "timezone" or "timezone" in request.POST:
             # Time zone card ("Save time zone") — the default branch for any
             # other card POST.
@@ -149,6 +170,7 @@ def _build_context(
     features_confirm=None,
     features_form_posted=None,
     pets_form=None,
+    rules_form=None,
 ):
     """Build the template context for club settings."""
     from mail.models import ClubMailSettings, EmailMessage
@@ -164,8 +186,12 @@ def _build_context(
     if pets_form is None:
         pets_form = PetSettingsForm(instance=club)
 
+    if rules_form is None:
+        rules_form = RulesEditionForm(instance=club)
+
     context = {
         "club": club,
+        "rules_form": rules_form,
         "form": form,
         "weight_form": weight_form,
         "features_form": features_form,

@@ -15,9 +15,13 @@
     <h2 class="wm-sheet-box-title" id="choices-blocked">You cannot make choices now</h2>
     <p class="wm-sheet-notice-text">{{ block_reason }}</p>
   </section>
-  {% elif not levels %}
+  {% elif not levels and not waiting %}
   <p>Nothing to choose right now.</p>
   {% endif %}
+  {% if levels or waiting %}
+  <form method="post" class="wm-choices-form">
+  {% csrf_token %}
+  <button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">Save choices</button>
   {% for group in levels %}
   <section class="wm-choices-level" aria-labelledby="{{ group.anchor }}">
     <h2 id="{{ group.anchor }}">{{ group.heading }}</h2>
@@ -26,6 +30,26 @@
     </div>
   </section>
   {% endfor %}
+  {% if waiting %}
+  <section class="wm-choices-waiting" aria-labelledby="choices-waiting">
+    <h2 id="choices-waiting">Waiting</h2>
+    <p class="small text-muted">Choices you put off. Pick one and save, or put it back.</p>
+    {% for card in waiting %}
+    <details class="wm-choices-waiting-row"{% if card.form.errors %} open{% endif %}>
+      <summary>{{ card.summary }}</summary>
+      {% include "character_build/_choice_card.html" %}
+    </details>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if has_inputs %}
+  <div class="wm-choices-savebar">
+    <button type="submit" name="action" value="save" class="btn btn-primary">Save choices</button>
+    <p class="small text-muted mb-0">Choices you leave empty stay open. You can come back any time.</p>
+  </div>
+  {% endif %}
+  </form>
+  {% endif %}
   {% if made %}
   <section class="wm-choices-made" aria-labelledby="choices-made">
     <h2 id="choices-made">Choices made</h2>

@@ -256,3 +256,15 @@ def test_stock_swap_after_purchase_preserves_view(
     assert other_layout_class not in body
     assert 'class="wm-shop-balance"' in body
     assert "9 gp" in body
+
+
+@pytest.mark.story("U261")
+def test_department_heading_starts_with_capital_letter(login, player, club, shop, always_open):
+    ammo = make_item_tag(club, "ammunition")
+    make_departments(shop, ammo)
+    arrow = Item.objects.create(club=club, name="Arrow", value_cp=5)
+    arrow.tags.add(ammo)
+    ShopStock.objects.create(shop=shop, item=arrow, quantity=1)
+    body = login(player).get(detail_url(club, shop, "shelves")).content.decode()
+    assert f'<h2 id="wm-shelf-heading-{ammo.pk}">Ammunition</h2>' in body
+    assert f'data-department="{ammo.pk}"' in body

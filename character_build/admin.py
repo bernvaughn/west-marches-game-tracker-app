@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import CharacterChoice, CharacterChoiceChange, ProficiencyMark
+from .models import CharacterChoice, CharacterChoiceChange, DeferredChoice, ProficiencyMark
 
 
 @admin.register(CharacterChoice)
@@ -51,3 +51,11 @@ class ProficiencyMarkAdmin(admin.ModelAdmin):
     search_fields = ["character__name", "key"]
     raw_id_fields = ["character", "by"]
     list_select_related = ["character"]
+
+
+@admin.register(DeferredChoice)
+class DeferredChoiceAdmin(admin.ModelAdmin):
+    list_display = ["character", "feature", "slot", "at"]
+    search_fields = ["character__name", "feature__name"]
+    raw_id_fields = ["character", "feature", "by"]
+    list_select_related = ["character", "feature"]

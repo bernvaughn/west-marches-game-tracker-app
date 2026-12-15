@@ -1,9 +1,14 @@
-"""Seed SRD 5.2.1 features, subclasses and feats into a club.
+"""Seed SRD features, subclasses and feats into a club.
 
 Matches the club's class, species and background by name (ignoring case,
 archived rows included). It only adds what is missing. It never changes an
 existing entry (one exception: it sets `first` on SRD Core Traits whose class role is
-`any`) and never creates a class, species or background.
+`any`) and never creates a class, species or background. The one exception is a species
+on `CATCH_UP_SPECIES`, which it creates when the club has none of that name.
+
+Each item has an edition (see `character_options.srd`). Items of an edition outside
+`SEEDED_EDITIONS` are skipped. Subclasses, feats and features match by name within
+their own edition, and an item for both editions matches any edition.
 """
 
 from dataclasses import dataclass, field
@@ -11,6 +16,8 @@ from dataclasses import dataclass, field
 from django.db import transaction
 
 from character_options import class_roles, rules
+from character_options.defaults import DEFAULT_SPECIES
+from character_options.editions import BOTH, SEEDED_EDITIONS, edition_q
 from character_options.models import (
     Background,
     CharacterClass,
@@ -20,7 +27,10 @@ from character_options.models import (
     Species,
     Subclass,
 )
-from character_options.srd import iter_srd_modules
+from character_options.srd import iter_srd_modules, module_edition, resolve_edition
+
+# SRD species added to DEFAULT_SPECIES after clubs existed.
+CATCH_UP_SPECIES = ("Goliath",)
 
 
 @dataclass
@@ -35,6 +45,7 @@ class SeedReport:
     conflicts: list = field(default_factory=list)
     lines: list = field(default_factory=list)
     marked_first: int = 0
+    created_species: list = field(default_factory=list)
 
     @property
     def total_added(self):
@@ -42,18 +53,38 @@ class SeedReport:
 
 
 def _collect(attr):
+    """Return (item, module edition) pairs for one data name."""
     items = []
     for module in iter_srd_modules():
-        items.extend(getattr(module, attr, ()))
+        edition = module_edition(module)
+        items.extend((item, edition) for item in getattr(module, attr, ()))
     return items
 
 
-def _seed_features(club, source_field, source, srd_features, report, label):
+def _allowed(edition, editions):
+    return edition == BOTH or edition in editions
+
+
+def _same_edition(queryset, edition):
+    """Limit rows to those an item of `edition` would clash with."""
+    if edition == BOTH:
+        return queryset
+    return queryset.filter(edition_q(edition))
+
+
+def _seed_features(club, source_field, source, srd_features, report, label, inherited, editions):
     """Add the missing features of one source. Existing features are never touched."""
-    existing = list(OptionFeature.objects.for_club(club).filter(**{source_field: source}))
-    names = {f.name.lower() for f in existing}
-    has_subclass_choice = any(f.choice_kind == "subclass" and f.is_active for f in existing)
+    base = OptionFeature.objects.for_club(club).filter(**{source_field: source})
+    existing_by_edition = {}
     for i, srd in enumerate(srd_features):
+        edition = resolve_edition(srd, inherited)
+        if not _allowed(edition, editions):
+            continue
+        if edition not in existing_by_edition:
+            existing_by_edition[edition] = list(_same_edition(base, edition))
+        existing = existing_by_edition[edition]
+        names = {f.name.lower() for f in existing}
+        has_subclass_choice = any(f.choice_kind == "subclass" and f.is_active for f in existing)
         key = srd.name.lower()
         if key in names:
             report.skipped += 1
@@ -84,11 +115,10 @@ def _seed_features(club, source_field, source, srd_features, report, label):
             **{source_field: source},
             sort_order=i * 10,
             is_srd=True,
+            edition=edition,
             **fields,
         )
-        names.add(key)
-        if srd.choice_kind == "subclass":
-            has_subclass_choice = True
+        existing.append(feature)
         report.added["features"] += 1
         report.lines.append(f"  {label}: added feature {srd.name}")
         for j, option in enumerate(srd.options):
@@ -105,7 +135,7 @@ def _find(model, club, name, **extra):
     return model.objects.for_club(club).filter(name__iexact=name, **extra).first()
 
 
-def seed_srd_features(club, apply=True) -> SeedReport:
+def seed_srd_features(club, apply=True, editions=None) -> SeedReport:
     """Add missing SRD features, subclasses and feats to a club.
 
     Args:
@@ -117,22 +147,35 @@ def seed_srd_features(club, apply=True) -> SeedReport:
         SeedReport: counts and lines for the run.
     """
     report = SeedReport()
+    editions = SEEDED_EDITIONS if editions is None else tuple(editions)
     with transaction.atomic():
         for kind, model, attr, source_field in (
             ("Class", CharacterClass, "CLASSES", "character_class"),
             ("Species", Species, "SPECIES", "species"),
             ("Background", Background, "BACKGROUNDS", "background"),
         ):
-            for srd in _collect(attr):
+            for srd, module_ed in _collect(attr):
+                inherited = resolve_edition(srd, module_ed)
                 label = f"{kind}: {srd.name}"
                 option = _find(model, club, srd.name)
+                if option is None and kind == "Species" and srd.name in CATCH_UP_SPECIES:
+                    option = Species.objects.create(
+                        club=club,
+                        name=srd.name,
+                        edition=inherited,
+                        sort_order=DEFAULT_SPECIES.index(srd.name) * 10,
+                    )
+                    report.created_species.append(srd.name)
+                    report.lines.append(f"  Species: created species {srd.name}")
                 if option is None:
                     report.no_match.append(label)
                     continue
-                _seed_features(club, source_field, option, srd.features, report, label)
+                _seed_features(
+                    club, source_field, option, srd.features, report, label, inherited, editions
+                )
                 if source_field == "character_class":
-                    _seed_subclasses(club, option, srd.subclasses, report)
-        _seed_feats(club, report)
+                    _seed_subclasses(club, option, srd.subclasses, report, inherited, editions)
+        _seed_feats(club, report, editions)
         report.marked_first = class_roles.mark_first_class_traits(club)
         if report.marked_first:
             report.lines.append(f"  Marked {report.marked_first} Core Traits as first class only")
@@ -141,9 +184,17 @@ def seed_srd_features(club, apply=True) -> SeedReport:
     return report
 
 
-def _seed_subclasses(club, character_class, srd_subclasses, report):
+def _seed_subclasses(club, character_class, srd_subclasses, report, inherited, editions):
     for i, srd in enumerate(srd_subclasses):
-        subclass = _find(Subclass, club, srd.name, character_class=character_class)
+        edition = resolve_edition(srd, inherited)
+        if not _allowed(edition, editions):
+            continue
+        subclass = _same_edition(
+            Subclass.objects.for_club(club).filter(
+                name__iexact=srd.name, character_class=character_class
+            ),
+            edition,
+        ).first()
         if subclass is None:
             subclass = Subclass.objects.create(
                 club=club,
@@ -152,6 +203,7 @@ def _seed_subclasses(club, character_class, srd_subclasses, report):
                 description=srd.description,
                 sort_order=i * 10,
                 is_srd=True,
+                edition=edition,
             )
             report.added["subclasses"] += 1
             report.lines.append(f"  Class: {character_class.name}: added subclass {srd.name}")
@@ -164,12 +216,19 @@ def _seed_subclasses(club, character_class, srd_subclasses, report):
             srd.features,
             report,
             f"Subclass: {character_class.name} / {srd.name}",
+            edition,
+            editions,
         )
 
 
-def _seed_feats(club, report):
-    for i, srd in enumerate(_collect("FEATS")):
-        if _find(Feat, club, srd.name) is not None:
+def _seed_feats(club, report, editions):
+    for i, (srd, module_ed) in enumerate(_collect("FEATS")):
+        edition = resolve_edition(srd, module_ed)
+        if not _allowed(edition, editions):
+            continue
+        if _same_edition(
+            Feat.objects.for_club(club).filter(name__iexact=srd.name), edition
+        ).exists():
             report.skipped += 1
             continue
         Feat.objects.create(
@@ -181,6 +240,7 @@ def _seed_feats(club, report):
             description=srd.description,
             sort_order=i * 10,
             is_srd=True,
+            edition=edition,
         )
         report.added["feats"] += 1
         report.lines.append(f"  Feat: added {srd.name}")

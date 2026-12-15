@@ -21,6 +21,7 @@ DEFAULT_SPECIES = (
     "Dwarf",
     "Elf",
     "Gnome",
+    "Goliath",
     "Half-Elf",
     "Half-Orc",
     "Halfling",
@@ -28,6 +29,8 @@ DEFAULT_SPECIES = (
     "Orc",
     "Tiefling",
 )
+
+SPECIES_EDITIONS = {"Aasimar": "2024", "Orc": "2024"}
 
 DEFAULT_BACKGROUNDS = (
     "Acolyte",
