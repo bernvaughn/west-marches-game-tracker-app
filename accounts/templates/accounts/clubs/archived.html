@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Club archived - {{ APP_NAME }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="This club is archived." subtitle=archived_club.name %}
+<div class="wm-narrow-block">
+{% include "components/card_open.html" with title="Archived" %}
+<p>This club is archived. It is deleted on {{ delete_on|date:"j F Y" }}.</p>
+{% if can_restore %}
+<form method="post" action="{% url 'accounts:club_restore' archived_club.slug %}" class="wm-form-actions">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-primary">Restore this club</button>
+</form>
+{% endif %}
+<p class="mb-0"><a href="{% url 'home' %}">Back to your clubs</a></p>
+{% include "components/card_close.html" %}
+</div>
+{% endblock %}

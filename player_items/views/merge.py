@@ -9,6 +9,8 @@ from django.urls import reverse
 
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_admin_required
+from accounts.plan_limits import LimitReached
+from items.limits import plan_notice
 
 from ..forms import MergeForm
 from ..models import PlayerItem
@@ -162,10 +164,10 @@ def merge_confirm(request, club_slug):
 
     try:
         resolve(club, entries, target, request.user, mode=form_data["mode"])
-    except ResolveError as exc:
+    except (ResolveError, LimitReached) as exc:
         # Re-render form with error - reconstruct form
         form = MergeForm(form_data, club=club)
-        form.add_error(None, exc)
+        form.add_error(None, plan_notice(exc) if isinstance(exc, LimitReached) else exc)
         form_action = _build_form_action(club_slug, name_keys)
         ctx = _form_context(
             club, entries, form, form_action, modal_title="Merge player-written items"

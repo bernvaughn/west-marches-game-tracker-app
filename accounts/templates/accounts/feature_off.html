@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Feature turned off · {{ APP_NAME }}{% endblock %}
+{% block title %}{% if plan_locked %}Needs Plus{% else %}Feature turned off{% endif %} · {{ APP_NAME }}{% endblock %}
 
 {% block content %}
 <div class="container py-5">
@@ -10,10 +10,17 @@
       <div class="card">
         <div class="card-body text-center py-5">
           {% include "components/icon.html" with name="lock" size="48" class="text-muted mb-3" %}
+          {% if plan_locked %}
+          <h1 class="h3 mb-3">Needs Plus</h1>
+          <div class="text-start mb-3">
+            {% include "partials/plan_notice.html" with message=plan_message %}
+          </div>
+          {% else %}
           <h1 class="h3 mb-3">Feature turned off</h1>
           <p class="lead mb-4">
             The club turned off <strong>{{ feature.label }}</strong>.
           </p>
+          {% endif %}
           <p class="text-muted mb-4">{{ feature.hides }}</p>
 
           {% if is_admin and settings_url %}

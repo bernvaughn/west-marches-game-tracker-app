@@ -23,6 +23,7 @@ from accounts.permissions import (
     club_member_required,
     is_club_admin,
 )
+from accounts.plan_limits import LimitReached, require_room
 from items.models import ClubWeightSettings
 from ledger.models import LedgerEntry, LedgerLine
 from player_characters.classes import prefetch_classes
@@ -222,6 +223,14 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         initial = {"owner": self.membership} if can_pick and self.membership else {}
         form = CharacterForm(request.POST, club=self.club, choose_owner=can_pick, initial=initial)
         if form.is_valid():
+            try:
+                require_room(self.club, "characters")
+            except LimitReached as exc:
+                return render(
+                    request,
+                    "player_characters/characters/form.html",
+                    {"form": form, "title": "New character", "plan_notice": exc.message},
+                )
             character = form.save(commit=False)
             if not can_pick:
                 character.owner = self.membership

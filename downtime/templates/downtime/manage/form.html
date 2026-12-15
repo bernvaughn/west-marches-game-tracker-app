@@ -4,6 +4,7 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/areas/downtime.css' %}">
 {% if action %}{% include "components/page_header.html" with title="Edit "|add:action.name %}{% else %}{% include "components/page_header.html" with title="New downtime action" %}{% endif %}
+{% if limit_message %}{% include "partials/plan_notice.html" with message=limit_message %}{% endif %}
 <section class="mb-4" aria-labelledby="adventure-heading">
   <h2 id="adventure-heading" class="h5">Adventure</h2>
   {% if action and not adventures_allowed %}

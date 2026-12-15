@@ -10,7 +10,7 @@ from django.urls import path
 from django.utils import timezone
 
 from accounts.permissions import club_admin_required
-from accounts.plan_limits import plan_allows
+from accounts.plan_limits import LimitReached, can_add, plan_allows, require_room
 from accounts.scoping import club_get_object_or_404
 from downtime.forms import BaseEntryFormSet, DowntimeActionForm, EntryFormSet
 from downtime.models import DowntimeAction
@@ -42,11 +42,20 @@ def _form_view(request, action):
             BaseEntryFormSet, EntryFormSet(data, instance=instance, prefix="entries", club=club)
         )
     )
+    limit_message = None
+    if action is None and request.method != "POST" and not (check := can_add(club, "town")).ok:
+        limit_message = check.message
     if request.method == "POST":
         valid = [form.is_valid(), entries is None or entries.is_valid()]
         if is_adventure and any(key.startswith("entries-") for key in request.POST):
             form.add_error(None, "Use the adventure builder to edit this action's rewards.")
             valid.append(False)
+        if all(valid) and action is None:
+            try:
+                require_room(club, "town")
+            except LimitReached as exc:
+                limit_message = exc.message
+                valid.append(False)
         if all(valid):
             saved = form.save()
             if entries is not None:
@@ -65,6 +74,7 @@ def _form_view(request, action):
             "action": action,
             "is_adventure": is_adventure,
             "adventures_allowed": plan_allows(club, "adventures"),
+            "limit_message": limit_message,
         },
     )
 

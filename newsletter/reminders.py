@@ -31,6 +31,7 @@ def send_newsletter_reminders() -> int:
         .filter(
             ~Exists(published_post),
             cancelled=False,
+            club__archived_at__isnull=True,
             effective_end__range=(now - timedelta(days=14), now - timedelta(days=2)),
             effective_end__gt=cutoff,
         )

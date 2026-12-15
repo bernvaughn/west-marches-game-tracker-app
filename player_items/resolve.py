@@ -11,6 +11,7 @@ from datetime import date
 
 from django.db import transaction
 
+from accounts.plan_limits import require_room
 from items.models import Item
 from items.values import format_item_value
 from ledger.models import LedgerEntry
@@ -64,6 +65,7 @@ def _resolve_target(club, target: Target) -> Item:
         if matches:
             msg += f" Did you mean: {', '.join(matches)}?"
         raise ResolveError(msg)
+    require_room(club, "items")
     return Item.objects.create(
         club=club,
         name=target.name,

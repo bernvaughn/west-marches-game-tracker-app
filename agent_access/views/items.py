@@ -5,6 +5,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_admin_required
+from accounts.plan_limits import LimitReached, require_room
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.models import Item
 from items.traits import parse_traits
@@ -17,6 +18,7 @@ from ..change_kinds.item import (
     tags_for_apply,
 )
 from ..models import ProposedItem
+from ..services.plan_room import flash_limit
 
 FILTERS = ["pending", "approved", "rejected", "all"]
 
@@ -143,6 +145,12 @@ def proposed_item_approve(request, club_slug, pk):
             transaction.set_rollback(True)
             form.add_error("tags", str(exc.errors.get("tags") or exc))
             return _detail(request, locked, form)
+        try:
+            require_room(request.club, "items")
+        except LimitReached as exc:
+            transaction.set_rollback(True)
+            flash_limit(request, exc.message)
+            return redirect("agent_access:proposed_item_detail", club_slug=club_slug, pk=pk)
         locked = form.save()
         locked.approved_item = Item.objects.create(
             club=request.club,

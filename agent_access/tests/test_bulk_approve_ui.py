@@ -553,3 +553,85 @@ def test_bulk_approve_browser_check(club_admin, club, make_pending_change, live_
 
         context.close()
         browser.close()
+
+
+# ---------------------------------------------------------------------------
+# Confirm step labels (bug: kinds without a name crashed the confirm step)
+# ---------------------------------------------------------------------------
+
+
+def _confirm(client, club, ids):
+    url = reverse("agent_access:change_bulk_confirm", args=[club.slug])
+    return client.post(url, {"change_ids": [str(i) for i in ids]})
+
+
+@pytest.mark.story("A38")
+@pytest.mark.django_db
+def test_confirm_lists_enchantment_update_with_pattern(club_admin_client, club, gm_connection):
+    from agent_access.change_kinds import get as get_kind
+    from items.tests.factories import make_enchantment
+
+    ench = make_enchantment(club, name_pattern="{base} +3")
+    kind = get_kind("enchantment_update")
+    cleaned = kind.validate(club, {"enchantment_id": ench.pk, "flat_cp": 2500})
+    conn = gm_connection[0] if isinstance(gm_connection, tuple) else gm_connection
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="enchantment_update",
+        payload=cleaned,
+        before=kind.snapshot(club, cleaned),
+        status="pending",
+    )
+    response = _confirm(club_admin_client, club, [change.pk])
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert f'value="{change.pk}"' in html
+    assert "Change enchantment" in html
+    assert "{base} +3" in html
+
+
+@pytest.mark.story("A38")
+@pytest.mark.django_db
+def test_confirm_survives_every_registered_kind(club_admin_client, club, make_pending_change):
+    from agent_access.change_kinds import all_kinds
+
+    kinds = all_kinds()
+    assert kinds
+    changes = [make_pending_change(kind=k.key, payload={}) for k in kinds]
+    for chunk_start in range(0, len(changes), BULK_APPROVE_LIMIT):
+        chunk = changes[chunk_start : chunk_start + BULK_APPROVE_LIMIT]
+        response = _confirm(club_admin_client, club, [c.pk for c in chunk])
+        assert response.status_code == 200
+        html = response.content.decode()
+        for change in chunk:
+            assert f'value="{change.pk}"' in html
+
+
+@pytest.mark.story("A38")
+@pytest.mark.django_db
+def test_confirm_row_without_name_shows_kind_label_when_summary_raises(
+    club_admin_client, club, make_pending_change, monkeypatch
+):
+    def boom(change):
+        raise RuntimeError("no summary")
+
+    monkeypatch.setattr("agent_access.services.bulk.change_summary", boom)
+    change = make_pending_change(kind="enchantment_retire", payload={})
+    response = _confirm(club_admin_client, club, [change.pk])
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert f'value="{change.pk}"' in html
+    assert "<strong>Retire enchantment</strong></li>" in html
+
+
+@pytest.mark.story("A38")
+def test_htmx_errors_script_handles_modal_failures():
+    from pathlib import Path
+
+    from django.conf import settings
+
+    js = (Path(settings.BASE_DIR) / "static/js/htmx_errors.js").read_text()
+    assert "htmx:responseError" in js
+    assert "htmx:sendError" in js
+    assert "#app-modal .modal-content" in js

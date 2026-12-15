@@ -5,6 +5,7 @@ This module holds the contract and the service implementation.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 
 from django.db import transaction
@@ -13,6 +14,9 @@ from ..change_kinds import ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable
 from ..change_kinds import get as get_kind
 from ..models import ProposedChange
 from ..services.changes import approve
+from ..summary import change_summary
+
+logger = logging.getLogger(__name__)
 
 BULK_APPROVE_LIMIT = 50
 SESSION_KEY = "wm_bulk_approve_result"
@@ -94,16 +98,49 @@ class BulkResult:
         return cls(approved=approved, refused=refused)
 
 
-def _kind_label_and_name(change: ProposedChange) -> tuple[str, str]:
-    """Return (kind_label, name) for a change, with fallbacks for unknown kinds."""
+def _enchantment_name(change, payload) -> str:
+    """Name pattern of the enchantment a change is about, or an empty string."""
+    state = (change.before or {}).get("state") or {}
+    pattern = state.get("name_pattern") or payload.get("name_pattern")
+    if pattern:
+        return str(pattern)
+    enchantment_id = payload.get("enchantment_id")
+    if enchantment_id:
+        from items.models import Enchantment
+
+        found = Enchantment.objects.filter(club_id=change.club_id, pk=enchantment_id).first()
+        if found:
+            return str(found.name_pattern)
+    return ""
+
+
+def _change_name(change) -> str:
+    payload = change.effective_payload or {}
+    name = payload.get("name") or payload.get("new_name")
+    if not name and change.kind.startswith("enchantment_"):
+        name = _enchantment_name(change, payload)
+    if not name:
+        summary = change_summary(change)
+        if summary and summary != change.kind:
+            name = summary
+    return str(name) if name else ""
+
+
+def row_label(change: ProposedChange) -> tuple[str, str]:
+    """Return (kind_label, name) for a change. Never raises.
+
+    An empty name means the row shows the kind label alone.
+    """
     try:
         kind_label = get_kind(change.kind).label
     except ChangeInvalid:
         kind_label = change.kind
-    name = change.effective_payload.get("name") if change.effective_payload else None
-    if not name:
-        name = kind_label
-    return kind_label, str(name)
+    try:
+        name = _change_name(change)
+    except Exception:
+        logger.exception("Could not label proposed change %s", change.pk)
+        name = ""
+    return kind_label, name
 
 
 def bulk_approve(club, ids, actor) -> BulkResult:
@@ -171,7 +208,7 @@ def bulk_approve(club, ids, actor) -> BulkResult:
 
         # Pre-checks: top-level and pending.
         if change.parent_id:
-            kind_label, name = _kind_label_and_name(change)
+            kind_label, name = row_label(change)
             refused.append(
                 RefusedRow(
                     pk=pk,
@@ -183,7 +220,7 @@ def bulk_approve(club, ids, actor) -> BulkResult:
             continue
 
         if change.status != ProposedChange.Status.PENDING:
-            kind_label, name = _kind_label_and_name(change)
+            kind_label, name = row_label(change)
             refused.append(
                 RefusedRow(
                     pk=pk,
@@ -195,7 +232,7 @@ def bulk_approve(club, ids, actor) -> BulkResult:
             continue
 
         # Approve this change in its own transaction.
-        kind_label, name = _kind_label_and_name(change)
+        kind_label, name = row_label(change)
         try:
             with transaction.atomic():
                 approve(change, actor, edited_raw=None)

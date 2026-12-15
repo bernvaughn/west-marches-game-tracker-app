@@ -47,6 +47,23 @@ class ClubMiddleware:
             raise Http404("No such club")
         request.club = club
         request.membership = membership
+        if club.archived_at is not None:
+            match = getattr(request, "resolver_match", None)
+            if getattr(match, "view_name", None) != "accounts:club_restore":
+                from django.utils import timezone
+
+                from .views.club_archive import can_manage_archive
+
+                delete_on = club.delete_on
+                can_restore = can_manage_archive(request.user, club) and timezone.now() < delete_on
+                request.club = None
+                request.membership = None
+                return render(
+                    request,
+                    "accounts/clubs/archived.html",
+                    {"archived_club": club, "delete_on": delete_on, "can_restore": can_restore},
+                    status=410,
+                )
         return None
 
 
@@ -92,7 +109,7 @@ class FeatureMiddleware:
         # Find the blocking feature: the URL owner's own switch first, then
         # the first disabled requirement of that feature (e.g., newsletter
         # URLs are refused with the Sessions page when sessions is off).
-        from .features import FEATURES_BY_KEY, feature_enabled, url_enabled
+        from .features import FEATURES_BY_KEY, feature_enabled, feature_off_context, url_enabled
 
         blocking_key = None
         if club is not None:
@@ -106,7 +123,7 @@ class FeatureMiddleware:
 
         if blocking_key is not None:
             # Feature (or a requirement) is disabled for this club
-            feature = FEATURES_BY_KEY[blocking_key]
+            context = feature_off_context(club, blocking_key)
 
             # Check if user is club admin or site admin
             is_admin = False
@@ -120,18 +137,13 @@ class FeatureMiddleware:
 
             # Render the feature-off page
             settings_url = None
-            if is_admin and club is not None:
+            if is_admin and club is not None and not context["plan_locked"]:
                 settings_url = reverse("accounts:club_settings", args=[club.slug]) + "#features"
 
             return render(
                 request,
                 "accounts/feature_off.html",
-                {
-                    "feature": feature,
-                    "club": club,
-                    "is_admin": is_admin,
-                    "settings_url": settings_url,
-                },
+                {**context, "is_admin": is_admin, "settings_url": settings_url},
                 status=404,
             )
 

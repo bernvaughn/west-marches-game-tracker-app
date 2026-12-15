@@ -8,7 +8,9 @@ from django.views.decorators.http import require_http_methods
 
 from accounts.htmx import hx_response, is_htmx
 from accounts.permissions import club_member_required
+from accounts.plan_limits import LimitReached
 from accounts.scoping import club_get_object_or_404
+from items.limits import plan_notice
 from items.models import Enchantment, Item
 from player_characters import life
 from player_characters.models import Character
@@ -166,8 +168,11 @@ def magic_pick(request, club_slug, character_pk, slot_pk):
                 return redirect(
                     "starting_equipment:magic_step", club_slug=club_slug, character_pk=character.pk
                 )
-            except ItemNotPickable as exc:
-                flash.error(request, str(exc))
+            except (ItemNotPickable, LimitReached) as exc:
+                flash.error(
+                    request,
+                    plan_notice(exc) if isinstance(exc, LimitReached) else str(exc),
+                )
                 if is_htmx(request):
                     return hx_response(refresh=True)
                 return redirect(

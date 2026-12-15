@@ -22,6 +22,7 @@ from accounts.permissions import (
     club_admin_required,
     club_member_required,
 )
+from accounts.plan_limits import LimitReached, require_room
 from accounts.scoping import club_get_object_or_404
 from ledger.coins import CP_PER_GP, CP_PER_PP, CP_PER_SP
 from player_characters.item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
@@ -38,6 +39,7 @@ from ..availability import where_to_buy as find_where_to_buy
 from ..containers import loot_preview, validate_container_config
 from ..enchanting import GeneratedItemLocked, ensure_hand_editable, is_generated
 from ..forms import ConvertToStackedForm, ItemForm, SlotFormSet
+from ..limits import plan_notice
 from ..magic_types import NONE_LABEL, MagicType
 from ..models import Enchantment, Item, ItemTag
 from ..picker import search_items
@@ -497,6 +499,11 @@ def _grant_enchanted_base(request, magic_request, base_pk, enchantment_pk, choic
         return fail("This request has already been decided.")
     except ItemNotPickable as exc:
         return fail(str(exc))
+    except LimitReached as exc:
+        messages.error(request, plan_notice(exc))
+        if is_htmx(request):
+            return hx_response(refresh=True)
+        return redirect("accounts:message_inbox", club_slug=request.club.slug)
 
     if is_htmx(request):
         return hx_response(
@@ -520,8 +527,12 @@ def _save_and_decide(request, form, magic_request, next_url):
     """Save the item and approve the request in one transaction."""
     try:
         with transaction.atomic():
+            require_room(request.club, "items")
             item = form.save()
             decide_request(magic_request, request.user, approve=True, item=item)
+    except LimitReached as exc:
+        form.add_error(None, plan_notice(exc))
+        return _render_create(request, form, next_url, magic_request)
     except StaleDecision:
         form.add_error(None, "This request has already been decided.")
         return _render_create(request, form, next_url, magic_request)
@@ -583,7 +594,13 @@ class CreateView(ClubScopedMixin, View):
             return _render_create(request, form, next_url, magic_request)
         if magic_request:
             return _save_and_decide(request, form, magic_request, next_url)
-        item = form.save()
+        try:
+            with transaction.atomic():
+                require_room(request.club, "items")
+                item = form.save()
+        except LimitReached as exc:
+            form.add_error(None, plan_notice(exc))
+            return _render_create(request, form, next_url, magic_request)
         if is_htmx(request):
             trigger = {
                 "appModalClose": True,
@@ -716,6 +733,12 @@ def _set_retired(view, pk, value, text):
                 f'"{item.name}" is generated from {", ".join(retired_parts)}. '
                 "Restore it only when both parts are active again.",
             )
+            return redirect("items:detail", club_slug=view.club.slug, pk=item.pk)
+    if not value and item.retired:
+        try:
+            require_room(view.club, "items")
+        except LimitReached as exc:
+            messages.error(view.request, plan_notice(exc))
             return redirect("items:detail", club_slug=view.club.slug, pk=item.pk)
     item.retired = value
     item.save(update_fields=["retired"])

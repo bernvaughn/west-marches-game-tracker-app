@@ -193,8 +193,52 @@ def _disabled_keys(club) -> frozenset[str]:
     return frozenset(k for k in disabled if k in FEATURES_BY_KEY)
 
 
+def _plan_locked_keys(club) -> frozenset[str]:
+    """Feature keys the club's owner plan does not allow (memoized per owner)."""
+    if club is None or getattr(club, "owner_id", None) is None:
+        return frozenset()
+    cached = club.__dict__.get("_plan_locked")
+    if cached is not None and cached[0] == club.owner_id:
+        return cached[1]
+    from . import plan_limits
+
+    keys = frozenset(k for k in FEATURE_KEYS if not plan_limits.plan_allows(club, k))
+    club.__dict__["_plan_locked"] = (club.owner_id, keys)
+    return keys
+
+
+def feature_locked_by_plan(club, key: str) -> bool:
+    """Return True when the club's plan does not allow the feature."""
+    if key not in FEATURES_BY_KEY:
+        raise KeyError(f"Unknown feature key: {key}")
+    return key in _plan_locked_keys(club)
+
+
+def feature_switch_on(club, key: str) -> bool:
+    """Return the stored club switch only, ignoring the plan."""
+    if key not in FEATURES_BY_KEY:
+        raise KeyError(f"Unknown feature key: {key}")
+    return key not in _disabled_keys(club)
+
+
+def feature_off_context(club, key: str) -> dict:
+    """Context for feature_off.html, with the needs-Plus variant when the plan is why."""
+    from . import plan_limits
+
+    feature = FEATURES_BY_KEY[key]
+    locked = feature_locked_by_plan(club, key)
+    return {
+        "feature": feature,
+        "club": club,
+        "plan_locked": locked,
+        "plan_message": plan_limits.needs_plus_message(feature.label) if locked else "",
+    }
+
+
 def feature_enabled(club, key: str) -> bool:
     """Return True if a feature is enabled for a club.
+
+    The club switch must be on and the owner's plan must allow the feature.
 
     Args:
         club: Club instance, or None (treated as all on).
@@ -210,8 +254,7 @@ def feature_enabled(club, key: str) -> bool:
         raise KeyError(f"Unknown feature key: {key}. Always-on areas have no toggle.")
     if club is None:
         return True
-    disabled = _disabled_keys(club)
-    return key not in disabled
+    return key not in _disabled_keys(club) and key not in _plan_locked_keys(club)
 
 
 def town_enabled(club) -> bool:
@@ -237,8 +280,8 @@ def enabled_features(club) -> list[str]:
     """
     if club is None:
         return list(FEATURE_KEYS)
-    disabled = _disabled_keys(club)
-    return [f.key for f in FEATURES if f.key not in disabled]
+    off = _disabled_keys(club) | _plan_locked_keys(club)
+    return [f.key for f in FEATURES if f.key not in off]
 
 
 def set_feature(club, key: str, on: bool) -> bool:
@@ -286,7 +329,9 @@ feature_toggled = Signal()
 
 
 def clubs_with_feature(key: str) -> list["Club"]:
-    """Return the clubs with the feature enabled, ordered by name.
+    """Return the active clubs with the feature enabled, ordered by name.
+
+    Archived clubs and clubs whose plan locks the feature are skipped.
 
     Used by scheduled jobs and management commands to skip clubs where
     a feature is off, in one filter line.
@@ -304,7 +349,8 @@ def clubs_with_feature(key: str) -> list["Club"]:
         raise KeyError(f"Unknown feature key: {key}")
     from .models import Club
 
-    return [club for club in Club.objects.order_by("name") if feature_enabled(club, key)]
+    clubs = Club.objects.filter(archived_at__isnull=True).select_related("owner").order_by("name")
+    return [club for club in clubs if feature_enabled(club, key)]
 
 
 def feature_required(key: str):
@@ -332,11 +378,10 @@ def feature_required(key: str):
 
             if club is not None and not feature_enabled(club, key):
                 # Feature is off for this club
-                feature = FEATURES_BY_KEY[key]
                 return render(
                     request,
                     "accounts/feature_off.html",
-                    {"feature": feature, "club": club},
+                    feature_off_context(club, key),
                     status=404,
                 )
             return view_func(request, *args, **kwargs)

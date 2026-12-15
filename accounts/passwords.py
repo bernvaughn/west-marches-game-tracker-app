@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from .models import Membership, PasswordHistory, User, WhitelistEntry
+from .plan_limits import require_room
 
 TEMPORARY_PASSWORD_TTL = timedelta(days=7)
 
@@ -42,6 +43,8 @@ def get_or_create_member(
     with transaction.atomic():
         temp = None
         user = User.objects.filter(email__iexact=email).first()
+        if user is None or not Membership.objects.filter(user=user, club=club).exists():
+            require_room(club, "players")
         if user is None:
             temp = generate_temporary_password()
             user = User.objects.create_user(

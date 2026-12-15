@@ -47,6 +47,7 @@ from django.views import View
 
 from accounts.mixins import ClubScopedMixin, PermissionMixin
 from accounts.permissions import admin_or_gm_required
+from accounts.plan_limits import LimitReached
 
 from ..enchanting import (
     EnchantingError,
@@ -190,6 +191,8 @@ class EnchantmentResolveView(ClubScopedMixin, PermissionMixin, View):
             )
         except EnchantingError as exc:
             return JsonResponse({"error": str(exc)}, status=422)
+        except LimitReached as exc:
+            return JsonResponse({"error": exc.message}, status=422)
 
         # Record the pick like a normal pick so it sorts first in later searches.
         if request.membership is not None:
