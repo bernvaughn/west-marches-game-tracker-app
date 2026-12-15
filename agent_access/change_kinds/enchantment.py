@@ -1,0 +1,256 @@
+"""Shared rules for enchantment payloads (A54 to A57).
+
+The enchantment kinds (create, update, retire) and the enchanted item kind
+build on these helpers: field validation, tag name resolution, the state
+snapshot used for stale checks, diff rows, the read serializer and the mapping
+from enchanting service errors to ``ChangeInvalid``.
+"""
+
+from items.enchanting import EnchantingError
+from items.models import Enchantment, ItemTag
+from items.rarity import MAGIC
+from items.traits import normalize_traits
+from ledger.coins import format_coins
+
+from ..mcp.limits import MAX_INT, MAX_NAME, MAX_TEXT
+from .base import ChangeInvalid, DiffRow, fmt_value
+
+MAX_CHOICE_LABEL = 100
+
+TAG_FIELDS = ("tags_added", "tags_removed", "require_all", "require_any", "require_none")
+TEXT_FIELDS = ("description", "traits", "gm_details")
+BOOL_FIELDS = ("no_starting_equipment", "cannot_be_removed")
+
+ENCHANTMENT_FIELDS = (
+    "name_pattern",
+    "flat_cp",
+    "rarity",
+    "description",
+    "traits",
+    "gm_details",
+    *TAG_FIELDS,
+    *BOOL_FIELDS,
+    "choice_label",
+    "choices",
+)
+
+RARITY_VALUES = tuple(r.value for r in MAGIC)
+
+DEFAULTS = {
+    "flat_cp": 0,
+    "rarity": "",
+    "description": "",
+    "traits": "",
+    "gm_details": "",
+    **{field: [] for field in TAG_FIELDS},
+    "no_starting_equipment": False,
+    "cannot_be_removed": False,
+    "choice_label": "",
+    "choices": [],
+}
+
+FIELD_LABELS = {
+    "name_pattern": "Name pattern",
+    "flat_cp": "Flat price",
+    "rarity": "Rarity",
+    "description": "Description",
+    "traits": "Traits",
+    "gm_details": "GM details",
+    "tags_added": "Tags added",
+    "tags_removed": "Tags removed",
+    "require_all": "Base needs all of these tags",
+    "require_any": "Base needs any of these tags",
+    "require_none": "Base needs none of these tags",
+    "no_starting_equipment": "Not allowed as starting equipment",
+    "cannot_be_removed": "Cannot be removed",
+    "choice_label": "Choice label",
+    "choices": "Choices",
+}
+
+
+def _fail(field: str, message: str):
+    raise ChangeInvalid(message, errors={field: message})
+
+
+def _clean_text(field: str, value, *, max_len: int = MAX_TEXT) -> str:
+    if not isinstance(value, str):
+        _fail(field, f"{field} must be a string.")
+    value = value.strip()
+    if len(value) > max_len:
+        _fail(field, f"{field} must be at most {max_len} characters.")
+    return value
+
+
+def tag_queryset(club):
+    """Existing, non-retired tags of the club."""
+    return ItemTag.objects.filter(club=club, retired=False)
+
+
+def resolve_tag_names(club, names, field: str) -> list[str]:
+    """Return canonical tag names for ``names``, in the order given.
+
+    Matches the club's non-retired tags case-insensitively. An unknown or
+    retired name, or a duplicate, is refused.
+    """
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        _fail(field, f"{field} must be a list of tag names.")
+    by_lower = {tag.name.lower(): tag.name for tag in tag_queryset(club)}
+    result = []
+    seen = set()
+    for raw in names:
+        name = raw.strip()
+        canonical = by_lower.get(name.lower())
+        if canonical is None:
+            _fail(field, f'{field}: Unknown tag "{name}". Ask a club admin to add it.')
+        if canonical.lower() in seen:
+            _fail(field, f'{field}: Tag "{canonical}" is listed twice.')
+        seen.add(canonical.lower())
+        result.append(canonical)
+    return result
+
+
+def tags_for_names(club, names) -> list[ItemTag]:
+    """The ``ItemTag`` rows for tag names already checked by ``resolve_tag_names``."""
+    by_lower = {tag.name.lower(): tag for tag in tag_queryset(club)}
+    return [by_lower[name.strip().lower()] for name in names]
+
+
+def name_pattern_taken(club, pattern: str, *, exclude_id: int | None = None) -> bool:
+    """True when the club has an enchantment (retired too) with this pattern, ignoring case."""
+    rows = Enchantment.objects.filter(club=club, name_pattern__iexact=pattern.strip())
+    if exclude_id is not None:
+        rows = rows.exclude(pk=exclude_id)
+    return rows.exists()
+
+
+def _clean_name_pattern(value) -> str:
+    pattern = _clean_text("name_pattern", value, max_len=MAX_NAME)
+    if not pattern:
+        _fail("name_pattern", "name_pattern is required.")
+    if pattern.count("{base}") != 1:
+        _fail("name_pattern", "The pattern must contain {base} exactly once.")
+    return pattern
+
+
+def _clean_flat_cp(value) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        _fail("flat_cp", "flat_cp must be a whole number of copper.")
+    if value < 0 or value > MAX_INT:
+        _fail("flat_cp", f"flat_cp must be between 0 and {MAX_INT} copper.")
+    return value
+
+
+def _clean_rarity(value) -> str:
+    if not isinstance(value, str):
+        _fail("rarity", "rarity must be a string.")
+    value = value.strip()
+    if value and value not in RARITY_VALUES:
+        allowed = ", ".join(RARITY_VALUES)
+        _fail("rarity", f"rarity must be blank or one of: {allowed}.")
+    return value
+
+
+def _clean_choices(value) -> list[str]:
+    if not isinstance(value, list) or any(not isinstance(c, str) or not c.strip() for c in value):
+        _fail("choices", "choices must be a list of non-blank strings.")
+    cleaned = [c.strip() for c in value]
+    if len({c.lower() for c in cleaned}) != len(cleaned):
+        _fail("choices", "choices must be unique, ignoring case.")
+    for choice in cleaned:
+        if len(choice) > MAX_NAME:
+            _fail("choices", f"Each choice must be at most {MAX_NAME} characters.")
+    return cleaned
+
+
+def validate_enchantment_fields(club, raw: dict, *, partial: bool = False) -> dict:
+    """Validate the enchantment fields in ``raw`` and return the cleaned values.
+
+    Only keys in ``ENCHANTMENT_FIELDS`` are read; the kind refuses unknown keys.
+    With ``partial=False`` every field is returned (defaults fill the gaps) and
+    ``name_pattern`` is required. With ``partial=True`` only the given keys are
+    checked and returned.
+    """
+    if not isinstance(raw, dict):
+        raise ChangeInvalid("payload must be an object")
+    cleaned: dict = {}
+    if "name_pattern" in raw:
+        cleaned["name_pattern"] = _clean_name_pattern(raw["name_pattern"])
+    elif not partial:
+        _fail("name_pattern", "name_pattern is required.")
+    if "flat_cp" in raw:
+        cleaned["flat_cp"] = _clean_flat_cp(raw["flat_cp"])
+    if "rarity" in raw:
+        cleaned["rarity"] = _clean_rarity(raw["rarity"])
+    for field in TEXT_FIELDS:
+        if field in raw:
+            text = _clean_text(field, raw[field])
+            cleaned[field] = normalize_traits(text) if field == "traits" else text
+    for field in TAG_FIELDS:
+        if field in raw:
+            cleaned[field] = resolve_tag_names(club, raw[field], field)
+    for field in BOOL_FIELDS:
+        if field in raw:
+            if not isinstance(raw[field], bool):
+                _fail(field, f"{field} must be true or false.")
+            cleaned[field] = raw[field]
+    if "choice_label" in raw:
+        cleaned["choice_label"] = _clean_text("choice_label", raw["choice_label"], max_len=100)
+    if "choices" in raw:
+        cleaned["choices"] = _clean_choices(raw["choices"])
+
+    if not partial:
+        for field, default in DEFAULTS.items():
+            cleaned.setdefault(field, list(default) if isinstance(default, list) else default)
+    if "choices" in cleaned and "choice_label" in cleaned:
+        if cleaned["choices"] and not cleaned["choice_label"]:
+            _fail("choice_label", "A choice label is required when choices are set.")
+    return {field: cleaned[field] for field in ENCHANTMENT_FIELDS if field in cleaned}
+
+
+def enchantment_state(enchantment) -> dict:
+    """Snapshot of an enchantment for stale checks. Tags are sorted names."""
+    state = {"id": enchantment.pk, "retired": enchantment.retired}
+    for field in ENCHANTMENT_FIELDS:
+        if field in TAG_FIELDS:
+            state[field] = sorted(getattr(enchantment, field).values_list("name", flat=True))
+        elif field == "choices":
+            state[field] = list(enchantment.choices or [])
+        else:
+            state[field] = getattr(enchantment, field)
+    return state
+
+
+def _format_field(field: str, value) -> str:
+    if field == "flat_cp":
+        return format_coins(value) if value else "—"
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, list):
+        return fmt_value(", ".join(str(v) for v in value))
+    return fmt_value(value)
+
+
+def enchantment_diff_rows(before: dict | None, after: dict | None) -> list[DiffRow]:
+    """One row per field, in a fixed order. A missing side shows as a dash."""
+    before = before or {}
+    after = after or {}
+    rows = []
+    for field in ENCHANTMENT_FIELDS:
+        old = _format_field(field, before[field]) if field in before else "—"
+        new = _format_field(field, after[field]) if field in after else "—"
+        rows.append(DiffRow(FIELD_LABELS[field], old, new))
+    return rows
+
+
+def serialize_enchantment(enchantment, can_see_gm: bool) -> dict:
+    """Read shape of an enchantment. ``gm_details`` is dropped unless the caller sees GM text."""
+    data = enchantment_state(enchantment)
+    data["flat_formatted"] = format_coins(enchantment.flat_cp)
+    if not can_see_gm:
+        data.pop("gm_details", None)
+    return data
+
+
+def enchanting_error_to_invalid(exc: EnchantingError) -> ChangeInvalid:
+    """Map an enchanting service refusal to ``ChangeInvalid`` with the service's message."""
+    return ChangeInvalid(str(exc))

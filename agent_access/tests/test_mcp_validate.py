@@ -15,7 +15,7 @@ from agent_access.models import ProposedChange
 from character_options.models import Background, CharacterClass, Species
 from character_options.services import seed_default_options
 from downtime.models import DowntimeAction
-from items.models import Item
+from items.models import Enchantment, Item
 from player_characters.models import Character
 from quests.models import Quest
 from shops.models import Rotation, Shop
@@ -439,9 +439,25 @@ VALID_SAMPLES = {
         "count": 1,
     },
     "starting_magic_remove": {"template": 1, "min_level": 2, "max_level": 4, "rarity": "common"},
+    # Enchantment kinds: final payload shapes. The real ids come from
+    # _setup_for_kind; these placeholders satisfy the every-kind guard.
+    "enchantment_create": {"name_pattern": "{base} +2", "flat_cp": 5000, "rarity": "uncommon"},
+    "enchantment_update": {"enchantment_id": 1, "flat_cp": 7500},
+    "enchantment_retire": {"enchantment_id": 1},
+    "enchanted_item_create": {"base_item_id": 1, "enchantment_id": 1},
 }
 
 _OPTION_KINDS = {"character_option_create", "character_option_update"}
+
+_ENCHANTMENT_KINDS = {
+    "enchantment_create",
+    "enchantment_update",
+    "enchantment_retire",
+    "enchanted_item_create",
+}
+# Stubs refuse every payload ("not built yet"). Each slice removes its own kind
+# from this set when it lands, so test_validate_valid_sample then covers it.
+_ENCHANTMENT_STUB_KINDS = set(_ENCHANTMENT_KINDS)
 
 _STARTING_KINDS = {
     "starting_class_entry",
@@ -494,6 +510,8 @@ def _setup_for_kind(club, kind_key):
         Rotation.objects.create(club=club, name="Existing Rotation", open_date=date(2026, 1, 1))
     elif kind_key in _STARTING_KINDS:
         return _setup_starting_kind(club, kind_key)
+    elif kind_key in _ENCHANTMENT_KINDS:
+        return _setup_enchantment_kind(club, kind_key)
     elif kind_key in _OPTION_KINDS:
         # The sample connection is a GM only; these kinds need a club admin.
         Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
@@ -502,6 +520,19 @@ def _setup_for_kind(club, kind_key):
         option = Species.objects.create(club=club, name="Old Species")
         return {"option_type": "species", "option_id": option.pk, "name": "New Species"}
     return None
+
+
+def _setup_enchantment_kind(club, kind_key):
+    """Seed a base item and an enchantment; return a valid payload with real ids."""
+    if kind_key == "enchantment_create":
+        return {"name_pattern": "{base} +2", "flat_cp": 5000, "rarity": "uncommon"}
+    base = Item.objects.create(club=club, name="Longsword", value_cp=1500)
+    enchantment = Enchantment.objects.create(club=club, name_pattern="{base} +1", flat_cp=1000)
+    if kind_key == "enchantment_update":
+        return {"enchantment_id": enchantment.pk, "flat_cp": 7500}
+    if kind_key == "enchantment_retire":
+        return {"enchantment_id": enchantment.pk}
+    return {"base_item_id": base.pk, "enchantment_id": enchantment.pk}
 
 
 def _setup_starting_kind(club, kind_key):
@@ -587,7 +618,9 @@ def test_validate_valid_sample(gm_connection, club, kind_key, payload):
     (the static samples above are placeholders kept for the guard test). Their
     per-kind validate behaviour is covered in test_starting_cascade.py.
     """
-    if kind_key in _STARTING_KINDS | _OPTION_KINDS:
+    if kind_key in _ENCHANTMENT_STUB_KINDS:
+        pytest.skip("enchantment stub kinds refuse every payload until their slice lands")
+    if kind_key in _STARTING_KINDS | _OPTION_KINDS | _ENCHANTMENT_KINDS:
         payload = _setup_for_kind(club, kind_key)
     else:
         _setup_for_kind(club, kind_key)
@@ -748,6 +781,18 @@ def test_describe_mcp_read_only_flag(gm_connection):
 # --- Key test: same limits as propose tools ---
 
 PROPOSE_TOOL_LIMITS = [
+    # Enchantment tools: stubs until their slices land; the limits-agreement run
+    # skips them below.
+    *[
+        (tool, field, limit_key, lambda lim: "x" * lim, lambda lim: "x" * (lim + 1))
+        for tool in (
+            "propose_enchantment",
+            "propose_enchantment_update",
+            "propose_enchantment_retire",
+            "propose_enchanted_item",
+        )
+        for field, limit_key in (("note", "max_note"), ("idempotency_key", "max_idempotency_key"))
+    ],
     (
         "propose_downtime_action",
         "name",
@@ -1324,8 +1369,12 @@ def test_validate_agrees_with_propose_tool_limits(
         "propose_starting_level_grant",
         "propose_starting_background_entry",
         "propose_starting_background_entry_remove",
+        "propose_enchantment",
+        "propose_enchantment_update",
+        "propose_enchantment_retire",
+        "propose_enchanted_item",
     }:
-        pytest.skip("starting equipment tool base payload is covered in its own test module")
+        pytest.skip("tool base payload is covered in its own test module")
     _, secret = gm_connection
 
     # Get limits from describe_mcp (via mcp fixture, so real endpoint)
