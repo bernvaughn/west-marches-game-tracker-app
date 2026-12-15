@@ -61,6 +61,7 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     "Dagger": 1,
     "Dart": 0.25,
     "Greatsword": 6,
+    "Flail": 2,
     "Greataxe": 7,
     "Handaxe": 2,
     "Javelin": 2,
@@ -78,9 +79,11 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     "Warhammer": 5,
     # --- Armor (SRD 5.2 Armor table) ---
     "Chain Mail": 55,
+    "Chain Shirt": 20,
     "Leather Armor": 10,
     "Scale Mail": 45,
     "Shield": 6,
+    "Studded Leather Armor": 13,
     "Wooden Shield": 6,
     # --- Adventuring gear (SRD 5.2 Adventuring Gear table) ---
     "Amulet (Holy Symbol)": 1,
@@ -102,7 +105,9 @@ STARTING_EQUIPMENT_WEIGHTS: dict[str, float] = {
     "Mess kit": 1,
     "Mirror": 0.5,
     "Oil (flask)": 1,
+    "Quiver": 1,
     "Ration": 2,
+    "Robe": 4,
     "Scroll Case": 1,
     "Tent": 20,
     "Tinderbox": 1,
@@ -152,6 +157,7 @@ NO_SRD_WEIGHT: dict[str, str] = {
     "Rod (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
     "Staff (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
     "Staff (Druidic Focus)": "SRD lists druidic focus weight as 'varies'",
+    "Sprig of Mistletoe (Druidic Focus)": "SRD lists weight as '—'",
     "Wand (Arcane Focus)": "SRD lists arcane focus weight as 'varies'",
     # Background items with no SRD entry.
     "Alms box": "not listed in the 2024 SRD gear table",
