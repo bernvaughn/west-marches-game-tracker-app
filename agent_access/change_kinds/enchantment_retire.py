@@ -2,7 +2,7 @@
 
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
-from .enchantment import enchantment_state
+from .enchantment import comparable_state, enchantment_state
 from .enchantment_update import STALE, affected_counts, find_enchantment
 
 KIND_KEY = "enchantment_retire"
@@ -35,7 +35,7 @@ def snapshot(club, cleaned: dict) -> dict:
 
 def apply(change, actor):
     enchantment = find_enchantment(change.club, change.before.get("enchantment_id"), lock=True)
-    if enchantment_state(enchantment) != change.before["state"]:
+    if enchantment_state(enchantment) != comparable_state(change.before["state"]):
         raise ChangeInvalid(STALE)
     enchantment.retired = True
     enchantment.save()
@@ -59,7 +59,7 @@ def undo(change, actor) -> None:
     )
     if enchantment is None:
         raise ChangeNotUndoable("The enchantment no longer exists")
-    if enchantment_state(enchantment) != applied["state"]:
+    if enchantment_state(enchantment) != comparable_state(applied["state"]):
         raise ChangeNotUndoable("The enchantment was edited after it was retired")
     enchantment.retired = False
     enchantment.save()

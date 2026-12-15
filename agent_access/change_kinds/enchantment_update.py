@@ -14,6 +14,8 @@ from .enchantment import (
     ENCHANTMENT_FIELDS,
     FIELD_LABELS,
     TAG_FIELDS,
+    comparable_state,
+    convert_legacy_enchantment_traits,
     enchanting_error_to_invalid,
     enchantment_diff_rows,
     enchantment_state,
@@ -97,10 +99,11 @@ def check_fields(enchantment, fields: dict) -> None:
 def validate(club, raw: dict) -> dict:
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
+    enchantment = find_enchantment(club, raw.get("enchantment_id"))
+    raw = convert_legacy_enchantment_traits(club, raw, current=enchantment_state(enchantment))
     unknown = set(raw) - {"enchantment_id", *ENCHANTMENT_FIELDS}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
-    enchantment = find_enchantment(club, raw.get("enchantment_id"))
     given = {key: value for key, value in raw.items() if key != "enchantment_id"}
     if not given:
         raise ChangeInvalid("At least one field to change must be provided.")
@@ -119,10 +122,12 @@ def snapshot(club, cleaned: dict) -> dict:
 
 
 def apply(change, actor):
-    payload = change.effective_payload or {}
     enchantment = find_enchantment(change.club, change.before.get("enchantment_id"), lock=True)
-    if enchantment_state(enchantment) != change.before["state"]:
+    if enchantment_state(enchantment) != comparable_state(change.before["state"]):
         raise ChangeInvalid(STALE)
+    payload = convert_legacy_enchantment_traits(
+        change.club, change.effective_payload or {}, current=enchantment_state(enchantment)
+    )
     given = {key: value for key, value in payload.items() if key != "enchantment_id"}
     if not given:
         raise ChangeInvalid("At least one field to change must be provided.")
@@ -156,9 +161,9 @@ def undo(change, actor) -> None:
     )
     if enchantment is None:
         raise ChangeNotUndoable("The enchantment no longer exists")
-    if enchantment_state(enchantment) != applied["state"]:
+    if enchantment_state(enchantment) != comparable_state(applied["state"]):
         raise ChangeNotUndoable("The enchantment was edited after it was changed")
-    old = change.before["state"]
+    old = comparable_state(change.before["state"])
     if name_pattern_taken(change.club, old["name_pattern"], exclude_id=enchantment.pk):
         raise ChangeNotUndoable(PATTERN_TAKEN)
     if old["name_pattern"] != enchantment.name_pattern:
@@ -181,8 +186,10 @@ def undo(change, actor) -> None:
 
 
 def diff(change) -> list[DiffRow]:
-    before = (change.before or {}).get("state", {})
-    payload = change.effective_payload or {}
+    before = comparable_state((change.before or {}).get("state"))
+    payload = convert_legacy_enchantment_traits(
+        change.club, change.effective_payload or {}, current=before
+    )
     keys = [key for key in ENCHANTMENT_FIELDS if key in payload]
     after = {**before, **{key: payload[key] for key in keys}}
     labels = {FIELD_LABELS[key] for key in keys}

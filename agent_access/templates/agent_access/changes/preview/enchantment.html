@@ -11,7 +11,6 @@
   {% if preview.state.no_starting_equipment %}<dt>Starting equipment</dt><dd>Not allowed</dd>{% endif %}
   {% if preview.state.cannot_be_removed %}<dt>Cannot be removed</dt><dd>Yes</dd>{% endif %}
   {% if preview.state.description %}<dt>Description</dt><dd>{{ preview.state.description|linebreaks }}</dd>{% endif %}
-  {% if preview.state.traits %}<dt>Traits</dt><dd>{{ preview.state.traits }}</dd>{% endif %}
   <dt>Example</dt>
   <dd>
     {% if preview.example_base %}
