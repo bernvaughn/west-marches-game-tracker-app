@@ -1,0 +1,16 @@
+{% if archived %}
+<section class="mt-4">
+{% include "components/card_open.html" with title="Archived clubs" subtitle="These clubs are hidden. Each one is deleted on its delete date." %}
+<ul class="list-unstyled mb-0">
+  {% for row in archived %}
+  <li class="d-flex justify-content-between align-items-center py-2">
+    <span>{{ row.club.name }}<br><span class="text-muted small">Deleted on {{ row.delete_on|date:"j F Y" }}</span></span>
+    {% if row.can_restore %}
+    <form method="post" action="{% url 'accounts:club_restore' row.club.slug %}">{% csrf_token %}<button type="submit" class="btn btn-outline-primary btn-sm">Restore</button></form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% include "components/card_close.html" %}
+</section>
+{% endif %}

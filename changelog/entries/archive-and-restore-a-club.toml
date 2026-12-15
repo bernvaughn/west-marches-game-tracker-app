@@ -1,0 +1,3 @@
+summary = "A club owner can archive a club and restore it within 30 days. Members of an archived club see when it will be deleted."
+audience = "everyone"
+stories = ["U385", "U386"]
