@@ -15,7 +15,9 @@ from player_items.models import PlayerItem
 
 # For every inventory row: name box, actions box, action sizes and whether a word is split.
 MEASURE = """
-() => Array.from(document.querySelectorAll('.wm-sheet-inventory tbody tr')).map(row => {
+() => Array.from(document.querySelectorAll(
+  '.wm-sheet-inventory tbody tr:not(.wm-inventory-divider)'
+)).map(row => {
   const name = row.querySelector('.wm-sheet-item-name');
   const cell = row.querySelector('.wm-row-actions-cell');
   const split = [];
@@ -39,6 +41,18 @@ MEASURE = """
     split, actions,
   };
 })
+"""
+
+
+DIVIDER = """
+() => {
+  const d = document.querySelector('.wm-inventory-divider td');
+  const t = document.querySelector('.wm-sheet-inventory table');
+  if (!d) return null;
+  const b = d.getBoundingClientRect();
+  return {width: b.width, table: t.getBoundingClientRect().width,
+          border: getComputedStyle(d).borderTopWidth};
+}
 """
 
 
@@ -70,9 +84,11 @@ def _open_sheet(live_server, width, shot=None):
             if shot:
                 page.locator(".wm-sheet-inventory").screenshot(path=shot)
             rows = page.evaluate(MEASURE)
+            divider = page.evaluate(DIVIDER)
             scroll_width = page.evaluate("document.documentElement.scrollWidth")
         finally:
             browser.close()
+    _open_sheet.divider = divider
     return rows, scroll_width
 
 
@@ -97,3 +113,13 @@ def test_desktop_rows_keep_actions_beside_the_name(transactional_db, live_server
     assert scroll_width <= 1280
     for row in rows:
         assert row["actionsTop"] < row["nameBottom"], f"{row['name']}: actions moved below"
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 1280])
+def test_divider_shows_across_the_table(transactional_db, live_server, width):
+    _open_sheet(live_server, width)
+    divider = _open_sheet.divider
+    assert divider is not None
+    assert divider["width"] >= divider["table"] - 1
+    assert divider["border"] == "2px"
