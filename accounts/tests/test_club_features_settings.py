@@ -23,6 +23,7 @@ FEATURE_KEYS = [
     "newsletter",
     "pets",
     "graveyard",
+    "multiclassing",
 ]
 
 
@@ -64,7 +65,7 @@ def _features_post_from_form(checked_keys=None, confirm=False):
 
 
 def test_club_admin_get_features_card(club_admin, login, club):
-    """Club admin sees Features card with nine switches and hides text."""
+    """Club admin sees Features card with ten switches and hides text."""
     c = _login(login(club_admin), club_admin)
     url = reverse(CLUB_SETTINGS, args=[club.slug])
     r = c.get(url)
@@ -73,8 +74,8 @@ def test_club_admin_get_features_card(club_admin, login, club):
     # Features card present with id="features"
     assert 'id="features"' in body
     assert "wm-settings-card--secondary" in body
-    # Nine switches
-    assert body.count('role="switch"') == 9
+    # Ten switches
+    assert body.count('role="switch"') == 10
     # Each feature has its hides text
     for feature_key in (
         "shops",
@@ -86,6 +87,7 @@ def test_club_admin_get_features_card(club_admin, login, club):
         "newsletter",
         "pets",
         "graveyard",
+        "multiclassing",
     ):
         from accounts.features import FEATURES_BY_KEY
 
@@ -113,7 +115,7 @@ def test_site_admin_get_features_card(site_admin, login, club):
     assert r.status_code == 200
     body = r.content.decode()
     assert 'id="features"' in body
-    assert body.count('role="switch"') == 9
+    assert body.count('role="switch"') == 10
 
 
 def test_gm_get_settings_403(game_master, login, club):
