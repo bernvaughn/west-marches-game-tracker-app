@@ -3,6 +3,7 @@ from django.utils import timezone
 from accounts.models import Membership
 from player_characters.models import Character
 
+from . import services
 from .models import Encounter, HexMap, Location, LocationCredit, MapRequest, Tile, TileVisit
 from .xp import copy_default_xp_table
 
@@ -10,6 +11,15 @@ LOCATIONS = [
     (1, 0, "Old Watchtower", "1-2"),
     (0, -2, "Wolf Den", "3-4"),
     (-2, 1, "Sunken Shrine", "5-6"),
+]
+TERRAIN = [
+    (0, 0, "plains"),
+    (0, 1, "plains"),
+    (1, 0, "hills"),
+    (0, -2, "forest"),
+    (1, -1, "forest"),
+    (-1, 0, "water"),
+    (-1, 1, "water"),
 ]
 VISITS = {
     "Aria Windrunner": [(0, 0), (1, 0), (0, -2)],
@@ -28,6 +38,9 @@ def seed(club):
         locations[name], _ = Location.objects.get_or_create(
             tile=tile, name=name, defaults={"target_band": band}
         )
+    for q, r, terrain in TERRAIN:
+        if not Tile.objects.filter(map=hex_map, q=q, r=r).exclude(terrain="").exists():
+            services.set_terrain(hex_map, [(q, r)], terrain)
     wolf_den = locations["Wolf Den"]
     if not wolf_den.encounters.exists():
         Encounter.objects.create(location=wolf_den, description="A pack of wolves.")

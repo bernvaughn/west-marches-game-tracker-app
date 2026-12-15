@@ -2,6 +2,7 @@ from django import forms
 from django.utils import timezone
 
 from .models import BANDS, Encounter, HexMap, Location
+from .terrain import Terrain
 
 COLOUR_CHOICES = [
     ("", "Default"),
@@ -55,3 +56,12 @@ class EncounterForm(forms.ModelForm):
     class Meta:
         model = Encounter
         fields = ["date", "description"]
+
+
+class TerrainForm(forms.Form):
+    terrain = forms.ChoiceField(
+        choices=[("", "None"), *Terrain.choices],
+        required=False,
+        label="Terrain",
+        widget=forms.Select(attrs={"class": "form-select form-select-sm w-auto"}),
+    )
