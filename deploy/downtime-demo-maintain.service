@@ -1,0 +1,32 @@
+# Expire old demo sandboxes, then prepare spares. Run by downtime-demo-maintain.timer.
+[Unit]
+Description=Downtime Market demo maintenance
+After=network.target
+
+[Service]
+Type=oneshot
+User=downtime-demo
+Group=downtime-demo
+WorkingDirectory=/srv/app
+EnvironmentFile=/etc/downtime-demo.env
+ExecStart=/srv/app/.venv/bin/python manage.py demo_reap
+ExecStart=/srv/app/.venv/bin/python manage.py demo_prepare
+TimeoutStartSec=5min
+StandardOutput=journal
+StandardError=journal
+
+# Hardening and limits, same as downtime-demo.service
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/downtime-demo
+InaccessiblePaths=/var/lib/downtime /etc/downtime.env -/home/deploy
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+MemoryMax=512M
+CPUQuota=50%
+TasksMax=64
+LimitFSIZE=300M
+IPAddressDeny=any
+IPAddressAllow=localhost

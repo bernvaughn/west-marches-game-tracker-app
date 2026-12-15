@@ -3,6 +3,20 @@
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .shop_buy_list import buy_list_state, buy_mode_label, buy_rate_text
+from .shop_enchantment_lines import (
+    check_fresh as _check_enchantments_fresh,
+)
+from .shop_enchantment_lines import (
+    check_generated,
+    clean_enchantment_line_actions,
+    lines_state,
+    snapshot_lines,
+    undo_lines,
+    write_lines,
+)
+from .shop_enchantment_lines import (
+    diff_rows as _enchantment_rows,
+)
 
 MAX_LINES = 50
 VALID_ACTIONS = {"add", "change", "remove"}
@@ -16,8 +30,7 @@ def _validate_line(line: dict, idx: int) -> None:
         raise ChangeInvalid(msg)
 
     if action == "add":
-        if "item_id" not in line:
-            raise ChangeInvalid(f"Line {idx}: 'add' requires item_id")
+        _validate_add_target(line, idx)
         # Optional fields for add
         for field in ("bundle_units", "quantity", "sell_percent", "buy_percent"):
             if field in line and line[field] is not None:
@@ -58,6 +71,28 @@ def _validate_line(line: dict, idx: int) -> None:
             raise ChangeInvalid(f"Line {idx}: 'remove' requires stock_id")
 
 
+def _validate_add_target(line: dict, idx: int) -> None:
+    """An add line names an item, or a base item plus an enchantment (plus a choice)."""
+    has_item = "item_id" in line
+    base_keys = {"base_item_id", "enchantment_id", "choice"} & set(line)
+    if has_item and base_keys:
+        raise ChangeInvalid(
+            f"Line {idx}: give item_id, or base_item_id with enchantment_id, not both"
+        )
+    if not has_item and not base_keys:
+        raise ChangeInvalid(
+            f"Line {idx}: 'add' requires item_id, or base_item_id with enchantment_id"
+        )
+    if base_keys:
+        if "base_item_id" not in line or "enchantment_id" not in line:
+            raise ChangeInvalid(f"Line {idx}: base_item_id and enchantment_id go together")
+        for field in ("base_item_id", "enchantment_id"):
+            if isinstance(line[field], bool) or not isinstance(line[field], int):
+                raise ChangeInvalid(f"Line {idx}: {field} must be an integer")
+        if not isinstance(line.get("choice", ""), str):
+            raise ChangeInvalid(f"Line {idx}: choice must be text")
+
+
 def _snapshot_stock_line(stock_line) -> dict:
     """Return a snapshot of the editable fields of a ShopStock line."""
     return {
@@ -83,13 +118,15 @@ def validate(club, raw: dict) -> dict:
     - lines: list of line changes (max 50)
     - buy_mode: everything | whitelist | stocked (optional)
     - buy_list: add/change/remove actions on the buy list (optional, max 50)
-    At least one of lines, buy_mode and buy_list is required. Every problem
-    is reported at once in ``errors``.
+    - enchantment_lines: add/change/remove actions on the shop's enchantment
+      lines, keyed by enchantment_id (optional, max 50)
+    At least one of lines, buy_mode, buy_list and enchantment_lines is required.
+    Every problem is reported at once in ``errors``.
     - note: str (optional, max 2000)
 
     Each line is one of:
-    - add: {action: "add", item_id: int,
-      bundle_units?: int, quantity?: int|null,
+    - add: {action: "add", item_id: int | base_item_id: int + enchantment_id: int
+      + choice?: str, bundle_units?: int, quantity?: int|null,
       sell_percent?: int, buy_percent?: int}
     - change: {action: "change", stock_id: int,
       bundle_units?: int, quantity?: int|null,
@@ -121,8 +158,11 @@ def validate(club, raw: dict) -> dict:
     lines = raw.get("lines") or None
     buy_mode = raw.get("buy_mode")
     buy_list = raw.get("buy_list") or None
-    if lines is None and buy_mode is None and buy_list is None:
-        raise ChangeInvalid("lines is required unless buy_mode or buy_list is given.")
+    ench_actions = raw.get("enchantment_lines") or None
+    if lines is None and buy_mode is None and buy_list is None and ench_actions is None:
+        raise ChangeInvalid(
+            "lines is required unless buy_mode, buy_list or enchantment_lines is given."
+        )
 
     errors = {}
     if lines is not None:
@@ -151,6 +191,9 @@ def validate(club, raw: dict) -> dict:
     cleaned_actions = None
     if buy_list is not None:
         cleaned_actions = clean_buy_list_actions(club, shop, buy_list, errors)
+    cleaned_ench = None
+    if ench_actions is not None:
+        cleaned_ench = clean_enchantment_line_actions(club, shop, ench_actions, errors)
 
     if errors:
         raise ChangeInvalid(next(iter(errors.values())), errors=errors)
@@ -162,7 +205,61 @@ def validate(club, raw: dict) -> dict:
         cleaned["buy_mode"] = buy_mode
     if cleaned_actions is not None:
         cleaned["buy_list"] = cleaned_actions
+    if cleaned_ench is not None:
+        cleaned["enchantment_lines"] = cleaned_ench
     return cleaned
+
+
+def _gen_parts(club, line):
+    """Load the base item and enchantment of a base-plus-enchantment line."""
+    from items.models import Enchantment, Item
+
+    base = Item.objects.for_club(club).filter(pk=line["base_item_id"]).first()
+    if base is None:
+        raise ChangeInvalid(f"Unknown base_item_id {line['base_item_id']}")
+    ench = Enchantment.objects.for_club(club).filter(pk=line["enchantment_id"]).first()
+    if ench is None:
+        raise ChangeInvalid(
+            f"Unknown enchantment_id {line['enchantment_id']}. Use list_enchantments to find ids."
+        )
+    return base, ench
+
+
+def _add_info(club, line, item_map):
+    """Return ``(item or None, is_stacked, name, key)`` for an add line.
+
+    The item is None for a base line whose generated item does not exist yet.
+    """
+    from items.enchanting import generated_name
+
+    bundle_units = line.get("bundle_units", 1)
+    if "item_id" in line:
+        item = item_map[line["item_id"]]
+        return item, item.is_stacked, item.name, ("item", item.pk, bundle_units)
+    base, ench = _gen_parts(club, line)
+    existing, choice = check_generated(base, ench, line.get("choice", ""))
+    key = (
+        ("item", existing.pk, bundle_units)
+        if existing
+        else ("gen", base.pk, ench.pk, choice, bundle_units)
+    )
+    return existing, base.is_stacked, generated_name(base, ench, choice), key
+
+
+def _check_add(shop, line, item, is_stacked, name) -> None:
+    """Refuse a duplicate item+bundle line or a non-stacked bundle on an add line."""
+    from shops.models import ShopStock
+
+    bundle_units = line.get("bundle_units", 1)
+    if (
+        item is not None
+        and ShopStock.objects.filter(shop=shop, item=item, bundle_units=bundle_units).exists()
+    ):
+        raise ChangeInvalid(
+            f"This shop already has a bundle of {bundle_units} for {name} (id={item.pk})"
+        )
+    if not is_stacked and bundle_units != 1:
+        raise ChangeInvalid(f"Non-stacked items must have bundle size 1 (item {name})")
 
 
 def _check_lines(club, shop, lines) -> None:
@@ -171,7 +268,10 @@ def _check_lines(club, shop, lines) -> None:
     from shops.models import ShopStock
 
     # Collect item_ids for "add" actions
-    add_item_ids = [line["item_id"] for line in lines if line["action"] == "add"]
+    add_item_ids = [
+        line["item_id"] for line in lines if line["action"] == "add" and "item_id" in line
+    ]
+    item_map = {}
     if add_item_ids:
         items = Item.objects.for_club(club).filter(pk__in=add_item_ids)
         item_map = {item.pk: item for item in items}
@@ -188,6 +288,7 @@ def _check_lines(club, shop, lines) -> None:
     change_stock_ids = [line["stock_id"] for line in lines if line["action"] == "change"]
     remove_stock_ids = [line["stock_id"] for line in lines if line["action"] == "remove"]
     all_existing_stock_ids = change_stock_ids + remove_stock_ids
+    existing_map = {}
     if all_existing_stock_ids:
         existing = ShopStock.objects.filter(
             shop=shop, pk__in=all_existing_stock_ids
@@ -198,47 +299,24 @@ def _check_lines(club, shop, lines) -> None:
             if stock_id not in existing_map:
                 raise ChangeInvalid(f"Stock line {stock_id} does not exist in this shop")
 
-    # Check duplicates on "add" - same item + bundle_units in this shop
-    for line in lines:
-        if line["action"] == "add":
-            item_id = line["item_id"]
-            bundle_units = line.get("bundle_units", 1)
-            if ShopStock.objects.filter(
-                shop=shop, item_id=item_id, bundle_units=bundle_units
-            ).exists():
-                item = item_map[item_id]
-                raise ChangeInvalid(
-                    f"This shop already has a bundle of {bundle_units} for "
-                    f"{item.name} (id={item_id})"
-                )
-
-    # Check non-stacked items require bundle_units=1
-    for line in lines:
-        if line["action"] == "add":
-            item = item_map[line["item_id"]]
-            bundle_units = line.get("bundle_units", 1)
-            if not item.is_stacked and bundle_units != 1:
-                raise ChangeInvalid(f"Non-stacked items must have bundle size 1 (item {item.name})")
-        elif line["action"] == "change":
-            stock_id = line["stock_id"]
-            stock_line = existing_map[stock_id]
-            if "bundle_units" in line:
-                if not stock_line.item.is_stacked and line["bundle_units"] != 1:
-                    raise ChangeInvalid(
-                        f"Non-stacked items must have bundle size 1 (item {stock_line.item.name})"
-                    )
-
-    # Check for duplicate lines in the proposal itself
+    # Check duplicates and bundle sizes on "add", and duplicates inside the proposal
     seen_add = set()
     for line in lines:
         if line["action"] == "add":
-            key = (line["item_id"], line.get("bundle_units", 1))
+            item, is_stacked, name, key = _add_info(club, line, item_map)
+            _check_add(shop, line, item, is_stacked, name)
             if key in seen_add:
-                item = item_map[line["item_id"]]
                 raise ChangeInvalid(
-                    f"Duplicate add for {item.name} with bundle {key[1]} in this proposal"
+                    f"Duplicate add for {name} with bundle {line.get('bundle_units', 1)} "
+                    "in this proposal"
                 )
             seen_add.add(key)
+        elif line["action"] == "change" and "bundle_units" in line:
+            stock_line = existing_map[line["stock_id"]]
+            if not stock_line.item.is_stacked and line["bundle_units"] != 1:
+                raise ChangeInvalid(
+                    f"Non-stacked items must have bundle size 1 (item {stock_line.item.name})"
+                )
 
     seen_change = set()
     for line in lines:
@@ -274,7 +352,12 @@ def _clean_lines(lines) -> list:
     for line in lines:
         cleaned_line = {"action": line["action"]}
         if line["action"] == "add":
-            cleaned_line["item_id"] = line["item_id"]
+            if "item_id" in line:
+                cleaned_line["item_id"] = line["item_id"]
+            else:
+                cleaned_line["base_item_id"] = line["base_item_id"]
+                cleaned_line["enchantment_id"] = line["enchantment_id"]
+                cleaned_line["choice"] = line.get("choice", "").strip()
             for field in ("bundle_units", "quantity", "sell_percent", "buy_percent"):
                 if field in line:
                     cleaned_line[field] = _normalize_value(line[field], field)
@@ -332,7 +415,7 @@ def snapshot(club, cleaned: dict) -> dict:
         if line["action"] == "add":
             add_idx += 1
             key = f"add_{add_idx}"
-            item_id = line["item_id"]
+            item_id = line.get("item_id")
             bundle_units = line.get("bundle_units", 1)
             before[key] = {
                 "action": "add",
@@ -342,6 +425,9 @@ def snapshot(club, cleaned: dict) -> dict:
                 "sell_percent": line.get("sell_percent"),
                 "buy_percent": line.get("buy_percent"),
             }
+            if item_id is None:
+                for field in ("base_item_id", "enchantment_id", "choice"):
+                    before[key][field] = line[field]
             add_mapping[key] = (item_id, bundle_units)
 
     # Store the add_mapping for use in undo
@@ -352,6 +438,8 @@ def snapshot(club, cleaned: dict) -> dict:
             "mode": shop.buy_mode,
             "entries": [_live_entry_percent(shop, a) for a in cleaned.get("buy_list", [])],
         }
+    if "enchantment_lines" in cleaned:
+        before["_enchantment_lines"] = snapshot_lines(shop, cleaned["enchantment_lines"])
 
     return before
 
@@ -471,8 +559,11 @@ def apply(change, actor):
     """
     from django.db import transaction
 
+    from items.enchanting import EnchantingError, get_or_create_generated_item
     from items.models import Item
     from shops.models import Shop, ShopStock
+
+    from .enchantment import enchanting_error_to_invalid
 
     payload = change.effective_payload
     shop_id = payload["shop_id"]
@@ -485,7 +576,10 @@ def apply(change, actor):
             raise ChangeInvalid(f"No shop with id {shop_id} in this club")
 
         # Collect item_ids for "add" actions
-        add_item_ids = [line["item_id"] for line in lines if line["action"] == "add"]
+        add_item_ids = [
+            line["item_id"] for line in lines if line["action"] == "add" and "item_id" in line
+        ]
+        item_map = {}
         if add_item_ids:
             items = Item.objects.for_club(change.club).filter(pk__in=add_item_ids)
             item_map = {item.pk: item for item in items}
@@ -502,6 +596,7 @@ def apply(change, actor):
         existing_stock_ids = [
             line["stock_id"] for line in lines if line["action"] in ("change", "remove")
         ]
+        existing_map = {}
         if existing_stock_ids:
             existing = ShopStock.objects.filter(
                 shop=shop, pk__in=existing_stock_ids
@@ -545,51 +640,46 @@ def apply(change, actor):
                 f"Re-propose with current values. Details: {detail}"
             )
 
-        # Re-check duplicates on "add" - same item + bundle_units in this shop
-        for line in lines:
+        # Resolve each add line to its item, making a generated item when needed.
+        # Re-check duplicates on "add" and non-stacked bundle sizes.
+        add_items = {}
+        for idx, line in enumerate(lines):
             if line["action"] == "add":
-                item_id = line["item_id"]
-                bundle_units = line.get("bundle_units", 1)
-                if ShopStock.objects.filter(
-                    shop=shop, item_id=item_id, bundle_units=bundle_units
-                ).exists():
-                    item = item_map[item_id]
-                    raise ChangeInvalid(
-                        f"This shop already has a bundle of {bundle_units} for "
-                        f"{item.name} (id={item_id})"
-                    )
-
-        # Re-check non-stacked items require bundle_units=1
-        for line in lines:
-            if line["action"] == "add":
-                item = item_map[line["item_id"]]
-                bundle_units = line.get("bundle_units", 1)
-                if not item.is_stacked and bundle_units != 1:
-                    raise ChangeInvalid(
-                        f"Non-stacked items must have bundle size 1 (item {item.name})"
-                    )
-            elif line["action"] == "change":
-                stock_id = line["stock_id"]
-                stock_line = existing_map[stock_id]
-                if "bundle_units" in line:
-                    if not stock_line.item.is_stacked and line["bundle_units"] != 1:
-                        raise ChangeInvalid(
-                            f"Non-stacked items must have bundle size 1 (item "
-                            f"{stock_line.item.name})"
+                if "item_id" in line:
+                    item = item_map[line["item_id"]]
+                else:
+                    base, ench = _gen_parts(change.club, line)
+                    try:
+                        item = get_or_create_generated_item(
+                            base, ench, line.get("choice", ""), actor=actor
                         )
+                    except EnchantingError as exc:
+                        raise enchanting_error_to_invalid(exc) from exc
+                add_items[idx] = item
+                _check_add(shop, line, item, item.is_stacked, item.name)
+            elif line["action"] == "change" and "bundle_units" in line:
+                stock_line = existing_map[line["stock_id"]]
+                if not stock_line.item.is_stacked and line["bundle_units"] != 1:
+                    raise ChangeInvalid(
+                        f"Non-stacked items must have bundle size 1 (item {stock_line.item.name})"
+                    )
 
         buy_targets = _check_buy_fresh(change, shop, payload)
+        ench_actions = payload.get("enchantment_lines") or []
+        ench_targets = _check_enchantments_fresh(
+            change.club, shop, ench_actions, (change.before or {}).get("_enchantment_lines")
+        )
 
         # Apply changes
         applied = {}
         # Track which applied stock_ids correspond to add actions
         add_stock_ids = {}  # stock_id -> (item_id, bundle_units)
 
-        for line in lines:
+        for idx, line in enumerate(lines):
             action = line["action"]
             if action == "add":
-                item_id = line["item_id"]
-                item = item_map[item_id]
+                item = add_items[idx]
+                item_id = item.pk
                 bundle_units = line.get("bundle_units", 1)
                 stock_line = ShopStock.objects.create(
                     shop=shop,
@@ -627,6 +717,8 @@ def apply(change, actor):
         applied["_add_stock_ids"] = add_stock_ids
         if "buy_mode" in payload or "buy_list" in payload:
             applied["_buy"] = _write_buy(shop, payload, buy_targets)
+        if ench_actions:
+            applied["_enchantment_lines"] = write_lines(shop, ench_actions, ench_targets)
 
         change.applied = applied
         change.target = shop
@@ -666,6 +758,7 @@ def undo(change, actor) -> None:
     # Get the add_stock_ids mapping from applied (new way) or build from before (old way)
     add_stock_ids = applied.pop("_add_stock_ids", {})
     buy = applied.get("_buy")
+    ench = applied.get("_enchantment_lines")
     if not add_stock_ids:
         # Fallback: build from before's _add_mapping
         before.get("_add_mapping", {})
@@ -728,9 +821,14 @@ def undo(change, actor) -> None:
     }:
         edited_lines.append("the buy mode or buy list changed after approval")
 
+    if ench is not None and ench["state"] != lines_state(shop):
+        edited_lines.append("the enchantment lines changed after approval")
+
     if edited_lines:
         raise ChangeNotUndoable("Cannot undo: " + "; ".join(edited_lines))
 
+    if ench is not None:
+        undo_lines(shop, ench)
     if buy is not None:
         _undo_buy(shop, buy)
 
@@ -804,6 +902,8 @@ def _get_item_name(item_id, club):
 
 def _resolve_item_ref_for_display(line, change):
     """Return a display string for item_ref or item_id in a stock line."""
+    if "base_item_id" in line or "base_item_ref" in line:
+        return _generated_display(line, change)
     if "item_ref" in line:
         temp_id = line["item_ref"]
         if change.parent_id:
@@ -815,6 +915,30 @@ def _resolve_item_ref_for_display(line, change):
     if item_id:
         return _get_item_name(item_id, change.club)
     return "?"
+
+
+def _generated_display(line, change) -> str:
+    """Name of the item a base-plus-enchantment line makes, or its refs while they are temp ids."""
+    from items.enchanting import generated_name
+    from items.models import Enchantment, Item
+
+    def sibling_name(ref, field):
+        sibling = change.parent.children.filter(temp_id=ref).first() if change.parent_id else None
+        return (sibling.payload or {}).get(field, ref) if sibling else ref
+
+    base = Item.objects.filter(pk=line["base_item_id"]).first() if "base_item_id" in line else None
+    ench = (
+        Enchantment.objects.filter(pk=line["enchantment_id"]).first()
+        if "enchantment_id" in line
+        else None
+    )
+    if base and ench:
+        return generated_name(base, ench, line.get("choice", ""))
+    base_name = base.name if base else sibling_name(line.get("base_item_ref"), "name")
+    ench_name = (
+        ench.name_pattern if ench else sibling_name(line.get("enchantment_ref"), "name_pattern")
+    )
+    return f"{base_name} + {ench_name}"
 
 
 def diff(change) -> list[DiffRow]:
@@ -943,6 +1067,11 @@ def diff(change) -> list[DiffRow]:
             )
 
     rows.extend(_buy_rows(change, payload, before))
+    rows.extend(
+        _enchantment_rows(
+            change, payload.get("enchantment_lines") or [], before.get("_enchantment_lines")
+        )
+    )
     return rows
 
 

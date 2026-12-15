@@ -1,0 +1,42 @@
+# downtime-demo.service — the public demo, a second gunicorn server
+# Install: sudo cp deploy/downtime-demo.service /etc/systemd/system/
+#          sudo systemctl daemon-reload
+#          sudo systemctl enable --now downtime-demo
+# See docs/DEPLOY.md, "Demo instance".
+
+[Unit]
+Description=Downtime Market demo gunicorn server
+After=network.target
+
+[Service]
+User=downtime-demo
+Group=downtime-demo
+WorkingDirectory=/srv/app
+EnvironmentFile=/etc/downtime-demo.env
+# Migrate the demo DB, then end spare sandboxes. The timer builds new spares.
+ExecStartPre=/srv/app/.venv/bin/python manage.py migrate --noinput
+ExecStartPre=/srv/app/.venv/bin/python manage.py shell -c "from django.utils import timezone; from sandbox.models import DemoSandbox; DemoSandbox.objects.filter(claimed_at__isnull=True, ended_at__isnull=True).update(ended_at=timezone.now())"
+ExecStart=/srv/app/.venv/bin/gunicorn config.wsgi:application --workers 1 --bind 127.0.0.1:8001 --timeout 30 --access-logfile - --limit-request-line 2048 --limit-request-fields 50 --limit-request-field_size 4096
+Restart=always
+RestartSec=2
+
+# Hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/downtime-demo
+InaccessiblePaths=/var/lib/downtime /etc/downtime.env -/home/deploy
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+
+# Limits
+MemoryMax=512M
+CPUQuota=50%
+TasksMax=64
+LimitFSIZE=300M
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

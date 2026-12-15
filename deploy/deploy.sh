@@ -16,6 +16,8 @@ REPO_URL=https://github.com/bernvaughn/west-marches-game-tracker-app.git
 ENV_FILE=/etc/downtime.env
 STATE_FILE=/var/lib/downtime/last-deployed-tag
 HEALTH_HOST=app.downtimemarket.com
+DEMO_ENV_FILE=/etc/downtime-demo.env
+DEMO_HEALTH_HOST=demo.downtimemarket.com
 UV=/home/deploy/.local/bin/uv
 LOCK_FILE=/var/lib/downtime/deploy.lock
 
@@ -133,20 +135,22 @@ step "restart service"
 sudo systemctl restart downtime </dev/null
 
 # 8. Poll the health check up to HEALTH_ATTEMPTS times, HEALTH_SLEEP seconds apart.
-step "health check"
-HEALTH_OK=0
-attempt=0
-while [ "$attempt" -lt "$HEALTH_ATTEMPTS" ]; do
-    attempt=$((attempt + 1))
-    body=$(curl -fsS --max-time 5 -H "Host: $HEALTH_HOST" -H "X-Forwarded-Proto: https" http://127.0.0.1:8000/healthz 2>/dev/null </dev/null || true)
-    if [ "$body" = "ok" ]; then
-        HEALTH_OK=1
-        break
-    fi
-    sleep "$HEALTH_SLEEP"
-done
+# Usage: health_ok <port> <host>. Returns 0 when /healthz answers "ok".
+health_ok() {
+    local port="$1" host="$2" attempt=0 body
+    while [ "$attempt" -lt "$HEALTH_ATTEMPTS" ]; do
+        attempt=$((attempt + 1))
+        body=$(curl -fsS --max-time 5 -H "Host: $host" -H "X-Forwarded-Proto: https" "http://127.0.0.1:$port/healthz" 2>/dev/null </dev/null || true)
+        if [ "$body" = "ok" ]; then
+            return 0
+        fi
+        sleep "$HEALTH_SLEEP"
+    done
+    return 1
+}
 
-if [ "$HEALTH_OK" != "1" ]; then
+step "health check"
+if ! health_ok 8000 "$HEALTH_HOST"; then
     fail
 fi
 
@@ -156,4 +160,20 @@ tmp_state=$(mktemp "${STATE_FILE}.tmp.XXXXXX")
 printf '%s' "$TAG" > "$tmp_state"
 mv -f "$tmp_state" "$STATE_FILE"
 echo "Deployed $TAG"
+
+# 10. Demo instance. Only when its env file exists. A failure here only warns:
+# the live deploy is already done and recorded. The unit migrates the demo DB
+# and ends spare sandboxes in ExecStartPre (see downtime-demo.service).
+demo_update() {
+    sudo -n systemctl restart downtime-demo </dev/null || return 1
+    health_ok 8001 "$DEMO_HEALTH_HOST" || return 1
+}
+
+if [ -e "$DEMO_ENV_FILE" ]; then
+    step "demo restart and health check"
+    if ! demo_update; then
+        echo "warning: demo update failed; the live deploy is unaffected" >&2
+        journalctl -u downtime-demo -n 30 --no-pager </dev/null 2>/dev/null || true
+    fi
+fi
 exit 0
