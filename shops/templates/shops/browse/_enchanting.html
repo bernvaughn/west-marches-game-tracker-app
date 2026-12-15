@@ -10,6 +10,7 @@
         <span class="wm-stock-name">{{ line.result_name }}</span>
         {% if line.enchantment.description %}<small class="d-block text-muted">{{ line.enchantment.description }}</small>{% endif %}
         <small class="d-block text-muted wm-enchant-inline">{% if line.enchantment.rarity %}{{ line.enchantment.get_rarity_display }}. {% endif %}{{ line.applies_to }}</small>
+        <small class="d-block text-muted wm-enchant-qty-inline">{% if line.sold_out %}Sold out{% elif line.quantity is None %}Unlimited{% else %}{{ line.quantity }} left{% endif %}</small>
         {% if line.enchantment.choices %}<small class="d-block text-muted">Choose {{ line.enchantment.choice_label }}: {{ line.enchantment.choices|join:", " }}</small>{% endif %}
       </td>
       <td class="wm-col-optional">{{ line.enchantment.get_rarity_display|default:"—" }}</td>
