@@ -12,7 +12,7 @@ def open_work_counts(club, key: str) -> list[tuple[str, int]]:
 
     Args:
         club: Club instance.
-        key: Feature key (one of the nine FEATURES keys).
+        key: Feature key (one of the ten FEATURES keys).
 
     Returns:
         List of (label, count) tuples. Always returns at least one entry
@@ -37,6 +37,8 @@ def open_work_counts(club, key: str) -> list[tuple[str, int]]:
         return [("No open work", 0)]
     elif key == "graveyard":
         return [("No open work", 0)]
+    elif key == "multiclassing":
+        return _multiclassing_open_work(club)
     else:
         return [("Unknown feature", 0)]
 
@@ -163,3 +165,15 @@ def _sessions_open_work(club) -> list[tuple[str, int]]:
     return [
         ("Future sessions", future_count),
     ]
+
+
+def _multiclassing_open_work(club) -> list[tuple[str, int]]:
+    from player_characters.models import CharacterAddedClass
+
+    count = (
+        CharacterAddedClass.objects.filter(character__club=club)
+        .values("character")
+        .distinct()
+        .count()
+    )
+    return [("Characters with more than one class keep them", count)]

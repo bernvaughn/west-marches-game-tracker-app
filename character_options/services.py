@@ -199,6 +199,11 @@ def delete_blockers(kind_slug, option):
         parts.append(f"{picks} recorded pick{'s' if picks != 1 else ''}")
     elif history:
         parts.append("pick history")
+    added = getattr(option, "added_to_characters", None)
+    if added is not None:
+        n = added.values("character").distinct().count()
+        if n:
+            parts.append(f"{n} multiclass character{'s' if n != 1 else ''}")
     if parts:
         return f"Used by {', '.join(parts)}. Archive it instead."
     return None

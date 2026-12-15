@@ -614,13 +614,13 @@ def test_approval_messages_unaffected(club, club_admin, club_features_off):
 
 
 # =============================================================================
-# All nine off: dashboard still returns 200
+# All ten off: dashboard still returns 200
 # =============================================================================
 
 
 @pytest.mark.story("U229")
 def test_dashboard_200_when_all_features_off(club, player, character, login, club_features_off):
-    """Dashboard still returns 200 when all nine features are off."""
+    """Dashboard still returns 200 when all ten features are off."""
     club_features_off(club, *FEATURE_KEYS)
     club.refresh_from_db()
 

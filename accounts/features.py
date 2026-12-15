@@ -1,6 +1,6 @@
 """Feature registry for per-club feature toggles.
 
-This module defines the nine togglable features, their metadata, and URL mappings.
+This module defines the ten togglable features, their metadata, and URL mappings.
 It also provides helper functions and a signal for feature toggle changes.
 """
 
@@ -39,7 +39,7 @@ class Feature:
     requires: tuple[str, ...] = ()
 
 
-# Ordered tuple of all nine features. Order is the display order in settings.
+# Ordered tuple of all ten features. Order is the display order in settings.
 FEATURES: tuple[Feature, ...] = (
     Feature(
         key="shops",
@@ -113,6 +113,14 @@ FEATURES: tuple[Feature, ...] = (
         namespaces=(),
         url_names=("characters:fallen",),
         depends_on="Dead characters remain in ledger and history",
+    ),
+    Feature(
+        key="multiclassing",
+        label="Multiclassing",
+        hides="Adding a new class on level up and on the Classes page",
+        namespaces=(),
+        url_names=(),
+        depends_on="Characters with more than one class keep them",
     ),
 )
 
@@ -222,7 +230,7 @@ def enabled_features(club) -> list[str]:
     """Return the ordered list of enabled feature keys for a club.
 
     Args:
-        club: Club instance, or None (returns all nine keys).
+        club: Club instance, or None (returns all ten keys).
 
     Returns:
         List of feature keys in display order.
