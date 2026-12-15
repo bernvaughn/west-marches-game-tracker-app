@@ -98,6 +98,27 @@
   .wm-chalk-button, .wm-chalk-hourglass { display: none; }
 }
 
+/* Adventure run page (D15, D16) */
+.wm-adventure-run h2, .wm-adventure-run h5 { color: var(--wm-chalk); }
+.wm-adventure-eyebrow { font-size: var(--wm-text-sm); text-transform: uppercase; letter-spacing: .05em; color: var(--wm-chalk-muted) !important; margin: 0 0 .25rem; font-weight: 400; }
+.wm-adventure-prompt-text { font-size: var(--wm-text-2xl); line-height: 1.3; color: var(--wm-chalk); margin: 0; overflow-wrap: anywhere; }
+.wm-adventure-rule { border: 0; border-top: 2px dashed var(--wm-chalk-muted); opacity: 1; margin: 1rem 0; }
+.wm-adventure-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.wm-adventure-choice { background: var(--wm-slate-edge); border: 2px solid var(--wm-chalk-accent); border-radius: var(--wm-radius-md, 6px); padding: .6rem; }
+.wm-adventure-choice-btn { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 44px; padding: .5rem .75rem; border: 0; border-radius: var(--wm-radius-md, 6px); background: var(--wm-chalk-accent); color: var(--wm-slate); font-weight: 700; font-size: var(--wm-text-lg); text-align: left; overflow-wrap: anywhere; }
+button.wm-adventure-choice-btn:hover { background: var(--wm-chalk); }
+button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk); outline-offset: 3px; }
+.wm-adventure-choice.is-locked { border: 2px dashed var(--wm-chalk-muted); }
+.wm-adventure-choice-btn.is-locked { flex-wrap: wrap; background: transparent; color: var(--wm-chalk-muted); cursor: not-allowed; font-weight: 400; }
+.wm-adventure-need { color: var(--wm-chalk); font-weight: 700; }
+.wm-adventure-choice .wm-card-awards, .wm-adventure-choice small { font-size: var(--wm-text-sm); color: var(--wm-chalk-muted); }
+@media (max-width: 575.98px) { .wm-adventure-prompt-text { font-size: var(--wm-text-xl); } }
+@media print {
+  .wm-adventure-choice { background: #fff; border: 1px solid #000; }
+  .wm-adventure-choice-btn { background: #fff; }
+  .wm-adventure-choice-btn svg, .wm-adventure-choice-btn .wm-icon { display: none; }
+}
+
 /* Reward entries (D8) */
 .wm-reward-entry { border: 1px solid var(--wm-border, #ccc); border-radius: var(--wm-radius-md, 6px); padding: var(--wm-space-3, 1rem); margin-bottom: var(--wm-space-3, 1rem); }
 .wm-reward-entry-head { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end; }
