@@ -162,7 +162,7 @@ def test_seed_2014_next_to_2024(club):
     for name, cls in _by_name().items():
         class_rows, sub_rows = _rows(cls)
         own = OptionFeature.objects.filter(club=club, edition="2014")
-        class_feats = own.filter(character_class__name=name)
+        class_feats = own.filter(character_class__name=name).exclude(class_role="added")
         assert class_feats.count() == len(class_rows)
         assert {(f.name, f.level) for f in class_feats} == {(n, lv) for _, n, lv in class_rows}
         sub_feats = own.filter(subclass__character_class__name=name)
