@@ -43,7 +43,7 @@ def _page(client, club, character):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U364")
+@pytest.mark.story("U365")
 def test_subclass_slot_pending_then_offered(club, character, player, login, setup):
     assert any(s.feature == setup["arch"] for s in build.pending_choices(character))
     html = _page(login(player), club, character)
@@ -54,7 +54,7 @@ def test_subclass_slot_pending_then_offered(club, character, player, login, setu
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U364")
+@pytest.mark.story("U365")
 def test_feat_slot_pending_then_offered(club, character, player, login, setup):
     assert any(s.feature == setup["boost"] for s in build.pending_choices(character))
     assert NOT_AVAILABLE in _page(login(player), club, character)
@@ -64,7 +64,7 @@ def test_feat_slot_pending_then_offered(club, character, player, login, setup):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U363")
+@pytest.mark.story("U364")
 def test_defer_and_restore(club, character, setup):
     before = (build.active_features(character), build.choice_slots(character))
     choices.defer_pick(character, setup["arch"], 0, None)
@@ -81,7 +81,7 @@ def test_defer_and_restore(club, character, setup):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U363")
+@pytest.mark.story("U364")
 def test_defer_rejects_made_or_foreign_slot(club, character, setup):
     with pytest.raises(ValidationError):
         choices.defer_pick(character, setup["arch"], 5, None)
@@ -92,7 +92,7 @@ def test_defer_rejects_made_or_foreign_slot(club, character, setup):
 
 
 @pytest.mark.django_db
-@pytest.mark.story("U363")
+@pytest.mark.story("U364")
 def test_record_pick_clears_deferral(club, character, setup):
     sub = Subclass.objects.create(club=club, character_class=setup["cls"], name="Champion")
     choices.defer_pick(character, setup["arch"], 0, None)

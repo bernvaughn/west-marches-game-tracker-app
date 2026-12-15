@@ -5,7 +5,7 @@ from django.urls import reverse
 from accounts.models import Club, Membership
 from downtime import models
 from downtime.tests.factories import make_adventure
-from items.models import Item
+from items.models import Item, ItemTag
 from player_characters.models import Character, SelectedCharacter
 
 pytestmark = pytest.mark.django_db
@@ -183,3 +183,59 @@ def test_earlier_picks_listed(client, club, character, action):
     assert "First prompt" in html
     assert "Go on" in html
     assert "Second prompt" in html
+
+
+@pytest.mark.story("D16")
+def test_item_gate_label_has_one_needs(page, club):
+    key = Item.objects.create(club=club, name="Brass key")
+    run, html = page(
+        {
+            "text": "Door",
+            "choices": [{"label": "Unlock", "gate": {"item_id": key.id}, "goes_to": outcome()}],
+        }
+    )
+    (choice,) = run.current_prompt.choices.all()
+    block = li_for(html, choice)
+    assert block.count("Needs: Brass key") == 1
+    assert "Needs: Needs" not in html
+    assert "lock-fill" in block
+    assert "<button" not in block
+
+
+@pytest.mark.story("D16")
+def test_tag_gate_label_has_no_double_needs(page, club):
+    tag = ItemTag.objects.create(club=club, name="Climbing")
+    run, html = page(
+        {
+            "text": "Door",
+            "choices": [{"label": "Unlock", "gate": {"tag": tag}, "goes_to": outcome()}],
+        }
+    )
+    (choice,) = run.current_prompt.choices.all()
+    block = li_for(html, choice)
+    assert "Needs an item tagged Climbing" in block
+    assert "Needs: Needs" not in html
+
+
+@pytest.mark.story("D16")
+def test_open_choice_is_submit_button_with_arrow(page):
+    run, html = page({"text": "Fork", "choices": [{"label": "Go left", "goes_to": outcome()}]})
+    (choice,) = run.current_prompt.choices.all()
+    block = li_for(html, choice)
+    assert "<button" in block
+    assert "arrow-right-circle-fill" in block
+
+
+@pytest.mark.story("D15")
+def test_prompt_then_rule_then_choices_inside_post_form(page, club):
+    run, html = page(
+        {"text": "Zorp the gate", "choices": [{"label": "Go left", "goes_to": outcome()}]}
+    )
+    assert (
+        html.index("Zorp the gate")
+        < html.index("wm-adventure-rule")
+        < html.index("data-choice-id=")
+    )
+    form_start = html.index('<form method="post" action="/', html.index("wm-adventure-rule"))
+    assert html.index("data-choice-id=") > form_start
+    assert reverse("downtime:adventure_continue", args=[club.slug, run.pk]) in html
