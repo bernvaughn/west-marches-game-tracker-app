@@ -358,7 +358,6 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "name",
         "symbol",
         "description",
-        "traits",
         "details",
         "gm_details",
         "tags",

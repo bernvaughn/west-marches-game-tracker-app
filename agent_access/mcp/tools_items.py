@@ -69,7 +69,6 @@ def propose_item(
     mcp_ctx: Context,
     name: str,
     description: str = "",
-    traits: str = "",
     details: str = "",
     gm_details: str = "",
     symbol: str = "",
@@ -123,9 +122,12 @@ def propose_item(
     Pass leaves_behind_item_id to set the empty item this item leaves behind when
     consumed (same club, not itself, not retired, no loops) and leaves_behind_qty
     for how many per unit consumed (1-99, default 1).
-    `tags` is a list of existing club tag names (case-insensitive; see list_item_tags).
-    An unknown or retired name is refused; agents cannot create tags. The list
-    replaces the item's tags.
+    `tags` is a list of tag names, 1-40 characters each. A name that matches a club
+    tag (ignoring case) uses that tag; see list_item_tags. A name no tag has yet is
+    shown as new and becomes a tag only when a club admin approves. A retired tag is
+    refused unless the item already has it. The list replaces the item's tags. Tags
+    drive shop departments, buy lists, enchantment rules and adventure gates, so
+    prefer an existing tag.
     """
     name = (name or "").strip()
     if not name:
@@ -134,7 +136,6 @@ def propose_item(
         raise ToolError(f"name must be at most {MAX_NAME} characters.")
     for label, text in (
         ("description", description),
-        ("traits", traits),
         ("details", details),
         ("gm_details", gm_details),
     ):
@@ -150,8 +151,6 @@ def propose_item(
     raw = {"name": name}
     if description:
         raw["description"] = description
-    if traits:
-        raw["traits"] = traits
     if details:
         raw["details"] = details
     if gm_details:
@@ -218,7 +217,6 @@ def propose_item_update(
     mcp_ctx: Context,
     name: str = "",
     description: str | None = None,
-    traits: str | None = None,
     details: str | None = None,
     gm_details: str | None = None,
     symbol: str | None = None,
@@ -278,9 +276,12 @@ def propose_item_update(
     club, not itself, not retired, no loops); send blank ("") to clear it. Unset
     (None) keeps the current value. leaves_behind_qty is how many of the empty
     item each consumed unit leaves (1-99, default 1).
-    `tags` is a list of existing club tag names (case-insensitive; see list_item_tags).
-    An unknown or retired name is refused; agents cannot create tags. The list
-    replaces the item's tags.
+    `tags` is a list of tag names, 1-40 characters each. A name that matches a club
+    tag (ignoring case) uses that tag; see list_item_tags. A name no tag has yet is
+    shown as new and becomes a tag only when a club admin approves. A retired tag is
+    refused unless the item already has it. The list replaces the item's tags. Tags
+    drive shop departments, buy lists, enchantment rules and adventure gates, so
+    prefer an existing tag.
     Omit `tags` to keep them; send [] to clear them. A generated (enchanted) item
     cannot be changed; its tags come from its base and enchantment.
     """
@@ -297,8 +298,6 @@ def propose_item_update(
     raw = {"name": name}
     if description is not None:
         raw["description"] = description
-    if traits is not None:
-        raw["traits"] = traits
     if details is not None:
         raw["details"] = details
     if gm_details is not None:

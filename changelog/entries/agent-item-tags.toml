@@ -1,0 +1,5 @@
+summary = "Agents read and propose item tags instead of traits. An agent can suggest a new tag, and it is created only when an admin approves."
+audience = "gm"
+stories = ["A73"]
+agent_tools = ["propose_item", "propose_item_update", "search_items", "get_item"]
+agent_fields = ["get_item.tags", "search_items.tags"]

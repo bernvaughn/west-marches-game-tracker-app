@@ -16,6 +16,7 @@ MAX_NAME = 200
 MAX_OPTION_NAME = 60
 MAX_DESCRIPTION = 5000
 MAX_TEXT = MAX_DESCRIPTION
+MAX_TAG_NAME = 40
 MAX_NOTE = 2000
 MAX_IDEMPOTENCY_KEY = 200
 MAX_PENDING_PER_CONNECTION = 20
@@ -73,8 +74,11 @@ ENCHANTMENT_KIND_TOOLS = {
 }
 
 ENCHANTMENT_TAG_RULE = (
-    "Tags name existing club tags that are not retired, matched without regard to case. "
-    "Read them with list_item_tags. Agents cannot create tag names: ask a club admin. "
+    "Tag lists on enchantments (tags_added, tags_removed, require_all, require_any, "
+    "require_none) name existing club tags that are not retired, matched without regard "
+    "to case. Read them with list_item_tags. Agents cannot create tag names there: ask a "
+    "club admin. Only propose_item and propose_item_update may name a new tag, and it is "
+    "created only when a club admin approves. "
     "On propose_item_update, omit tags to keep them and send [] to clear them."
 )
 
@@ -218,6 +222,7 @@ LIMITS = {
     "max_option_name": MAX_OPTION_NAME,
     "max_description": MAX_DESCRIPTION,
     "max_text": MAX_TEXT,
+    "max_tag_name": MAX_TAG_NAME,
     "max_note": MAX_NOTE,
     "max_idempotency_key": MAX_IDEMPOTENCY_KEY,
     "max_pending_per_connection": MAX_PENDING_PER_CONNECTION,
@@ -261,6 +266,7 @@ FIELD_LIMITS = {
     "name": "max_name",
     "description": "max_text",
     "traits": "max_text",
+    "tags": "max_tag_name",
     "details": "max_text",
     "gm_details": "max_text",
     "keeper_description": "max_text",
