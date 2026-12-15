@@ -1,1 +1,51 @@
-/* Styles for build_features. A later slice fills this in. */
+/* Features panel on the character sheet. */
+.wm-build-group-title {
+  font-size: 1rem;
+  margin: 0.75rem 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.wm-build-feature-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wm-build-feature {
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--bs-border-color, #dee2e6);
+  overflow-wrap: anywhere;
+}
+
+.wm-build-feature p {
+  margin: 0;
+}
+
+.wm-build-desc {
+  margin-top: 0.25rem;
+}
+
+.wm-build-features summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.wm-build-credit {
+  margin-top: 0.75rem;
+}
+
+@media print {
+  .wm-build-features {
+    break-inside: auto;
+  }
+
+  .wm-build-feature {
+    break-inside: avoid;
+    border-color: #000;
+  }
+
+  .wm-build-features,
+  .wm-build-features a {
+    color: #000;
+  }
+}
