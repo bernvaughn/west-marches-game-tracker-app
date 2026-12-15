@@ -34,6 +34,7 @@ FEATURE_KEYS = (
     "choice_kind",
     "choice_count",
     "choice_from",
+    "class_role",
     "options",
 )
 _LIST_KEYS = ("grants_skills", "grants_saves", "choice_from")
@@ -91,8 +92,14 @@ def feature_fields(feature) -> dict:
         "choice_kind": feature.choice_kind,
         "choice_count": feature.choice_count,
         "choice_from": list(feature.choice_from or []),
+        "class_role": feature.class_role,
         "options": option_rows(feature),
     }
+
+
+def _state(d):
+    """Default class_role to any in a state stored before the field existed."""
+    return {**d, "class_role": d.get("class_role", "any")} if d else d
 
 
 def find_feature(club, feature_id):
@@ -118,6 +125,8 @@ def _check_extras(raw, errors):
         errors["description"] = "Description must be text."
     if "name" in raw and not isinstance(raw["name"], str):
         errors["name"] = "Name is required."
+    if "class_role" in raw and not isinstance(raw["class_role"], str):
+        errors["class_role"] = "Class role must be text."
     for key in _LIST_KEYS:
         if key in raw and not isinstance(raw[key], list):
             errors[key] = f"{key} must be a list."
@@ -225,10 +234,11 @@ def validate_create(club, raw: dict) -> dict:
         "choice_kind": "",
         "choice_count": 0,
         "choice_from": [],
+        "class_role": "any",
     }
     fields.update({k: raw[k] for k in FEATURE_KEYS if k in raw and k != "options"})
     fields = _normalise(fields)
-    if not any(k in errors for k in ("name", "description", *_LIST_KEYS)):
+    if not any(k in errors for k in ("name", "description", "class_role", *_LIST_KEYS)):
         _rule_errors(club, source, fields, errors)
     options = None
     if "options" in raw:
@@ -319,7 +329,7 @@ def undo_create(change, actor) -> None:
     feature = find_feature(change.club, (change.applied or {}).get("feature_id"))
     if feature is None:
         raise ChangeNotUndoable("The feature no longer exists")
-    if feature_fields(feature) != change.applied:
+    if feature_fields(feature) != _state(change.applied):
         raise ChangeNotUndoable("The feature was edited after it was added")
     blocked = _pick_message(feature, "The feature")
     if blocked:
@@ -332,6 +342,12 @@ def undo_create(change, actor) -> None:
 
 
 # --- diff helpers ---
+
+
+def _role_text(role) -> str:
+    from character_options import rules
+
+    return dict(rules.CLASS_ROLES).get(role or "any", str(role))
 
 
 def _yes_no(value) -> str:
@@ -404,6 +420,7 @@ def diff_create(change) -> list[DiffRow]:
         DiffRow("Source", "—", _source_text(p)),
         DiffRow("Name", "—", fmt_value(p.get("name"))),
         DiffRow("Level", "—", str(p.get("level"))),
+        DiffRow("Class role", "—", _role_text(p.get("class_role"))),
         DiffRow("Description", "—", fmt_value(p.get("description"))),
         DiffRow("Sort order", "—", "End of list" if sort_order is None else str(sort_order)),
         DiffRow("Active", "—", _yes_no(p.get("is_active", True))),
@@ -449,7 +466,7 @@ def validate_update(club, raw: dict) -> dict:
         merged = {k: current[k] for k in _SCALAR_KEYS}
         merged.update({k: raw[k] for k in _SCALAR_KEYS if k in raw})
         merged = _normalise(merged)
-        if not any(k in errors for k in ("name", "description", *_LIST_KEYS)):
+        if not any(k in errors for k in ("name", "description", "class_role", *_LIST_KEYS)):
             _rule_errors(club, feature.source, merged, errors, instance=feature)
         final_options = options
         if final_options is None and "options" not in raw:
@@ -535,9 +552,10 @@ def apply_update(change, actor):
     feature = find_feature(change.club, payload["feature_id"])
     if feature is None:
         raise ChangeInvalid(f"No feature with id {payload['feature_id']}.")
-    if feature_fields(feature) != change.before:
+    before = _state(change.before)
+    if feature_fields(feature) != before:
         raise ChangeInvalid(CHANGED_MESSAGE)
-    merged = {k: change.before[k] for k in _SCALAR_KEYS}
+    merged = {k: before[k] for k in _SCALAR_KEYS}
     merged.update({k: payload[k] for k in _SCALAR_KEYS if k in payload})
     _recheck(change, feature.source, merged, instance=feature)
     with transaction.atomic():
@@ -563,9 +581,9 @@ def undo_update(change, actor) -> None:
     feature = find_feature(change.club, change.effective_payload["feature_id"])
     if feature is None:
         raise ChangeNotUndoable("The feature no longer exists")
-    if feature_fields(feature) != change.applied:
+    if feature_fields(feature) != _state(change.applied):
         raise ChangeNotUndoable("The feature was edited after it was approved")
-    before = change.before
+    before = _state(change.before)
     old_ids = {o["option_id"] for o in before["options"]}
     created = [o for o in feature.options.all() if o.pk not in old_ids]
     for option in created:
@@ -602,6 +620,10 @@ def diff_update(change) -> list[DiffRow]:
     ]
     if "level" in p:
         rows.append(DiffRow("Level", str(b.get("level")), str(p["level"])))
+    if "class_role" in p:
+        rows.append(
+            DiffRow("Class role", _role_text(b.get("class_role")), _role_text(p["class_role"]))
+        )
     if "description" in p:
         rows.append(
             DiffRow("Description", fmt_value(b.get("description")), fmt_value(p["description"]))

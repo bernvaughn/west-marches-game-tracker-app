@@ -154,6 +154,7 @@ def test_features_order_and_fields(call, secret, sources):
         "choice_kind",
         "choice_count",
         "choice_from",
+        "class_role",
         "options",
     }
     style = rows[2]

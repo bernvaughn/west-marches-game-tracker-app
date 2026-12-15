@@ -35,6 +35,7 @@
               <a href="{{ edit_url }}">{{ row.name }}</a>
               {% if row.is_srd %}<span class="badge bg-info text-dark ms-2">SRD</span>{% endif %}
               {% if not row.is_active %}<span class="badge bg-secondary ms-2">Archived</span>{% endif %}
+              {% if row.class_role != "any" %}<span class="badge bg-light text-dark border ms-2">{{ row.get_class_role_display }}</span>{% endif %}
             </td>
             <td class="wm-col-optional">{% for part in row.summary %}<div class="wm-text-sm">{{ part }}</div>{% empty %}-{% endfor %}</td>
             <td class="actions wm-row-actions-cell">
