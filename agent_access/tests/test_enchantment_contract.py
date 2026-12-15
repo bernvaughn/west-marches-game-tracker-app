@@ -33,7 +33,6 @@ STUB_KINDS = [
     "enchantment_create",
     "enchantment_update",
     "enchantment_retire",
-    "enchanted_item_create",
 ]
 
 
@@ -266,7 +265,6 @@ def test_stub_kind_is_registered_and_refuses(club, key):
         ("propose_enchantment", {"name_pattern": "{base} +1"}),
         ("propose_enchantment_update", {"enchantment_id": 1, "flat_cp": 5}),
         ("propose_enchantment_retire", {"enchantment_id": 1}),
-        ("propose_enchanted_item", {"base_item_id": 1, "enchantment_id": 1}),
     ],
 )
 def test_stub_tool_refuses_and_creates_nothing(mcp, gm_connection, tool_name, kwargs):
