@@ -20,8 +20,26 @@
   </tbody>
 </table>
 </div>
-{% elif not preview.buy_mode_label and not preview.buy_list %}
+{% elif not preview.buy_mode_label and not preview.buy_list and not preview.enchantment_rows %}
 <p class="text-muted">No stock lines.</p>
+{% endif %}
+{% if preview.enchantment_rows %}
+<h3>Enchantment lines</h3>
+<div class="wm-table-scroll">
+<table class="table table-sm table-striped wm-data-table wm-agent-table">
+  <thead><tr><th>Action</th><th>Enchantment</th><th>Before</th><th>Quantity</th><th>Sell %</th><th>Buy %</th></tr></thead>
+  <tbody>
+  {% for row in preview.enchantment_rows %}
+    <tr>
+      <td>{{ row.action }}</td>
+      <td>{{ row.name }}</td>
+      <td>{{ row.before }}</td>
+      {% if row.removed %}<td colspan="3">— (removed)</td>{% else %}<td>{{ row.quantity }}</td><td>{{ row.sell }}</td><td>{{ row.buy }}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
 {% endif %}
 {% if preview.buy_mode_label %}<p>Buy mode: {{ preview.buy_mode_label }}</p>{% endif %}
 {% if preview.buy_list %}

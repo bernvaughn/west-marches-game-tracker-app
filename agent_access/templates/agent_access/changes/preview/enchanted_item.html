@@ -1,0 +1,9 @@
+{% include "components/card_open.html" with title=preview.title %}
+{% if preview.note %}<p>{% include "components/badge.html" with status="neutral" text=preview.note %}</p>{% endif %}
+{% if preview.refs %}
+<p>Base item: {{ preview.refs.base }}<br>Enchantment: {{ preview.refs.enchantment }}{% if preview.refs.choice %}<br>Choice: {{ preview.refs.choice }}{% endif %}</p>
+<p class="text-muted">The result item is made when this bundle is approved.</p>
+{% else %}
+{% with weight_precision=2 %}{% include "items/_details_body.html" with item=preview.item proposed_tags=preview.proposed_tags %}{% endwith %}
+{% endif %}
+{% include "components/card_close.html" %}
