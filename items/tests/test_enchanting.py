@@ -273,13 +273,11 @@ def test_generated_fields_copy_weight_symbol_and_flags(club):
 
 
 def test_generated_fields_merge_text_base_then_enchantment(club):
-    base = _item(club, "Armor", description="A shirt.", traits="Light.", gm_details="GM note.")
-    enchantment = make_enchantment(
-        club, description="It shimmers.", traits="Cold iron.", gm_details="Secret."
-    )
+    base = _item(club, "Armor", description="A shirt.", gm_details="GM note.")
+    enchantment = make_enchantment(club, description="It shimmers.", gm_details="Secret.")
     fields = generated_fields(base, enchantment)
     assert fields["description"] == "A shirt.\n\nIt shimmers."
-    assert fields["traits"] == "Light.\n\nCold iron."
+    assert "traits" not in fields
     assert fields["gm_details"] == "GM note.\n\nSecret."
     # An empty enchantment part leaves the base text alone.
     plain = make_enchantment(club, name_pattern="{base} +2")

@@ -8,7 +8,6 @@ import pytest
 
 from agent_access import change_kinds
 from agent_access.change_kinds import ChangeInvalid, ChangeKind
-from agent_access.change_kinds import get as get_kind
 from agent_access.change_kinds.bundle import FLAT_KEYS, REF_SPECS, flat_to_children
 from agent_access.change_kinds.bundle import propose_bundle as propose_bundle_svc
 from agent_access.change_kinds.enchantment import (
@@ -22,16 +21,11 @@ from agent_access.change_kinds.enchantment import (
     tags_for_names,
     validate_enchantment_fields,
 )
-from agent_access.models import ProposedChange
 from agent_access.services.changes import approve
 from items import enchanting
 from items.models import Enchantment, Item, ItemTag
 
 pytestmark = [pytest.mark.django_db]
-
-STUB_KINDS = [
-    "enchanted_item_create",
-]
 
 
 @pytest.fixture
@@ -241,34 +235,6 @@ def test_enchanting_errors_map_to_change_invalid(exc):
     mapped = enchanting_error_to_invalid(exc)
     assert isinstance(mapped, ChangeInvalid)
     assert str(mapped) == str(exc)
-
-
-# --- Stubs ---
-
-
-@pytest.mark.story("A54")
-@pytest.mark.parametrize("key", STUB_KINDS)
-def test_stub_kind_is_registered_and_refuses(club, key):
-    kind = get_kind(key)
-    assert kind.feature is None
-    assert not kind.club_admin_only
-    with pytest.raises(ChangeInvalid, match="not built yet"):
-        kind.validate(club, {})
-
-
-@pytest.mark.story("A54")
-@pytest.mark.parametrize(
-    "tool_name,kwargs",
-    [
-        ("propose_enchanted_item", {"base_item_id": 1, "enchantment_id": 1}),
-    ],
-)
-def test_stub_tool_refuses_and_creates_nothing(mcp, gm_connection, tool_name, kwargs):
-    _, secret = gm_connection
-    _, body = mcp(secret, tool_name, **kwargs)
-    text = str(body)
-    assert "not built yet" in text
-    assert ProposedChange.objects.count() == 0
 
 
 # --- Bundle wiring ---

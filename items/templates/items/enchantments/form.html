@@ -59,16 +59,6 @@
 
     <div class="col-12">
       <div class="mb-3">
-        <label for="{{ form.traits.id_for_label }}" class="form-label">{{ form.traits.label }}</label>
-        {{ form.traits }}
-        {% if form.traits.errors %}
-        <div class="text-danger mt-1">{{ form.traits.errors }}</div>
-        {% endif %}
-      </div>
-    </div>
-
-    <div class="col-12">
-      <div class="mb-3">
         <label for="{{ form.gm_details.id_for_label }}" class="form-label">{{ form.gm_details.label }}</label>
         {{ form.gm_details }}
         {% if form.gm_details.errors %}

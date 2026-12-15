@@ -209,6 +209,8 @@ def test_get_item_all_fields_present(mcp_call, gm_connection, club):
         "base_item_name": None,
         "enchantment": None,
         "enchantment_choice": None,
+        "enchantment_id": None,
+        "tags": [],
     }
     assert data == expected
 

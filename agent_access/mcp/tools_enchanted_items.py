@@ -1,4 +1,4 @@
-"""Agent tool: propose an enchanted item (A56). Stub: a later slice builds the kind."""
+"""Agent tool: propose an enchanted item (A55)."""
 
 from functools import partial
 from typing import Any
@@ -24,8 +24,12 @@ def propose_enchanted_item(
     """Propose an enchanted item: one base item with one enchantment.
 
     `choice` is one of the enchantment's choices, when it has any. The price
-    adds the enchantment's flat copper price to the base item's price. Nothing
-    changes until a club admin approves it.
+    adds the enchantment's flat copper price (per unit) to the base item's
+    price; the diff shows the result name and value in copper. If the item
+    already exists, approval reuses it. The base must be eligible and not
+    retired, the enchantment must not be retired, and the generated name must
+    not clash with another item; these are refused with the site's message.
+    Nothing changes until a club admin approves it.
 
     Limits: note 2000 chars, idempotency_key 200 chars.
     """

@@ -1,0 +1,3 @@
+summary = "Item traits are now item tags. Bracketed values and long traits moved into the item description."
+audience = "everyone"
+stories = ["U323"]

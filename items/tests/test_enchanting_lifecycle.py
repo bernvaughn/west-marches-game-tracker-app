@@ -179,7 +179,6 @@ def test_base_form_update_syncs_generated(club):
         "name": "Greatsword",
         "symbol": "",
         "description": "",
-        "traits": "",
         "details": "",
         "gm_details": "",
         "rarity": "",
@@ -229,7 +228,6 @@ def test_admin_change_form_syncs_generated(club):
             "name": "Greatsword",
             "symbol": "",
             "description": "",
-            "traits": "",
             "details": "",
             "gm_details": "",
             "rarity": "",
@@ -410,15 +408,14 @@ def test_enchantment_rarity_edit_syncs(club):
 
 
 def test_enchantment_text_edit_syncs(club):
-    base = _base(club, "Armor", description="A shirt.", traits="Light.")
-    ench = _ench(club, description="It shimmers.", traits="Cold iron.")
+    base = _base(club, "Armor", description="A shirt.")
+    ench = _ench(club, description="It shimmers.")
     generated = make_generated_item(base, ench)
 
     ench.description = "It glows."
     ench.save()
     generated.refresh_from_db()
     assert generated.description == "A shirt.\n\nIt glows."
-    assert generated.traits == "Light.\n\nCold iron."
 
 
 def test_enchantment_flags_edit_syncs(club):
@@ -666,7 +663,6 @@ def test_admin_post_refuses_generated(club):
         "name": "Hacked",
         "symbol": "",
         "description": "",
-        "traits": "",
         "details": "",
         "gm_details": "",
         "rarity": "",
