@@ -7,8 +7,9 @@ from items.weights import format_item_weight, format_weight, item_weight_exact, 
 from ledger.coins import display_parts, format_coins
 from ledger.services import coin_balance, held_coins, held_items, item_quantities
 
+from . import classes
 from .life import can_act
-from .models import ABILITIES, ABILITY_GROUPS
+from .models import ABILITIES, ABILITY_GROUPS, CharacterLevelChange
 from .xp_levels import MAX_LEVEL, level_for_xp, next_threshold, progress_fraction
 
 DASH = "—"
@@ -131,7 +132,49 @@ def xp_progress(character):
         progress["xp_label"] = f"{xp:,} / {threshold:,} XP to level {xp_level + 1}"
     else:
         progress["xp_label"] = f"{xp:,} XP (level {MAX_LEVEL} reached)"
+    progress["level_up_slots"] = []
+    progress["level_up_new_class"] = False
+    if level_up_ready and progress["can_change"]:
+        _add_level_up_slots(progress, character, level, xp_level)
+    progress["celebration"] = lambda: _celebration_text(character)
     return progress
+
+
+def _add_level_up_slots(progress, character, level, xp_level):
+    """Add one class select per gained level when there is a choice of class."""
+    choices = classes.level_up_choices(character)
+    if len(choices) < 2:
+        return
+    options = []
+    for choice in choices:
+        value = "first" if choice.is_first else str(choice.character_class.pk)
+        label = f"{choice.name} (new class)" if choice.level == 0 else choice.name
+        options.append({"value": value, "label": label})
+    progress["level_up_slots"] = [
+        {"level": n, "name": f"class_for_{n}", "options": options}
+        for n in range(level + 1, xp_level + 1)
+    ]
+    progress["level_up_new_class"] = any(c.level == 0 for c in choices)
+
+
+def _celebration_text(character):
+    """The class the newest level up went into, for a character with added classes."""
+    if not character.added_classes.exists():
+        return ""
+    change = (
+        character.level_changes.filter(
+            kind=CharacterLevelChange.Kind.LEVEL_UP, total_after=character.level
+        )
+        .order_by("-pk")
+        .first()
+    )
+    if change is None:
+        return ""
+    if change.class_name:
+        for row in classes.class_rows(character):
+            if row.name == change.class_name:
+                return f"{row.name} {row.level}"
+    return classes.class_summary(character)
 
 
 @dataclass(frozen=True)

@@ -42,10 +42,21 @@ request.user is available via context processors.{% endcomment %}
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}">
       <input type="hidden" name="level" value="{{ xp_progress.level_up_to }}">
+      {% for slot in xp_progress.level_up_slots %}
+      <label for="id_{{ slot.name }}_{{ character.pk }}" class="form-label mb-0">Level {{ slot.level }} goes to</label>
+      <select name="{{ slot.name }}" id="id_{{ slot.name }}_{{ character.pk }}" class="form-select form-select-sm w-auto"{% if xp_progress.level_up_new_class %} aria-describedby="id_class_prereq_{{ character.pk }}"{% endif %}>
+        {% for option in slot.options %}
+        <option value="{{ option.value }}"{% if forloop.first %} selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+      </select>
+      {% endfor %}
       <button type="submit" class="btn btn-sm btn-success">
         {% include "components/icon.html" with name="arrow-up" %} Level up to {{ xp_progress.level_up_to }}
       </button>
     </form>
+    {% if xp_progress.level_up_new_class %}
+    <p class="form-text" id="id_class_prereq_{{ character.pk }}">Multiclassing usually needs 13 in the main ability of both classes. The app does not check this.</p>
+    {% endif %}
     {% endif %}
   </div>
   {% endif %}
@@ -57,7 +68,9 @@ request.user is available via context processors.{% endcomment %}
 {% include "player_characters/characters/_fanfare_assets.html" %}
 <section class="wm-level-up-celebration no-print" aria-labelledby="level-up-title">
   <div data-fanfare data-container-icon="⭐">
-    <h2 id="level-up-title">Level {{ character.level }}!</h2>
+    {% with class_text=xp_progress.celebration %}
+    <h2 id="level-up-title">Level {{ character.level }}!{% if class_text %} {{ class_text }}{% endif %}</h2>
+    {% endwith %}
     <div data-wm-reveal>
       <ul>
         <li data-wm-reveal-item><span aria-hidden="true">⭐</span>Congratulations, {{ character.name }}!</li>

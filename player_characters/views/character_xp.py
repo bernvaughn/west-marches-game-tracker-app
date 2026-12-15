@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_member_required
 from accounts.scoping import club_get_object_or_404
+from player_characters import classes
 from player_characters.access import owns_character
 from player_characters.life import can_act
 from player_characters.models import Character
@@ -88,12 +89,41 @@ def level_up(request, club_slug, pk):
         ):
             messages.error(request, "Level up not available or stale request.")
             return _redirect_back(request, club_slug, pk)
-        locked.level = posted_level
-        locked.save(update_fields=["level"])
+        entries = _class_entries(request, locked, posted_level)
+        if entries is None:
+            messages.error(request, "Level up not available or stale request.")
+            return _redirect_back(request, club_slug, pk)
+        try:
+            classes.level_up(locked, to_level=posted_level, classes=entries, by=request.membership)
+        except classes.ClassLevelError:
+            messages.error(request, "Level up not available or stale request.")
+            return _redirect_back(request, club_slug, pk)
 
     messages.success(request, f"{locked.name} is now level {posted_level}.")
     next_url = _next_url(request, club_slug, pk)
     return redirect(f"{next_url}?leveled={posted_level}")
+
+
+def _class_entries(request, locked, posted_level):
+    """Read the class select of each gained level. Return None for a bad value.
+
+    An entry is None (first class) or the ``CharacterClass`` of an offered class.
+    """
+    offered = {
+        str(r.character_class.pk): r.character_class
+        for r in classes.level_up_choices(locked)
+        if not r.is_first
+    }
+    entries = []
+    for level in range(locked.level + 1, posted_level + 1):
+        value = request.POST.get(f"class_for_{level}", "").strip()
+        if value in ("", "first"):
+            entries.append(None)
+        elif value in offered:
+            entries.append(offered[value])
+        else:
+            return None
+    return entries
 
 
 def _next_url(request, club_slug, pk):
