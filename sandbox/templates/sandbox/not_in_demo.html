@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Not in the demo · {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="card">
+        <div class="card-body text-center py-5">
+          {% include "components/icon.html" with name="lock" size="48" class="text-muted mb-3" %}
+          <h1 class="h3 mb-3">Not in the demo</h1>
+          <p class="lead mb-4">This page is turned off in the demo.</p>
+          {% if request.club %}
+          <a href="{% url 'club_home' request.club.slug %}" class="btn btn-primary">
+            {% include "components/icon.html" with name="house" %} Back to club home
+          </a>
+          {% else %}
+          <a href="{% url 'home' %}" class="btn btn-primary">
+            {% include "components/icon.html" with name="house" %} Back to home
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
