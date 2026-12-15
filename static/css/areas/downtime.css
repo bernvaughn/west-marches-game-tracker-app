@@ -87,6 +87,10 @@
 .wm-chalk-button--primary:hover, .wm-chalk-button--primary:focus-visible, .wm-chalkboard a.wm-chalk-button--primary:hover, .wm-chalkboard a.wm-chalk-button--primary:focus-visible { background: var(--wm-chalk); color: var(--wm-slate); border-color: var(--wm-chalk); }
 .wm-chalk-rewards { margin: .6rem 0; }
 .wm-chalk-rewards > summary { color: var(--wm-chalk); font-weight: 600; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.wm-chalk-rewards > summary::-webkit-details-marker { display: none; }
+.wm-chalk-rewards > summary::marker { content: ""; }
+.wm-chalk-rewards > summary::before { content: "\25B8"; display: inline-block; width: 1.2em; color: var(--wm-chalk-accent); }
+.wm-chalk-rewards[open] > summary::before { content: "\25BE"; }
 .wm-chalk-rewards > summary:focus-visible { outline: 3px solid var(--wm-chalk-accent); outline-offset: 2px; }
 .wm-chalk-rewards[open] > summary { margin-bottom: .4rem; }
 .wm-adventure-confirm-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
