@@ -1,5 +1,6 @@
 """Rate limiting utilities using Django's cache framework."""
 
+import time
 from collections.abc import Callable
 from functools import wraps
 
@@ -234,3 +235,39 @@ class RateLimitMixin:
         response = super().dispatch(request, *args, **kwargs)
         add_rate_limit_headers(response, self.ratelimit_limit, remaining, retry_after)
         return response
+
+
+def check_fixed_window(
+    prefix: str,
+    identifier: str,
+    limit: int,
+    window: int,
+    now: float | None = None,
+) -> tuple[bool, int, int]:
+    """Count a hit in a fixed time window. Works on any cache backend.
+
+    The bucket number is part of the key, so a counter never has to expire to
+    reset. Each write sets an explicit timeout, because FileBasedCache has no
+    native incr and would otherwise apply the 300 second default on every hit.
+    The get/set pair is not atomic. That is fine for the single-worker demo.
+
+    Returns:
+        tuple: (allowed, remaining, retry_after)
+    """
+    if now is None:
+        now = time.time()
+    bucket = int(now // window)
+    retry_after = max(int(window - now % window), 1)
+    key = get_rate_limit_key(prefix, f"{identifier}:{bucket}", window)
+    current = cache.get(key, 0)
+    if current >= limit:
+        return False, 0, retry_after
+    cache.set(key, current + 1, window * 2)
+    return True, max(limit - current - 1, 0), retry_after
+
+
+def too_many_requests(
+    request: HttpRequest, limit: int, retry_after: int, html: bool = False
+) -> HttpResponse:
+    """Build a 429 response with rate limit headers."""
+    return _build_429_response(request, limit, 0, retry_after, html)

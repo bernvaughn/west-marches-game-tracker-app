@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Try again later - {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  {% include "components/page_header.html" with title="Try again later" %}
+
+  <div class="row">
+    <div class="col-lg-8">
+      <div class="card wm-card">
+        <div class="card-body">
+          {% if reason == "writes" %}
+            <p>This demo sandbox has used all its {{ limit }} changes. You can still look around. Start a new demo after this one ends.</p>
+          {% elif reason == "disk" %}
+            <p>The demo is out of space for new sandboxes. Please try again later.</p>
+          {% else %}
+            <p>The demo has used its share for today. Please try again tomorrow.</p>
+          {% endif %}
+          <a href="{% url 'sandbox:landing' %}" class="btn btn-primary">Back to the demo page</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
