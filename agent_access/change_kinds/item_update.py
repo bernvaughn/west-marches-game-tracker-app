@@ -11,11 +11,16 @@ from .item import (
     active_name_clash,
     comparable_fields,
     format_slots_text,
+    format_tag_names,
     item_fields,
     item_names,
     item_slots,
+    item_tag_names,
     replace_slots,
+    resolve_tag_names,
     saved_payload_to_raw,
+    tags_for_apply,
+    tags_for_undo,
     validate_coin_fields,
     validate_leaves_behind_fields,
     validate_magic_type,
@@ -54,6 +59,7 @@ EDITABLE_FIELDS = [
     "coins_round_cp",
     "leaves_behind_item_id",
     "leaves_behind_qty",
+    "tags",
 ]
 
 # Lowercase labels for the Summary column of the Proposed changes list.
@@ -145,6 +151,8 @@ def validate(club, raw: dict) -> dict:
         cleaned["weight_units"] = validate_weight_units(raw["weight_units"])
     if "slots" in raw:
         cleaned["slots"] = raw["slots"]
+    if "tags" in raw:
+        cleaned["tags"] = resolve_tag_names(club, raw["tags"], "tags")
     if has_new_name:
         cleaned["new_name"] = validate_name(raw["new_name"])
 
@@ -254,7 +262,7 @@ def apply_payload_to_item(item, payload):
     Returns the (mutated, unsaved) item.
     """
     for field, value in payload.items():
-        if field in ("name", "slots", "new_name"):
+        if field in ("name", "slots", "new_name", "tags"):
             continue
         if field == "description":
             item.description = value
@@ -319,6 +327,7 @@ def snapshot(club, cleaned: dict) -> dict:
     return {
         "fields": fields,
         "slots": item_slots(item),
+        "tags": item_tag_names(item),
         "item_id": item.pk,
     }
 
@@ -355,7 +364,7 @@ def apply(change, actor):
     before_fields = change.before.get("fields", {})
     current_fields = comparable_fields(before_fields, item_fields(item))
     for field in ITEM_FIELDS:
-        if field == "slots":
+        if field in ("slots", "tags"):
             continue
         if before_fields.get(field) != current_fields.get(field):
             raise ChangeInvalid(
@@ -365,6 +374,12 @@ def apply(change, actor):
         raise ChangeInvalid(
             "This item's slots changed since it was proposed. Open it again and re-propose.",
         )
+
+    if "tags" in change.before and item_tag_names(item) != change.before["tags"]:
+        raise ChangeInvalid(
+            "This item's tags changed since it was proposed. Open it again and re-propose.",
+        )
+    tags = tags_for_apply(change.club, payload["tags"]) if "tags" in payload else None
 
     # Apply field changes (shared with preview)
     apply_payload_to_item(item, payload)
@@ -396,10 +411,13 @@ def apply(change, actor):
         pass
 
     item.save()
+    if tags is not None:
+        item.tags.set(tags)
 
     change.applied = {
         "fields": item_fields(item),
         "slots": item_slots(item),
+        "tags": item_tag_names(item),
         "item_id": item.pk,
     }
     change.target = item
@@ -441,6 +459,11 @@ def undo(change, actor) -> None:
             raise ChangeNotUndoable("The item was edited after it was updated")
     if item_slots(item) != change.applied.get("slots", []):
         raise ChangeNotUndoable("The item's slots were edited after it was updated")
+    if "tags" in change.applied and item_tag_names(item) != change.applied["tags"]:
+        raise ChangeNotUndoable("The item's tags were edited after it was updated")
+    old_tags = (
+        tags_for_undo(change.club, change.before["tags"]) if "tags" in change.before else None
+    )
 
     # Check if any option item in the old slots table is gone
     old_slots = change.before.get("slots", [])
@@ -491,6 +514,8 @@ def undo(change, actor) -> None:
     replace_slots(item, change.before.get("slots", []))
 
     item.save()
+    if old_tags is not None:
+        item.tags.set(old_tags)
 
 
 def diff(change) -> list[DiffRow]:
@@ -503,7 +528,7 @@ def diff(change) -> list[DiffRow]:
     rows = []
 
     for field in ITEM_FIELDS:
-        if field == "slots":
+        if field in ("slots", "tags"):
             continue
         before_val = before_fields.get(field)
         after_val = payload.get(field, before_val)
@@ -561,6 +586,15 @@ def diff(change) -> list[DiffRow]:
                 after=payload["new_name"],
             )
         )
+
+    before_tags = before.get("tags")
+    rows.append(
+        DiffRow(
+            label="Tags",
+            before=format_tag_names(before_tags),
+            after=format_tag_names(payload.get("tags", before_tags)),
+        )
+    )
 
     # Slots
     before_slots = before.get("slots", [])

@@ -25,7 +25,49 @@ from items.leaves_behind import (
 from items.models import ContainerSlot, ContainerSlotOption, Item
 from items.weights import format_weight  # noqa: F401 (re-exported)
 
-from .base import ChangeInvalid, validate_name  # noqa: F401 (re-exported)
+from .base import ChangeInvalid, ChangeNotUndoable, validate_name  # noqa: F401 (re-exported)
+from .enchantment import resolve_tag_names  # noqa: F401 (re-exported)
+
+
+def item_tag_names(item) -> list[str]:
+    """Sorted names of the item's tags."""
+    return sorted(item.tags.values_list("name", flat=True))
+
+
+def _tags_by_name(club, names):
+    from items.models import ItemTag
+
+    by_lower = {tag.name.lower(): tag for tag in ItemTag.objects.filter(club=club)}
+    return [(name, by_lower.get(name.strip().lower())) for name in names]
+
+
+def tags_for_apply(club, names):
+    """ItemTag rows for names; refuse a tag that is gone or retired since the proposal."""
+    tags = []
+    for name, tag in _tags_by_name(club, names):
+        if tag is None:
+            msg = f'Tag "{name}" no longer exists. Propose again without it.'
+            raise ChangeInvalid(msg, errors={"tags": msg})
+        if tag.retired:
+            msg = f'Tag "{name}" was retired after this was proposed. Propose again without it.'
+            raise ChangeInvalid(msg, errors={"tags": msg})
+        tags.append(tag)
+    return tags
+
+
+def tags_for_undo(club, names):
+    """ItemTag rows to restore. A retired tag is fine; a deleted one refuses the undo."""
+    tags = []
+    for name, tag in _tags_by_name(club, names):
+        if tag is None:
+            raise ChangeNotUndoable(f'Tag "{name}" no longer exists.')
+        tags.append(tag)
+    return tags
+
+
+def format_tag_names(names) -> str:
+    """Tag names for a diff cell."""
+    return ", ".join(sorted(names)) if names else "—"
 
 
 def item_names(club, item_ids):
@@ -59,6 +101,7 @@ ITEM_FIELDS = [
     "coins_round_cp",
     "leaves_behind_item_id",
     "leaves_behind_qty",
+    "tags",
 ]
 
 
