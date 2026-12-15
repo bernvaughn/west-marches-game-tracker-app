@@ -1,0 +1,3 @@
+summary = "Club admins can add items to a shop's buy list, change each item's buy %, and remove items on the shop form."
+audience = "admin"
+stories = ["U321"]

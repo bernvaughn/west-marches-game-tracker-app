@@ -31,19 +31,21 @@
 </table></div>
 </section>
 <section class="wm-section wm-buy-list-section">
-<div class="wm-section-bar"><h2>Buy list</h2></div>
+<div class="wm-section-bar"><h2>Buy list</h2><a class="btn btn-primary" href="{% url 'shops:buy_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a></div>
 {% if not buy_list_in_use %}<div class="alert alert-info">This shop is set to {{ shop.get_buy_mode_display }}, so it does not use the buy list. The entries are kept. Set the mode to Whitelist only to use them.</div>{% elif buy_list_empty %}<div class="alert alert-info">Whitelist only with an empty buy list buys nothing.</div>{% endif %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
-<thead><tr><th>Item</th><th class="num">Value</th><th class="num">Buy %</th></tr></thead>
+<thead><tr><th>Item</th><th class="num">Value</th><th class="num">Buy %</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
 <tbody>
 {% for entry in buy_entries %}
 <tr>
 <td>{{ entry.item.name }}{% if entry.item.base_item_id %} {% include "shops/_enchanted_parts.html" with item=entry.item %}{% endif %}{% if entry.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}</td>
 <td class="num">{{ entry.item.value_cp|coins }}</td>
 <td class="num">{% if entry.buy_percent is None %}Default{% else %}{{ entry.buy_percent }}{% endif %}</td>
+<td class="actions"><a class="btn btn-sm btn-outline-secondary" href="{% url 'shops:buy_entry_edit' club.slug shop.pk entry.pk %}">Edit</a>
+<form method="post" action="{% url 'shops:buy_entry_remove' club.slug shop.pk entry.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remove</button></form></td>
 </tr>
 {% empty %}
-{% include "components/data_table_empty.html" with cols=3 text="No buy list entries." %}
+{% include "components/data_table_empty.html" with cols=4 text="No buy list entries." %}
 {% endfor %}
 </tbody>
 </table></div>
