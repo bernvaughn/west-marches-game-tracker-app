@@ -1,9 +1,16 @@
 {% if awards %}
-  <div class="award-summary">
-    <p>
-      Rewards:
-      {% for name in awards.names %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}
-      {% if awards.secret_count > 0 %}+ {{ awards.secret_count }} other potential items{% endif %}
-    </p>
+<details class="wm-chalk-rewards award-summary">
+  <summary>Possible rewards</summary>
+  <div class="table-responsive">
+    <table class="wm-chalk-table wm-downtime-rewards">
+      <caption class="visually-hidden">Possible rewards for {{ action_name }}</caption>
+      <thead><tr><th scope="col">Reward</th></tr></thead>
+      <tbody>
+        {% for name in awards.names %}<tr><td>{{ name }}</td></tr>{% endfor %}
+        {% if awards.secret_count > 0 %}<tr><td class="text-muted">+ {{ awards.secret_count }} other potential items</td></tr>{% endif %}
+        {% if not awards.names and awards.secret_count <= 0 %}<tr><td class="text-muted">Nothing</td></tr>{% endif %}
+      </tbody>
+    </table>
   </div>
+</details>
 {% endif %}

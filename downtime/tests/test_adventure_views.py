@@ -119,7 +119,7 @@ class TestStartAdventureView:
         content = response.content.decode()
         assert "Confirm point cost" in content
         assert str(action.cost) in content
-        assert "Potential awards:" in content
+        assert "Possible rewards" in content
 
     def test_get_unauthenticated(self, client, club, action):
         response = client.get(start_url(club.slug, action.pk))

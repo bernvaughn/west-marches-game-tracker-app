@@ -7,21 +7,13 @@
 <div class="wm-chalkboard">
   <div class="wm-chalk-header">
     <h2>Confirm point cost</h2>
-    <p>You are about to spend <strong>{{ action.cost }}</strong> downtime point{{ action.cost|pluralize }} on "{{ action.name }}".</p>
-    <p>Potential awards:</p>
-    <ul>
-      {% for name in awards_summary.names %}
-        <li>{{ name }}</li>
-      {% endfor %}
-      {% if awards_summary.secret_count > 0 %}
-        <li>+ {{ awards_summary.secret_count }} other potential items</li>
-      {% endif %}
-    </ul>
   </div>
-  <form method="post" class="mt-3">
+  <p>You are about to spend <strong>{{ action.cost }}</strong> downtime point{{ action.cost|pluralize }} on "{{ action.name }}".</p>
+  {% include "downtime/play/_card_awards.html" with awards=awards_summary action_name=action.name %}
+  <form method="post" class="wm-adventure-confirm-actions">
     {% csrf_token %}
-    <button type="submit" class="btn btn-primary">Start Adventure</button>
-    <a href="{% url 'downtime:play' club.slug %}" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn wm-chalk-button wm-chalk-button--primary">Start Adventure</button>
+    <a href="{% url 'downtime:play' club.slug %}" class="btn wm-chalk-button">Cancel</a>
   </form>
 </div>
 {% endblock %}
