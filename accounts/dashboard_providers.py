@@ -61,14 +61,12 @@ def provider_enabled(provider, club) -> bool:
 def is_consumable(item: Item) -> bool:
     """Check if item is consumable.
 
-    An item is consumable when its magic type is Potion or Scroll, or when its
-    traits contain the word "consumable" (case-insensitive). Quantity never
-    decides.
+    An item is consumable when its magic type is Potion or Scroll, or when it
+    has a tag named "consumable" (ignoring case). Quantity never decides.
     """
     if item.magic_type in (MagicType.POTION, MagicType.SCROLL):
         return True
-    traits = item.traits or ""
-    return "consumable" in traits.lower()
+    return any(tag.name.lower() == "consumable" for tag in item.tags.all())
 
 
 def build_header_stats(character: "Character", club=None) -> dict:
@@ -244,7 +242,7 @@ class ConsumablesDashboardProvider(BaseDashboardProvider):
             return []
 
         # Single query to load all items
-        items = Item.objects.filter(pk__in=item_ids)
+        items = Item.objects.filter(pk__in=item_ids).prefetch_related("tags")
         item_map = {item.pk: item for item in items}
 
         # Build result preserving order of have

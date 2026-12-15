@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 
 from accounts.models import Membership
-from items.models import Item, RecentItemPick
+from items.models import Item, ItemTag, RecentItemPick
 from items.picker import record_pick, search_items
 from items.tests.factories import make_coin_bag, make_enchantment, make_generated_item
 from tests.html_utils import visible_text
@@ -52,19 +52,54 @@ def test_search_by_magic_type(login, club_admin, club):
     assert "Plain Sword" not in content
 
 
-def test_search_by_trait_word(login, club_admin, club):
-    """Search by trait word matches results."""
-    Item.objects.create(club=club, name="Fire Sword", traits="fire magical", value_cp=10000)
-    Item.objects.create(club=club, name="Ice Dagger", traits="cold magical", value_cp=8000)
-    Item.objects.create(club=club, name="Plain Dagger", traits="sharp", value_cp=500)
+@pytest.mark.story("U323")
+def test_search_matches_tag_name(club, membership):
+    tag = ItemTag.objects.create(club=club, name="Fire-Forged")
+    fire = Item.objects.create(club=club, name="Sword", value_cp=10)
+    Item.objects.create(club=club, name="Dagger", value_cp=10)
+    fire.tags.add(tag)
+    assert list(search_items(club, membership, "fire")) == [fire]
+    assert list(search_items(club, membership, "FORGED")) == [fire]
 
-    c = login(club_admin)
-    r = c.get(url("picker_search", club) + "?q=fire")
-    assert r.status_code == 200
-    content = r.content.decode()
-    assert "Fire Sword" in content
-    assert "Ice Dagger" not in content
-    assert "Plain Dagger" not in content
+
+@pytest.mark.story("U323")
+def test_search_matches_retired_tag(club, membership):
+    tag = ItemTag.objects.create(club=club, name="Smoldering", retired=True)
+    item = Item.objects.create(club=club, name="Sword", value_cp=10)
+    item.tags.add(tag)
+    assert list(search_items(club, membership, "smolder")) == [item]
+
+
+@pytest.mark.story("U323")
+def test_search_one_char_word_skips_tags(club, membership):
+    tag = ItemTag.objects.create(club=club, name="zeta")
+    item = Item.objects.create(club=club, name="Sword", value_cp=10)
+    item.tags.add(tag)
+    assert list(search_items(club, membership, "z")) == []
+
+
+@pytest.mark.story("U323")
+def test_search_ignores_traits_column(club, membership):
+    Item.objects.create(club=club, name="Sword", traits="fire", value_cp=10)
+    assert list(search_items(club, membership, "fire")) == []
+
+
+@pytest.mark.story("U323")
+def test_search_tag_is_club_scoped(club, other_club, membership):
+    tag = ItemTag.objects.create(club=other_club, name="fire")
+    other = Item.objects.create(club=other_club, name="Sword", value_cp=10)
+    other.tags.add(tag)
+    assert list(search_items(club, membership, "fire")) == []
+
+
+@pytest.mark.story("U323")
+def test_search_two_matching_tags_return_one_row(club, membership):
+    item = Item.objects.create(club=club, name="Sword", value_cp=10)
+    item.tags.add(
+        ItemTag.objects.create(club=club, name="fire"),
+        ItemTag.objects.create(club=club, name="fireproof"),
+    )
+    assert list(search_items(club, membership, "fire")) == [item]
 
 
 def test_retired_items_hidden_by_default(login, club_admin, club):
