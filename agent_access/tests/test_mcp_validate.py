@@ -12,7 +12,14 @@ from agent_access.mcp.server import server
 from agent_access.mcp.tools_describe import describe_mcp
 from agent_access.mcp.tools_validate import validate
 from agent_access.models import ProposedChange
-from character_options.models import Background, CharacterClass, OptionFeature, Species
+from character_options.models import (
+    Background,
+    CharacterClass,
+    Feat,
+    OptionFeature,
+    Species,
+    Subclass,
+)
 from character_options.services import seed_default_options
 from downtime.models import DowntimeAction
 from items.models import Enchantment, Item
@@ -463,6 +470,7 @@ VALID_SAMPLES = {
 
 _OPTION_KINDS = {"character_option_create", "character_option_update"}
 _FEATURE_KINDS = {"option_feature_create", "option_feature_update"}
+_SUBCLASS_FEAT_KINDS = {"subclass_create", "subclass_update", "feat_create", "feat_update"}
 
 _ENCHANTMENT_KINDS = {
     "enchantment_create",
@@ -475,12 +483,7 @@ _ENCHANTMENT_KINDS = {
 _ENCHANTMENT_STUB_KINDS: set[str] = set()
 
 # Admin-only build kinds. Each slice removes its kinds from this set when it lands.
-_BUILD_STUB_KINDS = {
-    "subclass_create",
-    "subclass_update",
-    "feat_create",
-    "feat_update",
-}
+_BUILD_STUB_KINDS: set[str] = set()
 
 _STARTING_KINDS = {
     "starting_class_entry",
@@ -552,6 +555,18 @@ def _setup_for_kind(club, kind_key):
             }
         feature = OptionFeature.objects.create(club=club, character_class=source, name="Old")
         return {"feature_id": feature.pk, "name": "New"}
+    elif kind_key in _SUBCLASS_FEAT_KINDS:
+        Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
+        klass = CharacterClass.objects.create(club=club, name="Sample Class")
+        if kind_key == "subclass_create":
+            return {"class_id": klass.pk, "name": "Sample Subclass", "description": "d"}
+        if kind_key == "feat_create":
+            return {"name": "Sample Feat", "category": "general", "description": "d"}
+        if kind_key == "subclass_update":
+            sub = Subclass.objects.create(club=club, character_class=klass, name="Old")
+            return {"subclass_id": sub.pk, "name": "New"}
+        feat = Feat.objects.create(club=club, name="Old")
+        return {"feat_id": feat.pk, "name": "New"}
     elif kind_key in _OPTION_KINDS:
         # The sample connection is a GM only; these kinds need a club admin.
         Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
@@ -661,7 +676,12 @@ def test_validate_valid_sample(gm_connection, club, kind_key, payload):
     if kind_key in _ENCHANTMENT_STUB_KINDS | _BUILD_STUB_KINDS:
         pytest.skip("stub kinds refuse every payload until their slice lands")
     if kind_key in (
-        _STARTING_KINDS | _OPTION_KINDS | _FEATURE_KINDS | _ENCHANTMENT_KINDS | {"map_terrain"}
+        _STARTING_KINDS
+        | _OPTION_KINDS
+        | _FEATURE_KINDS
+        | _SUBCLASS_FEAT_KINDS
+        | _ENCHANTMENT_KINDS
+        | {"map_terrain"}
     ):
         payload = _setup_for_kind(club, kind_key)
     else:

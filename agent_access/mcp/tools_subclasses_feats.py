@@ -1,4 +1,4 @@
-"""Agent tools: propose subclasses and feats (A78). Stubs: later slices build the kinds."""
+"""Agent tools: propose subclasses and feats (A78)."""
 
 from functools import partial
 from typing import Any
