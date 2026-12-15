@@ -1,1 +1,33 @@
-/* Styles for build_history. A later slice fills this in. */
+/* Choices and history page. Tables stack on a phone. */
+.wm-build-history section { margin-bottom: 2rem; }
+.wm-build-history .wm-bh-table td .btn { margin-right: 0.25rem; }
+
+@media (max-width: 575.98px) {
+  .wm-build-history .wm-bh-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .wm-build-history .wm-bh-table,
+  .wm-build-history .wm-bh-table tbody,
+  .wm-build-history .wm-bh-table tr,
+  .wm-build-history .wm-bh-table td {
+    display: block;
+    width: 100%;
+  }
+  .wm-build-history .wm-bh-table tr {
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    padding: 0.5rem 0;
+  }
+  .wm-build-history .wm-bh-table td {
+    border: 0;
+    overflow-wrap: anywhere;
+    padding: 0.15rem 0;
+  }
+  .wm-build-history .wm-bh-table td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+  }
+}
