@@ -33,7 +33,7 @@
 <div class="wm-bulk-confirm-list">
   <ul class="list-unstyled mb-0">
   {% for row in rows %}
-    <li class="mb-1"><strong>{{ row.kind_label }}:</strong> {{ row.name }}</li>
+    <li class="mb-1"><strong>{{ row.kind_label }}</strong>{% if row.name %}: {{ row.name }}{% endif %}</li>
   {% endfor %}
   </ul>
   {% if skipped %}
