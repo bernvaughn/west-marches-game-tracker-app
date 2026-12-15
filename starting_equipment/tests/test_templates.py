@@ -1,6 +1,7 @@
 """Tests for starting equipment template CRUD views."""
 
 import pytest
+from bs4 import BeautifulSoup
 from django.contrib.messages import get_messages
 from django.urls import reverse
 
@@ -139,6 +140,25 @@ class TestTemplateCreateView:
 @pytest.mark.django_db
 class TestTemplateDetailView:
     """Tests for the template detail view."""
+
+    @pytest.mark.story("U392")
+    def test_header_has_edit_and_delete_buttons(self, client, club_admin, club, template):
+        """The header shows exactly Edit and Delete, with working links."""
+        client.force_login(club_admin)
+        kwargs = {"club_slug": club.slug, "pk": template.pk}
+        response = client.get(reverse("starting_equipment:template_detail", kwargs=kwargs))
+        assert response.status_code == 200
+        soup = BeautifulSoup(response.content, "html.parser")
+        buttons = soup.select(".wm-page-actions a.btn-outline-secondary")
+        assert [b.get_text(strip=True) for b in buttons] == ["Edit", "Delete"]
+        hrefs = [b["href"] for b in buttons]
+        assert hrefs == [
+            reverse("starting_equipment:template_edit", kwargs=kwargs),
+            reverse("starting_equipment:template_delete", kwargs=kwargs),
+        ]
+        for href in hrefs:
+            assert client.get(href).status_code == 200
+        assert not [a for a in soup.select("a.btn-outline-secondary") if not a.get_text(strip=True)]
 
     def test_detail_shows_template_info(
         self,
