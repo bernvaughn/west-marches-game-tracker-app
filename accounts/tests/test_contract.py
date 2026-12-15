@@ -96,7 +96,7 @@ def test_set_temporary_password_signs_out(player, login):
     temp = set_temporary_password(player)
     player.refresh_from_db()
     assert player.must_change_password and player.check_password(temp)
-    assert c.get("/").status_code == 302
+    assert "public/landing.html" in [t.name for t in c.get("/").templates]
 
 
 @pytest.mark.story("U17")

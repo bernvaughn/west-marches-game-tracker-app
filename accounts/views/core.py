@@ -2,10 +2,11 @@ import hashlib
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, redirect_to_login
 from django.core.cache import cache
 from django.db.models import Count
 from django.shortcuts import redirect, render
+from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from player_characters.models import Character
@@ -100,8 +101,19 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
 rate_limited_login = RateLimitedLoginView.as_view()
 
 
-@login_required
+def _no_shared_cache(response):
+    """Keep a shared cache (Cloudflare) from storing a page that depends on the cookie."""
+    patch_cache_control(response, private=True, no_store=True)
+    patch_vary_headers(response, ["Cookie"])
+    return response
+
+
 def home(request):
+    if not request.user.is_authenticated:
+        if settings.DEMO_MODE:
+            return redirect_to_login(request.get_full_path())
+        response = render(request, "public/landing.html", {"demo_url": settings.DEMO_SITE_URL})
+        return _no_shared_cache(response)
     ctx = clubs_context(request)
     clubs = list(ctx["user_clubs"])
     ids = [c.id for c in clubs]
@@ -150,7 +162,7 @@ def home(request):
             }
         )
     ctx["cards"] = cards
-    return render(request, "home.html", ctx)
+    return _no_shared_cache(render(request, "home.html", ctx))
 
 
 @login_required
