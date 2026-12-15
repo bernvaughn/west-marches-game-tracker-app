@@ -1,10 +1,14 @@
 """Feature gate for mail kinds.
 
 Maps each email kind to the feature that controls it. Kinds not in the map
-are never blocked (welcome, password_reset, email_change, test, unsubscribe).
+are never blocked (welcome, password_reset, email_change, test, unsubscribe),
+except in demo mode, where every kind is blocked.
 """
 
 from accounts.features import FEATURES_BY_KEY, feature_enabled
+from sandbox.conf import demo_mode
+
+DEMO_BLOCK = "demo"
 
 # Map of mail kind -> feature key that controls it.
 # Welcome, password_reset, email_change, test, unsubscribe are absent so never blocked.
@@ -54,8 +58,12 @@ def blocked_feature(kind: str, club) -> str | None:
         club: Club instance, or None (treated as all features on).
 
     Returns:
-        The feature key if the kind maps to a feature that is off, else None.
+        "demo" in demo mode for every kind. Otherwise the feature key if the kind
+        maps to a feature that is off, else None.
     """
+    if demo_mode():
+        return DEMO_BLOCK
+
     if club is None:
         return None
 

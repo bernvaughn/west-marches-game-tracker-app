@@ -15,6 +15,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from sandbox.conf import demo_mode
+
 from . import dispatch
 from .builders import club_reply_to
 from .feature_gate import blocked_feature
@@ -93,13 +95,18 @@ def queue_email(
 
     Returns a QueueResult with status:
     - "queued": email was queued for delivery
-    - "refused": address is suppressed (do-not-email or .invalid)
+    - "refused": demo mode is on, or address is suppressed (do-not-email or .invalid)
     - "failed": email is disabled for this site
 
     When refused: no row is stored.
     When failed: an EmailMessage with status=failed is stored, no payload, no after_queue call.
     """
     normalized_to = to.strip().lower()
+
+    # Demo mode: no email of any kind, and no row written
+    if demo_mode():
+        logger.info("mail dropped: demo mode kind=%s", kind)
+        return QueueResult(status="refused", message=None)
 
     # Check suppression
     if is_suppressed(normalized_to):
