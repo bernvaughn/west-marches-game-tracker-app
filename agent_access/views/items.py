@@ -7,6 +7,7 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.models import Item
+from items.traits import normalize_traits
 from ledger.coins import CoinsField, format_coins
 
 from ..models import ProposedItem
@@ -35,6 +36,10 @@ class ProposedItemForm(forms.ModelForm):
         self.club = club
         if self.instance.pk:
             self.initial["value"] = self.instance.value_cp
+            self.initial["traits"] = normalize_traits(self.instance.traits)
+
+    def clean_traits(self):
+        return normalize_traits(self.cleaned_data.get("traits", ""))
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()

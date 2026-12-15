@@ -23,6 +23,7 @@ from items.leaves_behind import (
     validate_leaves_behind_target,
 )
 from items.models import ContainerSlot, ContainerSlotOption, Item
+from items.traits import normalize_traits
 from items.weights import format_weight  # noqa: F401 (re-exported)
 
 from .base import ChangeInvalid, validate_name  # noqa: F401 (re-exported)
@@ -186,6 +187,28 @@ def validate_text_field(value, field_name, max_len=MAX_DESCRIPTION):
         raise ChangeInvalid(
             f"{field_name} exceeds {max_len} characters",
             errors={field_name: f"{field_name} exceeds {max_len} characters"},
+        )
+    return text
+
+
+def validate_traits(value):
+    """Validate traits: text or a list of text. Return comma separated text."""
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        ok = all(isinstance(part, str) for part in value)
+    else:
+        ok = isinstance(value, str)
+    if not ok:
+        raise ChangeInvalid(
+            "traits must be text or a list of text.",
+            errors={"traits": "traits must be text or a list of text."},
+        )
+    text = normalize_traits(value)
+    if len(text) > MAX_DESCRIPTION:
+        raise ChangeInvalid(
+            f"traits exceeds {MAX_DESCRIPTION} characters",
+            errors={"traits": f"traits exceeds {MAX_DESCRIPTION} characters"},
         )
     return text
 

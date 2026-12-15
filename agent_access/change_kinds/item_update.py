@@ -1,6 +1,7 @@
 """The item_update change kind."""
 
 from items.enchanting import GeneratedItemLocked, ensure_hand_editable
+from items.traits import normalize_traits
 from items.weights import format_weight
 
 from ..field_help import field_label
@@ -25,6 +26,7 @@ from .item import (
     validate_stack_rules,
     validate_symbol,
     validate_text_field,
+    validate_traits,
     validate_unit_name,
     validate_value_cp,
     validate_value_units,
@@ -118,7 +120,7 @@ def validate(club, raw: dict) -> dict:
     if "description" in raw:
         cleaned["description"] = validate_text_field(raw["description"], "description")
     if "traits" in raw:
-        cleaned["traits"] = validate_text_field(raw["traits"], "traits")
+        cleaned["traits"] = validate_traits(raw["traits"])
     if "details" in raw:
         cleaned["details"] = validate_text_field(raw["details"], "details")
     if "gm_details" in raw:
@@ -259,7 +261,7 @@ def apply_payload_to_item(item, payload):
         if field == "description":
             item.description = value
         elif field == "traits":
-            item.traits = value
+            item.traits = normalize_traits(value)
         elif field == "details":
             item.details = value
         elif field == "gm_details":
@@ -507,6 +509,8 @@ def diff(change) -> list[DiffRow]:
             continue
         before_val = before_fields.get(field)
         after_val = payload.get(field, before_val)
+        if field == "traits" and isinstance(after_val, (list, tuple)):
+            after_val = normalize_traits(after_val)
         if field == "value_cp":
             if before_val is not None:
                 before_str = f"{format_coins(before_val)} ({before_val} cp)"

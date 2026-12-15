@@ -290,6 +290,7 @@ def _item_from_fields(fields):
     """
     from agent_access.change_kinds.item import validate_weight_lb
     from items.models import Item
+    from items.traits import normalize_traits
 
     weight_hundredths = fields.get("weight_hundredth_lb")
     if weight_hundredths is None and "weight_lb" in fields:
@@ -299,7 +300,7 @@ def _item_from_fields(fields):
         name=fields.get("name", ""),
         symbol=fields.get("symbol", ""),
         description=fields.get("description", ""),
-        traits=fields.get("traits", ""),
+        traits=normalize_traits(fields.get("traits", "")),
         details=fields.get("details", ""),
         gm_details=fields.get("gm_details", ""),
         value_cp=fields.get("value_cp", 0) or 0,

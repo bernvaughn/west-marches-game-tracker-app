@@ -69,7 +69,7 @@ def propose_item(
     mcp_ctx: Context,
     name: str,
     description: str = "",
-    traits: str = "",
+    traits: str | list[str] = "",
     details: str = "",
     gm_details: str = "",
     symbol: str = "",
@@ -119,6 +119,8 @@ def propose_item(
     `no_starting_equipment` true means players cannot pick the item as a magic starting item.
     Pass coins_min_cp, coins_max_cp, coins_round_cp (all in copper) for a coin
     range on a container. Send blank to clear.
+    `traits` is comma separated text. You can also send a list of trait names;
+    it is joined with commas.
     Pass leaves_behind_item_id to set the empty item this item leaves behind when
     consumed (same club, not itself, not retired, no loops) and leaves_behind_qty
     for how many per unit consumed (1-99, default 1).
@@ -130,7 +132,6 @@ def propose_item(
         raise ToolError(f"name must be at most {MAX_NAME} characters.")
     for label, text in (
         ("description", description),
-        ("traits", traits),
         ("details", details),
         ("gm_details", gm_details),
     ):
@@ -212,7 +213,7 @@ def propose_item_update(
     mcp_ctx: Context,
     name: str = "",
     description: str | None = None,
-    traits: str | None = None,
+    traits: str | list[str] | None = None,
     details: str | None = None,
     gm_details: str | None = None,
     symbol: str | None = None,
@@ -248,6 +249,9 @@ def propose_item_update(
     step, use propose_bundle with `item_retires` and `item_updates`.
 
     A similar name only warns: it does not block proposing.
+
+    `traits` is comma separated text. You can also send a list of trait names;
+    it is joined with commas.
 
     Limits: text fields 5000 chars, symbol 8 chars, unit_name 40 chars,
     value_cp 0..2147483647, weight_lb up to 2 decimals (in pounds), weight_units >= 1,

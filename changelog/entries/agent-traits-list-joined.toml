@@ -1,0 +1,4 @@
+summary = "An agent can send item traits as a list. The app saves them as comma separated text, so an item never shows a printed list."
+audience = "gm"
+stories = ["U322"]
+agent_tools = ["propose_item", "propose_item_update"]

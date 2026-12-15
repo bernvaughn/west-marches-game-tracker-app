@@ -1,5 +1,6 @@
 """The item_create change kind."""
 
+from items.traits import normalize_traits
 from items.weights import format_weight
 
 from ..field_help import field_label
@@ -23,6 +24,7 @@ from .item import (
     validate_stack_rules,
     validate_symbol,
     validate_text_field,
+    validate_traits,
     validate_unit_name,
     validate_value_cp,
     validate_value_units,
@@ -62,7 +64,7 @@ def validate(club, raw: dict) -> dict:
     name = validate_name(raw.get("name"))
     symbol = validate_symbol(raw.get("symbol"))
     description = validate_text_field(raw.get("description"), "description")
-    traits = validate_text_field(raw.get("traits"), "traits")
+    traits = validate_traits(raw.get("traits"))
     details = validate_text_field(raw.get("details"), "details")
     gm_details = validate_text_field(raw.get("gm_details"), "gm_details")
     rarity = validate_rarity(raw.get("rarity"))
@@ -149,6 +151,8 @@ def apply(change, actor):
     # The MCP-facing name is leaves_behind_item_id; the model column is leaves_behind_id.
     if "leaves_behind_item_id" in create_payload:
         create_payload["leaves_behind_id"] = create_payload.pop("leaves_behind_item_id")
+    if "traits" in create_payload:
+        create_payload["traits"] = normalize_traits(create_payload["traits"])
     item = Item.objects.create(club=change.club, **create_payload)
     if payload.get("slots"):
         replace_slots(item, payload["slots"])
@@ -214,6 +218,8 @@ def diff(change) -> list[DiffRow]:
         if field == "slots":
             continue
         value = payload.get(field)
+        if field == "traits" and isinstance(value, (list, tuple)):
+            value = normalize_traits(value)
         if field == "value_cp":
             if value is not None:
                 after = f"{format_coins(value)} ({value} cp)"
