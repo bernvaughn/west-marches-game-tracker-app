@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils.html import escape
 
 from accounts.models import Membership
-from items.models import Item
+from items.models import Item, ItemTag
 from items.picker import search_items
 from tests.html_utils import strip_tokens
 
@@ -31,7 +31,6 @@ def _items_with_gm_details(club):
         name="Rope",
         symbol="🪢",
         description="A sturdy hemp rope.",
-        traits="climbing utility",
         details="50 feet long.",
         gm_details="Secret: it's a rope of climbing.",
         value_cp=100,
@@ -41,7 +40,6 @@ def _items_with_gm_details(club):
         name="Healing Potion",
         symbol="🧪",
         description="Restores hit points.",
-        traits="magical consumable",
         details="Drink to heal 2d4+2 HP.",
         gm_details="Actually cursed: deals 1d6 damage.",
         value_cp=5000,
@@ -51,7 +49,6 @@ def _items_with_gm_details(club):
         name="Torch",
         symbol="🔥",
         description="Provides light.",
-        traits="light fire",
         details="Burns for 1 hour.",
         value_cp=1,
     )
@@ -112,12 +109,15 @@ def test_search_by_symbol_with_variation_selector(login, club_admin, club):
         assert table_text.count("Rope") == 1
 
 
-def test_search_by_trait_word(login, club_admin, club):
-    """Search by trait word matches results."""
+@pytest.mark.story("U323")
+def test_search_by_tag_name(login, club_admin, club):
+    """Search by tag name matches results."""
     _items_with_gm_details(club)
+    tag = ItemTag.objects.create(club=club, name="Alpinism", retired=True)
+    Item.objects.get(name="Rope").tags.add(tag)
 
     c = login(club_admin)
-    r = c.get(url("index", club) + "?q=climbing")
+    r = c.get(url("index", club) + "?q=alpin")
     assert r.status_code == 200
     content = strip_tokens(r.content.decode())
     assert "Rope" in content

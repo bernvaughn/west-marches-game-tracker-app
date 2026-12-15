@@ -225,7 +225,7 @@ def test_entry_form_page_renders_picker_widget(club_admin_client, club, template
     html = response.content.decode()
     # Widget renders search input and hidden input
     assert 'type="search"' in html
-    assert 'placeholder="Search items by name, type, or trait..."' in html
+    assert 'placeholder="Search items by name, type, or tag..."' in html
     assert 'name="lines-0-item"' in html or 'name="lines-1-item"' in html
     assert 'type="hidden"' in html
     # The "Browse catalogue" button is still present
