@@ -71,7 +71,7 @@ def test_page_lists_past_and_current_slots(club, character, player, login, setup
     assert resp.status_code == 200
     assert "Level 1" in html and "Level 3" in html and "Level 4" in html
     assert html.count('class="wm-choice-card') == 4
-    assert "Style" not in html
+    assert "Archery" not in html
 
 
 @pytest.mark.django_db
@@ -129,7 +129,7 @@ def test_subclass_pick_opens_features(club, character, player, login, setup):
     assert resp.status_code == 302
     names = [f.name for f in build.active_features(character)]
     assert "Crit" in names
-    assert "Style" in client.get(_url(club, character)).content.decode()
+    assert "Archery" in client.get(_url(club, character)).content.decode()
 
 
 @pytest.mark.django_db
