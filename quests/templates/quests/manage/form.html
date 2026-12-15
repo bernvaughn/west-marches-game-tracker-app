@@ -3,6 +3,7 @@
 {% block title %}{% if quest %}Edit {{ quest.name }}{% else %}New quest{% endif %}{% endblock %}
 {% block content %}
 {% if quest %}{% include "components/page_header.html" with title="Edit "|add:quest.name %}{% else %}{% include "components/page_header.html" with title="New quest" %}{% endif %}
+{% if limit_message %}{% include "partials/plan_notice.html" with message=limit_message %}{% endif %}
 {% include "components/form_error_summary.html" with error_summary=error_summary %}
 <form method="post" class="wm-form">{% csrf_token %}
   {{ form.non_field_errors }}
