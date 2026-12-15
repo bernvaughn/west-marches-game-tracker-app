@@ -1,0 +1,3 @@
+summary = "An agent's item proposal can add a tag that does not exist yet. The review page marks it new, and approving creates it."
+audience = "admin"
+stories = ["A73"]

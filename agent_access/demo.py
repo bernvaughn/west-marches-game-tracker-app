@@ -276,7 +276,7 @@ def seed(club):
         {
             "name": "Lantern of Warding",
             "description": "A brass lantern that glows with a soft blue light.",
-            "traits": "Magical, Light",
+            "tags": ["Magical", "Light"],
             "details": (
                 "Sheds bright light in a 30-foot radius and dim light for an "
                 "additional 30 feet. Undead have disadvantage on attack rolls "
@@ -302,7 +302,7 @@ def seed(club):
     pouch_payload = {
         "name": "Pouch of Coins",
         "description": "A small leather pouch that jingles when shaken.",
-        "traits": "Container",
+        "tags": ["Container"],
         "is_container": True,
         "coins_min_cp": 500,
         "coins_max_cp": 5000,
@@ -445,7 +445,7 @@ def seed(club):
                 "payload": {
                     "name": "Potion of Climbing",
                     "description": "A shimmering silver liquid.",
-                    "traits": "Magical, Potion",
+                    "tags": ["Magical", "Potion"],
                     "details": (
                         "For 1 hour, you gain a climbing speed equal to your "
                         "walking speed and advantage on Athletics checks to climb."

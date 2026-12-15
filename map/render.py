@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from .hexgrid import fit_svg, hex_points, to_pixel, window_bounds, window_positions
 from .models import Location, LocationCredit, Tile
+from .terrain import TERRAINS, terrain_label
 
 
 def build_cells(
@@ -30,6 +31,7 @@ def build_cells(
         )
     }
     cells = []
+    present = set()
     for q, r in window_positions(cq, cr, radius):
         x, y = to_pixel(q, r, size)
         shown = visible is None or (q, r) in visible
@@ -44,6 +46,9 @@ def build_cells(
             fill = (
                 tile.color or next((loc.color for loc in locations if loc.color), "") or "lightgrey"
             )
+        terrain = tile.terrain if tile else ""
+        if terrain:
+            present.add(terrain)
         cells.append(
             {
                 "x": round(x, 2),
@@ -59,6 +64,9 @@ def build_cells(
                 "fill": fill,
                 "visited": visible is not None and shown and not fill,
                 "shown": shown,
+                "terrain": terrain,
+                "terrain_label": terrain_label(terrain),
+                "inner_points": hex_points(x, y, size * 0.55) if terrain and fill else "",
                 "safe": bool(tile and tile.is_safe_town),
                 "url": (
                     reverse(
@@ -80,6 +88,8 @@ def build_cells(
     min_w, min_h, _ = fit_svg(vb_w, vb_h, 0, 0)
     return {
         "cells": cells,
+        "terrains": [t for t in TERRAINS if t.key in present],
+        "svg_id": f"hexmap-{hex_map.pk}",
         "viewbox": viewbox,
         "vb_w": round(vb_w, 2),
         "vb_h": round(vb_h, 2),

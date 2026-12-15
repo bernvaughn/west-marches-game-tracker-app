@@ -33,4 +33,14 @@
     <span>Known location (uses its colour)</span>
   </li>
 </ul>
+{% if terrains %}
+<svg class="map-legend-defs" aria-hidden="true" focusable="false">{% include "map/_terrain_defs.html" with svg_id=svg_id|add:"-legend" %}</svg>
+<p class="map-legend-group">Terrain</p>
+<ul class="map-legend" aria-label="Terrain">
+{% for t in terrains %}  <li>
+    <svg viewBox="-12 -12 24 24" aria-hidden="true"><polygon class="hex" points="-10,0 -5,-9 5,-9 10,0 5,9 -5,9" fill="url(#{{ svg_id }}-legend-terrain-{{ t.key }})"/></svg>
+    <span>{{ t.label }}</span>
+  </li>
+{% endfor %}</ul>
+{% endif %}
 </details>
