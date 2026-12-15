@@ -50,7 +50,13 @@ def test_sandbox_club_token_accepted(mcp_raw, gm_connection, club, game_master):
 
 def test_free_club_pages_show_notice_and_keep_data(login, club, game_master, gm_connection):
     _owner(club, plans.FREE)
-    batch = ProposedBatch.objects.create(club=club, connection=gm_connection[0], user=game_master)
+    batch = ProposedBatch.objects.create(
+        club=club,
+        connection=gm_connection[0],
+        user=game_master,
+        date=timezone.localdate(),
+        idempotency_key="k1",
+    )
     client = login(game_master)
     for name in ("index", "connections"):
         url = reverse(f"agent_access:{name}", args=[club.slug])
