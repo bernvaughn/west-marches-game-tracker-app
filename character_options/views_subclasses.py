@@ -1,5 +1,6 @@
 """Admin views for a class's subclasses."""
 
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -28,7 +29,10 @@ def subclass_list(request, club, class_pk):
     """List a class's subclasses, active and archived."""
     cls, _list_url = _class_and_urls(club, class_pk)
     rows = list(
-        Subclass.objects.for_club(club).filter(character_class=cls).order_by("sort_order", "name")
+        Subclass.objects.for_club(club)
+        .filter(character_class=cls)
+        .annotate(feature_count=Count("features", distinct=True))
+        .order_by("sort_order", "name")
     )
     ctx = {
         "club": club,
