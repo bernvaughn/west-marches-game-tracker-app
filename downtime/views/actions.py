@@ -10,6 +10,7 @@ from django.urls import path
 from django.utils import timezone
 
 from accounts.permissions import club_admin_required
+from accounts.plan_limits import plan_allows
 from accounts.scoping import club_get_object_or_404
 from downtime.forms import BaseEntryFormSet, DowntimeActionForm, EntryFormSet
 from downtime.models import DowntimeAction
@@ -58,7 +59,13 @@ def _form_view(request, action):
     return render(
         request,
         "downtime/manage/form.html",
-        {"form": form, "entries": entries, "action": action, "is_adventure": is_adventure},
+        {
+            "form": form,
+            "entries": entries,
+            "action": action,
+            "is_adventure": is_adventure,
+            "adventures_allowed": plan_allows(club, "adventures"),
+        },
     )
 
 

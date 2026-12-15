@@ -3,6 +3,7 @@
 from django.utils import timezone
 
 from accounts.permissions import is_game_master
+from accounts.plan_limits import plan_allows
 
 from .models import AgentConnection, TokenAuditLog
 from .tokens import hash_secret
@@ -57,6 +58,9 @@ def authenticate_bearer(header):
                 user=connection.user,
                 club=connection.club,
             )
+            return None
+        club = connection.club
+        if club.is_archived or not plan_allows(club, "agent_access"):
             return None
         if not is_game_master(connection.user, connection.club):
             return None

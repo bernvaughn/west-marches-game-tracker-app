@@ -6,7 +6,9 @@
 {% if action %}{% include "components/page_header.html" with title="Edit "|add:action.name %}{% else %}{% include "components/page_header.html" with title="New downtime action" %}{% endif %}
 <section class="mb-4" aria-labelledby="adventure-heading">
   <h2 id="adventure-heading" class="h5">Adventure</h2>
-  {% if action %}
+  {% if action and not adventures_allowed %}
+    {% include "partials/plan_notice.html" with message="Mini adventures need the Plus plan." %}
+  {% elif action %}
     <a class="btn btn-outline-primary" href="{% url 'downtime:adventure_builder' club.slug action.pk %}">{% if is_adventure %}Edit adventure{% else %}Add an adventure{% endif %}</a>
   {% else %}
     <p>Save this action before adding an adventure.</p>
