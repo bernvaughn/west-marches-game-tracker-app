@@ -1,0 +1,480 @@
+"""Compute a character's build: levels, active features, picks and proficiencies.
+
+``load_build`` reads everything in a fixed number of queries. Every public function
+takes the character and an optional ``build=`` snapshot, so a panel loads once and
+passes it on. Rules, from the feature design:
+
+* Class features show up to that class's level. Subclass features show only after the
+  subclass pick, and up to the class level. Species and background features show up to
+  the character's total level. One row shows for each chosen feat.
+* An archived feature never shows, and its picks stay stored but count for nothing.
+  An archived subclass, feat or option still counts for an existing pick. It only
+  leaves the list of values for new picks.
+* A slot is pending when it has no pick and has something to pick.
+"""
+
+from dataclasses import dataclass, field
+
+from django.db.models import Prefetch, Q
+
+from character_options import rules
+from character_options.models import Feat, FeatureOption, OptionFeature, Subclass
+from player_characters.sheet import ability_modifier, format_modifier
+
+from .models import CharacterChoice, ProficiencyMark
+
+MARKED_BY_HAND = "Marked by hand"
+SOURCE_ORDER = {"class": 0, "subclass": 1, "species": 2, "background": 3, "feat": 4}
+
+
+@dataclass(frozen=True)
+class ClassLevel:
+    """One class and the levels the character has in it."""
+
+    character_class: object
+    level: int
+
+
+def total_level(character):
+    """Return the character's level. A blank level counts as level 1."""
+    return character.level or 1
+
+
+def proficiency_bonus(level):
+    """Return the proficiency bonus for a level: +2 at level 1, +1 every 4 levels."""
+    return 2 + (level - 1) // 4
+
+
+def class_levels(character):
+    """Return the character's class levels. This is the multiclass seam.
+
+    One row for ``character.class_option`` at the total level, and none for a custom
+    class. This is the only code in the app that reads ``class_option``: the multiclass
+    epic changes only this function.
+    """
+    if character.class_option_id is None:
+        return []
+    return [ClassLevel(character.class_option, total_level(character))]
+
+
+@dataclass(frozen=True)
+class ChoiceSlot:
+    """One slot of a feature's choice, with its pick if any."""
+
+    feature: object
+    slot: int
+    pick: object
+    pickable: bool
+
+    @property
+    def pending(self):
+        """True when nothing is picked and there is something to pick."""
+        return self.pick is None and self.pickable
+
+
+@dataclass(frozen=True)
+class FeatureRow:
+    """One line of the features panel."""
+
+    feature: object
+    feat: object
+    source_kind: str
+    source_name: str
+    level: int
+    name: str
+    description: str
+    picks: tuple = ()
+
+
+@dataclass(frozen=True)
+class BuildState:
+    """A snapshot of everything the build functions read."""
+
+    character: object
+    levels: tuple
+    total: int
+    features: tuple
+    slots: tuple
+    picks: dict
+    marks: tuple
+    subclasses: dict
+    feats: tuple
+    chosen_subclasses: dict = field(default_factory=dict)
+
+
+def _source(feature):
+    """Return (kind, source object) for a feature."""
+    for kind, attr in (
+        ("class", "character_class"),
+        ("subclass", "subclass"),
+        ("species", "species"),
+        ("background", "background"),
+    ):
+        obj = getattr(feature, attr)
+        if obj is not None:
+            return kind, obj
+    return "class", None
+
+
+def _sort_key(feature):
+    return (SOURCE_ORDER[_source(feature)[0]], feature.level, feature.sort_order, feature.name)
+
+
+def _feat_pickable(feature, feats):
+    if not feature.choice_from:
+        return bool(feats)
+    return any(f.category in feature.choice_from for f in feats)
+
+
+def _slot_pickable(feature, subclasses, feats):
+    kind = feature.choice_kind
+    if kind == "option":
+        return bool(feature.active_options)
+    if kind == "subclass":
+        return bool(subclasses.get(feature.character_class_id))
+    if kind == "feat":
+        return _feat_pickable(feature, feats)
+    return True
+
+
+def load_build(character):
+    """Load a snapshot of the character's build in about six queries."""
+    levels = tuple(class_levels(character))
+    total = total_level(character)
+    class_ids = [cl.character_class.pk for cl in levels]
+    class_level = {cl.character_class.pk: cl.level for cl in levels}
+    club = character.club
+
+    parts = []
+    if character.species_option_id:
+        parts.append(Q(species_id=character.species_option_id))
+    if character.background_option_id:
+        parts.append(Q(background_id=character.background_option_id))
+    if class_ids:
+        parts.append(Q(character_class_id__in=class_ids))
+        parts.append(Q(subclass__character_class_id__in=class_ids))
+    source_q = parts.pop() if parts else None
+    for part in parts:
+        source_q |= part
+    options = Prefetch(
+        "options",
+        queryset=FeatureOption.objects.filter(is_active=True),
+        to_attr="active_options",
+    )
+    candidates = []
+    if source_q is not None:
+        candidates = list(
+            OptionFeature.objects.for_club(club)
+            .filter(source_q, is_active=True)
+            .select_related("species", "character_class", "subclass", "background")
+            .prefetch_related(options)
+        )
+    picks_by_slot = {
+        (p.feature_id, p.slot): p
+        for p in CharacterChoice.objects.filter(character=character).select_related(
+            "feat", "option", "subclass"
+        )
+    }
+    marks = tuple(ProficiencyMark.objects.filter(character=character))
+    subclasses = {}
+    if class_ids:
+        for sub in Subclass.objects.for_club(club).filter(
+            character_class_id__in=class_ids, is_active=True
+        ):
+            subclasses.setdefault(sub.character_class_id, []).append(sub)
+    feats = tuple(Feat.objects.for_club(club).filter(is_active=True))
+
+    def slots_for(feature):
+        if not feature.choice_kind:
+            return []
+        pickable = _slot_pickable(feature, subclasses, feats)
+        return [
+            ChoiceSlot(feature, n, picks_by_slot.get((feature.pk, n)), pickable)
+            for n in range(feature.choice_count)
+        ]
+
+    # Class features first: they hold the subclass pick.
+    class_features = sorted(
+        (
+            f
+            for f in candidates
+            if f.character_class_id is not None
+            and f.level <= class_level.get(f.character_class_id, 0)
+        ),
+        key=_sort_key,
+    )
+    chosen = {}
+    for feature in class_features:
+        if feature.choice_kind == "subclass":
+            pick = picks_by_slot.get((feature.pk, 0))
+            if pick is not None and pick.subclass is not None:
+                chosen[feature.character_class_id] = pick.subclass
+
+    chosen_ids = {sub.pk: cid for cid, sub in chosen.items()}
+    active = list(class_features)
+    for feature in candidates:
+        if feature.character_class_id is not None:
+            continue
+        if feature.subclass_id is not None:
+            cid = chosen_ids.get(feature.subclass_id)
+            if cid is not None and feature.level <= class_level[cid]:
+                active.append(feature)
+        elif feature.level <= total:
+            active.append(feature)
+    active.sort(key=_sort_key)
+
+    slots = tuple(slot for feature in active for slot in slots_for(feature))
+    return BuildState(
+        character=character,
+        levels=levels,
+        total=total,
+        features=tuple(active),
+        slots=slots,
+        picks=picks_by_slot,
+        marks=marks,
+        subclasses={cid: tuple(subs) for cid, subs in subclasses.items()},
+        feats=feats,
+        chosen_subclasses=chosen,
+    )
+
+
+def _state(character, build):
+    return build if build is not None else load_build(character)
+
+
+def chosen_subclass(character, character_class, *, build=None):
+    """Return the subclass picked for a class, or None.
+
+    Only a pick on an active subclass feature of that class counts, and only once the
+    character has the feature's level in the class. An archived subclass still counts.
+    """
+    state = _state(character, build)
+    return state.chosen_subclasses.get(getattr(character_class, "pk", character_class))
+
+
+def _active_picks(state):
+    return [(s.feature, s.pick) for s in state.slots if s.pick is not None]
+
+
+def chosen_feats(character, *, build=None):
+    """Return the feats picked in active feat slots, in pick order."""
+    state = _state(character, build)
+    return [
+        (feature, pick.feat)
+        for feature, pick in _active_picks(state)
+        if feature.choice_kind == "feat" and pick.feat is not None
+    ]
+
+
+def active_features(character, *, build=None):
+    """Return the feature rows the character has now.
+
+    Class features up to the class level; subclass features after the pick and up to
+    the class level; species and background features up to the total level; one row per
+    chosen feat. Archived features never show. Order: class, subclass, species,
+    background, feat, then level, sort order and name.
+    """
+    state = _state(character, build)
+    picks_of = {}
+    for slot in state.slots:
+        if slot.pick is not None:
+            picks_of.setdefault(slot.feature.pk, []).append(slot.pick)
+    rows = []
+    for feature in state.features:
+        kind, source = _source(feature)
+        rows.append(
+            FeatureRow(
+                feature=feature,
+                feat=None,
+                source_kind=kind,
+                source_name=source.name if source else "",
+                level=feature.level,
+                name=feature.name,
+                description=feature.description,
+                picks=tuple(picks_of.get(feature.pk, ())),
+            )
+        )
+    feat_rows = [
+        FeatureRow(
+            feature=None,
+            feat=feat,
+            source_kind="feat",
+            source_name=feature.name,
+            level=feature.level,
+            name=feat.name,
+            description=feat.description,
+        )
+        for feature, feat in chosen_feats(character, build=state)
+    ]
+    feat_rows.sort(key=lambda r: (r.level, r.name))
+    return rows + feat_rows
+
+
+def choice_slots(character, *, build=None):
+    """Return a slot for each choice on each active feature."""
+    return list(_state(character, build).slots)
+
+
+def pending_choices(character, *, build=None):
+    """Return the slots with nothing picked that have something to pick."""
+    return [s for s in _state(character, build).slots if s.pending]
+
+
+@dataclass(frozen=True)
+class SkillProficiency:
+    level: str
+    sources: tuple
+
+
+@dataclass(frozen=True)
+class Proficiencies:
+    skills: dict
+    saves: dict
+
+
+def proficiencies(character, *, build=None):
+    """Return skill and save proficiencies with their sources.
+
+    Sources: grants of active features, skill picks (proficient), expertise picks
+    (expertise) and marks. Expertise wins over proficient. Unknown keys are skipped.
+    """
+    state = _state(character, build)
+    skills = {}
+    saves = {}
+
+    def add_skill(key, level, source):
+        if key not in rules.SKILL_KEYS:
+            return
+        old_level, sources = skills.get(key, ("proficient", []))
+        if level == "expertise":
+            old_level = "expertise"
+        if source not in sources:
+            sources.append(source)
+        skills[key] = (old_level, sources)
+
+    def add_save(key, source):
+        if key in rules.SAVE_KEYS:
+            sources = saves.setdefault(key, [])
+            if source not in sources:
+                sources.append(source)
+
+    for feature in state.features:
+        for key in feature.grants_skills or ():
+            add_skill(key, "proficient", feature.name)
+        for key in feature.grants_saves or ():
+            add_save(key, feature.name)
+    for feature, pick in _active_picks(state):
+        if pick.skill and feature.choice_kind == "skill":
+            add_skill(pick.skill, "proficient", feature.name)
+        elif pick.skill and feature.choice_kind == "expertise":
+            add_skill(pick.skill, "expertise", feature.name)
+    for mark in state.marks:
+        if mark.kind == ProficiencyMark.Kind.SKILL:
+            add_skill(mark.key, mark.level, MARKED_BY_HAND)
+        else:
+            add_save(mark.key, MARKED_BY_HAND)
+    return Proficiencies(
+        skills={k: SkillProficiency(lvl, tuple(src)) for k, (lvl, src) in skills.items()},
+        saves={k: tuple(v) for k, v in saves.items()},
+    )
+
+
+@dataclass(frozen=True)
+class SaveRow:
+    key: str
+    label: str
+    ability: str
+    score: object
+    proficient: bool
+    modifier: object
+    modifier_text: str
+    sources: tuple
+
+
+@dataclass(frozen=True)
+class SkillRow:
+    key: str
+    label: str
+    ability: str
+    proficient: bool
+    expertise: bool
+    modifier: object
+    modifier_text: str
+    sources: tuple
+
+
+def save_rows(character, *, build=None):
+    """Return the six saving throw rows. A blank score gives a dash."""
+    state = _state(character, build)
+    profs = proficiencies(character, build=state)
+    bonus = proficiency_bonus(state.total)
+    rows = []
+    for key, label in rules.SAVES:
+        score = getattr(character, key)
+        base = ability_modifier(score)
+        proficient = key in profs.saves
+        mod = None if base is None else base + (bonus if proficient else 0)
+        rows.append(
+            SaveRow(
+                key,
+                label,
+                key,
+                score,
+                proficient,
+                mod,
+                format_modifier(mod),
+                profs.saves.get(key, ()),
+            )
+        )
+    return rows
+
+
+def skill_rows(character, *, build=None):
+    """Return the 18 skill rows. Ability modifier plus the bonus, twice for expertise."""
+    state = _state(character, build)
+    profs = proficiencies(character, build=state)
+    bonus = proficiency_bonus(state.total)
+    rows = []
+    for key, label, ability in rules.SKILLS:
+        base = ability_modifier(getattr(character, ability))
+        prof = profs.skills.get(key)
+        expertise = prof is not None and prof.level == "expertise"
+        factor = 2 if expertise else 1 if prof else 0
+        mod = None if base is None else base + factor * bonus
+        rows.append(
+            SkillRow(
+                key,
+                label,
+                ability,
+                prof is not None,
+                expertise,
+                mod,
+                format_modifier(mod),
+                prof.sources if prof else (),
+            )
+        )
+    return rows
+
+
+__all__ = [
+    "BuildState",
+    "ChoiceSlot",
+    "ClassLevel",
+    "FeatureRow",
+    "Proficiencies",
+    "SaveRow",
+    "SkillProficiency",
+    "SkillRow",
+    "active_features",
+    "choice_slots",
+    "chosen_feats",
+    "chosen_subclass",
+    "class_levels",
+    "load_build",
+    "pending_choices",
+    "proficiencies",
+    "proficiency_bonus",
+    "save_rows",
+    "skill_rows",
+    "total_level",
+]
