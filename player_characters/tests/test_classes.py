@@ -10,10 +10,8 @@ from player_characters import classes
 from player_characters.classes import ClassLevelError
 from player_characters.models import Character, CharacterAddedClass, CharacterLevelChange
 
-# Provisional: Round 57 ids ("Existing characters keep their class",
-# "A club turns multiclassing off") are not in docs/USER_STORIES.md yet.
-KEEP = pytest.mark.story("U326")
-SWITCH = pytest.mark.story("U326")
+KEEP = pytest.mark.story("U357")
+SWITCH = pytest.mark.story("U356")
 
 
 @pytest.fixture
