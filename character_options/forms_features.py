@@ -4,6 +4,8 @@ from django import forms
 from django.db.models import Max
 
 from character_options import rules
+from character_options.editions import BOTH
+from character_options.forms import edition_field
 from character_options.models import CharacterClass, FeatureOption, OptionFeature
 
 SOURCE_FIELDS = {
@@ -40,6 +42,7 @@ class FeatureForm(forms.Form):
         max_length=rules.DESCRIPTION_MAX,
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 5}),
     )
+    edition = edition_field()
     grants_skills = forms.MultipleChoiceField(
         required=False,
         label="Granted skills",
@@ -117,6 +120,7 @@ class FeatureForm(forms.Form):
             "choice_kind": feature.choice_kind,
             "choice_count": feature.choice_count,
             "class_role": feature.class_role,
+            "edition": feature.edition,
         }
         if feature.choice_kind == "feat":
             initial["choice_from_feats"] = feature.choice_from
@@ -149,6 +153,7 @@ class FeatureForm(forms.Form):
             "choice_count": 0 if count is None else count,
             "choice_from": self._choice_from(kind),
             "class_role": data.get("class_role") or "any",
+            "edition": data.get("edition") or BOTH,
             "is_active": self.instance.is_active if self.instance else True,
         }
         # Skip rule checks only for fields that already failed basic parsing.
@@ -181,6 +186,7 @@ class FeatureForm(forms.Form):
                 "choice_count",
                 "choice_from",
                 "class_role",
+                "edition",
             )
         }
         if self.instance is not None:
