@@ -13,6 +13,7 @@ from items.containers import loot_preview
 from items.models import ContainerSlot, ContainerSlotOption, Item, ItemTag
 from items.weights import format_item_weight
 from ledger.coins import format_coins
+from player_characters.classes import class_summary, prefetch_classes
 from player_characters.models import Character
 from quests.models import Quest
 
@@ -56,13 +57,15 @@ def list_characters(ctx, search: str = "", include_archived: bool = False) -> di
     `search` is an optional case-insensitive part of the name; an empty
     search returns every character. Only this club's characters are
     returned. Each row has `id`, `name`, `owner_display_name`, `status`
-    ("archived", "dead", or "living"), and `died_on` (ISO date or null).
+    ("archived", "dead", or "living"), and `died_on` (ISO date or null),
+    `level` (total level, may be null) and `class_summary` (for example
+    "Fighter 3 / Wizard 2"; "" with no class).
     Use the returned `id` in `propose_awards`.
 
     By default archived characters are excluded. Pass `include_archived=true`
     to include them.
     """
-    qs = Character.objects.for_club(ctx.club).select_related("owner__user")
+    qs = prefetch_classes(Character.objects.for_club(ctx.club).select_related("owner__user"))
     if not include_archived:
         qs = qs.not_archived()
     search = (search or "").strip()
@@ -76,6 +79,8 @@ def list_characters(ctx, search: str = "", include_archived: bool = False) -> di
                 "owner_display_name": c.owner.user.display_name,
                 "status": character_status(c),
                 "died_on": c.died_on.isoformat() if c.died_on else None,
+                "level": c.level,
+                "class_summary": class_summary(c),
             }
             for c in qs.order_by("name", "pk")
         ]

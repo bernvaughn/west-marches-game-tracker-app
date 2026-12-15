@@ -48,7 +48,15 @@ def test_list_characters_all(mcp, world, character):
     assert "Zed" not in names
     assert names == sorted(names, key=str.lower) or names == sorted(names)
     # Each row now has id, name, owner_display_name, status, died_on
-    expected_fields = {"id", "name", "owner_display_name", "status", "died_on"}
+    expected_fields = {
+        "id",
+        "name",
+        "owner_display_name",
+        "status",
+        "died_on",
+        "level",
+        "class_summary",
+    }
     assert all(set(r) == expected_fields for r in rows)
     assert rows[0]["owner_display_name"]
 

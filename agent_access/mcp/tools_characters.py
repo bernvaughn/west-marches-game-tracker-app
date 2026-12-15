@@ -7,6 +7,7 @@ from django.db.models import Prefetch
 from ledger.coins import format_coins
 from ledger.models import LedgerEntry, LedgerLine
 from ledger.services import coin_balance, item_quantities
+from player_characters.classes import class_rows, class_summary, prefetch_classes
 from player_characters.models import Character
 
 from .paging import paginate
@@ -41,6 +42,12 @@ def get_character(
     Returns:
     - `id`, `name`, `owner_display_name`, `status` ("archived", "dead", "living"),
       `died_on` (ISO date or null), `level`, `char_class`, `species`, `background`.
+      `level` is the total level (the sum of all class levels). `char_class` is the
+      name of the first class only.
+    - `classes` = every class, first class first: `{class_id, class_name, level,
+      is_first}`. `class_id` is null for a custom first class. `level` is null when
+      the total level is blank. `class_summary` is the first class name for a single
+      class, "Fighter 3 / Wizard 2" for several, and "" when there is no class.
     - `coins` (int copper), `coins_formatted` (formatted via format_coins).
     - `items` = list of `{item_id, item_name, quantity}` for items with quantity > 0,
       sorted by item name then id.
@@ -57,7 +64,9 @@ def get_character(
     to a private message).
     """
     # Club-scoped lookup; missing or other-club id gives the same error
-    character = Character.objects.for_club(ctx.club).filter(pk=character_id).first()
+    character = (
+        prefetch_classes(Character.objects.for_club(ctx.club)).filter(pk=character_id).first()
+    )
     if not character:
         raise ToolError(f"No character with id {character_id} in this club.")
 
@@ -139,6 +148,16 @@ def get_character(
         "died_on": character.died_on.isoformat() if character.died_on else None,
         "level": character.level,
         "char_class": character.char_class,
+        "classes": [
+            {
+                "class_id": r.character_class.pk if r.character_class else None,
+                "class_name": r.name,
+                "level": r.level,
+                "is_first": r.is_first,
+            }
+            for r in class_rows(character)
+        ],
+        "class_summary": class_summary(character),
         "species": character.species,
         "background": character.background,
         "coins": coins,
