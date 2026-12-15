@@ -26,6 +26,8 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` |
 | SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` |
 | Goliath species and its SRD features | 2026-12-15 (U334) | `seed_srd_features --all --apply` |
+| 2024 starting kits; the old kits kept as the inactive "2014 D&D Default" | 2026-12-15 (U366) | `seed_rules_edition_templates --all --apply` |
+| General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
@@ -53,9 +55,11 @@ The commands are not all the same, so check this column before you run one:
 | --- | --- | --- |
 | `seed_item_weights` | Dry run | `--apply` |
 | `seed_coin_bags` | Dry run | `--apply` |
+| `seed_rules_edition_templates` | Dry run | `--apply` |
 | `seed_item_tags` | Dry run | `--apply` |
 | `seed_enchantments` | Dry run | `--apply` |
 | `seed_srd_features` | Dry run | `--apply` |
+| `seed_shop_departments` | Dry run | `--apply` |
 | `convert_seeded_bundles` | Dry run | `--apply` |
 | `rename_seeded_items` | Dry run | `--apply` |
 | `convert_to_stacked` | **Writes** | Use `--dry-run` to preview |
@@ -71,9 +75,17 @@ The seed and convert commands are safe to run twice, and a second run changes no
 
 Needed for clubs created before 2026-11-20. For the choice groups, clubs created before 2026-11-20 need `--force`.
 
-Creates the "2024 D&D Default" starting equipment template, the starting items and the level coins for the club. A plain run leaves an existing template alone. It still configures the packs.
+Creates the "2024 D&D Default" (active) and "2014 D&D Default" (inactive) starting equipment templates, the starting items and the level coins for a club that has none. A plain run leaves an existing template alone and never adds a template to a club that already has "2024 D&D Default"; use `seed_rules_edition_templates` for that. It still configures the packs. `--name` seeds one template.
 
-`--force` upgrades an existing template to the current choice groups. **It replaces admin edits to that template's lines and coins.** Use it only on a template nobody has customised.
+`--force` upgrades an existing template to the current choice groups. **It replaces admin edits to that template's lines and coins.** Use it only on a template nobody has customised. Run `seed_rules_edition_templates` before any `--force` on a club seeded before 2026-12-15, or `--force` writes 2024 kits over the old kits.
+
+### `seed_rules_edition_templates (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-15.
+
+Moves a club seeded the old way to two templates. It renames the old "2024 D&D Default" to "2014 D&D Default" and makes it inactive. It creates a new active "2024 D&D Default" with the SRD 5.2.1 kits, level coins and magic entitlements. It copies unchanged every entry whose class or background has no 2024 kit (for example Pugilist), and the magic item options. It never edits or deletes the old entries. If an admin's own template is active, it stays active and the new 2024 template starts inactive.
+
+A club is skipped, and nothing is written, if the old template description was edited or "2024 D&D Default" does not exist. A later run only adds missing 2024 entries. It never changes which template is active and never overwrites an entry. Safe to run twice. Dry run by default; `--apply` writes.
 
 ### `seed_pack_containers --club <slug> [--dry-run]`
 
@@ -155,6 +167,19 @@ Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, sp
 
 Run `seed_srd_features --all --apply` once after the multiclass traits deploy (U355). It adds the "Multiclass <Class> Traits" features and marks each SRD "Core <Class> Traits" as first class only.
 
+### `seed_shop_departments (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-15.
+
+Adds ten departments to the General Store: ammunition, packs and kits, spellcasting focus, alchemy, lighting, tools, containers, clothing, camp and food, and writing. It creates any missing tag, adds the missing departments at the end of the store's list, and tags the seeded items into them. Run `seed_item_tags` first so the SRD tags and the General Store exist. A club with no General Store is skipped.
+
+- It never moves an item that already has a tag used as a department on any shop in the club.
+- It never renames, removes or reorders a department, and never un-retires a tag. It skips a retired tag.
+- A shop holds 12 departments at most. The command adds none past that and says which it skipped.
+- A re-run adds back a seeded department that an admin removed from the store. Keep the tag as a department, or retire the tag, to stop that.
+
+Dry run by default; `--apply` writes. Idempotent: a second run changes nothing.
+
 ## Suggested order for a club that is far behind
 
 1. `seed_starting_equipment --club <slug>` (the template, items and packs)
@@ -166,6 +191,7 @@ Run `seed_srd_features --all --apply` once after the multiclass traits deploy (U
 7. `seed_item_tags --club <slug>`, then again with `--apply`
 8. `seed_enchantments --club <slug>`, then again with `--apply`
 9. `seed_srd_features --club <slug>`, then again with `--apply`
+10. `seed_shop_departments --club <slug>`, then again with `--apply`
 
 Preview each dry run before you apply it.
 

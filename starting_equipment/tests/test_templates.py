@@ -24,6 +24,16 @@ class TestTemplateListView:
         assert b"Inactive Template" in response.content
         assert b"Active" in response.content
 
+    @pytest.mark.story("U366")
+    def test_list_explains_the_two_default_templates(self, client, club_admin, club):
+        client.force_login(club_admin)
+        response = client.get(
+            reverse("starting_equipment:templates", kwargs={"club_slug": club.slug})
+        )
+        content = response.content.decode()
+        assert "Only one template is active" in content
+        assert "2014 D&amp;D Default" in content
+
     def test_list_shows_active_flag(self, client, club_admin, club, template, inactive_template):
         """List shows active flag for each template."""
         client.force_login(club_admin)

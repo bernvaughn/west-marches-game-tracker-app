@@ -102,6 +102,10 @@ def _option_form_view(request, club, kind, instance=None):
                 form.save()
             else:
                 rename_option(kind, instance, form.cleaned_data["name"])
+                edition = form.cleaned_data.get("edition") or ""
+                if instance.edition != edition:
+                    instance.edition = edition
+                    instance.save(update_fields=["edition"])
         except IntegrityError:
             form.add_error(
                 "name",

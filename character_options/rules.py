@@ -3,6 +3,7 @@
 This module must not import models at module level: ``models.py`` imports it.
 """
 
+from character_options.editions import BOTH, clash_q
 from player_characters.models import ABILITIES
 
 # (key, label, ability key), in the standard order.
@@ -158,7 +159,9 @@ def validate_feature(club, source, fields, *, instance=None):
     Args:
         club: The accounts.Club the feature belongs to.
         source: A Species, CharacterClass, Subclass or Background of ``club``.
-        fields: dict of feature fields (see ``feature_field_errors``).
+        fields: dict of feature fields (see ``feature_field_errors``). An
+            ``edition`` key sets the edition checked; it defaults to the
+            instance's edition, then "both".
         instance: The OptionFeature being edited, excluded from checks.
 
     Returns:
@@ -194,6 +197,8 @@ def validate_feature(club, source, fields, *, instance=None):
     existing = OptionFeature.objects.for_club(club).filter(**{source_field: source})
     if instance is not None and instance.pk:
         existing = existing.exclude(pk=instance.pk)
+    edition = fields.get("edition", instance.edition if instance is not None else BOTH)
+    existing = existing.filter(clash_q(edition))
     name = (fields.get("name") or "").strip()
     if name and "name" not in errors and existing.filter(name__iexact=name).exists():
         errors["name"] = "This source already has a feature with that name."

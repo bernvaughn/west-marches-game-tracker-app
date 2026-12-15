@@ -84,7 +84,10 @@ def match_option(club, model, text):
     if not text or not text.strip():
         return None
     cleaned = text.strip()
-    return model.objects.for_club(club).filter(name__iexact=cleaned).first()
+    from character_options.editions import club_edition, prefer_edition
+
+    qs = model.objects.for_club(club).filter(name__iexact=cleaned)
+    return prefer_edition(qs, club_edition(club))
 
 
 # --- Admin services ---
@@ -307,13 +310,14 @@ def move_option(option, direction, queryset=None):
     return option
 
 
-def create_option(kind_slug, club, name):
+def create_option(kind_slug, club, name, edition=""):
     """Create a new option with sort_order = max + 10.
 
     Args:
         kind_slug: One of 'species', 'classes', 'backgrounds'.
         club: An accounts.Club instance.
         name: The option name (already validated).
+        edition: Rules edition tag; empty means both editions.
 
     Returns:
         The created option instance.
@@ -322,4 +326,6 @@ def create_option(kind_slug, club, name):
     max_order = (
         kind.model.objects.for_club(club).aggregate(max_order=Max("sort_order"))["max_order"] or 0
     )
-    return kind.model.objects.create(club=club, name=name, sort_order=max_order + 10)
+    return kind.model.objects.create(
+        club=club, name=name, edition=edition, sort_order=max_order + 10
+    )

@@ -1,10 +1,11 @@
-"""Management command to seed the 2024 D&D Default starting equipment template."""
+"""Management command to seed the default starting equipment templates."""
 
 from django.core.management.base import BaseCommand, CommandError
 
 from accounts.models import Club
 from starting_equipment.seeding import (
     DEFAULT_TEMPLATE_NAME,
+    LEGACY_TEMPLATE_NAME,
     StartingEquipmentSeedError,
     seed_default_starting_equipment,
 )
@@ -12,8 +13,10 @@ from starting_equipment.seeding import (
 
 class Command(BaseCommand):
     help = (
-        "Create the '2024 D&D Default' starting equipment template "
-        "with all classes, backgrounds, and level coins."
+        "Create the '2024 D&D Default' (active) and '2014 D&D Default' (inactive) starting "
+        "equipment templates for a club that has none. A club that already has the 2024 "
+        "template gets no new template (use seed_rules_edition_templates). "
+        "--name seeds one template."
     )
 
     def add_arguments(self, parser):
@@ -25,8 +28,9 @@ class Command(BaseCommand):
         parser.add_argument(
             "--name",
             type=str,
-            default=DEFAULT_TEMPLATE_NAME,
-            help="Name for the template (default: '2024 D&D Default')",
+            default=None,
+            help="Seed only this template. '2014 D&D Default' gets the 2014 kits, "
+            "any other name gets the 2024 kits (default: seed both default templates).",
         )
         parser.add_argument(
             "--force",
@@ -56,10 +60,13 @@ class Command(BaseCommand):
         except StartingEquipmentSeedError as err:
             raise CommandError(str(err)) from err
 
+        shown = template_name or DEFAULT_TEMPLATE_NAME
         if summary.template_created:
-            self.stdout.write(f"Created template: {template_name}")
+            self.stdout.write(f"Created template: {shown}")
+            if summary.legacy_template_created:
+                self.stdout.write(f"Created template: {LEGACY_TEMPLATE_NAME}")
         else:
-            self.stdout.write(f"Template exists: {template_name}")
+            self.stdout.write(f"Template exists: {shown}")
             if summary.skipped:
                 self.stdout.write(
                     self.style.WARNING("Template already exists. Use --force to update entries.")
@@ -88,4 +95,4 @@ class Command(BaseCommand):
         if summary.packs_configured:
             self.stdout.write(f"Packs configured: {summary.packs_configured}")
 
-        self.stdout.write(self.style.SUCCESS(f"Successfully seeded '{template_name}' template"))
+        self.stdout.write(self.style.SUCCESS(f"Successfully seeded '{shown}' template"))
