@@ -103,6 +103,13 @@ class TestAgentSearchItemsStacked:
             "leaves_behind_item_id",
             "leaves_behind_name",
             "leaves_behind_qty",
+            # Tags and enchantment links (A52).
+            "tags",
+            "base_item_id",
+            "base_item_name",
+            "enchantment_id",
+            "enchantment",
+            "enchantment_choice",
         }
         # Check non-stacked item (sword) has only base keys
         assert set(sword_data.keys()) == base_keys
