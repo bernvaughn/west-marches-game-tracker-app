@@ -160,6 +160,9 @@ def level_up(character, *, to_level, classes, by):
         allowed = {
             None if r.is_first else r.character_class.pk: r for r in level_up_choices(locked)
         }
+        if not allowed:
+            # A character with no class: the level goes to no class.
+            allowed = {None: ClassRow(None, "", locked.level, True)}
         added = {a.character_class_id: a for a in _added(locked)}
         position = max([a.position for a in added.values()], default=0)
         before = _state(locked)
