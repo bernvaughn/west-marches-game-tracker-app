@@ -111,7 +111,9 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
 .wm-adventure-choice.is-locked { border: 2px dashed var(--wm-chalk-muted); }
 .wm-adventure-choice-btn.is-locked { flex-wrap: wrap; background: transparent; color: var(--wm-chalk-muted); cursor: not-allowed; font-weight: 400; }
 .wm-adventure-need { color: var(--wm-chalk); font-weight: 700; }
-.wm-adventure-choice .wm-card-awards, .wm-adventure-choice small { font-size: var(--wm-text-sm); color: var(--wm-chalk-muted); }
+.wm-loot-hints { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; margin: 0.25rem 0 0; font-size: var(--wm-text-sm); color: var(--wm-chalk-muted); }
+.wm-loot-hints .wm-item-symbol { font-size: var(--wm-text-lg); }
+.wm-adventure-choice small { font-size: var(--wm-text-sm); color: var(--wm-chalk-muted); }
 @media (max-width: 575.98px) { .wm-adventure-prompt-text { font-size: var(--wm-text-xl); } }
 @media print {
   .wm-adventure-choice { background: #fff; border: 1px solid #000; }

@@ -1,7 +1,7 @@
 {% if awards %}
   <div class="award-summary">
     <p>
-      {% if for_choice %}This choice leads to: {% else %}Rewards: {% endif %}
+      Rewards:
       {% for name in awards.names %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}
       {% if awards.secret_count > 0 %}+ {{ awards.secret_count }} other potential items{% endif %}
     </p>

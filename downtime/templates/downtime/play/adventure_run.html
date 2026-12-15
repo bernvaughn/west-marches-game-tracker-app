@@ -25,17 +25,16 @@
       {% csrf_token %}
       <ul class="wm-adventure-choices">
         {% for cs in visible_choices %}
-          {% if cs.state == "open" %}
-            <li class="wm-adventure-choice" data-choice-id="{{ cs.choice.id }}">
+          <li class="wm-adventure-choice{% if cs.state != 'open' %} is-locked{% endif %}" data-choice-id="{{ cs.choice.id }}">
+            {% if cs.state == "open" %}
               <button type="submit" class="wm-adventure-choice-btn choose-btn" name="choice_id" value="{{ cs.choice.id }}">{% include "components/icon.html" with name="arrow-right-circle-fill" %}<span>{{ cs.choice.label }}</span></button>
-              {% include "downtime/play/_card_awards.html" with awards=cs.awards for_choice=True %}
-            </li>
-          {% else %}
-            <li class="wm-adventure-choice is-locked" data-choice-id="{{ cs.choice.id }}">
+            {% else %}
               <div class="wm-adventure-choice-btn is-locked">{% include "components/icon.html" with name="lock-fill" label="Locked" %}<span>{{ cs.choice.label }}</span> <span class="wm-adventure-need">{{ cs.requirement }}</span></div>
-              {% include "downtime/play/_card_awards.html" with awards=cs.awards for_choice=True %}
-            </li>
-          {% endif %}
+            {% endif %}
+            {% if cs.hints.total > 0 %}
+              <p class="wm-loot-hints"><span class="visually-hidden">Loot hints: {{ cs.hints.total }} possible reward{{ cs.hints.total|pluralize }}</span><span aria-hidden="true" class="wm-loot-hints-label">Loot hints</span>{% for icon in cs.hints.icons %}<span class="wm-item-symbol" aria-hidden="true">{{ icon }}</span>{% endfor %}{% if cs.hints.more > 0 %}<span aria-hidden="true" class="wm-loot-hints-more">+{{ cs.hints.more }} more</span>{% endif %}</p>
+            {% endif %}
+          </li>
         {% endfor %}
       </ul>
     </form>

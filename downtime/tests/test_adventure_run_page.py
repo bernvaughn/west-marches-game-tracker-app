@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from accounts.models import Club, Membership
 from downtime import models
+from downtime.adventure.awards import AwardSummary, loot_hints
 from downtime.tests.factories import make_adventure
 from items.models import Item, ItemTag
 from player_characters.models import Character, SelectedCharacter
@@ -57,26 +58,34 @@ def li_for(html, choice):
     return html[start:end]
 
 
+def reward(club, label, symbol):
+    item = Item.objects.create(club=club, name=label, symbol=symbol)
+    return {"label": label, "weight": 1, "items": [{"item": item}]}
+
+
 @pytest.mark.story("D19")
-def test_sibling_choices_show_different_awards(page):
+def test_sibling_choices_show_hints_not_names(page, club):
     run, html = page(
         {
             "text": "Fork",
             "choices": [
-                {"label": "Left", "goes_to": outcome({"label": "Wolf pelts", "weight": 1})},
-                {"label": "Right", "goes_to": outcome({"label": "Old coin", "weight": 1})},
+                {"label": "Left", "goes_to": outcome(reward(club, "Wolf pelts", "🐺"))},
+                {"label": "Right", "goes_to": outcome(reward(club, "Old coin", "🪙"))},
             ],
         }
     )
     left, right = run.current_prompt.choices.order_by("order")
-    assert "Wolf pelts" in li_for(html, left)
-    assert "Old coin" not in li_for(html, left)
-    assert "Old coin" in li_for(html, right)
-    assert "Wolf pelts" not in li_for(html, right)
+    assert "🐺" in li_for(html, left)
+    assert "🪙" not in li_for(html, left)
+    assert "🪙" in li_for(html, right)
+    assert "Wolf pelts" not in html
+    assert "Old coin" not in html
+    assert "This choice leads to" not in html
+    assert "Loot hints: 1 possible reward<" in li_for(html, left)
 
 
 @pytest.mark.story("D19")
-def test_locked_choice_shows_lock_text_and_awards(page, club):
+def test_locked_choice_shows_lock_text_and_hints(page, club):
     key = Item.objects.create(club=club, name="Brass key")
     run, html = page(
         {
@@ -85,7 +94,7 @@ def test_locked_choice_shows_lock_text_and_awards(page, club):
                 {
                     "label": "Unlock it",
                     "gate": {"item_id": key.id},
-                    "goes_to": outcome({"label": "Vault gold", "weight": 1}),
+                    "goes_to": outcome(reward(club, "Vault gold", "🏆")),
                 },
             ],
         }
@@ -93,13 +102,13 @@ def test_locked_choice_shows_lock_text_and_awards(page, club):
     (choice,) = run.current_prompt.choices.all()
     block = li_for(html, choice)
     assert "Needs:" in block
-    assert "Unlock it" in block
-    assert "Vault gold" in block
+    assert "🏆" in block
+    assert "Vault gold" not in block
     assert "choose-btn" not in block
 
 
 @pytest.mark.story("D19")
-def test_secret_only_choice_shows_count_and_no_label(page):
+def test_secret_only_choice_counts_but_shows_no_icon(page):
     _, html = page(
         {
             "text": "Fork",
@@ -114,9 +123,81 @@ def test_secret_only_choice_shows_count_and_no_label(page):
             ],
         }
     )
-    assert "+ 2 other potential items" in html
+    assert "+2 more" in html
+    assert "Loot hints: 2 possible rewards" in html
+    assert "wm-item-symbol" not in html
     assert "Secret crown" not in html
-    assert "Secret ring" not in html
+
+
+@pytest.mark.story("D19")
+def test_hints_capped_at_four_with_more(page, club):
+    symbols = ["🐺", "🗡️", "🛡️", "🏹", "🍎", "🔑"]
+    run, html = page(
+        {
+            "text": "Fork",
+            "choices": [
+                {
+                    "label": "Loot",
+                    "goes_to": outcome(*[reward(club, f"R{i}", s) for i, s in enumerate(symbols)]),
+                },
+            ],
+        }
+    )
+    (choice,) = run.current_prompt.choices.all()
+    block = li_for(html, choice)
+    assert block.count("wm-item-symbol") == 4
+    assert "+2 more" in block
+    assert "Loot hints: 6 possible rewards" in block
+
+
+@pytest.mark.story("D19")
+def test_hidden_choice_adds_no_hints(page, character, club):
+    character.strength = 5
+    character.save()
+    _, html = page(
+        {
+            "text": "Fork",
+            "choices": [
+                {"label": "Open way", "goes_to": outcome(reward(club, "Plain", "🍞"))},
+                {
+                    "label": "Lift the gate",
+                    "gate": {"ability": "strength", "min": 20},
+                    "goes_to": outcome(reward(club, "Hidden", "👑")),
+                },
+            ],
+        }
+    )
+    assert "🍞" in html
+    assert "👑" not in html
+    assert html.count('wm-loot-hints"') == 1
+
+
+@pytest.mark.story("D19")
+def test_hint_order_is_stable_per_run(client, club, character, action):
+    client.login(username="p@example.com", password="pw")
+    symbols = ["🐺", "🗡️", "🛡️", "🏹"]
+    root = make_adventure(
+        action,
+        {
+            "text": "Fork",
+            "choices": [
+                {
+                    "label": "Loot",
+                    "goes_to": outcome(*[reward(club, f"R{i}", s) for i, s in enumerate(symbols)]),
+                }
+            ],
+        },
+    )
+    run = models.AdventureRun.objects.create(
+        character=character, action=action, current_prompt=root
+    )
+    url = reverse("downtime:adventure_continue", args=[club.slug, run.pk])
+    first = li_for(client.get(url).content.decode(), root.choices.get())
+    second = li_for(client.get(url).content.decode(), root.choices.get())
+    assert first == second
+    summary = AwardSummary(names=list("abcdef"), secret_count=0, icons=list("abcdef"))
+    assert loot_hints(summary, "7-1").icons == loot_hints(summary, "7-1").icons
+    assert len(loot_hints(summary, "7-1").icons) == 4
 
 
 @pytest.mark.story("D16")
