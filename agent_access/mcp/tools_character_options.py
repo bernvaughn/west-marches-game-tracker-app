@@ -27,6 +27,7 @@ def _row(slug, option):
         "name": option.name,
         "is_active": option.is_active,
         "sort_order": option.sort_order,
+        "edition": option.edition,
     }
 
 
@@ -53,7 +54,8 @@ def list_character_options(
     `option_type`: empty lists all three types, or one of species, classes,
     backgrounds. `active_only`: when true, hide deactivated options.
 
-    Each row: option_id, option_type, name, is_active, sort_order. Rows are
+    Each row: option_id, option_type, name, is_active, sort_order, edition
+    (empty means both editions, else "2014" or "2024"). Rows are
     ordered by type (species, classes, backgrounds), then sort_order, name, id.
     Returns total, has_more, offset and limit. Use offset to page.
     """

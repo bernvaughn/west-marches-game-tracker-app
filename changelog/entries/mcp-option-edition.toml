@@ -1,0 +1,4 @@
+summary = "Agents now see the rules edition of each option, and a 2014 and a 2024 subclass, feat or feature can share a name."
+audience = "admin"
+stories = ["U370"]
+agent_fields = ["list_character_options.edition", "list_subclasses.edition", "list_feats.edition", "list_option_features.edition"]

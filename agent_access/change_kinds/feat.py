@@ -57,12 +57,16 @@ def _unknown(raw, allowed, errors):
 
 
 def _name_taken(club, name, exclude_pk=None) -> bool:
+    from character_options.editions import BOTH, clash_q
     from character_options.models import Feat
 
+    # An update checks against its own edition; a new agent row is "both".
+    edition = BOTH
     qs = Feat.objects.for_club(club).filter(name__iexact=name)
     if exclude_pk is not None:
+        edition = Feat.objects.filter(pk=exclude_pk).values_list("edition", flat=True).first()
         qs = qs.exclude(pk=exclude_pk)
-    return qs.exists()
+    return qs.filter(clash_q(edition or BOTH)).exists()
 
 
 def _taken_message(name) -> str:
