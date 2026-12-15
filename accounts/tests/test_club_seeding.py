@@ -200,6 +200,7 @@ def test_seed_new_club_return_value(club):
         "starting_equipment",
         "general_store",
         "item_tags",
+        "general_store_departments",
     }
     assert result["starting_equipment"].template_created is True
     assert result["general_store"].shop_created is True
