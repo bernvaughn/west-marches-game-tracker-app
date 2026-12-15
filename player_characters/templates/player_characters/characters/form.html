@@ -8,6 +8,7 @@
   {% csrf_token %}
   <article class="wm-sheet">
     {{ form.non_field_errors }}
+    {% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
     <section class="wm-sheet-box wm-sheet-details" aria-labelledby="form-details">
       <h2 class="wm-sheet-box-title" id="form-details">Details</h2>
       <div class="wm-sheet-header-fields">

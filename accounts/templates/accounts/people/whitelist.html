@@ -6,6 +6,7 @@
 {% if temp_password %}{% include "accounts/_temp_password.html" %}{% endif %}
 <div class="wm-narrow-block">
 {% include "components/card_open.html" with title="Add an email" %}
+{% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
 <div class="wm-whitelist-form">{% include "components/form_layout.html" with form=form submit_label="Add" %}</div>
 {% include "components/card_close.html" %}
 {% include "components/section_open.html" with title="Whitelisted emails" %}
