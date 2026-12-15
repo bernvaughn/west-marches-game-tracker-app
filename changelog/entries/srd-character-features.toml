@@ -1,0 +1,3 @@
+summary = "New clubs now get SRD 5.2.1 class, subclass, species, background and feat features. A site admin can add them to an existing club with seed_srd_features."
+audience = "admin"
+stories = ["U333"]

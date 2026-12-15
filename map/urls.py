@@ -1,7 +1,7 @@
 from django.urls import path, register_converter
 
 from .converters import SignedIntConverter
-from .views import core, credit, edit, requests, terrain_paint, views, xp
+from .views import core, credit, edit, requests, terrain, terrain_paint, views, xp
 
 register_converter(SignedIntConverter, "signed")
 
@@ -18,6 +18,11 @@ urlpatterns = [
         "<int:map_id>/tile/<signed:q>/<signed:r>/locations/new/",
         edit.location_create,
         name="location_create",
+    ),
+    path(
+        "<int:map_id>/tile/<signed:q>/<signed:r>/terrain/",
+        terrain.tile_terrain,
+        name="tile_terrain",
     ),
     path("location/<int:pk>/edit/", edit.location_edit, name="location_edit"),
     path("location/<int:pk>/delete/", edit.location_delete, name="location_delete"),
