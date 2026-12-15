@@ -15,6 +15,7 @@
       <tr>
         <td>
           {{ option.name }}
+          {% include "character_options/_edition_badge.html" with row=option %}
           {% if not option.is_active %}
           <span class="badge bg-secondary ms-2">Archived</span>
           {% endif %}
