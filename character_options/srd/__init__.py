@@ -1,4 +1,8 @@
-"""SRD data shape. Each data module adds any of CLASSES, SPECIES, BACKGROUNDS, FEATS."""
+"""SRD data shape. Each data module adds any of CLASSES, SPECIES, BACKGROUNDS, FEATS.
+
+A module may set `EDITION` ("2014" or "2024"; default "2024"). An item's own `edition`
+overrides its parent's, which overrides the module's. "" means both editions.
+"""
 
 import importlib
 import pkgutil
@@ -25,6 +29,7 @@ class SrdFeature:
     choice_from: tuple = ()
     class_role: str = "any"
     options: tuple = ()
+    edition: str | None = None
 
 
 @dataclass(frozen=True)
@@ -32,6 +37,7 @@ class SrdSubclass:
     name: str
     description: str
     features: tuple = ()
+    edition: str | None = None
 
 
 @dataclass(frozen=True)
@@ -39,18 +45,21 @@ class SrdClass:
     name: str
     features: tuple = ()
     subclasses: tuple = ()
+    edition: str | None = None
 
 
 @dataclass(frozen=True)
 class SrdSpecies:
     name: str
     features: tuple = ()
+    edition: str | None = None
 
 
 @dataclass(frozen=True)
 class SrdBackground:
     name: str
     features: tuple = ()
+    edition: str | None = None
 
 
 @dataclass(frozen=True)
@@ -60,6 +69,17 @@ class SrdFeat:
     description: str
     prerequisite: str = ""
     repeatable: bool = False
+    edition: str | None = None
+
+
+def module_edition(module):
+    """Return the edition a data module sets, default 2024."""
+    return getattr(module, "EDITION", "2024")
+
+
+def resolve_edition(item, inherited):
+    """Return the item's own edition, else the one it inherits."""
+    return item.edition if item.edition is not None else inherited
 
 
 def iter_srd_modules():
