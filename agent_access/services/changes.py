@@ -3,6 +3,8 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from accounts.plan_limits import LimitReached
+
 from ..change_kinds import (
     ChangeInvalid,
     ChangeNotApplicable,
@@ -15,6 +17,7 @@ from ..change_kinds import get as get_kind
 from ..mcp.limits import MAX_NOTE
 from ..models import ProposedChange, TokenAuditLog
 from .audit import write_audit
+from .plan_room import refused_from, require_agent_room
 
 
 def _refuse_child(change: ProposedChange) -> None:
@@ -170,11 +173,16 @@ def approve(change: ProposedChange, actor, edited_raw: dict | None = None) -> Pr
         if edited_raw is not None:
             edit_locked(change, actor, edited_raw)
 
+        if kind.key != "bundle":
+            require_agent_room(change.club, [change.kind])
+
         try:
             # Call the kind's apply (reads effective_payload)
             target_obj = kind.apply(change, actor)
         except NotImplementedError:
             raise
+        except LimitReached as exc:
+            raise refused_from(exc) from exc
         except (ChangeInvalid, ChangeNotApplicable, ChangeNotUndoable):
             # Let known errors propagate; atomic block rolls back
             raise

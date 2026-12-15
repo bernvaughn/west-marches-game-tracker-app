@@ -1,0 +1,4 @@
+summary = "An agent cannot add items or town rows past your plan's limit. A full club refuses the approval, keeps the proposal pending and links to the plans, and agents learn the limit when they propose."
+audience = "gm"
+stories = ["U381", "U380"]
+agent_tools = ["propose_item", "propose_shop", "propose_quest", "propose_downtime_action", "propose_bundle"]

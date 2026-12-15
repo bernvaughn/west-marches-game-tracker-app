@@ -10,6 +10,7 @@ from django.db import transaction
 from django.urls import NoReverseMatch, reverse
 from mcp.server.mcpserver import Context
 
+from accounts.plan_limits import can_add
 from agent_access.change_kinds import ChangeInvalid
 from agent_access.mcp.limits import (
     MAX_DESCRIPTION,
@@ -25,6 +26,7 @@ from agent_access.services.pending import (
     check_pending_cap,
     find_by_idempotency_key,
 )
+from agent_access.services.plan_room import CREATE_RESOURCE
 from ledger.coins import format_coins
 
 
@@ -193,6 +195,13 @@ def submit_proposal(
                         return serialize(pending, mcp_ctx) | {"created": False}
                 elif payload_value == value:
                     return serialize(pending, mcp_ctx) | {"created": False}
+
+        # 2b. A create proposal needs room on the plan.
+        resource = CREATE_RESOURCE.get(kind)
+        if resource is not None:
+            room = can_add(club, resource)
+            if not room.ok:
+                raise ToolError(room.message)
 
         # 3. Pending cap check
         try:
