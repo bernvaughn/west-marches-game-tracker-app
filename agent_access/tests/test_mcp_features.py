@@ -66,6 +66,8 @@ class TestDescribeMcp:
             "list_downtime_actions",
             "get_downtime_action",
             "propose_downtime_action",
+            "list_maps",
+            "get_map_terrain",
             "propose_bundle",
             "propose_awards",
             "validate",
@@ -88,7 +90,7 @@ class TestDescribeMcp:
         ):
             assert key in kind_keys, key
         features = {f["key"]: f for f in data["features"]}
-        assert [f["key"] for f in data["features"]] == ["shops", "quests", "downtime"]
+        assert [f["key"] for f in data["features"]] == ["shops", "quests", "downtime", "map"]
         assert features["shops"] == {"key": "shops", "label": "Shops", "enabled": True}
         assert features["quests"]["enabled"] is True
         assert features["downtime"]["enabled"] is True
@@ -173,6 +175,8 @@ class TestDescribeMcp:
             "list_quests",
             "list_downtime_actions",
             "propose_downtime_action",
+            "list_maps",
+            "get_map_terrain",
         ):
             assert name not in tool_names, name
         kind_keys = {k["key"] for k in data["kinds"]}
@@ -187,9 +191,19 @@ class TestDescribeMcp:
         assert "Shops" in data["features_off_rule"]
         assert "Quests" in data["features_off_rule"]
         assert "Downtime" in data["features_off_rule"]
+        assert "Map" in data["features_off_rule"]
 
 
 class TestToolCallRefusal:
+    @pytest.mark.story("A74")
+    def test_map_tools_refused_when_map_off(self, call, gm_connection, club, club_features_off):
+        _, secret = gm_connection
+        club_features_off(club, "map")
+        for tool, args in (("list_maps", {}), ("get_map_terrain", {"map_id": 1})):
+            err, res = call(secret, tool, **args)
+            assert err
+            assert "Map" in res["content"][0]["text"]
+
     def test_propose_shop_refused_when_shops_off(
         self, call, gm_connection, club, club_features_off
     ):

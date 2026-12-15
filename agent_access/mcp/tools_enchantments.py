@@ -1,4 +1,4 @@
-"""Agent tool: propose a new enchantment (A54). Stub: a later slice builds the kind."""
+"""Agent tool: propose a new enchantment (A54)."""
 
 from functools import partial
 from typing import Any
@@ -35,9 +35,14 @@ def propose_enchantment(
 ) -> dict[str, Any]:
     """Propose a new enchantment for the club catalogue.
 
-    `name_pattern` must contain {base} exactly once. `flat_cp` is the flat price
-    added per base item, in copper (10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp).
-    `rarity` is blank or a magic rarity. Tag lists name existing club tags.
+    `name_pattern` must contain {base} exactly once, for example "{base} +1".
+    `flat_cp` is the flat price added per base item.
+    Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
+    `rarity` is blank or a magic rarity. `description`, `traits` and `gm_details` are text.
+    `tags_added`, `tags_removed`, `require_all`, `require_any` and `require_none` list
+    existing, non-retired club tag names (case-insensitive). Unknown tags are refused.
+    `no_starting_equipment` and `cannot_be_removed` are flags. `choices` needs a
+    `choice_label`. The name pattern must not match another enchantment in the club.
     Nothing changes until a club admin approves it.
 
     Limits: note 2000 chars, idempotency_key 200 chars.
@@ -73,5 +78,5 @@ def propose_enchantment(
         note,
         idempotency_key,
         _serialize_change,
-        dedupe=None,
+        dedupe=("name_pattern", name_pattern),
     )
