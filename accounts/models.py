@@ -7,6 +7,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from character_options.editions import CLUB_EDITION_CHOICES, DEFAULT_EDITION
+
 from .scoping import ClubScopedManager
 
 
@@ -109,6 +111,13 @@ class Club(models.Model):
         default=50,
         validators=[MinValueValidator(0), MaxValueValidator(100)],
         help_text="Percent of a pet's value paid to the owner when it is sold (0 to 100).",
+    )
+
+    rules_edition = models.CharField(
+        "Rules edition",
+        max_length=4,
+        choices=CLUB_EDITION_CHOICES,
+        default=DEFAULT_EDITION,
     )
 
     class Meta:
