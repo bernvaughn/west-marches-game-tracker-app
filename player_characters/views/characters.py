@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Case, IntegerField, Prefetch, When
+from django.db.models import Case, IntegerField, Prefetch, When, prefetch_related_objects
 from django.db.models.functions import Lower
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -381,6 +381,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             rows = char_ctx["inventory_rows"]
             row_values = inventory_values(rows)
             favorite_ids = favorite_item_ids(character)
+            prefetch_related_objects([r.item for r in rows], "tags")
             rows_with_fav = []
             for r, v in zip(rows, row_values, strict=False):
                 row_dict = {

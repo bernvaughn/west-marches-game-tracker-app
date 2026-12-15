@@ -4528,3 +4528,7 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Every tag gets a stable default color from a small fixed palette with readable contrast. Color is never the only information.
 - A club admin picks a palette color, or resets to default, on the existing Item tags page.
 - Colors are per club. Acceptance: the same tag name in two clubs can have two colors.
+
+**U362 Inventory shows tags and a favourites divider.** As a player, I want item tags and a divider between my favourites and the rest in the inventory table, so I can scan it. *(characters)*
+- Each item row shows its tags as pills under the name.
+- A divider sits between favourites and the other rows only when both kinds exist.

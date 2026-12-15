@@ -210,6 +210,7 @@
         <thead><tr><th>Item</th><th class="num wm-col-value">Value</th><th class="num wm-col-weight">Weight</th><th class="num wm-col-optional">Owned</th><th class="num wm-col-optional">Available</th><th class="no-print"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
         {% for r in favorite_rows %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endfor %}
+        {% if favorite_rows and player_entries or favorite_rows and other_rows %}<tr class="wm-inventory-divider no-print"><td colspan="6"><span class="visually-hidden">Other items</span></td></tr>{% endif %}
         {% include "player_items/_inventory_rows.html" %}
         {% for r in other_rows %}{% include "player_characters/characters/_inventory_item_row.html" %}{% endfor %}
         </tbody>
