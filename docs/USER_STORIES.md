@@ -4534,6 +4534,14 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Each item row shows its tags as pills under the name.
 - A divider sits between favourites and the other rows only when both kinds exist.
 
+## Round 62: weekly release in a busy week (2026-12-15)
+
+**U362 Weekly release copes with a busy week.** As the site owner, I want the weekly release to work when many commits piled up, so I do not publish by hand. *(ops)*
+- It reads every page of the compare result and takes the head from the tip of `main`.
+- It finds merged PRs with one list call, and keeps the feature / enhancement / story-title bump rule.
+- A truncated file list is never called "docs only".
+- More than 1,000 commits stops with the number and "Release by hand".
+
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
 **U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*

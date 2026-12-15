@@ -11,12 +11,15 @@ Rules (owner decisions, 2026-12-05):
 - Publish the release, then start the deploy by hand. A release made with the
   workflow token does not start `deploy.yml` on its own.
 
+A release covers up to 1,000 commits. More than that stops with "Release by hand".
+
 With `--dry-run` it does every check and publishes nothing.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -29,6 +32,9 @@ STORY_TITLE = re.compile(r"^[UA]\d+\b")
 REQUIRED_CHECKS = ("pytest", "ruff", "pip-audit")
 GOOD_CONCLUSIONS = {"success", "skipped", "neutral"}
 SELF_CHECK_NAME = "weekly release"
+MAX_COMMITS = 1000
+PAGE = 100
+FILES_CAP = 300  # the compare API lists at most 300 files
 TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
 
@@ -95,17 +101,59 @@ def skip(reason: str) -> int:
     return 0
 
 
-def merged_prs(repo: str, commits: list[dict]) -> list[dict]:
-    seen: dict[int, dict] = {}
-    for commit in commits:
-        for pr in gh_json("api", f"repos/{repo}/commits/{commit['sha']}/pulls") or []:
-            if pr.get("merged_at") and pr["number"] not in seen:
-                seen[pr["number"]] = {
-                    "number": pr["number"],
-                    "title": pr["title"],
-                    "labels": [label["name"] for label in pr.get("labels", [])],
-                }
-    return sorted(seen.values(), key=lambda p: p["number"])
+def main_head(repo: str) -> str:
+    """The sha at the tip of main."""
+    return gh_json("api", f"repos/{repo}/commits/main")["sha"]
+
+
+def compare_all(repo: str, base: str, head: str) -> tuple[list[dict], list[dict], dict]:
+    """Read every page of the compare result. Return (commits, files, first page)."""
+    url = f"repos/{repo}/compare/{base}...{head}?per_page={PAGE}"
+    first = gh_json("api", f"{url}&page=1")
+    total = first["total_commits"]
+    if total > MAX_COMMITS:
+        raise SystemExit(f"{total} commits since {base}, more than {MAX_COMMITS}. Release by hand.")
+    commits = list(first["commits"])
+    for page in range(2, -(-total // PAGE) + 1):
+        commits += gh_json("api", f"{url}&page={page}")["commits"]
+    if len(commits) != total:
+        raise SystemExit(f"Read {len(commits)} of {total} commits. Release by hand.")
+    if commits and commits[-1]["sha"] != head:
+        raise SystemExit(f"The last commit is not the head {head[:7]}. Release by hand.")
+    return commits, first.get("files") or [], first
+
+
+def merged_prs(repo: str, commits: list[dict], first: dict) -> list[dict]:
+    """Merged PRs whose merge commit is in `commits`, found with one list call."""
+    since = first["merge_base_commit"]["commit"]["committer"]["date"][:10]
+    day = datetime.date.fromisoformat(since) - datetime.timedelta(days=1)
+    prs = gh_json(
+        "pr",
+        "list",
+        "--repo",
+        repo,
+        "--state",
+        "merged",
+        "--base",
+        "main",
+        "--search",
+        f"merged:>={day.isoformat()}",
+        "--limit",
+        str(MAX_COMMITS),
+        "--json",
+        "number,title,labels,mergeCommit",
+    )
+    shas = {c["sha"] for c in commits}
+    found = [
+        {
+            "number": pr["number"],
+            "title": pr["title"],
+            "labels": [label["name"] for label in pr.get("labels", [])],
+        }
+        for pr in prs or []
+        if (pr.get("mergeCommit") or {}).get("oid") in shas
+    ]
+    return sorted(found, key=lambda p: p["number"])
 
 
 def main() -> int:
@@ -133,15 +181,12 @@ def main() -> int:
         raise SystemExit("No earlier release found. Make the first one by hand.")
     last_tag = releases[0]["tagName"]
 
-    cmp = gh_json("api", f"repos/{repo}/compare/{last_tag}...main?per_page=100")
-    commits, files = cmp["commits"], cmp["files"]
-    head = cmp["commits"][-1]["sha"] if commits else None
-    if cmp["ahead_by"] == 0:
+    head = main_head(repo)
+    commits, files, first = compare_all(repo, last_tag, head)
+    if not commits:
         return skip(f"Nothing new since {last_tag}.")
-    if len(files) < 300 and docs_only([f["filename"] for f in files]):
+    if len(files) < FILES_CAP and docs_only([f["filename"] for f in files]):
         return skip(f"Only docs changed since {last_tag}.")
-    if cmp["ahead_by"] > len(commits):
-        raise SystemExit("More than 100 commits since the last release. Release by hand.")
 
     problem = ci_problem(
         gh_json("api", f"repos/{repo}/commits/{head}/check-runs?per_page=100")["check_runs"]
@@ -149,7 +194,7 @@ def main() -> int:
     if problem:
         return skip(f"CI on {head[:7]} is not green. {problem}")
 
-    prs = merged_prs(repo, commits)
+    prs = merged_prs(repo, commits, first)
     tag, reason = next_tag(last_tag, prs)
     if gh("release", "view", tag, "--repo", repo, check=False):
         raise SystemExit(f"Release {tag} already exists.")
