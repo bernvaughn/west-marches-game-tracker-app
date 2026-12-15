@@ -7,6 +7,7 @@ from django.shortcuts import redirect
 
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
+from accounts.plan_limits import LimitReached
 from accounts.scoping import club_get_object_or_404
 
 from ..access import owns_character
@@ -62,6 +63,7 @@ def unarchive(request, club_slug, pk):
     character = club_get_object_or_404(request, Character, pk=pk)
     _require_can_manage(request, character)
 
+    plan_notice = None
     sheet = redirect("characters:detail", club_slug=club_slug, pk=character.pk)
     sheet_url = sheet.url
 
@@ -80,6 +82,8 @@ def unarchive(request, club_slug, pk):
                 life_unarchive(character, by=request.membership, note=form.cleaned_data["note"])
             except LifeError as exc:
                 form.add_error(None, str(exc))
+            except LimitReached as exc:
+                plan_notice = exc.message
             else:
                 msg = f"{character.name} was unarchived. Their stall stays closed."
                 messages.success(request, msg)
@@ -87,7 +91,7 @@ def unarchive(request, club_slug, pk):
     else:
         form = ArchiveNoteForm()
 
-    ctx = {"character": character, "mode": "unarchive", "form": form}
+    ctx = {"character": character, "mode": "unarchive", "form": form, "plan_notice": plan_notice}
     return render_modal_or_page(
         request,
         "player_characters/characters/_archive_modal.html",
