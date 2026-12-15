@@ -65,7 +65,8 @@ def test_every_accounts_model_is_in_the_admin():
     from django.apps import apps
     from django.contrib import admin as django_admin
 
-    left_out_on_purpose = set()
+    # ClubTransfer: the transfer slices of the plans epic own its pages and admin.
+    left_out_on_purpose = {"ClubTransfer"}
     registered = {m.__name__ for m in django_admin.site._registry}
     missing = (
         {m.__name__ for m in apps.get_app_config("accounts").get_models()}
