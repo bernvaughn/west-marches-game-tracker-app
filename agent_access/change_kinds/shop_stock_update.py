@@ -661,8 +661,7 @@ def apply(change, actor):
                 stock_line = existing_map[line["stock_id"]]
                 if not stock_line.item.is_stacked and line["bundle_units"] != 1:
                     raise ChangeInvalid(
-                        f"Non-stacked items must have bundle size 1 (item "
-                        f"{stock_line.item.name})"
+                        f"Non-stacked items must have bundle size 1 (item {stock_line.item.name})"
                     )
 
         buy_targets = _check_buy_fresh(change, shop, payload)
@@ -936,7 +935,9 @@ def _generated_display(line, change) -> str:
     if base and ench:
         return generated_name(base, ench, line.get("choice", ""))
     base_name = base.name if base else sibling_name(line.get("base_item_ref"), "name")
-    ench_name = ench.name_pattern if ench else sibling_name(line.get("enchantment_ref"), "name_pattern")
+    ench_name = (
+        ench.name_pattern if ench else sibling_name(line.get("enchantment_ref"), "name_pattern")
+    )
     return f"{base_name} + {ench_name}"
 
 

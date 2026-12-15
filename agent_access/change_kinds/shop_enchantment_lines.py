@@ -67,7 +67,9 @@ def clean_enchantment_line_actions(club, shop, actions, errors, key="enchantment
         if not _whole(entry.get("quantity"), 0, 2**31 - 1):
             errors[where] = "quantity must be a whole number 0 or more, or null for unlimited."
             continue
-        if not (_whole(entry.get("sell_percent"), 0, 1000) and _whole(entry.get("buy_percent"), 0, 1000)):
+        if not (
+            _whole(entry.get("sell_percent"), 0, 1000) and _whole(entry.get("buy_percent"), 0, 1000)
+        ):
             errors[where] = "sell_percent and buy_percent must be whole numbers from 0 to 1000."
             continue
         given = [f for f in _FIELDS if f in entry]
@@ -86,9 +88,7 @@ def clean_enchantment_line_actions(club, shop, actions, errors, key="enchantment
         seen.add(ench.pk)
         if shop is not None:
             if action == "add" and ench.pk in have:
-                errors[where] = (
-                    f'This shop already offers "{ench.name_pattern}"; use change.'
-                )
+                errors[where] = f'This shop already offers "{ench.name_pattern}"; use change.'
                 continue
             if action != "add" and ench.pk not in have:
                 errors[where] = f'This shop does not offer "{ench.name_pattern}".'

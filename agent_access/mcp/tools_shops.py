@@ -67,6 +67,11 @@ def get_shop(ctx, shop_id: int) -> dict[str, Any]:
     buy entries: item entries first (`item_id`, `item_name`, `buy_percent`),
     then tag entries (`tag`, `buy_percent`). A null `buy_percent` means the
     shop rate. `propose_shop_stock` changes the list by item_id or tag name.
+
+    `enchantment_lines` lists the enchantments the shop offers: `enchantment_id`,
+    `name_pattern`, `retired`, `quantity` (null is unlimited) and the sell and
+    buy percents (null is the shop rate). `propose_shop_stock` changes them by
+    enchantment_id.
     """
     shop = Shop.objects.for_club(ctx.club).filter(pk=shop_id).first()
     if not shop:
@@ -103,6 +108,20 @@ def get_shop(ctx, shop_id: int) -> dict[str, Any]:
         "departments": department_tag_names(shop),
         "buy_mode": shop.buy_mode,
         "buy_list": buy_list,
+        "enchantment_lines": [
+            {
+                "enchantment_id": line.enchantment_id,
+                "name_pattern": line.enchantment.name_pattern,
+                "retired": line.enchantment.retired,
+                "quantity": line.quantity,
+                "sell_percent": line.sell_percent,
+                "buy_percent": line.buy_percent,
+            }
+            for line in sorted(
+                shop.enchantment_lines.select_related("enchantment"),
+                key=lambda e: e.enchantment.name_pattern,
+            )
+        ],
         "stock": [
             {
                 "stock_id": row.pk,
@@ -265,6 +284,7 @@ def propose_shop_stock(
     lines: list[dict[str, Any]] | None = None,
     buy_mode: str | None = None,
     buy_list: list[dict[str, Any]] | None = None,
+    enchantment_lines: list[dict[str, Any]] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -277,6 +297,18 @@ def propose_shop_stock(
       - Change: {"action": "change", "stock_id": int, "bundle_units"?: int,
                  "quantity"?: int|null, "sell_percent"?: int, "buy_percent"?: int}
       - Remove: {"action": "remove", "stock_id": int}
+      An add line can stock an enchanted item by base plus enchantment instead of
+      item_id: {"action": "add", "base_item_id": int, "enchantment_id": int,
+      "choice"?: str, ...}. Approval makes or reuses the generated item.
+    `enchantment_lines`: optional list of actions on the shop's enchantment lines
+      (max 50), keyed by enchantment_id. Use `list_enchantments` for ids.
+      - Add:    {"action": "add", "enchantment_id": int, "quantity"?: int|null,
+                 "sell_percent"?: int, "buy_percent"?: int}
+      - Change: {"action": "change", "enchantment_id": int, "quantity"?: int|null,
+                 "sell_percent"?: int, "buy_percent"?: int}
+      - Remove: {"action": "remove", "enchantment_id": int}
+      A null quantity means unlimited. Percents are 0-1000. Retired or other-club
+      enchantments and duplicate lines are refused.
     `buy_mode`: optional new buy mode: everything, whitelist or stocked.
     `buy_list`: optional list of buy list actions (max 50). Each is one of:
       - Add:    {"action": "add", "item_id": int | "tag": str, "buy_percent"?: int|null}
@@ -284,7 +316,8 @@ def propose_shop_stock(
       - Remove: {"action": "remove", "item_id": int | "tag": str}
     Buy list entries are keyed by item_id or tag name, not stock_id. Use
     `get_shop` to see the current buy_mode and buy_list. A null buy_percent
-    means the shop rate. Give at least one of `lines`, `buy_mode` or `buy_list`.
+    means the shop rate. Give at least one of `lines`, `buy_mode`, `buy_list` or
+    `enchantment_lines`.
     `note`: optional note for the club admin (max 2000 chars).
     `idempotency_key`: optional key to deduplicate proposals (max 200 chars).
 
@@ -311,8 +344,8 @@ def propose_shop_stock(
         raise ToolError(f"idempotency_key must be at most {MAX_IDEMPOTENCY_KEY} characters.")
     if not isinstance(shop_id, int):
         raise ToolError("shop_id must be an integer.")
-    if not lines and buy_mode is None and buy_list is None:
-        raise ToolError("Give at least one of lines, buy_mode or buy_list.")
+    if not lines and buy_mode is None and buy_list is None and enchantment_lines is None:
+        raise ToolError("Give at least one of lines, buy_mode or buy_list (or enchantment_lines).")
     lines = lines if lines is not None else []
     if not isinstance(lines, list):
         raise ToolError("lines must be a list.")
@@ -329,10 +362,13 @@ def propose_shop_stock(
             msg = f"Line {idx}: invalid action '{action}'. Must be one of: add, change, remove"
             raise ToolError(msg)
         if action == "add":
-            if "item_id" not in line:
-                raise ToolError(f"Line {idx}: 'add' requires item_id")
-            if not isinstance(line["item_id"], int):
-                raise ToolError(f"Line {idx}: item_id must be an integer")
+            if "item_id" not in line and not ("base_item_id" in line and "enchantment_id" in line):
+                raise ToolError(
+                    f"Line {idx}: 'add' requires item_id, or base_item_id with enchantment_id"
+                )
+            for key in ("item_id", "base_item_id", "enchantment_id"):
+                if key in line and not isinstance(line[key], int):
+                    raise ToolError(f"Line {idx}: {key} must be an integer")
         elif action in ("change", "remove"):
             if "stock_id" not in line:
                 raise ToolError(f"Line {idx}: '{action}' requires stock_id")
@@ -372,6 +408,8 @@ def propose_shop_stock(
         raw["buy_mode"] = buy_mode
     if buy_list is not None:
         raw["buy_list"] = buy_list
+    if enchantment_lines is not None:
+        raw["enchantment_lines"] = enchantment_lines
 
     return submit_proposal(
         ctx,
