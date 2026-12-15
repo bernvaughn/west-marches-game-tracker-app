@@ -12,7 +12,7 @@ from agent_access.mcp.server import server
 from agent_access.mcp.tools_describe import describe_mcp
 from agent_access.mcp.tools_validate import validate
 from agent_access.models import ProposedChange
-from character_options.models import Background, CharacterClass, Species
+from character_options.models import Background, CharacterClass, OptionFeature, Species
 from character_options.services import seed_default_options
 from downtime.models import DowntimeAction
 from items.models import Enchantment, Item
@@ -462,6 +462,7 @@ VALID_SAMPLES = {
 }
 
 _OPTION_KINDS = {"character_option_create", "character_option_update"}
+_FEATURE_KINDS = {"option_feature_create", "option_feature_update"}
 
 _ENCHANTMENT_KINDS = {
     "enchantment_create",
@@ -479,8 +480,6 @@ _BUILD_STUB_KINDS = {
     "subclass_update",
     "feat_create",
     "feat_update",
-    "option_feature_create",
-    "option_feature_update",
 }
 
 _STARTING_KINDS = {
@@ -541,6 +540,18 @@ def _setup_for_kind(club, kind_key):
         return _setup_starting_kind(club, kind_key)
     elif kind_key in _ENCHANTMENT_KINDS:
         return _setup_enchantment_kind(club, kind_key)
+    elif kind_key in _FEATURE_KINDS:
+        Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
+        source = CharacterClass.objects.create(club=club, name="Sample Class")
+        if kind_key == "option_feature_create":
+            return {
+                "source_type": "classes",
+                "source_id": source.pk,
+                "name": "Sample Feature",
+                "level": 1,
+            }
+        feature = OptionFeature.objects.create(club=club, character_class=source, name="Old")
+        return {"feature_id": feature.pk, "name": "New"}
     elif kind_key in _OPTION_KINDS:
         # The sample connection is a GM only; these kinds need a club admin.
         Membership.objects.filter(club=club, is_game_master=True).update(is_club_admin=True)
@@ -649,7 +660,9 @@ def test_validate_valid_sample(gm_connection, club, kind_key, payload):
     """
     if kind_key in _ENCHANTMENT_STUB_KINDS | _BUILD_STUB_KINDS:
         pytest.skip("stub kinds refuse every payload until their slice lands")
-    if kind_key in _STARTING_KINDS | _OPTION_KINDS | _ENCHANTMENT_KINDS | {"map_terrain"}:
+    if kind_key in (
+        _STARTING_KINDS | _OPTION_KINDS | _FEATURE_KINDS | _ENCHANTMENT_KINDS | {"map_terrain"}
+    ):
         payload = _setup_for_kind(club, kind_key)
     else:
         _setup_for_kind(club, kind_key)
