@@ -170,6 +170,8 @@ def test_eligible_bases_and_enchantments_match_eligible_for(club, mithral, mithr
         "rope": _item(club, "Rope"),
         "bag": _item(club, "Bag", is_container=True),
         "magic": _item(club, "Magic sword", rarity="rare"),
+        "fine": _item(club, "Fine sword", rarity="fine"),
+        "special": _item(club, "Heirloom", rarity="special"),
     }
     bases["plate"].tags.set([mithral_tags["armor"], mithral_tags["metal"], mithral_tags["heavy"]])
     bases["leather"].tags.set([mithral_tags["armor"], mithral_tags["medium"]])
@@ -421,3 +423,14 @@ def test_not_eligible_carries_reasons(club):
 def test_sync_generated_items_requires_an_argument(club):
     with pytest.raises(ValueError, match="needs a base item or an enchantment"):
         sync_generated_items()
+
+
+@pytest.mark.story("U208")
+def test_everyday_rarity_band_is_not_magic(club):
+    longsword = _item(club, "Longsword", rarity="fine")
+    plus_one = make_enchantment(club, name_pattern="{base} +1")
+    assert eligible_for(longsword, plus_one) == []
+    assert longsword in eligible_bases(club, plus_one)
+    assert plus_one in eligible_enchantments(longsword)
+    rare = _item(club, "Rare blade", rarity="rare")
+    assert eligible_for(rare, plus_one) == ["Rare blade is a magic item (rarity rare)."]
