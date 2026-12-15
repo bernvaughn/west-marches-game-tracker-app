@@ -1,0 +1,3 @@
+summary = "The inventory table shows each item's tags and a divider between your favorites and the rest."
+audience = "everyone"
+stories = ["U361", "U362"]

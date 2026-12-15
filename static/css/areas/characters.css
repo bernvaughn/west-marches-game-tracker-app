@@ -369,3 +369,6 @@
     font-weight: 600;
   }
 }
+
+.wm-sheet-item-tags { margin-top: 0.25rem; }
+.wm-inventory-divider td { padding: 0; height: 0; border-top: 2px solid var(--wm-text-muted); }

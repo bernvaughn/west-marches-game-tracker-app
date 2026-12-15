@@ -1,4 +1,4 @@
-"""Catch-up command: add the default departments to a club's General Store (U362).
+"""Catch-up command: add the default departments to a club's General Store (U363).
 
 Dry run by default: each club runs inside one transaction that is rolled back
 unless ``--apply`` is given. A second run changes nothing.

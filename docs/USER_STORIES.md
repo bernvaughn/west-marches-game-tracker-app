@@ -3241,7 +3241,7 @@ The owner wants buying to feel like the shop street. Today a shop page is a tabl
 **U267 Existing shops on release.** As a club admin, I want existing shops to work on release with no setup, so nothing breaks. *(shops)*
 - Existing shops have an empty department list, so they show one plain shelf of every item.
 - No data is changed for the table or for buying. Prices, stock and ledger entries are as before.
-- Other seeded shops get no departments automatically. An admin sets them. The seeded General Store gets departments (U362).
+- Other seeded shops get no departments automatically. An admin sets them. The seeded General Store gets departments (U363).
 - Acceptance: after release a shop with stock opens as shelves with every item in one shelf; the table shows the same rows, in the same order, as before.
 
 **A63 Agents read and propose departments.** As a game master's agent, I want to read a shop's department tags and propose changes to them, so a new shop can be set up with its departments. *(agent_access, shops)*
@@ -4529,9 +4529,13 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A club admin picks a palette color, or resets to default, on the existing Item tags page.
 - Colors are per club. Acceptance: the same tag name in two clubs can have two colors.
 
+**U362 Inventory shows tags and a favourites divider.** As a player, I want item tags and a divider between my favourites and the rest in the inventory table, so I can scan it. *(characters)*
+- Each item row shows its tags as pills under the name.
+- A divider sits between favourites and the other rows only when both kinds exist.
+
 ## Round 59: General Store departments (2026-12-15)
 
-**U362 Seeded General Store departments.** As a player browsing the General Store, I want its goods sorted into departments, so the shelves are easy to scan. *(shops)*
+**U363 Seeded General Store departments.** As a player browsing the General Store, I want its goods sorted into departments, so the shelves are easy to scan. *(shops)*
 - A new club and the demo get ten departments on the General Store, in order: ammunition, packs and kits, spellcasting focus, alchemy, lighting, tools, containers, clothing, camp and food, writing. Every seeded item sits in one of them.
 - Departments are club item tags, so admins can rename, reorder or remove them as for any shop.
 - The command `seed_shop_departments (--club <slug> | --all) [--apply]` does the same for an existing club. It is a dry run without `--apply` and a second run changes nothing.

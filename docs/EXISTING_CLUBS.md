@@ -26,7 +26,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` |
 | SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` |
 | Goliath species and its SRD features | 2026-12-15 (U334) | `seed_srd_features --all --apply` |
-| General Store departments | 2026-12-15 (U362) | `seed_shop_departments --all --apply` |
+| General Store departments | 2026-12-15 (U363) | `seed_shop_departments --all --apply` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
