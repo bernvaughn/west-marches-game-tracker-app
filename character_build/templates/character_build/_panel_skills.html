@@ -1,1 +1,33 @@
-{# Stub. A later slice fills in the skills and saves panel. #}
+<section class="wm-sheet-box wm-sheet-full wm-build-skills" aria-labelledby="sheet-skills">
+  <div class="wm-build-head">
+    <h2 class="wm-sheet-box-title" id="sheet-skills">Skills and saves</h2>
+    {% if can_edit_marks %}
+    <button type="button" class="btn btn-sm btn-outline-secondary no-print" hx-get="{% url 'character_build:marks' club.slug character.pk %}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal data-wm-tooltip title="Mark proficiencies the app does not track" aria-label="Edit proficiencies">Edit proficiencies</button>
+    {% endif %}
+  </div>
+  <p class="wm-build-bonus"><strong>Proficiency bonus {{ bonus_text }}</strong></p>
+  {% if level_blank %}<p class="wm-sheet-note">Level not set. Showing level 1.</p>{% endif %}
+  <h3 class="wm-sheet-subtitle">Saving throws</h3>
+  <ul class="wm-build-rows wm-build-saves">
+    {% for row in save_rows %}
+    <li class="wm-build-row">
+      <span class="wm-build-name">{{ row.label }}</span>
+      <span class="wm-build-mod">{{ row.modifier_text }}{% if row.modifier is None %}<span class="visually-hidden"> no score</span>{% endif %}</span>
+      <span class="wm-build-mark">{% if row.proficient %}Proficient{% else %}<span class="visually-hidden">Not proficient</span>{% endif %}</span>
+      {% if row.sources %}<span class="wm-build-src">{{ row.sources|join:", " }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <h3 class="wm-sheet-subtitle">Skills</h3>
+  <ul class="wm-build-rows wm-build-skill-list">
+    {% for row in skill_rows %}
+    <li class="wm-build-row">
+      <span class="wm-build-name">{{ row.label }}
+        <abbr class="wm-build-abil" title="{{ row.ability|capfirst }}">{% for key, short in ability_abbr.items %}{% if key == row.ability %}{{ short.0 }}{% endif %}{% endfor %}</abbr></span>
+      <span class="wm-build-mod">{{ row.modifier_text }}{% if row.modifier is None %}<span class="visually-hidden"> no score</span>{% endif %}</span>
+      <span class="wm-build-mark">{% if row.expertise %}Expertise{% elif row.proficient %}Proficient{% else %}<span class="visually-hidden">Not proficient</span>{% endif %}</span>
+      {% if row.sources %}<span class="wm-build-src">{{ row.sources|join:", " }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
