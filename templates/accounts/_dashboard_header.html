@@ -13,8 +13,8 @@
         <h2 class="h4 mb-1 wm-wordmark">{{ character.name }}</h2>
         <div class="text-muted small">
           {% if character.level %}Level {{ character.level }}{% endif %}
-          {% if character.char_class %}{% if character.level %} · {% endif %}{{ character.char_class }}{% endif %}
-          {% if character.species %}{% if character.level or character.char_class %} · {% endif %}{{ character.species }}{% endif %}
+          {% with summary=character.class_summary %}{% if summary %}{% if character.level %} · {% endif %}{{ summary }}{% endif %}
+          {% if character.species %}{% if character.level or summary %} · {% endif %}{{ character.species }}{% endif %}{% endwith %}
         </div>
       </div>
       <div class="col-auto">

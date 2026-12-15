@@ -1,10 +1,10 @@
 from django.http import Http404, HttpResponseBadRequest
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
 from accounts.htmx import is_htmx
 from accounts.permissions import club_member_required
-from accounts.scoping import club_get_object_or_404
+from accounts.scoping import club_get_object_or_404, club_queryset
 from map.hexgrid import DEFAULT_RADIUS
 from map.models import HexMap
 from map.render import build_cells
@@ -12,6 +12,7 @@ from map.visibility import location_reveal, visible_positions
 from quests.services import completions_left, missing_items, needed_by_open_quests
 
 from ..access import require_inventory_access
+from ..classes import prefetch_classes
 from ..inventory import coin_summary, inventory_rows
 from ..item_cards import CARD_CAP, CARDS_PER_SHEET, build_cards, chunk, too_many
 from ..junk import junk_rows
@@ -136,7 +137,7 @@ def print_item(request, club_slug, pk, item_pk):
 def print_session_pack(request, club_slug, pk):
     """Combined print view for session pack: character sheet, item cards,
     quests, map."""
-    character = club_get_object_or_404(request, Character, pk=pk)
+    character = get_object_or_404(prefetch_classes(club_queryset(request, Character)), pk=pk)
     require_inventory_access(request.user, character)
 
     # Handle POST: update last_printed_at when user clicks Print
