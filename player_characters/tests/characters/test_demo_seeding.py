@@ -32,7 +32,13 @@ class TestDemoSeedStartingEquipment:
         # Returns the demo club
         from accounts.models import Club
 
-        return Club.objects.get(slug="demo")
+        club = Club.objects.get(slug="demo")
+        # These tests check the 2014 choice groups, so make that template the active one.
+        StartingEquipmentTemplate.objects.filter(club=club).update(is_active=False)
+        StartingEquipmentTemplate.objects.filter(club=club, name="2014 D&D Default").update(
+            is_active=True
+        )
+        return club
 
     def test_demo_characters_have_class_option_fk(self):
         """All 6 demo characters have class_option FK set after seeding."""

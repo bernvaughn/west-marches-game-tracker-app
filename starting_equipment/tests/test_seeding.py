@@ -4,6 +4,8 @@ import pytest
 
 from items.models import Item
 from starting_equipment.coin_bags import COIN_BAGS, bag_for_level
+from starting_equipment.kits_2024_backgrounds import BACKGROUND_EQUIPMENT_2024
+from starting_equipment.kits_2024_classes import CLASS_EQUIPMENT_2024
 from starting_equipment.magic import DMG_MAGIC_TABLE
 from starting_equipment.models import (
     MagicEntitlement,
@@ -15,7 +17,12 @@ from starting_equipment.models import (
     StartingEquipmentTemplate,
 )
 from starting_equipment.seeding import (
+    BACKGROUND_EQUIPMENT,
+    CLASS_EQUIPMENT,
+    DEFAULT_TEMPLATE_DESCRIPTION,
     DEFAULT_TEMPLATE_NAME,
+    LEGACY_TEMPLATE_DESCRIPTION,
+    LEGACY_TEMPLATE_NAME,
     SeedSummary,
     StartingEquipmentSeedError,
     seed_default_starting_equipment,
@@ -41,43 +48,40 @@ class TestSeedDefaultStartingEquipment:
         assert summary.level_coins_created > 0
         assert summary.level_coins_updated == 0
 
-        # Check template
+        # Check templates: 2024 active, 2014 inactive
+        assert summary.legacy_template_created is True
         template = StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
         assert template.is_active is True
-        expected_desc = (
-            "Default starting equipment per 2024 D&D Player's Handbook and Dungeon Master's Guide."
-        )
-        assert template.description == expected_desc
+        assert template.description == DEFAULT_TEMPLATE_DESCRIPTION
+        legacy = StartingEquipmentTemplate.objects.get(club=club, name=LEGACY_TEMPLATE_NAME)
+        assert legacy.is_active is False
+        assert legacy.description == LEGACY_TEMPLATE_DESCRIPTION
+        assert StartingEquipmentTemplate.objects.for_club(club).count() == 2
 
-        # Check class entries - one per CLASS_EQUIPMENT key
-        from starting_equipment.seeding import CLASS_EQUIPMENT
+        for tpl, class_data, bg_data in [
+            (template, CLASS_EQUIPMENT_2024, BACKGROUND_EQUIPMENT_2024),
+            (legacy, CLASS_EQUIPMENT, BACKGROUND_EQUIPMENT),
+        ]:
+            class_entries = StartingEquipmentClassEntry.objects.filter(template=tpl)
+            assert class_entries.count() == len(class_data) == 12
+            for class_name, data in class_data.items():
+                entry = class_entries.get(class_option__name=class_name)
+                assert entry.coins_cp == data["coins_cp"]
+                assert entry.min_level == 1
+                assert entry.max_level == 20
+                assert entry.lines.count() == len(data["items"])
 
-        class_entries = StartingEquipmentClassEntry.objects.for_club(club).all()
-        assert class_entries.count() == len(CLASS_EQUIPMENT)
-        assert len(CLASS_EQUIPMENT) == 12
-        for class_name in CLASS_EQUIPMENT:
-            entry = class_entries.get(class_option__name=class_name)
-            assert entry.coins_cp == CLASS_EQUIPMENT[class_name]["coins_cp"]
-            assert entry.min_level == 1
-            assert entry.max_level == 20
-            # Check lines exist for this class
-            lines = entry.lines.all()
-            assert lines.count() == len(CLASS_EQUIPMENT[class_name]["items"])
-
-        # Check background entries - one per BACKGROUND_EQUIPMENT key
-        from starting_equipment.seeding import BACKGROUND_EQUIPMENT
-
-        bg_entries = StartingEquipmentBackgroundEntry.objects.for_club(club).all()
-        assert bg_entries.count() == len(BACKGROUND_EQUIPMENT)
-        for bg_name in BACKGROUND_EQUIPMENT:
-            entry = bg_entries.get(background_option__name=bg_name)
-            assert entry.coins_cp == BACKGROUND_EQUIPMENT[bg_name]["coins_cp"]
-            lines = entry.lines.all()
-            assert lines.count() == len(BACKGROUND_EQUIPMENT[bg_name]["items"])
+            bg_entries = StartingEquipmentBackgroundEntry.objects.filter(template=tpl)
+            assert bg_entries.count() == len(bg_data)
+            for bg_name, data in bg_data.items():
+                entry = bg_entries.get(background_option__name=bg_name)
+                assert entry.coins_cp == data["coins_cp"]
+                assert entry.lines.count() == len(data["items"])
 
         # Check level coins - rows for levels 2-20 with coin_bag and coins_cp=0
-        level_coins = StartingEquipmentLevelCoins.objects.for_club(club).all()
+        level_coins = StartingEquipmentLevelCoins.objects.filter(template=template)
         assert level_coins.count() == 19  # levels 2-20
+        assert StartingEquipmentLevelCoins.objects.filter(template=legacy).count() == 19
         for level in range(2, 21):
             lc = level_coins.get(level=level)
             assert lc.coins_cp == 0
@@ -96,6 +100,9 @@ class TestSeedDefaultStartingEquipment:
                 expected_items_lower.add(item_data[0].lower())
         for bg_data in BACKGROUND_EQUIPMENT.values():
             for item_data in bg_data["items"]:
+                expected_items_lower.add(item_data[0].lower())
+        for kit in [*CLASS_EQUIPMENT_2024.values(), *BACKGROUND_EQUIPMENT_2024.values()]:
+            for item_data in kit["items"]:
                 expected_items_lower.add(item_data[0].lower())
         # Add pack content items (case-insensitive matching via name__iexact)
         for contents in PACKS.values():
@@ -191,10 +198,10 @@ class TestSeedDefaultStartingEquipment:
     def test_force_updates_entries(self, club):
         """force=True updates existing entries and lines."""
         # First run
-        seed_default_starting_equipment(club)
+        seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
         # Modify some entries
-        StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
+        StartingEquipmentTemplate.objects.get(club=club, name=LEGACY_TEMPLATE_NAME)
 
         # Change class entry coins
         fighter_entry = StartingEquipmentClassEntry.objects.for_club(club).get(
@@ -219,7 +226,7 @@ class TestSeedDefaultStartingEquipment:
         lc.save()
 
         # Run with force=True
-        summary = seed_default_starting_equipment(club, force=True)
+        summary = seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME, force=True)
 
         # Check updated counts
         assert summary.template_created is False
@@ -321,10 +328,10 @@ class TestSeedDefaultStartingEquipment:
 
     def test_force_updates_background_entries(self, club):
         """force=True updates background entry coins and lines."""
-        seed_default_starting_equipment(club)
+        seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
         # Modify background entry
-        StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
+        StartingEquipmentTemplate.objects.get(club=club, name=LEGACY_TEMPLATE_NAME)
         acolyte = StartingEquipmentBackgroundEntry.objects.for_club(club).get(
             background_option__name="Acolyte"
         )
@@ -341,7 +348,7 @@ class TestSeedDefaultStartingEquipment:
         holy_symbol_line.save()
 
         # Run with force
-        summary = seed_default_starting_equipment(club, force=True)
+        summary = seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME, force=True)
 
         assert summary.background_entries_updated > 0
 
@@ -421,7 +428,7 @@ class TestSeedDefaultStartingEquipment:
 
     def test_force_updates_level_coins(self, club):
         """force=True updates level coins."""
-        seed_default_starting_equipment(club)
+        seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
         # Modify level coins
         lc = StartingEquipmentLevelCoins.objects.for_club(club).get(level=10)
@@ -430,7 +437,7 @@ class TestSeedDefaultStartingEquipment:
         lc.save()
 
         # Run with force
-        summary = seed_default_starting_equipment(club, force=True)
+        summary = seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME, force=True)
 
         assert summary.level_coins_updated > 0
 
@@ -501,7 +508,7 @@ class TestSeedDefaultStartingEquipment:
 
     def test_level_rows_at_band_edges(self, club):
         """Rows at levels 1, 2, 4, 5, 10, 11, 16, 17, 20 have correct bags and coins_cp=0."""
-        seed_default_starting_equipment(club)
+        seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
         # Level 1 has no row
         assert not StartingEquipmentLevelCoins.objects.for_club(club).filter(level=1).exists()

@@ -1,0 +1,3 @@
+summary = "New clubs start with the 2024 starting kits active and the 2014 kits kept as an inactive template. A site admin command moves existing clubs over."
+audience = "admin"
+stories = ["U366"]
