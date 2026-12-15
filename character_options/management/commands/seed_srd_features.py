@@ -1,0 +1,74 @@
+"""Add SRD 5.2.1 features, subclasses and feats to a club's character options.
+
+Dry run by default: nothing is written unless ``--apply`` is given. It matches
+the club's classes, species and backgrounds by name (ignoring case) and only
+adds what is missing. It never changes an existing entry and never creates a
+species, class or background. Safe to run twice.
+
+Use ``--club <slug>`` for one club or ``--all`` for every club.
+"""
+
+from django.core.management.base import BaseCommand, CommandError
+
+from accounts.models import Club
+from character_options.srd_seed import seed_srd_features
+
+
+class Command(BaseCommand):
+    help = (
+        "Add missing SRD 5.2.1 features, subclasses and feats to a club. "
+        "Dry run by default; use --apply to write. Never changes an existing entry."
+    )
+
+    def add_arguments(self, parser):
+        group = parser.add_mutually_exclusive_group(required=True)
+        group.add_argument("--club", type=str, help="Club slug to seed.")
+        group.add_argument("--all", action="store_true", help="Seed every club.")
+        parser.add_argument(
+            "--apply",
+            action="store_true",
+            help="Write the changes (default is a dry run that rolls everything back).",
+        )
+
+    def handle(self, *args, **options):
+        apply = options["apply"]
+        if options["all"]:
+            clubs = list(Club.objects.order_by("slug"))
+            if not clubs:
+                self.stdout.write("No clubs found.")
+                return
+        else:
+            try:
+                clubs = [Club.objects.get(slug=options["club"])]
+            except Club.DoesNotExist as err:
+                raise CommandError(f"Club with slug '{options['club']}' does not exist.") from err
+
+        totals = {"features": 0, "options": 0, "subclasses": 0, "feats": 0}
+        total_skipped = 0
+        for club in clubs:
+            self.stdout.write(f"Seeding SRD features for club '{club.name}' ({club.slug})")
+            if not apply:
+                self.stdout.write(self.style.WARNING("DRY RUN - changes will be rolled back"))
+            report = seed_srd_features(club, apply=apply)
+            for line in report.lines:
+                self.stdout.write(line)
+            self.stdout.write(self.style.SUCCESS("Done." if apply else "Dry run done."))
+            for kind, count in report.added.items():
+                self.stdout.write(f"  Added {kind}: {count}")
+                totals[kind] += count
+            self.stdout.write(f"  Skipped (already there): {report.skipped}")
+            total_skipped += report.skipped
+            self.stdout.write(f"  No matching option: {len(report.no_match)}")
+            for name in report.no_match:
+                self.stdout.write(f"    {name}")
+            if report.conflicts:
+                self.stdout.write(f"  Conflicts: {len(report.conflicts)}")
+                for conflict in report.conflicts:
+                    self.stdout.write(f"    {conflict}")
+
+        if options["all"]:
+            self.stdout.write("")
+            self.stdout.write(self.style.SUCCESS("All clubs done."))
+            for kind, count in totals.items():
+                self.stdout.write(f"  Added {kind}: {count}")
+            self.stdout.write(f"  Skipped (already there): {total_skipped}")

@@ -190,7 +190,13 @@ def test_seed_new_club_is_idempotent(club):
 
 def test_seed_new_club_return_value(club):
     result = seed_new_club(club)
-    assert set(result) == {"options", "starting_equipment", "general_store", "item_tags"}
+    assert set(result) == {
+        "options",
+        "srd_features",
+        "starting_equipment",
+        "general_store",
+        "item_tags",
+    }
     assert result["starting_equipment"].template_created is True
     assert result["general_store"].shop_created is True
     assert set(result["item_tags"]) == {"tags_created", "srd_items", "enchantments"}
