@@ -310,7 +310,7 @@ EXCLUDED = {
     "favicon": "An icon file, not a page.",
     "healthz": "A health check endpoint returning plain text, not a page.",
     "logout": "POST only.",
-    "accounts:club_archive": "Confirm page for archiving the demo club; reviewers capture it by hand.",
+    "accounts:club_archive": "Confirm page for archiving a club; a reviewer captures it by hand.",
     "accounts:club_restore": "POST only.",
     "items:bulk_tag": "POST only.",
     "accounts:donate": "Redirect to external URL; not a page to screenshot.",
