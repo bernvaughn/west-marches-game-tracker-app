@@ -1,0 +1,15 @@
+{% extends "components/modal_frame.html" %}
+{% block content %}
+<form method="post" action="{{ request.path }}" hx-post="{{ request.path }}" hx-target="#app-modal .modal-content" hx-swap="outerHTML">
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% endblock %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block body %}
+{% include "character_options/_content_fields.html" %}
+{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+<button type="submit" class="btn btn-primary">Save</button>
+{% endblock %}

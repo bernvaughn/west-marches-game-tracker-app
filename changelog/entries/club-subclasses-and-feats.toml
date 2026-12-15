@@ -1,0 +1,3 @@
+summary = "Club admins can now add, edit, archive, reorder and delete subclasses under each class, and manage feats on a new Feats tab."
+audience = "admin"
+stories = ["U331", "U332"]

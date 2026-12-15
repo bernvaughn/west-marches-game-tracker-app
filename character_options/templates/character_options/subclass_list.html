@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Subclasses of {{ character_class.name }} - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url "character_options:subclass_create" club.slug character_class.pk as create_url %}
+{% url "character_options:list" club.slug "classes" as classes_url %}
+
+{% include "components/page_header.html" with title="Subclasses of "|add:character_class.name subtitle=club.name action_url=create_url action_label="Add" action_icon="plus-lg" back_url=classes_url back_label="Classes" %}
+
+{% include "character_options/_options_nav.html" with active="classes" %}
+
+<div id="options-list"
+     hx-get="{{ request.get_full_path }}"
+     hx-trigger="optionsChanged from:body"
+     hx-select="#options-list"
+     hx-swap="outerHTML"
+     hx-disinherit="*">
+  {% include "character_options/_content_table.html" %}
+</div>
+{% endblock %}

@@ -244,6 +244,7 @@ def extra_fixtures(password=None):
 def demo_objects() -> SimpleNamespace:
     from accounts.models import Club, Membership, Message
     from agent_access.models import ProposedBatch, ProposedChange, ProposedItem
+    from character_options.models import CharacterClass
     from downtime.models import DowntimeAction, DowntimePointRequest, DowntimeResult
     from items.models import Enchantment, Item
     from ledger.services import available_items
@@ -263,6 +264,7 @@ def demo_objects() -> SimpleNamespace:
         pk__in=[i for i, q in available_items(aria).items() if q > 0]
     ).first()
     play_session = PlaySession.objects.filter(club=club).first()
+    character_class = CharacterClass.objects.filter(club=club).order_by("sort_order").first()
     enchantment = Enchantment.objects.filter(club=club).first()
     return SimpleNamespace(
         newsletter_issue=NewsletterIssue.objects.filter(
@@ -297,6 +299,7 @@ def demo_objects() -> SimpleNamespace:
         bakery=DowntimeAction.objects.get(club=club, name="Work at a bakery"),
         adventure=DowntimeAction.objects.get(club=club, name="Explore the old watchtower"),
         play_session=play_session,
+        character_class=character_class,
     )
 
 
@@ -459,6 +462,18 @@ EXCLUDED = {
     "character_options:restore": "POST only.",
     "character_options:delete": "GET shows confirm modal; POST deletes.",
     "character_options:move": "POST only.",
+    "character_options:feat_create": "Admin create modal; POST only for non-HTMX.",
+    "character_options:feat_edit": "Admin edit modal; POST only for non-HTMX.",
+    "character_options:feat_archive": "POST only.",
+    "character_options:feat_restore": "POST only.",
+    "character_options:feat_delete": "GET shows confirm modal; POST deletes.",
+    "character_options:feat_move": "POST only.",
+    "character_options:subclass_create": "Admin create modal; POST only for non-HTMX.",
+    "character_options:subclass_edit": "Admin edit modal; POST only for non-HTMX.",
+    "character_options:subclass_archive": "POST only.",
+    "character_options:subclass_restore": "POST only.",
+    "character_options:subclass_delete": "GET shows confirm modal; POST deletes.",
+    "character_options:subclass_move": "POST only.",
     # items:tags - admin only, HTMX modals
     "items:tag_create": "Admin create modal; POST only for non-HTMX.",
     "items:tag_rename": "Admin edit modal; POST only for non-HTMX.",
@@ -677,6 +692,12 @@ def _build_pages() -> list[Page]:
             "items-index-search-gm",
             "gm",
             lambda d: reverse("items:index", args=[d.slug]) + "?q=rope",
+        ),
+        P("options-feats", "club_admin", _c("character_options:feat_list")),
+        P(
+            "options-subclasses",
+            "club_admin",
+            _c("character_options:subclass_list", "character_class.pk"),
         ),
         P("items-tags", "club_admin", _c("items:tags")),
         P("items-enchantments", "club_admin", _c("items:enchantments")),
