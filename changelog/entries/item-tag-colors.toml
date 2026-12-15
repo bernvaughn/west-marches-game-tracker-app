@@ -1,0 +1,3 @@
+summary = "On the Item tags page you can pick a color for each tag, or reset it to its default color. Tags show as colored pills."
+audience = "admin"
+stories = ["U361"]
