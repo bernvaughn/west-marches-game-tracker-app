@@ -112,15 +112,15 @@ def test_badges_show_for_each_item(login, club_admin, club, items_with_tags):
     assert dagger_row is not None
 
     # Check badge order in Longsword row (Metal, Sword)
-    longsword_badges = [b.get_text(strip=True) for b in longsword_row.select(".wm-badge")]
+    longsword_badges = [b.get_text(strip=True) for b in longsword_row.select(".wm-trait")]
     assert longsword_badges == ["Metal", "Sword"]
 
     # Check badge order in Shield row (Metal, Shield)
-    shield_badges = [b.get_text(strip=True) for b in shield_row.select(".wm-badge")]
+    shield_badges = [b.get_text(strip=True) for b in shield_row.select(".wm-trait")]
     assert shield_badges == ["Metal", "Shield"]
 
     # Check badge order in Dagger row (Sword)
-    dagger_badges = [b.get_text(strip=True) for b in dagger_row.select(".wm-badge")]
+    dagger_badges = [b.get_text(strip=True) for b in dagger_row.select(".wm-trait")]
     assert dagger_badges == ["Sword"]
 
 
