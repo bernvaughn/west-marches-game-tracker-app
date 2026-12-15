@@ -24,6 +24,7 @@ from accounts.permissions import (
 )
 from items.models import ClubWeightSettings
 from ledger.models import LedgerEntry, LedgerLine
+from player_characters.classes import prefetch_classes
 from player_characters.life import (
     inventory_lock_reason,
     inventory_lock_url,
@@ -99,7 +100,9 @@ class DirectoryView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         admin = self.is_club_admin(request.user, self.club)
         sees_all = admin or self.is_game_master(request.user, self.club)
         status = _life_filter(request, admin)
-        characters = self.get_club_queryset(Character).not_archived().select_related("owner__user")
+        characters = prefetch_classes(
+            self.get_club_queryset(Character).not_archived().select_related("owner__user")
+        )
         if status == "living":
             characters = characters.living()
         elif status == "dead":
@@ -150,7 +153,9 @@ class IndexView(ClubScopedMixin, View):
     def get(self, request, club_slug):
         admin = is_club_admin(request.user, request.club)
         status = _life_filter(request, admin)
-        characters = self.get_club_queryset(Character).not_archived().select_related("owner__user")
+        characters = prefetch_classes(
+            self.get_club_queryset(Character).not_archived().select_related("owner__user")
+        )
         if status == "living":
             characters = characters.living()
         elif status == "dead":

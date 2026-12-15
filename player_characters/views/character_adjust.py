@@ -22,6 +22,7 @@ from ledger.services import (
     record_many,
 )
 from play_sessions.awards import session_return_url
+from player_characters.classes import prefetch_classes
 from player_items.notices import award_text, notify_award
 
 from ..forms import formset_lines, item_line_formset
@@ -157,7 +158,11 @@ def _render_bulk_award(
     """Re-render the bulk-award form, keeping checkboxes and posted values."""
     character_data = []
     post = request.POST
-    for character in Character.objects.for_club(club).order_by("name", "id"):
+    for character in (
+        prefetch_classes(Character.objects.for_club(club))
+        .select_related("owner__user")
+        .order_by("name", "id")
+    ):
         prefix = f"items_{character.pk}"
         # Determine how many rows to show: at least 3, or the posted TOTAL_FORMS (clamped)
         total_forms = 3

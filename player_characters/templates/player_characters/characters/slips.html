@@ -15,7 +15,7 @@
         <td><label for="slip-{{ c.pk }}">{{ c.name }}</label></td>
         <td class="wm-col-optional">{{ c.owner.user.display_name|default:c.owner.user.email }}</td>
         <td class="wm-col-optional">{{ c.level|default_if_none:"—" }}</td>
-        <td>{{ c.char_class|default:"—" }}</td>
+        <td>{{ c.class_summary|default:"—" }}</td>
         <td>{{ c.species|default:"—" }}</td>
       </tr>
     {% endfor %}
