@@ -83,7 +83,7 @@ def test_stubs_when_on(client):
         assert client.get(reverse("sandbox:landing")).status_code == 200
         assert client.get(reverse("sandbox:start")).status_code == 405
         assert client.get(reverse("sandbox:end")).status_code == 405
-        assert client.post(reverse("sandbox:end")).status_code == 200
+        assert client.post(reverse("sandbox:end")).status_code == 302
 
 
 @pytest.mark.story("U341")
