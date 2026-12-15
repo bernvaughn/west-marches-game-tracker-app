@@ -1218,6 +1218,12 @@ Rules for every story in this round:
 - An email also goes to the account's address after any password change, saying "your password was changed", with no link.
 - The admin reset (U19) is unchanged.
 
+**E13 Temporary passwords expire.** As a club admin, I want temporary passwords to expire, and as an invited member I want an easy way to get a new sign-in link when mine has expired. *(accounts, mail)*
+- A temporary password works for 7 days from when it was set (admin add, admin reset or club create), like the emailed sign-in link. A password the person chose never expires. Outstanding ones get 7 days from the release.
+- A correct but expired temporary password shows "This temporary password has expired" and one button, "Email me a new sign-in link". A wrong password or unknown email shows the normal error. A signed-in user whose temporary password expires is signed out and cannot reach the change password page.
+- The expired page of a sign-in link offers a new link for the invited address, without saying whether an account exists. "Forgot password" also works for people who never set a password. A new link works 7 days and replaces older ones. Rate limits match "Forgot password". If email is off or the address is suppressed, the page says to ask a club admin.
+- The member list shows who has not set a password and whether their temporary password or link has expired. An admin can send a new sign-in link or set a new temporary password there.
+
 ### Sessions
 
 These stories need play sessions (P1-P4, round 19).

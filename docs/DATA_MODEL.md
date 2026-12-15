@@ -83,7 +83,7 @@ The site admin "new club" form creates a club and seeds it in one transaction.
 | --- | --- |
 | XP table | Default bands from `map/xp.py` (`copy_default_xp_table`). |
 | Character options | Default species (11), classes (12), backgrounds (16) from `character_options/defaults.py`, seeded by `seed_default_options` in `character_options/services.py`. |
-| Club admin | First admin from the form. The app sets a temporary password and `must_change_password`. |
+| Club admin | First admin from the form. The app sets a temporary password and `must_change_password`. The temporary password expires after 7 days (`temporary_password_expires_at`). |
 | Items | Default item catalogue (171 items) from the starting-equipment data and the General Store gear list. Includes 8 stacked gear items (ammunition and small consumables sold in unit bundles). Item weights from the SRD and gear lists are set on catalogue and General Store items. |
 | Starting equipment | Active template named "2024 D&D Default". Holds class entries, background entries, and level rows (levels 2-20) that grant a coin bag, 0 flat coins. Each "X or Y" option of the 2024 PHB is a choice group (see below). |
 | Starting packs | The seven standard packs (Explorer's, Priest's, Dungeoneer's, Burglar's, Scholar's, Diplomat's, Entertainer's) are containers with their PHB contents as fixed slots. A character can open them. |
