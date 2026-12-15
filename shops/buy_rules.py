@@ -10,9 +10,9 @@ def buy_terms(shop, items):
     Everything and Stocked only price by stock override, else shop default.
     Whitelist only buys listed items and items with a listed, active tag.
     The buy % is the item entry %, else the highest matching tag entry %,
-    else the stock override, else the shop default. Tags match by tag, never
-    by the traits text. The list is read only in Whitelist mode; entries are
-    kept in every mode.
+    else the stock override, else the shop default. Tags match by tag.
+    The list is read only in Whitelist mode;
+    entries are kept in every mode.
     """
     ids = {item.pk for item in items}
     stock = {}

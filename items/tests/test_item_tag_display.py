@@ -13,7 +13,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U323")]
 
 @pytest.fixture
 def tagged(club):
-    item = Item.objects.create(club=club, name="Thing", value_cp=10, traits="OldTrait")
+    item = Item.objects.create(club=club, name="Thing", value_cp=10)
     item.tags.add(ItemTagFactory.create(club, "zeta"), ItemTagFactory.create(club, "Alpha"))
     return item
 

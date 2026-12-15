@@ -68,12 +68,6 @@ def parse_traits(value):
     return result
 
 
-def normalize_traits(value):
-    """Comma separated text for ``value``."""
-
-    return ", ".join(parse_traits(value))
-
-
 def default_color(name):
     """Stable palette key for a trait name, the same in every process."""
 
