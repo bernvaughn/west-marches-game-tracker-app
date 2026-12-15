@@ -1,0 +1,16 @@
+<fieldset class="mb-3">
+  <legend class="form-label fs-6">{{ form.color.label }}</legend>
+  <div class="d-flex flex-wrap gap-2">
+  {% for radio in form.color %}
+    <div class="form-check form-check-inline me-0">
+      {{ radio.tag }}
+      <label class="form-check-label" for="{{ radio.id_for_label }}">
+        {% if radio.data.value %}<span class="wm-trait wm-trait--{{ radio.data.value }}">{{ radio.choice_label }}</span>
+        {% elif form.default_color %}<span class="wm-trait wm-trait--{{ form.default_color }}">{{ radio.choice_label }}</span>
+        {% else %}{{ radio.choice_label }}{% endif %}
+      </label>
+    </div>
+  {% endfor %}
+  </div>
+  {% if form.color.errors %}<div class="text-danger mt-1">{{ form.color.errors }}</div>{% endif %}
+</fieldset>

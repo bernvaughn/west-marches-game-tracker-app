@@ -57,7 +57,7 @@ def _tag_form_view(request, instance=None, club_slug=None):
             "club": club,
             "form": form,
             "is_create": is_create,
-            "page_title": "New tag" if is_create else f"Rename {instance}",
+            "page_title": "New tag" if is_create else f"Edit {instance}",
         }
         if not is_create:
             ctx["tag"] = instance
@@ -81,8 +81,7 @@ def _tag_form_view(request, instance=None, club_slug=None):
         except IntegrityError:
             form.add_error("name", "A tag with this name already exists.")
             return render_form(form, status=400 if is_htmx(request) else 200)
-        verb = "created" if is_create else "renamed"
-        messages.success(request, f"Tag {verb}.")
+        messages.success(request, "Tag created." if is_create else "Tag saved.")
         if is_htmx(request):
             return hx_response(trigger={"tagsChanged": True, "appModalClose": True})
         return redirect("items:tags", club_slug=request.club.slug)

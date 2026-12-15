@@ -149,4 +149,4 @@ def test_existing_keys_unchanged(call, secret, character):
         "species", "background", "coins", "coins_formatted", "items", "history",
         "history_total", "has_more", "offset", "limit",
     }  # fmt: skip
-    assert set(data) == old | {"build"}
+    assert set(data) == old | {"build", "classes", "class_summary"}
