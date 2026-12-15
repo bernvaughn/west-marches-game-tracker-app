@@ -31,6 +31,7 @@
       More
     </button>
     <ul class="dropdown-menu dropdown-menu-end">
+      <li><a class="dropdown-item" href="{% url 'character_build:choices_history' club.slug character.pk %}" data-wm-tooltip title="See every level choice and the history of each change." aria-label="Choices and history">Choices and history</a></li>
       {% if character.is_dead %}
         {% can_undo_death_tag request.user character as can_undo %}
         {% if can_undo %}

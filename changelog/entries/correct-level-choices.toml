@@ -1,0 +1,3 @@
+summary = "Game masters and club admins can change or clear a character's level choice, and everyone who can see the sheet can read the history of every choice."
+audience = "gm"
+stories = ["U330"]
