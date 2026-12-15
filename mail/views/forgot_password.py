@@ -11,75 +11,50 @@ from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
 from accounts.passwords import save_password_history
-from accounts.ratelimit import check_rate_limit, get_client_ip, get_rate_limit_key
 from mail.builders import render_email
 from mail.service import queue_email
+from mail.sign_in_links import (
+    NO_EMAIL_MESSAGE,
+    email_unavailable,
+    rate_limited_response,
+    send_sign_in_link,
+)
+from mail.suppression import is_suppressed
 from mail.tokens import consume, issue, peek, revoke_older
 
 User = get_user_model()
 
 
 NEUTRAL_MESSAGE = (
-    "If an account exists for that address, a password reset link has been sent. "
-    "The link expires in 1 hour and can be used once."
+    "If an account exists for that address, we have emailed it a link. "
+    "A password reset link works for 1 hour. "
+    "A link to set a first password works for 7 days."
 )
-
-
-def _forgot_password_rate_limit_key(request, email):
-    """Rate limit key for forgot_password: per visitor IP + per email address."""
-    # We check both limits in the view, this is just for the visitor IP
-    return get_client_ip(request)
 
 
 @require_http_methods(["GET", "POST"])
 def forgot_password(request):
-    """Public view: GET shows email form, POST sends reset link."""
+    """Public view: GET shows email form, POST sends reset or sign-in link."""
     if request.method == "GET":
         return render(request, "mail/forgot_password.html")
 
     # POST - process the email
     email = request.POST.get("email", "").strip().lower()
 
-    # Rate limit per visitor IP (10/hour)
-    visitor_key = get_rate_limit_key(
-        "forgot_password_visitor", _forgot_password_rate_limit_key(request, email), 3600
-    )
-    allowed, remaining, retry_after = check_rate_limit(visitor_key, 10, 3600)
-    if not allowed:
-        response = render(
-            request,
-            "mail/forgot_password.html",
-            {
-                "error": "Too many requests. Please try again later.",
-                "retry_after": retry_after,
-            },
-            status=429,
-        )
-        return response
+    limited = rate_limited_response(request, email, "mail/forgot_password.html")
+    if limited is not None:
+        return limited
 
-    # Rate limit per email address (3/hour)
-    address_key = get_rate_limit_key("forgot_password_address", email, 3600)
-    allowed, remaining, retry_after = check_rate_limit(address_key, 3, 3600)
-    if not allowed:
-        response = render(
-            request,
-            "mail/forgot_password.html",
-            {
-                "error": "Too many requests for this address. Please try again later.",
-                "retry_after": retry_after,
-            },
-            status=429,
-        )
-        return response
+    # Check the typed address itself, so the answer reveals nothing about accounts
+    if email_unavailable(email):
+        return render(request, "mail/forgot_password.html", {"error": NO_EMAIL_MESSAGE})
 
     # Look up user case-insensitively
     user = User.objects.filter(email__iexact=email).first()
 
-    # If user exists and not suppressed, issue token and queue email
-    if user is not None:
-        # Check if the address is suppressed (do-not-email or .invalid)
-        from mail.suppression import is_suppressed
-
+    if user is not None and user.must_change_password:
+        send_sign_in_link(request, user)
+    elif user is not None:
         if not is_suppressed(user.email):
             # Revoke older password_reset tokens for this user
             revoke_older("password_reset", user)

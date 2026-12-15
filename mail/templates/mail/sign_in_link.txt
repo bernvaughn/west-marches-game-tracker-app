@@ -1,0 +1,17 @@
+{% autoescape off %}
+Your new sign-in link
+
+Click the link below to set your password and sign in:
+
+{{ welcome_link }}
+
+Or copy this link into your browser:
+{{ welcome_link }}
+
+This link will expire in 7 days. It replaces any older sign-in link. If you didn't ask for it, you can safely ignore this email.
+
+---
+{% for line in footer_lines %}
+{{ line }}
+{% endfor %}
+{% endautoescape %}

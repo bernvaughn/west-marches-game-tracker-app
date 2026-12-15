@@ -17,4 +17,5 @@ club_urlpatterns = [
 # Public URLs (mounted at /mail/, namespace 'mail_public')
 public_urlpatterns = [
     path("welcome/<str:token>/", welcome.welcome_set_password, name="welcome_set_password"),
+    path("welcome/<str:token>/new-link/", welcome.welcome_new_link, name="welcome_new_link"),
 ]
