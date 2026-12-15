@@ -1,0 +1,3 @@
+summary = "Item traits now show as colored pills on the item details pop-up, the item page and printed item cards, so each trait is easy to read."
+audience = "everyone"
+stories = ["U322"]

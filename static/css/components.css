@@ -173,6 +173,20 @@ main > .wm-messages:first-child, .wm-page-header + .wm-messages { margin-top: va
 .wm-dl dd { margin: 0; }
 @media (max-width: 575.98px) { .wm-dl { grid-template-columns: 1fr; gap: 0; } .wm-dl dd { margin-bottom: var(--wm-space-2); } .wm-dl--grid { grid-template-columns: 1fr; gap: var(--wm-space-2); } }
 
+/* Trait pills (U322) */
+.wm-trait-pills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wm-space-1); }
+.wm-trait { display: inline-block; max-width: 100%; padding: 2px var(--wm-space-2); border-radius: 999px; border: 1px solid currentColor; font-size: var(--wm-text-xs); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.wm-trait-more { font-size: var(--wm-text-xs); color: var(--wm-text-muted); align-self: center; }
+.wm-trait--red { background: #fde2e1; color: #8a1c1c; }
+.wm-trait--orange { background: #fde9d4; color: #8a4210; }
+.wm-trait--gold { background: #f8efc4; color: #6b5200; }
+.wm-trait--green { background: #dff1e0; color: #1e5e2a; }
+.wm-trait--teal { background: #d6f0ee; color: #105e58; }
+.wm-trait--blue { background: #dde9f8; color: #1d4f8a; }
+.wm-trait--purple { background: #ece2f7; color: #5b2a86; }
+.wm-trait--pink { background: #f9e0ee; color: #8a1f5c; }
+.wm-item-card .wm-trait-pills { justify-content: center; margin-top: 0.25em; }
+@media print { .wm-trait { background: none; color: #000; border-color: #000; } }
 .wm-badge { display: inline-flex; align-items: center; gap: var(--wm-space-1); padding: 2px var(--wm-space-2); border-radius: 999px; font-size: var(--wm-text-xs); font-weight: 600; background: var(--wm-neutral-bg); color: var(--wm-text); border: 1px solid var(--wm-border); }
 .wm-badge--success { background: var(--wm-success-bg); color: var(--wm-success); border-color: var(--wm-success); }
 .wm-badge--warning { background: var(--wm-warning-bg); color: var(--wm-warning); border-color: var(--wm-warning); }
