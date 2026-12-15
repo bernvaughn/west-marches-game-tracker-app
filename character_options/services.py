@@ -238,7 +238,17 @@ def rename_option(kind_slug, option, new_name):
     return option
 
 
-def move_option(option, direction):
+def content_delete_blocker(obj):
+    """Return why a subclass or feat cannot be deleted, or None."""
+    picks, history = pick_usage(obj)
+    if picks:
+        return f"Used by {picks} recorded pick{'s' if picks != 1 else ''}. Archive it instead."
+    if history:
+        return "Used by pick history. Archive it instead."
+    return None
+
+
+def move_option(option, direction, queryset=None):
     """Move an option up or down in the club's ordering.
 
     Renumbers all records of that kind in the club to 10, 20, 30...
@@ -247,6 +257,8 @@ def move_option(option, direction):
     Args:
         option: The option instance to move.
         direction: 'up' or 'down'.
+        queryset: Optional club-scoped queryset to order within (for example
+            one class's subclasses). Defaults to all of the club's records.
 
     Returns:
         The moved option instance (with updated sort_order).
@@ -254,14 +266,16 @@ def move_option(option, direction):
     model = option.__class__
     club = option.club
     # Get all records for this club and kind, ordered
-    records = list(model.objects.for_club(club).order_by("sort_order", "name"))
+    if queryset is None:
+        queryset = model.objects.for_club(club)
+    records = list(queryset.order_by("sort_order", "name"))
     # Renumber to 10, 20, 30...
     for idx, rec in enumerate(records):
         rec.sort_order = (idx + 1) * 10
     model.objects.bulk_update(records, ["sort_order"])
 
     # Find the option again (now renumbered) and swap
-    records = list(model.objects.for_club(club).order_by("sort_order", "name"))
+    records = list(queryset.order_by("sort_order", "name"))
     current_idx = next(i for i, r in enumerate(records) if r.pk == option.pk)
 
     if direction == "up" and current_idx > 0:

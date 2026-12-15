@@ -1,6 +1,6 @@
 """Agent tools: propose class, species, subclass and background features (A79).
 
-Stubs: a later slice builds the kinds.
+An option choice needs at least one option.
 """
 
 from functools import partial

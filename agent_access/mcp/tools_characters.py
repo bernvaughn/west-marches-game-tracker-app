@@ -11,6 +11,7 @@ from player_characters.models import Character
 
 from .paging import paginate
 from .server import ToolError, agent_tool
+from .tools_character_build import build_block
 
 
 def character_status(character: Character) -> str:
@@ -48,6 +49,8 @@ def get_character(
       `via_agent` (bool), `reverses_entry_id` (int or null),
       `lines` = list of `{item_id, item_name, quantity, coins, coins_formatted}`.
     - `history_total`, `has_more`, `offset`, `limit` for paging.
+    - `build` = `{total_level, level_is_blank, proficiency_bonus, class_levels, saves,
+      skills, features, pending_choices}`, from the character build core.
 
     Never returns: owner email, character `description`, `created_by`, `source_message`.
     Ledger `note` is blanked on entries that have a `source_message` (it may refer
@@ -146,4 +149,5 @@ def get_character(
         "has_more": history_meta["has_more"],
         "offset": history_meta["offset"],
         "limit": history_meta["limit"],
+        "build": build_block(character),
     }

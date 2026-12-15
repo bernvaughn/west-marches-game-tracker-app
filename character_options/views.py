@@ -3,6 +3,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
+from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -54,6 +55,8 @@ def list_options(request, club, kind):
     # Get all records (active and archived) with usage annotations
     qs = model.objects.for_club(club).order_by("sort_order", "name")
     qs = annotate_usage(qs, kind)
+    if kind == "classes":
+        qs = qs.annotate(subclass_count=Count("subclasses", distinct=True))
 
     ctx = {
         "club": club,

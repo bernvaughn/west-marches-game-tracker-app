@@ -1,60 +1,651 @@
-"""Stub change kinds for features of species, classes, subclasses and backgrounds."""
+"""The option_feature_create and option_feature_update change kinds (A79).
+
+They add and edit features of species, classes, subclasses and backgrounds,
+with the options of an option choice. They follow the same rules as the club
+admin pages through ``character_options.rules.validate_feature``. Nothing is
+ever deleted on apply: an option left out of an update is archived. Only a club
+admin's connection may propose them.
+"""
 
 from . import register
-from .base import ChangeInvalid, ChangeKind, DiffRow
+from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_value
 
 KIND_CREATE = "option_feature_create"
 LABEL_CREATE = "Add feature"
 KIND_UPDATE = "option_feature_update"
 LABEL_UPDATE = "Update feature"
 
+SOURCE_TYPES = {
+    "species": ("Species", "species", "Species"),
+    "classes": ("CharacterClass", "character_class", "Class"),
+    "subclasses": ("Subclass", "subclass", "Subclass"),
+    "backgrounds": ("Background", "background", "Background"),
+}
+MAX_SORT = 2147483647
+CHANGED_MESSAGE = "This feature changed since it was proposed. Open it again and re-propose."
+FEATURE_KEYS = (
+    "name",
+    "level",
+    "description",
+    "sort_order",
+    "is_active",
+    "grants_skills",
+    "grants_saves",
+    "choice_kind",
+    "choice_count",
+    "choice_from",
+    "options",
+)
+_LIST_KEYS = ("grants_skills", "grants_saves", "choice_from")
+_SCALAR_KEYS = tuple(k for k in FEATURE_KEYS if k != "options")
 
-def _not_built_create() -> ChangeInvalid:
-    return ChangeInvalid(f"{LABEL_CREATE} is not built yet.")
+
+def _fail(errors):
+    raise ChangeInvalid(next(iter(errors.values())), errors=errors)
 
 
-def _not_built_update() -> ChangeInvalid:
-    return ChangeInvalid(f"{LABEL_UPDATE} is not built yet.")
+def _model(source_type):
+    from character_options import models
+
+    return getattr(models, SOURCE_TYPES[source_type][0])
+
+
+def _is_whole(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _source_type_of(feature) -> str:
+    for slug, (_model_name, field, _label) in SOURCE_TYPES.items():
+        if getattr(feature, f"{field}_id"):
+            return slug
+    return ""
+
+
+def option_rows(feature) -> list[dict]:
+    return [
+        {
+            "option_id": o.pk,
+            "name": o.name,
+            "description": o.description,
+            "sort_order": o.sort_order,
+            "is_active": o.is_active,
+        }
+        for o in feature.options.order_by("pk")
+    ]
+
+
+def feature_fields(feature) -> dict:
+    """The feature state used for `before`, `applied` and every stale check."""
+    source_type = _source_type_of(feature)
+    return {
+        "source_type": source_type,
+        "source_id": getattr(feature, f"{SOURCE_TYPES[source_type][1]}_id"),
+        "feature_id": feature.pk,
+        "name": feature.name,
+        "level": feature.level,
+        "description": feature.description,
+        "sort_order": feature.sort_order,
+        "is_active": feature.is_active,
+        "grants_skills": list(feature.grants_skills or []),
+        "grants_saves": list(feature.grants_saves or []),
+        "choice_kind": feature.choice_kind,
+        "choice_count": feature.choice_count,
+        "choice_from": list(feature.choice_from or []),
+        "options": option_rows(feature),
+    }
+
+
+def find_feature(club, feature_id):
+    from character_options.models import OptionFeature
+
+    return OptionFeature.objects.for_club(club).filter(pk=feature_id).first()
+
+
+def _unknown(raw, allowed, errors):
+    unknown = set(raw.keys()) - allowed
+    if unknown:
+        errors["unknown"] = f"Unknown fields: {', '.join(sorted(unknown))}"
+
+
+def _check_extras(raw, errors):
+    if "sort_order" in raw:
+        value = raw["sort_order"]
+        if not _is_whole(value) or not 0 <= value <= MAX_SORT:
+            errors["sort_order"] = f"Sort order must be a whole number from 0 to {MAX_SORT}."
+    if "is_active" in raw and not isinstance(raw["is_active"], bool):
+        errors["is_active"] = "Active must be true or false."
+    if "description" in raw and not isinstance(raw["description"], str):
+        errors["description"] = "Description must be text."
+    if "name" in raw and not isinstance(raw["name"], str):
+        errors["name"] = "Name is required."
+    for key in _LIST_KEYS:
+        if key in raw and not isinstance(raw[key], list):
+            errors[key] = f"{key} must be a list."
+
+
+def clean_options(value, errors) -> list[dict] | None:
+    """Return cleaned options, or None after adding errors under `options`."""
+    from character_options import rules
+
+    if not isinstance(value, list):
+        errors["options"] = "Options must be a list of name and description."
+        return None
+    cleaned, seen, problems = [], set(), []
+    for i, opt in enumerate(value, start=1):
+        if not isinstance(opt, dict):
+            problems.append(f"Option {i} must be an object with a name.")
+            continue
+        extra = set(opt) - {"name", "description"}
+        if extra:
+            problems.append(f"Option {i} has unknown fields: {', '.join(sorted(extra))}.")
+        name = opt.get("name")
+        desc = opt.get("description", "")
+        name = name.strip() if isinstance(name, str) else ""
+        if not name:
+            problems.append(f"Option {i} needs a name.")
+            continue
+        if len(name) > rules.OPTION_NAME_MAX:
+            problems.append(f"Option {i} name exceeds {rules.OPTION_NAME_MAX} characters.")
+        if not isinstance(desc, str) or len(desc) > rules.OPTION_DESCRIPTION_MAX:
+            problems.append(
+                f"Option {i} description must be text of {rules.OPTION_DESCRIPTION_MAX} "
+                "characters or fewer."
+            )
+            desc = ""
+        if name.lower() in seen:
+            problems.append(f"Option {i} repeats the name {name}.")
+        seen.add(name.lower())
+        cleaned.append({"name": name, "description": desc})
+    if problems:
+        errors["options"] = " ".join(problems)
+        return None
+    return cleaned
+
+
+def _check_options_against_choice(final, errors):
+    """`final` holds the merged choice_kind, options (cleaned) and is_active."""
+    options = final.get("options")
+    if options is None:
+        return
+    kind = final.get("choice_kind") or ""
+    if options and kind != "option":
+        errors["options"] = "Options are only allowed when the choice kind is option."
+    elif kind == "option" and not options:
+        errors["options"] = "A choice of kind option needs at least one option."
+
+
+def _normalise(raw_values) -> dict:
+    """Fill defaults so `rules.validate_feature` sees complete fields."""
+    out = dict(raw_values)
+    if isinstance(out.get("name"), str):
+        out["name"] = out["name"].strip()
+    return out
+
+
+def _rule_errors(club, source, fields, errors, instance=None):
+    from character_options import rules
+
+    if source is None:
+        found = rules.feature_field_errors(fields)
+    else:
+        found = rules.validate_feature(club, source, fields, instance=instance)
+    for key, msg in found.items():
+        errors.setdefault(key, msg)
+
+
+# --- create ---
 
 
 def validate_create(club, raw: dict) -> dict:
-    raise _not_built_create()
+    """Validate a create payload; collect every error and raise once."""
+    errors = {}
+    _unknown(raw, {"source_type", "source_id", *FEATURE_KEYS}, errors)
+    source_type = raw.get("source_type")
+    source = None
+    if not isinstance(source_type, str) or source_type not in SOURCE_TYPES:
+        errors["source_type"] = f"Source type must be one of: {', '.join(SOURCE_TYPES)}."
+    else:
+        source_id = raw.get("source_id")
+        if not _is_whole(source_id):
+            errors["source_id"] = "Source id must be a whole number."
+        else:
+            source = _model(source_type).objects.for_club(club).filter(pk=source_id).first()
+            if source is None:
+                label = SOURCE_TYPES[source_type][2].lower()
+                errors["source_id"] = f"No {label} with id {source_id} in this club."
+
+    _check_extras(raw, errors)
+    fields = {
+        "name": "",
+        "level": 1,
+        "description": "",
+        "is_active": True,
+        "grants_skills": [],
+        "grants_saves": [],
+        "choice_kind": "",
+        "choice_count": 0,
+        "choice_from": [],
+    }
+    fields.update({k: raw[k] for k in FEATURE_KEYS if k in raw and k != "options"})
+    fields = _normalise(fields)
+    if not any(k in errors for k in ("name", "description", *_LIST_KEYS)):
+        _rule_errors(club, source, fields, errors)
+    options = None
+    if "options" in raw:
+        options = clean_options(raw["options"], errors)
+    elif fields["choice_kind"] == "option":
+        errors.setdefault("options", "A choice of kind option needs at least one option.")
+    if options is not None:
+        _check_options_against_choice(
+            {"choice_kind": fields.get("choice_kind"), "options": options}, errors
+        )
+    if errors:
+        _fail(errors)
+    cleaned = {"source_type": source_type, "source_id": raw["source_id"], **fields}
+    if "sort_order" in raw:
+        cleaned["sort_order"] = raw["sort_order"]
+    if options:
+        cleaned["options"] = options
+    return cleaned
 
 
 def snapshot_create(club, cleaned: dict) -> dict:
-    raise _not_built_create()
+    return {}
+
+
+def _next_sort(source_type, source) -> int:
+    from character_options.models import OptionFeature
+
+    field = SOURCE_TYPES[source_type][1]
+    last = OptionFeature.objects.filter(**{field: source}).order_by("-sort_order").first()
+    return last.sort_order + 1 if last else 0
+
+
+def _recheck(change, source, fields, instance=None):
+    from character_options import rules
+
+    errors = rules.validate_feature(change.club, source, fields, instance=instance)
+    if errors:
+        _fail(errors)
 
 
 def apply_create(change, actor):
-    raise _not_built_create()
+    from django.db import transaction
+
+    from character_options.models import FeatureOption, OptionFeature
+
+    payload = change.effective_payload
+    source_type = payload["source_type"]
+    source = _model(source_type).objects.for_club(change.club).filter(pk=payload["source_id"])
+    source = source.first()
+    if source is None:
+        msg = f"No {SOURCE_TYPES[source_type][2].lower()} with id {payload['source_id']}."
+        raise ChangeInvalid(msg, errors={"source_id": msg})
+    fields = {k: payload[k] for k in _SCALAR_KEYS if k in payload}
+    _recheck(change, source, fields)
+    sort_order = payload.get("sort_order")
+    if sort_order is None:
+        sort_order = _next_sort(source_type, source)
+    with transaction.atomic():
+        feature = OptionFeature.objects.create(
+            club=change.club,
+            **{SOURCE_TYPES[source_type][1]: source},
+            **{k: v for k, v in fields.items() if k != "sort_order"},
+            sort_order=sort_order,
+        )
+        for i, opt in enumerate(payload.get("options") or []):
+            FeatureOption.objects.create(
+                feature=feature, name=opt["name"], description=opt["description"], sort_order=i
+            )
+    change.applied = feature_fields(feature)
+    change.target = feature
+    return feature
+
+
+def _pick_message(obj, what):
+    from character_options.services import pick_usage
+
+    picks, history = pick_usage(obj)
+    if picks or history:
+        return f"{what} has recorded picks"
+    return None
 
 
 def undo_create(change, actor) -> None:
-    raise _not_built_create()
+    from ..models import ProposedChange
+
+    if change.status != ProposedChange.Status.APPROVED:
+        raise ChangeNotUndoable("Only approved changes can be undone")
+    feature = find_feature(change.club, (change.applied or {}).get("feature_id"))
+    if feature is None:
+        raise ChangeNotUndoable("The feature no longer exists")
+    if feature_fields(feature) != change.applied:
+        raise ChangeNotUndoable("The feature was edited after it was added")
+    blocked = _pick_message(feature, "The feature")
+    if blocked:
+        raise ChangeNotUndoable(blocked)
+    for option in feature.options.all():
+        blocked = _pick_message(option, f"The option {option.name}")
+        if blocked:
+            raise ChangeNotUndoable(blocked)
+    feature.delete()
+
+
+# --- diff helpers ---
+
+
+def _yes_no(value) -> str:
+    return "Yes" if value else "No"
+
+
+def _skills_text(keys) -> str:
+    from character_options import rules
+
+    return ", ".join(rules.skill_label(k) for k in keys) if keys else "None"
+
+
+def _saves_text(keys) -> str:
+    from character_options import rules
+
+    labels = dict(rules.SAVES)
+    return ", ".join(labels.get(k, k) for k in keys) if keys else "None"
+
+
+def _choice_text(kind, count, choice_from) -> str:
+    from character_options import rules
+
+    if not kind:
+        return "No choice"
+    if kind == "subclass":
+        return "Pick 1 subclass"
+    if kind == "option":
+        return f"Pick {count} option" + ("s" if count != 1 else "")
+    noun = {"skill": "skill", "expertise": "expertise", "feat": "feat"}.get(kind, kind)
+    text = f"Pick {count} {noun}" + ("s" if count != 1 else "")
+    if kind == "feat":
+        cats = dict(rules.FEAT_CATEGORIES)
+        listed = ", ".join(cats.get(k, k) for k in choice_from)
+    else:
+        listed = ", ".join(rules.skill_label(k) for k in choice_from)
+    return f"{text} from {listed}" if choice_from else f"{text} (any)"
+
+
+def _source_text(state) -> str:
+    label = SOURCE_TYPES[state["source_type"]][2]
+    source = _model(state["source_type"]).objects.filter(pk=state["source_id"]).first()
+    return f"{label}: {source.name}" if source else f"{label} {state['source_id']}"
+
+
+def _options_names(options) -> str:
+    return ", ".join(o["name"] for o in options) if options else "None"
+
+
+def _options_change(before_rows, new_list) -> str:
+    old = {o["name"].lower(): o for o in before_rows}
+    new = {o["name"].lower(): o for o in new_list}
+    added = [o["name"] for k, o in new.items() if k not in old]
+    archived = [o["name"] for k, o in old.items() if k not in new and o["is_active"]]
+    changed = [
+        o["name"]
+        for k, o in new.items()
+        if k in old and (old[k]["description"] != o["description"] or not old[k]["is_active"])
+    ]
+    parts = [
+        f"{label}: {', '.join(names) if names else 'none'}."
+        for label, names in (("Added", added), ("Archived", archived), ("Changed", changed))
+    ]
+    return " ".join(parts)
 
 
 def diff_create(change) -> list[DiffRow]:
-    return []
+    p = change.effective_payload or {}
+    sort_order = p.get("sort_order")
+    rows = [
+        DiffRow("Source", "—", _source_text(p)),
+        DiffRow("Name", "—", fmt_value(p.get("name"))),
+        DiffRow("Level", "—", str(p.get("level"))),
+        DiffRow("Description", "—", fmt_value(p.get("description"))),
+        DiffRow("Sort order", "—", "End of list" if sort_order is None else str(sort_order)),
+        DiffRow("Active", "—", _yes_no(p.get("is_active", True))),
+        DiffRow("Skill proficiencies", "—", _skills_text(p.get("grants_skills"))),
+        DiffRow("Saving throws", "—", _saves_text(p.get("grants_saves"))),
+        DiffRow(
+            "Choice",
+            "—",
+            _choice_text(
+                p.get("choice_kind"), p.get("choice_count", 0), p.get("choice_from") or []
+            ),
+        ),
+    ]
+    if p.get("options"):
+        rows.append(DiffRow("Options", "—", _options_names(p["options"])))
+    return rows
+
+
+# --- update ---
 
 
 def validate_update(club, raw: dict) -> dict:
-    raise _not_built_update()
+    """Validate an update payload; collect every error and raise once."""
+    errors = {}
+    _unknown(raw, {"feature_id", *FEATURE_KEYS}, errors)
+    feature_id = raw.get("feature_id")
+    feature = None
+    if not _is_whole(feature_id):
+        errors["feature_id"] = "Feature id must be a whole number."
+    else:
+        feature = find_feature(club, feature_id)
+        if feature is None:
+            errors["feature_id"] = f"No feature with id {feature_id} in this club."
+    sent = [k for k in FEATURE_KEYS if k in raw]
+    if not sent:
+        errors["fields"] = "Give at least one field to change."
+    _check_extras(raw, errors)
+    options = None
+    if "options" in raw:
+        options = clean_options(raw["options"], errors)
+    if feature is not None:
+        current = feature_fields(feature)
+        merged = {k: current[k] for k in _SCALAR_KEYS}
+        merged.update({k: raw[k] for k in _SCALAR_KEYS if k in raw})
+        merged = _normalise(merged)
+        if not any(k in errors for k in ("name", "description", *_LIST_KEYS)):
+            _rule_errors(club, feature.source, merged, errors, instance=feature)
+        final_options = options
+        if final_options is None and "options" not in raw:
+            final_options = [o for o in current["options"] if o["is_active"]]
+            if merged.get("choice_kind") == "option" and "choice_kind" in raw:
+                if not final_options:
+                    errors.setdefault(
+                        "options", "A choice of kind option needs at least one option."
+                    )
+                final_options = None
+        if final_options is not None:
+            _check_options_against_choice(
+                {"choice_kind": merged.get("choice_kind"), "options": final_options}, errors
+            )
+    if not errors and feature is not None:
+        same = all(current[k] == merged[k] for k in sent if k != "options")
+        if "options" in raw:
+            same = same and _options_same(current["options"], options)
+        if same:
+            errors["fields"] = "Nothing would change."
+    if errors:
+        _fail(errors)
+    cleaned = {"feature_id": feature_id}
+    for k in sent:
+        if k == "options":
+            cleaned[k] = options
+        elif k == "name":
+            cleaned[k] = merged["name"]
+        else:
+            cleaned[k] = raw[k]
+    return cleaned
+
+
+def _options_same(current_rows, new_list) -> bool:
+    active = [o for o in current_rows if o["is_active"]]
+    if len(active) != len(current_rows) or len(active) != len(new_list):
+        return False
+    for i, (old, new) in enumerate(
+        zip(sorted(active, key=lambda o: o["sort_order"]), new_list, strict=True)
+    ):
+        if (old["name"], old["description"], old["sort_order"]) != (
+            new["name"],
+            new["description"],
+            i,
+        ):
+            return False
+    return True
 
 
 def snapshot_update(club, cleaned: dict) -> dict:
-    raise _not_built_update()
+    feature = find_feature(club, cleaned["feature_id"])
+    return feature_fields(feature) if feature else {}
+
+
+def _sync_options(feature, new_list) -> None:
+    from character_options.models import FeatureOption
+
+    existing = {o.name.lower(): o for o in feature.options.all()}
+    keep = set()
+    for i, opt in enumerate(new_list):
+        key = opt["name"].lower()
+        obj = existing.get(key)
+        if obj is None:
+            FeatureOption.objects.create(
+                feature=feature, name=opt["name"], description=opt["description"], sort_order=i
+            )
+        else:
+            obj.description = opt["description"]
+            obj.sort_order = i
+            obj.is_active = True
+            obj.save(update_fields=["description", "sort_order", "is_active"])
+        keep.add(key)
+    for key, obj in existing.items():
+        if key not in keep and obj.is_active:
+            obj.is_active = False
+            obj.save(update_fields=["is_active"])
 
 
 def apply_update(change, actor):
-    raise _not_built_update()
+    from django.db import transaction
+
+    payload = change.effective_payload
+    feature = find_feature(change.club, payload["feature_id"])
+    if feature is None:
+        raise ChangeInvalid(f"No feature with id {payload['feature_id']}.")
+    if feature_fields(feature) != change.before:
+        raise ChangeInvalid(CHANGED_MESSAGE)
+    merged = {k: change.before[k] for k in _SCALAR_KEYS}
+    merged.update({k: payload[k] for k in _SCALAR_KEYS if k in payload})
+    _recheck(change, feature.source, merged, instance=feature)
+    with transaction.atomic():
+        for k in _SCALAR_KEYS:
+            if k in payload:
+                setattr(feature, k, payload[k])
+        feature.save()
+        if "options" in payload:
+            _sync_options(feature, payload["options"])
+    feature = find_feature(change.club, feature.pk)
+    change.applied = feature_fields(feature)
+    change.target = feature
+    return feature
 
 
 def undo_update(change, actor) -> None:
-    raise _not_built_update()
+    from django.db import transaction
+
+    from ..models import ProposedChange
+
+    if change.status != ProposedChange.Status.APPROVED:
+        raise ChangeNotUndoable("Only approved changes can be undone")
+    feature = find_feature(change.club, change.effective_payload["feature_id"])
+    if feature is None:
+        raise ChangeNotUndoable("The feature no longer exists")
+    if feature_fields(feature) != change.applied:
+        raise ChangeNotUndoable("The feature was edited after it was approved")
+    before = change.before
+    old_ids = {o["option_id"] for o in before["options"]}
+    created = [o for o in feature.options.all() if o.pk not in old_ids]
+    for option in created:
+        blocked = _pick_message(option, f"The option {option.name}")
+        if blocked:
+            raise ChangeNotUndoable(f"{blocked}, so the change cannot be undone")
+    from character_options import rules
+
+    merged = {k: before[k] for k in _SCALAR_KEYS}
+    errors = rules.validate_feature(change.club, feature.source, merged, instance=feature)
+    if errors:
+        raise ChangeNotUndoable(f"The earlier state now clashes. {next(iter(errors.values()))}")
+    with transaction.atomic():
+        for k in _SCALAR_KEYS:
+            setattr(feature, k, before[k])
+        feature.save()
+        for option in created:
+            option.delete()
+        for old in before["options"]:
+            feature.options.filter(pk=old["option_id"]).update(
+                name=old["name"],
+                description=old["description"],
+                sort_order=old["sort_order"],
+                is_active=old["is_active"],
+            )
 
 
 def diff_update(change) -> list[DiffRow]:
-    return []
+    p = change.effective_payload or {}
+    b = change.before or {}
+    rows = [
+        DiffRow("Source", _source_text(b), _source_text(b)),
+        DiffRow("Name", fmt_value(b.get("name")), fmt_value(p.get("name", b.get("name")))),
+    ]
+    if "level" in p:
+        rows.append(DiffRow("Level", str(b.get("level")), str(p["level"])))
+    if "description" in p:
+        rows.append(
+            DiffRow("Description", fmt_value(b.get("description")), fmt_value(p["description"]))
+        )
+    if "sort_order" in p:
+        rows.append(DiffRow("Sort order", str(b.get("sort_order")), str(p["sort_order"])))
+    if "is_active" in p:
+        rows.append(DiffRow("Active", _yes_no(b.get("is_active")), _yes_no(p["is_active"])))
+    if "grants_skills" in p:
+        rows.append(
+            DiffRow(
+                "Skill proficiencies",
+                _skills_text(b.get("grants_skills")),
+                _skills_text(p["grants_skills"]),
+            )
+        )
+    if "grants_saves" in p:
+        rows.append(
+            DiffRow(
+                "Saving throws", _saves_text(b.get("grants_saves")), _saves_text(p["grants_saves"])
+            )
+        )
+    if any(k in p for k in ("choice_kind", "choice_count", "choice_from")):
+
+        def pick(key):
+            return p.get(key, b.get(key))
+
+        rows.append(
+            DiffRow(
+                "Choice",
+                _choice_text(b.get("choice_kind"), b.get("choice_count", 0), b.get("choice_from")),
+                _choice_text(pick("choice_kind"), pick("choice_count") or 0, pick("choice_from")),
+            )
+        )
+    if "options" in p:
+        active = [o for o in b.get("options", []) if o["is_active"]]
+        rows.append(
+            DiffRow(
+                "Options",
+                _options_names(active),
+                _options_change(b.get("options", []), p["options"]),
+            )
+        )
+    return rows
 
 
 register(

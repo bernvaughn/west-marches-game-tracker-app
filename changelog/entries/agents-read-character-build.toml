@@ -1,0 +1,5 @@
+summary = "Agents can now read your club's subclasses, feats and features, and see a character's skills, saves, features and pending level choices."
+audience = "gm"
+stories = ["A76", "A77"]
+agent_tools = ["list_subclasses", "list_feats", "list_option_features"]
+agent_fields = ["get_character.build"]

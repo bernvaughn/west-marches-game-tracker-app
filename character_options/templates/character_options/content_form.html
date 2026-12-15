@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=club.name back_url=list_url back_label=kind_obj.plural %}
+
+<form method="post" class="wm-form">
+  {% csrf_token %}
+  {% include "character_options/_content_fields.html" %}
+  <div class="wm-form-actions mt-3">
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
