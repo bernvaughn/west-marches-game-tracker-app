@@ -3,7 +3,7 @@
 from django.db.models import Exists, F, OuterRef, Q, Value
 from django.db.models.functions import Replace
 
-from .models import Item, RecentItemPick
+from .models import Item, ItemTag, RecentItemPick
 
 DEFAULT_LIMIT = 30
 RECENT_PICKS_LIMIT = 10
@@ -18,7 +18,7 @@ def _query_filter(query, deep=False, include_gm_details=False):
     Build the Q filter for a search query.
 
     All modes: the whole query matches item name (substring) or magic type
-    (exact); each word of 2+ chars matches traits. The whole query also
+    (exact); each word of 2+ chars matches tag names (retired tags too). The whole query also
     matches the symbol (variation selector stripped on both sides).
     With deep=True (the catalogue): each word of 2+ chars also matches
     description and details.
@@ -27,7 +27,7 @@ def _query_filter(query, deep=False, include_gm_details=False):
     """
     words = query.split()
 
-    # Build Q objects for name, magic_type, traits, and symbol
+    # Build Q objects for name, magic_type, tag names, and symbol
     q_objects = Q(name__icontains=query) | Q(magic_type__iexact=query)
 
     # Match the whole query against the symbol (never split it into words).
@@ -38,8 +38,10 @@ def _query_filter(query, deep=False, include_gm_details=False):
         q_objects |= Q(_symbol_stripped__icontains=symbol_query)
 
     for word in words:
-        if len(word) >= 2:  # Only match trait words of length >= 2
-            q_objects |= Q(traits__icontains=word)
+        if len(word) >= 2:  # Only match tag words of length >= 2
+            q_objects |= Q(
+                Exists(ItemTag.objects.filter(items=OuterRef("pk"), name__icontains=word))
+            )
             if deep:
                 q_objects |= Q(description__icontains=word) | Q(details__icontains=word)
                 if include_gm_details:
@@ -65,7 +67,7 @@ def search_items(
     Args:
         club: The club to search in.
         membership: The membership doing the search (for recent picks ordering).
-        query: Search query string. Matches item name, magic type, or trait words.
+        query: Search query string. Matches item name, magic type, or tag names.
         include_retired: Whether to include retired items.
         limit: Maximum number of results to return. None returns every match.
         deep: Also match the symbol, description and details.
@@ -106,6 +108,8 @@ def search_items(
     items = items.annotate(
         recent_pick_used_at=Exists(recent_subquery.values("used_at")[:1]),
     ).order_by("-recent_pick_used_at", "name")
+
+    items = items.prefetch_related("tags")
 
     if limit is None:
         return items

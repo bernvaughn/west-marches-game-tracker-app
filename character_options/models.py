@@ -1,10 +1,13 @@
 """Models for per-club character options: species, classes, backgrounds."""
 
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import UniqueConstraint
+from django.db.models import CheckConstraint, Q, UniqueConstraint
 from django.db.models.functions import Lower
 
 from accounts.scoping import ClubScopedManager
+from character_options import rules
 
 
 class CharacterOption(models.Model):
@@ -58,3 +61,179 @@ class Background(CharacterOption):
 
     class Meta(CharacterOption.Meta):
         pass
+
+
+class Subclass(CharacterOption):
+    """A subclass of a club's character class."""
+
+    character_class = models.ForeignKey(
+        CharacterClass, on_delete=models.CASCADE, related_name="subclasses"
+    )
+    description = models.TextField(max_length=rules.DESCRIPTION_MAX, blank=True)
+    is_srd = models.BooleanField(default=False)
+
+    class Meta(CharacterOption.Meta):
+        constraints = [
+            UniqueConstraint(
+                "character_class",
+                Lower("name"),
+                name="character_options_subclass_unique_class_name_ci",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.character_class_id and self.club_id:
+            if self.character_class.club_id != self.club_id:
+                raise ValidationError({"character_class": "The class belongs to another club."})
+
+
+class Feat(CharacterOption):
+    """A feat a character can take."""
+
+    category = models.CharField(max_length=20, choices=rules.FEAT_CATEGORIES, default="general")
+    prerequisite = models.CharField(max_length=rules.PREREQUISITE_MAX, blank=True)
+    repeatable = models.BooleanField(default=False)
+    description = models.TextField(max_length=rules.DESCRIPTION_MAX, blank=True)
+    is_srd = models.BooleanField(default=False)
+
+    class Meta(CharacterOption.Meta):
+        pass
+
+
+_SOURCE_FIELDS = ("species", "character_class", "subclass", "background")
+
+
+def _one_source_q():
+    branches = None
+    for chosen in _SOURCE_FIELDS:
+        q = Q(**{f"{chosen}__isnull": False})
+        for other in _SOURCE_FIELDS:
+            if other != chosen:
+                q &= Q(**{f"{other}__isnull": True})
+        branches = q if branches is None else branches | q
+    return branches
+
+
+class OptionFeature(models.Model):
+    """A feature granted by a species, class, subclass or background."""
+
+    club_path = "club"
+
+    club = models.ForeignKey(
+        "accounts.Club", on_delete=models.CASCADE, related_name="option_features"
+    )
+    species = models.ForeignKey(
+        Species, null=True, blank=True, on_delete=models.CASCADE, related_name="features"
+    )
+    character_class = models.ForeignKey(
+        CharacterClass, null=True, blank=True, on_delete=models.CASCADE, related_name="features"
+    )
+    subclass = models.ForeignKey(
+        Subclass, null=True, blank=True, on_delete=models.CASCADE, related_name="features"
+    )
+    background = models.ForeignKey(
+        Background, null=True, blank=True, on_delete=models.CASCADE, related_name="features"
+    )
+    name = models.CharField(max_length=rules.FEATURE_NAME_MAX)
+    level = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(rules.LEVEL_MIN), MaxValueValidator(rules.LEVEL_MAX)],
+    )
+    description = models.TextField(max_length=rules.DESCRIPTION_MAX, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    is_srd = models.BooleanField(default=False)
+    grants_skills = models.JSONField(default=list, blank=True)
+    grants_saves = models.JSONField(default=list, blank=True)
+    choice_kind = models.CharField(max_length=10, choices=rules.CHOICE_KINDS, blank=True)
+    choice_count = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(rules.CHOICE_COUNT_MAX)]
+    )
+    choice_from = models.JSONField(default=list, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["level", "sort_order", "name"]
+        constraints = [
+            CheckConstraint(
+                condition=_one_source_q(), name="character_options_optionfeature_one_source"
+            ),
+            CheckConstraint(
+                condition=Q(level__gte=rules.LEVEL_MIN, level__lte=rules.LEVEL_MAX),
+                name="character_options_optionfeature_level_range",
+            ),
+            CheckConstraint(
+                condition=Q(choice_count__lte=rules.CHOICE_COUNT_MAX),
+                name="character_options_optionfeature_choice_count_max",
+            ),
+            *[
+                UniqueConstraint(
+                    field,
+                    Lower("name"),
+                    condition=Q(**{f"{field}__isnull": False}),
+                    name=f"character_options_optionfeature_unique_{field}_name_ci",
+                )
+                for field in _SOURCE_FIELDS
+            ],
+        ]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def source(self):
+        """Return the one source object this feature belongs to."""
+        return self.species or self.character_class or self.subclass or self.background
+
+    def clean(self):
+        super().clean()
+        source = self.source
+        if source is None or not self.club_id:
+            return
+        errors = rules.validate_feature(
+            self.club,
+            source,
+            {
+                "name": self.name,
+                "level": self.level,
+                "description": self.description,
+                "grants_skills": self.grants_skills,
+                "grants_saves": self.grants_saves,
+                "choice_kind": self.choice_kind,
+                "choice_count": self.choice_count,
+                "choice_from": self.choice_from,
+                "is_active": self.is_active,
+            },
+            instance=self,
+        )
+        if errors:
+            raise ValidationError(errors)
+
+
+class FeatureOption(models.Model):
+    """One option a player can pick for a feature with choice kind option."""
+
+    club_path = "feature__club"
+
+    feature = models.ForeignKey(OptionFeature, on_delete=models.CASCADE, related_name="options")
+    name = models.CharField(max_length=rules.OPTION_NAME_MAX)
+    description = models.TextField(max_length=rules.OPTION_DESCRIPTION_MAX, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        constraints = [
+            UniqueConstraint(
+                "feature",
+                Lower("name"),
+                name="character_options_featureoption_unique_feature_name_ci",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name

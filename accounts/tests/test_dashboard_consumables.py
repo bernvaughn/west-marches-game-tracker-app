@@ -13,7 +13,7 @@ from accounts.dashboard_providers import (
 )
 from accounts.models import Membership
 from items.magic_types import MagicType
-from items.models import Item
+from items.models import Item, ItemTag
 from ledger.services import Line, record_many
 
 
@@ -93,13 +93,13 @@ def test_consumables_provider_should_show_when_magic_type_potion(player, club, c
 
 
 @pytest.mark.django_db
-def test_consumables_provider_should_show_when_trait_consumable(player, club, character, item):
-    """Provider should show when item has 'consumable' trait."""
+@pytest.mark.story("U323")
+def test_consumables_provider_should_show_when_tag_consumable(player, club, character, item):
+    """Provider should show when item has 'consumable' tag."""
     provider = ConsumablesDashboardProvider()
 
-    # Add consumable trait to item
-    item.traits = "consumable, magical"
-    item.save(update_fields=["traits"])
+    # Add a consumable tag to item
+    item.tags.add(ItemTag.objects.create(club=club, name="Consumable"))
 
     # Give character 1 of the item
     record_many(
@@ -203,6 +203,7 @@ def test_consumable_consume_partial_view_200_for_potion_quantity_1(player, club,
 
 
 @pytest.mark.django_db
+@pytest.mark.story("U323")
 def test_consumable_consume_partial_view_returns_modal(player, club, character, item):
     """Test the consumable_consume_partial view returns modal HTML."""
     # Give character 2 of the item
@@ -218,9 +219,8 @@ def test_consumable_consume_partial_view_returns_modal(player, club, character, 
         ]
     )
 
-    # Make item consumable via trait
-    item.traits = "consumable"
-    item.save(update_fields=["traits"])
+    # Make item consumable via tag
+    item.tags.add(ItemTag.objects.create(club=club, name="Consumable"))
 
     client = Client()
     client.force_login(player)
@@ -312,8 +312,10 @@ def test_consumables_provider_get_context_single_query(player, club, character):
         provider.get_context(request, club, character, membership)
 
     # Should only query items_item table once
-    item_queries = [q for q in ctx.captured_queries if "items_item" in q["sql"]]
+    item_queries = [q for q in ctx.captured_queries if 'FROM "items_item"' in q["sql"]]
     assert len(item_queries) == 1, f"Expected 1 item query, got {len(item_queries)}: {item_queries}"
+    tag_queries = [q for q in ctx.captured_queries if 'FROM "items_itemtag"' in q["sql"]]
+    assert len(tag_queries) <= 1, f"Expected at most 1 tag query, got {len(tag_queries)}"
 
 
 @pytest.mark.django_db
@@ -353,5 +355,22 @@ def test_consumables_provider_should_show_single_query(player, club, character):
     with CaptureQueriesContext(connection) as ctx:
         provider.should_show(request, club, character, membership)
 
-    item_queries = [q for q in ctx.captured_queries if "items_item" in q["sql"]]
+    item_queries = [q for q in ctx.captured_queries if 'FROM "items_item"' in q["sql"]]
     assert len(item_queries) == 1, f"Expected 1 item query, got {len(item_queries)}: {item_queries}"
+    tag_queries = [q for q in ctx.captured_queries if 'FROM "items_itemtag"' in q["sql"]]
+    assert len(tag_queries) <= 1, f"Expected at most 1 tag query, got {len(tag_queries)}"
+
+
+@pytest.mark.story("U323")
+@pytest.mark.django_db
+def test_is_consumable_needs_exact_tag_name(club, item):
+    """A tag that only contains the word does not make an item consumable."""
+    from accounts.dashboard_providers import is_consumable
+
+    item.tags.add(
+        ItemTag.objects.create(club=club, name="non-consumable"),
+        ItemTag.objects.create(club=club, name="consumables"),
+    )
+    assert not is_consumable(item)
+    item.tags.add(ItemTag.objects.create(club=club, name="CONSUMABLE", retired=True))
+    assert is_consumable(item)

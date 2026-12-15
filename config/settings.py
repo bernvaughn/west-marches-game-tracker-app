@@ -35,6 +35,20 @@ SITE_COPYRIGHT_YEAR = 2026
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") not in ("0", "false", "False", "")
 
+# Public demo instance. Off on the live site. See the sandbox app.
+DEMO_MODE = os.environ.get("DJANGO_DEMO_MODE", "0") not in ("0", "false", "False", "")
+DEMO_MAX_SANDBOXES = int(os.environ.get("DEMO_MAX_SANDBOXES", "10"))
+DEMO_SPARE_SANDBOXES = int(os.environ.get("DEMO_SPARE_SANDBOXES", "2"))
+DEMO_IDLE_MINUTES = int(os.environ.get("DEMO_IDLE_MINUTES", "60"))
+DEMO_MAX_HOURS = int(os.environ.get("DEMO_MAX_HOURS", "24"))
+DEMO_CLAIMS_PER_IP_PER_DAY = int(os.environ.get("DEMO_CLAIMS_PER_IP_PER_DAY", "3"))
+DEMO_REQUESTS_PER_MINUTE = int(os.environ.get("DEMO_REQUESTS_PER_MINUTE", "60"))
+DEMO_POSTS_PER_MINUTE = int(os.environ.get("DEMO_POSTS_PER_MINUTE", "15"))
+DEMO_WRITES_PER_SANDBOX = int(os.environ.get("DEMO_WRITES_PER_SANDBOX", "300"))
+DEMO_MAX_BODY_BYTES = int(os.environ.get("DEMO_MAX_BODY_BYTES", "32768"))
+DEMO_DAILY_BYTES = int(os.environ.get("DEMO_DAILY_BYTES", "1000000000"))
+DEMO_MAX_DB_MB = int(os.environ.get("DEMO_MAX_DB_MB", "200"))
+
 if not SECRET_KEY:
     if DEBUG:
         SECRET_KEY = "dev-only-insecure-key-change-me"
@@ -72,6 +86,7 @@ INSTALLED_APPS = [
     "accounts",
     "character_options",
     "player_characters",
+    "character_build",
     "items",
     "core",
     "shops",
@@ -87,6 +102,7 @@ INSTALLED_APPS = [
     "newsletter",
     "player_items",
     "pets",
+    "sandbox",
 ]
 
 MIDDLEWARE = [
@@ -97,10 +113,13 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "sandbox.middleware_limits.DemoLimitsMiddleware",
+    "sandbox.middleware_session.DemoSessionMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "accounts.middleware.ClubMiddleware",
     "accounts.middleware.FeatureMiddleware",
+    "sandbox.middleware_access.DemoAccessMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -118,6 +137,7 @@ TEMPLATES = [
                 "accounts.context_processors.app_name",
                 "accounts.context_processors.clubs",
                 "player_characters.context_processors.selection",
+                "sandbox.context_processors.demo",
                 "accounts.approvals.context_processor",
             ],
         },
@@ -312,6 +332,8 @@ CSRF_COOKIE_SECURE = os.environ.get("DJANGO_CSRF_COOKIE_SECURE", "1") not in (
     "False",
     "",
 )
+SESSION_COOKIE_DOMAIN = os.environ.get("DJANGO_SESSION_COOKIE_DOMAIN") or None
+CSRF_COOKIE_DOMAIN = os.environ.get("DJANGO_CSRF_COOKIE_DOMAIN") or None
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -366,3 +388,18 @@ OAUTH2_PROVIDER = {
     "ALLOWED_REDIRECT_URI_SCHEMES": ["https"] if not DEBUG else ["http", "https"],
 }
 OAUTH2_PROVIDER_APPLICATION_MODEL = "oauth2_provider.Application"
+
+if DEMO_MODE:
+    # Host-only cookies: a shared parent domain would leak demo cookies to the live site.
+    if SESSION_COOKIE_DOMAIN or CSRF_COOKIE_DOMAIN:
+        raise RuntimeError("Demo mode needs host-only cookies. Unset the cookie domain settings.")
+    MAILERS = {"default": {"BACKEND": "mail.backends.DisabledBackend", "OPTIONS": {}}}
+    MAIL_ENABLED = False
+    SESSION_COOKIE_NAME = "demo_sessionid"
+    CSRF_COOKIE_NAME = "demo_csrftoken"
+    SESSION_COOKIE_AGE = DEMO_MAX_HOURS * 3600
+    DATA_UPLOAD_MAX_MEMORY_SIZE = DEMO_MAX_BODY_BYTES
+    # Assumes the default SQLite page size of 4096 bytes: 256 pages per MB.
+    DATABASES["default"]["OPTIONS"]["init_command"] += (
+        f" PRAGMA max_page_count={DEMO_MAX_DB_MB * 256};"
+    )

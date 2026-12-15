@@ -2,7 +2,15 @@
 
 from django.contrib import admin
 
-from .models import Background, CharacterClass, Species
+from .models import (
+    Background,
+    CharacterClass,
+    Feat,
+    FeatureOption,
+    OptionFeature,
+    Species,
+    Subclass,
+)
 
 
 @admin.register(Species)
@@ -42,3 +50,52 @@ class BackgroundAdmin(admin.ModelAdmin):
     autocomplete_fields = ["club"]
     list_select_related = ["club"]
     date_hierarchy = "created"
+
+
+@admin.register(Subclass)
+class SubclassAdmin(admin.ModelAdmin):
+    """Subclasses of a club's classes."""
+
+    list_display = ["name", "character_class", "club", "is_active", "is_srd"]
+    list_filter = ["club", "is_active", "is_srd"]
+    search_fields = ["name"]
+    ordering = ["character_class__name", "sort_order", "name"]
+    autocomplete_fields = ["club"]
+    list_select_related = ["club", "character_class"]
+
+
+@admin.register(Feat)
+class FeatAdmin(admin.ModelAdmin):
+    """Feats a club offers."""
+
+    list_display = ["name", "category", "club", "is_active", "is_srd"]
+    list_filter = ["club", "category", "is_active", "is_srd"]
+    search_fields = ["name"]
+    ordering = ["sort_order", "name"]
+    autocomplete_fields = ["club"]
+    list_select_related = ["club"]
+
+
+@admin.register(OptionFeature)
+class OptionFeatureAdmin(admin.ModelAdmin):
+    """Features granted by species, classes, subclasses and backgrounds."""
+
+    list_display = ["name", "level", "species", "character_class", "subclass", "background"]
+    list_filter = ["club", "is_active", "is_srd", "choice_kind"]
+    search_fields = ["name"]
+    ordering = ["level", "sort_order", "name"]
+    autocomplete_fields = ["club"]
+    raw_id_fields = ["species", "character_class", "subclass", "background"]
+    list_select_related = ["club", "species", "character_class", "subclass", "background"]
+
+
+@admin.register(FeatureOption)
+class FeatureOptionAdmin(admin.ModelAdmin):
+    """Options a player picks for a feature."""
+
+    list_display = ["name", "feature", "is_active", "sort_order"]
+    list_filter = ["is_active"]
+    search_fields = ["name", "feature__name"]
+    ordering = ["feature", "sort_order", "name"]
+    raw_id_fields = ["feature"]
+    list_select_related = ["feature"]

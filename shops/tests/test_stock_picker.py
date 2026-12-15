@@ -98,7 +98,7 @@ def test_stock_add_page_renders_picker_widget(club_admin_client, club, shop):
     html = response.content.decode()
     # Widget renders search input and hidden input
     assert 'type="search"' in html
-    assert 'placeholder="Search items by name, type, or trait..."' in html
+    assert 'placeholder="Search items by name, type, or tag..."' in html
     assert 'name="item"' in html
     assert 'type="hidden"' in html
     # The "New item" button is still present
