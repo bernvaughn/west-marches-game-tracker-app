@@ -55,8 +55,7 @@ def test_logout_post_logs_out(client, player, login):
     # The logout view renders the logged_out template (200), not a redirect.
     # Verify the session is cleared by accessing a protected page.
     resp = client.get("/")
-    assert resp.status_code == 302
-    assert "/login" in resp.url
+    assert "public/landing.html" in [t.name for t in resp.templates]
 
 
 @override_settings(CACHES=ADMIN_CACHE_SETTINGS)
