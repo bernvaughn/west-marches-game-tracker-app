@@ -36,6 +36,7 @@ class FeatureView:
     slots: tuple = ()
     category_label: str = ""
     granted_by: str = ""
+    level_label: str = ""
 
 
 @dataclass(frozen=True)
@@ -93,7 +94,20 @@ def _group_title(row, state):
     return row.source_name
 
 
-def _view(row, slots_of):
+def _level_label(row, state):
+    """Return ``Wizard level 2`` for a class row of a multiclass character, else ``Level 2``."""
+    if len(state.levels) > 1 and row.feature is not None:
+        feature = row.feature
+        class_id = feature.character_class_id
+        if class_id is None and feature.subclass_id is not None:
+            class_id = feature.subclass.character_class_id
+        for cl in state.levels:
+            if cl.character_class.pk == class_id:
+                return f"{cl.character_class.name} level {row.level}"
+    return f"Level {row.level}"
+
+
+def _view(row, slots_of, state):
     if row.feat is not None:
         return FeatureView(
             name=row.name,
@@ -102,6 +116,7 @@ def _view(row, slots_of):
             is_srd=row.feat.is_srd,
             category_label=row.feat.get_category_display(),
             granted_by=row.source_name,
+            level_label=f"Level {row.level}",
         )
     slots = tuple(_slot_view(s) for s in slots_of.get(row.feature.pk, ()))
     return FeatureView(
@@ -110,6 +125,7 @@ def _view(row, slots_of):
         description=row.description,
         is_srd=row.feature.is_srd,
         slots=slots,
+        level_label=_level_label(row, state),
     )
 
 
@@ -127,7 +143,7 @@ def context(request, character):
         key = _group_key(row)
         if key not in groups:
             groups[key] = Group(_group_title(row, state), KIND_LABELS[row.source_kind], [])
-        groups[key].features.append(_view(row, slots_of))
+        groups[key].features.append(_view(row, slots_of, state))
     show_srd = any(f.is_srd for g in groups.values() for f in g.features) or any(
         _pick_is_srd(s.pick) for s in state.slots if s.pick is not None
     )

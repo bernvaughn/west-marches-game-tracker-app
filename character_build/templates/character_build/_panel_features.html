@@ -7,7 +7,7 @@
         <li class="wm-build-feature">
           <p class="wm-build-feature-head">
             <strong>{{ feature.name }}</strong>
-            <span class="wm-sheet-note">Level {{ feature.level }}{% if feature.category_label %} · {{ feature.category_label }}{% endif %}{% if feature.granted_by %} · from {{ feature.granted_by }}{% endif %}</span>
+            <span class="wm-sheet-note">{{ feature.level_label }}{% if feature.category_label %} · {{ feature.category_label }}{% endif %}{% if feature.granted_by %} · from {{ feature.granted_by }}{% endif %}</span>
           </p>
           {% for slot in feature.slots %}
             <p class="wm-build-pick wm-text-sm">
