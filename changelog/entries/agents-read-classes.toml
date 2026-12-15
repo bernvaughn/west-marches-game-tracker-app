@@ -1,0 +1,5 @@
+summary = "Agents can now read every class of a character with its level, for example Fighter 3 / Wizard 2."
+audience = "everyone"
+stories = ["A80"]
+agent_tools = ["get_character", "list_characters"]
+agent_fields = ["get_character.classes", "get_character.class_summary", "list_characters.level", "list_characters.class_summary"]
