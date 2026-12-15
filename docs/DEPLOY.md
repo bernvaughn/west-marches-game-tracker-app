@@ -35,6 +35,8 @@ Deploy flow (4 lines):
 
 ## 2. One-time server setup
 
+The app block of the Caddyfile refuses peers outside Cloudflare's ranges. Install it only with the proxy on (section 11).
+
 What already exists on the server (do not recreate it):
 - Ubuntu 24.04 Droplet, UFW allows 22, 80, 443
 - Caddy (official apt package), config at `/etc/caddy/Caddyfile`
@@ -280,6 +282,7 @@ tail -n 50 /var/log/downtime-backup.log
 - 400 Bad Request: `DJANGO_ALLOWED_HOSTS` does not match the host name (check `/etc/downtime.env`).
 - Redirect loop: the proxy header is missing — Caddy must set `X-Forwarded-Proto: https` (Django trusts it and redirects plain HTTP to HTTPS).
 - If gunicorn will not start, check `/etc/downtime.env` and `sudo systemctl status downtime`.
+- 403 from Caddy on the live site: the peer is not a Cloudflare address. Turn the proxy on, or roll back (section 11). 525 or 526: the origin TLS certificate is wrong. A challenge page on MCP, OAuth or a calendar feed: the skip rule is missing.
 - Demo problems: see section 10. Use `journalctl -u downtime-demo` and `sudo systemctl status downtime-demo`.
 
 
@@ -470,6 +473,182 @@ sudo mv /etc/downtime-demo.env /root/downtime-demo.env.off
 ```
 
 Moving the env file matters: `deploy.sh` keys on it. Then remove the `demo.downtimemarket.com` block from `/etc/caddy/Caddyfile` (or replace its body with `respond 503`), validate, and reload Caddy. To delete the data, run `sudo rm -r /var/lib/downtime-demo`.
+
+## 11. Cloudflare proxy for the live site
+
+This section puts `https://app.downtimemarket.com` behind the Cloudflare proxy. Cloudflare then absorbs floods and bots, and serves static files from its edge. The app block in `deploy/Caddyfile` then refuses any peer outside Cloudflare's ranges. It passes the `CF-Connecting-IP` header to Django as `X-Forwarded-For`, so the per-IP rate limits still see the real visitor. `RATELIMIT_TRUST_XFF=1` is already set.
+
+Do the steps in order. Install the new Caddyfile only after the proxy is on. If you install it while the DNS record is grey, every visitor gets 403.
+
+### Before you start
+
+- Section 10 steps 6 and 7 are done: the rate limit plugin is built into Caddy, and `/etc/caddy/cloudflare-ips.caddy` exists.
+- A release that contains this change is deployed. That puts the new `deploy/Caddyfile` in `/srv/app/deploy/`.
+- Keep `fail2ban` to the `sshd` jail. An HTTP jail would ban Cloudflare's IPs.
+
+```bash
+sudo fail2ban-client status
+```
+
+### 1. Note the server IP
+
+Do this while the record is still "DNS only". Use the A record, and the AAAA record if one exists.
+
+```bash
+dig +short A app.downtimemarket.com
+```
+```bash
+dig +short AAAA app.downtimemarket.com
+```
+
+### 2. Point the deploy secrets at the IP
+
+SSH does not pass through the Cloudflare proxy. Without this step, releases fail once the proxy is on. Replace `<server-ip>` with the IPv4 address.
+
+```bash
+gh secret set DEPLOY_HOST --repo bernvaughn/west-marches-game-tracker-app --body "<server-ip>"
+```
+```bash
+ssh-keyscan -t ed25519 <server-ip> | gh secret set DEPLOY_KNOWN_HOSTS --repo bernvaughn/west-marches-game-tracker-app
+```
+
+Check the key. The two fingerprints must match.
+
+```bash
+ssh-keyscan -t ed25519 <server-ip> | ssh-keygen -lf -
+```
+```bash
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+Test a release. Read the current tag, then deploy that same tag again.
+
+```bash
+ssh deploy@<server-ip> cat /var/lib/downtime/last-deployed-tag
+```
+```bash
+gh workflow run deploy.yml --repo bernvaughn/west-marches-game-tracker-app -f tag=<tag>
+```
+```bash
+gh run watch --repo bernvaughn/west-marches-game-tracker-app
+```
+
+Also set `HostName <server-ip>` in the `ssh dm` entry of `~/.ssh/config`. Everywhere this file says `<host>`, use the server IP from now on.
+
+### 3. Cloudflare settings
+
+Set these in the Cloudflare dashboard for `downtimemarket.com`, before you turn the proxy on.
+
+1. **SSL/TLS > Overview:** choose **Full (strict)**. Caddy holds a valid Let's Encrypt certificate, so strict mode works.
+2. **SSL/TLS > Edge Certificates:** keep **Always Use HTTPS** off, or keep any redirect rule away from `/.well-known/acme-challenge/*`. Caddy renews its certificate over that path.
+3. **Security > Bots:** turn **Bot Fight Mode** off. On the Free plan, no rule can skip it. It blocks MCP, OAuth, calendar feed and webhook clients, which cannot solve a challenge. Turn **Block AI bots** off too, because MCP clients can use AI user agents.
+4. **Security > Settings:** do not use the **I'm Under Attack** security level.
+5. **Security > WAF > Custom rules:** make a rule named `App machine clients`. Put it **first** in the order. Set the action to **Skip**. Tick all remaining custom rules, all rate limiting rules, all managed rules, and the legacy features Browser Integrity Check, Security Level and User Agent Blocking. Use this expression (edit as expression):
+
+```text
+(http.host eq "app.downtimemarket.com" and (http.request.uri.path eq "/mcp" or starts_with(http.request.uri.path, "/oauth/") or starts_with(http.request.uri.path, "/.well-known/") or starts_with(http.request.uri.path, "/sessions/feed/") or http.request.uri.path eq "/mail/webhook/resend/" or http.request.uri.path eq "/healthz"))
+```
+
+6. **Caching > Configuration:** set **Caching Level** to **Standard**. Django versions static URLs with `?v=<hash>`, and Standard keeps the query string in the cache key. Never choose "Ignore query string": it serves stale CSS and JS for a year. Set **Browser Cache TTL** to **Respect Existing Headers**.
+7. **Caching > Cache Rules:** make a rule named `No HTML cache`. Use this expression, and set the action to **Bypass cache**. Never add a "Cache Everything" rule.
+
+```text
+(http.host eq "app.downtimemarket.com" and not starts_with(http.request.uri.path, "/static/"))
+```
+
+8. **Speed > Optimization** and **Scrape Shield:** turn **Rocket Loader**, **Email Address Obfuscation** and automatic **Web Analytics** injection off. The site's Content Security Policy is `script-src 'self'`, and these features inject scripts.
+
+### 4. Turn the proxy on
+
+In **DNS**, edit the `app` A record (and the AAAA record if it exists). Switch **Proxy status** to **Proxied** (orange cloud). Then do step 5 at once. Until you do, Django's rate limits key on Cloudflare's IPs.
+
+### 5. Install the Caddyfile
+
+On the server, as the admin account:
+
+```bash
+sudo cp /srv/app/deploy/Caddyfile /srv/app/deploy/cloudflare-ips.caddy /etc/caddy/
+```
+```bash
+caddy validate --config /etc/caddy/Caddyfile
+```
+```bash
+sudo systemctl reload caddy
+```
+
+### 6. Check
+
+From your own computer. Replace `<server-ip>`.
+
+The DNS answer must show Cloudflare addresses, not the server.
+
+```bash
+dig +short app.downtimemarket.com
+```
+
+The headers must include `server: cloudflare` and `cf-ray`.
+
+```bash
+curl -sI https://app.downtimemarket.com/healthz
+```
+
+A direct connection to the server must give 403.
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" --resolve app.downtimemarket.com:443:<server-ip> https://app.downtimemarket.com/healthz
+```
+
+Copy a static URL with `?v=` from the page source. Run this twice. The second answer must show `cf-cache-status: HIT` and `cache-control: public, max-age=31536000, immutable`.
+
+```bash
+curl -sI "https://app.downtimemarket.com/static/<path>?v=<hash>"
+```
+
+An HTML page must never show `cf-cache-status: HIT`. Expect `DYNAMIC` or `BYPASS`.
+
+```bash
+curl -sI https://app.downtimemarket.com/accounts/login/
+```
+
+The OAuth metadata must be JSON, not a challenge page.
+
+```bash
+curl -s https://app.downtimemarket.com/.well-known/oauth-authorization-server
+```
+
+An unauthenticated MCP call must give 401. A 403 or a challenge page means the skip rule is wrong.
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://app.downtimemarket.com/mcp
+```
+
+Open a calendar feed URL from the app. It must give 200 with `content-type: text/calendar`.
+
+```bash
+curl -s -o /dev/null -w "%{http_code} %{content_type}\n" "<calendar-feed-url>"
+```
+
+Last, run the release test from step 2 again.
+
+### 7. Roll back
+
+1. In the app block of `/etc/caddy/Caddyfile`, delete the line `respond @not_cloudflare 403` **and** the line `header_up X-Forwarded-For ...`. Delete both. Without the proxy, `CF-Connecting-IP` is missing, so every visitor would share one rate limit key. A direct peer could also forge it.
+
+```bash
+caddy validate --config /etc/caddy/Caddyfile
+```
+```bash
+sudo systemctl reload caddy
+```
+
+2. In Cloudflare **DNS**, set the `app` record back to **DNS only** (grey cloud).
+3. Leave the deploy secrets on the server IP. SSH works either way.
+
+To switch the proxy on again, repeat steps 4 and 5.
+
+### Refresh the ranges
+
+The Cloudflare ranges file serves both the live site and the demo. See "Refresh the Cloudflare ranges" in section 10.
 
 ## Changelog stamp
 

@@ -5,6 +5,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEPLOY_DIR = REPO_ROOT / "deploy"
 
@@ -117,9 +119,7 @@ def test_caddyfile():
     # Static file handling with handle_path
     assert "handle_path /static/*" in stripped_content, "Missing handle_path /static/*"
     assert "root * /srv/app/staticfiles" in stripped_content, "Missing staticfiles root"
-    assert 'header Cache-Control "public, max-age=31536000, immutable"' in stripped_content, (
-        "Missing Cache-Control header"
-    )
+    assert "max-age=31536000, immutable" in stripped_content, "Missing Cache-Control header"
     assert "file_server" in stripped_content, "Missing file_server directive"
 
     # Reverse proxy to gunicorn
@@ -280,3 +280,46 @@ if __name__ == "__main__":
     import pytest
 
     sys.exit(pytest.main([__file__, "-v"]))
+
+
+def _app_block() -> str:
+    text = (DEPLOY_DIR / "Caddyfile").read_text()
+    start = text.index("\napp.downtimemarket.com {")
+    end = text.index("\n}\n", start)
+    return text[start:end]
+
+
+@pytest.mark.story("U348")
+def test_app_block_refuses_non_cloudflare_peers():
+    block = _app_block()
+    assert "import cloudflare-ips.caddy" in block
+    route = block.index("route {")
+    assert route < block.index("respond @not_cloudflare 403") < block.index("handle")
+
+
+@pytest.mark.story("U348")
+def test_app_block_uses_cloudflare_visitor_ip():
+    block = _app_block()
+    assert "header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}" in block
+    assert "reverse_proxy 127.0.0.1:8000" in block
+
+
+@pytest.mark.story("U348")
+def test_static_cache_headers_split_versioned_and_unversioned():
+    block = _app_block()
+    assert "@versioned query v=*" in block
+    assert "@unversioned not query v=*" in block
+    assert 'header @versioned Cache-Control "public, max-age=31536000, immutable"' in block
+    assert 'header @unversioned Cache-Control "public, max-age=86400"' in block
+
+
+@pytest.mark.story("U348")
+def test_no_template_hard_codes_static_url():
+    bad = []
+    for path in REPO_ROOT.rglob("*.html"):
+        if any(part in {".venv", "node_modules", "staticfiles", ".git"} for part in path.parts):
+            continue
+        text = path.read_text()
+        if 'src="/static/' in text or 'href="/static/' in text:
+            bad.append(str(path.relative_to(REPO_ROOT)))
+    assert not bad, f"Use {{% static %}} so URLs carry ?v=: {bad}"

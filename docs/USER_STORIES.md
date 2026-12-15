@@ -4386,6 +4386,13 @@ Stories U340 to U347 are built.
 **U347 Demo install notes.** As the site owner, I want install notes for the demo instance, so I can run it as a second service. *(sandbox)*
 - `docs/DEPLOY.md` describes the second service, its database, secret key and limits.
 
+## Round 57: live site behind Cloudflare (2026-12-14)
+
+**U348 Live site behind Cloudflare.** As the site owner, I want app.downtimemarket.com behind the Cloudflare proxy, so floods and bots stop before the server. *(deploy)*
+- Caddy refuses peers outside Cloudflare's ranges and passes CF-Connecting-IP, so per-IP limits still work.
+- Versioned static files are cached for a year, and HTML is not cached.
+- `docs/DEPLOY.md` gives the owner's steps, checks and rollback.
+
 ## Database and feature notes
 
 - **Trade/Transfer models removed from database.** The `Trade` and `TradeLine` models were dropped (player_characters migration 0010) and `LedgerEntry.Kind.TRADE`/`TRANSFER` were dropped (ledger migration 0004). `JunkMark` remains. Old ledger notes stay as text.
