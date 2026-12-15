@@ -3,6 +3,7 @@
 from django import forms
 
 from .models import ItemTag
+from .traits import PALETTE, default_color
 
 
 class ItemTagForm(forms.ModelForm):
@@ -10,7 +11,7 @@ class ItemTagForm(forms.ModelForm):
 
     class Meta:
         model = ItemTag
-        fields = ["name"]
+        fields = ["name", "color"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-control", "maxlength": 40}),
         }
@@ -18,9 +19,20 @@ class ItemTagForm(forms.ModelForm):
             "name": "Tag name",
         }
 
+    color = forms.ChoiceField(required=False, widget=forms.RadioSelect, label="Color")
+
     def __init__(self, club, *args, **kwargs):
         self.club = club
         super().__init__(*args, **kwargs)
+        name = ""
+        if self.is_bound:
+            name = (self.data.get(self.add_prefix("name")) or "").strip()
+        if not name and self.instance.pk:
+            name = self.instance.name
+        self.default_color = default_color(name) if name else None
+        labels = dict(PALETTE)
+        default_label = labels[self.default_color] if self.default_color else "from the tag name"
+        self.fields["color"].choices = [("", f"Default ({default_label})")] + PALETTE
         # Make the field not required so we can validate in clean_name
         self.fields["name"].required = False
 

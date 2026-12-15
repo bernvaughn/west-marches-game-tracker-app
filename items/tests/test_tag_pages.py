@@ -100,7 +100,7 @@ def test_tag_rename_get_modal(client, club_admin, club):
     url = reverse("items:tag_rename", args=[club.slug, tag.pk])
     resp = htmx_get(client, url, club_admin)
     assert resp.status_code == 200
-    assert "Rename OldName" in resp.content.decode()
+    assert "Edit OldName" in resp.content.decode()
 
 
 def test_tag_rename_post_htmx(client, club_admin, club):
