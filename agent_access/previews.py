@@ -257,6 +257,10 @@ def preview_shop_stock_update(change):
     payload = change.effective_payload or {}
     lines = payload.get("lines") or []
     for line in lines:
+        if "base_item_id" in line or "base_item_ref" in line:
+            # A base plus enchantment line: show the item it makes.
+            line["display_key"] = _generated_display(line, change)
+            continue
         # Support item_ref (bundle), item_id (plain), stock_id (change/remove)
         line["display_key"] = (
             line.get("item_ref") or line.get("item_id") or line.get("stock_id", "—")
@@ -269,6 +273,7 @@ def preview_shop_stock_update(change):
             "shop_id": payload.get("shop_id"),
             "shop_ref": payload.get("shop_ref"),
             "lines": lines,
+            "enchantment_rows": _enchantment_line_rows(change, payload),
             "buy_mode_label": buy_mode_label(payload["buy_mode"])
             if payload.get("buy_mode")
             else "",
@@ -849,6 +854,220 @@ def preview_plain_text(change):
     return ("agent_access/changes/preview/plain_text.html", {"change": change, "text": text})
 
 
+# ---------------------------------------------------------------------------
+# Enchantments and enchanted items (A58)
+# ---------------------------------------------------------------------------
+
+
+def _generated_display(line, change):
+    from .change_kinds.shop_stock_update import _generated_display as display
+
+    return display(line, change)
+
+
+def _line_value(action, key, none_text):
+    """Show a line value; a ``change`` action that omits the key keeps the old value."""
+    if key not in action:
+        return "unchanged" if action.get("action") == "change" else none_text
+    return none_text if action[key] is None else action[key]
+
+
+def _enchantment_line_rows(change, payload):
+    """Rows for the enchantment line actions of a shop stock update."""
+    from .change_kinds.shop_enchantment_lines import _name, _text
+
+    actions = payload.get("enchantment_lines") or []
+    saved = (change.before or {}).get("_enchantment_lines") or []
+    rows = []
+    for idx, action in enumerate(actions):
+        old = saved[idx] if idx < len(saved) else None
+        rows.append(
+            {
+                "action": action.get("action", ""),
+                "name": _name(change, action),
+                "before": _text(old) if old and old.get("exists") else "—",
+                "quantity": _line_value(action, "quantity", "unlimited"),
+                "sell": _line_value(action, "sell_percent", "shop rate"),
+                "buy": _line_value(action, "buy_percent", "shop rate"),
+                "removed": action.get("action") == "remove",
+            }
+        )
+    return rows
+
+
+def _example_bases(club, state):
+    """Eligible plain bases for an enchantment state, built from tag names.
+
+    Mirrors ``items.enchanting.eligible_bases``, but a proposed enchantment has
+    no saved row, so the rules come from tag names.
+    """
+    from items.models import Item
+
+    qs = Item.objects.for_club(club).filter(
+        retired=False, base_item__isnull=True, rarity="", is_container=False
+    )
+    for name in state.get("require_all") or []:
+        qs = qs.filter(tags__name=name)
+    if state.get("require_any"):
+        qs = qs.filter(tags__name__in=state["require_any"])
+    if state.get("require_none"):
+        qs = qs.exclude(tags__name__in=state["require_none"])
+    return qs.distinct().order_by("name")
+
+
+def _enchantment_state(change):
+    """Return ``(state, changed_fields)`` for an enchantment change."""
+    from .change_kinds.enchantment import (
+        DEFAULTS,
+        ENCHANTMENT_FIELDS,
+        enchantment_state,
+    )
+
+    payload = change.effective_payload or {}
+    before = change.before or {}
+    if change.kind == "enchantment_create":
+        return {**DEFAULTS, **{k: payload[k] for k in ENCHANTMENT_FIELDS if k in payload}}, []
+    old = before.get("state")
+    if old is None:
+        from items.models import Enchantment
+
+        live = Enchantment.objects.filter(
+            club=change.club, pk=payload.get("enchantment_id")
+        ).first()
+        old = enchantment_state(live) if live else {}
+    if change.kind == "enchantment_retire":
+        return dict(old), []
+    state = dict(old)
+    changed = []
+    for key in ENCHANTMENT_FIELDS:
+        if key in payload:
+            state[key] = payload[key]
+            if payload[key] != old.get(key):
+                changed.append(key)
+    return state, changed
+
+
+def _example_name(base, pattern, choices):
+    from types import SimpleNamespace
+
+    from items.enchanting import generated_name
+
+    return generated_name(base, SimpleNamespace(name_pattern=pattern), (choices or [""])[0])
+
+
+def preview_enchantment(change):
+    """Card for enchantment create/update/retire, with an example result on one base."""
+    from ledger.coins import format_coins
+
+    from .change_kinds.enchantment import ENCHANTMENT_FIELDS, FIELD_LABELS
+
+    before = change.before or {}
+    old_state = before.get("state") or {}
+    state, changed = _enchantment_state(change)
+    bases = _example_bases(change.club, state)
+    base = bases.first()
+    pattern = state.get("name_pattern", "")
+    choices = state.get("choices") or []
+    example_name = _example_name(base, pattern, choices) if base else ""
+    old_example_name = ""
+    if base and "name_pattern" in changed:
+        old_example_name = _example_name(base, old_state.get("name_pattern", ""), choices)
+    retire = change.kind == "enchantment_retire"
+    if retire:
+        status_text = "Retired" if change.status == "approved" else "Will be retired"
+    else:
+        status_text = ""
+    return (
+        "agent_access/changes/preview/enchantment.html",
+        {
+            "change": change,
+            "title": pattern,
+            "state": state,
+            "gm_details": state.get("gm_details", ""),
+            "flat_price": format_coins(state.get("flat_cp") or 0),
+            "tag_rows": [
+                (FIELD_LABELS[f], state.get(f) or [])
+                for f in (
+                    "tags_added",
+                    "tags_removed",
+                    "require_all",
+                    "require_any",
+                    "require_none",
+                )
+                if state.get(f)
+            ],
+            "choices": choices,
+            "example_base": base,
+            "example_name": example_name,
+            "example_price": format_coins(
+                base.value_cp + (state.get("flat_cp") or 0) * base.value_units
+            )
+            if base
+            else "",
+            "old_example_name": old_example_name,
+            "eligible_count": bases.count(),
+            "changed": [FIELD_LABELS[f] for f in ENCHANTMENT_FIELDS if f in changed],
+            "is_update": change.kind == "enchantment_update",
+            "counts": {
+                "generated_items": before.get("generated_items"),
+                "shop_lines": before.get("shop_lines"),
+            }
+            if change.kind != "enchantment_create"
+            else None,
+            "status_text": status_text,
+        },
+    )
+
+
+def _sibling_field(change, ref, field):
+    sibling = change.parent.children.filter(temp_id=ref).first() if change.parent_id else None
+    return (sibling.payload or {}).get(field, ref) if sibling else ref
+
+
+def preview_enchanted_item(change):
+    """Result item card for enchanted_item_create."""
+    from items.enchanting import generated_fields, generated_tag_ids
+    from items.models import Enchantment, Item, ItemTag
+
+    payload = change.effective_payload or {}
+    club = change.club
+    applied = change.applied or {}
+    ctx = {"change": change, "note": "", "item": None, "refs": None}
+    base_id, ench_id = payload.get("base_item_id"), payload.get("enchantment_id")
+    base = Item.objects.for_club(club).filter(pk=base_id).first() if base_id else None
+    ench = Enchantment.objects.for_club(club).filter(pk=ench_id).first() if ench_id else None
+    choice = payload.get("choice") or ""
+    if base is None or ench is None:
+        ctx["refs"] = {
+            "base": base.name
+            if base
+            else _sibling_field(change, payload.get("base_item_ref"), "name"),
+            "enchantment": ench.name_pattern
+            if ench
+            else _sibling_field(change, payload.get("enchantment_ref"), "name_pattern"),
+            "choice": choice,
+        }
+        ctx["title"] = f"{ctx['refs']['base']} + {ctx['refs']['enchantment']}"
+        return ("agent_access/changes/preview/enchanted_item.html", ctx)
+    item = Item(**generated_fields(base, ench, choice))
+    ids = generated_tag_ids(base, ench)
+    ctx["proposed_tags"] = [
+        {"name": name, "new": False}
+        for name in ItemTag.objects.filter(pk__in=ids)
+        .order_by("name")
+        .values_list("name", flat=True)
+    ]
+    ctx["item"] = item
+    ctx["title"] = item.name
+    if applied.get("item_id"):
+        ctx["note"] = (
+            "Created by this change" if applied.get("created") else "Reused an existing item"
+        )
+    elif Item.objects.filter(base_item=base, enchantment=ench, enchantment_choice=choice).exists():
+        ctx["note"] = "Already exists (approval reuses it)"
+    return ("agent_access/changes/preview/enchanted_item.html", ctx)
+
+
 PREVIEWS = {
     "downtime_action_create": preview_downtime_action,
     "downtime_action_update": preview_downtime_action,
@@ -864,6 +1083,10 @@ PREVIEWS = {
     "rotation_create": preview_rotation,
     "rotation_update": preview_rotation,
     "rotation_retire": preview_rotation,
+    "enchantment_create": preview_enchantment,
+    "enchantment_update": preview_enchantment,
+    "enchantment_retire": preview_enchantment,
+    "enchanted_item_create": preview_enchanted_item,
     "feature_request": preview_plain_text,
     "retire": preview_plain_text,
     # Starting equipment kinds share one review template (stubs for now).

@@ -438,6 +438,7 @@ EXCLUDED = {
     # C1 death and archive stub views
     "characters:death": "C1 stub view returning 404.",
     "characters:death_undo": "C1 stub view returning 404.",
+    "character_build:marks": "htmx modal fragment opened from the sheet; a plain GET redirects.",
     "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
     "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # archive and unarchive are implemented (U144), archived is implemented (U145)

@@ -1,0 +1,3 @@
+summary = "The character sheet now shows your proficiency bonus, saving throws and skills. You can mark extra proficiencies by hand."
+audience = "everyone"
+stories = ["U323", "U324"]
