@@ -20,9 +20,13 @@ def clubs(request):
     if user is None or not user.is_authenticated:
         user_clubs = []
     elif user.is_superuser:
-        user_clubs = Club.objects.all()
+        user_clubs = Club.objects.select_related("owner", "demo_sandbox")
     else:
-        user_clubs = Club.objects.filter(memberships__user=user).distinct()
+        user_clubs = (
+            Club.objects.filter(memberships__user=user)
+            .select_related("owner", "demo_sandbox")
+            .distinct()
+        )
     club = getattr(request, "club", None)
     return {
         "user_clubs": user_clubs,

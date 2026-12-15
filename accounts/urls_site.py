@@ -1,6 +1,15 @@
 from django.urls import path
 
-from .views import clubs, core, design, feedback, passwords, public, site_settings
+from .views import (
+    clubs,
+    core,
+    design,
+    feedback,
+    passwords,
+    public,
+    site_accounts,
+    site_settings,
+)
 from .views.core import donate
 
 urlpatterns = [
@@ -12,6 +21,12 @@ urlpatterns = [
     path("feedback/", feedback.feedback_new, name="feedback_new"),
     path("site/clubs/", clubs.club_list, name="site_clubs"),
     path("site/clubs/new/", clubs.club_new, name="site_club_new"),
+    path("site/accounts/", site_accounts.account_list, name="site_accounts"),
+    path(
+        "site/accounts/<int:pk>/plan/",
+        site_accounts.account_plan,
+        name="site_account_plan",
+    ),
     path("site/feedback/", feedback.feedback_list, name="site_feedback"),
     path(
         "site/feedback/<int:pk>/status/",
