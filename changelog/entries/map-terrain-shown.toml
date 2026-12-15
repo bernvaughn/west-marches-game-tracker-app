@@ -1,0 +1,3 @@
+summary = "Map tiles now show their terrain, such as forest or water, with a pattern, a name and a legend entry."
+audience = "everyone"
+stories = ["M21"]
