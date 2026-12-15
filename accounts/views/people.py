@@ -1,11 +1,14 @@
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
+from django.db.models import OuterRef, Q, Subquery
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_http_methods
 
 from mail.builders import render_email
+from mail.models import OneTimeToken
 from mail.service import queue_email
 from mail.tokens import issue, revoke_older
 from player_characters.models import Character
@@ -13,10 +16,28 @@ from player_characters.models import Character
 from ..forms.people import RolesForm, WhitelistForm
 from ..htmx import hx_response, is_htmx, render_modal_or_page
 from ..models import Membership, WhitelistEntry
-from ..passwords import get_or_create_member
+from ..passwords import get_or_create_member, temporary_password_expired
 from ..permissions import can_see_email, club_admin_required, club_member_required
 from ..ratelimit import rate_limit
 from ..scoping import club_get_object_or_404, club_queryset
+
+
+def _sign_in_state(m, now):
+    """Sign-in state of a member who has no password yet, else None. Runs no query."""
+    user = m.user
+    if not user.must_change_password:
+        return None
+    if m.link_expires_at is None:
+        link = "none"
+    elif m.link_used_at is None and m.link_expires_at > now:
+        link = "active"
+    else:
+        link = "expired"
+    return {
+        "password_expired": temporary_password_expired(user, now),
+        "link": link,
+        "link_expires_at": m.link_expires_at,
+    }
 
 
 @club_member_required
@@ -28,6 +49,19 @@ def member_list(request, club_slug):
         .order_by("user__display_name", "user__email")
     )
     show_email = can_see_email(request.user, request.club)
+    if show_email:
+        latest = OneTimeToken.objects.filter(
+            Q(club=request.club) | Q(club__isnull=True), purpose="welcome", user=OuterRef("user")
+        ).order_by("-created", "-pk")
+        members = list(
+            members.annotate(
+                link_expires_at=Subquery(latest.values("expires_at")[:1]),
+                link_used_at=Subquery(latest.values("used_at")[:1]),
+            )
+        )
+        now = timezone.now()
+        for m in members:
+            m.sign_in = _sign_in_state(m, now)
     ctx = {"members": members, "show_email": show_email, "table_cols": 5 if show_email else 3}
     return render(request, "accounts/people/member_list.html", ctx)
 
