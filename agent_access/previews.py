@@ -920,12 +920,15 @@ def _enchantment_state(change):
     from .change_kinds.enchantment import (
         DEFAULTS,
         ENCHANTMENT_FIELDS,
+        comparable_state,
+        convert_legacy_enchantment_traits,
         enchantment_state,
     )
 
     payload = change.effective_payload or {}
     before = change.before or {}
     if change.kind == "enchantment_create":
+        payload = convert_legacy_enchantment_traits(change.club, payload)
         return {**DEFAULTS, **{k: payload[k] for k in ENCHANTMENT_FIELDS if k in payload}}, []
     old = before.get("state")
     if old is None:
@@ -935,6 +938,8 @@ def _enchantment_state(change):
             club=change.club, pk=payload.get("enchantment_id")
         ).first()
         old = enchantment_state(live) if live else {}
+    old = comparable_state(old)
+    payload = convert_legacy_enchantment_traits(change.club, payload, current=old)
     if change.kind == "enchantment_retire":
         return dict(old), []
     state = dict(old)
