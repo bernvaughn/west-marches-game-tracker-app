@@ -2,11 +2,12 @@
 
 from django.urls import path
 
-from . import views_corrections
+from . import views_choices, views_corrections
 
 app_name = "character_build"
 
 urlpatterns = [
+    path("<int:pk>/choices/", views_choices.choose, name="choices"),
     path(
         "<int:pk>/choices/history/",
         views_corrections.history,
