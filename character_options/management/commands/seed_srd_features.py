@@ -3,7 +3,8 @@
 Dry run by default: nothing is written unless ``--apply`` is given. It matches
 the club's classes, species and backgrounds by name (ignoring case) and only
 adds what is missing. It never changes an existing entry and never creates a
-species, class or background. Safe to run twice.
+class or background. It creates a species only from a short catch-up list (Goliath).
+Safe to run twice.
 
 Use ``--club <slug>`` for one club or ``--all`` for every club.
 """
@@ -17,7 +18,8 @@ from character_options.srd_seed import seed_srd_features
 class Command(BaseCommand):
     help = (
         "Add missing SRD 5.2.1 features, subclasses and feats to a club. "
-        "Dry run by default; use --apply to write. Never changes an existing entry."
+        "Dry run by default; use --apply to write. Never changes an existing entry. "
+        "Creates a missing Goliath species."
     )
 
     def add_arguments(self, parser):
@@ -44,6 +46,7 @@ class Command(BaseCommand):
                 raise CommandError(f"Club with slug '{options['club']}' does not exist.") from err
 
         totals = {"features": 0, "options": 0, "subclasses": 0, "feats": 0}
+        total_created_species = 0
         total_skipped = 0
         for club in clubs:
             self.stdout.write(f"Seeding SRD features for club '{club.name}' ({club.slug})")
@@ -56,6 +59,10 @@ class Command(BaseCommand):
             for kind, count in report.added.items():
                 self.stdout.write(f"  Added {kind}: {count}")
                 totals[kind] += count
+            if report.created_species:
+                names = ", ".join(report.created_species)
+                self.stdout.write(f"  Created species: {len(report.created_species)} ({names})")
+                total_created_species += len(report.created_species)
             self.stdout.write(f"  Skipped (already there): {report.skipped}")
             total_skipped += report.skipped
             self.stdout.write(f"  No matching option: {len(report.no_match)}")
@@ -71,4 +78,5 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS("All clubs done."))
             for kind, count in totals.items():
                 self.stdout.write(f"  Added {kind}: {count}")
+            self.stdout.write(f"  Created species: {total_created_species}")
             self.stdout.write(f"  Skipped (already there): {total_skipped}")
