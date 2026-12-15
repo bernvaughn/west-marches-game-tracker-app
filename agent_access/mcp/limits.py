@@ -265,7 +265,6 @@ LIMITS = {
 FIELD_LIMITS = {
     "name": "max_name",
     "description": "max_text",
-    "traits": "max_text",
     "tags": "max_tag_name",
     "details": "max_text",
     "gm_details": "max_text",

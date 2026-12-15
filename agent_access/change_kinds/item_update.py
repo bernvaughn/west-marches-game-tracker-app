@@ -491,8 +491,6 @@ def undo(change, actor) -> None:
     item.name = before_fields.get("name", item.name)
     item.symbol = before_fields.get("symbol", "")
     item.description = before_fields.get("description", "")
-    if legacy_traits and _unconverted(change, item):
-        item.traits = change.before["fields"]["traits"]
     item.details = before_fields.get("details", "")
     item.gm_details = before_fields.get("gm_details", "")
     item.rarity = before_fields.get("rarity", "")
@@ -529,15 +527,6 @@ def undo(change, actor) -> None:
     item.save()
     if old_tags is not None:
         item.tags.set(old_tags)
-
-
-def _unconverted(change, item) -> bool:
-    """True when the item still holds the trait text the proposal recorded."""
-    traits = {
-        change.before.get("fields", {}).get("traits"),
-        change.applied.get("fields", {}).get("traits"),
-    } - {None, ""}
-    return item.traits in traits
 
 
 def _legacy_undo_tags(change, item, current_tags):

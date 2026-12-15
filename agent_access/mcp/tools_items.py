@@ -45,7 +45,7 @@ def _serialize(p, mcp_ctx):
         "proposed_item_id": p.pk,
         "name": p.name,
         "description": p.description,
-        "traits": p.traits,
+        "tags": list(p.tags or []),
         "details": p.details,
         "gm_details": p.gm_details,
         "value_cp": p.value_cp,

@@ -1,0 +1,4 @@
+summary = "Agents label enchantments with tags added. Enchantment proposals no longer take traits."
+audience = "gm"
+stories = ["A73"]
+agent_tools = ["propose_enchantment", "propose_enchantment_update", "list_enchantments"]

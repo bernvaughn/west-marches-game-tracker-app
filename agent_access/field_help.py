@@ -22,7 +22,6 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     "new_name": ("New name", "Up to 200 characters.", None),
     "symbol": ("Symbol", "Short symbol or abbreviation, up to 8 characters.", None),
     "description": ("Description", "Up to 5000 characters.", None),
-    "traits": ("Traits", "Enchantment traits, up to 5000 characters. Items use tags.", None),
     "tags": (
         "Tags",
         "Tag names, 1-40 characters each. A new name becomes a tag only when an admin "
