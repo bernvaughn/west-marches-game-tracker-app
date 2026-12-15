@@ -156,6 +156,13 @@
 <div class="wm-narrow-block wm-settings-card--secondary">
 {% include "mail/_club_contact_card.html" %}
 </div>
+{% if user.is_superuser or club.owner_id == user.id %}
+<div class="wm-narrow-block wm-settings-card--secondary">
+{% include "components/card_open.html" with title="Transfer this club" subtitle="Offer the club to another account on Plus or above." %}
+<a class="btn btn-outline-secondary" href="{% url 'accounts:club_transfer' club.slug %}">Transfer this club</a>
+{% include "components/card_close.html" %}
+</div>
+{% endif %}
 <div class="wm-narrow-block wm-settings-card--utility">
 {% include "mail/_club_test_card.html" %}
 </div>
