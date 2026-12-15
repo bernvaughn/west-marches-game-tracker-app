@@ -1,0 +1,3 @@
+summary = "New clubs now start with +1, +2 and +3 enchantments at 400 gp, 1,500 gp and 6,000 gp. Existing clubs keep the prices they already have."
+audience = "admin"
+stories = ["U391"]

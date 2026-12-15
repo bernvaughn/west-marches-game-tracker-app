@@ -170,3 +170,14 @@ def test_integration_eligibility():
     # A non-weapon item is not eligible for +1 (require_any weapon/armor/shield/ammunition).
     rock = Item.objects.create(club=club, name="Rock", value_cp=0)
     assert eligible_for(rock, plus_one) != []
+
+
+@pytest.mark.story("U391")
+def test_seed_bonus_enchantment_prices():
+    club = _make_club("priceclub")
+    seed_club_enchantments(club)
+    prices = dict(Enchantment.objects.filter(club=club).values_list("name_pattern", "flat_cp"))
+    assert prices["{base} +1"] == 40_000
+    assert prices["{base} +2"] == 150_000
+    assert prices["{base} +3"] == 600_000
+    assert prices["{base} of the Berserker"] == 200_000
