@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 from agent_access.mcp.limits import MAX_IDEMPOTENCY_KEY
 from agent_access.models import ProposedBatch, ProposedItem, ProposedLine
 from agent_access.previews import COIN_UNIT_SENTENCE
-from items.models import Item
+from items.enchanting import eligible_for
+from items.models import Enchantment, Item
 from ledger.coins import format_coins
 from player_characters.models import Character
 
@@ -41,6 +42,19 @@ class AwardLine(BaseModel):
             + COIN_UNIT_SENTENCE
             + " One amount kind."
         ),
+    )
+    base_item_id: int | None = Field(
+        None,
+        description=(
+            "Id of a base catalogue item to enchant. Needs enchantment_id. The enchanted item "
+            "is made when a game master confirms. One amount kind."
+        ),
+    )
+    enchantment_id: int | None = Field(
+        None, description="Id of the enchantment to apply to base_item_id."
+    )
+    enchantment_choice: str = Field(
+        "", description="The enchantment's choice, when it has choices. Else leave empty."
     )
     quantity: int | None = Field(
         None, description="How many items, greater than zero. Items only. Default 1."
@@ -72,7 +86,44 @@ def _line_kind(ln: AwardLine) -> str | None:
         return "proposed_item"
     if ln.coins_cp is not None:
         return "coins"
+    if ln.base_item_id is not None:
+        return "enchanted_item"
     return None
+
+
+def _check_enchanted(base, enchantment, choice, where):
+    """Check an enchanted line the way the service does; return the canonical choice.
+
+    The messages match ``get_or_create_generated_item``; a test pins them.
+    """
+    if base.retired:
+        raise ToolError(f"{where}: {base.name} is retired, so it cannot be enchanted for new use.")
+    if enchantment.retired:
+        raise ToolError(
+            f"{where}: {enchantment.name_pattern} is retired, so it cannot make new items."
+        )
+    choices = enchantment.choices or []
+    if choices:
+        if not choice.strip():
+            label = enchantment.choice_label or "choice"
+            raise ToolError(
+                f"{where}: {enchantment.name_pattern} needs a {label}: one of {', '.join(choices)}."
+            )
+        canonical = next((c for c in choices if c.lower() == choice.strip().lower()), None)
+        if canonical is None:
+            raise ToolError(
+                f"{where}: {choice!r} is not a valid choice for {enchantment.name_pattern}; "
+                f"pick one of: {', '.join(choices)}."
+            )
+        choice = canonical
+    elif choice.strip():
+        raise ToolError(f"{where}: {enchantment.name_pattern} has no choices.")
+    else:
+        choice = ""
+    reasons = eligible_for(base, enchantment)
+    if reasons:
+        raise ToolError(f"{where}: {'; '.join(reasons)}")
+    return choice
 
 
 def _refuse_off_award_lines(club, lines) -> None:
@@ -99,12 +150,15 @@ def _refuse_off_award_lines(club, lines) -> None:
 
 
 def _serialize(batch, mcp_ctx):
-    lines = batch.lines.select_related("character", "item", "proposed_item").order_by("pk")
+    lines = batch.lines.select_related(
+        "character", "item", "proposed_item", "enchantment"
+    ).order_by("pk")
     warnings = []
     lines_data = []
     for n, line in enumerate(lines, start=1):
         char_status = character_status(line.character)
         is_archived = line.character.is_archived
+        enchanted = line.enchantment_id is not None
         lines_data.append(
             {
                 "line": n,
@@ -113,8 +167,13 @@ def _serialize(batch, mcp_ctx):
                 "character_name": line.character.name,
                 "character_status": char_status,
                 "character_archived": is_archived,
-                "item_id": line.item_id,
-                "item_name": line.item.name if line.item else None,
+                "item_id": None if enchanted else line.item_id,
+                "base_item_id": line.item_id if enchanted else None,
+                "enchantment_id": line.enchantment_id,
+                "enchantment_choice": line.enchantment_choice,
+                "item_name": (
+                    line.result_name if enchanted else (line.item.name if line.item else None)
+                ),
                 "proposed_item_id": line.proposed_item_id,
                 "proposed_item_name": line.proposed_item.name if line.proposed_item else None,
                 "quantity": line.quantity,
@@ -160,10 +219,12 @@ def propose_awards(
 ) -> dict[str, Any]:
     """Propose a batch of awards. Nothing is applied until a game master confirms it on the site.
 
-    Each line has a character_id and exactly one of item_id, proposed_item_id or coins_cp.
-    Amounts must be greater than zero. If you send an idempotency_key you used before on this
-    connection, the existing batch comes back unchanged with created false. If any line is
-    invalid, the whole batch is rejected.
+    Each line has a character_id and exactly one of item_id, proposed_item_id, coins_cp,
+    or base_item_id with enchantment_id (and enchantment_choice when the enchantment has
+    choices). An enchanted item is made when a game master confirms. Amounts must be greater
+    than zero. If you send an idempotency_key you used before on this connection, the
+    existing batch comes back unchanged with created false. If any line is invalid, the
+    whole batch is rejected.
 
     Archived characters can be named in a line; they are included in the proposal but flagged
     with a warning in the response's `warnings` list. The batch will be held back on the
@@ -192,7 +253,10 @@ def propose_awards(
 
     characters = Character.objects.for_club(ctx.club).in_bulk({ln.character_id for ln in lines})
     items = Item.objects.for_club(ctx.club).in_bulk(
-        {ln.item_id for ln in lines if ln.item_id is not None}
+        {x for ln in lines for x in (ln.item_id, ln.base_item_id) if x is not None}
+    )
+    enchantments = Enchantment.objects.for_club(ctx.club).in_bulk(
+        {ln.enchantment_id for ln in lines if ln.enchantment_id is not None}
     )
     proposed = ProposedItem.objects.for_club(ctx.club).in_bulk(
         {ln.proposed_item_id for ln in lines if ln.proposed_item_id is not None}
@@ -201,15 +265,24 @@ def propose_awards(
     rows = []
     for n, ln in enumerate(lines, start=1):
         where = f"Line {n}"
-        kinds = [x is not None for x in (ln.item_id, ln.proposed_item_id, ln.coins_cp)]
+        kinds = [
+            x is not None for x in (ln.item_id, ln.proposed_item_id, ln.coins_cp, ln.base_item_id)
+        ]
         if sum(kinds) != 1:
-            raise ToolError(f"{where}: give exactly one of item_id, proposed_item_id or coins_cp.")
+            raise ToolError(
+                f"{where}: give exactly one of item_id, proposed_item_id, coins_cp or base_item_id."
+            )
+        if ln.base_item_id is None and (ln.enchantment_id is not None or ln.enchantment_choice):
+            raise ToolError(f"{where}: enchantment_id and enchantment_choice need base_item_id.")
+        if ln.base_item_id is not None and ln.enchantment_id is None:
+            raise ToolError(f"{where}: base_item_id needs enchantment_id.")
         if ln.character_id not in characters:
             raise ToolError(f"{where}: character {ln.character_id} not found.")
         if len(ln.note) > MAX_NOTE:
             raise ToolError(f"{where}: note is over {MAX_NOTE} characters.")
         line_date = _parse_date(ln.date, where) if ln.date is not None else None
         quantity = coins = 0
+        choice = ""
         if ln.coins_cp is not None:
             if ln.quantity is not None:
                 raise ToolError(f"{where}: quantity applies to items only.")
@@ -220,7 +293,15 @@ def propose_awards(
             quantity = 1 if ln.quantity is None else ln.quantity
             if quantity <= 0:
                 raise ToolError(f"{where}: quantity must be greater than zero.")
-            if ln.item_id is not None:
+            if ln.base_item_id is not None:
+                base = items.get(ln.base_item_id)
+                if base is None:
+                    raise ToolError(f"{where}: item {ln.base_item_id} not found.")
+                enchantment = enchantments.get(ln.enchantment_id)
+                if enchantment is None:
+                    raise ToolError(f"{where}: enchantment {ln.enchantment_id} not found.")
+                choice = _check_enchanted(base, enchantment, ln.enchantment_choice, where)
+            elif ln.item_id is not None:
                 item = items.get(ln.item_id)
                 if item is None:
                     raise ToolError(f"{where}: item {ln.item_id} not found.")
@@ -232,7 +313,7 @@ def propose_awards(
                     raise ToolError(f"{where}: proposed item {ln.proposed_item_id} not found.")
                 if pitem.status == ProposedItem.Status.REJECTED:
                     raise ToolError(f"{where}: proposed item {ln.proposed_item_id} was rejected.")
-        rows.append((ln, quantity, coins, line_date))
+        rows.append((ln, quantity, coins, line_date, choice))
 
     try:
         with transaction.atomic():
@@ -249,14 +330,16 @@ def propose_awards(
                 ProposedLine(
                     batch=batch,
                     character_id=ln.character_id,
-                    item_id=ln.item_id,
+                    item_id=ln.item_id if ln.base_item_id is None else ln.base_item_id,
+                    enchantment_id=ln.enchantment_id,
+                    enchantment_choice=choice,
                     proposed_item_id=ln.proposed_item_id,
                     quantity=quantity,
                     coins=coins,
                     note=ln.note,
                     date=line_date,
                 )
-                for ln, quantity, coins, line_date in rows
+                for ln, quantity, coins, line_date, choice in rows
             )
     except IntegrityError:
         existing = _existing(ctx, key)

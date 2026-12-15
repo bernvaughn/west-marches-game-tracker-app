@@ -200,11 +200,30 @@ class ProposedLine(models.Model):
     quantity = models.IntegerField(default=0)
     coins = models.IntegerField(default=0)
     note = models.TextField(blank=True)
+    # An enchanted line keeps its base in ``item``; confirm makes the generated item.
+    enchantment = models.ForeignKey(
+        "items.Enchantment",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    enchantment_choice = models.CharField(max_length=100, blank=True)
 
     objects = ClubScopedManager()
 
     def __str__(self):
         return f"Proposed line {self.pk}"
+
+    @property
+    def result_name(self):
+        """Name of the item an enchanted line will award, or None for other lines."""
+        if not (self.enchantment_id and self.item_id):
+            return None
+        from items.enchanting import generated_name
+
+        name = generated_name(self.item, self.enchantment, self.enchantment_choice)
+        return f"{name} (from {self.item.name})"
 
 
 class ProposedChange(models.Model):

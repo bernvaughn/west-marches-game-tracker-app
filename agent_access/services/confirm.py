@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from items.enchanting import EnchantingError, get_or_create_generated_item
 from ledger import services as ledger
 from ledger.services import LedgerError
 
@@ -44,6 +45,16 @@ def _resolve_item(line, n, problems):
     return None
 
 
+def _make_generated(line, n, actor, problems):
+    try:
+        return get_or_create_generated_item(
+            line.item, line.enchantment, line.enchantment_choice, actor=actor
+        )
+    except EnchantingError as exc:
+        problems.append(f"Line {n}: {exc}")
+        return None
+
+
 def confirm_batch(*, club, batch_id, actor, confirm_archived=False):
     with transaction.atomic():
         batch = ProposedBatch.objects.for_club(club).get(pk=batch_id)
@@ -51,7 +62,7 @@ def confirm_batch(*, club, batch_id, actor, confirm_archived=False):
             raise ConfirmError([f"Batch #{batch.pk} is already {batch.status}."])
         lines = list(
             batch.lines.select_related(
-                "character", "item", "proposed_item__approved_item"
+                "character", "item", "enchantment", "proposed_item__approved_item"
             ).order_by("pk")
         )
         if not lines:
@@ -62,7 +73,10 @@ def confirm_batch(*, club, batch_id, actor, confirm_archived=False):
                 problems.append(
                     f"Line {n}: {line.character.name} is archived. Fix the line or confirm it."
                 )
-            if line.item_id or line.proposed_item_id:
+            if line.enchantment_id and line.item_id:
+                item = _make_generated(line, n, actor, problems)
+                amounts = [ledger.Line(item=item, quantity=line.quantity)]
+            elif line.item_id or line.proposed_item_id:
                 item = _resolve_item(line, n, problems)
                 amounts = [ledger.Line(item=item, quantity=line.quantity)]
             else:
