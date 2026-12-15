@@ -4136,6 +4136,15 @@ Not included: players' agents, spending a player's coins, and anything outside t
 - Editing a session never changes its location. Changing the setting does not change existing sessions.
 - Any other way of creating a session uses the default when it gives no location. With no default set, nothing changes.
 
+## Round 54: trait pills (2026-12-14)
+
+**U322 Item traits as colored pills.** As anyone looking at an item, I want its traits shown as pills, so they are easy to read and look the same everywhere. *(items)*
+- Each trait shows as its own pill wherever traits appear: item details pop-up and page, character item card, both item pickers, the catalogue, and the agent proposal page. Enchanted items show the merged traits.
+- Traits are stored as comma separated text. Saving from a form or an agent proposal joins a list; it never stores a printed list. Editing stays a text field.
+- Each trait has a stable default color from a fixed palette, with readable contrast. The pill always shows the trait name, so color never carries the meaning alone.
+- Club settings has a "Trait colors" section. A club admin picks a palette color for a trait or resets it to the default. Matching ignores case. Each club has its own colors.
+- Item tags (shop departments, buy lists) do not change. It fits 390 and 1280 wide.
+
 ## Database and feature notes
 
 - **Trade/Transfer models removed from database.** The `Trade` and `TradeLine` models were dropped (player_characters migration 0010) and `LedgerEntry.Kind.TRADE`/`TRANSFER` were dropped (ledger migration 0004). `JunkMark` remains. Old ledger notes stay as text.

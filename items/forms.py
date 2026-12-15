@@ -19,6 +19,7 @@ from .leaves_behind import (
 from .magic_types import NONE_LABEL, MagicType
 from .models import ContainerSlot, ContainerSlotOption, Item, ItemTag
 from .services import can_toggle_stacked
+from .traits import normalize_traits
 from .widgets import ItemPickerWidget
 
 
@@ -168,6 +169,9 @@ class ItemForm(forms.ModelForm):
             "rarity": forms.Select(attrs={"data-rarity-select": ""}),
             "tags": forms.CheckboxSelectMultiple,
         }
+
+    def clean_traits(self):
+        return normalize_traits(self.cleaned_data.get("traits"))
 
     def __init__(self, *args, club, locked_rarity=None, **kwargs):
         super().__init__(*args, **kwargs)
