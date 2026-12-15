@@ -13,8 +13,49 @@ def about(request):
     return render(request, "public/about.html")
 
 
+_LIMIT_ROWS = (
+    ("clubs", "Clubs"),
+    ("players", "Players per club"),
+    ("characters", "Characters per club"),
+    ("items", "Items per club"),
+    ("town", "Town size per club"),
+)
+_FEATURE_ROWS = (
+    ("quests", "Quests"),
+    ("map", "Map"),
+    ("pets", "Pets"),
+    ("newsletter", "Newsletter email"),
+    ("adventures", "Mini adventures"),
+    ("agent_access", "AI agent access"),
+)
+_MAX_NOTE = "These limits are there only to stop abuse."
+
+
 def plans(request):
-    return render(request, "public/plans.html", {"plans": plan_config.PLANS})
+    cards = []
+    for key in (plan_config.FREE, plan_config.PLUS, plan_config.MAX):
+        limits = plan_config.LIMITS[key]
+        cards.append(
+            {
+                "key": key,
+                "name": plan_config.PLAN_NAMES[key],
+                "price": plan_config.PRICES[key],
+                "adds": plan_config.ADDS[key],
+                "limits": [
+                    (label, "No limit" if limits[res] is None else f"{limits[res]:,}")
+                    for res, label in _LIMIT_ROWS
+                ],
+                "features": [
+                    (label, feat in plan_config.FEATURES[key]) for feat, label in _FEATURE_ROWS
+                ],
+                "note": _MAX_NOTE if key == plan_config.MAX else "",
+            }
+        )
+    return render(
+        request,
+        "public/plans.html",
+        {"plans": cards, "price_note": plan_config.PRICE_NOTE},
+    )
 
 
 def changelog(request):

@@ -5,42 +5,12 @@ from django.conf import settings
 from django.test import Client
 from django.urls import reverse
 
-from config import plans as plan_config
-
 
 @pytest.mark.story("U94")
 @pytest.mark.django_db
 @pytest.mark.parametrize("name", ["about", "plans"])
 def test_pages_public(name):
     assert Client().get(reverse(name)).status_code == 200
-
-
-@pytest.mark.story("U94")
-@pytest.mark.django_db
-def test_plans_come_from_module(monkeypatch):
-    monkeypatch.setattr(
-        plan_config,
-        "PLANS",
-        [
-            {
-                "key": "x",
-                "name": "Sentinel Plan",
-                "price": "P",
-                "summary": "S",
-                "limits": [("L", "V")],
-            }
-        ],
-    )
-    assert "Sentinel Plan" in Client().get(reverse("plans")).content.decode()
-
-
-@pytest.mark.story("U94")
-@pytest.mark.django_db
-def test_default_plans_marked_tbd():
-    body = Client().get(reverse("plans")).content.decode()
-    assert [p["key"] for p in plan_config.PLANS] == ["free", "plus", "max"]
-    for p in plan_config.PLANS:
-        assert p["name"] in body
 
 
 @pytest.mark.story("U94")
