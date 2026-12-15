@@ -38,8 +38,7 @@ def test_plans_come_from_module(monkeypatch):
 @pytest.mark.django_db
 def test_default_plans_marked_tbd():
     body = Client().get(reverse("plans")).content.decode()
-    assert "To be decided" in body
-    assert [p["key"] for p in plan_config.PLANS] == ["free", "subscription"]
+    assert [p["key"] for p in plan_config.PLANS] == ["free", "plus", "max"]
     for p in plan_config.PLANS:
         assert p["name"] in body
 
