@@ -216,3 +216,57 @@ def test_shelves_search_and_afford_filter(live_server, login, club):
                 context.close()
         finally:
             browser.close()
+
+
+_WORD_BREAK_JS = """() => {
+  const broken = [];
+  for (const el of document.querySelectorAll('.wm-shelf-item-name')) {
+    const node = el.firstChild;
+    if (!node || node.nodeType !== Node.TEXT_NODE) continue;
+    for (const m of node.textContent.matchAll(/\\S+/g)) {
+      const range = document.createRange();
+      range.setStart(node, m.index);
+      range.setEnd(node, m.index + m[0].length);
+      const tops = new Set([...range.getClientRects()].map(r => Math.round(r.top)));
+      if (tops.size > 1) broken.push(m[0]);
+    }
+  }
+  return broken;
+}"""
+
+
+@pytest.mark.browser
+@pytest.mark.django_db
+@pytest.mark.story("U257")
+@pytest.mark.story("U266")
+def test_general_store_shelves_fit_names_at_four_widths(live_server, login, club, player):
+    from playwright.sync_api import sync_playwright
+
+    from shops.seeding import seed_default_general_store
+
+    seed_default_general_store(club)
+    shop = Shop.objects.get(club=club, name__iexact="General Store")
+    client = login(player)
+    url = live_server.url + reverse("shops:detail", args=[club.slug, shop.id]) + "?view=shelves"
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            for width, columns in ((390, 1), (768, 3), (1280, 5), (1600, 5)):
+                context = browser.new_context(viewport={"width": width, "height": 900})
+                context.add_cookies(
+                    [{"name": "sessionid", "value": client.cookies["sessionid"].value, "url": url}]
+                )
+                page = context.new_page()
+                page.goto(url)
+                page.locator(".wm-shelf-item-name").first.wait_for()
+                count = page.evaluate(
+                    "getComputedStyle(document.querySelector('.wm-shelf'))"
+                    ".gridTemplateColumns.split(' ').length"
+                )
+                assert count == columns, f"{width}px"
+                assert page.evaluate(_WORD_BREAK_JS) == [], f"{width}px"
+                assert page.evaluate("document.documentElement.scrollWidth") <= width
+                context.close()
+        finally:
+            browser.close()
