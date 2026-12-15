@@ -1,3 +1,4 @@
+from datetime import timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
@@ -8,6 +9,7 @@ from django.db import models
 from django.utils import timezone
 
 from character_options.editions import CLUB_EDITION_CHOICES, DEFAULT_EDITION
+from config import plans
 
 from .scoping import ClubScopedManager
 
@@ -60,6 +62,13 @@ class UserManager(BaseUserManager):
         return user
 
 
+class Plan(models.TextChoices):
+    FREE = plans.FREE, "Free"
+    PLUS = plans.PLUS, "Plus"
+    MAX = plans.MAX, "Max"
+    UNLIMITED = plans.UNLIMITED, "Unlimited"
+
+
 class User(AbstractBaseUser, PermissionsMixin):
     email = models.EmailField(unique=True)
     display_name = models.CharField(max_length=100, blank=True)
@@ -68,6 +77,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     temporary_password_expires_at = models.DateTimeField(null=True, blank=True)
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    plan = models.CharField(max_length=10, choices=Plan.choices, default=Plan.FREE)
     date_joined = models.DateTimeField(default=timezone.now)
 
     # The authentication form field is named "username" (Django's AuthenticationForm default),
@@ -120,11 +130,74 @@ class Club(models.Model):
         default=DEFAULT_EDITION,
     )
 
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="owned_clubs",
+    )
+    archived_at = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         ordering = ["name"]
 
     def __str__(self):
         return self.name
+
+    @property
+    def is_archived(self):
+        return self.archived_at is not None
+
+    @property
+    def delete_on(self):
+        if self.archived_at is None:
+            return None
+        return self.archived_at + timedelta(days=plans.ARCHIVE_DAYS)
+
+
+class ClubTransfer(models.Model):
+    club_path = "club"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+        CANCELLED = "cancelled", "Cancelled"
+        EXPIRED = "expired", "Expired"
+
+    club = models.ForeignKey(
+        "Club", null=True, blank=True, on_delete=models.SET_NULL, related_name="transfers"
+    )
+    club_name = models.CharField(max_length=200)
+    club_slug = models.SlugField()
+    from_owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="transfers_sent"
+    )
+    to_owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="transfers_received"
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="transfers_created"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["club", "status"], name="clubtransfer_club_status_idx")]
+
+    def __str__(self):
+        return f"{self.club_name}: {self.from_owner_id} to {self.to_owner_id} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        if self.expires_at is None:
+            self.expires_at = self.created_at + timedelta(days=plans.TRANSFER_ACCEPT_DAYS)
+        super().save(*args, **kwargs)
 
 
 class Membership(models.Model):
