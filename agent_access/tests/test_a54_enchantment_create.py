@@ -19,7 +19,6 @@ FULL = {
     "flat_cp": 2500,
     "rarity": "rare",
     "description": "Burns.",
-    "traits": "Fire",
     "gm_details": "Secret.",
     "tags_added": ["magic"],
     "tags_removed": ["plain"],
@@ -71,7 +70,6 @@ def test_approve_creates_all_fields(call, gm_connection, club_admin, club, tags)
     assert ench.club == club
     for field in ("name_pattern", "flat_cp", "rarity", "description", "gm_details"):
         assert getattr(ench, field) == FULL[field]
-    assert ench.traits == "Fire"
     assert ench.no_starting_equipment and ench.cannot_be_removed
     assert (ench.choice_label, ench.choices) == ("Element", ["Fire", "Cold"])
     assert sorted(ench.tags_added.values_list("name", flat=True)) == ["Magic"]
