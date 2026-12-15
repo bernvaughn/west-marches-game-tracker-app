@@ -457,11 +457,7 @@ _ENCHANTMENT_KINDS = {
 }
 # Stubs refuse every payload ("not built yet"). Each slice removes its own kind
 # from this set when it lands, so test_validate_valid_sample then covers it.
-_ENCHANTMENT_STUB_KINDS = {
-    "enchantment_create",
-    "enchantment_update",
-    "enchantment_retire",
-}
+_ENCHANTMENT_STUB_KINDS = {"enchantment_create"}
 
 _STARTING_KINDS = {
     "starting_class_entry",

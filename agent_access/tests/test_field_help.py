@@ -361,6 +361,7 @@ def test_describe_mcp_field_names_unchanged(gm_connection):
         "traits",
         "details",
         "gm_details",
+        "tags",
         "rarity",
         "magic_type",
         "value_cp",
