@@ -6,6 +6,7 @@ from django.db.models.functions import Lower
 from ledger.coins import CoinsField
 
 from .models import Enchantment, ItemTag
+from .traits import normalize_traits
 
 
 class EnchantmentForm(forms.ModelForm):
@@ -48,6 +49,9 @@ class EnchantmentForm(forms.ModelForm):
         # Set initial choices from JSON list
         if self.instance.pk and self.instance.choices:
             self.initial["choices"] = "\n".join(self.instance.choices)
+
+    def clean_traits(self):
+        return normalize_traits(self.cleaned_data.get("traits"))
 
     def clean_name_pattern(self):
         pattern = self.cleaned_data["name_pattern"].strip()
