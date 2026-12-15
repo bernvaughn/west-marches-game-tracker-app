@@ -1,0 +1,180 @@
+"""Seed SRD 5.2.1 features, subclasses and feats into a club.
+
+Matches the club's class, species and background by name (ignoring case,
+archived rows included). It only adds what is missing. It never changes an
+existing entry and never creates a class, species or background.
+"""
+
+from dataclasses import dataclass, field
+
+from django.db import transaction
+
+from character_options import rules
+from character_options.models import (
+    Background,
+    CharacterClass,
+    Feat,
+    FeatureOption,
+    OptionFeature,
+    Species,
+    Subclass,
+)
+from character_options.srd import iter_srd_modules
+
+
+@dataclass
+class SeedReport:
+    """What a seed run added or skipped."""
+
+    added: dict = field(
+        default_factory=lambda: {"features": 0, "options": 0, "subclasses": 0, "feats": 0}
+    )
+    skipped: int = 0
+    no_match: list = field(default_factory=list)
+    conflicts: list = field(default_factory=list)
+    lines: list = field(default_factory=list)
+
+    @property
+    def total_added(self):
+        return sum(self.added.values())
+
+
+def _collect(attr):
+    items = []
+    for module in iter_srd_modules():
+        items.extend(getattr(module, attr, ()))
+    return items
+
+
+def _seed_features(club, source_field, source, srd_features, report, label):
+    """Add the missing features of one source. Existing features are never touched."""
+    existing = list(OptionFeature.objects.for_club(club).filter(**{source_field: source}))
+    names = {f.name.lower() for f in existing}
+    has_subclass_choice = any(f.choice_kind == "subclass" and f.is_active for f in existing)
+    for i, srd in enumerate(srd_features):
+        key = srd.name.lower()
+        if key in names:
+            report.skipped += 1
+            continue
+        fields = {
+            "name": srd.name,
+            "level": srd.level,
+            "description": srd.description,
+            "grants_skills": list(srd.grants_skills),
+            "grants_saves": list(srd.grants_saves),
+            "choice_kind": srd.choice_kind,
+            "choice_count": srd.choice_count,
+            "choice_from": list(srd.choice_from),
+        }
+        problems = rules.feature_field_errors(fields)
+        if not problems and srd.choice_kind == "subclass":
+            if source_field != "character_class":
+                problems = {"choice_kind": "A subclass choice is only on a class feature."}
+            elif has_subclass_choice:
+                problems = {"choice_kind": "This class already has an active subclass choice."}
+        if problems:
+            reasons = "; ".join(problems.values())
+            report.conflicts.append(f"{label} / {srd.name}: {reasons}")
+            continue
+        feature = OptionFeature.objects.create(
+            club=club,
+            **{source_field: source},
+            sort_order=i * 10,
+            is_srd=True,
+            **fields,
+        )
+        names.add(key)
+        if srd.choice_kind == "subclass":
+            has_subclass_choice = True
+        report.added["features"] += 1
+        report.lines.append(f"  {label}: added feature {srd.name}")
+        for j, option in enumerate(srd.options):
+            FeatureOption.objects.create(
+                feature=feature,
+                name=option.name,
+                description=option.description,
+                sort_order=j * 10,
+            )
+            report.added["options"] += 1
+
+
+def _find(model, club, name, **extra):
+    return model.objects.for_club(club).filter(name__iexact=name, **extra).first()
+
+
+def seed_srd_features(club, apply=True) -> SeedReport:
+    """Add missing SRD features, subclasses and feats to a club.
+
+    Args:
+        club: The club to seed.
+        apply: When false, run everything and roll it back, so the report
+            shows what an apply would do.
+
+    Returns:
+        SeedReport: counts and lines for the run.
+    """
+    report = SeedReport()
+    with transaction.atomic():
+        for kind, model, attr, source_field in (
+            ("Class", CharacterClass, "CLASSES", "character_class"),
+            ("Species", Species, "SPECIES", "species"),
+            ("Background", Background, "BACKGROUNDS", "background"),
+        ):
+            for srd in _collect(attr):
+                label = f"{kind}: {srd.name}"
+                option = _find(model, club, srd.name)
+                if option is None:
+                    report.no_match.append(label)
+                    continue
+                _seed_features(club, source_field, option, srd.features, report, label)
+                if source_field == "character_class":
+                    _seed_subclasses(club, option, srd.subclasses, report)
+        _seed_feats(club, report)
+        if not apply:
+            transaction.set_rollback(True)
+    return report
+
+
+def _seed_subclasses(club, character_class, srd_subclasses, report):
+    for i, srd in enumerate(srd_subclasses):
+        subclass = _find(Subclass, club, srd.name, character_class=character_class)
+        if subclass is None:
+            subclass = Subclass.objects.create(
+                club=club,
+                character_class=character_class,
+                name=srd.name,
+                description=srd.description,
+                sort_order=i * 10,
+                is_srd=True,
+            )
+            report.added["subclasses"] += 1
+            report.lines.append(f"  Class: {character_class.name}: added subclass {srd.name}")
+        else:
+            report.skipped += 1
+        _seed_features(
+            club,
+            "subclass",
+            subclass,
+            srd.features,
+            report,
+            f"Subclass: {character_class.name} / {srd.name}",
+        )
+
+
+def _seed_feats(club, report):
+    for i, srd in enumerate(_collect("FEATS")):
+        if _find(Feat, club, srd.name) is not None:
+            report.skipped += 1
+            continue
+        Feat.objects.create(
+            club=club,
+            name=srd.name,
+            category=srd.category,
+            prerequisite=srd.prerequisite,
+            repeatable=srd.repeatable,
+            description=srd.description,
+            sort_order=i * 10,
+            is_srd=True,
+        )
+        report.added["feats"] += 1
+        report.lines.append(f"  Feat: added {srd.name}")
