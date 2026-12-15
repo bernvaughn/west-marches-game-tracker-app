@@ -19,3 +19,41 @@ app.downtimemarket.com {
         reverse_proxy 127.0.0.1:8000
     }
 }
+
+# Demo site. Needs the caddy-ratelimit plugin and cloudflare-ips.caddy next to
+# this file (see docs/DEPLOY.md, "Demo instance"). One route keeps the order below.
+demo.downtimemarket.com {
+    import cloudflare-ips.caddy
+
+    route {
+        # Only Cloudflare may connect. Any other peer could forge CF-Connecting-IP.
+        respond @not_cloudflare 403
+
+        header X-Robots-Tag "noindex, nofollow"
+
+        request_body {
+            max_size 64KB
+        }
+
+        encode zstd gzip
+
+        handle_path /static/* {
+            root * /srv/app/staticfiles
+            header Cache-Control "public, max-age=31536000, immutable"
+            file_server
+        }
+
+        handle {
+            rate_limit {
+                zone demo_ip {
+                    key {http.request.header.CF-Connecting-IP}
+                    events 120
+                    window 1m
+                }
+            }
+            reverse_proxy 127.0.0.1:8001 {
+                header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+            }
+        }
+    }
+}
