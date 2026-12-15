@@ -4,7 +4,7 @@
 {% endif %}
 {% for section in shelves.sections %}
 <section class="wm-shelf-department" data-department="{{ section.key }}"{% if section.tag_name %} aria-labelledby="wm-shelf-heading-{{ section.key }}"{% endif %}>
-  {% if section.tag_name %}<h2 id="wm-shelf-heading-{{ section.key }}">{{ section.tag_name }}</h2>{% endif %}
+  {% if section.tag_name %}<h2 id="wm-shelf-heading-{{ section.key }}">{{ section.tag_name|capfirst }}</h2>{% endif %}
   <ul class="wm-shelf" role="list">
     {% for stock in section.rows %}
     <li data-stock-row data-stock-id="{{ stock.id }}" data-name="{{ stock.item.name|lower }}" data-afford="{% if stock.affordable %}1{% else %}0{% endif %}"{% if stock.sold_out %} class="wm-stock-row--sold-out"{% endif %}>
