@@ -2,14 +2,15 @@
 
 Matches the club's class, species and background by name (ignoring case,
 archived rows included). It only adds what is missing. It never changes an
-existing entry and never creates a class, species or background.
+existing entry (one exception: it sets `first` on SRD Core Traits whose class role is
+`any`) and never creates a class, species or background.
 """
 
 from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from character_options import rules
+from character_options import class_roles, rules
 from character_options.models import (
     Background,
     CharacterClass,
@@ -33,6 +34,7 @@ class SeedReport:
     no_match: list = field(default_factory=list)
     conflicts: list = field(default_factory=list)
     lines: list = field(default_factory=list)
+    marked_first: int = 0
 
     @property
     def total_added(self):
@@ -65,6 +67,7 @@ def _seed_features(club, source_field, source, srd_features, report, label):
             "choice_kind": srd.choice_kind,
             "choice_count": srd.choice_count,
             "choice_from": list(srd.choice_from),
+            "class_role": srd.class_role,
         }
         problems = rules.feature_field_errors(fields)
         if not problems and srd.choice_kind == "subclass":
@@ -130,6 +133,9 @@ def seed_srd_features(club, apply=True) -> SeedReport:
                 if source_field == "character_class":
                     _seed_subclasses(club, option, srd.subclasses, report)
         _seed_feats(club, report)
+        report.marked_first = class_roles.mark_first_class_traits(club)
+        if report.marked_first:
+            report.lines.append(f"  Marked {report.marked_first} Core Traits as first class only")
         if not apply:
             transaction.set_rollback(True)
     return report

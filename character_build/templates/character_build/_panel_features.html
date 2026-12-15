@@ -1,1 +1,31 @@
-{# Stub. A later slice fills in the features panel. #}
+<section class="wm-sheet-box wm-sheet-full wm-build-features" aria-labelledby="sheet-features">
+  <h2 class="wm-sheet-box-title" id="sheet-features">Features</h2>
+  {% for group in groups %}
+    <h3 class="wm-build-group-title">{{ group.title }}{% if group.kind_label != group.title and group.kind_label != "Feats" %} <span class="wm-sheet-note">({{ group.kind_label }})</span>{% endif %}</h3>
+    <ul class="wm-build-feature-list">
+      {% for feature in group.features %}
+        <li class="wm-build-feature">
+          <p class="wm-build-feature-head">
+            <strong>{{ feature.name }}</strong>
+            <span class="wm-sheet-note">{{ feature.level_label }}{% if feature.category_label %} · {{ feature.category_label }}{% endif %}{% if feature.granted_by %} · from {{ feature.granted_by }}{% endif %}</span>
+          </p>
+          {% for slot in feature.slots %}
+            <p class="wm-build-pick wm-text-sm">
+              {% if slot.kind_label %}{{ slot.kind_label }}: {% endif %}{% if slot.value %}{{ slot.value }}{% if slot.note %} — {{ slot.note }}{% endif %}{% else %}<span class="wm-sheet-note">Not chosen yet</span>{% endif %}
+            </p>
+          {% endfor %}
+          {% if feature.description %}
+            <details class="no-print wm-build-desc">
+              <summary>Description<span class="visually-hidden"> of {{ feature.name }}</span></summary>
+              {{ feature.description|linebreaks }}
+            </details>
+            <div class="d-none d-print-block wm-build-desc">{{ feature.description|linebreaks }}</div>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endfor %}
+  {% if show_srd_credit %}
+    <p class="wm-sheet-note wm-build-credit">Includes material from the <a href="{{ srd_source_url }}">SRD 5.2.1</a> by Wizards of the Coast LLC, under <a href="{{ srd_license_url }}">CC-BY-4.0</a>.</p>
+  {% endif %}
+</section>

@@ -5,7 +5,7 @@
   {{ block.super }}
 </form>
 {% endblock %}
-{% block title %}{% if is_create %}New tag{% else %}Rename {{ tag }}{% endif %}{% endblock %}
+{% block title %}{% if is_create %}New tag{% else %}Edit {{ tag }}{% endif %}{% endblock %}
 {% block body %}
 {{ form.non_field_errors }}
 <div class="mb-3">
@@ -15,6 +15,7 @@
   <div class="text-danger mt-1">{{ form.name.errors }}</div>
   {% endif %}
 </div>
+{% include "items/tags/_color_choices.html" %}
 {% endblock %}
 {% block footer %}
 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

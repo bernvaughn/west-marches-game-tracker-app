@@ -1,5 +1,6 @@
 """Data helpers for stats cards (U174).
 
+Added classes of multiclass characters come from ``added_class_names`` (U358).
 All functions take a ``club`` and return pre-aggregated data.
 A request-scoped ``ContextVar`` cache avoids repeated queries within one request.
 """
@@ -14,7 +15,7 @@ from django.db.models import Sum
 from downtime.models import DowntimePointEntry
 from items.services import StackedPricingService
 from ledger.models import LedgerLine
-from player_characters.models import Character
+from player_characters.models import Character, CharacterAddedClass
 from player_characters.player_shop import listed_rows
 
 # Request-scoped cache: key -> (function_name, club_pk) -> result
@@ -69,6 +70,31 @@ def counted_characters(club) -> list[Character]:
             .select_related("species_option", "class_option")
             .order_by("name")
         )
+
+    return _get_cached(key, compute)
+
+
+def added_class_names(club) -> dict[int, list[str]]:
+    """Added class names per counted character, in the order they were added (U358).
+
+    One query for all counted characters. Characters with no added class are absent.
+    Archived club classes still count.
+    """
+    key = ("added_class_names", club.pk)
+
+    def compute():
+        char_ids = [c.pk for c in counted_characters(club)]
+        if not char_ids:
+            return {}
+        rows = (
+            CharacterAddedClass.objects.filter(character_id__in=char_ids)
+            .order_by("character_id", "position", "id")
+            .values_list("character_id", "character_class__name")
+        )
+        names: dict[int, list[str]] = {}
+        for char_id, name in rows:
+            names.setdefault(char_id, []).append(name)
+        return names
 
     return _get_cached(key, compute)
 

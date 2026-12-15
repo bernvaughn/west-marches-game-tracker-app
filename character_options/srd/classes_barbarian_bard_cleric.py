@@ -26,6 +26,7 @@ def _core(cls, saves, count, skills, text):
         choice_kind="skill",
         choice_count=count,
         choice_from=skills,
+        class_role="first",
     )
 
 

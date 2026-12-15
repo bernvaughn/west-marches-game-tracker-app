@@ -438,6 +438,7 @@ EXCLUDED = {
     # C1 death and archive stub views
     "characters:death": "C1 stub view returning 404.",
     "characters:death_undo": "C1 stub view returning 404.",
+    "character_build:marks": "htmx modal fragment opened from the sheet; a plain GET redirects.",
     "characters:starting_items_mark_done": "POST only; redirects to the sheet.",
     "characters:starting_items_undo": "POST only; redirects to the sheet.",
     # archive and unarchive are implemented (U144), archived is implemented (U145)
@@ -474,6 +475,17 @@ EXCLUDED = {
     "character_options:subclass_restore": "POST only.",
     "character_options:subclass_delete": "GET shows confirm modal; POST deletes.",
     "character_options:subclass_move": "POST only.",
+    "character_options:feature_create": "Needs a source; the feature list covers the area.",
+    "character_options:feature_edit": "Needs a feature; the edit page is a plain form.",
+    "character_options:feature_archive": "POST only.",
+    "character_options:feature_restore": "POST only.",
+    "character_options:feature_delete": "GET shows confirm modal; POST deletes.",
+    "character_options:feature_move": "POST only.",
+    "character_options:feature_option_add": "POST only.",
+    "character_options:feature_option_edit": "POST only.",
+    "character_options:feature_option_archive": "POST only.",
+    "character_options:feature_option_restore": "POST only.",
+    "character_options:feature_option_delete": "POST only.",
     # items:tags - admin only, HTMX modals
     "items:tag_create": "Admin create modal; POST only for non-HTMX.",
     "items:tag_rename": "Admin edit modal; POST only for non-HTMX.",
@@ -501,6 +513,7 @@ EXCLUDED = {
     "mail:welcome_resend": "POST only; resend welcome email from People page.",
     "mail:welcome_show_link": "POST only; shows fresh welcome link once (never cached).",
     "mail_public:welcome_set_password": "Needs a one-time token; not a demo page.",
+    "mail_public:welcome_new_link": "POST only; emails a new sign-in link for an expired link.",
     # Mail preferences (E8)
     "mail_public:unsubscribe": "Needs a one-time token; not a demo page.",
     # Mail forgot password (E4)
@@ -513,6 +526,8 @@ EXCLUDED = {
     "items:picker_enchantments": "JSON endpoint for the enchanted-item picker; not a full page.",
     "items:picker_enchantment_bases": "JSON endpoint of the enchanted-item picker; not a page.",
     "items:picker_enchantment_resolve": "POST-only JSON of the enchanted picker; not a page.",
+    "character_build:choice_change": "HTMX modal to change a pick; opened from the choices page.",
+    "character_build:choice_clear": "HTMX confirm modal to clear a pick; not a page.",
     "player_items:add": "HTMX add-item modal fragment from character sheet.",
     "player_items:edit": "HTMX edit-item modal fragment from character sheet.",
     "player_items:remove": "HTMX remove confirm modal from character sheet.",
@@ -660,6 +675,7 @@ def _build_pages() -> list[Page]:
         P("characters-slips-gm", "gm", _c("characters:slips")),
         P("characters-slips-alice", "alice", _c("characters:slips")),
         P("characters-detail-alice", "alice", _c("characters:detail", "aria.pk")),
+        P("character-choices-alice", "alice", _c("character_build:choices", "aria.pk")),
         P("characters-detail-gm", "gm", _c("characters:detail", "aria.pk")),
         P("characters-edit", "alice", _c("characters:edit", "aria.pk")),
         P("characters-handover", "gm", _c("characters:handover", "aria.pk")),
@@ -698,6 +714,14 @@ def _build_pages() -> list[Page]:
             "options-subclasses",
             "club_admin",
             _c("character_options:subclass_list", "character_class.pk"),
+        ),
+        P(
+            "options-features",
+            "club_admin",
+            lambda d: reverse(
+                "character_options:feature_list",
+                args=[d.slug, "classes", d.character_class.pk],
+            ),
         ),
         P("items-tags", "club_admin", _c("items:tags")),
         P("items-enchantments", "club_admin", _c("items:enchantments")),
@@ -746,6 +770,8 @@ def _build_pages() -> list[Page]:
         ),
         # ledger
         P("ledger-index", "gm", _c("ledger:index")),
+        P("choices-history-gm", "gm", _c("character_build:choices_history", "aria.pk")),
+        P("character-classes-alice", "alice", _c("characters:classes", "aria.pk")),
         P("ledger-character-history", "alice", _c("ledger:character_history", "aria.pk")),
         # map
         P("map-index-alice", "alice", _c("map:index")),

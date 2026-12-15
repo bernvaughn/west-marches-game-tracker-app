@@ -9,15 +9,19 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow, fmt_val
 from .item import (
     ITEM_FIELDS,
     active_name_clash,
+    clean_proposed_tags,
     comparable_fields,
+    convert_legacy_traits,
     format_slots_text,
     format_tag_names,
     item_fields,
     item_names,
     item_slots,
     item_tag_names,
+    new_tag_names,
+    normalize_legacy_snapshot,
     replace_slots,
-    resolve_tag_names,
+    same_tag_names,
     saved_payload_to_raw,
     tags_for_apply,
     tags_for_undo,
@@ -40,7 +44,6 @@ from .item import (
 EDITABLE_FIELDS = [
     "symbol",
     "description",
-    "traits",
     "details",
     "gm_details",
     "rarity",
@@ -89,7 +92,7 @@ def validate(club, raw: dict) -> dict:
     - Update refuses to flip is_stacked when items.services.can_toggle_stacked is false
     """
     raw = saved_payload_to_raw(raw)
-    unknown = set(raw.keys()) - set(ITEM_FIELDS) - {"new_name"}
+    unknown = set(raw.keys()) - set(ITEM_FIELDS) - {"new_name", "traits"}
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
 
@@ -110,6 +113,7 @@ def validate(club, raw: dict) -> dict:
     except GeneratedItemLocked as exc:
         raise ChangeInvalid(str(exc)) from exc
 
+    raw = convert_legacy_traits(raw, item)
     provided = [field for field in EDITABLE_FIELDS if field in raw]
     has_new_name = "new_name" in raw
     if not provided and not has_new_name:
@@ -123,8 +127,6 @@ def validate(club, raw: dict) -> dict:
         cleaned["symbol"] = validate_symbol(raw["symbol"])
     if "description" in raw:
         cleaned["description"] = validate_text_field(raw["description"], "description")
-    if "traits" in raw:
-        cleaned["traits"] = validate_text_field(raw["traits"], "traits")
     if "details" in raw:
         cleaned["details"] = validate_text_field(raw["details"], "details")
     if "gm_details" in raw:
@@ -152,7 +154,7 @@ def validate(club, raw: dict) -> dict:
     if "slots" in raw:
         cleaned["slots"] = raw["slots"]
     if "tags" in raw:
-        cleaned["tags"] = resolve_tag_names(club, raw["tags"], "tags")
+        cleaned["tags"] = clean_proposed_tags(club, raw["tags"], item_tag_names(item))
     if has_new_name:
         cleaned["new_name"] = validate_name(raw["new_name"])
 
@@ -254,7 +256,7 @@ def apply_payload_to_item(item, payload):
     """Apply cleaned proposal fields to an Item instance (no save).
 
     Handles the same field loop and rename as ``apply()``:
-    - Sets each field from payload (symbol, description, traits, details,
+    - Sets each field from payload (symbol, description, details,
       gm_details, rarity, magic_type, value_cp, weight_hundredth_lb,
       is_container, is_stacked, unit_name, value_units)
     - is_stacked false resets unit_name and value_units
@@ -266,8 +268,6 @@ def apply_payload_to_item(item, payload):
             continue
         if field == "description":
             item.description = value
-        elif field == "traits":
-            item.traits = value
         elif field == "details":
             item.details = value
         elif field == "gm_details":
@@ -358,10 +358,14 @@ def apply(change, actor):
     except GeneratedItemLocked as exc:
         raise ChangeInvalid(str(exc)) from exc
 
+    payload = convert_legacy_traits(payload, item)
+
     # Stale check: current fields and slots must match the snapshot taken at proposal.
 
     # Stale check: compare only the fields that are in ITEM_FIELDS
-    before_fields = change.before.get("fields", {})
+    before_fields, before_tags = normalize_legacy_snapshot(
+        change.before.get("fields", {}), change.before.get("tags"), item
+    )
     current_fields = comparable_fields(before_fields, item_fields(item))
     for field in ITEM_FIELDS:
         if field in ("slots", "tags"):
@@ -375,11 +379,12 @@ def apply(change, actor):
             "This item's slots changed since it was proposed. Open it again and re-propose.",
         )
 
-    if "tags" in change.before and item_tag_names(item) != change.before["tags"]:
+    if before_tags is not None and not same_tag_names(item_tag_names(item), before_tags):
         raise ChangeInvalid(
             "This item's tags changed since it was proposed. Open it again and re-propose.",
         )
-    tags = tags_for_apply(change.club, payload["tags"]) if "tags" in payload else None
+    current_tags = item_tag_names(item)
+    tags = tags_for_apply(change.club, payload["tags"], current_tags) if "tags" in payload else None
 
     # Apply field changes (shared with preview)
     apply_payload_to_item(item, payload)
@@ -445,8 +450,13 @@ def undo(change, actor) -> None:
     # Old snapshots (before no_starting_equipment) lack that key, so an undo must
     # not refuse on a field the snapshot never recorded. Compare the applied
     # state to the item now, only for fields present in the before snapshot.
-    before_fields = change.before.get("fields", {})
-    applied_fields = change.applied.get("fields", {})
+    before_fields, before_tags = normalize_legacy_snapshot(
+        change.before.get("fields", {}), change.before.get("tags"), item
+    )
+    applied_fields, applied_tags = normalize_legacy_snapshot(
+        change.applied.get("fields", {}), change.applied.get("tags"), item
+    )
+    legacy_traits = "traits" in change.before.get("fields", {})
     current_fields = comparable_fields(before_fields, item_fields(item))
     for key, applied_value in applied_fields.items():
         if key == "slots":
@@ -459,11 +469,14 @@ def undo(change, actor) -> None:
             raise ChangeNotUndoable("The item was edited after it was updated")
     if item_slots(item) != change.applied.get("slots", []):
         raise ChangeNotUndoable("The item's slots were edited after it was updated")
-    if "tags" in change.applied and item_tag_names(item) != change.applied["tags"]:
+    current_tags = item_tag_names(item)
+    if applied_tags is not None and not same_tag_names(current_tags, applied_tags):
         raise ChangeNotUndoable("The item's tags were edited after it was updated")
-    old_tags = (
-        tags_for_undo(change.club, change.before["tags"]) if "tags" in change.before else None
-    )
+    old_tag_names = before_tags
+    if old_tag_names is None and legacy_traits:
+        # Legacy proposal without a tag snapshot: take back only the tags the trait text added.
+        old_tag_names = _legacy_undo_tags(change, item, current_tags)
+    old_tags = tags_for_undo(change.club, old_tag_names) if old_tag_names is not None else None
 
     # Check if any option item in the old slots table is gone
     old_slots = change.before.get("slots", [])
@@ -475,11 +488,9 @@ def undo(change, actor) -> None:
                 )
 
     # Restore fields
-    before_fields = change.before.get("fields", {})
     item.name = before_fields.get("name", item.name)
     item.symbol = before_fields.get("symbol", "")
     item.description = before_fields.get("description", "")
-    item.traits = before_fields.get("traits", "")
     item.details = before_fields.get("details", "")
     item.gm_details = before_fields.get("gm_details", "")
     item.rarity = before_fields.get("rarity", "")
@@ -518,13 +529,33 @@ def undo(change, actor) -> None:
         item.tags.set(old_tags)
 
 
+def _legacy_undo_tags(change, item, current_tags):
+    """Tag names to restore for a legacy update that recorded no tag snapshot."""
+    from items.trait_conversion import split_traits
+
+    before_traits = change.before["fields"].get("traits", "")
+    applied_traits = change.applied.get("fields", {}).get("traits", "")
+    before_names = {n.lower() for n in split_traits(before_traits)[0]}
+    applied_names = {n.lower() for n in split_traits(applied_traits)[0]}
+    drop = applied_names - before_names
+    keep = [name for name in current_tags if name.lower() not in drop]
+    known = {name.lower() for name in keep}
+    return keep + [n for n in split_traits(before_traits)[0] if n.lower() not in known]
+
+
 def diff(change) -> list[DiffRow]:
     """Return one DiffRow per field: before = snapshot, after = payload."""
     from ledger.coins import format_coins
 
-    payload = change.effective_payload or {}
     before = change.before or {}
-    before_fields = before.get("fields", {})
+    before_fields, before_tags = normalize_legacy_snapshot(
+        before.get("fields", {}), before.get("tags"), None
+    )
+    payload = convert_legacy_traits(
+        change.effective_payload or {},
+        tags=before_tags or [],
+        description=before_fields.get("description", ""),
+    )
     rows = []
 
     for field in ITEM_FIELDS:
@@ -587,12 +618,13 @@ def diff(change) -> list[DiffRow]:
             )
         )
 
-    before_tags = before.get("tags")
+    after_tags = payload.get("tags", before_tags)
+    new = new_tag_names(change.club, after_tags) if after_tags else ()
     rows.append(
         DiffRow(
             label="Tags",
             before=format_tag_names(before_tags),
-            after=format_tag_names(payload.get("tags", before_tags)),
+            after=format_tag_names(after_tags, new),
         )
     )
 

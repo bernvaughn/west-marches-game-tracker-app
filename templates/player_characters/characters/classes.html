@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Classes and level history: {{ character.name }}{% endblock %}
+{% block content %}
+<div class="wm-classes-page">
+  {% url 'characters:detail' club.slug character.pk as sheet_url %}
+  {% include "components/back_link.html" with url=sheet_url label="Back to "|add:character.name %}
+  <h1>Classes and level history</h1>
+
+  <section aria-labelledby="cl-classes">
+    <h2 id="cl-classes">Classes</h2>
+    {% if not has_class %}
+      <p class="wm-sheet-note" role="status">Set a class and a level first. <a href="{% url 'characters:edit' club.slug character.pk %}">Edit {{ character.name }}</a></p>
+    {% else %}
+      <p>Level {{ character.level }} &middot; {{ character.class_summary }}</p>
+      {% if form %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ form.non_field_errors|join:" " }}</div>
+        {% endif %}
+        <div class="wm-classes-grid">
+          {% for row, field in form.class_fields %}
+          <div class="wm-classes-field">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% for e in field.errors %}<div class="text-danger" role="alert">{{ e }}</div>{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% if form.can_add %}
+        <fieldset class="wm-classes-add">
+          <legend>Add a class</legend>
+          <div class="wm-classes-grid">
+            <div class="wm-classes-field">
+              <label class="form-label" for="{{ form.add_class.id_for_label }}">Class</label>
+              {{ form.add_class }}
+              {% for e in form.add_class.errors %}<div class="text-danger" role="alert">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="wm-classes-field">
+              <label class="form-label" for="{{ form.add_level.id_for_label }}">Levels in the new class</label>
+              {{ form.add_level }}
+              {% for e in form.add_level.errors %}<div class="text-danger" role="alert">{{ e }}</div>{% endfor %}
+            </div>
+          </div>
+        </fieldset>
+        {% elif not multiclassing_on %}
+        <p class="form-text">This club has turned multiclassing off. You can still change the levels of existing classes.</p>
+        {% endif %}
+        <div class="wm-classes-field">
+          <label class="form-label" for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
+          {{ form.note }}
+          {% for e in form.note.errors %}<div class="text-danger" role="alert">{{ e }}</div>{% endfor %}
+        </div>
+        <p class="form-text">The total level becomes the sum of the class levels, 1 to 20. It is now {{ character.level }}.</p>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </form>
+      {% else %}
+      <ul>
+        {% for row in rows %}<li>{{ row.name }} {{ row.level }}</li>{% endfor %}
+      </ul>
+      {% if block_reason %}<p class="wm-sheet-note" role="status">{{ block_reason }}</p>{% endif %}
+      {% endif %}
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="cl-history">
+    <h2 id="cl-history">Level history</h2>
+    {% if changes %}
+    <table class="table wm-classes-history">
+      <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Kind</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Note</th></tr></thead>
+      <tbody>
+      {% for c in changes %}
+      <tr>
+        <td data-label="When">{{ c.at|date:"Y-m-d H:i" }}</td>
+        <td data-label="Who">{% if c.by %}{{ c.by.user.display_name }}{% else %}Unknown{% endif %}</td>
+        <td data-label="Kind">{{ c.get_kind_display }}</td>
+        <td data-label="Before">{% if c.total_before %}Level {{ c.total_before }} &middot; {{ c.classes_before }}{% else %}&mdash;{% endif %}</td>
+        <td data-label="After">{% if c.total_after %}Level {{ c.total_after }} &middot; {{ c.classes_after }}{% else %}&mdash;{% endif %}</td>
+        <td data-label="Note">{{ c.note|default:"—" }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    {% include "components/empty_state.html" with text="No level changes yet." %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

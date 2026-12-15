@@ -197,6 +197,92 @@ def _seed_starting_equipment(connection, club):
     )
 
 
+def _seed_enchantments(connection, club):
+    """Seed one pending demo proposal per enchantment kind, and one stock update.
+
+    Idempotent: each proposal has a stable idempotency key. A proposal is skipped
+    when the rows it needs are missing or the server refuses it.
+    """
+    from items.enchanting import eligible_bases
+    from items.models import Enchantment
+
+    def find(pattern):
+        return Enchantment.objects.for_club(club).filter(name_pattern=pattern).first()
+
+    def propose(kind, payload, key, note):
+        try:
+            return _propose(connection, kind, payload, key, note)
+        except ChangeInvalid:
+            return None
+
+    flame = find("{base} of Warning")
+    vicious = find("{base} of Vicious")
+    plus_one = find("{base} +1")
+    propose(
+        "enchantment_create",
+        {
+            "name_pattern": "{base} of Frost",
+            "rarity": "uncommon",
+            "flat_cp": 50000,
+            "require_all": ["weapon"],
+            "description": "Pale frost creeps along the edge.",
+            "gm_details": "Secret: the frost is a ghost's grudge.",
+        },
+        "enchantment-create",
+        "Agent proposes a new frost enchantment.",
+    )
+    if flame is not None:
+        propose(
+            "enchantment_update",
+            {
+                "enchantment_id": flame.pk,
+                "flat_cp": 60000,
+                "description": "A faint chime sounds when danger is near.",
+            },
+            "enchantment-update",
+            "Agent proposes a higher price for the warning enchantment.",
+        )
+    if vicious is not None:
+        propose(
+            "enchantment_retire",
+            {"enchantment_id": vicious.pk},
+            "enchantment-retire",
+            "Agent proposes retiring the vicious enchantment.",
+        )
+    base = eligible_bases(club, plus_one).order_by("name").first() if plus_one else None
+    if base is not None:
+        propose(
+            "enchanted_item_create",
+            {"base_item_id": base.pk, "enchantment_id": plus_one.pk},
+            "enchanted-item",
+            "Agent proposes an enchanted item for the catalogue.",
+        )
+    shop = Shop.objects.filter(club=club, name="The Rusty Lantern").first()
+    if shop is not None and plus_one is not None:
+        payload = {
+            "shop_id": shop.pk,
+            "enchantment_lines": [
+                {"action": "add", "enchantment_id": plus_one.pk, "quantity": None}
+            ],
+        }
+        plus_two = find("{base} +2")
+        if base is not None and plus_two is not None:
+            payload["lines"] = [
+                {
+                    "action": "add",
+                    "base_item_id": base.pk,
+                    "enchantment_id": plus_two.pk,
+                    "quantity": 1,
+                }
+            ]
+        propose(
+            "shop_stock_update",
+            payload,
+            "stock-enchanter",
+            "Agent proposes enchanted stock for the shop.",
+        )
+
+
 def seed(club):
     gm = User.objects.get(email="gm@example.com")
     connection = AgentConnection.objects.filter(token_hash=hash_secret(DEMO_TOKEN)).first()
@@ -276,7 +362,7 @@ def seed(club):
         {
             "name": "Lantern of Warding",
             "description": "A brass lantern that glows with a soft blue light.",
-            "traits": "Magical, Light",
+            "tags": ["Magical", "Light"],
             "details": (
                 "Sheds bright light in a 30-foot radius and dim light for an "
                 "additional 30 feet. Undead have disadvantage on attack rolls "
@@ -302,7 +388,7 @@ def seed(club):
     pouch_payload = {
         "name": "Pouch of Coins",
         "description": "A small leather pouch that jingles when shaken.",
-        "traits": "Container",
+        "tags": ["Container"],
         "is_container": True,
         "coins_min_cp": 500,
         "coins_max_cp": 5000,
@@ -445,7 +531,7 @@ def seed(club):
                 "payload": {
                     "name": "Potion of Climbing",
                     "description": "A shimmering silver liquid.",
-                    "traits": "Magical, Potion",
+                    "tags": ["Magical", "Potion"],
                     "details": (
                         "For 1 hour, you gain a climbing speed equal to your "
                         "walking speed and advantage on Athletics checks to climb."
@@ -522,3 +608,5 @@ def seed(club):
 
     # Starting equipment demo proposals: one pending proposal per kind.
     _seed_starting_equipment(connection, club)
+
+    _seed_enchantments(connection, club)

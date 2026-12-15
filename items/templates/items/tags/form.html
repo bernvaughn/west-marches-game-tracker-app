@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load accounts_tags %}
 
-{% block title %}{% if is_create %}New tag{% else %}Rename {{ tag }}{% endif %} - {{ club.name }}{% endblock %}
+{% block title %}{% if is_create %}New tag{% else %}Edit {{ tag }}{% endif %} - {{ club.name }}{% endblock %}
 
 {% block content %}
 {% url "items:tags" club.slug as list_url %}
@@ -17,6 +17,7 @@
     <div class="text-danger mt-1">{{ form.name.errors }}</div>
     {% endif %}
   </div>
+  {% include "items/tags/_color_choices.html" %}
   <div class="wm-form-actions mt-3">
     <button type="submit" class="btn btn-primary">Save</button>
     <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>

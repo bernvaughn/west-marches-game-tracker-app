@@ -19,7 +19,6 @@ def propose_enchantment(
     flat_cp: int = 0,
     rarity: str = "",
     description: str = "",
-    traits: str = "",
     gm_details: str = "",
     tags_added: list[str] | None = None,
     tags_removed: list[str] | None = None,
@@ -38,7 +37,8 @@ def propose_enchantment(
     `name_pattern` must contain {base} exactly once, for example "{base} +1".
     `flat_cp` is the flat price added per base item.
     Coin amounts are in copper: 10 cp = 1 sp, 10 sp = 1 gp, 10 gp = 1 pp, so 5 sp is 50.
-    `rarity` is blank or a magic rarity. `description`, `traits` and `gm_details` are text.
+    `rarity` is blank or a magic rarity. `description` and `gm_details` are text.
+    Put labels in `tags_added`.
     `tags_added`, `tags_removed`, `require_all`, `require_any` and `require_none` list
     existing, non-retired club tag names (case-insensitive). Unknown tags are refused.
     `no_starting_equipment` and `cannot_be_removed` are flags. `choices` needs a
@@ -53,7 +53,6 @@ def propose_enchantment(
         "flat_cp": flat_cp,
         "rarity": rarity,
         "description": description,
-        "traits": traits,
         "gm_details": gm_details,
         "no_starting_equipment": no_starting_equipment,
         "cannot_be_removed": cannot_be_removed,

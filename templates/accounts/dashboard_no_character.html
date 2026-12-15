@@ -21,21 +21,25 @@
       <h3 class="h6 mb-0">Your Characters</h3>
     </div>
     <div class="card-body">
-      {% if membership.characters.all %}
+      {% if characters %}
       <ul class="list-group list-group-flush">
-        {% for ch in membership.characters.all %}
-        <li class="list-group-item d-flex align-items-center justify-content-between px-3 py-2">
-          <a href="{% url 'characters:select' club.slug ch.pk %}" class="text-decoration-none stretched-link d-flex align-items-center gap-2">
-            <div class="wm-avatar wm-avatar-sm">{{ ch.name|slice:":1"|upper }}</div>
-            <div>
-              <div class="fw-medium">{{ ch.name }}</div>
-              <small class="text-muted">
-                {% if ch.level %}Level {{ ch.level }}{% endif %}
-                {% if ch.char_class %}{% if ch.level %} · {% endif %}{{ ch.char_class }}{% endif %}
-              </small>
+        {% for ch in characters %}
+        <li class="list-group-item px-3 py-2">
+          <form method="post" action="{% url 'characters:select' club.slug %}" class="d-flex align-items-center justify-content-between">
+            {% csrf_token %}
+            <input type="hidden" name="character" value="{{ ch.pk }}">
+            <div class="d-flex align-items-center gap-2">
+              <div class="wm-avatar wm-avatar-sm">{{ ch.name|slice:":1"|upper }}</div>
+              <div>
+                <div class="fw-medium">{{ ch.name }}</div>
+                <small class="text-muted">
+                  {% if ch.level %}Level {{ ch.level }}{% endif %}
+                  {% if ch.class_summary %}{% if ch.level %} · {% endif %}{{ ch.class_summary }}{% endif %}
+                </small>
+              </div>
             </div>
-          </a>
-          <a href="{% url 'characters:select' club.slug ch.pk %}" class="btn btn-sm btn-outline-primary">Select</a>
+            <button type="submit" class="btn btn-sm btn-outline-primary">Select</button>
+          </form>
         </li>
         {% endfor %}
       </ul>

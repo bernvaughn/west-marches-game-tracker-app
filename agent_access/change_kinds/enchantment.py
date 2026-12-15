@@ -9,7 +9,6 @@ from enchanting service errors to ``ChangeInvalid``.
 from items.enchanting import EnchantingError
 from items.models import Enchantment, ItemTag
 from items.rarity import MAGIC
-from items.traits import normalize_traits
 from ledger.coins import format_coins
 
 from ..mcp.limits import MAX_INT, MAX_NAME, MAX_TEXT
@@ -18,7 +17,7 @@ from .base import ChangeInvalid, DiffRow, fmt_value
 MAX_CHOICE_LABEL = 100
 
 TAG_FIELDS = ("tags_added", "tags_removed", "require_all", "require_any", "require_none")
-TEXT_FIELDS = ("description", "traits", "gm_details")
+TEXT_FIELDS = ("description", "gm_details")
 BOOL_FIELDS = ("no_starting_equipment", "cannot_be_removed")
 
 ENCHANTMENT_FIELDS = (
@@ -26,7 +25,6 @@ ENCHANTMENT_FIELDS = (
     "flat_cp",
     "rarity",
     "description",
-    "traits",
     "gm_details",
     *TAG_FIELDS,
     *BOOL_FIELDS,
@@ -40,7 +38,6 @@ DEFAULTS = {
     "flat_cp": 0,
     "rarity": "",
     "description": "",
-    "traits": "",
     "gm_details": "",
     **{field: [] for field in TAG_FIELDS},
     "no_starting_equipment": False,
@@ -54,7 +51,6 @@ FIELD_LABELS = {
     "flat_cp": "Flat price",
     "rarity": "Rarity",
     "description": "Description",
-    "traits": "Traits",
     "gm_details": "GM details",
     "tags_added": "Tags added",
     "tags_removed": "Tags removed",
@@ -183,8 +179,7 @@ def validate_enchantment_fields(club, raw: dict, *, partial: bool = False) -> di
         cleaned["rarity"] = _clean_rarity(raw["rarity"])
     for field in TEXT_FIELDS:
         if field in raw:
-            text = _clean_text(field, raw[field])
-            cleaned[field] = normalize_traits(text) if field == "traits" else text
+            cleaned[field] = _clean_text(field, raw[field])
     for field in TAG_FIELDS:
         if field in raw:
             cleaned[field] = resolve_tag_names(club, raw[field], field)
@@ -205,6 +200,57 @@ def validate_enchantment_fields(club, raw: dict, *, partial: bool = False) -> di
         if cleaned["choices"] and not cleaned["choice_label"]:
             _fail("choice_label", "A choice label is required when choices are set.")
     return {field: cleaned[field] for field in ENCHANTMENT_FIELDS if field in cleaned}
+
+
+def comparable_state(state) -> dict:
+    """A stored snapshot without the retired ``traits`` key, for stale checks."""
+    return {key: value for key, value in (state or {}).items() if key != "traits"}
+
+
+def convert_legacy_enchantment_traits(club, raw, current=None):
+    """Turn a legacy ``traits`` key into tags and description text.
+
+    No ``traits`` key: ``raw`` comes back unchanged. Names that match a
+    non-retired club tag join ``tags_added`` (the payload list, else the
+    ``current`` state's list). Every other name and every extra goes to the
+    description. No tag is created and no text is lost.
+    """
+    if not isinstance(raw, dict) or "traits" not in raw:
+        return raw
+    from items.trait_conversion import append_to_description, split_traits
+
+    raw = dict(raw)
+    value = raw.pop("traits")
+    if not isinstance(value, str):
+        _fail("traits", "traits must be a string.")
+    names, extras = split_traits(value)
+    current = current or {}
+    known = {tag.name.lower(): tag.name for tag in tag_queryset(club)}
+    if isinstance(raw.get("tags_added"), list):
+        base = list(raw["tags_added"])
+    else:
+        base = list(current.get("tags_added") or [])
+    present = {n.strip().lower() for n in base if isinstance(n, str)}
+    added = False
+    leftovers = []
+    for name in names:
+        canonical = known.get(name.lower())
+        if canonical is None:
+            leftovers.append(name)
+        elif canonical.lower() not in present:
+            present.add(canonical.lower())
+            base.append(canonical)
+            added = True
+    leftovers.extend(extras)
+    if added:
+        raw["tags_added"] = base
+    text = raw["description"] if "description" in raw else current.get("description", "")
+    if isinstance(text, str):
+        lines = {line.strip() for line in text.splitlines()}
+        leftovers = [x for x in leftovers if x.strip() not in lines]
+        if leftovers:
+            raw["description"] = append_to_description(text, leftovers)
+    return raw
 
 
 def enchantment_state(enchantment) -> dict:

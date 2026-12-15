@@ -50,12 +50,15 @@ def _feature_errors(label, features, allow_subclass_choice):
             "choice_kind": feature.choice_kind,
             "choice_count": feature.choice_count,
             "choice_from": list(feature.choice_from),
+            "class_role": feature.class_role,
         }
         errors += [f"{where}: {m}" for m in rules.feature_field_errors(fields).values()]
         if len(feature.description) > rules.SRD_SUMMARY_MAX:
             errors.append(f"{where}: description over {rules.SRD_SUMMARY_MAX}")
         if feature.choice_kind == "subclass" and not allow_subclass_choice:
             errors.append(f"{where}: subclass choice only on a class")
+        if feature.class_role != "any" and not allow_subclass_choice:
+            errors.append(f"{where}: class role only on a class")
         for dupe in _dupes(o.name for o in feature.options):
             errors.append(f"{where}: duplicate option {dupe!r}")
         for option in feature.options:
@@ -123,15 +126,32 @@ def test_checker_reports_a_bad_module():
                 features=(
                     SrdFeature("Skills", 0, "x", grants_skills=("nope",)),
                     SrdFeature("Skills", 1, "x" * 500),
+                    SrdFeature("Odd", 1, "x", class_role="sideways"),
                 ),
             ),
         ),
-        SPECIES=(SrdSpecies("Elf", features=(SrdFeature("Pick", 1, "x", "", (), "subclass", 1),)),),
+        SPECIES=(
+            SrdSpecies(
+                "Elf",
+                features=(
+                    SrdFeature("Pick", 1, "x", "", (), "subclass", 1),
+                    SrdFeature("Lead", 1, "x", class_role="first"),
+                ),
+            ),
+        ),
         FEATS=(SrdFeat("Alert", "bogus", "x"),),
     )
     errors = srd_module_errors(bad)
     text = "\n".join(errors)
-    for expected in ("duplicate feature", "nope", "over 400", "subclass choice only", "category"):
+    for expected in (
+        "duplicate feature",
+        "nope",
+        "over 400",
+        "subclass choice only",
+        "category",
+        "Unknown class role",
+        "class role only",
+    ):
         assert expected in text
 
 

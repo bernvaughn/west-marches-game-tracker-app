@@ -1,0 +1,3 @@
+summary = "Each SRD class now has Multiclass Traits for when a character adds it as a second class. An added Bard, Ranger or Rogue lets you pick one skill."
+audience = "everyone"
+stories = ["U354", "U355"]

@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Case, IntegerField, Prefetch, When
 from django.db.models.functions import Lower
 from django.shortcuts import redirect, render
@@ -24,6 +25,7 @@ from accounts.permissions import (
 )
 from items.models import ClubWeightSettings
 from ledger.models import LedgerEntry, LedgerLine
+from player_characters.classes import prefetch_classes
 from player_characters.life import (
     inventory_lock_reason,
     inventory_lock_url,
@@ -51,6 +53,7 @@ from ..carrying import (
     over_capacity,
 )
 from ..character_forms import CharacterForm, HandoverForm
+from ..classes import edit_snapshot, record_edit
 from ..favorites import favorite_item_ids
 from ..junk import get_junk_summary
 from ..life import sell_block_reason
@@ -99,7 +102,9 @@ class DirectoryView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
         admin = self.is_club_admin(request.user, self.club)
         sees_all = admin or self.is_game_master(request.user, self.club)
         status = _life_filter(request, admin)
-        characters = self.get_club_queryset(Character).not_archived().select_related("owner__user")
+        characters = prefetch_classes(
+            self.get_club_queryset(Character).not_archived().select_related("owner__user")
+        )
         if status == "living":
             characters = characters.living()
         elif status == "dead":
@@ -150,7 +155,9 @@ class IndexView(ClubScopedMixin, View):
     def get(self, request, club_slug):
         admin = is_club_admin(request.user, request.club)
         status = _life_filter(request, admin)
-        characters = self.get_club_queryset(Character).not_archived().select_related("owner__user")
+        characters = prefetch_classes(
+            self.get_club_queryset(Character).not_archived().select_related("owner__user")
+        )
         if status == "living":
             characters = characters.living()
         elif status == "dead":
@@ -504,9 +511,12 @@ class EditView(ClubScopedMixin, ClubContextMixin, View):
         character = self.get_club_object_or_404(Character, pk=pk)
         if not can_edit_character(request.user, character):
             raise PermissionDenied
+        before = edit_snapshot(character)
         form = CharacterForm(request.POST, instance=character, club=self.club)
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                form.save()
+                record_edit(character, before, by=self.membership)
             messages.success(request, f"Saved {character.name}.")
             return redirect("characters:detail", club_slug=self.club.slug, pk=character.pk)
         return render(

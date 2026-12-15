@@ -8,7 +8,7 @@ Context:
 - rarity_label: label for the empty state (e.g., "uncommon")
 - results_only: boolean, when True this is an htmx partial update
 {% endcomment %}
-{% load accounts_tags loot_tags %}
+{% load accounts_tags loot_tags trait_tags %}
 
 {% if items %}
   {% for item in items %}
@@ -33,9 +33,7 @@ Context:
           {% if item.magic_type %}
             <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
           {% endif %}
-          {% for t in item.sorted_tags %}
-            <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ t.name }}</span>
-          {% endfor %}
+          {% tag_pills item.sorted_tags %}
           {% with r=item|coin_range %}{% if r %}
             <div class="small text-muted">Coins: {{ r }}</div>
           {% endif %}{% endwith %}

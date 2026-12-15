@@ -10,6 +10,8 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .enchantment import (
     ENCHANTMENT_FIELDS,
     TAG_FIELDS,
+    comparable_state,
+    convert_legacy_enchantment_traits,
     enchantment_diff_rows,
     enchantment_state,
     name_pattern_taken,
@@ -29,6 +31,7 @@ def validate(club, raw: dict) -> dict:
     """
     if not isinstance(raw, dict):
         raise ChangeInvalid("payload must be an object")
+    raw = convert_legacy_enchantment_traits(club, raw)
     unknown = set(raw) - set(ENCHANTMENT_FIELDS)
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
@@ -75,7 +78,7 @@ def undo(change, actor) -> None:
     )
     if enchantment is None:
         raise ChangeNotUndoable("The enchantment no longer exists")
-    if enchantment_state(enchantment) != (change.applied or {}).get("state"):
+    if enchantment_state(enchantment) != comparable_state((change.applied or {}).get("state")):
         raise ChangeNotUndoable("The enchantment was changed after it was approved")
     count = enchantment.generated_items.count()
     if count:
@@ -92,7 +95,8 @@ def undo(change, actor) -> None:
 
 
 def diff(change) -> list[DiffRow]:
-    return enchantment_diff_rows(None, change.effective_payload or {})
+    payload = convert_legacy_enchantment_traits(change.club, change.effective_payload or {})
+    return enchantment_diff_rows(None, payload)
 
 
 kind = ChangeKind(

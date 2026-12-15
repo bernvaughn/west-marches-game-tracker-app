@@ -55,7 +55,7 @@ def list_enchantments(
     `search` is a case-insensitive match on the name pattern. Retired
     enchantments are hidden unless `include_retired` is true. Each row has
     `id`, `retired`, `name_pattern`, `flat_cp`, `flat_formatted`, `rarity`,
-    `description`, `traits`, `gm_details`, the tag lists (`tags_added`,
+    `description`, `gm_details`, the tag lists (`tags_added`,
     `tags_removed`, `require_all`, `require_any`, `require_none`, as tag
     names), `no_starting_equipment`, `cannot_be_removed`, `choice_label` and
     `choices`. `flat_cp` is copper: 5 gp is 500 cp. `gm_details` is omitted

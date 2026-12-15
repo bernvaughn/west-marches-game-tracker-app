@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from .models import Enchantment, Item, ItemTag
+from .rarity import MAGIC
 
 BASE_PLACEHOLDER = "{base}"
 
@@ -79,7 +80,7 @@ def eligible_for(base, enchantment):
         reasons.append(f"{enchantment.name_pattern} is retired.")
     if is_generated(base):
         reasons.append(f"{base.name} is already a generated item; one enchantment per item.")
-    if base.rarity:
+    if base.rarity in MAGIC:
         reasons.append(f"{base.name} is a magic item (rarity {base.rarity}).")
     if base.is_container:
         reasons.append(f"{base.name} is a container; containers cannot be enchanted.")
@@ -112,18 +113,23 @@ def _apply_tag_rules_to_items(qs, enchantment):
     return qs
 
 
+def plain_bases(club):
+    """``club``'s non-magic, non-container items, before tag rules."""
+
+    return (
+        Item.objects.for_club(club)
+        .filter(retired=False, base_item__isnull=True, is_container=False)
+        .exclude(rarity__in=MAGIC)
+    )
+
+
 def eligible_bases(club, enchantment):
     """Queryset of ``club``'s items that ``enchantment`` may be applied to.
 
     Gives the same answer as :func:`eligible_for` (cross-checked in tests).
     """
 
-    qs = Item.objects.for_club(club).filter(
-        retired=False,
-        base_item__isnull=True,
-        rarity="",
-        is_container=False,
-    )
+    qs = plain_bases(club)
     return _apply_tag_rules_to_items(qs, enchantment).distinct()
 
 
@@ -134,7 +140,7 @@ def eligible_enchantments(base):
     as :func:`eligible_for` (cross-checked in tests).
     """
 
-    if base.retired or base.rarity or is_generated(base) or base.is_container:
+    if base.retired or base.rarity in MAGIC or is_generated(base) or base.is_container:
         return Enchantment.objects.none()
     base_tag_ids = list(base.tags.values_list("id", flat=True))
     qs = Enchantment.objects.for_club(base.club).filter(retired=False)

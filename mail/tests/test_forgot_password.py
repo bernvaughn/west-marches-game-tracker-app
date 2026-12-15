@@ -77,7 +77,7 @@ class TestForgotPasswordView:
         assert response.status_code == 200
         content = response.content.decode()
         assert "If an account exists" in content
-        assert "reset link has been sent" in content
+        assert "we have emailed it a link" in content
 
         # Check email was queued
         messages = EmailMessage.objects.filter(kind="password_reset", to_address="test@example.com")
@@ -91,7 +91,7 @@ class TestForgotPasswordView:
         assert response.status_code == 200
         content = response.content.decode()
         assert "If an account exists" in content
-        assert "reset link has been sent" in content
+        assert "we have emailed it a link" in content
 
         # No email should be queued
         messages = EmailMessage.objects.filter(
@@ -108,8 +108,7 @@ class TestForgotPasswordView:
 
         assert response.status_code == 200
         content = response.content.decode()
-        assert "If an account exists" in content
-        assert "reset link has been sent" in content
+        assert "Ask a club admin for a new temporary password" in content
 
         # No email should be queued
         messages = EmailMessage.objects.filter(kind="password_reset", to_address="test@example.com")
@@ -122,8 +121,7 @@ class TestForgotPasswordView:
 
         assert response.status_code == 200
         content = response.content.decode()
-        assert "If an account exists" in content
-        assert "reset link has been sent" in content
+        assert "Ask a club admin for a new temporary password" in content
 
         # No email should be queued
         messages = EmailMessage.objects.filter(

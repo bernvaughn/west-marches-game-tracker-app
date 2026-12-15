@@ -1,0 +1,34 @@
+{% extends "components/modal_frame.html" %}
+{% block content %}
+<form method="post" action="{% url 'character_build:marks' request.club.slug character.pk %}" hx-post="{% url 'character_build:marks' request.club.slug character.pk %}" hx-target="#app-modal .modal-content">
+  {% csrf_token %}
+  {{ block.super }}
+</form>
+{% endblock %}
+{% block title %}Edit proficiencies{% endblock %}
+{% block body %}
+<p class="wm-sheet-note">Mark what the app does not track, for example skills from the Skilled feat.</p>
+{% if form.non_field_errors %}<div class="error alert alert-danger wm-alert wm-alert--danger" role="alert"><div>{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+{% for legend, rows in form.groups %}
+<fieldset class="wm-build-set">
+  <legend>{{ legend }}</legend>
+  {% for row in rows %}
+  <div class="wm-build-set-row">
+    <label class="form-label mb-0" for="{{ row.level.id_for_label }}">{{ row.level.label }}</label>
+    <div>{{ row.level }}</div>
+    <div>
+      <label class="visually-hidden" for="{{ row.note.id_for_label }}">{{ row.note.label }}</label>
+      {{ row.note }}
+      {% if row.auto %}<span class="form-text d-block">Already from: {{ row.auto|join:", " }}</span>{% endif %}
+      {% for e in row.level.errors %}<span class="error text-danger d-block" role="alert">{{ e }}</span>{% endfor %}
+      {% for e in row.note.errors %}<span class="error text-danger d-block" role="alert">{{ e }}</span>{% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</fieldset>
+{% endfor %}
+{% endblock %}
+{% block footer %}
+<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+<button class="btn btn-primary" type="submit">Save</button>
+{% endblock %}

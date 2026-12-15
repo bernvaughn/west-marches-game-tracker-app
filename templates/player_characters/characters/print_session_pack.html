@@ -47,7 +47,7 @@
     <h1>{{ character.name }}</h1>
     <p>
       {% if character.level %}Level {{ character.level }}{% else %}Level &mdash;{% endif %}
-      {% if character.char_class %} &middot; {{ character.char_class }}{% endif %}
+      {% if character.class_summary %} &middot; {{ character.class_summary }}{% endif %}
       {% if character.species %} &middot; {{ character.species }}{% endif %}
       {% if character.pronouns %} &middot; {{ character.pronouns }}{% endif %}
       {% if character.alignment %} &middot; {{ character.alignment }}{% endif %}

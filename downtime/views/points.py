@@ -10,6 +10,7 @@ from downtime import services
 from downtime.forms import PointsForm
 from downtime.models import DowntimePointEntry
 from play_sessions.awards import session_return_url
+from player_characters.classes import prefetch_classes
 from player_characters.models import Character
 from player_items.notices import notify_award, points_text
 
@@ -93,7 +94,7 @@ def award_points(request, club_slug):
         ticked = {str(c.pk) for c in preselected}
     rows = [
         {"character": c, "balance": totals.get(c.pk, 0), "checked": str(c.pk) in ticked}
-        for c in form.fields["characters"].queryset.select_related("owner__user")
+        for c in prefetch_classes(form.fields["characters"].queryset.select_related("owner__user"))
     ]
     return render(
         request,

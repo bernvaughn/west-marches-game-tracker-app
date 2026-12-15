@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from accounts.models import Membership
 from items.models import Item
+from items.tests.factories import make_item_tag
 from ledger.coins import format_coins
 from player_characters.models import Character
 from quests.models import Quest, QuestCompletion, QuestRequirement, QuestReward
@@ -22,12 +23,15 @@ def world(club, other_club, character, item, other_player, gm_connection, other_
     Item.objects.create(
         club=club, name="Healing Potion", description="restores hp", details="HIDDEN DETAIL"
     )
-    Item.objects.create(club=club, name="Cloak", traits="magical")
-    Item.objects.create(club=club, name="Old Sword", retired=True, traits="magical")
+    magical = make_item_tag(club, "magical")
+    Item.objects.create(club=club, name="Cloak").tags.add(magical)
+    Item.objects.create(club=club, name="Old Sword", retired=True).tags.add(magical)
     other_owner = Membership.objects.get(user=other_club_gm_connection[0].user, club=other_club)
     Character.objects.create(club=other_club, owner=other_owner, name="Zed")
     Item.objects.create(club=other_club, name="Rope", description="other club")
-    Item.objects.create(club=other_club, name="Foreign Magic", traits="magical")
+    Item.objects.create(club=other_club, name="Foreign Magic").tags.add(
+        make_item_tag(other_club, "magical")
+    )
     return {"secret": gm_connection[1], "other": other_club_gm_connection[1]}
 
 
@@ -44,7 +48,15 @@ def test_list_characters_all(mcp, world, character):
     assert "Zed" not in names
     assert names == sorted(names, key=str.lower) or names == sorted(names)
     # Each row now has id, name, owner_display_name, status, died_on
-    expected_fields = {"id", "name", "owner_display_name", "status", "died_on"}
+    expected_fields = {
+        "id",
+        "name",
+        "owner_display_name",
+        "status",
+        "died_on",
+        "level",
+        "class_summary",
+    }
     assert all(set(r) == expected_fields for r in rows)
     assert rows[0]["owner_display_name"]
 
@@ -67,7 +79,7 @@ def test_search_items_all(mcp, world, item):
     assert "Old Sword" not in names and "Foreign Magic" not in names
     assert {"Healing Potion", "Cloak", item.name} <= names
     for r in rows:
-        base_fields = {"id", "name", "description", "traits", "gm_details", "value_cp", "value"}
+        base_fields = {"id", "name", "description", "gm_details", "value_cp", "value"}
         # New fields: is_container (always), loot (for containers)
         assert base_fields.issubset(set(r))
         assert "is_container" in r

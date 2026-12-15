@@ -332,3 +332,40 @@
     text-overflow: ellipsis;
   }
 }
+
+/* Classes and level history page. */
+.wm-classes-page section { margin-bottom: 2rem; }
+.wm-classes-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+.wm-classes-add { margin-bottom: 1rem; }
+@media (min-width: 576px) {
+  .wm-classes-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 575.98px) {
+  .wm-classes-history thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .wm-classes-history,
+  .wm-classes-history tbody,
+  .wm-classes-history tr,
+  .wm-classes-history td {
+    display: block;
+    width: 100%;
+  }
+  .wm-classes-history tr {
+    border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    padding: 0.5rem 0;
+  }
+  .wm-classes-history td {
+    border: 0;
+    overflow-wrap: anywhere;
+    padding: 0.15rem 0;
+  }
+  .wm-classes-history td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+  }
+}

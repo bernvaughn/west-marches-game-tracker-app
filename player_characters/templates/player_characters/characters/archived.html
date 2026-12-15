@@ -25,7 +25,7 @@
             {% if row.detail_url %}<a href="{{ row.detail_url }}">{{ c.name }}</a>{% else %}<span>{{ c.name }}</span>{% endif %}
           </span>
         </td>
-        <td>{{ c.char_class|default:"—" }}</td>
+        <td>{{ c.class_summary|default:"—" }}</td>
         <td>{% if c.level %}Level {{ c.level }}{% else %}&mdash;{% endif %}</td>
         <td>{{ c.archived_at|date }}</td>
         <td>

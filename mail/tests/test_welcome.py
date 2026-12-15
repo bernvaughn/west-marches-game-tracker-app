@@ -651,6 +651,8 @@ class TestWelcomeResendView:
     ):
         """Admin can resend welcome email from People page."""
         # Create a membership without a welcome message (simulating existing member)
+        test_user.must_change_password = True
+        test_user.save()
         membership = Membership.objects.get(user=test_user, club=test_club_with_user)
 
         url = reverse("mail:welcome_resend", args=[test_club_with_user.slug])
@@ -660,15 +662,15 @@ class TestWelcomeResendView:
             reverse("accounts:index", args=[test_club_with_user.slug])
         )
         # Check a welcome message was queued
-        assert EmailMessage.objects.filter(
-            club=test_club_with_user, user=test_user, kind=EmailMessage.Kind.WELCOME
-        ).exists()
+        assert EmailMessage.objects.filter(user=test_user, kind=EmailMessage.Kind.WELCOME).exists()
 
     def test_resend_revokes_older_links(
         self, client_with_admin, test_club_with_user, test_user, settings_email_on
     ):
         """Resend revokes older welcome links."""
         # Issue some tokens first
+        test_user.must_change_password = True
+        test_user.save()
         raw1 = issue("welcome", test_user, club=test_club_with_user)
         raw2 = issue("welcome", test_user, club=test_club_with_user)
         assert peek(raw1, "welcome") is not None
@@ -684,7 +686,7 @@ class TestWelcomeResendView:
 
         # New token should exist
         new_messages = EmailMessage.objects.filter(
-            club=test_club_with_user, user=test_user, kind=EmailMessage.Kind.WELCOME
+            user=test_user, kind=EmailMessage.Kind.WELCOME
         ).order_by("-created")
         assert new_messages.count() >= 1
 

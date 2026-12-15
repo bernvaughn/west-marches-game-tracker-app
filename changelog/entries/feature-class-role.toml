@@ -1,0 +1,5 @@
+summary = "Club admins can mark a class feature as first class only or added class only, and their agents can set this too."
+audience = "admin"
+stories = ["U354", "A81"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update"]
+agent_fields = ["list_option_features.class_role"]

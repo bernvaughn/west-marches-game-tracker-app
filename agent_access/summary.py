@@ -1,6 +1,7 @@
 """Summary of a proposed change for the Proposed changes list.
 
-Reads only ``change.effective_payload`` — no database queries.
+Reads ``change.effective_payload`` and ``change.before``. Only an enchanted item reads
+rows, and only when it has no ``applied`` name.
 """
 
 import logging
@@ -92,6 +93,55 @@ def _call_summary(kind: str, change) -> str | None:
     return None
 
 
+def _enchantment_summary(change, payload) -> str:
+    """Summary for the enchantment kinds. Reads the saved state from ``change.before``."""
+    from agent_access.change_kinds.enchantment import ENCHANTMENT_FIELDS, FIELD_LABELS
+
+    kind = change.kind
+    before = change.before or {}
+    old_pattern = (before.get("state") or {}).get("name_pattern")
+    if kind == "enchantment_create":
+        return f'Enchantment: "{payload.get("name_pattern", "")}" (new)'
+    if kind == "enchantment_retire":
+        return f'Retire enchantment: "{old_pattern or payload.get("enchantment_id")}"'
+    name = old_pattern or f"enchantment {payload.get('enchantment_id')}"
+    keys = [k for k in ENCHANTMENT_FIELDS if k in payload]
+    parts = [
+        f"{FIELD_LABELS[k]} → {_cut(_collapse(_format_enchantment_value(k, payload[k])))}"
+        for k in keys[:3]
+    ]
+    result = f'Enchantment: "{name}"'
+    if parts:
+        result += ": " + ", ".join(parts)
+    if len(keys) > 3:
+        result += f", +{len(keys) - 3} more"
+    return result
+
+
+def _format_enchantment_value(key, value) -> str:
+    if key == "flat_cp":
+        return format_coins(value) if value else "—"
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value) or "—"
+    return _format_value(key, value)
+
+
+def _enchanted_item_summary(change, payload) -> str:
+    applied = change.applied or {}
+    if applied.get("name"):
+        return f"Enchanted item: {applied['name']}"
+    from items.enchanting import generated_name
+    from items.models import Enchantment, Item
+
+    base = Item.objects.filter(club=change.club, pk=payload.get("base_item_id")).first()
+    ench = Enchantment.objects.filter(club=change.club, pk=payload.get("enchantment_id")).first()
+    if base and ench:
+        return f"Enchanted item: {generated_name(base, ench, payload.get('choice') or '')}"
+    left = base.name if base else payload.get("base_item_ref") or payload.get("base_item_id")
+    right = ench.name_pattern if ench else payload.get("enchantment_ref")
+    return f"Enchanted item: {left} + {right or payload.get('enchantment_id')}"
+
+
 def change_summary(change) -> str:
     """Short summary of a change for the list view.
 
@@ -128,6 +178,11 @@ def change_summary(change) -> str:
             result += f", +{remaining} more"
         return result
 
+    if kind.startswith("enchantment_"):
+        return _enchantment_summary(change, payload)
+    if kind == "enchanted_item_create":
+        return _enchanted_item_summary(change, payload)
+
     # Starting equipment kinds - dispatch to kind module
     if kind in STARTING_SUMMARIES:
         result = _call_summary(kind, change)
@@ -146,6 +201,8 @@ def change_summary(change) -> str:
         parts = []
         if payload.get("lines"):
             parts.append(f"{len(payload['lines'])} stock line(s)")
+        if payload.get("enchantment_lines"):
+            parts.append(f"{len(payload['enchantment_lines'])} enchantment line(s)")
         if payload.get("buy_mode"):
             parts.append(f"buy mode → {buy_mode_label(payload['buy_mode'])}")
         if payload.get("buy_list"):

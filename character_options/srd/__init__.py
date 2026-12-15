@@ -23,6 +23,7 @@ class SrdFeature:
     choice_kind: str = ""
     choice_count: int = 0
     choice_from: tuple = ()
+    class_role: str = "any"
     options: tuple = ()
 
 

@@ -1,0 +1,2 @@
+summary = "The People page shows who has not set a password yet and whether their temporary password or sign-in link has expired. You can email them a new sign-in link from their row."
+audience = "admin"

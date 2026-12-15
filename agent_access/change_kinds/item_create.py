@@ -8,14 +8,18 @@ from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
     ITEM_FIELDS,
     active_name_clash,
+    clean_proposed_tags,
+    convert_legacy_traits,
     format_slots_text,
     format_tag_names,
     item_fields,
     item_names,
     item_slots,
     item_tag_names,
+    new_tag_names,
+    normalize_legacy_snapshot,
     replace_slots,
-    resolve_tag_names,
+    same_tag_names,
     saved_payload_to_raw,
     tags_for_apply,
     validate_coin_fields,
@@ -58,7 +62,7 @@ def validate(club, raw: dict) -> dict:
     - Coin range: coins_min_cp, coins_max_cp, coins_round_cp in copper.
       Only on a container. Errors name the field.
     """
-    raw = saved_payload_to_raw(raw)
+    raw = convert_legacy_traits(saved_payload_to_raw(raw))
     unknown = set(raw.keys()) - set(ITEM_FIELDS)
     if unknown:
         raise ChangeInvalid(f"Unknown fields: {', '.join(sorted(unknown))}")
@@ -66,7 +70,6 @@ def validate(club, raw: dict) -> dict:
     name = validate_name(raw.get("name"))
     symbol = validate_symbol(raw.get("symbol"))
     description = validate_text_field(raw.get("description"), "description")
-    traits = validate_text_field(raw.get("traits"), "traits")
     details = validate_text_field(raw.get("details"), "details")
     gm_details = validate_text_field(raw.get("gm_details"), "gm_details")
     rarity = validate_rarity(raw.get("rarity"))
@@ -107,7 +110,6 @@ def validate(club, raw: dict) -> dict:
         "name": name,
         "symbol": symbol,
         "description": description,
-        "traits": traits,
         "details": details,
         "gm_details": gm_details,
         "rarity": rarity,
@@ -128,7 +130,7 @@ def validate(club, raw: dict) -> dict:
         "leaves_behind_qty": leaves_behind_fields["leaves_behind_qty"],
     }
     if "tags" in raw:
-        cleaned["tags"] = resolve_tag_names(club, raw["tags"], "tags")
+        cleaned["tags"] = clean_proposed_tags(club, raw["tags"])
     return cleaned
 
 
@@ -143,7 +145,7 @@ def apply(change, actor):
     from items.models import Item
 
     # Use effective_payload (edited_payload if set, else payload)
-    payload = change.effective_payload or {}
+    payload = convert_legacy_traits(change.effective_payload or {})
 
     # Re-check active name clash (case-insensitive)
     clash = active_name_clash(change.club, payload["name"])
@@ -201,11 +203,14 @@ def undo(change, actor) -> None:
     # so the comparison does not refuse on a field the snapshot never recorded.
     applied_fields = dict(applied.get("fields", {}))
     applied_fields.setdefault("weight_units", 1)
+    applied_fields, applied_tags = normalize_legacy_snapshot(
+        applied_fields, applied.get("tags"), item
+    )
     if item_fields(item) != applied_fields:
         raise ChangeNotUndoable("The item was edited after it was created")
     if item_slots(item) != applied.get("slots"):
         raise ChangeNotUndoable("The item's slots were edited after it was created")
-    if "tags" in applied and item_tag_names(item) != applied["tags"]:
+    if applied_tags is not None and not same_tag_names(item_tag_names(item), applied_tags):
         raise ChangeNotUndoable("The item's tags were edited after it was created")
 
     # Check references - skip own slots
@@ -223,7 +228,7 @@ def diff(change) -> list[DiffRow]:
     value via format_coins. Slots show as before/after text lines."""
     from ledger.coins import format_coins
 
-    payload = change.effective_payload or {}
+    payload = convert_legacy_traits(change.effective_payload or {})
     rows = []
     for field in ITEM_FIELDS:
         if field in ("slots", "tags"):
@@ -256,7 +261,9 @@ def diff(change) -> list[DiffRow]:
             after = str(value) if value not in (None, "") else "—"
         rows.append(DiffRow(label=field_label(field), before="—", after=after))
 
-    rows.append(DiffRow(label="Tags", before="—", after=format_tag_names(payload.get("tags"))))
+    tags = payload.get("tags")
+    new = new_tag_names(change.club, tags) if tags else ()
+    rows.append(DiffRow(label="Tags", before="—", after=format_tag_names(tags, new)))
 
     # Slots
     slots_after = payload.get("slots", [])

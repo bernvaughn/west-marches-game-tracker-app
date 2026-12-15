@@ -103,10 +103,19 @@ def test_every_new_field_has_label_and_help():
     keys: set[str] = set()
     for name in names:
         keys |= set(tools[name].input_schema.get("properties", {}))
-    keys -= {"note", "idempotency_key", "rarity", "description", "traits", "gm_details"}
+    keys -= {"note", "idempotency_key", "rarity", "description", "gm_details"}
     keys |= {"tags", "enchantment_lines", "enchantment_choice", "base_item_id", "flat_cp"}
     for key in keys:
         assert field_label(key) != key, f"{key} has no label"
         assert field_help(key), f"{key} has no help"
     assert field_label("tags") == "Tags"
     assert field_unit("flat_cp") == "cp"
+
+
+@pytest.mark.story("A73")
+def test_propose_tools_have_no_traits():
+    tools = _tools()
+    for name in ("propose_enchantment", "propose_enchantment_update"):
+        props = tools[name].input_schema.get("properties", {})
+        assert "traits" not in props
+        assert "tags_added" in props

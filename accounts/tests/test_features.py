@@ -36,14 +36,15 @@ def test_feature_registry_order():
         "newsletter",
         "pets",
         "graveyard",
+        "multiclassing",
     ]
     assert FEATURE_KEYS == tuple(expected_order)
 
 
-def test_feature_registry_nine_keys():
-    """Exactly nine features are registered."""
-    assert len(FEATURES) == 9
-    assert len(FEATURE_KEYS) == 9
+def test_feature_registry_ten_keys():
+    """Exactly ten features are registered."""
+    assert len(FEATURES) == 10
+    assert len(FEATURE_KEYS) == 10
 
 
 def test_always_on_keys_absent():
@@ -98,7 +99,7 @@ def test_namespaces_exist():
 
 @pytest.mark.django_db
 def test_new_club_default_on(club):
-    """A newly created club has all nine features enabled."""
+    """A newly created club has all ten features enabled."""
     assert club.disabled_features == []
     enabled = enabled_features(club)
     assert enabled == list(FEATURE_KEYS)
@@ -317,7 +318,7 @@ def test_player_does_not_see_settings_link(club, player, login_client, club_feat
 def test_always_on_urls_never_refused(
     club, club_admin, login_client, club_features_off, url_name, url_kwargs, expect_redirect
 ):
-    """Always-on URLs return 200 (or redirect) even when all nine features are off."""
+    """Always-on URLs return 200 (or redirect) even when all ten features are off."""
     club_features_off(club, *FEATURE_KEYS)
     client = login_client(club_admin)
     url = reverse(url_name, kwargs={"club_slug": club.slug, **url_kwargs})

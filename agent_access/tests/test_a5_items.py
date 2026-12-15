@@ -104,7 +104,7 @@ def edited(**kw):
     data = {
         "name": "Moon Gem",
         "description": "d",
-        "traits": "glows",
+        "tags": "glows",
         "details": "x",
         "value_pp": "",
         "value_gp": "2",
@@ -125,7 +125,8 @@ def test_approve_creates_one_item(login, club, request, who):
     p.refresh_from_db()
     item = Item.objects.get(name="Moon Gem")
     assert p.status == "approved" and p.approved_item == item
-    assert (item.club, item.traits, item.value_cp) == (club, "glows", 205)
+    assert (item.club, item.value_cp) == (club, 205)
+    assert [t.name for t in item.tags.all()] == ["glows"]
 
 
 def test_approve_name_clash(login, club, club_admin, item):
@@ -174,3 +175,85 @@ def test_escaped(login, club, club_admin):
     for u in (url(club, "proposed_items"), url(club, "proposed_item_detail", p.pk)):
         body = c.get(u).content.decode()
         assert "<script>x" not in body and "&lt;script&gt;" in body
+
+
+def _migration_helper():
+    import importlib
+
+    return importlib.import_module("agent_access.migrations.0011_proposeditem_tags").proposal_tags
+
+
+@pytest.mark.story("A73")
+def test_migration_proposal_tags():
+    proposal_tags = _migration_helper()
+    assert proposal_tags("", "d") == ([], "d")
+    assert proposal_tags("glows, Cold", "d") == (["glows", "Cold"], "d")
+    tags, desc = proposal_tags("Thrown (range 20/60)", "Base")
+    assert tags == ["Thrown"] and desc == "Base\n\nrange 20/60"
+    long = "x" * 41
+    tags, desc = proposal_tags(long, "")
+    assert long not in tags and long in desc
+    assert proposal_tags("Fire, fire", "") == (["Fire"], "")
+
+
+@pytest.mark.story("A73")
+def test_edit_stores_tags(login, club, club_admin):
+    from items.models import ItemTag
+
+    ItemTag.objects.create(club=club, name="Cold")
+    p = make(club)
+    c = login(club_admin)
+    r = c.post(url(club, "proposed_item_detail", p.pk), edited(tags="Fire, fire, cold"))
+    assert r.status_code == 302
+    p.refresh_from_db()
+    assert p.tags == ["Fire", "Cold"]
+
+
+@pytest.mark.story("A73")
+def test_edit_rejects_retired_and_long_tags(login, club, club_admin):
+    from items.models import ItemTag
+
+    ItemTag.objects.create(club=club, name="Old", retired=True)
+    p = make(club)
+    c = login(club_admin)
+    for bad in ("Old", "x" * 41):
+        r = c.post(url(club, "proposed_item_detail", p.pk), edited(tags=bad))
+        assert r.status_code == 200
+        assert "tags" in r.context["form"].errors
+
+
+@pytest.mark.story("A73")
+def test_detail_marks_new_tags(login, club, club_admin):
+    from items.models import ItemTag
+
+    ItemTag.objects.create(club=club, name="Cold")
+    p = make(club, tags=["Cold", "Zzz"])
+    r = login(club_admin).get(url(club, "proposed_item_detail", p.pk))
+    rows = {row["name"]: row["new"] for row in r.context["tag_rows"]}
+    assert rows == {"Cold": False, "Zzz": True}
+    assert ItemTag.objects.filter(club=club).count() == 1
+
+
+@pytest.mark.story("A73")
+def test_approve_creates_missing_tags_once(login, club, club_admin):
+    from items.models import ItemTag
+
+    ItemTag.objects.create(club=club, name="Cold")
+    p = make(club)
+    c = login(club_admin)
+    u = url(club, "proposed_item_approve", p.pk)
+    assert c.post(u, edited(tags="Zzz, cold")).status_code == 302
+    assert c.post(u, edited(tags="Zzz, cold")).status_code == 302
+    assert ItemTag.objects.filter(club=club).count() == 2
+    item = Item.objects.get(name="Moon Gem")
+    assert sorted(t.name for t in item.tags.all()) == ["Cold", "Zzz"]
+
+
+@pytest.mark.story("A73")
+def test_mcp_list_proposed_items_returns_tags(call, gm_connection, club):
+    _, secret = gm_connection
+    make(club, tags=["glows"])
+    err, res = call(secret, "list_proposed_items")
+    assert not err
+    row = res["structuredContent"]["proposed_items"][0]
+    assert row["tags"] == ["glows"] and "traits" not in row

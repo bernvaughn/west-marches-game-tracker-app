@@ -1,0 +1,5 @@
+summary = "Old-style item proposals now use tags instead of traits. A new tag name is created when you approve the item."
+audience = "admin"
+stories = ["A73"]
+agent_tools = ["list_proposed_items"]
+agent_fields = ["list_proposed_items.tags"]

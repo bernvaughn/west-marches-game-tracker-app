@@ -1,4 +1,4 @@
-{% load accounts_tags %}
+{% load accounts_tags trait_tags %}
 
 {% if gated_retired_tags %}
 {% include "components/alert.html" with level="warning" title="Retired tags still in use" text="The following retired tags still gate adventure choices. They remain evaluated and cannot be retired or deleted until the gate is changed." %}
@@ -20,7 +20,7 @@
       {% for tag in tags %}
       <tr>
         <td>
-          {{ tag.name }}
+          {% tag_pills tag %}
           {% if tag.retired %}
           {% include "components/badge.html" with status="neutral" text="Retired" %}
           {% endif %}
@@ -35,8 +35,8 @@
                data-app-modal
                class="btn btn-sm btn-outline-secondary"
                data-wm-tooltip
-               title="Rename {{ tag }}"
-               aria-label="Rename {{ tag }}">
+               title="Edit {{ tag }}"
+               aria-label="Edit {{ tag }}">
               {% include "components/icon.html" with name="pencil" %}
             </a>
 

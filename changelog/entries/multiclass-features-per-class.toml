@@ -1,0 +1,3 @@
+summary = "A character with more than one class now shows each class's features, choices and subclass up to the level in that class. The first class gives its full traits and an added class gives its multiclass traits."
+audience = "everyone"
+stories = ["U353", "U354"]

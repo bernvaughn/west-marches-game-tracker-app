@@ -64,6 +64,7 @@ DRUID = SrdClass(
                 "religion",
                 "survival",
             ),
+            class_role="first",
         ),
         _f(
             "Spellcasting",
@@ -219,6 +220,7 @@ FIGHTER = SrdClass(
                 "perception",
                 "survival",
             ),
+            class_role="first",
         ),
         SrdFeature(
             "Fighting Style",
@@ -356,6 +358,7 @@ MONK = SrdClass(
             choice_kind="skill",
             choice_count=2,
             choice_from=("acrobatics", "athletics", "history", "insight", "religion", "stealth"),
+            class_role="first",
         ),
         _f(
             "Martial Arts",

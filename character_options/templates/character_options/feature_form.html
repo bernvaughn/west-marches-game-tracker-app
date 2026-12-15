@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=source.name back_url=list_url back_label="Features" %}
+
+<form method="post" class="wm-form" novalidate>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+
+  <fieldset class="mb-4">
+    <legend class="h5">Basics</legend>
+    {% for field in form %}{% if field.name == "name" or field.name == "level" or field.name == "description" %}
+    <div class="mb-3">
+      <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+      {{ field }}
+      {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
+    </div>
+    {% endif %}{% endfor %}
+    {% if form.show_class_role %}
+    <div class="mb-3">
+      <label for="{{ form.class_role.id_for_label }}" class="form-label">{{ form.class_role.label }}</label>
+      {{ form.class_role }}
+      <div id="id_class_role_help" class="form-text">{{ form.class_role.help_text }}</div>
+      {% if form.class_role.errors %}<div class="text-danger mt-1">{{ form.class_role.errors }}</div>{% endif %}
+    </div>
+    {% endif %}
+  </fieldset>
+
+  <fieldset class="mb-4">
+    <legend class="h5">Grants</legend>
+    {% for field in form %}{% if field.name == "grants_skills" or field.name == "grants_saves" %}
+    <fieldset class="mb-3">
+      <legend class="form-label fs-6">{{ field.label }}</legend>
+      {{ field }}
+      {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
+    </fieldset>
+    {% endif %}{% endfor %}
+  </fieldset>
+
+  <fieldset class="mb-4">
+    <legend class="h5">Choice</legend>
+    {% for field in form %}{% if field.name == "choice_kind" or field.name == "choice_count" %}
+    <div class="mb-3">
+      <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+      {{ field }}
+      {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
+    </div>
+    {% endif %}{% endfor %}
+    <fieldset class="mb-3" data-choice-for="skill expertise">
+      <legend class="form-label fs-6">{{ form.choice_from_skills.label }}</legend>
+      {{ form.choice_from_skills }}
+      {% if form.choice_from_skills.errors %}<div class="text-danger mt-1">{{ form.choice_from_skills.errors }}</div>{% endif %}
+    </fieldset>
+    <fieldset class="mb-3" data-choice-for="feat">
+      <legend class="form-label fs-6">{{ form.choice_from_feats.label }}</legend>
+      {{ form.choice_from_feats }}
+      {% if form.choice_from_feats.errors %}<div class="text-danger mt-1">{{ form.choice_from_feats.errors }}</div>{% endif %}
+    </fieldset>
+  </fieldset>
+
+  <div class="wm-form-actions mt-3">
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a class="btn btn-outline-secondary" href="{{ list_url }}">Cancel</a>
+  </div>
+</form>
+
+<section id="feature-options-section" class="mt-5" data-choice-for="option">
+  <h2 class="h5">Options</h2>
+  {% if is_create %}
+  <p class="text-muted">Save the feature, then add its options.</p>
+  {% else %}
+  {% include "character_options/_feature_options.html" %}
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_scripts %}<script src="{% static 'js/feature_form.js' %}" defer></script>{% endblock %}

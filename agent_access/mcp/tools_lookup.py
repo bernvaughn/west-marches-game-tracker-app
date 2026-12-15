@@ -4,15 +4,16 @@ downtime actions (stories A2, A27, A28)."""
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.utils import timezone
 
 from accounts.permissions import can_see_gm_details
 from items.coin_range import format_coin_range
 from items.containers import loot_preview
-from items.models import ContainerSlot, ContainerSlotOption, Item
+from items.models import ContainerSlot, ContainerSlotOption, Item, ItemTag
 from items.weights import format_item_weight
 from ledger.coins import format_coins
+from player_characters.classes import class_summary, prefetch_classes
 from player_characters.models import Character
 from quests.models import Quest
 
@@ -56,13 +57,15 @@ def list_characters(ctx, search: str = "", include_archived: bool = False) -> di
     `search` is an optional case-insensitive part of the name; an empty
     search returns every character. Only this club's characters are
     returned. Each row has `id`, `name`, `owner_display_name`, `status`
-    ("archived", "dead", or "living"), and `died_on` (ISO date or null).
+    ("archived", "dead", or "living"), and `died_on` (ISO date or null),
+    `level` (total level, may be null) and `class_summary` (for example
+    "Fighter 3 / Wizard 2"; "" with no class).
     Use the returned `id` in `propose_awards`.
 
     By default archived characters are excluded. Pass `include_archived=true`
     to include them.
     """
-    qs = Character.objects.for_club(ctx.club).select_related("owner__user")
+    qs = prefetch_classes(Character.objects.for_club(ctx.club).select_related("owner__user"))
     if not include_archived:
         qs = qs.not_archived()
     search = (search or "").strip()
@@ -76,6 +79,8 @@ def list_characters(ctx, search: str = "", include_archived: bool = False) -> di
                 "owner_display_name": c.owner.user.display_name,
                 "status": character_status(c),
                 "died_on": c.died_on.isoformat() if c.died_on else None,
+                "level": c.level,
+                "class_summary": class_summary(c),
             }
             for c in qs.order_by("name", "pk")
         ]
@@ -161,7 +166,7 @@ def search_items(
     """Search this club's item catalogue. Retired items are never listed.
 
     `query` is a case-insensitive match on item name, description or
-    traits; an empty query returns all items. `limit` is clamped to 1..100
+    tag names; an empty query returns all items. `limit` is clamped to 1..100
     (default 25). `offset` defaults to 0; a negative offset is treated as 0.
     Results are ordered by name then id, so paging is stable: repeat with
     `offset += limit` until `has_more` is false to page to the end. The
@@ -173,7 +178,7 @@ def search_items(
     `max_value_cp` are coin amounts in copper (5 gp is 500 cp), and
     `no_weight=true` matches items with no weight set.
 
-    Each row has `id`, `name`, `description`, `traits`, `value_cp`, `value`
+    Each row has `id`, `name`, `description`, `value_cp`, `value`
     (formatted coins), `is_container` (bool), `no_starting_equipment` (bool),
     for containers `loot` (preview rows from loot_preview with unknowns
     masked), and `coins_min_cp`, `coins_max_cp`, `coins_round_cp` (int or
@@ -225,9 +230,8 @@ def search_items(
     qs = Item.objects.for_club(ctx.club).filter(retired=False)
     query = (query or "").strip()
     if query:
-        qs = qs.filter(
-            Q(name__icontains=query) | Q(description__icontains=query) | Q(traits__icontains=query)
-        )
+        tag_match = Exists(ItemTag.objects.filter(items=OuterRef("pk"), name__icontains=query))
+        qs = qs.filter(Q(name__icontains=query) | Q(description__icontains=query) | tag_match)
     if rarity:
         qs = qs.filter(rarity=rarity)
     if magic_type:
@@ -268,7 +272,6 @@ def search_items(
             "id": item.pk,
             "name": item.name,
             "description": item.description,
-            "traits": item.traits,
             "gm_details": item.gm_details,
             "value_cp": item.value_cp,
             "value": format_coins(item.value_cp),
@@ -561,7 +564,6 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "name": item.name,
         "symbol": item.symbol,
         "description": item.description,
-        "traits": item.traits,
         "details": item.details,
         "rarity": item.rarity,
         "magic_type": item.magic_type,

@@ -51,7 +51,6 @@ def test_full_payload_is_cleaned(club, tags):
             "flat_cp": 250,
             "rarity": "rare",
             "description": "Burns.",
-            "traits": "fire,  magic",
             "gm_details": "Secret.",
             "tags_added": ["weapon"],
             "tags_removed": [],
@@ -66,7 +65,6 @@ def test_full_payload_is_cleaned(club, tags):
     )
     assert set(cleaned) == set(ENCHANTMENT_FIELDS)
     assert cleaned["name_pattern"] == "{base} of Fire"
-    assert cleaned["traits"] == "fire, magic"
     assert cleaned["tags_added"] == ["Weapon"]
     assert cleaned["require_any"] == ["Armor", "Magic"]
     assert cleaned["choices"] == ["Fire", "Cold"]

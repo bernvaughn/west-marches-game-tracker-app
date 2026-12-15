@@ -9,6 +9,7 @@ from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
 from .leaves_behind import validate_leaves_behind_qty, validate_leaves_behind_target
 from .magic_types import MagicType
 from .rarity import GROUPS, MAGIC
+from .traits import PALETTE, default_color
 
 
 class Item(models.Model):
@@ -18,7 +19,6 @@ class Item(models.Model):
     name = models.CharField(max_length=200)
     symbol = models.CharField(max_length=8, blank=True)
     description = models.TextField(blank=True)
-    traits = models.TextField(blank=True)
     details = models.TextField(blank=True)
     gm_details = models.TextField(
         blank=True,
@@ -323,6 +323,7 @@ class ItemTag(models.Model):
         related_name="item_tags",
     )
     name = models.CharField(max_length=40)
+    color = models.CharField(max_length=10, blank=True, default="", choices=PALETTE)
     retired = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
 
@@ -344,6 +345,12 @@ class ItemTag(models.Model):
     def save(self, *args, **kwargs):
         self.name = self.name.strip()
         super().save(*args, **kwargs)
+
+    @property
+    def pill_color(self):
+        """The chosen palette key, or the stable default for the name (U361)."""
+
+        return self.color or default_color(self.name)
 
 
 class Enchantment(models.Model):
@@ -376,7 +383,6 @@ class Enchantment(models.Model):
         help_text="Magic rarity of the generated item. Blank means no rarity.",
     )
     description = models.TextField(blank=True)
-    traits = models.TextField(blank=True)
     gm_details = models.TextField(
         blank=True,
         verbose_name="GM-only details",

@@ -39,6 +39,7 @@ def propose_option_feature(
     choice_count: int = 0,
     choice_from: list[str] | None = None,
     options: list[dict[str, str]] | None = None,
+    class_role: str = "any",
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -57,6 +58,8 @@ def propose_option_feature(
     `choice_from` holds skill keys for skill and expertise, feat categories
     for feat, and is empty for option and subclass; empty means any.
     `options` is a list of {name, description} for choice_kind option.
+    `class_role` is any, first (first class only) or added (added by
+    multiclassing). It is only allowed on a class feature.
     character_options.rules.validate_feature is the shared check.
 
     Limits: name 80 chars, description 4000 chars, option description 1000
@@ -81,6 +84,7 @@ def propose_option_feature(
             "choice_count": choice_count,
             "choice_from": choice_from,
             "options": options,
+            "class_role": class_role,
         },
         note,
         idempotency_key,
@@ -103,6 +107,7 @@ def propose_option_feature_update(
     choice_count: int | None = None,
     choice_from: list[str] | None = None,
     options: list[dict[str, str]] | None = None,
+    class_role: str | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -122,6 +127,8 @@ def propose_option_feature_update(
     `choice_from` holds skill keys for skill and expertise, feat categories
     for feat, and is empty for option and subclass; empty means any.
     `options` is a list of {name, description} for choice_kind option.
+    `class_role` is any, first (first class only) or added (added by
+    multiclassing). It is only allowed on a class feature.
     character_options.rules.validate_feature is the shared check.
 
     Limits: name 80 chars, description 4000 chars, option description 1000
@@ -145,6 +152,7 @@ def propose_option_feature_update(
             "choice_count": choice_count,
             "choice_from": choice_from,
             "options": options,
+            "class_role": class_role,
         },
         note,
         idempotency_key,

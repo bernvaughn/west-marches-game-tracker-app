@@ -13,7 +13,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.story("U323")]
 
 @pytest.fixture
 def tagged(club):
-    item = Item.objects.create(club=club, name="Thing", value_cp=10, traits="OldTrait")
+    item = Item.objects.create(club=club, name="Thing", value_cp=10)
     item.tags.add(ItemTagFactory.create(club, "zeta"), ItemTagFactory.create(club, "Alpha"))
     return item
 
@@ -31,8 +31,9 @@ def test_details_body(tagged):
 
 def test_item_card(tagged):
     html = card_html(tagged)
-    assert "Tags" in html and "Alpha, zeta" in html
-    assert "OldTrait" not in html and "wm-trait" not in html
+    assert "Tags" in html and "OldTrait" not in html
+    assert html.index("Alpha") < html.index("zeta")
+    assert html.count("wm-trait ") == 2
 
 
 def test_catalogue(login, club, player, tagged):

@@ -19,7 +19,6 @@ def _make_item(club, **kw):
         "name": "Grandfather Clock",
         "symbol": "GC",
         "description": "A fine antique clock.",
-        "traits": "ornate",
         "details": "Chimes on the hour.",
         "value_cp": 30000,  # 300 gp
         "rarity": "uncommon",

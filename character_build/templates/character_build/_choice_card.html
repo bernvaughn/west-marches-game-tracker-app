@@ -1,0 +1,40 @@
+{% with form=card.form feature=card.feature %}
+<form method="post" action="#{{ card.anchor }}" id="{{ card.anchor }}" class="wm-choice-card wm-form">
+  {% csrf_token %}
+  <input type="hidden" name="feature" value="{{ feature.pk }}">
+  <input type="hidden" name="slot" value="{{ card.slot }}">
+  <fieldset>
+    <legend>
+      {{ feature.name }}{% if feature.choice_count > 1 %} <small>(choice {{ card.number }} of {{ feature.choice_count }})</small>{% endif %}
+      {% if card.source %}<small class="text-muted d-block">{{ card.source }}</small>{% endif %}
+    </legend>
+    {% if feature.description %}<p>{{ feature.description|linebreaksbr }}</p>{% endif %}
+    {% if form.non_field_errors or form.errors %}
+    <div class="alert alert-danger" role="alert" id="{{ card.anchor }}-errors">
+      {% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}
+      {% for e in form.value.errors %}<div>{{ e }}</div>{% endfor %}
+      {% for e in form.note.errors %}<div>{{ e }}</div>{% endfor %}
+    </div>
+    {% endif %}
+    {% if form.fields.value.widget.input_type == "radio" %}
+    <div role="radiogroup" aria-label="{{ feature.name }}" {% if form.errors %}aria-describedby="{{ card.anchor }}-errors"{% endif %}>
+      {% for radio in form.value %}
+      <div class="form-check wm-choice-option">
+        {{ radio.tag }}
+        <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+        {% if card.show_descriptions %}{% for a in card.allowed %}{% if a.key == radio.data.value %}{% if a.value.description %}<small class="text-muted d-block">{{ a.value.description|linebreaksbr }}</small>{% endif %}{% endif %}{% endfor %}{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <label for="{{ form.value.id_for_label }}">{{ form.value.label }}</label>
+    {{ form.value }}
+    {% endif %}
+    <div class="mt-2">
+      <label for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
+      {{ form.note }}
+    </div>
+    <button type="submit" class="btn btn-primary mt-2">Save</button>
+  </fieldset>
+</form>
+{% endwith %}

@@ -1,0 +1,30 @@
+{% load accounts_tags %}
+{% include "components/card_open.html" with title=preview.title %}
+{% if preview.status_text %}<p>{% include "components/badge.html" with status="neutral" text=preview.status_text %}</p>{% endif %}
+{% if preview.changed %}<p><strong>Changed in this proposal:</strong> {{ preview.changed|join:", " }}</p>{% endif %}
+<dl class="wm-dl">
+  <dt>Name pattern</dt><dd>{{ preview.state.name_pattern }}</dd>
+  {% if preview.state.rarity %}<dt>Rarity</dt><dd>{{ preview.state.rarity }}</dd>{% endif %}
+  <dt>Flat price</dt><dd>{{ preview.flat_price }}</dd>
+  {% for label, names in preview.tag_rows %}<dt>{{ label }}</dt><dd><span class="wm-badge-row">{% for name in names %}{% include "components/badge.html" with status="neutral" text=name %}{% endfor %}</span></dd>{% endfor %}
+  {% if preview.choices %}<dt>{{ preview.state.choice_label|default:"Choice" }}</dt><dd>{{ preview.choices|join:", " }}</dd>{% endif %}
+  {% if preview.state.no_starting_equipment %}<dt>Starting equipment</dt><dd>Not allowed</dd>{% endif %}
+  {% if preview.state.cannot_be_removed %}<dt>Cannot be removed</dt><dd>Yes</dd>{% endif %}
+  {% if preview.state.description %}<dt>Description</dt><dd>{{ preview.state.description|linebreaks }}</dd>{% endif %}
+  <dt>Example</dt>
+  <dd>
+    {% if preview.example_base %}
+      {{ preview.example_name }} on {{ preview.example_base.name }}, {{ preview.example_price }}
+      {% if preview.old_example_name %}<br><span class="text-muted">Before: {{ preview.old_example_name }}</span>{% endif %}
+    {% else %}
+      No eligible base item in this club yet.
+    {% endif %}
+  </dd>
+  <dt>Eligible base items</dt><dd>{{ preview.eligible_count }}</dd>
+  {% if preview.counts %}<dt>Generated items</dt><dd>{{ preview.counts.generated_items|default:0 }}{% if preview.is_update %} (re-synced on approval){% endif %}</dd>
+  <dt>Shop lines</dt><dd>{{ preview.counts.shop_lines|default:0 }}</dd>{% endif %}
+</dl>
+{% if preview.gm_details %}{% can_see_gm_details_tag as can_see_gm %}{% if can_see_gm %}
+<dl class="wm-dl"><dt>GM-only details</dt><dd>{{ preview.gm_details|linebreaks }}</dd></dl>
+{% endif %}{% endif %}
+{% include "components/card_close.html" %}

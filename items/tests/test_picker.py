@@ -79,12 +79,6 @@ def test_search_one_char_word_skips_tags(club, membership):
 
 
 @pytest.mark.story("U323")
-def test_search_ignores_traits_column(club, membership):
-    Item.objects.create(club=club, name="Sword", traits="fire", value_cp=10)
-    assert list(search_items(club, membership, "fire")) == []
-
-
-@pytest.mark.story("U323")
 def test_search_tag_is_club_scoped(club, other_club, membership):
     tag = ItemTag.objects.create(club=other_club, name="fire")
     other = Item.objects.create(club=other_club, name="Sword", value_cp=10)

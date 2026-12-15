@@ -10,6 +10,7 @@ from player_characters.stats.viewer import Viewer
 def build(club: Club, viewer: Viewer) -> dict | None:
     """Top 10 most common species / class pairs.
 
+    Pairs use the first class only (U358).
     A character shows up only when it has both a species and a class.
     """
     pairs: list[str] = []

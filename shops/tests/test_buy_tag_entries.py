@@ -43,12 +43,6 @@ def test_item_tagged_later_is_bought(shop, item, gem_tag):
     assert shop_buys(shop, item)
 
 
-def test_traits_text_never_matches(shop, club, gem_tag):
-    ShopBuyTagEntry.objects.create(shop=shop, tag=gem_tag)
-    opal = Item.objects.create(club=club, name="Opal", value_cp=50, traits="Gem")
-    assert not shop_buys(shop, opal)
-
-
 def test_retired_tag_keeps_entry_and_matches_nothing(shop, ruby, gem_tag):
     ShopBuyTagEntry.objects.create(shop=shop, tag=gem_tag, buy_percent=80)
     gem_tag.retired = True

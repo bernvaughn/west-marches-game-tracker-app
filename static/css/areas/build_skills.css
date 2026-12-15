@@ -1,1 +1,25 @@
-/* Styles for build_skills. A later slice fills this in. */
+/* U323, U324: skills and saves box. */
+.wm-build-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--wm-space-2); }
+.wm-build-head .wm-sheet-box-title { flex: 1 1 auto; }
+.wm-build-bonus { margin: var(--wm-space-1) 0; }
+.wm-build-rows { list-style: none; margin: 0; padding: 0; }
+.wm-build-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--wm-space-2);
+  align-items: baseline; padding: 2px 0; border-bottom: 1px solid var(--wm-border); break-inside: avoid;
+  overflow-wrap: anywhere;
+}
+.wm-build-abil { color: var(--wm-text-muted); font-size: var(--wm-text-sm); text-decoration: none; margin-left: .25rem; }
+.wm-build-mod { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; min-width: 2.5rem; }
+.wm-build-mark { font-size: var(--wm-text-sm); min-width: 5rem; text-align: right; font-weight: 600; }
+.wm-build-src { grid-column: 1 / -1; color: var(--wm-text-muted); font-size: var(--wm-text-sm); }
+@media (min-width: 768px) {
+  .wm-build-saves, .wm-build-skill-list { columns: 2; column-gap: var(--wm-space-4, 1.5rem); }
+}
+.wm-build-set { margin-bottom: var(--wm-space-3); }
+.wm-build-set legend { font-size: var(--wm-text-base, 1rem); font-weight: 600; }
+.wm-build-set-row { display: grid; grid-template-columns: 1fr; gap: var(--wm-space-1); padding: var(--wm-space-1) 0; border-bottom: 1px solid var(--wm-border); }
+@media (min-width: 576px) { .wm-build-set-row { grid-template-columns: 12rem 10rem 1fr; align-items: start; } }
+@media print {
+  .wm-build-skills, .wm-build-skills * { color: #000 !important; background: none !important; }
+  .wm-build-row { border-bottom-color: #000; }
+}

@@ -3,7 +3,7 @@
 from collections import defaultdict
 
 from django.http import Http404, HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 
 from accounts.dashboard_providers import (
@@ -13,9 +13,10 @@ from accounts.dashboard_providers import (
     provider_enabled,
 )
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
-from accounts.scoping import club_get_object_or_404
+from accounts.scoping import club_get_object_or_404, club_queryset
 from downtime.models import DowntimePointEntry
 from ledger.models import LedgerEntry
+from player_characters.classes import prefetch_classes
 from player_characters.models import Character
 from player_characters.selection import selected_character
 from player_characters.sheet import xp_progress
@@ -23,6 +24,11 @@ from player_characters.sheet import xp_progress
 # =============================================================================
 # Dashboard Context Building (Uses Unified Provider System)
 # =============================================================================
+
+
+def _with_classes(character):
+    """Reload a character with its class rows loaded, so class_summary is query free."""
+    return prefetch_classes(Character.objects.filter(pk=character.pk)).get()
 
 
 def _get_dashboard_context(request, club, character, membership):
@@ -147,9 +153,11 @@ def player_dashboard(request, club_slug):
             {
                 "club": club,
                 "membership": membership,
+                "characters": prefetch_classes(membership.characters.all()),
             },
         )
 
+    character = _with_classes(character)
     ctx = _get_dashboard_context(request, club, character, membership)
     return render(request, "accounts/dashboard.html", ctx)
 
@@ -168,6 +176,7 @@ def dashboard_partial(request, club_slug, provider_key):
 
     if character is None:
         raise Http404("No character selected.")
+    character = _with_classes(character)
 
     provider = get_provider(provider_key)
     if provider is None:
@@ -193,7 +202,7 @@ def dashboard_partial(request, club_slug, provider_key):
 def character_preview(request, club_slug, pk):
     """Character preview endpoint returning JSON for tooltip."""
     membership = request.membership
-    character = club_get_object_or_404(request, Character, pk=pk)
+    character = get_object_or_404(prefetch_classes(club_queryset(request, Character)), pk=pk)
 
     # Verify ownership
     if character.owner_id != membership.id:
@@ -206,7 +215,7 @@ def character_preview(request, club_slug, pk):
         {
             "name": character.name,
             "level": character.level,
-            "char_class": character.char_class,
+            "char_class": character.class_summary,
             "species": character.species,
             "coins_available": stats["coin_summary"].available,
             "junk_count": stats["junk_count"],

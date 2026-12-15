@@ -22,7 +22,12 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     "new_name": ("New name", "Up to 200 characters.", None),
     "symbol": ("Symbol", "Short symbol or abbreviation, up to 8 characters.", None),
     "description": ("Description", "Up to 5000 characters.", None),
-    "traits": ("Traits", "Up to 5000 characters.", None),
+    "tags": (
+        "Tags",
+        "Tag names, 1-40 characters each. A new name becomes a tag only when an admin "
+        "approves. List with list_item_tags.",
+        None,
+    ),
     "details": ("Details", "Up to 5000 characters.", None),
     "gm_details": (
         "GM-only details",
@@ -156,7 +161,6 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
     ),
     "action": ("Action", "Type of stock change: add, change, or remove.", None),
     # Enchantments
-    "tags": ("Tags", "Names of existing club tags. List with list_item_tags.", None),
     "name_pattern": (
         "Name pattern",
         "Result name with {base} once, for example {base} +1. Up to 200 characters.",

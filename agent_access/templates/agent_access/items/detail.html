@@ -10,6 +10,7 @@
   <form class="wm-form" method="post">
     {% csrf_token %}
     {{ form }}
+    {% if tag_rows %}<p class="text-muted small">Tags: {% for r in tag_rows %}{{ r.name }}{% if r.new %} <span class="badge text-bg-secondary">new</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}. New tags are created when you approve.</p>{% endif %}
     <div class="wm-form-actions">
       <button class="btn btn-outline-secondary" type="submit">Save changes</button>
       <button class="btn btn-primary wm-agent-approve" type="submit" formaction="{% url 'agent_access:proposed_item_approve' club.slug p.pk %}">Approve</button>
@@ -22,7 +23,7 @@
 {% include "components/card_open.html" with title="Details" %}
   <dl class="wm-dl">
     <dt>Description</dt><dd>{{ p.description|default:"—" }}</dd>
-    <dt>Traits</dt><dd>{{ p.traits|default:"—" }}</dd>
+    <dt>Tags</dt><dd>{% for r in tag_rows %}{{ r.name }}{% if r.new %} (new){% endif %}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</dd>
     <dt>Details</dt><dd>{{ p.details|default:"—" }}</dd>
     {% if p.gm_details %}<dt>GM-only details</dt><dd>{{ p.gm_details|default:"—" }}</dd>{% endif %}
     <dt>Value</dt><dd>{% if p.value_cp %}{{ p.value_cp|coins }}{% else %}—{% endif %}</dd>

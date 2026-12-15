@@ -23,9 +23,7 @@ def batch_with_lines(club, game_master, gm_connection, character):
     )
 
     # Catalogue item with value
-    item_with_value = Item.objects.create(
-        club=club, name="Gold Gem", value_cp=500, traits="sparkly"
-    )
+    item_with_value = Item.objects.create(club=club, name="Gold Gem", value_cp=500)
 
     # Stacked item with value per unit
     stacked_item = Item.objects.create(
@@ -35,7 +33,6 @@ def batch_with_lines(club, game_master, gm_connection, character):
         value_units=50,
         unit_name="ft",
         is_stacked=True,
-        traits="hempen",
     )
 
     # Item with no value

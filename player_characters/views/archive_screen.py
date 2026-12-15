@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from accounts.models import Membership
 from accounts.permissions import club_member_required, is_club_admin, is_game_master
+from player_characters.classes import prefetch_classes
 from player_characters.models import Character
 
 
@@ -20,7 +21,7 @@ def archived(request, club_slug):
     sees_all = is_club_admin(user, club) or is_game_master(user, club)
 
     qs = (
-        Character.objects.filter(club=club, archived_at__isnull=False)
+        prefetch_classes(Character.objects.filter(club=club, archived_at__isnull=False))
         .select_related("owner__user")
         .order_by("-archived_at", "name")
     )
