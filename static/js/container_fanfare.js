@@ -1,6 +1,6 @@
 /* Container fanfare animation (S2): items pop out of the opened container.
    - Container icon pops large in the middle.
-   - Item icons pop out one by one (~250 ms apart) with small bounce along slightly different arcs.
+   - Item icons pop out one by one (~250 ms apart) with small bounce and fall into a centred row below the container.
    - Items settle into the row with name and quantity fading in.
    - "Replay" button replays the animation from the same stored data (never calls the server).
    - Sound toggle (off by default), choice remembered in localStorage key "containerFanfareSound".
@@ -23,6 +23,7 @@
   var SOUND_KEY = "containerFanfareSound";
   var REDUCED_MQ = "(prefers-reduced-motion: reduce)";
   var STAGGER_MS = 250;
+  var ITEM_MS = 650;
   var RUN_ATTR = "data-wm-fanfare-run";
   var IN_FLIGHT = new Map(); // root => {timer, items, handler} for the in-flight run
   var AUDIO_CTX = null;
@@ -133,20 +134,26 @@
     return parts.join(" ");
   }
 
-  function showFinalRow(root) {
+  /* End of a motion run: clear the armed state; the icon stays above the row. */
+  function settle(root) {
     root.classList.remove(ARMED_CLASS);
     var items = root.querySelectorAll("[" + REVEAL_ITEM_ATTR + "]");
     items.forEach(function (item) {
       item.style.opacity = "";
       item.style.transform = "";
       item.style.removeProperty("--wm-fanfare-i");
-      item.style.removeProperty("--wm-fanfare-angle");
-      item.style.removeProperty("--wm-fanfare-distance");
+      item.style.removeProperty("--wm-fanfare-dx");
+      item.style.removeProperty("--wm-fanfare-dy");
     });
-    var containerIcon = root.querySelector("." + CONTAINER_ICON_CLASS);
-    if (containerIcon) containerIcon.style.display = "none";
     var reveal = root.querySelector("[" + REVEAL_ATTR + "]");
     if (reveal) reveal.style.display = "";
+  }
+
+  /* Reduced motion and mq change: hide the icon too, show the row at once. */
+  function showFinalRow(root) {
+    settle(root);
+    var containerIcon = root.querySelector("." + CONTAINER_ICON_CLASS);
+    if (containerIcon) containerIcon.style.display = "none";
   }
 
   function cancelFanfareRun(root) {
@@ -188,28 +195,38 @@
     var run = (parseInt(root.getAttribute(RUN_ATTR) || "0", 10) || 0) + 1;
     root.setAttribute(RUN_ATTR, String(run));
 
-    /* Prepare the stage: show container icon large in middle.
-       Do NOT hide the reveal row: items inside a `display: none` parent never
-       animate, so animationend never fires and showFinalRow() is never called.
-       Items are position: absolute while armed, so the reveal box collapses
-       by itself while they pop out. */
+    /* Prepare the stage: show the container icon, then measure where each
+       item sits in its final row. Offsets ignore transforms, so leftovers from
+       container_open.js or a Replay mid-run cannot skew them. */
+    root.classList.remove(ARMED_CLASS);
     if (containerIconEl) {
       containerIconEl.style.display = "block";
       containerIconEl.style.fontSize = "clamp(4rem, 15vw, 8rem)";
+      containerIconEl.style.animation = "none";
     }
-
-    /* Arm for animation (CSS animations will run). */
-    root.classList.remove(ARMED_CLASS);
-    root.offsetHeight; // force reflow for replay
-    items.forEach(function (item, index) {
-      item.style.setProperty("--wm-fanfare-i", index);
-      // Slightly different arc for each item
-      var angle = -60 + (index * 25) % 120; // -60 to +60 degrees spread
-      var distance = 180 + (index * 30) % 100; // 180-280px spread
-      item.style.setProperty("--wm-fanfare-angle", angle + "deg");
-      item.style.setProperty("--wm-fanfare-distance", distance + "px");
+    items.forEach(function (item) {
       item.style.opacity = "";
       item.style.transform = "";
+      item.style.removeProperty("--wm-fanfare-dx");
+      item.style.removeProperty("--wm-fanfare-dy");
+    });
+    root.offsetHeight; // force reflow: layout without armed state
+    if (containerIconEl) containerIconEl.style.animation = "";
+    var originX;
+    var originY;
+    if (containerIconEl) {
+      originX = containerIconEl.offsetLeft + containerIconEl.offsetWidth / 2;
+      originY = containerIconEl.offsetTop + containerIconEl.offsetHeight;
+    } else {
+      originX = reveal.offsetLeft + reveal.offsetWidth / 2;
+      originY = reveal.offsetTop - 40;
+    }
+    items.forEach(function (item, index) {
+      item.style.setProperty("--wm-fanfare-i", index);
+      var dx = originX - (item.offsetLeft + item.offsetWidth / 2);
+      var dy = originY - item.offsetTop;
+      item.style.setProperty("--wm-fanfare-dx", Math.round(dx) + "px");
+      item.style.setProperty("--wm-fanfare-dy", Math.round(dy) + "px");
     });
     root.classList.add(ARMED_CLASS);
 
@@ -225,7 +242,7 @@
       if (root.getAttribute(RUN_ATTR) != String(run)) return;
       settled = true;
       cancelFanfareRun(root);
-      showFinalRow(root);
+      settle(root);
       liveText(root, messageFor(root));
       playSettle();
     }
@@ -245,7 +262,7 @@
 
     /* Timer fallback: settle even if an animationend is lost (tab in
        background, Firefox). Fires after the last staggered pop would end. */
-    timer = setTimeout(finish, (items.length - 1) * STAGGER_MS + 500 + 150);
+    timer = setTimeout(finish, (items.length - 1) * STAGGER_MS + ITEM_MS + 150);
 
     IN_FLIGHT.set(root, { timer: timer, items: items, handler: onItemEnd });
 
