@@ -6,6 +6,7 @@ from django.utils import timezone
 from items.models import Item
 from player_characters.models import Character
 
+from .department_seed import seed_general_store_departments
 from .models import FavoriteShop, Rotation, Shop, ShopStock
 from .seeding import seed_default_general_store
 
@@ -42,6 +43,7 @@ def _shop(club, name, keeper, stock, rotation_name, open_date, close_date, look)
 def seed(club):
     # Seed the General Store first so it sits at street position 0.
     seed_default_general_store(club)
+    seed_general_store_departments(club)
 
     today = timezone.localdate()
     _shop(
