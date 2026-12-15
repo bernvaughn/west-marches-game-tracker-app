@@ -86,6 +86,32 @@
 </form>
 {% include "components/card_close.html" %}
 </div>
+<div class="wm-narrow-block wm-settings-card--secondary" id="rules-edition">
+{% include "components/card_open.html" with title="Rules edition" subtitle="Which edition of the rules new characters use in this club." %}
+<form method="post" action="" class="wm-form">
+  {% csrf_token %}
+  <input type="hidden" name="form" value="rules_edition">
+  <div class="mb-3">
+    <label class="form-label" for="{{ rules_form.rules_edition.id_for_label }}">{{ rules_form.rules_edition.label }}</label>
+    {{ rules_form.rules_edition }}
+    {% for error in rules_form.rules_edition.errors %}
+      <div class="text-danger small">{{ error }}</div>
+    {% endfor %}
+  </div>
+  <ul class="form-text">
+    <li>New characters get the class features, subclasses, feats and species of the chosen edition.</li>
+    <li>Existing characters keep the edition they were made under.</li>
+    <li>Half-Elf, Half-Orc and Goliath stay available in both editions.</li>
+    <li>Options marked "Both editions" are always offered.</li>
+    <li>Starting equipment has its own switch. Pick the active kit set on the <a href="{% url 'starting_equipment:templates' club.slug %}">Starting equipment templates</a> page.</li>
+  </ul>
+  <div class="wm-form-actions">
+    <button type="submit" class="btn btn-outline-secondary">Save rules edition</button>
+  </div>
+</form>
+{% include "components/card_close.html" %}
+</div>
+
 <div class="wm-narrow-block wm-settings-card--secondary">
 {% include "components/card_open.html" with title="Weight tracking" %}
 <form method="post" action="" class="wm-form">
