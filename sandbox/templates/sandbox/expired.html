@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Your demo has ended - {{ APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  {% include "components/page_header.html" with title="Your demo has ended" %}
+  <div class="card wm-card">
+    <div class="card-body">
+      <p>Your demo sandbox has expired. It and all its data are being deleted.</p>
+      <a class="btn btn-primary" href="{% url 'sandbox:landing' %}">Start a new demo</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

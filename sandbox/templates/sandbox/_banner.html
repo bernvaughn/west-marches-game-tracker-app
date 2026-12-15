@@ -1,0 +1,6 @@
+<div class="alert alert-warning rounded-0 mb-0 py-2 small no-print" role="region" aria-label="Demo">
+  <div class="container-fluid d-flex flex-wrap align-items-center gap-2">
+    <span>This is a demo. Your sandbox and all its data are deleted at <time datetime="{{ demo_ends_at|date:'c' }}">{{ demo_ends_at|date:'D j M, H:i T' }}</time>, or after {% if demo_idle_minutes == 60 %}1 hour{% else %}{{ demo_idle_minutes }} minutes{% endif %} without activity.</span>
+    <form method="post" action="{% url 'sandbox:end' %}" class="ms-auto">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-dark">End demo now</button></form>
+  </div>
+</div>
