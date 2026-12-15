@@ -54,7 +54,11 @@
         <div class="form-check form-switch">
           {{ field }}
           <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {% if field.field.disabled %}<span class="badge text-bg-warning ms-2">Needs Plus</span>{% endif %}
         </div>
+        {% if field.field.disabled %}
+          <div class="form-text">Needs the Plus plan. Your setting is kept for when the club moves up. <a href="{% url 'plans' %}">See the plans</a></div>
+        {% endif %}
         {% if field.help_text %}
           <div class="form-text wm-feature-hides" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>
         {% endif %}
