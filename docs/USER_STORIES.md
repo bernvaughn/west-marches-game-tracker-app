@@ -2508,7 +2508,7 @@ Open questions:
 - Conditions: must have all of, must have at least one of, must have none of.
 - Worked example, Mithral: all of armor and metal; at least one of medium or heavy; none of shield.
 - Empty condition lists mean no limit.
-- Only non-magic base items can be enchanted. "Non-magic" means the item has no rarity and is not itself a generated item.
+- Only non-magic base items can be enchanted. "Non-magic" means the item has no magic rarity (common to legendary) and is not itself a generated item. The everyday price bands and Special are not magic.
 - One enchantment per item.
 
 **U209 Price of an enchanted item.** As a club admin, I want the price of an enchanted item to be clear, so players know what they pay. *(items)*
@@ -2743,7 +2743,7 @@ Earlier stories touched: U8 coins; U9 and S1 stock and shop percentages; U45 and
 
 ### Decisions made without the owner
 
-1. "Non-magic" means the item has no rarity and is not itself a generated item.
+1. "Non-magic" means the item has no magic rarity (common to legendary) and is not itself a generated item.
 2. A generated item is not hand-editable; editing the base or the enchantment overwrites it. (Proposed, owner to confirm; see open question 4.)
 3. Removal credit rounds down.
 4. Removal does not change a line's quantity.
