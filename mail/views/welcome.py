@@ -13,7 +13,14 @@ from accounts.permissions import club_admin_required
 from mail.builders import render_email
 from mail.models import EmailMessage
 from mail.service import queue_email
-from mail.tokens import consume, issue, peek, revoke_older
+from mail.sign_in_links import (
+    NEW_LINK_MESSAGE,
+    NO_EMAIL_MESSAGE,
+    email_unavailable,
+    rate_limited_response,
+    send_sign_in_link,
+)
+from mail.tokens import _hash_token, consume, find, issue, peek, revoke_older
 
 
 @require_http_methods(["GET", "POST"])
@@ -22,7 +29,7 @@ def welcome_set_password(request, token):
     # Peek at the token first (GET doesn't consume)
     peeked = peek(token, "welcome")
     if peeked is None:
-        ctx = {"valid": False, "expired": True}
+        ctx = {"valid": False, "expired": True, "token": token}
         response = render(request, "mail/welcome_set_password.html", ctx)
         add_never_cache_headers(response)
         return response
@@ -84,6 +91,28 @@ def welcome_set_password(request, token):
 
     messages.success(request, "Your password has been set. You can now sign in.")
     return redirect("login")
+
+
+@require_http_methods(["POST"])
+def welcome_new_link(request, token):
+    """Public view: POST only, email a new sign-in link for an expired or used link."""
+    template = "mail/welcome_set_password.html"
+    row = find(token, "welcome")
+    address = row.user.email if row else f"token:{_hash_token(token)}"
+    ctx = {"valid": False, "expired": True, "token": token}
+    limited = rate_limited_response(request, address, template, ctx)
+    if limited is not None:
+        add_never_cache_headers(limited)
+        return limited
+    if email_unavailable(row.user.email if row else None):
+        ctx["message"] = NO_EMAIL_MESSAGE
+    else:
+        if row and row.user.is_active and row.user.must_change_password:
+            send_sign_in_link(request, row.user)
+        ctx = {"valid": False, "new_link_sent": True, "message": NEW_LINK_MESSAGE}
+    response = render(request, template, ctx)
+    add_never_cache_headers(response)
+    return response
 
 
 @club_admin_required

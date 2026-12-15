@@ -99,3 +99,20 @@ def revoke_older(purpose: str, user, club=None) -> int:
         qs = qs.filter(club=club)
 
     return qs.update(used_at=now)
+
+
+def find(raw: str, purpose: str) -> OneTimeToken | None:
+    """Return the token row by hash in any state (used, expired or live)."""
+    return (
+        OneTimeToken.objects.select_related("user")
+        .filter(token_hash=_hash_token(raw), purpose=purpose)
+        .first()
+    )
+
+
+def revoke_all(purpose: str, user) -> int:
+    """Mark every unused token of the purpose and user as used, in any club."""
+    now = timezone.now()
+    return OneTimeToken.objects.filter(
+        purpose=purpose, user=user, used_at__isnull=True, expires_at__gt=now
+    ).update(used_at=now)
