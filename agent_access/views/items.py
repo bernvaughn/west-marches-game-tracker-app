@@ -7,8 +7,15 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import club_admin_required
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.models import Item
+from items.traits import parse_traits
 from ledger.coins import CoinsField, format_coins
 
+from ..change_kinds.item import (
+    ChangeInvalid,
+    clean_proposed_tags,
+    tag_rows,
+    tags_for_apply,
+)
 from ..models import ProposedItem
 
 FILTERS = ["pending", "approved", "rejected", "all"]
@@ -17,7 +24,15 @@ FILTERS = ["pending", "approved", "rejected", "all"]
 class ProposedItemForm(forms.ModelForm):
     value = CoinsField(required=False, label="Value")
     description = forms.CharField(required=False, max_length=5000, widget=forms.Textarea)
-    traits = forms.CharField(required=False, max_length=5000, widget=forms.Textarea)
+    tags = forms.CharField(
+        required=False,
+        max_length=5000,
+        label="Tags",
+        help_text=(
+            "Separate tags with commas. A name that is not a club tag yet is created "
+            "when you approve."
+        ),
+    )
     details = forms.CharField(required=False, max_length=5000, widget=forms.Textarea)
     gm_details = forms.CharField(
         required=False,
@@ -28,13 +43,22 @@ class ProposedItemForm(forms.ModelForm):
 
     class Meta:
         model = ProposedItem
-        fields = ["name", "description", "traits", "details", "gm_details"]
+        fields = ["name", "description", "tags", "details", "gm_details"]
 
     def __init__(self, *args, club, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
         if self.instance.pk:
             self.initial["value"] = self.instance.value_cp
+            self.initial["tags"] = ", ".join(self.instance.tags or [])
+
+    def clean_tags(self):
+        names = parse_traits(self.cleaned_data.get("tags") or "")
+        try:
+            return clean_proposed_tags(self.club, names)
+        except ChangeInvalid as exc:
+            message = str(exc.errors.get("tags") or exc)
+            raise forms.ValidationError(message.removeprefix("tags: ")) from None
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -51,7 +75,12 @@ def _detail(request, p, form, status=200):
     return render(
         request,
         "agent_access/items/detail.html",
-        {"p": p, "form": form, "value_text": format_coins(p.value_cp) if p.value_cp else ""},
+        {
+            "p": p,
+            "form": form,
+            "tag_rows": tag_rows(request.club, p.tags),
+            "value_text": format_coins(p.value_cp) if p.value_cp else "",
+        },
         status=status,
     )
 
@@ -108,16 +137,22 @@ def proposed_item_approve(request, club_slug, pk):
         form = ProposedItemForm(request.POST, instance=locked, club=request.club)
         if not form.is_valid():
             return _detail(request, locked, form)
+        try:
+            tags = tags_for_apply(request.club, form.cleaned_data["tags"])
+        except ChangeInvalid as exc:
+            transaction.set_rollback(True)
+            form.add_error("tags", str(exc.errors.get("tags") or exc))
+            return _detail(request, locked, form)
         locked = form.save()
         locked.approved_item = Item.objects.create(
             club=request.club,
             name=locked.name,
             description=locked.description,
-            traits=locked.traits,
             details=locked.details,
             gm_details=locked.gm_details,
             value_cp=locked.value_cp,
         )
+        locked.approved_item.tags.set(tags)
         locked.status = ProposedItem.Status.APPROVED
         locked.save()
     messages.success(request, f"Approved. “{locked.name}” is now in the catalogue.")

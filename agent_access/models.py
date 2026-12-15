@@ -155,7 +155,7 @@ class ProposedItem(models.Model):
     )
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
-    traits = models.TextField(blank=True)
+    tags = models.JSONField(default=list, blank=True)
     details = models.TextField(blank=True)
     gm_details = models.TextField(
         blank=True,
