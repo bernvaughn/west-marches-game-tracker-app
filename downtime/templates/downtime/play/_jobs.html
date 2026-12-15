@@ -7,22 +7,24 @@
     {% for card in cards %}
     <li class="wm-chalk-job">
       <h3>{{ card.action.name }}</h3>
-      {% if card.awards_summary %}
-        {% include "downtime/play/_card_awards.html" with awards=card.awards_summary %}
-      {% endif %}
-      {% if card.is_adventure %}
-        {% if character %}
-          <div class="adventure-controls">
-            <a href="{% url 'downtime:adventure_start' club.slug card.action.pk %}" class="btn btn-primary btn-sm">Start Adventure</a>
-          </div>
-        {% else %}
-          <p class="wm-sheet-note" role="status">You have no character.</p>
-        {% endif %}
-      {% endif %}
       {% include "downtime/play/_card_action.html" %}
       {% if card.action.description %}<p>{{ card.action.description|linebreaksbr }}</p>{% endif %}
       <p>Cost: <strong>{{ card.action.cost }}</strong> point{{ card.action.cost|pluralize }}</p>
-      {% if reason %}
+      {% if card.is_adventure %}
+        {% if not character %}
+          <p class="wm-sheet-note" role="status">You have no character.</p>
+        {% elif reason %}
+          <p class="wm-sheet-note" role="status">{{ reason }}</p>
+        {% else %}
+          <div class="adventure-controls">
+            <a href="{% url 'downtime:adventure_start' club.slug card.action.pk %}" class="btn wm-chalk-button wm-chalk-button--primary">Start Adventure</a>
+            {% if card.reason %}<p class="text-muted mb-0">{{ card.reason }}</p>{% endif %}
+          </div>
+        {% endif %}
+        {% if card.awards_summary %}
+          {% include "downtime/play/_card_awards.html" with awards=card.awards_summary action_name=card.action.name %}
+        {% endif %}
+      {% elif reason %}
       <p class="wm-sheet-note" role="status">{{ reason }}</p>
       {% else %}
       <form method="post" action="{% url 'downtime:spend' club.slug card.action.pk %}" hx-post="{% url 'downtime:spend' club.slug card.action.pk %}" hx-target="#app-modal .modal-content" hx-disabled-elt="find button" hx-sync="this:drop">{% csrf_token %}
