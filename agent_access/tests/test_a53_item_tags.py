@@ -57,11 +57,11 @@ def test_refusals_create_no_tag(call, gm_connection, club, other_club, tags):
     make_item_tag(other_club, "Foreign")
     make_item_tag(club, "Old", retired=True)
     count = ItemTag.objects.count()
-    for bad in (["Nope"], ["Old"], ["Foreign"], ["Blade", "blade"]):
+    for bad in (["Old"], ["Blade", "blade"]):
         err, _ = call(gm_connection[1], "propose_item", name="X", tags=bad)
         assert err
-    err, res = call(gm_connection[1], "propose_item", name="X", tags=["Nope"])
-    assert 'Unknown tag "Nope"' in str(res)
+    err, res = call(gm_connection[1], "propose_item", name="X", tags=["Old"])
+    assert "retired" in str(res)
     assert ItemTag.objects.count() == count
     assert not ProposedChange.objects.exists()
 

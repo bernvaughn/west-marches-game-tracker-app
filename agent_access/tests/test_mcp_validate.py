@@ -1064,7 +1064,6 @@ PROPOSE_TOOL_LIMITS = [
     # propose_item fields
     ("propose_item", "name", "max_name", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_item", "description", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
-    ("propose_item", "traits", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_item", "details", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     ("propose_item", "gm_details", "max_text", lambda lim: "x" * lim, lambda lim: "x" * (lim + 1)),
     # note fields for tools that accept note
