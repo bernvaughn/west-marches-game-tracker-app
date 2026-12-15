@@ -14,6 +14,8 @@ from starting_equipment.models import MagicStartingSlot
 from .models import (
     ABILITY_GROUPS,
     Character,
+    CharacterAddedClass,
+    CharacterLevelChange,
     CharacterStatusChange,
     FavoriteItem,
     ItemNote,
@@ -33,6 +35,48 @@ class MagicStartingSlotInline(admin.TabularInline):
     show_change_link = True
 
     def has_add_permission(self, request, obj=None):
+        return False
+
+
+class CharacterAddedClassInline(admin.TabularInline):
+    """Added classes of a character.
+
+    Edits here skip the level history and the level sum. Use the Classes page.
+    """
+
+    model = CharacterAddedClass
+    extra = 0
+    fields = ["character_class", "levels", "position", "added_at"]
+    readonly_fields = ["added_at"]
+    autocomplete_fields = ["character_class"]
+
+
+class CharacterLevelChangeInline(admin.TabularInline):
+    """Read-only level history."""
+
+    model = CharacterLevelChange
+    extra = 0
+    can_delete = False
+    fields = [
+        "at",
+        "kind",
+        "class_name",
+        "total_before",
+        "total_after",
+        "classes_before",
+        "classes_after",
+        "by",
+        "note",
+    ]
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False
 
 
@@ -58,13 +102,13 @@ class CharacterAdmin(DeleteBlockedByHistoryMixin, admin.ModelAdmin):
         "starting_items_marked_done_by",
         "starting_items_marked_done_at",
     ]
-    inlines = [MagicStartingSlotInline]
+    inlines = [MagicStartingSlotInline, CharacterAddedClassInline, CharacterLevelChangeInline]
     date_hierarchy = "created"
     ordering = ["-created"]
     actions = ["mark_starting_items_done_action", "undo_starting_items_mark_action"]
 
     def delete_block_reason(self, obj):
-        if obj.ledger_entries.exists() or obj.status_changes.exists():
+        if obj.ledger_entries.exists() or obj.status_changes.exists() or obj.level_changes.exists():
             return "This character has ledger entries or status changes, so it cannot be deleted."
         return ""
 

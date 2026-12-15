@@ -274,7 +274,7 @@ def test_menu_search_no_off_feature_link(
 
 
 # ---------------------------------------------------------------------------
-# All nine off: core pages still load
+# All ten off: core pages still load
 # ---------------------------------------------------------------------------
 
 
@@ -292,7 +292,7 @@ def _page_for(url_name, user):
 def test_all_nine_off_core_pages_load(
     login, club, player, game_master, club_features_off, url_name
 ):
-    """Club home, character directory, items and ledger load with status 200 when all nine off."""
+    """Club home, character directory, items and ledger load with status 200 when all ten off."""
     club_features_off(club, *FEATURE_KEYS)
     user = game_master if url_name in ("club_home", "characters:index") else player
     client = login(user)

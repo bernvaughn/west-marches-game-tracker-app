@@ -50,6 +50,13 @@ FEAT_CATEGORIES = [
 ]
 FEAT_CATEGORY_KEYS = frozenset(key for key, _label in FEAT_CATEGORIES)
 
+CLASS_ROLES = [
+    ("any", "Any class level"),
+    ("first", "First class only"),
+    ("added", "Added class only"),
+]
+CLASS_ROLE_KEYS = frozenset(key for key, _label in CLASS_ROLES)
+
 FEATURE_NAME_MAX = 80
 OPTION_NAME_MAX = 80
 DESCRIPTION_MAX = 4000
@@ -83,7 +90,7 @@ def feature_field_errors(fields):
 
     Args:
         fields: dict with any of name, level, description, grants_skills,
-            grants_saves, choice_kind, choice_count, choice_from.
+            grants_saves, choice_kind, choice_count, choice_from, class_role.
 
     Returns:
         dict: field name to message. Empty when valid.
@@ -111,6 +118,9 @@ def feature_field_errors(fields):
         msg = _key_list_errors(fields.get(field) or [], valid, label)
         if msg:
             errors[field] = msg
+
+    if (fields.get("class_role") or "any") not in CLASS_ROLE_KEYS:
+        errors["class_role"] = "Unknown class role."
 
     kind = fields.get("choice_kind") or ""
     count = fields.get("choice_count") or 0
@@ -176,6 +186,10 @@ def validate_feature(club, source, fields, *, instance=None):
     if source.club_id != club.pk:
         errors["source"] = "That source belongs to another club."
         return errors
+
+    role = fields.get("class_role") or "any"
+    if role != "any" and role in CLASS_ROLE_KEYS and source_field != "character_class":
+        errors["class_role"] = "A class role is only on a class feature."
 
     existing = OptionFeature.objects.for_club(club).filter(**{source_field: source})
     if instance is not None and instance.pk:

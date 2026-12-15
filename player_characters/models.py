@@ -185,6 +185,13 @@ class Character(models.Model):
             raise ValidationError("Owner must be a member of the character's club.")
 
     @property
+    def class_summary(self):
+        """Display text for all classes, e.g. ``Fighter 3 / Wizard 2``."""
+        from . import classes
+
+        return classes.class_summary(self)
+
+    @property
     def is_dead(self):
         return self.died_on is not None
 
@@ -324,6 +331,91 @@ class CharacterStatusChange(AppendOnlyModel):
         ordering = ["-at", "-id"]
         indexes = [
             models.Index(fields=["character", "at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.character} {self.kind} at {self.at}"
+
+
+class CharacterAddedClass(models.Model):
+    """A class a character added after its first class (multiclassing).
+
+    The first class stays on ``Character.class_option``/``char_class``. Its
+    level is ``Character.level`` minus the sum of these rows. Written only by
+    ``player_characters.classes``.
+    """
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(Character, on_delete=models.CASCADE, related_name="added_classes")
+    character_class = models.ForeignKey(
+        "character_options.CharacterClass",
+        on_delete=models.PROTECT,
+        related_name="added_to_characters",
+    )
+    levels = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(20)]
+    )
+    position = models.PositiveSmallIntegerField(default=0)
+    added_at = models.DateTimeField(default=timezone.now)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["character", "character_class"], name="pc_added_class_unique"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(levels__gte=1), name="pc_added_class_levels_gte_1"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.character}: {self.character_class} {self.levels}"
+
+
+class CharacterLevelChange(AppendOnlyModel):
+    """Append-only history of a character's level and class changes."""
+
+    club_path = "character__club"
+
+    class Kind(models.TextChoices):
+        LEVEL_UP = "level_up", "Level up"
+        CORRECTED = "corrected", "Corrected"
+        EDITED = "edited", "Edited"
+
+    character = models.ForeignKey(Character, on_delete=models.PROTECT, related_name="level_changes")
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    character_class = models.ForeignKey(
+        "character_options.CharacterClass",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    class_name = models.CharField(max_length=60, blank=True)
+    total_before = models.PositiveSmallIntegerField(null=True, blank=True)
+    total_after = models.PositiveSmallIntegerField(null=True, blank=True)
+    classes_before = models.CharField(max_length=200, blank=True)
+    classes_after = models.CharField(max_length=200, blank=True)
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+    note = models.CharField(max_length=200, blank=True)
+
+    objects = AppendOnlyManager()
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        indexes = [
+            models.Index(fields=["character", "at"], name="pc_levelchange_char_at"),
         ]
 
     def __str__(self):

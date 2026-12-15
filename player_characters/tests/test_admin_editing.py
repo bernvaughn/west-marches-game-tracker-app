@@ -113,6 +113,14 @@ def test_character_admin_post_valid_change(site_admin, login, club, player, char
         "magic_slots-INITIAL_FORMS": 0,
         "magic_slots-MIN_NUM_FORMS": 0,
         "magic_slots-MAX_NUM_FORMS": 1000,
+        "added_classes-TOTAL_FORMS": 0,
+        "added_classes-INITIAL_FORMS": 0,
+        "added_classes-MIN_NUM_FORMS": 0,
+        "added_classes-MAX_NUM_FORMS": 1000,
+        "level_changes-TOTAL_FORMS": 0,
+        "level_changes-INITIAL_FORMS": 0,
+        "level_changes-MIN_NUM_FORMS": 0,
+        "level_changes-MAX_NUM_FORMS": 1000,
     }
     response = client.post(url, data, follow=True)
     assert response.status_code == 200
