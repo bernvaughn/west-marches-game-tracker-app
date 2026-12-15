@@ -1,0 +1,3 @@
+summary = "Item pickers now show item tags as the same colored pills as the item pages."
+audience = "everyone"
+stories = ["U361"]
