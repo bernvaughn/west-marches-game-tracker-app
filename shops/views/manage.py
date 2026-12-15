@@ -276,6 +276,7 @@ def shop_edit(request, club_slug, shop_id):
     buy_entries = shop.buy_entries.select_related("item__base_item", "item__enchantment").order_by(
         Lower("item__name"), "pk"
     )
+    buy_tag_entries = shop.buy_tag_entries.select_related("tag").order_by(Lower("tag__name"), "pk")
     in_use = shop.buy_mode == Shop.BuyMode.WHITELIST
     return render(
         request,
@@ -287,7 +288,8 @@ def shop_edit(request, club_slug, shop_id):
             "enchantment_rows": line_rows(shop),
             "buy_entries": buy_entries,
             "buy_list_in_use": in_use,
-            "buy_list_empty": not buy_entries and not shop.buy_tag_entries.exists(),
+            "buy_tag_entries": buy_tag_entries,
+            "buy_list_empty": not buy_entries and not buy_tag_entries,
         },
     )
 

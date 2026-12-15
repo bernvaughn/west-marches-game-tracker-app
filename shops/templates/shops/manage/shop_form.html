@@ -31,7 +31,7 @@
 </table></div>
 </section>
 <section class="wm-section wm-buy-list-section">
-<div class="wm-section-bar"><h2>Buy list</h2><a class="btn btn-primary" href="{% url 'shops:buy_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a></div>
+<div class="wm-section-bar"><h2>Buy list</h2><div class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="{% url 'shops:buy_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add item</a><a class="btn btn-outline-primary" href="{% url 'shops:buy_tag_entry_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add tag</a></div></div>
 {% if not buy_list_in_use %}<div class="alert alert-info">This shop is set to {{ shop.get_buy_mode_display }}, so it does not use the buy list. The entries are kept. Set the mode to Whitelist only to use them.</div>{% elif buy_list_empty %}<div class="alert alert-info">Whitelist only with an empty buy list buys nothing.</div>{% endif %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
 <thead><tr><th>Item</th><th class="num">Value</th><th class="num">Buy %</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
@@ -49,7 +49,22 @@
 {% endfor %}
 </tbody>
 </table></div>
-<p class="form-text">Default: the stock line's buy %, else the shop's buy % ({{ shop.buy_percent }}%).</p>
+<h3 class="h6 mt-3">Tags</h3>
+<div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
+<thead><tr><th>Tag</th><th class="num">Buy %</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+<tbody>
+{% for entry in buy_tag_entries %}
+<tr>
+<td>{{ entry.tag.name }}{% if entry.tag.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}</td>
+<td class="num">{% if entry.buy_percent is None %}Default{% else %}{{ entry.buy_percent }}{% endif %}</td>
+<td class="actions"><form method="post" action="{% url 'shops:buy_tag_entry_remove' club.slug shop.pk entry.pk %}" class="wm-inline-form">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remove</button></form></td>
+</tr>
+{% empty %}
+{% include "components/data_table_empty.html" with cols=3 text="No tag entries." %}
+{% endfor %}
+</tbody>
+</table></div>
+<p class="form-text">Default on an item: a matching tag's buy %, else the stock line's buy %, else the shop's buy % ({{ shop.buy_percent }}%). Default on a tag: the stock line's buy %, else the shop's buy %. A retired tag stays on the list but matches no items.</p>
 </section>
 <section class="wm-section">
 <div class="wm-section-bar"><h2>Enchantments</h2><a class="btn btn-primary" href="{% url 'shops:enchantment_line_add' club.slug shop.pk %}">{% include "components/icon.html" with name="plus-lg" %} Add enchantment</a></div>
