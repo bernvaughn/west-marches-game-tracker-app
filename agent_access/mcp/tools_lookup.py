@@ -180,7 +180,10 @@ def search_items(
     None; coin amounts in copper pieces, so 5 gp is 500 cp), plus
     `coin_range` (formatted range text, "" when none) and formatted
     `coins_min`, `coins_max`, `coins_round` (None when unset), plus
-    `rarity` and `magic_type`.
+    `rarity` and `magic_type`, plus `tags` (sorted tag names, retired tags
+    included; `[]` when none), `base_item_id`, `base_item_name`,
+    `enchantment_id`, `enchantment` (name pattern) and `enchantment_choice`
+    (None for plain items).
     Pass `compact=true` to return only `id`, `name`, `value_cp`, `value`,
     `rarity` and `weight` (no `gm_details`, `loot` or `description`).
     Use the returned `id` in `propose_awards`. If no catalogue item fits the
@@ -240,15 +243,22 @@ def search_items(
         qs = qs.order_by("name", "pk")
     else:
         # Prefetch container slots and options for container items to avoid N+1
-        qs = qs.prefetch_related(
-            Prefetch(
-                "slots",
-                queryset=ContainerSlot.objects.prefetch_related(
-                    Prefetch("options", queryset=ContainerSlotOption.objects.select_related("item"))
-                ).order_by("position", "id"),
-                to_attr="prefetched_slots",
+        qs = (
+            qs.select_related("base_item", "enchantment")
+            .prefetch_related(
+                "tags",
+                Prefetch(
+                    "slots",
+                    queryset=ContainerSlot.objects.prefetch_related(
+                        Prefetch(
+                            "options", queryset=ContainerSlotOption.objects.select_related("item")
+                        )
+                    ).order_by("position", "id"),
+                    to_attr="prefetched_slots",
+                ),
             )
-        ).order_by("name", "pk")
+            .order_by("name", "pk")
+        )
 
     rows, meta = paginate(qs, limit, offset)
 
@@ -284,6 +294,15 @@ def search_items(
         # Additive fields: kept separate so in-progress output tasks merge cleanly.
         item_data["rarity"] = item.rarity
         item_data["magic_type"] = item.magic_type
+        if not compact:
+            item_data["tags"] = sorted((t.name for t in item.tags.all()), key=str.lower)
+            item_data["base_item_id"] = item.base_item_id
+            item_data["base_item_name"] = item.base_item.name if item.base_item_id else None
+            item_data["enchantment_id"] = item.enchantment_id
+            item_data["enchantment"] = (
+                item.enchantment.name_pattern if item.enchantment_id else None
+            )
+            item_data["enchantment_choice"] = item.enchantment_choice or None
         if compact:
             items_data.append(
                 {
@@ -511,6 +530,9 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
     `coin_range` (formatted range text, "" when none) and formatted
     `coins_min`, `coins_max`, `coins_round` (None when unset). The range is
     never GM-masked.
+    Also returns `tags` (sorted names, retired tags included; `[]` when none),
+    `base_item_id`, `base_item_name`, `enchantment_id`, `enchantment` (name
+    pattern) and `enchantment_choice`; the last five are None for plain items.
 
     Price and weight fields: value_cp is the price of value_units units, not
     of one unit (value_units defaults to 1). Example: arrows sell 20 for 1 gp, so value_cp=100,
@@ -567,8 +589,10 @@ def get_item(ctx, item_id: int) -> dict[str, Any]:
         "retired": item.retired,
         "base_item_id": item.base_item_id,
         "base_item_name": item.base_item.name if item.base_item_id else None,
+        "enchantment_id": item.enchantment_id,
         "enchantment": item.enchantment.name_pattern if item.enchantment_id else None,
         "enchantment_choice": item.enchantment_choice or None,
+        "tags": sorted(item.tags.values_list("name", flat=True), key=str.lower),
     }
     if can_see_gm:
         data["gm_details"] = item.gm_details
