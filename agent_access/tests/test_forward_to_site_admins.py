@@ -13,6 +13,28 @@ from agent_access.services.site_feedback import (
     forward_to_site_admins,
 )
 
+_RATELIMIT_CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "agent-forward-to-site-admins-tests",
+    }
+}
+
+
+@pytest.fixture(autouse=True)
+def _empty_ratelimit_store():
+    """Empty this file's private rate-limit store after each test.
+
+    An unnamed LocMemCache shares one process-wide store, so counters left at the
+    limit would reach the next test on the same worker (user pks are reused).
+    """
+    yield
+    with override_settings(CACHES=_RATELIMIT_CACHES):
+        from django.core.cache import cache
+
+        cache.clear()
+
+
 pytestmark = [pytest.mark.django_db]
 
 
@@ -173,9 +195,7 @@ def test_forward_rate_limited(gm_connection, club, club_admin):
     """Rate limit is enforced (shared with footer form and tool)."""
     _, secret = gm_connection
 
-    with override_settings(
-        CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-    ):
+    with override_settings(CACHES=_RATELIMIT_CACHES):
         from django.core.cache import cache
 
         cache.clear()
@@ -218,9 +238,7 @@ def test_forward_already_sent_check_before_rate_limit(gm_connection, club, club_
     """Already sent check happens before rate limit (no slot consumed)."""
     _, secret = gm_connection
 
-    with override_settings(
-        CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-    ):
+    with override_settings(CACHES=_RATELIMIT_CACHES):
         from django.core.cache import cache
 
         cache.clear()
@@ -479,9 +497,7 @@ def test_forward_post_rate_limited(gm_connection, club, club_admin, login):
     """POST when rate limited shows error, no feedback created."""
     _, secret = gm_connection
 
-    with override_settings(
-        CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-    ):
+    with override_settings(CACHES=_RATELIMIT_CACHES):
         from django.core.cache import cache
 
         cache.clear()

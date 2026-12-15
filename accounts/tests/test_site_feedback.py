@@ -8,6 +8,28 @@ from django.utils.http import urlencode
 from accounts.models import SiteFeedback, User
 from tests.html_utils import visible_text
 
+_RATELIMIT_CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "accounts-site-feedback-tests",
+    }
+}
+
+
+@pytest.fixture(autouse=True)
+def _empty_ratelimit_store():
+    """Empty this file's private rate-limit store after each test.
+
+    An unnamed LocMemCache shares one process-wide store, so counters left at the
+    limit would reach the next test on the same worker (user pks are reused).
+    """
+    yield
+    with override_settings(CACHES=_RATELIMIT_CACHES):
+        from django.core.cache import cache
+
+        cache.clear()
+
+
 pytestmark = pytest.mark.story("U114")
 
 NEW_URL = reverse("feedback_new")
@@ -206,9 +228,7 @@ def test_club_admin_and_player_forbidden(site_admin, club_admin, player, club, l
 
 @pytest.mark.django_db
 def test_rate_limit_returns_429_after_cap(player, login):
-    with override_settings(
-        CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-    ):
+    with override_settings(CACHES=_RATELIMIT_CACHES):
         c = login(player)
         url = NEW_URL + "?kind=bug"
         for _ in range(10):
