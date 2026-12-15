@@ -26,21 +26,28 @@ def post_edit(request, club_slug, session_pk):
         return redirect("newsletter:correct", club_slug=club_slug, pk=issue.pk)
 
     # Build death items
+    from django.db.models import Prefetch
+
     from newsletter.core import to_club_local
-    from player_characters.models import CharacterStatusChange
+    from player_characters.classes import prefetch_classes
+    from player_characters.models import Character, CharacterStatusChange
 
     starts_at_local = to_club_local(session.club, session.starts_at)
     start_date = starts_at_local.date()
 
-    cs_changes = CharacterStatusChange.objects.filter(
-        kind=CharacterStatusChange.Kind.DIED,
-        date=start_date,
-        character__club=session.club,
-    ).order_by("-at")
+    cs_changes = (
+        CharacterStatusChange.objects.filter(
+            kind=CharacterStatusChange.Kind.DIED,
+            date=start_date,
+            character__club=session.club,
+        )
+        .order_by("-at")
+        .prefetch_related(Prefetch("character", queryset=prefetch_classes(Character.objects.all())))
+    )
     death_items = []
     for cs in cs_changes:
         character = cs.character
-        char_class = character.char_class or "Unknown"
+        char_class = character.class_summary or "Unknown"
         detail = f"Level {character.level} {char_class}: {cs.note}"
         death_items.append(
             {
