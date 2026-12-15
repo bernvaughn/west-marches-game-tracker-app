@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from character_options import views, views_feats, views_subclasses
+from character_options import views, views_feats, views_features, views_subclasses
 
 app_name = "character_options"
 urlpatterns = [
@@ -39,6 +39,66 @@ urlpatterns = [
         "classes/<int:class_pk>/subclasses/<int:pk>/move/",
         views_subclasses.subclass_move,
         name="subclass_move",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/",
+        views_features.feature_list,
+        name="feature_list",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/new/",
+        views_features.feature_create,
+        name="feature_create",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/edit/",
+        views_features.feature_edit,
+        name="feature_edit",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/archive/",
+        views_features.feature_archive,
+        name="feature_archive",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/restore/",
+        views_features.feature_restore,
+        name="feature_restore",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/delete/",
+        views_features.feature_delete,
+        name="feature_delete",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/move/",
+        views_features.feature_move,
+        name="feature_move",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/options/add/",
+        views_features.option_add,
+        name="feature_option_add",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/options/<int:opt_pk>/edit/",
+        views_features.option_edit,
+        name="feature_option_edit",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/options/<int:opt_pk>/archive/",
+        views_features.option_archive,
+        name="feature_option_archive",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/options/<int:opt_pk>/restore/",
+        views_features.option_restore,
+        name="feature_option_restore",
+    ),
+    path(
+        "<slug:source_kind>/<int:source_pk>/features/<int:pk>/options/<int:opt_pk>/delete/",
+        views_features.option_delete,
+        name="feature_option_delete",
     ),
     path("feats/", views_feats.feat_list, name="feat_list"),
     path("feats/new/", views_feats.feat_create, name="feat_create"),

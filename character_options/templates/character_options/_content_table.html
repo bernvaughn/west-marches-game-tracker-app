@@ -31,6 +31,7 @@
           {{ row.name }}
           {% if row.is_srd %}<span class="badge bg-info text-dark ms-2">SRD</span>{% endif %}
           {% if not row.is_active %}<span class="badge bg-secondary ms-2">Archived</span>{% endif %}
+          {% if character_class %}<div class="wm-text-sm"><a href="{% url 'character_options:feature_list' club.slug 'subclasses' row.pk %}">Features ({{ row.feature_count }})</a></div>{% endif %}
           {% if not character_class and row.repeatable %}<span class="badge bg-light text-dark ms-2">Repeatable</span>{% endif %}
         </td>
         {% if not character_class %}

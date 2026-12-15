@@ -18,9 +18,13 @@
           {% if not option.is_active %}
           <span class="badge bg-secondary ms-2">Archived</span>
           {% endif %}
-          {% if kind == "classes" %}
-          <div class="wm-text-sm"><a href="{% url 'character_options:subclass_list' club.slug option.pk %}">Subclasses ({{ option.subclass_count }})</a></div>
-          {% endif %}
+          <div class="wm-text-sm">
+            <a href="{% url 'character_options:feature_list' club.slug kind option.pk %}">Features ({{ option.feature_count }})</a>
+            {% if kind == "classes" %}
+            <span aria-hidden="true">&middot;</span>
+            <a href="{% url 'character_options:subclass_list' club.slug option.pk %}">Subclasses ({{ option.subclass_count }})</a>
+            {% endif %}
+          </div>
         </td>
         <td class="text-center">{{ option.character_count }}</td>
         <td class="text-center wm-col-optional">{{ option.entry_count }}</td>
