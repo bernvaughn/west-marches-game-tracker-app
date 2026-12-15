@@ -159,4 +159,12 @@
 <div class="wm-narrow-block wm-settings-card--utility">
 {% include "mail/_club_test_card.html" %}
 </div>
+{% load archived_clubs %}
+{% if club|can_manage_archive:user %}
+<div class="wm-narrow-block wm-settings-card--utility">
+{% include "components/card_open.html" with title="Danger zone" subtitle="Archive this club. It is hidden and closed to members, and it can be restored for a while." %}
+<a class="btn btn-outline-danger" href="{% url 'accounts:club_archive' club.slug %}">Archive this club</a>
+{% include "components/card_close.html" %}
+</div>
+{% endif %}
 {% endblock %}
