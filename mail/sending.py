@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 def _drop_if_feature_off(message: EmailMessage) -> bool:
-    """Drop a queued message whose feature is off.
+    """Drop a queued message whose feature is off, or any message in demo mode.
 
     Sets status FAILED, last_error="feature_off: <key>", next_attempt_at=None,
     deletes the payload, and logs an INFO line. Returns True if dropped.
