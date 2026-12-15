@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import CreditGrant, FoundMark, HexMap, Location, LocationCredit, Tile, TileVisit
+from .terrain import TERRAIN_BY_KEY
 
 
 @transaction.atomic
@@ -14,10 +15,29 @@ def ensure_tile(hex_map, q, r):
 
 @transaction.atomic
 def prune_tile(tile):
-    if tile.is_safe_town or tile.locations.exists():
+    if tile.is_safe_town or tile.terrain or tile.locations.exists():
         return False
     tile.delete()
     return True
+
+
+@transaction.atomic
+def set_terrain(hex_map, positions, terrain):
+    """Set (or clear, with "") one terrain on many (q, r) positions.
+
+    Returns the tiles that still exist, in input order.
+    """
+    if terrain and terrain not in TERRAIN_BY_KEY:
+        raise ValueError(f"Unknown terrain: {terrain!r}")
+    tiles = []
+    for q, r in dict.fromkeys((int(q), int(r)) for q, r in positions):
+        tile = ensure_tile(hex_map, q, r)
+        tile.terrain = terrain
+        tile.save(update_fields=["terrain"])
+        if not terrain and prune_tile(tile):
+            continue
+        tiles.append(tile)
+    return tiles
 
 
 @transaction.atomic

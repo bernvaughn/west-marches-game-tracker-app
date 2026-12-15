@@ -1,0 +1,12 @@
+<defs>
+{% for t in terrains %}<pattern id="{{ svg_id }}-terrain-{{ t.key }}" patternUnits="userSpaceOnUse" width="12" height="12">
+<rect width="12" height="12" fill="{{ t.base }}"/>
+{% if t.key == "forest" %}<path d="M3 5 L1 9 L5 9 Z M9 1 L7 5 L11 5 Z" fill="{{ t.ink }}"/>
+{% elif t.key == "plains" %}<path d="M2 11 L2 8 M6 6 L6 3 M10 11 L10 8" fill="none" stroke="{{ t.ink }}" stroke-width="1" stroke-linecap="round"/>
+{% elif t.key == "hills" %}<path d="M0 5 Q3 1 6 5 Q9 9 12 5" fill="none" stroke="{{ t.ink }}" stroke-width="1" stroke-linecap="round"/>
+{% elif t.key == "mountains" %}<path d="M1 10 L4 4 L7 10 M6 7 L9 2 L12 8" fill="none" stroke="{{ t.ink }}" stroke-width="1" stroke-linecap="round"/>
+{% elif t.key == "water" %}<path d="M0 4 Q3 1 6 4 T12 4 M0 10 Q3 7 6 10 T12 10" fill="none" stroke="{{ t.ink }}" stroke-width="1" stroke-linecap="round"/>
+{% elif t.key == "swamp" %}<path d="M3 6 L3 2 M5 6 L5 3 M1 6 L1 3" fill="none" stroke="{{ t.ink }}" stroke-width="1" stroke-linecap="round"/><path d="M0 10 L4 10 M7 10 L11 10" fill="none" stroke="{{ t.ink }}" stroke-width="1" stroke-linecap="round"/>
+{% elif t.key == "desert" %}<circle cx="3" cy="3" r="0.7" fill="{{ t.ink }}"/><circle cx="9" cy="8" r="0.7" fill="{{ t.ink }}"/>
+{% endif %}</pattern>
+{% endfor %}</defs>
