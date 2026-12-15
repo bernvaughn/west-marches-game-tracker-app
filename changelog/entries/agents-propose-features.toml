@@ -1,0 +1,4 @@
+summary = "A club admin's agent can now propose new class, species, subclass and background features, and changes to them, for you to approve."
+audience = "admin"
+stories = ["A79"]
+agent_tools = ["propose_option_feature", "propose_option_feature_update"]

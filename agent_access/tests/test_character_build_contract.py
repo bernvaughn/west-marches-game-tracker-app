@@ -17,8 +17,6 @@ KINDS = [
     "subclass_update",
     "feat_create",
     "feat_update",
-    "option_feature_create",
-    "option_feature_update",
 ]
 
 TOOL_PARAMS = {
@@ -121,8 +119,6 @@ def test_read_stubs_return_empty_pages(call, gm_connection, name):
         ("propose_subclass_update", {"subclass_id": 1, "name": "X"}),
         ("propose_feat", {"name": "X"}),
         ("propose_feat_update", {"feat_id": 1, "name": "X"}),
-        ("propose_option_feature", {"source_type": "classes", "source_id": 1, "name": "X"}),
-        ("propose_option_feature_update", {"feature_id": 1, "name": "X"}),
     ],
 )
 def test_stub_tool_refuses_admin_and_gm(call, admin_secret, gm_connection, tool_name, kwargs):
