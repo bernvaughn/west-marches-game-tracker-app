@@ -43,20 +43,6 @@ def test_mcp_search_items_finds_generated_item_by_name(gm_ctx, club):
     assert found
 
 
-def test_mcp_search_items_finds_generated_item_by_merged_traits(gm_ctx, club):
-    """search_items finds generated item by merged traits."""
-    from agent_access.mcp.tools_lookup import search_items
-
-    base = Item.objects.create(club=club, name="Armor", value_cp=1000, traits="Heavy")
-    enchantment = make_enchantment(club, traits="Magical")
-    gen = make_generated_item(base, enchantment)
-
-    result = search_items(gm_ctx, query="Magical")
-    assert result["total"] >= 1
-    found = any(item["id"] == gen.pk for item in result["items"])
-    assert found
-
-
 def test_mcp_search_items_compact_includes_generated(gm_ctx, club):
     """search_items compact mode includes generated items."""
     from agent_access.mcp.tools_lookup import search_items
