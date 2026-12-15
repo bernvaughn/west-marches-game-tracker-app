@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Case, IntegerField, Prefetch, When
 from django.db.models.functions import Lower
 from django.shortcuts import redirect, render
@@ -51,6 +52,7 @@ from ..carrying import (
     over_capacity,
 )
 from ..character_forms import CharacterForm, HandoverForm
+from ..classes import edit_snapshot, record_edit
 from ..favorites import favorite_item_ids
 from ..junk import get_junk_summary
 from ..life import sell_block_reason
@@ -504,9 +506,12 @@ class EditView(ClubScopedMixin, ClubContextMixin, View):
         character = self.get_club_object_or_404(Character, pk=pk)
         if not can_edit_character(request.user, character):
             raise PermissionDenied
+        before = edit_snapshot(character)
         form = CharacterForm(request.POST, instance=character, club=self.club)
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                form.save()
+                record_edit(character, before, by=self.membership)
             messages.success(request, f"Saved {character.name}.")
             return redirect("characters:detail", club_slug=self.club.slug, pk=character.pk)
         return render(
