@@ -513,6 +513,8 @@ EXCLUDED = {
     "items:picker_enchantments": "JSON endpoint for the enchanted-item picker; not a full page.",
     "items:picker_enchantment_bases": "JSON endpoint of the enchanted-item picker; not a page.",
     "items:picker_enchantment_resolve": "POST-only JSON of the enchanted picker; not a page.",
+    "character_build:choice_change": "HTMX modal to change a pick; opened from the choices page.",
+    "character_build:choice_clear": "HTMX confirm modal to clear a pick; not a page.",
     "player_items:add": "HTMX add-item modal fragment from character sheet.",
     "player_items:edit": "HTMX edit-item modal fragment from character sheet.",
     "player_items:remove": "HTMX remove confirm modal from character sheet.",
@@ -747,6 +749,7 @@ def _build_pages() -> list[Page]:
         ),
         # ledger
         P("ledger-index", "gm", _c("ledger:index")),
+        P("choices-history-gm", "gm", _c("character_build:choices_history", "aria.pk")),
         P("ledger-character-history", "alice", _c("ledger:character_history", "aria.pk")),
         # map
         P("map-index-alice", "alice", _c("map:index")),

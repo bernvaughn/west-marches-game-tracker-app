@@ -222,7 +222,11 @@ def edit_locked(change: ProposedChange, actor, raw: dict) -> None:
         raise ChangeInvalid(f"Validation failed: {exc}") from exc
 
     # Store only the fields that were explicitly edited (keys in raw)
-    edited_fields = {k: cleaned[k] for k in raw if k in cleaned}
+    # A legacy item payload (traits) also keeps the tags that validate converted from it.
+    legacy = "traits" in raw
+    edited_fields = {
+        k: v for k, v in cleaned.items() if k in raw or (legacy and k not in change.payload)
+    }
 
     if edited_fields == {k: change.payload[k] for k in raw if k in change.payload}:
         change.edited_payload = None

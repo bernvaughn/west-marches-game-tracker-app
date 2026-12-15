@@ -12,6 +12,28 @@ from accounts.models import SiteFeedback
 from agent_access.models import TokenAuditLog
 from agent_access.tests.conftest import H
 
+_RATELIMIT_CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "agent-site-feedback-tool-tests",
+    }
+}
+
+
+@pytest.fixture(autouse=True)
+def _empty_ratelimit_store():
+    """Empty this file's private rate-limit store after each test.
+
+    An unnamed LocMemCache shares one process-wide store, so counters left at the
+    limit would reach the next test on the same worker (user pks are reused).
+    """
+    yield
+    with override_settings(CACHES=_RATELIMIT_CACHES):
+        from django.core.cache import cache
+
+        cache.clear()
+
+
 pytestmark = [pytest.mark.django_db]
 
 
@@ -147,9 +169,7 @@ def test_report_rate_limit_shared_with_form(mcp_raw, gm_connection, club, player
     Uses the same user (player) for both form and tool calls by creating
     a connection for that user.
     """
-    with override_settings(
-        CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-    ):
+    with override_settings(CACHES=_RATELIMIT_CACHES):
         # Clear cache
         from django.core.cache import cache
 
@@ -203,9 +223,7 @@ def test_report_rate_limit_shared_with_form(mcp_raw, gm_connection, club, player
 
 def test_tool_ratelimit_alone(mcp_raw, gm_connection):
     """Test that the tool's rate limit works alone."""
-    with override_settings(
-        CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-    ):
+    with override_settings(CACHES=_RATELIMIT_CACHES):
         _, secret = gm_connection
 
         # Clear cache
