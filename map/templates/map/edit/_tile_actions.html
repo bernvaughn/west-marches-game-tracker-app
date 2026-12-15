@@ -1,1 +1,4 @@
-{% if is_editor %}<a class="btn btn-outline-secondary" href="{% url "map:location_create" club.slug hex_map.pk q r %}">{% include "components/icon.html" with name="plus-lg" %} Add a location here</a>{% endif %}
+{% load map_terrain %}{% if is_editor %}<a class="btn btn-outline-secondary" href="{% url "map:location_create" club.slug hex_map.pk q r %}">{% include "components/icon.html" with name="plus-lg" %} Add a location here</a>
+{% terrain_form tile as tform %}<form method="post" action="{% url "map:tile_terrain" club.slug hex_map.pk q r %}" class="wm-inline-form">{% csrf_token %}
+<label for="{{ tform.terrain.id_for_label }}">Terrain</label> {{ tform.terrain }}
+<button type="submit" class="btn btn-outline-secondary btn-sm">Save terrain</button></form>{% endif %}

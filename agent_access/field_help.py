@@ -155,6 +155,49 @@ FIELD_HELP: dict[str, tuple[str, str, str | None]] = {
         None,
     ),
     "action": ("Action", "Type of stock change: add, change, or remove.", None),
+    # Enchantments
+    "tags": ("Tags", "Names of existing club tags. List with list_item_tags.", None),
+    "name_pattern": (
+        "Name pattern",
+        "Result name with {base} once, for example {base} +1. Up to 200 characters.",
+        None,
+    ),
+    "flat_cp": (
+        "Flat price",
+        "Copper pieces added per base item. 10 cp = 1 sp, 10 sp = 1 gp. So 1 gp is 100.",
+        "cp",
+    ),
+    "tags_added": ("Tags added", "Tag names the enchanted item gains.", None),
+    "tags_removed": ("Tags removed", "Tag names the enchanted item loses.", None),
+    "require_all": ("Base needs all of these tags", "The base item must have every tag.", None),
+    "require_any": ("Base needs any of these tags", "The base item must have one tag.", None),
+    "require_none": ("Base needs none of these tags", "The base item must have no tag.", None),
+    "cannot_be_removed": (
+        "Cannot be removed",
+        "A player cannot strip this enchantment from an item.",
+        None,
+    ),
+    "choice_label": ("Choice label", "Prompt for the choice, up to 100 characters.", None),
+    "choices": ("Choices", "List of allowed choices. Empty means no choice.", None),
+    "choice": ("Choice", "One of the enchantment's choices, when it has any.", None),
+    "enchantment_id": ("Enchantment", "ID from list_enchantments, in this club.", None),
+    "enchantment_ref": (
+        "Enchantment (temp)",
+        "Temporary enchantment reference from this bundle.",
+        None,
+    ),
+    "base_item_id": ("Base item", "Catalogue item ID that gets the enchantment.", None),
+    "base_item_ref": ("Base item (temp)", "Temporary item reference from this bundle.", None),
+    "enchantment_lines": (
+        "Enchantment lines",
+        "Actions add, change or remove, by enchantment_id. Up to 50.",
+        None,
+    ),
+    "enchantment_choice": (
+        "Enchantment choice",
+        "Choice for the enchantment, when it has choices.",
+        None,
+    ),
     "item_id": ("Item", "Catalogue item ID in this club.", None),
     "item_ref": (
         "Item (temp)",
@@ -339,6 +382,7 @@ Keys not listed here have no explicit unit.
 """
 UNITS: dict[str, str] = {
     "value_cp": "cp",
+    "flat_cp": "cp",
     "weight_lb": "lb",
     "weight_hundredth_lb": "lb",
     "sell_percent": "percent",

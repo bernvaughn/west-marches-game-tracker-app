@@ -9,18 +9,29 @@ from asgiref.sync import async_to_sync
 from django.conf import settings
 
 from accounts.features import FEATURES_BY_KEY
-from agent_access.change_kinds import all_kinds, feature_off_message
+from agent_access.change_kinds import all_kinds, bundle, feature_off_message
 from agent_access.field_help import field_unit
 from agent_access.mcp.limits import (
     COIN_UNIT_SENTENCE,
+    ENCHANTED_ITEM_RULE,
+    ENCHANTMENT_KIND_TOOLS,
+    ENCHANTMENT_READ_TOOLS,
+    ENCHANTMENT_RULE,
+    ENCHANTMENT_SHOP_RULE,
+    ENCHANTMENT_TAG_RULE,
+    ENCHANTMENT_TEMP_ID_RULE,
     FIELD_LIMITS,
     LEAVES_BEHIND_RULE,
     LIMITS,
     MAGIC_BANDS,
     MAX_CHOICE_GROUP,
+    MAX_CHOICE_LABEL,
+    MAX_ENCHANTMENT_LINES,
     MAX_LINE_QUANTITY,
+    MAX_NAME,
     MAX_OPTION_NAME,
     MAX_STARTING_LINES,
+    PLAYER_ENCHANTING_RULE,
     STACKED_PRICE_RULE,
     STARTING_EQUIPMENT_RULE,
     STARTING_KIND_TOOLS,
@@ -80,6 +91,21 @@ BUILD_FIELD_LIMITS = {
         )
     },
 }
+
+# Enchantment field limits: (tool, field) -> (key, value).
+ENCHANTMENT_FIELD_LIMITS = {
+    **{
+        (tool, "name_pattern"): ("max_name", MAX_NAME)
+        for tool in ("propose_enchantment", "propose_enchantment_update")
+    },
+    **{
+        (tool, "choice_label"): ("max_choice_label", MAX_CHOICE_LABEL)
+        for tool in ("propose_enchantment", "propose_enchantment_update")
+    },
+    ("propose_enchanted_item", "choice"): ("max_name", MAX_NAME),
+    ("propose_shop_stock", "enchantment_lines"): ("max_enchantment_lines", MAX_ENCHANTMENT_LINES),
+}
+BUILD_FIELD_LIMITS = {**BUILD_FIELD_LIMITS, **ENCHANTMENT_FIELD_LIMITS}
 
 CHARACTER_BUILD_RULE = (
     "Subclasses, feats and features build a character. Read them with list_subclasses, "
@@ -225,6 +251,10 @@ def describe_mcp(ctx) -> dict[str, Any]:
     - routing_rule: when to use report_to_site_admins vs propose_feature_request
     - price_rule: value_cp is the price of value_units units, with an example
     - weight_fields_rule: what each weight field returned by the item read tools means
+    - enchantments: the four enchantment kinds with their tools and fields, the read
+      tools, bundle keys and order, the enchantment temp id family, limits, the copper
+      unit sentence, and rules for enchantments, enchanted items, shops, tags and
+      player enchanting (which stays on the site)
     - starting_equipment_tables: the eight starting equipment kinds, their tools,
       the read tool name, max_starting_lines, level ranges, magic bands, and the
       coin unit sentence
@@ -271,6 +301,9 @@ def describe_mcp(ctx) -> dict[str, Any]:
                     limit_key, limit_value = BUILD_FIELD_LIMITS[(name, field_name)]
                 if limit_value is not None:
                     field_info["limit"] = {"key": limit_key, "value": limit_value}
+            elif (name, field_name) in ENCHANTMENT_FIELD_LIMITS:
+                limit_key, limit_value = ENCHANTMENT_FIELD_LIMITS[(name, field_name)]
+                field_info["limit"] = {"key": limit_key, "value": limit_value}
 
             # Attach unit info from field_help UNITS map
             unit = field_unit(field_name)
@@ -411,6 +444,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "weight_lb": "pounds",
         "value_cp": "copper",
         "coins": "copper",
+        "flat_cp": "copper",
         "coins_cp": "copper",
         "coins_min_cp": "copper",
         "coins_max_cp": "copper",
@@ -513,9 +547,11 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "propose_bundle takes one child list of at most 25 children: character_options "
         "(club admin only: new or changed species, classes and backgrounds; a starting "
         "class or background entry in the bundle may name the new option), item_retires, "
-        "item_updates, items (new items), shops, stock, at most one rotation, at most "
+        "item_updates, items (new items), enchantment_retires, enchantment_updates, "
+        "enchantments, enchanted_items, shops, stock, at most one rotation, at most "
         "one downtime action, at most one quest, and starting_entries. Children apply in order: "
-        "item retires, then item updates, then new items, then shops, stock, the "
+        "item retires, then item updates, then new items, then enchantment retires, "
+        "enchantment updates, new enchantments and enchanted items, then shops, stock, the "
         "rotation, the action, the quest, and starting entries. Validation checks that a name "
         "freed by an earlier retire or rename can be reused by a later update or new "
         'item: retiring "Rope" and renaming "Hempen rope (50 ft)" to "Rope" in one '
@@ -575,6 +611,49 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "coin_rule": COIN_UNIT_SENTENCE,
     }
 
+    enchantment_tools = {getattr(t, "name", ""): t for t in async_to_sync(server.list_tools)()}
+    enchantment_kinds = []
+    for kind in all_kinds():
+        if kind.key not in ENCHANTMENT_KIND_TOOLS:
+            continue
+        tool_name, bundle_key = ENCHANTMENT_KIND_TOOLS[kind.key]
+        tool = enchantment_tools.get(tool_name)
+        props = (getattr(tool, "input_schema", {}) or {}).get("properties", {}) if tool else {}
+        enchantment_kinds.append(
+            {
+                "key": kind.key,
+                "label": kind.label,
+                "tool": tool_name,
+                "bundle_key": bundle_key,
+                "fields": sorted(props.keys()),
+            }
+        )
+
+    enchantments = {
+        "read_tools": list(ENCHANTMENT_READ_TOOLS),
+        "kinds": enchantment_kinds,
+        "bundle_keys": [bundle_key for _tool, bundle_key in ENCHANTMENT_KIND_TOOLS.values()],
+        "bundle_order": list(bundle.FLAT_KEYS),
+        "temp_id_families": {
+            "enchantment": "enchantments children; named by enchantment_ref",
+            "item": "enchanted_items children also join this family; named by item_ref "
+            "or base_item_ref",
+        },
+        "limits": {
+            "max_name_pattern": MAX_NAME,
+            "max_choice_label": MAX_CHOICE_LABEL,
+            "max_choice": MAX_NAME,
+            "max_enchantment_lines": MAX_ENCHANTMENT_LINES,
+        },
+        "coin_rule": COIN_UNIT_SENTENCE,
+        "rule": ENCHANTMENT_RULE,
+        "enchanted_item_rule": ENCHANTED_ITEM_RULE,
+        "shop_rule": "" if shops_off else ENCHANTMENT_SHOP_RULE,
+        "temp_id_rule": ENCHANTMENT_TEMP_ID_RULE,
+        "tag_rule": ENCHANTMENT_TAG_RULE,
+        "player_enchanting_rule": PLAYER_ENCHANTING_RULE,
+    }
+
     return {
         "app_version": settings.APP_VERSION or None,
         "changelog_rule": CHANGELOG_RULE,
@@ -606,4 +685,5 @@ def describe_mcp(ctx) -> dict[str, Any]:
         "adventure_rule": adventure_rule,
         "starting_tables_rule": starting_tables_rule,
         "starting_equipment_tables": starting_equipment_tables,
+        "enchantments": enchantments,
     }

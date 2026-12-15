@@ -58,6 +58,60 @@ STARTING_KIND_TOOLS = {
     "starting_magic_remove": "propose_starting_level_remove",
 }
 
+# Enchantment limits. These equal the values the change kinds enforce; a contract
+# test pins them. They are defined here because change_kinds imports this module.
+MAX_CHOICE_LABEL = 100
+MAX_ENCHANTMENT_LINES = MAX_STOCK_LINES
+
+ENCHANTMENT_READ_TOOLS = ("list_item_tags", "list_enchantments")
+# kind -> (propose tool, bundle flat key)
+ENCHANTMENT_KIND_TOOLS = {
+    "enchantment_create": ("propose_enchantment", "enchantments"),
+    "enchantment_update": ("propose_enchantment_update", "enchantment_updates"),
+    "enchantment_retire": ("propose_enchantment_retire", "enchantment_retires"),
+    "enchanted_item_create": ("propose_enchanted_item", "enchanted_items"),
+}
+
+ENCHANTMENT_TAG_RULE = (
+    "Tags name existing club tags that are not retired, matched without regard to case. "
+    "Read them with list_item_tags. Agents cannot create tag names: ask a club admin. "
+    "On propose_item_update, omit tags to keep them and send [] to clear them."
+)
+
+PLAYER_ENCHANTING_RULE = (
+    "Enchanting or stripping a player's own item stays on the site. No MCP tool does it."
+)
+
+ENCHANTMENT_RULE = (
+    'name_pattern holds {base} exactly once, for example "{base} +1". '
+    "propose_enchantment_update names the target by enchantment_id and changes only the "
+    "keys you give. A list field (tags_added, tags_removed, require_all, require_any, "
+    "require_none, choices) replaces the whole list. propose_enchantment_retire never "
+    "deletes. A club admin approves each proposal. A proposal is refused at approval "
+    "if the enchantment changed since the proposal (stale check). Undo restores the "
+    "earlier state."
+)
+
+ENCHANTED_ITEM_RULE = (
+    "propose_enchanted_item takes base_item_id, enchantment_id and choice (when the "
+    "enchantment has choices). An item that already exists is reused. An award line "
+    "may give base_item_id, enchantment_id and enchantment_choice; the item is made "
+    "when a game master confirms the batch. An add stock line may give base_item_id, "
+    "enchantment_id and choice in place of item_id."
+)
+
+ENCHANTMENT_SHOP_RULE = (
+    f"propose_shop_stock takes enchantment_lines (up to {MAX_ENCHANTMENT_LINES}): add, "
+    "change or remove by enchantment_id, with quantity, sell_percent and buy_percent. "
+    "In a bundle, an enchanter shop is a shops child plus a stock child with shop_ref."
+)
+
+ENCHANTMENT_TEMP_ID_RULE = (
+    "Children in enchantments use the enchantment temp id family: other children name "
+    "them with enchantment_ref. Children in enchanted_items join the item family, so "
+    "item_ref and base_item_ref can name them."
+)
+
 MIN_COST = 1
 
 # Cost is a whole number of downtime points, 1 or more. There is no cost unit:
@@ -168,6 +222,8 @@ LIMITS = {
     "max_idempotency_key": MAX_IDEMPOTENCY_KEY,
     "max_pending_per_connection": MAX_PENDING_PER_CONNECTION,
     "max_stock_lines": MAX_STOCK_LINES,
+    "max_choice_label": MAX_CHOICE_LABEL,
+    "max_enchantment_lines": MAX_ENCHANTMENT_LINES,
     "max_starting_lines": MAX_STARTING_LINES,
     "max_line_quantity": MAX_LINE_QUANTITY,
     "max_choice_group": MAX_CHOICE_GROUP,

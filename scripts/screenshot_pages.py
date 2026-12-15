@@ -768,6 +768,11 @@ def _build_pages() -> list[Page]:
             "gm",
             lambda d: reverse("map:location_create", args=[d.slug, d.map.pk, 2, 0]),
         ),
+        P(
+            "map-tile-terrain",
+            "gm",
+            lambda d: reverse("map:tile_terrain", args=[d.slug, d.map.pk, 2, 0]),
+        ),
         P("map-location-edit", "gm", _c("map:location_edit", "location.pk")),
         P("map-location-delete", "gm", _c("map:location_delete", "location.pk")),
         P("map-encounter-create", "gm", _c("map:encounter_create", "location.pk")),
