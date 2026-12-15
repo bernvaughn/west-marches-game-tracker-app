@@ -203,7 +203,8 @@ PALADIN = SrdClass(
                     "Holy Nimbus",
                     20,
                     "As a Bonus Action, fill your aura with sunlight for 10 minutes. Enemies "
-                    "starting there take Radiant damage, and you resist Fiends and Undead.",
+                    "starting there take Radiant damage. You have Advantage on saves forced by "
+                    "Fiends and Undead.",
                 ),
             ),
         ),
