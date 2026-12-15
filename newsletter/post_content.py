@@ -22,17 +22,24 @@ def build(issue):
 
     # Build death items
     death_items = []
-    from player_characters.models import CharacterStatusChange
+    from django.db.models import Prefetch
+
+    from player_characters.classes import prefetch_classes
+    from player_characters.models import Character, CharacterStatusChange
 
     # Filter CharacterStatusChange: kind = DIED, date = start_date, club = session.club
-    cs_changes = CharacterStatusChange.objects.filter(
-        kind=CharacterStatusChange.Kind.DIED,
-        date=start_date,
-        character__club=club,
-    ).order_by("-at")
+    cs_changes = (
+        CharacterStatusChange.objects.filter(
+            kind=CharacterStatusChange.Kind.DIED,
+            date=start_date,
+            character__club=club,
+        )
+        .order_by("-at")
+        .prefetch_related(Prefetch("character", queryset=prefetch_classes(Character.objects.all())))
+    )
     for cs in cs_changes:
         character = cs.character
-        char_class = character.char_class or "Unknown"
+        char_class = character.class_summary or "Unknown"
         detail = f"Level {character.level} {char_class}: {cs.note}"
         death_items.append(
             item(

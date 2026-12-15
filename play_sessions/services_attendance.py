@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import Membership
+from player_characters.classes import prefetch_classes
 from player_characters.models import Character
 
 from . import core
@@ -59,7 +60,7 @@ def active_characters(club, session=None):
     or was archived after playing stays listed on that past session's pages,
     so old attendance and history do not change.
     """
-    qs = Character.objects.for_club(club).select_related("owner__user")
+    qs = prefetch_classes(Character.objects.for_club(club).select_related("owner__user"))
     chars = [c for c in qs if core.character_is_active(c)]
     if session is not None and _session_over(session):
         attended_pks = set(
