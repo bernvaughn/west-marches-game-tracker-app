@@ -21,6 +21,7 @@ DEFAULT_SPECIES = (
     "Dwarf",
     "Elf",
     "Gnome",
+    "Goliath",
     "Half-Elf",
     "Half-Orc",
     "Halfling",
