@@ -188,7 +188,7 @@ def _snapshot24(club):
 def club24():
     club = Club.objects.create(name="Edition 2014 Club")
     seed_default_options(club)
-    seed_srd_features(club)
+    seed_srd_features(club, editions=("2024",))
     return club
 
 

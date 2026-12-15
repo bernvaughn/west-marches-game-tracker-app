@@ -1,4 +1,6 @@
-"""Add SRD 5.2.1 features, subclasses and feats to a club's character options.
+"""Add SRD 5.2.1 and SRD 5.1 (2014) features, subclasses and feats to a club's options.
+
+The 2014 rows are used only under 2014 rules.
 
 Dry run by default: nothing is written unless ``--apply`` is given. It matches
 the club's classes, species and backgrounds by name (ignoring case) and only
@@ -17,7 +19,8 @@ from character_options.srd_seed import seed_srd_features
 
 class Command(BaseCommand):
     help = (
-        "Add missing SRD 5.2.1 features, subclasses and feats to a club. "
+        "Add missing SRD 5.2.1 and SRD 5.1 (2014) features, subclasses and feats to a club. "
+        "2014 rows are used only under 2014 rules. "
         "Dry run by default; use --apply to write. Never changes an existing entry. "
         "Creates a missing Goliath species."
     )
