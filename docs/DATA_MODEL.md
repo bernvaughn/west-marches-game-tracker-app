@@ -307,6 +307,21 @@ All models are club-scoped with `club_path` set and use `ClubScopedManager`. Chi
 
 All three models are club-scoped via `club_path` and `ClubScopedManager` (or `AppendOnlyManager` for PlayerItemChange).
 
+## Demo sandboxes
+
+Used only when `DJANGO_DEMO_MODE=1` (app `sandbox`).
+
+- `DemoSandbox`: one row per sandbox club. `slot` is unique and limited to 1..10, so the
+  slot column is the hard cap. A row with `claimed_at` empty is a spare.
+- `DemoIpClaim`: one row per claim, keyed by a hashed IP. It outlives the sandbox.
+- Pool: `demo_prepare` calls `prepare_spare()` until `DEMO_SPARE_SANDBOXES` unclaimed
+  rows exist or no slot is free.
+- Rename rule: the seed runs under club `demo` and the `*@example.com` logins inside one
+  transaction. It then renames at once to club `s<slot>-<token>` and
+  `<role>-<token>@sandbox.invalid`. No club `demo` survives. Users have unusable
+  passwords and there is no site admin.
+- The seeded agent connection gets a random token hash and is revoked.
+
 ## Settled since the first draft
 
 1. Memberships are created when an email is whitelisted, so characters can be assigned before first sign-in.

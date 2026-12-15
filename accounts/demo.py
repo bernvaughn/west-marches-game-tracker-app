@@ -18,10 +18,11 @@ def _user(email, name, password, superuser=False):
     return make(email, password=password, display_name=name, must_change_password=False)
 
 
-def seed():
-    password = secrets.token_urlsafe(16)
+def seed(*, usable_passwords=True, site_admin=True):
+    password = secrets.token_urlsafe(16) if usable_passwords else None
     club, _ = Club.objects.get_or_create(slug="demo", defaults={"name": "Demo Marches"})
-    _user("admin@example.com", "Site Admin", password, superuser=True)
+    if site_admin:
+        _user("admin@example.com", "Site Admin", password, superuser=True)
     gm = _user("gm@example.com", "Gwen the GM", password)
     Membership.objects.get_or_create(
         user=gm, club=club, defaults={"is_club_admin": True, "is_game_master": True}
