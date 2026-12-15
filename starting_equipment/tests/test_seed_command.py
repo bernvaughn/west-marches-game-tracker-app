@@ -17,6 +17,7 @@ from starting_equipment.models import (
     StartingEquipmentLevelCoins,
     StartingEquipmentTemplate,
 )
+from starting_equipment.seeding import LEGACY_TEMPLATE_NAME
 
 
 @pytest.mark.django_db
@@ -69,10 +70,10 @@ class TestSeedStartingEquipmentCommand:
     def test_force_prints_updated_lines(self, club):
         """--force prints updated lines."""
         # First run
-        call_command("seed_starting_equipment", "--club", club.slug)
+        call_command("seed_starting_equipment", "--club", club.slug, "--name", LEGACY_TEMPLATE_NAME)
 
         # Modify an entry
-        StartingEquipmentTemplate.objects.get(club=club, name="2024 D&D Default")
+        StartingEquipmentTemplate.objects.get(club=club, name=LEGACY_TEMPLATE_NAME)
         fighter = StartingEquipmentClassEntry.objects.for_club(club).get(
             class_option__name="Fighter"
         )
@@ -95,23 +96,31 @@ class TestSeedStartingEquipmentCommand:
         lc.save()
 
         # Modify magic entitlement
-        template = StartingEquipmentTemplate.objects.get(club=club, name="2024 D&D Default")
+        template = StartingEquipmentTemplate.objects.get(club=club, name=LEGACY_TEMPLATE_NAME)
         ent = MagicEntitlement.objects.filter(template=template, min_level=5, max_level=10).first()
         ent.count = 99
         ent.save()
 
         # Run with --force
         out = StringIO()
-        call_command("seed_starting_equipment", "--club", club.slug, "--force", stdout=out)
+        call_command(
+            "seed_starting_equipment",
+            "--club",
+            club.slug,
+            "--name",
+            LEGACY_TEMPLATE_NAME,
+            "--force",
+            stdout=out,
+        )
 
         output = out.getvalue()
-        assert "Template exists: 2024 D&D Default" in output
+        assert "Template exists: 2014 D&D Default" in output
         # force=True updates ALL entries to match defaults
         assert "Class entries: 0 created, 12 updated" in output
         assert "Background entries: 0 created, 16 updated" in output
         assert "Level coins: 0 created, 19 updated" in output
         assert f"Magic entitlements: 0 created, {len(DMG_MAGIC_TABLE)} updated" in output
-        assert "Successfully seeded '2024 D&D Default' template" in output
+        assert "Successfully seeded '2014 D&D Default' template" in output
 
         # Verify values restored
         fighter.refresh_from_db()

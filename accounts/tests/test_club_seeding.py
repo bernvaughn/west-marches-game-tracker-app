@@ -29,7 +29,11 @@ from starting_equipment.models import (
     StartingEquipmentRequest,
     StartingEquipmentTemplate,
 )
-from starting_equipment.seeding import DEFAULT_TEMPLATE_NAME, StartingEquipmentSeedError
+from starting_equipment.seeding import (
+    DEFAULT_TEMPLATE_NAME,
+    LEGACY_TEMPLATE_NAME,
+    StartingEquipmentSeedError,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -275,10 +279,10 @@ def test_seed_new_club_item_count_matches_docs(club):
 
 
 def test_new_club_has_choice_groups():
-    """New club's template has choice groups (is_choice=True lines) for classes and backgrounds."""
+    """New club's 2014 template has choice groups for classes and backgrounds."""
     club = Club.objects.create(name="Test Club", slug="test-club")
     seed_new_club(club)
-    template = StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
+    template = StartingEquipmentTemplate.objects.get(club=club, name=LEGACY_TEMPLATE_NAME)
 
     # Class choice groups exist
     class_choice_lines = StartingEquipmentClassLine.objects.filter(
@@ -309,6 +313,28 @@ def test_new_club_has_choice_groups():
     assert bg_choice_lines.exists()
     bg_choice_slugs = set(bg_choice_lines.values_list("choice_group", flat=True))
     assert bg_choice_slugs == {"tools", "instrument", "gaming_set"}
+
+
+@pytest.mark.story("U366")
+def test_new_club_has_both_edition_templates():
+    """A new club has "2024 D&D Default" active and "2014 D&D Default" inactive."""
+    club = Club.objects.create(name="Test Club", slug="test-club")
+    seed_new_club(club)
+    new = StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
+    old = StartingEquipmentTemplate.objects.get(club=club, name=LEGACY_TEMPLATE_NAME)
+    assert (new.is_active, old.is_active) == (True, False)
+    groups = set(
+        StartingEquipmentClassLine.objects.filter(
+            class_entry__template=new, is_choice=True
+        ).values_list("choice_group", flat=True)
+    )
+    assert {"instrument", "tools_or_instrument"} <= groups
+    bg_groups = set(
+        StartingEquipmentBackgroundLine.objects.filter(
+            background_entry__template=new, is_choice=True
+        ).values_list("choice_group", flat=True)
+    )
+    assert bg_groups == {"gaming_set"}
 
 
 def test_new_club_has_openable_packs():

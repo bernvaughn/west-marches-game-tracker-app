@@ -24,7 +24,8 @@ def seed_new_club(club) -> dict:
     3. ``seed_srd_features`` - SRD 5.2.1 class, species, background, subclass
        and feat features.
     4. ``seed_default_starting_equipment`` - the item catalogue and the
-       active "2024 D&D Default" starting-equipment template.
+       active "2024 D&D Default" starting-equipment template and the inactive
+       "2014 D&D Default" template.
     5. ``seed_default_general_store`` - the General Store with Mabel Packwell.
     6. ``seed_club_tags`` then ``tag_srd_items`` - the ten SRD item tags
        and tagged SRD items.

@@ -11,6 +11,8 @@ from items.models import ContainerSlot, ContainerSlotOption, Item
 from items.pack_seeding import PACKS
 from ledger.models import LedgerLine
 from player_characters.models import Character
+from starting_equipment.kits_2024_backgrounds import BACKGROUND_EQUIPMENT_2024
+from starting_equipment.kits_2024_classes import CLASS_EQUIPMENT_2024
 from starting_equipment.models import (
     StartingEquipmentBackgroundEntry,
     StartingEquipmentBackgroundLine,
@@ -21,7 +23,7 @@ from starting_equipment.models import (
 from starting_equipment.seeding import (
     BACKGROUND_EQUIPMENT,
     CLASS_EQUIPMENT,
-    DEFAULT_TEMPLATE_NAME,
+    LEGACY_TEMPLATE_NAME,
     seed_default_starting_equipment,
 )
 from starting_equipment.services import apply_starting_equipment
@@ -127,7 +129,7 @@ def test_entry_data_integrity(kind, name, data):
 
 @pytest.mark.django_db
 def test_seeded_template_has_choice_groups(club):
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
     for class_name in CLASSES_WITH_CHOICES:
         entry = StartingEquipmentClassEntry.objects.get(
             template__club=club, class_option__name=class_name
@@ -144,7 +146,7 @@ def test_seeded_template_has_choice_groups(club):
 
 @pytest.mark.django_db
 def test_packs_are_containers_after_first_run(club):
-    summary = seed_default_starting_equipment(club)
+    summary = seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
     assert summary.packs_configured == len(PACKS)
     for pack_name, contents in PACKS.items():
         pack = Item.objects.get(club=club, name=pack_name)
@@ -155,12 +157,12 @@ def test_packs_are_containers_after_first_run(club):
 @pytest.mark.django_db
 @pytest.mark.parametrize("force", [False, True])
 def test_second_run_adds_nothing(club, force):
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
     before = _counts()
     line_ids = set(StartingEquipmentClassLine.objects.values_list("id", flat=True))
     line_ids |= set(StartingEquipmentBackgroundLine.objects.values_list("id", flat=True))
 
-    summary = seed_default_starting_equipment(club, force=force)
+    summary = seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME, force=force)
 
     assert summary.items_created == 0
     assert summary.packs_configured == 0
@@ -173,9 +175,11 @@ def test_second_run_adds_nothing(club, force):
 @pytest.mark.django_db
 @pytest.mark.parametrize("args", [[], ["--force"]])
 def test_second_command_run_adds_nothing(club, args):
-    call_command("seed_starting_equipment", "--club", club.slug)
+    call_command("seed_starting_equipment", "--club", club.slug, "--name", LEGACY_TEMPLATE_NAME)
     before = _counts()
-    call_command("seed_starting_equipment", "--club", club.slug, *args)
+    call_command(
+        "seed_starting_equipment", "--club", club.slug, "--name", LEGACY_TEMPLATE_NAME, *args
+    )
     assert _counts() == before
 
 
@@ -185,7 +189,7 @@ def test_second_command_run_adds_nothing(club, args):
 
 
 def _claim(club, player, class_name, bg_name):
-    template = StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
+    template = StartingEquipmentTemplate.objects.get(club=club, name=LEGACY_TEMPLATE_NAME)
     character = Character.objects.create(
         club=club,
         owner=Membership.objects.get(user=player, club=club),
@@ -207,7 +211,7 @@ def _claim(club, player, class_name, bg_name):
 @pytest.mark.django_db
 @pytest.mark.parametrize("class_name", CLASSES_WITH_CHOICES)
 def test_claim_grants_exactly_one_option_per_class_group(club, player, class_name):
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
     granted = _claim(club, player, class_name, "Acolyte")
 
     expected = _expected_grant(CLASS_EQUIPMENT[class_name]["items"])
@@ -227,7 +231,7 @@ def test_claim_grants_exactly_one_option_per_class_group(club, player, class_nam
 @pytest.mark.django_db
 def test_cleric_claim_gets_one_of_each(club, player):
     """Guards the double-grant bug: a Cleric gets one weapon, armor, ranged and pack."""
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
     granted = _claim(club, player, "Cleric", "Acolyte")
     assert granted["Mace"] == 1 and "Warhammer" not in granted
     assert granted["Scale Mail"] == 1 and "Leather Armor" not in granted
@@ -239,7 +243,7 @@ def test_cleric_claim_gets_one_of_each(club, player):
 @pytest.mark.django_db
 @pytest.mark.parametrize("bg_name", sorted(BACKGROUNDS_WITH_CHOICES))
 def test_claim_grants_one_option_per_background_group(club, player, bg_name):
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
     granted = _claim(club, player, "Fighter", bg_name)
     expected = _expected_grant(CLASS_EQUIPMENT["Fighter"]["items"])
     expected += _expected_grant(BACKGROUND_EQUIPMENT[bg_name]["items"])
@@ -293,15 +297,15 @@ def _data_as_lines(items):
 
 @pytest.mark.django_db
 def test_force_upgrades_old_style_template(club, player):
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
     _downgrade_to_old_style(club)
     assert not StartingEquipmentClassLine.objects.filter(is_choice=True).exists()
 
     # A plain run leaves the old template alone.
-    assert seed_default_starting_equipment(club).skipped is True
+    assert seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME).skipped is True
     assert not StartingEquipmentClassLine.objects.filter(is_choice=True).exists()
 
-    seed_default_starting_equipment(club, force=True)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME, force=True)
 
     for class_name, data in CLASS_EQUIPMENT.items():
         entry = StartingEquipmentClassEntry.objects.get(
@@ -322,7 +326,7 @@ def test_force_upgrades_old_style_template(club, player):
 
     # A second forced run is stable.
     before = _counts()
-    seed_default_starting_equipment(club, force=True)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME, force=True)
     assert _counts() == before
 
 
@@ -352,7 +356,7 @@ def test_every_renamed_family_appears(club):
     """Every renamed family appears under its new name in the seeded data."""
     from items.seed_names import VARIANT_RENAMES
 
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
     # Collect all seeded item names
     all_names = set(Item.objects.for_club(club).values_list("name", flat=True))
@@ -405,7 +409,12 @@ def test_every_renamed_family_appears(club):
 
     # Every seeded name that is a renamed variant must be a VARIANT_RENAMES value
     # (or a non-renamed item like Navigator's Tools, Thieves' Tools, etc.)
-    renamed_values = set(VARIANT_RENAMES.values())
+    # Items that only the 2024 kits use are named by the SRD, not by VARIANT_RENAMES.
+    renamed_values = set(VARIANT_RENAMES.values()) | {
+        it[0]
+        for d in [*CLASS_EQUIPMENT_2024.values(), *BACKGROUND_EQUIPMENT_2024.values()]
+        for it in d["items"]
+    }
     for name in all_names:
         if (
             name.endswith("(Musical Instrument)")
@@ -421,7 +430,7 @@ def test_every_renamed_family_appears(club):
 @pytest.mark.django_db
 def test_instruments_share_one_record(club):
     """Bard, Entertainer, and Guard share one record per instrument."""
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
     instrument_names = [
         "Lute (Musical Instrument)",
@@ -441,7 +450,7 @@ def test_instruments_share_one_record(club):
         )
 
     # Re-seed: second run must keep count == 1
-    seed_default_starting_equipment(club, force=True)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME, force=True)
     for name in instrument_names:
         assert Item.objects.filter(club=club, name=name).count() == 1
 
@@ -449,7 +458,7 @@ def test_instruments_share_one_record(club):
 @pytest.mark.django_db
 def test_drum_only_in_entertainer(club):
     """Drum is in the Entertainer's choice group, not in the Bard's."""
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
     # Bard has no Drum in its instrument group
     bard_entry = StartingEquipmentClassEntry.objects.get(
@@ -486,7 +495,7 @@ def test_drum_only_in_entertainer(club):
 @pytest.mark.django_db
 def test_farmer_and_scribe_share_artisan_records(club):
     """Farmer's Carpenter and Scribe's Calligrapher are the Artisan's records."""
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
     # Farmer's line item == Artisan's Carpenter line item
     farmer_entry = StartingEquipmentBackgroundEntry.objects.get(
@@ -528,7 +537,7 @@ def test_farmer_and_scribe_share_artisan_records(club):
 @pytest.mark.django_db
 def test_choice_slugs_and_order_unchanged(club):
     """Choice group slugs and line order (first = default) are unchanged."""
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
     # Helper to get distinct choice groups in order of appearance
     def get_groups(entry):
@@ -591,9 +600,9 @@ def test_choice_slugs_and_order_unchanged(club):
 @pytest.mark.django_db
 def test_bard_claim_defaults_to_lute_and_can_pick_others(club, player):
     """A Bard claim grants Lute by default and offers Flute, Lyre, Horn."""
-    seed_default_starting_equipment(club)
+    seed_default_starting_equipment(club, name=LEGACY_TEMPLATE_NAME)
 
-    template = StartingEquipmentTemplate.objects.get(club=club, name=DEFAULT_TEMPLATE_NAME)
+    template = StartingEquipmentTemplate.objects.get(club=club, name=LEGACY_TEMPLATE_NAME)
     character = Character.objects.create(
         club=club,
         owner=Membership.objects.get(user=player, club=club),

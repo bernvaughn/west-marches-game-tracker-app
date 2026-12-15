@@ -16,6 +16,8 @@ from accounts.club_seeding import seed_new_club
 from items.models import Item
 from items.pack_seeding import PACKS
 from items.seed_weights import NO_SRD_WEIGHT, STACKED_SEED_WEIGHTS, STARTING_EQUIPMENT_WEIGHTS
+from starting_equipment.kits_2024_backgrounds import BACKGROUND_EQUIPMENT_2024
+from starting_equipment.kits_2024_classes import CLASS_EQUIPMENT_2024
 from starting_equipment.seeding import BACKGROUND_EQUIPMENT, CLASS_EQUIPMENT
 
 pytestmark = [pytest.mark.django_db]
@@ -29,6 +31,9 @@ def _seeded_names():
             names.add(item_data[0])
     for bg_data in BACKGROUND_EQUIPMENT.values():
         for item_data in bg_data["items"]:
+            names.add(item_data[0])
+    for kit in [*CLASS_EQUIPMENT_2024.values(), *BACKGROUND_EQUIPMENT_2024.values()]:
+        for item_data in kit["items"]:
             names.add(item_data[0])
     for contents in PACKS.values():
         for slot in contents:
