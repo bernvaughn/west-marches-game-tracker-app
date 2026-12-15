@@ -7,9 +7,11 @@ from django.utils import timezone
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_member_required
+from accounts.plan_limits import LimitReached
 from accounts.ratelimit import rate_limit
 from accounts.scoping import club_get_object_or_404
 from items.enchanting import EnchantingError, generated_name
+from items.limits import plan_notice
 from items.services import StackedPricingService
 from ledger.coins import format_coins
 from ledger.services import InsufficientFunds, InsufficientItems, available_coins
@@ -91,6 +93,8 @@ def enchant(request, club_slug, shop_id, line_id):
             line.refresh_from_db()
         except (ShopError, EnchantingError, LifeError, InsufficientItems) as exc:
             error = str(exc)
+        except LimitReached as exc:
+            error = plan_notice(exc)
         else:
             add_recent_shop(request, shop.pk)
             if is_htmx(request):
