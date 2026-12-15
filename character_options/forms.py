@@ -2,8 +2,26 @@
 
 from django import forms
 
+from character_options.editions import BOTH, EDITION_CHOICES
 from character_options.kinds import get_kind
 from character_options.services import create_option
+
+EDITION_HELP = (
+    "Under 2014 rules only 2014 and Both rows are offered to new characters. "
+    "Existing characters keep what they have."
+)
+
+
+def edition_field():
+    """Return the Edition select shared by the option admin forms."""
+    return forms.ChoiceField(
+        choices=EDITION_CHOICES,
+        required=False,
+        initial=BOTH,
+        label="Edition",
+        help_text=EDITION_HELP,
+        widget=forms.Select(attrs={"class": "form-select", "aria-describedby": "id_edition_help"}),
+    )
 
 
 class OptionForm(forms.Form):
@@ -15,6 +33,8 @@ class OptionForm(forms.Form):
         widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "Name"}),
     )
 
+    edition = edition_field()
+
     def __init__(self, *args, club=None, kind_slug=None, instance=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
@@ -24,6 +44,7 @@ class OptionForm(forms.Form):
         self.fields["name"].label = kind.singular
         if instance:
             self.fields["name"].initial = instance.name
+            self.fields["edition"].initial = instance.edition
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -46,11 +67,13 @@ class OptionForm(forms.Form):
     def save(self, commit=True):
         """Create or update the option."""
         name = self.cleaned_data["name"]
+        edition = self.cleaned_data.get("edition") or BOTH
 
         if self.instance:
             self.instance.name = name
+            self.instance.edition = edition
             if commit:
-                self.instance.save(update_fields=["name"])
+                self.instance.save(update_fields=["name", "edition"])
             return self.instance
         else:
-            return create_option(self.kind_slug, self.club, name)
+            return create_option(self.kind_slug, self.club, name, edition=edition)
