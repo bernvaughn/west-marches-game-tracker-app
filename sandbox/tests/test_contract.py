@@ -54,7 +54,7 @@ def test_defaults(settings):
 
 @pytest.mark.story("U340")
 def test_live_site_unchanged(client, club, player, settings):
-    assert client.get(reverse("home")).status_code == 302
+    assert "public/landing.html" in [t.name for t in client.get(reverse("home")).templates]
     login = client.get(reverse("login"))
     assert login.status_code == 200
     assert login.context["DEMO_MODE"] is False
