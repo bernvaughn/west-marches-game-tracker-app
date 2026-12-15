@@ -87,7 +87,10 @@ class ChoiceSlot:
 
     @property
     def pending(self):
-        """True when nothing is picked and there is something to pick."""
+        """True when nothing is picked and the slot is shown.
+
+        Subclass and feat slots stay pending when the club has no option yet.
+        """
         return self.pick is None and self.pickable
 
 
@@ -139,20 +142,10 @@ def _sort_key(feature):
     return (SOURCE_ORDER[_source(feature)[0]], feature.level, feature.sort_order, feature.name)
 
 
-def _feat_pickable(feature, feats):
-    if not feature.choice_from:
-        return bool(feats)
-    return any(f.category in feature.choice_from for f in feats)
-
-
 def _slot_pickable(feature, subclasses, feats):
-    kind = feature.choice_kind
-    if kind == "option":
+    """Option slots with no active option are hidden. Other kinds stay pending."""
+    if feature.choice_kind == "option":
         return bool(feature.active_options)
-    if kind == "subclass":
-        return bool(subclasses.get(feature.character_class_id))
-    if kind == "feat":
-        return _feat_pickable(feature, feats)
     return True
 
 

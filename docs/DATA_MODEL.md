@@ -166,6 +166,7 @@ A player's email is shown only to club admins (U17). Email is optional and never
 
 - **Character choice**: one pick of a character for a feature slot. Unique on character, feature and slot. Exactly one value is set: a skill key, a feat, a feature option or a subclass. The feature and each picked value are PROTECT. Note (200), chosen by and chosen at.
 - **Character choice change**: append-only history of picks (like `CharacterStatusChange`). Action (made, changed, cleared), old and new value as text, note, by and at. Its character and feature FKs are PROTECT.
+- **Deferred choice**: a pending slot the player put off (U364). Unique on character, feature and slot. Cascades with the character and feature. Not pick history: `build.py` ignores it, so deferring never changes the build. `record_pick` deletes the slot's row. Subclass and feat slots are pending even when the club has no option yet (U365).
 - **Proficiency mark**: a manual skill or saving-throw proficiency, for what the app does not model. Unique on character, kind and key. Level is proficient or expertise. A save is proficient only. Note (200).
 
 ### player_characters

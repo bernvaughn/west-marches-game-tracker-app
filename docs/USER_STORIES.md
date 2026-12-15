@@ -3241,7 +3241,7 @@ The owner wants buying to feel like the shop street. Today a shop page is a tabl
 **U267 Existing shops on release.** As a club admin, I want existing shops to work on release with no setup, so nothing breaks. *(shops)*
 - Existing shops have an empty department list, so they show one plain shelf of every item.
 - No data is changed for the table or for buying. Prices, stock and ledger entries are as before.
-- Other seeded shops get no departments automatically. An admin sets them. The seeded General Store gets departments (U363).
+- Other seeded shops get no departments automatically. An admin sets them. The seeded General Store gets departments (U366).
 - Acceptance: after release a shop with stock opens as shelves with every item in one shelf; the table shows the same rows, in the same order, as before.
 
 **A63 Agents read and propose departments.** As a game master's agent, I want to read a shop's department tags and propose changes to them, so a new shop can be set up with its departments. *(agent_access, shops)*
@@ -4533,9 +4533,23 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Each item row shows its tags as pills under the name.
 - A divider sits between favourites and the other rows only when both kinds exist.
 
-## Round 59: General Store departments (2026-12-15)
+## Round 59: level choices, save together and decide later (2026-12-15)
 
-**U363 Seeded General Store departments.** As a player browsing the General Store, I want its goods sorted into departments, so the shelves are easy to scan. *(shops)*
+**U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*
+- One Save saves each filled card and leaves the rest open.
+- One bad card shows its own error and does not stop the others.
+
+**U364 Decide a level choice later.** As a player, I want to put a pick off, so I can come back to it. *(character_build)*
+- "Decide later" moves a pick to a quiet Waiting list. It can be picked or put back at any time.
+- The sheet and the Downtime page show "N choices waiting".
+
+**U365 Wait for a subclass or feat the club has not added.** As a player, I want to wait for the option I want, so I can pick it once my club adds it. *(character_build)*
+- The pick says "Not available yet. Ask your club admin to add it, then choose here."
+- It offers the new subclass or feat once the admin adds it, with no other step.
+
+## Round 60: General Store departments (2026-12-15)
+
+**U366 Seeded General Store departments.** As a player browsing the General Store, I want its goods sorted into departments, so the shelves are easy to scan. *(shops)*
 - A new club and the demo get ten departments on the General Store, in order: ammunition, packs and kits, spellcasting focus, alchemy, lighting, tools, containers, clothing, camp and food, writing. Every seeded item sits in one of them.
 - Departments are club item tags, so admins can rename, reorder or remove them as for any shop.
 - The command `seed_shop_departments (--club <slug> | --all) [--apply]` does the same for an existing club. It is a dry run without `--apply` and a second run changes nothing.
