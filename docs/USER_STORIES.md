@@ -3367,10 +3367,11 @@ The owner wants to overhaul downtime actions so that instead of one loot table, 
 - Acceptance: "Wolf pelts, wolf teeth + 2 other potential items"; with N = 0 no "+" text.
 
 **D19 Potential awards on each choice.** As a player, I want each choice to show the awards reachable through it, so I can weigh my options. *(downtime)*
-- Under each choice the shown awards reachable through it, plus "+ N other". Dedupe by name.
-- A locked choice shows its awards too. A hidden (ability) choice shows nothing.
-- A choice whose awards are all secret shows only "+ N other potential items".
-- Acceptance: two sibling choices show different lists; a locked choice shows lock and awards.
+- Under each choice a "Loot hints" row of item icons, no names: up to 4 icons in a shuffled order, then "+N more". A screen reader hears "Loot hints: N possible rewards".
+- The shuffle is seeded by the run, so it stays the same on reload. Dedupe by name.
+- A locked choice shows its hints too. A hidden (ability) choice shows nothing.
+- A secret award counts toward the total but shows no icon.
+- Acceptance: two sibling choices show different icons; a locked choice shows lock and hints; more than 4 rewards show "+N more".
 
 **D20 Secret awards.** As a club admin, I want secret awards to stay secret until won, so players cannot read them in the page source. *(downtime)*
 - A secret entry's name, items, and coins are not sent to the page (not just hidden by CSS) until won.
