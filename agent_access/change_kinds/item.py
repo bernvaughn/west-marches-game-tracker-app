@@ -26,7 +26,6 @@ from items.models import ContainerSlot, ContainerSlotOption, Item
 from items.weights import format_weight  # noqa: F401 (re-exported)
 
 from .base import ChangeInvalid, ChangeNotUndoable, validate_name  # noqa: F401 (re-exported)
-from .enchantment import resolve_tag_names  # noqa: F401 (re-exported)
 
 
 def item_tag_names(item) -> list[str]:
@@ -41,16 +40,67 @@ def _tags_by_name(club, names):
     return [(name, by_lower.get(name.strip().lower())) for name in names]
 
 
-def tags_for_apply(club, names):
-    """ItemTag rows for names; refuse a tag that is gone or retired since the proposal."""
+def _tag_error(message):
+    return ChangeInvalid(message, errors={"tags": message})
+
+
+def clean_proposed_tags(club, names, current=()) -> list[str]:
+    """Clean a proposed tag list. An unknown name is allowed and stays as given.
+
+    A known name takes its stored spelling. A retired tag is refused unless
+    ``current`` (the item's tag names now) has it.
+    """
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        raise _tag_error("tags must be a list of tag names.")
+    current_lower = {name.lower() for name in current}
+    result = []
+    seen = set()
+    for raw, tag in _tags_by_name(club, names):
+        name = raw.strip()
+        if not name or len(name) > 40:
+            raise _tag_error("tags: A tag name must be 1 to 40 characters.")
+        if name.lower() in seen:
+            raise _tag_error(f'tags: Tag "{name}" is listed twice.')
+        seen.add(name.lower())
+        if tag is not None:
+            if tag.retired and name.lower() not in current_lower:
+                raise _tag_error(f'tags: Tag "{tag.name}" is retired.')
+            name = tag.name
+        result.append(name)
+    return result
+
+
+def tag_rows(club, names) -> list[dict]:
+    """One row per name for a preview: the name and whether no such tag exists yet."""
+    return [
+        {"name": tag.name if tag is not None else name.strip(), "new": tag is None}
+        for name, tag in _tags_by_name(club, names or [])
+    ]
+
+
+def new_tag_names(club, names) -> list[str]:
+    """The names that no tag in the club has yet."""
+    return [row["name"] for row in tag_rows(club, names) if row["new"]]
+
+
+def tags_for_apply(club, names, current=()):
+    """ItemTag rows for names. A missing tag is created once (ignoring case).
+
+    A tag retired since the proposal is refused unless ``current`` has it.
+    """
+    from items.models import ItemTag
+
+    current_lower = {name.lower() for name in current}
     tags = []
-    for name, tag in _tags_by_name(club, names):
-        if tag is None:
-            msg = f'Tag "{name}" no longer exists. Propose again without it.'
-            raise ChangeInvalid(msg, errors={"tags": msg})
-        if tag.retired:
-            msg = f'Tag "{name}" was retired after this was proposed. Propose again without it.'
-            raise ChangeInvalid(msg, errors={"tags": msg})
+    for raw in names:
+        name = raw.strip()
+        tag, _created = ItemTag.objects.get_or_create(
+            club=club, name__iexact=name, defaults={"name": name}
+        )
+        if tag.retired and name.lower() not in current_lower:
+            raise _tag_error(
+                f'Tag "{tag.name}" was retired after this was proposed. Propose again without it.'
+            )
         tags.append(tag)
     return tags
 
@@ -65,9 +115,85 @@ def tags_for_undo(club, names):
     return tags
 
 
-def format_tag_names(names) -> str:
-    """Tag names for a diff cell."""
-    return ", ".join(sorted(names)) if names else "—"
+def format_tag_names(names, new=()) -> str:
+    """Tag names for a diff cell. A name in ``new`` gets " (new)"."""
+    if not names:
+        return "—"
+    new_lower = {name.lower() for name in new}
+    return ", ".join(
+        f"{name} (new)" if name.lower() in new_lower else name
+        for name in sorted(names, key=str.lower)
+    )
+
+
+def convert_legacy_traits(raw, item=None, *, tags=None, description=None):
+    """Turn a legacy ``traits`` key into tags and description extras.
+
+    No ``traits`` key: ``raw`` comes back unchanged. A create passes no item:
+    the names join ``raw["tags"]``. An update passes the item (or its ``tags``
+    and ``description``): the base is ``raw["tags"]``, else the item's tags, so
+    it adds tags and never removes them. A description extra already in the
+    text is not added twice.
+    """
+    if "traits" not in raw:
+        return raw
+    from items.trait_conversion import append_to_description, split_traits
+
+    raw = dict(raw)
+    names, extras = split_traits(raw.pop("traits"))
+    is_update = item is not None or tags is not None
+    if isinstance(raw.get("tags"), list):
+        base = list(raw["tags"])
+    elif is_update:
+        base = list(tags) if tags is not None else item_tag_names(item)
+    else:
+        base = []
+    known = {name.strip().lower() for name in base if isinstance(name, str)}
+    for name in names:
+        if name.lower() not in known:
+            known.add(name.lower())
+            base.append(name)
+    if names or is_update or "tags" in raw:
+        raw["tags"] = base
+    if "description" in raw:
+        text = raw["description"]
+    elif description is not None:
+        text = description
+    else:
+        text = item.description if item is not None else ""
+    if not isinstance(text, str):
+        return raw
+    extras = [extra for extra in extras if extra not in text]
+    if extras:
+        raw["description"] = append_to_description(text, extras)
+    return raw
+
+
+def normalize_legacy_snapshot(fields, tags, item):
+    """Bring a snapshot with ``fields["traits"]`` to the tag shape.
+
+    Returns ``(fields, tags)``. An item still holding the same traits text was
+    not converted, so the snapshot stays as it is (minus the key).
+    """
+    if "traits" not in fields:
+        return fields, tags
+    from items.trait_conversion import append_to_description, split_traits
+
+    fields = dict(fields)
+    traits = fields.pop("traits")
+    if not traits or (item is not None and item.traits == traits):
+        return fields, tags
+    names, extras = split_traits(traits)
+    fields["description"] = append_to_description(fields.get("description", ""), extras)
+    if tags is not None:
+        known = {name.lower() for name in tags}
+        tags = sorted([*tags, *(n for n in names if n.lower() not in known)])
+    return fields, tags
+
+
+def same_tag_names(left, right) -> bool:
+    """True when two tag name lists match as sets ignoring case."""
+    return {name.lower() for name in left} == {name.lower() for name in right}
 
 
 def item_names(club, item_ids):
@@ -82,7 +208,6 @@ ITEM_FIELDS = [
     "name",
     "symbol",
     "description",
-    "traits",
     "details",
     "gm_details",
     "rarity",
@@ -130,7 +255,6 @@ def item_fields(item) -> dict:
         "name": item.name,
         "symbol": item.symbol,
         "description": item.description,
-        "traits": item.traits,
         "details": item.details,
         "gm_details": item.gm_details,
         "rarity": item.rarity,
@@ -832,7 +956,6 @@ def apply_fields(item, cleaned):
     item.name = cleaned["name"]
     item.symbol = cleaned.get("symbol", "")
     item.description = cleaned.get("description", "")
-    item.traits = cleaned.get("traits", "")
     item.details = cleaned.get("details", "")
     item.gm_details = cleaned.get("gm_details", "")
     item.rarity = cleaned.get("rarity", "")

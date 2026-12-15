@@ -299,7 +299,6 @@ def _item_from_fields(fields):
         name=fields.get("name", ""),
         symbol=fields.get("symbol", ""),
         description=fields.get("description", ""),
-        traits=fields.get("traits", ""),
         details=fields.get("details", ""),
         gm_details=fields.get("gm_details", ""),
         value_cp=fields.get("value_cp", 0) or 0,
@@ -346,7 +345,6 @@ def _item_changed_fields(base_item, effective_item, payload):
     field_attrs = {
         "symbol": "symbol",
         "description": "description",
-        "traits": "traits",
         "details": "details",
         "gm_details": "gm_details",
         "rarity": "rarity",
@@ -478,13 +476,33 @@ def preview_item(change):
     missing (bool), retiring (bool), title.
     GM-only details are shown and labelled: change review is admin-only.
     """
+    from agent_access.change_kinds.item import (
+        convert_legacy_traits,
+        item_tag_names,
+        normalize_legacy_snapshot,
+        same_tag_names,
+        tag_rows,
+    )
     from agent_access.change_kinds.item_update import apply_payload_to_item
     from items.models import Item
 
     kind = change.kind
     payload = change.effective_payload or {}
-    before = change.before or {}
+    before = dict(change.before or {})
     club = change.club
+    if kind == "item_update":
+        # A legacy snapshot or payload carries traits: show them as tags.
+        before_fields, before_tags = normalize_legacy_snapshot(
+            before.get("fields", {}), before.get("tags"), None
+        )
+        before["fields"] = before_fields
+        if before_tags is not None:
+            before["tags"] = before_tags
+        payload = convert_legacy_traits(
+            payload, tags=before_tags or [], description=before_fields.get("description", "")
+        )
+    else:
+        payload = convert_legacy_traits(payload)
 
     missing = False
     retiring = kind == "item_retire"
@@ -586,12 +604,30 @@ def preview_item(change):
         _apply_coin_keys(item, payload)
         title = payload.get("name", "")
 
+    proposed_tags = None
+    if kind == "item_create":
+        proposed_tags = tag_rows(club, payload.get("tags", []))
+    elif kind == "item_update":
+        if "tags" in payload:
+            proposed_tags = tag_rows(club, payload["tags"])
+            if "tags" in before:
+                current_tags = before["tags"]
+            elif base_item is not None and base_item.pk:
+                current_tags = item_tag_names(base_item)
+            else:
+                current_tags = []
+            if not same_tag_names(current_tags, payload["tags"]):
+                changed.add("Tags")
+        elif "tags" in before and change.status in ("approved", "rejected", "undone"):
+            proposed_tags = tag_rows(club, before["tags"])
+
     return (
         "agent_access/changes/preview/item.html",
         {
             "change": change,
             "payload": payload,
             "item": item,
+            "proposed_tags": proposed_tags,
             "loot_rows": loot_rows,
             "changed": sorted(changed),
             "missing": missing,
