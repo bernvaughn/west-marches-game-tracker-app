@@ -3241,7 +3241,7 @@ The owner wants buying to feel like the shop street. Today a shop page is a tabl
 **U267 Existing shops on release.** As a club admin, I want existing shops to work on release with no setup, so nothing breaks. *(shops)*
 - Existing shops have an empty department list, so they show one plain shelf of every item.
 - No data is changed for the table or for buying. Prices, stock and ledger entries are as before.
-- The seeded General Store and other seeded shops get no departments automatically. An admin sets them.
+- Other seeded shops get no departments automatically. An admin sets them. The seeded General Store gets departments (U373).
 - Acceptance: after release a shop with stock opens as shelves with every item in one shelf; the table shows the same rows, in the same order, as before.
 
 **A63 Agents read and propose departments.** As a game master's agent, I want to read a shop's department tags and propose changes to them, so a new shop can be set up with its departments. *(agent_access, shops)*
@@ -4576,3 +4576,13 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 **U372 The 2014 option set is seeded and used only under 2014 rules.** As a club admin, I want the 2014 options to exist but stay off for 2024 characters, so I can switch back without adding data. *(character_options)*
 - The seed adds 2014 rows tagged "2014" when that edition is allowed.
 - Rows tagged for both editions are never duplicated.
+
+## Round 61: General Store departments (2026-12-15)
+
+**U373 Seeded General Store departments.** As a player browsing the General Store, I want its goods sorted into departments, so the shelves are easy to scan. *(shops)*
+- A new club and the demo get ten departments on the General Store, in order: ammunition, packs and kits, spellcasting focus, alchemy, lighting, tools, containers, clothing, camp and food, writing. Every seeded item sits in one of them.
+- Departments are club item tags, so admins can rename, reorder or remove them as for any shop.
+- The command `seed_shop_departments (--club <slug> | --all) [--apply]` does the same for an existing club. It is a dry run without `--apply` and a second run changes nothing.
+- The command never moves an item that already has a department tag. It never renames, removes or reorders a department and never un-retires a tag. It stops at 12 departments.
+- The search box and the "I can afford" filter keep working with departments.
+- Acceptance: after the command, the seeded General Store shows ten sections and no General section.

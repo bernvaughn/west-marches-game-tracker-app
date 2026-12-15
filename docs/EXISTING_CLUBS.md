@@ -26,6 +26,7 @@ Dates are the day the change merged to `main` (UTC), taken from the pull request
 | SRD 5.2.1 class, subclass, species, background and feat features | 2026-12-14 (U333) | `seed_srd_features --all --apply` |
 | SRD multiclass traits; Core Traits marked first class only | 2026-12-15 (U355) | `seed_srd_features --all --apply` |
 | Goliath species and its SRD features | 2026-12-15 (U334) | `seed_srd_features --all --apply` |
+| General Store departments | 2026-12-15 (U373) | `seed_shop_departments --all --apply` |
 
 Clubs created between 2026-11-24 and 2026-12-05 have weights on only 15 items, so they still need `seed_item_weights`.
 
@@ -56,6 +57,7 @@ The commands are not all the same, so check this column before you run one:
 | `seed_item_tags` | Dry run | `--apply` |
 | `seed_enchantments` | Dry run | `--apply` |
 | `seed_srd_features` | Dry run | `--apply` |
+| `seed_shop_departments` | Dry run | `--apply` |
 | `convert_seeded_bundles` | Dry run | `--apply` |
 | `rename_seeded_items` | Dry run | `--apply` |
 | `convert_to_stacked` | **Writes** | Use `--dry-run` to preview |
@@ -155,6 +157,19 @@ Adds SRD 5.2.1 features, subclasses and feats. It matches the club's classes, sp
 
 Run `seed_srd_features --all --apply` once after the multiclass traits deploy (U355). It adds the "Multiclass <Class> Traits" features and marks each SRD "Core <Class> Traits" as first class only.
 
+### `seed_shop_departments (--club <slug> | --all) [--apply]`
+
+Needed for clubs created before 2026-12-15.
+
+Adds ten departments to the General Store: ammunition, packs and kits, spellcasting focus, alchemy, lighting, tools, containers, clothing, camp and food, and writing. It creates any missing tag, adds the missing departments at the end of the store's list, and tags the seeded items into them. Run `seed_item_tags` first so the SRD tags and the General Store exist. A club with no General Store is skipped.
+
+- It never moves an item that already has a tag used as a department on any shop in the club.
+- It never renames, removes or reorders a department, and never un-retires a tag. It skips a retired tag.
+- A shop holds 12 departments at most. The command adds none past that and says which it skipped.
+- A re-run adds back a seeded department that an admin removed from the store. Keep the tag as a department, or retire the tag, to stop that.
+
+Dry run by default; `--apply` writes. Idempotent: a second run changes nothing.
+
 ## Suggested order for a club that is far behind
 
 1. `seed_starting_equipment --club <slug>` (the template, items and packs)
@@ -166,6 +181,7 @@ Run `seed_srd_features --all --apply` once after the multiclass traits deploy (U
 7. `seed_item_tags --club <slug>`, then again with `--apply`
 8. `seed_enchantments --club <slug>`, then again with `--apply`
 9. `seed_srd_features --club <slug>`, then again with `--apply`
+10. `seed_shop_departments --club <slug>`, then again with `--apply`
 
 Preview each dry run before you apply it.
 
