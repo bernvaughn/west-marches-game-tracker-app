@@ -1,14 +1,15 @@
 from urllib.parse import urlsplit
 
 from django.http import Http404, JsonResponse
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
 from accounts.permissions import club_member_required
-from accounts.scoping import club_get_object_or_404
+from accounts.scoping import club_get_object_or_404, club_queryset
 
+from ..classes import prefetch_classes
 from ..models import Character
 from ..selection import own_characters, set_selected_character
 from ..selector_context import character_selector_context
@@ -64,7 +65,7 @@ def select(request, club_slug):
 @club_member_required
 def character_preview(request, club_slug, pk):
     """Return JSON preview data for a character selector tooltip."""
-    character = club_get_object_or_404(request, Character, pk=pk)
+    character = get_object_or_404(prefetch_classes(club_queryset(request, Character)), pk=pk)
 
     # Verify the character belongs to the current user
     if character not in own_characters(request):
@@ -75,7 +76,7 @@ def character_preview(request, club_slug, pk):
     data = {
         "name": character.name,
         "level": character.level,
-        "class": character.char_class,
+        "class": character.class_summary,
         "species": character.species,
         "coins_available": ctx["coins"],
         "junk_count": ctx["junk_qty"],
