@@ -9,9 +9,9 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_admin_required
-from items.enchanting import generated_name
+from items.enchanting import generated_name, plain_bases
 from items.enchantment_forms import EnchantmentForm
-from items.models import Enchantment, Item
+from items.models import Enchantment
 
 
 def _list_url(request):
@@ -27,9 +27,7 @@ SAMPLE_BASE_LIMIT = 200
 
 def _base_items(club):
     """This club's items that can be enchanted, before tag conditions."""
-    return Item.objects.for_club(club).filter(
-        retired=False, base_item__isnull=True, rarity="", is_container=False
-    )
+    return plain_bases(club)
 
 
 def _sample_bases(club):
