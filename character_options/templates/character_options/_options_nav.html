@@ -4,3 +4,4 @@
   <a class="btn btn-sm {% if active == 'backgrounds' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'character_options:list' club.slug 'backgrounds' %}"{% if active == 'backgrounds' %} aria-current="page"{% endif %}>Backgrounds</a>
   <a class="btn btn-sm {% if active == 'feats' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'character_options:feat_list' club.slug %}"{% if active == 'feats' %} aria-current="page"{% endif %}>Feats</a>
 </nav>
+<p class="small text-muted mb-3" id="options-edition-banner">This club uses {{ club.get_rules_edition_display }}. <a href="{% url 'accounts:club_settings' club.slug %}#rules-edition">Change it in club settings.</a></p>
