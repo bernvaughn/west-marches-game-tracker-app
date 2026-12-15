@@ -1,4 +1,4 @@
-"""Agent tools: propose an enchantment update or retire (A54). Stubs for later slices."""
+"""Agent tools: propose an enchantment update or retire (A54)."""
 
 from functools import partial
 from typing import Any
