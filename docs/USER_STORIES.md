@@ -4286,7 +4286,7 @@ This round adds user stories for character features, level choices and subclasse
 - Acceptance: a subclass choice on a species feature is refused.
 
 **U334 SRD 5.2.1 content for new and existing clubs, with attribution.** As a club admin, I want the SRD features seeded, so my players have a working sheet. *(character_options)*
-- It seeds features for the SRD classes, subclasses, species, backgrounds and feats. It matches the club's existing species, classes and backgrounds by name. It never creates one.
+- It seeds features for the SRD classes, subclasses, species, backgrounds and feats. It matches the club's existing species, classes and backgrounds by name. It never creates one. Exception: it creates a missing Goliath species (catch-up for clubs made before Goliath was a default).
 - A non-SRD name gets nothing.
 - The command is `seed_srd_features --club <slug>` or `--all`. It is a dry run unless `--apply` is given. New clubs get it at creation.
 - Summaries are at most 400 characters.
