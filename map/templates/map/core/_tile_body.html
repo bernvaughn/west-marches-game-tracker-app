@@ -3,6 +3,7 @@
 {% include "map/credit/_tile_actions.html" %}
 {% include "map/requests/_tile_actions.html" %}
 </div>
+{% if tile.terrain %}<p class="map-tile-terrain">Terrain: {{ tile.get_terrain_display }}</p>{% endif %}
 {% if tile.is_safe_town %}<p>{% include "components/badge.html" with status="success" text="Safe town" %}</p>{% endif %}
 {% for location in locations %}
 <div class="map-location">
