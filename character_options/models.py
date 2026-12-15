@@ -8,6 +8,7 @@ from django.db.models.functions import Lower
 
 from accounts.scoping import ClubScopedManager
 from character_options import rules
+from character_options.editions import EDITION_CHOICES
 
 
 class CharacterOption(models.Model):
@@ -23,6 +24,7 @@ class CharacterOption(models.Model):
     name = models.CharField(max_length=60)
     is_active = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=0)
+    edition = models.CharField(max_length=4, choices=EDITION_CHOICES, blank=True, default="")
     created = models.DateTimeField(auto_now_add=True)
 
     objects = ClubScopedManager()
@@ -77,7 +79,8 @@ class Subclass(CharacterOption):
             UniqueConstraint(
                 "character_class",
                 Lower("name"),
-                name="character_options_subclass_unique_class_name_ci",
+                "edition",
+                name="character_options_subclass_unique_class_name_edition_ci",
             ),
         ]
 
@@ -98,7 +101,14 @@ class Feat(CharacterOption):
     is_srd = models.BooleanField(default=False)
 
     class Meta(CharacterOption.Meta):
-        pass
+        constraints = [
+            UniqueConstraint(
+                "club",
+                Lower("name"),
+                "edition",
+                name="character_options_feat_unique_club_name_edition_ci",
+            ),
+        ]
 
 
 _SOURCE_FIELDS = ("species", "character_class", "subclass", "background")
@@ -152,6 +162,7 @@ class OptionFeature(models.Model):
     )
     choice_from = models.JSONField(default=list, blank=True)
     class_role = models.CharField(max_length=10, choices=rules.CLASS_ROLES, default="any")
+    edition = models.CharField(max_length=4, choices=EDITION_CHOICES, blank=True, default="")
 
     objects = ClubScopedManager()
 
@@ -173,8 +184,9 @@ class OptionFeature(models.Model):
                 UniqueConstraint(
                     field,
                     Lower("name"),
+                    "edition",
                     condition=Q(**{f"{field}__isnull": False}),
-                    name=f"character_options_optionfeature_unique_{field}_name_ci",
+                    name=f"character_options_optionfeature_unique_{field}_name_edition_ci",
                 )
                 for field in _SOURCE_FIELDS
             ],
