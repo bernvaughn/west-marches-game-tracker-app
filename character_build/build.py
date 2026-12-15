@@ -4,7 +4,9 @@
 takes the character and an optional ``build=`` snapshot, so a panel loads once and
 passes it on. Rules, from the feature design:
 
-* Class features show up to that class's level. Subclass features show only after the
+* Class features show up to that class's level, and only when their class role fits:
+  ``first`` for the first class, ``added`` for an added class, ``any`` for both.
+  Subclass features show only after the
   subclass pick, and up to the class level. Species and background features show up to
   the character's total level. One row shows for each chosen feat.
 * An archived feature never shows, and its picks stay stored but count for nothing.
@@ -19,6 +21,7 @@ from django.db.models import Prefetch, Q
 
 from character_options import rules
 from character_options.models import Feat, FeatureOption, OptionFeature, Subclass
+from player_characters.classes import class_rows
 from player_characters.sheet import ability_modifier, format_modifier
 
 from .models import CharacterChoice, ProficiencyMark
@@ -33,6 +36,7 @@ class ClassLevel:
 
     character_class: object
     level: int
+    is_first: bool = False
 
 
 def total_level(character):
@@ -46,15 +50,30 @@ def proficiency_bonus(level):
 
 
 def class_levels(character):
-    """Return the character's class levels. This is the multiclass seam.
+    """Return the character's class levels, first class first.
 
-    One row for ``character.class_option`` at the total level, and none for a custom
-    class. This is the only code in the app that reads ``class_option``: the multiclass
-    epic changes only this function.
+    Reads ``class_rows`` and keeps the rows with a listed class, so a custom first class
+    has no row. A blank level counts as level 1. This is the only build code that reads
+    class data.
     """
-    if character.class_option_id is None:
-        return []
-    return [ClassLevel(character.class_option, total_level(character))]
+    return [
+        ClassLevel(
+            row.character_class,
+            row.level if row.level is not None else total_level(character),
+            row.is_first,
+        )
+        for row in class_rows(character)
+        if row.character_class is not None
+    ]
+
+
+def _role_fits(role, is_first):
+    """Return True when a feature's class role fits the class."""
+    if role == "first":
+        return is_first
+    if role == "added":
+        return not is_first
+    return True
 
 
 @dataclass(frozen=True)
@@ -143,6 +162,7 @@ def load_build(character):
     total = total_level(character)
     class_ids = [cl.character_class.pk for cl in levels]
     class_level = {cl.character_class.pk: cl.level for cl in levels}
+    class_first = {cl.character_class.pk: cl.is_first for cl in levels}
     club = character.club
 
     parts = []
@@ -200,6 +220,7 @@ def load_build(character):
             for f in candidates
             if f.character_class_id is not None
             and f.level <= class_level.get(f.character_class_id, 0)
+            and _role_fits(f.class_role, class_first.get(f.character_class_id, False))
         ),
         key=_sort_key,
     )

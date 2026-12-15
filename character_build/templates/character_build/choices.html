@@ -19,8 +19,8 @@
   <p>Nothing to choose right now.</p>
   {% endif %}
   {% for group in levels %}
-  <section class="wm-choices-level" aria-labelledby="choices-level-{{ group.level }}">
-    <h2 id="choices-level-{{ group.level }}">Level {{ group.level }}</h2>
+  <section class="wm-choices-level" aria-labelledby="{{ group.anchor }}">
+    <h2 id="{{ group.anchor }}">{{ group.heading }}</h2>
     <div class="wm-choices-grid">
       {% for card in group.cards %}{% include "character_build/_choice_card.html" %}{% endfor %}
     </div>
@@ -32,7 +32,7 @@
     <ul class="list-unstyled">
       {% for s in made %}
       <li class="mb-2">
-        <strong>Level {{ s.feature.level }} &middot; {{ s.feature.name }}</strong>{% if s.feature.choice_count > 1 %} (choice {{ s.slot|add:1 }} of {{ s.feature.choice_count }}){% endif %}:
+        <strong>{{ s.label }} &middot; {{ s.feature.name }}</strong>{% if s.feature.choice_count > 1 %} (choice {{ s.slot|add:1 }} of {{ s.feature.choice_count }}){% endif %}:
         {{ s.pick.value_text }}
         {% if s.pick.note %}<span class="text-muted">&mdash; {{ s.pick.note }}</span>{% endif %}
         {% if s.pick.chosen_by %}<small class="text-muted d-block">By {{ s.pick.chosen_by.user.display_name }}, {{ s.pick.chosen_at|date:"j M Y" }}</small>{% endif %}
