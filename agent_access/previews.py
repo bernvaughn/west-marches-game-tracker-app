@@ -1057,10 +1057,8 @@ def preview_enchanted_item(change):
     item = Item(**generated_fields(base, ench, choice))
     ids = generated_tag_ids(base, ench)
     ctx["proposed_tags"] = [
-        {"name": name, "new": False}
-        for name in ItemTag.objects.filter(pk__in=ids)
-        .order_by("name")
-        .values_list("name", flat=True)
+        {"name": t.name, "new": False, "color": t.pill_color}
+        for t in ItemTag.objects.filter(pk__in=ids).order_by("name")
     ]
     ctx["item"] = item
     ctx["title"] = item.name

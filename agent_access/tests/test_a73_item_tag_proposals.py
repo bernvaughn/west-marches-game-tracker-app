@@ -41,7 +41,7 @@ def diff_row(change, label="Tags"):
 
 
 def test_create_mixes_new_and_existing_tags(club, club_admin, gm_connection):
-    make_item_tag(club, "Blade")
+    blade = make_item_tag(club, "Blade")
     change = propose_kind(
         club, gm_connection[0], "item_create", {"name": "Sword", "tags": ["blade", " Sharp "]}
     )
@@ -50,7 +50,7 @@ def test_create_mixes_new_and_existing_tags(club, club_admin, gm_connection):
     assert not ItemTag.objects.filter(name="Sharp").exists()
     _, context = preview_for(change)
     assert context["proposed_tags"] == [
-        {"name": "Blade", "new": False},
+        {"name": "Blade", "new": False, "color": blade.pill_color},
         {"name": "Sharp", "new": True},
     ]
     approve(change, club_admin)

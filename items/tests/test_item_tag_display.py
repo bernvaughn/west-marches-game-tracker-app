@@ -31,8 +31,9 @@ def test_details_body(tagged):
 
 def test_item_card(tagged):
     html = card_html(tagged)
-    assert "Tags" in html and "Alpha, zeta" in html
-    assert "OldTrait" not in html and "wm-trait" not in html
+    assert "Tags" in html and "OldTrait" not in html
+    assert html.index("Alpha") < html.index("zeta")
+    assert html.count("wm-trait ") == 2
 
 
 def test_catalogue(login, club, player, tagged):

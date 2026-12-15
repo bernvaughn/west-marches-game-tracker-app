@@ -1,0 +1,3 @@
+summary = "Item tags now show as colored pills on item details, item cards, the item list and agent proposals."
+audience = "everyone"
+stories = ["U361"]
