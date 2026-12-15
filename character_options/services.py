@@ -84,7 +84,10 @@ def match_option(club, model, text):
     if not text or not text.strip():
         return None
     cleaned = text.strip()
-    return model.objects.for_club(club).filter(name__iexact=cleaned).first()
+    from character_options.editions import club_edition, prefer_edition
+
+    qs = model.objects.for_club(club).filter(name__iexact=cleaned)
+    return prefer_edition(qs, club_edition(club))
 
 
 # --- Admin services ---

@@ -51,6 +51,7 @@ def test_subclasses_order_page_and_fields(call, secret, club, fighter, wizard):
         "sort_order",
         "is_active",
         "is_srd",
+        "edition",
     }
     err, res = call(secret, "list_subclasses", limit=1, offset=1)
     data = _data(res)
@@ -94,6 +95,7 @@ def test_feats_order_filter_and_fields(call, secret, club, other_club):
         "sort_order",
         "is_active",
         "is_srd",
+        "edition",
     }
     err, res = call(secret, "list_feats", category="origin")
     assert [f["name"] for f in _data(res)["feats"]] == ["Alert", "Tough"]
@@ -149,6 +151,7 @@ def test_features_order_and_fields(call, secret, sources):
         "sort_order",
         "is_active",
         "is_srd",
+        "edition",
         "grants_skills",
         "grants_saves",
         "choice_kind",

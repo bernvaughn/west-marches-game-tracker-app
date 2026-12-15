@@ -42,6 +42,7 @@ def test_list_all_types_and_paging(call, gm_secret, club):
         "name",
         "is_active",
         "sort_order",
+        "edition",
     }
     err, res = call(gm_secret, "list_character_options", offset=data["total"] - 1)
     assert not _payload(res)["has_more"]
