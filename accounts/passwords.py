@@ -1,16 +1,27 @@
 import secrets
 import string
+from datetime import timedelta
 
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from .models import Membership, PasswordHistory, User, WhitelistEntry
 
+TEMPORARY_PASSWORD_TTL = timedelta(days=7)
+
 
 def generate_temporary_password():
     return secrets.token_urlsafe(9)
+
+
+def temporary_password_expired(user, now=None):
+    """True when the user still has a temporary password and its 7 days are over."""
+    if not user.must_change_password or user.temporary_password_expires_at is None:
+        return False
+    return (now or timezone.now()) >= user.temporary_password_expires_at
 
 
 def set_temporary_password(user):
@@ -18,6 +29,7 @@ def set_temporary_password(user):
     password = generate_temporary_password()
     user.set_password(password)
     user.must_change_password = True
+    user.temporary_password_expires_at = timezone.now() + TEMPORARY_PASSWORD_TTL
     user.save()
     return password
 
@@ -33,7 +45,11 @@ def get_or_create_member(
         if user is None:
             temp = generate_temporary_password()
             user = User.objects.create_user(
-                email, password=temp, display_name=display_name, must_change_password=True
+                email,
+                password=temp,
+                display_name=display_name,
+                must_change_password=True,
+                temporary_password_expires_at=timezone.now() + TEMPORARY_PASSWORD_TTL,
             )
         membership, _ = Membership.objects.get_or_create(
             user=user,

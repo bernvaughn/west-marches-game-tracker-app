@@ -68,6 +68,14 @@ class RateLimitedLoginView(RateLimitMixin, LoginView):
         return super().post(request, *args, **kwargs)
 
     def form_invalid(self, form):
+        if "temporary_password_expired" in [
+            e.code for e in form.errors.as_data().get("__all__", [])
+        ]:
+            # The password was right, so this is not a guess: do not count it.
+            context = self.get_context_data(form=form)
+            context["temporary_password_expired"] = True
+            context["expired_email"] = form.cleaned_data.get("username", "")
+            return self.render_to_response(context)
         # Count one failure for the email (wrong password, unknown email and
         # inactive users all fail form validation the same way).
         email = self.request.POST.get("username", "").strip().lower()

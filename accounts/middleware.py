@@ -1,10 +1,13 @@
 from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import logout
 from django.contrib.auth.views import redirect_to_login
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from .models import Club, Membership
+from .passwords import temporary_password_expired
 
 
 class ClubMiddleware:
@@ -17,6 +20,12 @@ class ClubMiddleware:
         request.club = None
         request.membership = None
         user = request.user
+        if user.is_authenticated and temporary_password_expired(user):
+            logout(request)
+            messages.error(
+                request, "Your temporary password has expired. Ask for a new sign-in link."
+            )
+            return redirect("login")
         if user.is_authenticated and user.must_change_password:
             allowed = {reverse(n) for n in ("password_change", "password_change_done", "logout")}
             static_prefix = "/" + settings.STATIC_URL.lstrip("/")
