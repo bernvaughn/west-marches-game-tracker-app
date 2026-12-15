@@ -39,7 +39,7 @@ DJANGO_DEBUG=1 uv run python manage.py <command> --club <club-slug>
 On the server, use the same wrapper as the other commands in [DEPLOY.md](DEPLOY.md#3-first-deploy-and-first-admin):
 
 ```bash
-ssh dm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py <command> --club <club-slug>'"
+ssh dtm "sudo -u deploy bash -c 'cd /srv/app && set -a && . /etc/downtime.env && set +a && .venv/bin/python manage.py <command> --club <club-slug>'"
 ```
 
 Every command acts on one club (`--club <slug>`) unless the table says it has `--all`. Run `manage.py <command> --help` for the exact options.
