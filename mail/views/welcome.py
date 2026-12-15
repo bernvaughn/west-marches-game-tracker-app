@@ -194,64 +194,36 @@ def welcome_show_link(request, club_slug, message_pk):
 @require_http_methods(["POST"])
 def welcome_resend(request, club_slug):
     """Club admin view: POST only, resend welcome email for a member."""
-    # This view is used from the People page to resend welcome email
-    # It expects a membership pk in POST data
     from accounts.models import Membership
 
-    membership_pk = request.POST.get("membership_pk")
-    if not membership_pk:
+    membership_pk = request.POST.get("membership_pk", "")
+    home = redirect("accounts:index", club_slug=request.club.slug)
+    if not membership_pk.isdigit():
         messages.error(request, "No member selected.")
-        return redirect("accounts:whitelist", club_slug=request.club.slug)
+        return home
 
-    membership = get_object_or_404(Membership, pk=membership_pk, club=request.club)
+    membership = get_object_or_404(Membership, pk=int(membership_pk), club=request.club)
     user = membership.user
+    who = user.display_name or user.email
 
-    # Revoke older welcome tokens for this user/club
-    revoke_older("welcome", user, request.club)
+    if not user.must_change_password:
+        messages.error(
+            request,
+            f"{who} already set a password. Use Reset password if they cannot sign in.",
+        )
+        return home
 
-    # Issue a new 7-day welcome token
-    raw_token = issue("welcome", user, club=request.club)
-
-    # Build the welcome link (public URL)
-    welcome_link = request.build_absolute_uri(f"/mail/welcome/{raw_token}/")
-
-    # Build email content
-    subject, text, html = render_email(
-        "welcome",
-        "welcome",
-        {
-            "subject": f"Welcome to {request.club.name}",
-            "user": user,
-            "club": request.club,
-            "welcome_link": welcome_link,
-        },
-        request.club,
+    use_reset = (
+        "Email is not available for this address. "
+        "Use Reset password to set a new temporary password instead."
     )
+    if email_unavailable(user.email):
+        messages.warning(request, use_reset)
+        return home
 
-    # Queue the email
-    result = queue_email(
-        kind="welcome",
-        to=user.email,
-        club=request.club,
-        subject=subject,
-        text=text,
-        html=html,
-        user=user,
-    )
-
+    result = send_sign_in_link(request, user, club=request.club)
     if result.status == "queued":
-        messages.success(request, f"Welcome email resent to {user.email}.")
-    elif result.status == "refused":
-        err = result.message.last_error if result.message else "Address is suppressed"
-        messages.warning(
-            request,
-            f"Could not send welcome email: {err}.",
-        )
-    elif result.status == "failed":
-        err = result.message.last_error if result.message else "Email is disabled"
-        messages.warning(
-            request,
-            f"Could not send welcome email: {err}.",
-        )
-
-    return redirect("accounts:index", club_slug=request.club.slug)
+        messages.success(request, f"New sign-in link emailed to {user.email}. It works for 7 days.")
+    else:
+        messages.warning(request, use_reset)
+    return home
