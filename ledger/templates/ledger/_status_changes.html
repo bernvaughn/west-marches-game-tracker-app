@@ -2,7 +2,7 @@
    Context: status_changes (Paginator page object), club, character (optional, for history page).
    Expects status_changes.object_list to be CharacterStatusChange rows.
 {% endcomment %}
-{% if status_changes %}
+{% if status_changes is not None %}
 {% include "components/section_open.html" with title="Deaths and archives" %}
 {% if status_changes.object_list %}
 <div class="wm-table-scroll"><table class="table table-sm table-striped wm-data-table">
