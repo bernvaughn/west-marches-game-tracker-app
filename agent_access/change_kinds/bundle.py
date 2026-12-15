@@ -74,6 +74,10 @@ FLAT_KEYS = (
     "item_retires",
     "item_updates",
     "items",
+    "enchantment_retires",
+    "enchantment_updates",
+    "enchantments",
+    "enchanted_items",
     "shops",
     "stock",
     "rotation",
@@ -87,6 +91,10 @@ CHILD_KINDS = {
     "item_create",
     "item_update",
     "item_retire",
+    "enchantment_create",
+    "enchantment_update",
+    "enchantment_retire",
+    "enchanted_item_create",
     "downtime_action_create",
     "shop_create",
     "shop_stock_update",
@@ -104,6 +112,18 @@ OPTION_KINDS = {"character_option_create", "character_option_update"}
 # Kinds that act on an existing item by name. They are not ref targets.
 ITEM_CHANGE_KINDS = {"item_update", "item_retire"}
 
+# Kinds that act on an existing enchantment by id. They are not ref targets.
+ENCHANTMENT_CHANGE_KINDS = {"enchantment_update", "enchantment_retire"}
+
+# Child kinds that give a ref target, and the id space ("family") each lives in.
+# An enchanted item is an item, so an item_ref may point at one.
+REF_TARGET_FAMILY = {
+    "item_create": "item",
+    "enchanted_item_create": "item",
+    "shop_create": "shop",
+    "enchantment_create": "enchantment",
+}
+
 # Ref spec table: kind -> list of ref specs.
 # Each spec: (container_key, list_key, ref_key, target_key, target_family).
 # The ref_key holds "$temp_id" in place of an integer target_key.
@@ -118,8 +138,15 @@ REF_SPECS = {
     "downtime_action_create": [
         ("entries", "items", "item_ref", "item_id", "item"),
     ],
+    "enchanted_item_create": [
+        (None, None, "base_item_ref", "base_item_id", "item"),
+        (None, None, "enchantment_ref", "enchantment_id", "enchantment"),
+    ],
     "shop_stock_update": [
         ("lines", None, "item_ref", "item_id", "item"),
+        ("lines", None, "base_item_ref", "base_item_id", "item"),
+        ("lines", None, "enchantment_ref", "enchantment_id", "enchantment"),
+        ("enchantment_lines", None, "enchantment_ref", "enchantment_id", "enchantment"),
         (None, None, "shop_ref", "shop_id", "shop"),
     ],
     "shop_create": [("buy_list", None, "item_ref", "item_id", "item")],
@@ -145,10 +172,8 @@ def _validate_temp_id(temp_id, where):
 
 def _kind_label(kind):
     """Return a short label for a child kind, used in ref type-check messages."""
-    if kind == "item_create":
-        return "item"
-    if kind == "shop_create":
-        return "shop"
+    if kind in REF_TARGET_FAMILY:
+        return REF_TARGET_FAMILY[kind]
     if kind == "rotation_create":
         return "rotation"
     return kind
@@ -255,6 +280,27 @@ def _duplicate_target_name_errors(children) -> dict:
             )
         else:
             seen[norm] = child["temp_id"]
+    return errors
+
+
+def _duplicate_enchantment_target_errors(children) -> dict:
+    """One enchantment id may be the target of only one update/retire child."""
+    errors = {}
+    seen = {}
+    for child in children:
+        if child["kind"] not in ENCHANTMENT_CHANGE_KINDS:
+            continue
+        target_id = (child.get("payload") or {}).get("enchantment_id")
+        if target_id is None:
+            continue
+        if target_id in seen:
+            errors[child["temp_id"]] = (
+                f"{child['temp_id']}: enchantment {target_id} is already the target of "
+                f"{seen[target_id]}. Only one update or retire child may target the same "
+                "enchantment."
+            )
+        else:
+            seen[target_id] = child["temp_id"]
     return errors
 
 
@@ -385,10 +431,9 @@ def _resolve_refs(payload, kind, temp_to_id, declared, temp_id_to_kind):
         temp_id = value
         key = (target_family, temp_id)
         # Type check: item_ref must point to item_create, shop_ref to shop_create.
-        expected_kind = "item_create" if target_family == "item" else "shop_create"
         actual_kind = temp_id_to_kind.get(temp_id)
-        if actual_kind and actual_kind != expected_kind:
-            kind_label = "item" if target_family == "item" else "shop"
+        if actual_kind and REF_TARGET_FAMILY.get(actual_kind) != target_family:
+            kind_label = target_family
             actual_label = _kind_label(actual_kind)
             raise ChangeInvalid(f"{temp_id} is a {actual_label}, not a {kind_label}.")
         if key not in temp_to_id:
@@ -488,6 +533,12 @@ def _shop_date_clash_errors(cleaned_children) -> dict:
     return errors
 
 
+def _payload_name(payload, fallback) -> str:
+    """Display name from a payload: ``name``, else an enchantment's ``name_pattern``."""
+    payload = payload or {}
+    return payload.get("name") or payload.get("name_pattern") or fallback
+
+
 def waiting_names(child, parent, approved_temp_ids):
     """Names of siblings this pending child waits for (not yet approved).
 
@@ -501,7 +552,7 @@ def waiting_names(child, parent, approved_temp_ids):
             continue
         sibling = parent.children.filter(temp_id=temp_id).first()
         if sibling is not None:
-            names.append((sibling.payload or {}).get("name", temp_id))
+            names.append(_payload_name(sibling.payload, temp_id))
         else:
             names.append(temp_id)
     siblings = [
@@ -519,7 +570,7 @@ def waiting_names(child, parent, approved_temp_ids):
             label = get_kind(sibling.kind).label
         except ChangeInvalid:
             label = sibling.kind
-        payload_name = (sibling.payload or {}).get("name", temp_id)
+        payload_name = _payload_name(sibling.payload, temp_id)
         names.append(f"{label}: {payload_name} ({temp_id})")
     return names
 
@@ -647,6 +698,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
 
     # One-target-per-name rule: a name may be targeted by only one update/retire.
     errors.update(_duplicate_target_name_errors(cleaned_children))
+    errors.update(_duplicate_enchantment_target_errors(cleaned_children))
     if errors:
         raise ChangeInvalid(next(iter(errors.values())), errors=errors)
 
@@ -661,15 +713,30 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
             # Check for both shop_id and shop_ref
             if "shop_id" in payload and "shop_ref" in payload:
                 errors[temp_id] = f"{temp_id}: both shop_id and shop_ref provided."
+            for line_idx, line in enumerate(payload.get("enchantment_lines") or []):
+                if not isinstance(line, dict):
+                    continue
+                if "enchantment_id" in line and "enchantment_ref" in line:
+                    errors[f"{temp_id}.enchantment_lines[{line_idx}]"] = (
+                        f"{temp_id}: enchantment_lines[{line_idx}]: "
+                        "both enchantment_id and enchantment_ref provided."
+                    )
+                if line.get("action") not in (None, "add"):
+                    errors[f"{temp_id}.enchantment_lines[{line_idx}]"] = (
+                        f"{temp_id}: enchantment_lines[{line_idx}]: "
+                        "Bundle stock lines can only add. Use propose_shop_stock to "
+                        "change or remove stock."
+                    )
             lines = payload.get("lines") or []
             for line_idx, line in enumerate(lines):
                 if not isinstance(line, dict):
                     continue
-                # Check for both item_id and item_ref
-                if "item_id" in line and "item_ref" in line:
-                    errors[f"{temp_id}.lines[{line_idx}]"] = (
-                        f"{temp_id}: lines[{line_idx}]: both item_id and item_ref provided."
-                    )
+                # Check for both id and ref of one pair
+                for id_key, ref_key in _ID_REF_PAIRS:
+                    if id_key in line and ref_key in line:
+                        errors[f"{temp_id}.lines[{line_idx}]"] = (
+                            f"{temp_id}: lines[{line_idx}]: both {id_key} and {ref_key} provided."
+                        )
                 # Check for change/remove actions (bundle stock lines can only add)
                 action = line.get("action")
                 if action in ("change", "remove"):
@@ -783,6 +850,7 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
             probe = ProposedChange(club=club, kind=child["kind"], payload=cleaned, before={})
             if (
                 child["kind"] in ITEM_CHANGE_KINDS
+                or child["kind"] in ENCHANTMENT_CHANGE_KINDS
                 or child["kind"] in OPTION_KINDS
                 or child["kind"] in STARTING_TABLES
             ):
@@ -799,10 +867,10 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
             except ChangeInvalid as exc:
                 _record_child_error(errors, failed, temp_id, exc)
                 continue
-            # Register ref targets: only item_create and shop_create children
-            # provide ref targets for other children to use.
-            if child["kind"] in ("item_create", "shop_create"):
-                family = "item" if child["kind"] == "item_create" else "shop"
+            # Register ref targets: only the kinds in REF_TARGET_FAMILY provide
+            # ref targets for other children to use.
+            if child["kind"] in REF_TARGET_FAMILY:
+                family = REF_TARGET_FAMILY[child["kind"]]
                 probe.target_id = target.pk
                 temp_to_id[(family, child["temp_id"])] = probe.target_id
                 id_to_temp[(family, probe.target_id)] = child["temp_id"]
@@ -826,7 +894,8 @@ def validate(club, raw: dict, applied: dict | None = None) -> dict:
     if errors:
         raise ChangeInvalid(next(iter(errors.values())), errors=errors)
 
-    first_name = (cleaned_children[0]["cleaned"] or {}).get("name") or "unnamed"
+    first_cleaned = cleaned_children[0]["cleaned"] or {}
+    first_name = first_cleaned.get("name") or first_cleaned.get("name_pattern") or "unnamed"
     return {
         "name": name or f"Bundle: {first_name}",
         "children": [
@@ -850,10 +919,8 @@ def _temp_to_id_map(parent):
     """Map (family, temp_id) -> real target id for the parent's approved children."""
     result = {}
     for child in parent.children.filter(status=ProposedChange.Status.APPROVED):
-        if child.kind == "item_create":
-            result[("item", child.temp_id)] = child.target_id
-        elif child.kind == "shop_create":
-            result[("shop", child.temp_id)] = child.target_id
+        if child.kind in REF_TARGET_FAMILY:
+            result[(REF_TARGET_FAMILY[child.kind], child.temp_id)] = child.target_id
     return result
 
 
@@ -982,16 +1049,12 @@ def apply(change, actor):
     for child in ordered_locked:
         if child.status == ProposedChange.Status.APPROVED:
             applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
-            if child.kind == "item_create":
-                ids[("item", child.temp_id)] = child.target_id
-            elif child.kind == "shop_create":
-                ids[("shop", child.temp_id)] = child.target_id
+            if child.kind in REF_TARGET_FAMILY:
+                ids[(REF_TARGET_FAMILY[child.kind], child.temp_id)] = child.target_id
             continue
         apply_child(child, actor, ids)
-        if child.kind == "item_create":
-            ids[("item", child.temp_id)] = child.target_id
-        elif child.kind == "shop_create":
-            ids[("shop", child.temp_id)] = child.target_id
+        if child.kind in REF_TARGET_FAMILY:
+            ids[(REF_TARGET_FAMILY[child.kind], child.temp_id)] = child.target_id
         applied_children[child.temp_id] = {"kind": child.kind, "id": child.target_id}
     change.applied = {"children": applied_children}
     change.target = None
@@ -1053,7 +1116,8 @@ def undo(change, actor):
         try:
             undo_child(child, actor)
         except ChangeNotUndoable as exc:
-            name = (child.payload or {}).get("name", child.temp_id)
+            child_payload = child.payload or {}
+            name = child_payload.get("name") or child_payload.get("name_pattern") or child.temp_id
             raise ChangeNotUndoable(f"{name}: {exc}") from exc
     change.status = ProposedChange.Status.REVERSED
     change.reversed_by = actor
@@ -1085,7 +1149,7 @@ def _child_name(child) -> str:
         return f"Stock for {child.temp_id}"
     if child.kind in STARTING_TABLES:
         return change_summary(child)
-    return payload.get("name", child.temp_id)
+    return payload.get("name") or payload.get("name_pattern") or child.temp_id
 
 
 def _rotation_diff_tail(payload) -> str:
@@ -1140,7 +1204,12 @@ def diff(change) -> list[DiffRow]:
                 kind_label = get_kind(child.get("kind", "")).label
             except ChangeInvalid:
                 kind_label = child.get("kind", "?")
-            name = (child.get("payload") or {}).get("name", child.get("temp_id", "?"))
+            child_payload = child.get("payload") or {}
+            name = (
+                child_payload.get("name")
+                or child_payload.get("name_pattern")
+                or child.get("temp_id", "?")
+            )
             if child.get("kind") == "item_update" and (child.get("payload") or {}).get("new_name"):
                 name = f"{name} -> {child['payload']['new_name']}"
             if child.get("kind") == "shop_stock_update":
@@ -1174,12 +1243,56 @@ def diff(change) -> list[DiffRow]:
     return rows
 
 
+_STOCK_LINE_KEYS = ("item_id", "item_ref", "base_item_id", "base_item_ref")
+_ID_REF_PAIRS = (
+    ("item_id", "item_ref"),
+    ("base_item_id", "base_item_ref"),
+    ("enchantment_id", "enchantment_ref"),
+)
+
+# flat key -> (child kind, default temp id prefix or None when temp_id is required)
+_ENCHANTMENT_FLAT = (
+    ("enchantment_retires", "enchantment_retire", "$enchantment_retire"),
+    ("enchantment_updates", "enchantment_update", "$enchantment_update"),
+    ("enchantments", "enchantment_create", None),
+    ("enchanted_items", "enchanted_item_create", None),
+)
+
+
+def _flat_enchantment_children(flat: dict) -> list[dict]:
+    """Children for the four enchantment flat keys, in FLAT_KEYS order."""
+    children = []
+    for key, kind, prefix in _ENCHANTMENT_FLAT:
+        entries = flat.get(key)
+        if entries is None:
+            continue
+        if not isinstance(entries, list):
+            raise ChangeInvalid(f"{key} must be a list of child proposals.")
+        for idx, entry in enumerate(entries):
+            where = f"{key}[{idx}]"
+            if not isinstance(entry, dict):
+                raise ChangeInvalid(f"{where} must be an object.")
+            payload = dict(entry)
+            if prefix is None:
+                temp_id = payload.pop("temp_id", None)
+                if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                    raise ChangeInvalid(f"{where}: temp_id is required (for example $ench1).")
+            else:
+                temp_id = payload.pop("temp_id", f"{prefix}{idx + 1}")
+                if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
+                    raise ChangeInvalid(f"{where}: temp_id must match ^\\$[a-z][a-z0-9_]{{0,38}}$.")
+            children.append({"temp_id": temp_id, "kind": kind, "payload": payload})
+    return children
+
+
 def flat_to_children(flat: dict) -> list[dict]:
     """Convert and validate flat bundle format to children list.
 
     Accepts a dict with optional keys: character_options, item_retires, item_updates, items,
+    enchantment_retires, enchantment_updates, enchantments, enchanted_items,
     shops, stock, action, quest.
-    Order: character_options, item_retires, item_updates, items, shops, stock, rotation, action,
+    Order: character_options, item_retires, item_updates, items, enchantment_retires,
+    enchantment_updates, enchantments, enchanted_items, shops, stock, rotation, action,
     quest, then starting entries. This order ensures refs resolve and names free up: a retire or
     rename listed earlier frees its old name for a later update or new item;
     items can be referenced by stock, shops can be referenced by stock,
@@ -1194,8 +1307,9 @@ def flat_to_children(flat: dict) -> list[dict]:
     $stock1.., $action, $quest). Each item_retires/item_updates entry takes the
     propose_item_retire / propose_item_update fields plus an optional
     ``temp_id`` (defaults $retire1.., $update1..).
-    Stock entries require shop_ref or shop_id and a non-empty lines list.
-    Each line requires item_ref or item_id and action must be 'add'.
+    Stock entries require shop_ref or shop_id and a non-empty lines or enchantment_lines
+    list. Each line requires item_ref, item_id, base_item_ref or base_item_id; each
+    enchantment line requires enchantment_ref or enchantment_id. Action must be 'add'.
 
     Raises ChangeInvalid with A20-compatible messages for any validation failure.
     """
@@ -1284,6 +1398,8 @@ def flat_to_children(flat: dict) -> list[dict]:
             if not isinstance(temp_id, str) or not TEMP_ID_RE.match(temp_id):
                 raise ChangeInvalid(f"{where}: temp_id is required (for example $rope).")
             children.append({"temp_id": temp_id, "kind": "item_create", "payload": payload})
+    # Enchantments (after items: an enchanted item may use an item and an enchantment)
+    children.extend(_flat_enchantment_children(flat))
     # Shops
     if shops:
         for idx, shop in enumerate(shops):
@@ -1311,20 +1427,51 @@ def flat_to_children(flat: dict) -> list[dict]:
             if "shop_ref" in payload and "shop_id" in payload:
                 raise ChangeInvalid(f"{where}: both shop_ref and shop_id provided.")
             lines = payload.get("lines")
-            if not isinstance(lines, list) or not lines:
-                raise ChangeInvalid(f"{where}: stock entry requires a non-empty lines list.")
-            for line_idx, line in enumerate(lines):
+            ench_lines = payload.get("enchantment_lines")
+            if lines is not None and not isinstance(lines, list):
+                raise ChangeInvalid(f"{where}: lines must be a list.")
+            if ench_lines is not None and not isinstance(ench_lines, list):
+                raise ChangeInvalid(f"{where}: enchantment_lines must be a list.")
+            if not lines and not ench_lines:
+                raise ChangeInvalid(
+                    f"{where}: stock entry requires a non-empty lines or enchantment_lines list."
+                )
+            for line_idx, line in enumerate(lines or []):
                 if not isinstance(line, dict):
                     raise ChangeInvalid(f"{where}: lines[{line_idx}] must be an object.")
-                if "item_ref" not in line and "item_id" not in line:
-                    raise ChangeInvalid(f"{where}: lines[{line_idx}] requires item_ref or item_id.")
-                if "item_ref" in line and "item_id" in line:
+                if not any(key in line for key in _STOCK_LINE_KEYS):
                     raise ChangeInvalid(
-                        f"{where}: lines[{line_idx}]: both item_id and item_ref provided."
+                        f"{where}: lines[{line_idx}] requires item_ref, item_id, "
+                        "base_item_ref or base_item_id."
                     )
+                for pair in _ID_REF_PAIRS:
+                    if pair[0] in line and pair[1] in line:
+                        raise ChangeInvalid(
+                            f"{where}: lines[{line_idx}]: both {pair[0]} and {pair[1]} provided."
+                        )
                 if "action" in line and line["action"] != "add":
                     raise ChangeInvalid(
                         f"{where}: lines[{line_idx}]: bundle stock lines can only add. "
+                        f"Use propose_shop_stock to change or remove stock."
+                    )
+            for line_idx, line in enumerate(ench_lines or []):
+                if not isinstance(line, dict):
+                    raise ChangeInvalid(
+                        f"{where}: enchantment_lines[{line_idx}] must be an object."
+                    )
+                if "enchantment_id" not in line and "enchantment_ref" not in line:
+                    raise ChangeInvalid(
+                        f"{where}: enchantment_lines[{line_idx}] requires "
+                        "enchantment_ref or enchantment_id."
+                    )
+                if "enchantment_id" in line and "enchantment_ref" in line:
+                    raise ChangeInvalid(
+                        f"{where}: enchantment_lines[{line_idx}]: "
+                        "both enchantment_id and enchantment_ref provided."
+                    )
+                if "action" in line and line["action"] != "add":
+                    raise ChangeInvalid(
+                        f"{where}: enchantment_lines[{line_idx}]: bundle stock lines can only add. "
                         f"Use propose_shop_stock to change or remove stock."
                     )
             children.append({"temp_id": temp_id, "kind": "shop_stock_update", "payload": payload})

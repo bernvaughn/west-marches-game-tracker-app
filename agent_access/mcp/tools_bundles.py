@@ -69,6 +69,10 @@ def propose_bundle(
     item_retires: list[dict] | None = None,
     item_updates: list[dict] | None = None,
     items: list[dict] | None = None,
+    enchantment_retires: list[dict] | None = None,
+    enchantment_updates: list[dict] | None = None,
+    enchantments: list[dict] | None = None,
+    enchanted_items: list[dict] | None = None,
     shops: list[dict] | None = None,
     stock: list[dict] | None = None,
     rotation: dict | None = None,
@@ -140,8 +144,17 @@ def propose_bundle(
     place of ``item_id``. A level grant accepts top-level ``item_ref`` in place
     of ``coin_bag_item_id``. Both refer to an earlier item in the bundle.
 
+    Each ``enchantment_retires`` and ``enchantment_updates`` entry changes an
+    existing enchantment by ``enchantment_id`` (optional ``temp_id``, default
+    ``$enchantment_retire1`` or ``$enchantment_update1``). Each ``enchantments`` and
+    ``enchanted_items`` entry needs a ``temp_id``. An enchanted item takes
+    ``base_item_id`` or ``base_item_ref`` and ``enchantment_id`` or
+    ``enchantment_ref`` (a ref points to an earlier child). Stock entries may use
+    ``enchantment_lines`` and ``lines[*].base_item_ref`` with ``enchantment_ref``.
+
     Children are created in order: item retires first, then item updates, then
-    items, then shops, then stock, then the rotation, then the action, then the
+    items, then enchantment retires, updates, enchantments and enchanted items, then
+    shops, then stock, then the rotation, then the action, then the
     quest and starting entries. Validation lets a later update or new item
     reuse a name that an earlier retire or rename freed. For example, retiring
     "Rope" and renaming "Hempen rope (50 ft)" to "Rope" in one bundle validates
@@ -195,6 +208,14 @@ def propose_bundle(
         flat["item_updates"] = item_updates
     if items is not None:
         flat["items"] = items
+    for key, value in (
+        ("enchantment_retires", enchantment_retires),
+        ("enchantment_updates", enchantment_updates),
+        ("enchantments", enchantments),
+        ("enchanted_items", enchanted_items),
+    ):
+        if value is not None:
+            flat[key] = value
     if shops is not None:
         flat["shops"] = shops
     if stock is not None:
@@ -219,7 +240,8 @@ def propose_bundle(
     if not children_raw:
         raise ToolError(
             "A bundle needs 1 or more children: provide character_options, item_retires, "
-            "item_updates, items, shops, stock, a rotation, an action, a quest or starting_entries."
+            "item_updates, items, enchantment_retires, enchantment_updates, enchantments, "
+            "enchanted_items, shops, stock, a rotation, an action, a quest or starting_entries."
         )
     if len(children_raw) > MAX_BUNDLE_CHILDREN:
         raise ToolError(f"A bundle has at most {MAX_BUNDLE_CHILDREN} children.")
