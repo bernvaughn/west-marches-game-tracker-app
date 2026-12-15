@@ -19,6 +19,14 @@
       {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
     </div>
     {% endif %}{% endfor %}
+    {% if form.show_class_role %}
+    <div class="mb-3">
+      <label for="{{ form.class_role.id_for_label }}" class="form-label">{{ form.class_role.label }}</label>
+      {{ form.class_role }}
+      <div id="id_class_role_help" class="form-text">{{ form.class_role.help_text }}</div>
+      {% if form.class_role.errors %}<div class="text-danger mt-1">{{ form.class_role.errors }}</div>{% endif %}
+    </div>
+    {% endif %}
   </fieldset>
 
   <fieldset class="mb-4">

@@ -77,6 +77,20 @@ class FeatureForm(forms.Form):
         widget=forms.CheckboxSelectMultiple(attrs={"class": "row row-cols-2 row-cols-md-3 g-1"}),
     )
 
+    class_role = forms.ChoiceField(
+        required=False,
+        label="Class role",
+        choices=rules.CLASS_ROLES,
+        initial="any",
+        help_text=(
+            "First class only: for example saving throws. "
+            "Added class only: what a class gives when you multiclass into it."
+        ),
+        widget=forms.Select(
+            attrs={"class": "form-select", "aria-describedby": "id_class_role_help"}
+        ),
+    )
+
     def __init__(self, *args, club, source, instance=None, **kwargs):
         if instance is not None and not args:
             kwargs.setdefault("initial", self._initial_from(instance))
@@ -84,6 +98,8 @@ class FeatureForm(forms.Form):
         self.club = club
         self.source = source
         self.instance = instance
+        # Only a class feature shows the role; a role posted on another source meets the rule.
+        self.show_class_role = isinstance(source, CharacterClass)
         if not isinstance(source, CharacterClass):
             # Hide the subclass kind here; the field still accepts it so the rule speaks.
             self.fields["choice_kind"].widget.choices = [
@@ -100,6 +116,7 @@ class FeatureForm(forms.Form):
             "grants_saves": feature.grants_saves,
             "choice_kind": feature.choice_kind,
             "choice_count": feature.choice_count,
+            "class_role": feature.class_role,
         }
         if feature.choice_kind == "feat":
             initial["choice_from_feats"] = feature.choice_from
@@ -131,6 +148,7 @@ class FeatureForm(forms.Form):
             "choice_kind": kind,
             "choice_count": 0 if count is None else count,
             "choice_from": self._choice_from(kind),
+            "class_role": data.get("class_role") or "any",
             "is_active": self.instance.is_active if self.instance else True,
         }
         # Skip rule checks only for fields that already failed basic parsing.
@@ -143,7 +161,7 @@ class FeatureForm(forms.Form):
                 continue
             if key == "choice_from":
                 key = "choice_from_feats" if kind == "feat" else "choice_from_skills"
-            elif key == "source":
+            elif key == "source" or (key == "class_role" and not self.show_class_role):
                 key = None
             self.add_error(key, message)
         data.update(fields)
@@ -162,6 +180,7 @@ class FeatureForm(forms.Form):
                 "choice_kind",
                 "choice_count",
                 "choice_from",
+                "class_role",
             )
         }
         if self.instance is not None:

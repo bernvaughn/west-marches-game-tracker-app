@@ -232,7 +232,7 @@ def list_option_features(
 
     Each row: feature_id, source_type, source_id, source_name, name, level,
     description, sort_order, is_active, is_srd, grants_skills, grants_saves,
-    choice_kind, choice_count, choice_from and options. Each option has
+    choice_kind, choice_count, choice_from, class_role and options. Each option has
     option_id, name, description, sort_order and is_active. Rows are ordered by
     source type, source, level, sort_order, name, id. Returns features, total,
     has_more, offset and limit.
@@ -314,6 +314,7 @@ def list_option_features(
                 "choice_kind": f.choice_kind,
                 "choice_count": f.choice_count,
                 "choice_from": list(f.choice_from or []),
+                "class_role": f.class_role,
                 "options": [
                     {
                         "option_id": o.pk,
