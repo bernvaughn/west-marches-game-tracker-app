@@ -156,8 +156,8 @@
 {% for m in maps %}
 <section class="wm-map-print" aria-label="Map: {{ m.hex_map.name }}">
   <h2>{{ m.hex_map.name }}</h2>
-  {% include "map/_hexmap.html" with cells=m.cells viewbox=m.viewbox fit_screen=False tile_modal=False %}
-  <div class="mt-3 mb-3">{% include "map/_legend.html" %}</div>
+  {% include "map/_hexmap.html" with cells=m.cells viewbox=m.viewbox terrains=m.terrains svg_id=m.svg_id fit_screen=False tile_modal=False %}
+  <div class="mt-3 mb-3">{% include "map/_legend.html" with terrains=m.terrains svg_id=m.svg_id %}</div>
 </section>
 {% empty %}
 <p class="wm-sheet-note">No maps to print.</p>
