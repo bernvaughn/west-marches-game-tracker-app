@@ -98,6 +98,41 @@ class CharacterChoice(models.Model):
         return picked.name if picked else ""
 
 
+class DeferredChoice(models.Model):
+    """A pending slot the player put off. Not pick history; the build ignores it."""
+
+    club_path = "character__club"
+
+    character = models.ForeignKey(
+        "player_characters.Character", on_delete=models.CASCADE, related_name="deferred_choices"
+    )
+    feature = models.ForeignKey(
+        "character_options.OptionFeature", on_delete=models.CASCADE, related_name="+"
+    )
+    slot = models.PositiveSmallIntegerField(default=0)
+    by = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    objects = ClubScopedManager()
+
+    class Meta:
+        ordering = ["at", "id"]
+        constraints = [
+            UniqueConstraint(
+                "character", "feature", "slot", name="character_build_deferred_unique_slot"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.character}: deferred {self.feature_id}/{self.slot}"
+
+
 class CharacterChoiceChange(AppendOnlyModel):
     """Append-only history of a character's picks."""
 
