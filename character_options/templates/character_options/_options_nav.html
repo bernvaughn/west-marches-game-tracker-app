@@ -1,0 +1,6 @@
+<nav class="mb-3" aria-label="Option kind">
+  <a class="btn btn-sm {% if active == 'species' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'character_options:list' club.slug 'species' %}"{% if active == 'species' %} aria-current="page"{% endif %}>Species</a>
+  <a class="btn btn-sm {% if active == 'classes' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'character_options:list' club.slug 'classes' %}"{% if active == 'classes' %} aria-current="page"{% endif %}>Classes</a>
+  <a class="btn btn-sm {% if active == 'backgrounds' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'character_options:list' club.slug 'backgrounds' %}"{% if active == 'backgrounds' %} aria-current="page"{% endif %}>Backgrounds</a>
+  <a class="btn btn-sm {% if active == 'feats' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'character_options:feat_list' club.slug %}"{% if active == 'feats' %} aria-current="page"{% endif %}>Feats</a>
+</nav>

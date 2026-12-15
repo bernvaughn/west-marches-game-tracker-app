@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Feats - {{ club.name }}{% endblock %}
+
+{% block content %}
+{% url "character_options:feat_create" club.slug as create_url %}
+{% url "character_options:feat_list" club.slug as feats_url %}
+
+{% include "components/page_header.html" with title="Feats" subtitle=club.name action_url=create_url action_label="Add" action_icon="plus-lg" %}
+
+{% include "character_options/_options_nav.html" with active="feats" %}
+
+<nav class="mb-3" aria-label="Feat category">
+  <a class="btn btn-sm {% if not category %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ feats_url }}"{% if not category %} aria-current="page"{% endif %}>All</a>
+  {% for key, label in categories %}
+  <a class="btn btn-sm {% if category == key %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ feats_url }}?category={{ key }}"{% if category == key %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<div id="options-list"
+     hx-get="{{ request.get_full_path }}"
+     hx-trigger="optionsChanged from:body"
+     hx-select="#options-list"
+     hx-swap="outerHTML"
+     hx-disinherit="*">
+  {% include "character_options/_content_table.html" %}
+</div>
+{% endblock %}

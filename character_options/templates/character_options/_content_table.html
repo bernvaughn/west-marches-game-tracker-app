@@ -1,0 +1,92 @@
+{# Shared rows for subclass and feat lists. Needs rows, club, kind_obj; character_class for subclasses. #}
+<div class="wm-table-scroll">
+  <table class="table table-striped align-middle wm-data-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        {% if not character_class %}
+        <th>Category</th>
+        <th class="wm-col-optional">Prerequisite</th>
+        {% endif %}
+        <th class="actions"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      {% if character_class %}
+      {% url 'character_options:subclass_edit' club.slug character_class.pk row.pk as edit_url %}
+      {% url 'character_options:subclass_archive' club.slug character_class.pk row.pk as archive_url %}
+      {% url 'character_options:subclass_restore' club.slug character_class.pk row.pk as restore_url %}
+      {% url 'character_options:subclass_delete' club.slug character_class.pk row.pk as delete_url %}
+      {% url 'character_options:subclass_move' club.slug character_class.pk row.pk as move_url %}
+      {% else %}
+      {% url 'character_options:feat_edit' club.slug row.pk as edit_url %}
+      {% url 'character_options:feat_archive' club.slug row.pk as archive_url %}
+      {% url 'character_options:feat_restore' club.slug row.pk as restore_url %}
+      {% url 'character_options:feat_delete' club.slug row.pk as delete_url %}
+      {% url 'character_options:feat_move' club.slug row.pk as move_url %}
+      {% endif %}
+      <tr>
+        <td>
+          {{ row.name }}
+          {% if row.is_srd %}<span class="badge bg-info text-dark ms-2">SRD</span>{% endif %}
+          {% if not row.is_active %}<span class="badge bg-secondary ms-2">Archived</span>{% endif %}
+          {% if not character_class and row.repeatable %}<span class="badge bg-light text-dark ms-2">Repeatable</span>{% endif %}
+        </td>
+        {% if not character_class %}
+        <td>{{ row.get_category_display }}</td>
+        <td class="wm-col-optional">{{ row.prerequisite|default:"-" }}</td>
+        {% endif %}
+        <td class="actions wm-row-actions-cell">
+          <div class="wm-row-actions btn-group btn-group-sm" role="group" aria-label="Actions for {{ row }}">
+            <a href="{{ edit_url }}" hx-get="{{ edit_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal
+               class="btn btn-sm btn-outline-secondary" data-wm-tooltip title="Edit {{ row }}" aria-label="Edit {{ row }}">
+              {% include "components/icon.html" with name="pencil" %}
+            </a>
+            {% if row.is_active %}
+            <form method="post" action="{{ archive_url }}" class="d-inline-flex">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-secondary" data-wm-tooltip title="Archive {{ row }}" aria-label="Archive {{ row }}">
+                {% include "components/icon.html" with name="archive" %}
+              </button>
+            </form>
+            {% else %}
+            <form method="post" action="{{ restore_url }}" class="d-inline-flex">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-success" data-wm-tooltip title="Restore {{ row }}" aria-label="Restore {{ row }}">
+                {% include "components/icon.html" with name="archive" %}
+              </button>
+            </form>
+            {% endif %}
+            <a href="{{ delete_url }}" hx-get="{{ delete_url }}" hx-target="#app-modal .modal-content" hx-swap="innerHTML" data-app-modal
+               class="btn btn-sm btn-outline-danger" data-wm-tooltip title="Delete {{ row }}" aria-label="Delete {{ row }}">
+              {% include "components/icon.html" with name="trash" %}
+            </a>
+            <form method="post" action="{{ move_url }}" class="d-inline-flex">
+              {% csrf_token %}
+              <input type="hidden" name="direction" value="up">
+              <button type="submit" class="btn btn-sm btn-outline-primary" title="Move up" aria-label="Move {{ row }} up"{% if forloop.first %} disabled{% endif %}>
+                {% include "components/icon.html" with name="chevron-up" %}
+              </button>
+            </form>
+            <form method="post" action="{{ move_url }}" class="d-inline-flex">
+              {% csrf_token %}
+              <input type="hidden" name="direction" value="down">
+              <button type="submit" class="btn btn-sm btn-outline-primary" title="Move down" aria-label="Move {{ row }} down"{% if forloop.last %} disabled{% endif %}>
+                {% include "components/icon.html" with name="chevron-down" %}
+              </button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="{% if character_class %}2{% else %}4{% endif %}" class="text-center text-muted py-4">
+          No {{ kind_obj.plural|lower }} yet.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if show_srd_credit %}{% include "character_options/_srd_credit.html" %}{% endif %}
