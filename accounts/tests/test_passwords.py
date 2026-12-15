@@ -54,7 +54,7 @@ def test_flagged_user_can_log_out(player, login):
     _flag(player)
     client = login(player)
     client.post(reverse("logout"))
-    assert "/login" in client.get("/").url
+    assert "public/landing.html" in [t.name for t in client.get("/").templates]
 
 
 @pytest.mark.story("U20")
@@ -96,7 +96,7 @@ def test_admin_resets_member(club, club_admin, player, login):
     assert temp in r.content.decode()
     assert player.check_password(temp)
     assert temp not in client.get(url).content.decode()
-    assert target_client.get("/").status_code == 302
+    assert "public/landing.html" in [t.name for t in target_client.get("/").templates]
 
 
 @pytest.mark.story("U21")

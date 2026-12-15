@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ APP_NAME }}{% endblock %}
+{% block main_class %}wm-main--narrow{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title=APP_NAME subtitle=APP_TAGLINE %}
+<p>{{ APP_NAME }} is a tracker for open-table club play. A club keeps its characters, shops, quests and ledger in one place.</p>
+<p>Players manage their sheets and spend coin. Game masters post quests and run downtime.</p>
+<div class="d-grid gap-2 d-sm-flex mt-4">
+  <a class="btn btn-primary" href="{{ demo_url }}">Try the demo</a>
+  <a class="btn btn-outline-primary" href="{% url 'plans' %}">See the plans</a>
+  <a class="btn btn-outline-secondary" href="{% url 'login' %}">Log in</a>
+</div>
+{% endblock %}

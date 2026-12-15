@@ -69,7 +69,7 @@ def sandbox_club(slug="sb"):
     return club
 
 
-@pytest.mark.story("U378")
+@pytest.mark.story("U379")
 @pytest.mark.parametrize("plan", [plans.FREE, plans.PLUS, plans.MAX])
 @pytest.mark.parametrize("resource", plans.CLUB_RESOURCES)
 def test_can_add_at_limit_and_one_over(small, plan, resource):
@@ -84,7 +84,7 @@ def test_can_add_at_limit_and_one_over(small, plan, resource):
     assert (check.used, check.limit, check.plan) == (limit, limit, plan)
 
 
-@pytest.mark.story("U378")
+@pytest.mark.story("U379")
 def test_real_numbers_are_read():
     club = make_club(make_user())
     raise_to(club, "players", 10)
@@ -92,13 +92,13 @@ def test_real_numbers_are_read():
     assert pl.can_add(club, "characters").ok
 
 
-@pytest.mark.story("U378")
+@pytest.mark.story("U379")
 def test_unknown_resource_is_an_error():
     with pytest.raises(ValueError):
         pl.can_add(make_club(make_user()), "clubs")
 
 
-@pytest.mark.story("U378")
+@pytest.mark.story("U379")
 def test_usage_counts_only_live_rows(small):
     club = make_club(make_user())
     other = make_club(make_user("x@example.com"), slug="other")
@@ -116,7 +116,7 @@ def test_usage_counts_only_live_rows(small):
     assert pl.usage(club) == {"players": 1, "characters": 1, "items": 1, "town": 3}
 
 
-@pytest.mark.story("U379")
+@pytest.mark.story("U380")
 def test_over_limit_club_fails_only_that_resource(small):
     club = make_club(make_user())
     raise_to(club, "players", 3)
@@ -146,7 +146,7 @@ def test_unlimited_cases(small, settings):
     assert pl.can_own_another_club(free_club.owner).ok
 
 
-@pytest.mark.story("U377")
+@pytest.mark.story("U378")
 @pytest.mark.parametrize("plan", [plans.FREE, plans.PLUS, plans.MAX])
 def test_club_count_at_limit_and_one_over(small, plan):
     owner = make_user(plan=plan)
@@ -160,7 +160,7 @@ def test_club_count_at_limit_and_one_over(small, plan):
         pl.require_club_room(owner)
 
 
-@pytest.mark.story("U377")
+@pytest.mark.story("U378")
 def test_sandbox_club_not_counted_and_unlimited_owner():
     owner = make_user()
     sb = make_club(owner, slug="sb")
@@ -170,7 +170,7 @@ def test_sandbox_club_not_counted_and_unlimited_owner():
     assert pl.can_own_another_club(make_user("u@example.com", plans.UNLIMITED)).ok
 
 
-@pytest.mark.story("U377")
+@pytest.mark.story("U378")
 def test_club_message_uses_singular():
     owner = make_user()
     make_club(owner)
@@ -179,7 +179,7 @@ def test_club_message_uses_singular():
     assert str(exc.value) == "You have reached the Free plan's limit of 1 club."
 
 
-@pytest.mark.story("U378")
+@pytest.mark.story("U379")
 def test_require_room_message_and_partial():
     club = make_club(make_user())
     club.name = "Ash Club"
@@ -192,7 +192,7 @@ def test_require_room_message_and_partial():
     assert pl.require_room(club, "items").ok
 
 
-@pytest.mark.story("U378")
+@pytest.mark.story("U379")
 def test_smallest_fitting_plan(small):
     club = make_club(make_user())
     raise_to(club, "players", 2)
@@ -205,7 +205,7 @@ def test_smallest_fitting_plan(small):
     assert pl.smallest_fitting_plan(club) is None
 
 
-@pytest.mark.story("U381")
+@pytest.mark.story("U382")
 def test_plan_allows(small):
     free = make_club(make_user())
     plus = make_club(make_user("p@example.com", plans.PLUS), slug="p")
@@ -216,7 +216,7 @@ def test_plan_allows(small):
     assert pl.needs_plus_message("Quests") == "Quests needs the Plus plan."
 
 
-@pytest.mark.story("U374")
+@pytest.mark.story("U375")
 def test_backfill_owners_with_superuser():
     low = make_user("a@example.com", is_superuser=True)
     make_user("b@example.com", is_superuser=True)
@@ -235,7 +235,7 @@ def test_backfill_owners_with_superuser():
     assert low.plan == plans.UNLIMITED
 
 
-@pytest.mark.story("U374")
+@pytest.mark.story("U375")
 def test_backfill_owners_without_superuser():
     club = make_club()
     backfill_owners(apps)
@@ -244,7 +244,7 @@ def test_backfill_owners_without_superuser():
     assert not User.objects.filter(plan=plans.UNLIMITED).exists()
 
 
-@pytest.mark.story("U374")
+@pytest.mark.story("U375")
 def test_archive_dates_and_transfer_expiry():
     club = make_club()
     assert not club.is_archived and club.delete_on is None

@@ -39,8 +39,7 @@ def demo():
 def test_demo_off_changes_nothing(client, player):
     sandbox = _sandbox(seen_ago=timedelta(hours=3))
     seen = sandbox.last_seen_at
-    assert client.get(HOME).status_code == 302
-    assert "/accounts/login" in client.get(HOME)["Location"]
+    assert "public/landing.html" in [t.name for t in client.get(HOME).templates]
     client.force_login(player)
     response = client.get(HOME, follow=True)
     assert response.status_code == 200

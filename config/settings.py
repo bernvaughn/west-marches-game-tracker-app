@@ -37,6 +37,7 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "0") not in ("0", "false", "False", "")
 
 # Public demo instance. Off on the live site. See the sandbox app.
 DEMO_MODE = os.environ.get("DJANGO_DEMO_MODE", "0") not in ("0", "false", "False", "")
+DEMO_SITE_URL = os.environ.get("DEMO_SITE_URL", "https://demo.downtimemarket.com")
 DEMO_MAX_SANDBOXES = int(os.environ.get("DEMO_MAX_SANDBOXES", "10"))
 DEMO_SPARE_SANDBOXES = int(os.environ.get("DEMO_SPARE_SANDBOXES", "2"))
 DEMO_IDLE_MINUTES = int(os.environ.get("DEMO_IDLE_MINUTES", "60"))

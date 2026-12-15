@@ -4602,43 +4602,49 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The search box and the "I can afford" filter keep working with departments.
 - Acceptance: after the command, the seeded General Store shows ten sections and no General section.
 
-## Round 62: plans, owners and club lifecycle (2026-12-15)
+## Round 62: marketing home page (2026-12-15)
 
-**U374 Clubs have an owner and accounts have a plan.** As a site admin, I want every club to have an owner and every account a plan, so limits can follow the owner. *(accounts)*
+**U374 Visitors see a home page with the demo, the plans and log in.** As a visitor who is not signed in, I want a home page that offers the demo, the plans and log in, so I know what the site is and where to go. *(accounts)*
+- An anonymous visitor at `/` sees a short pitch and three choices: "Try the demo", "See the plans" and "Log in".
+- A signed-in person at `/` still sees "Your clubs". In demo mode the home page behaves as before.
+- The demo link comes from the `DEMO_SITE_URL` setting. It defaults to `https://demo.downtimemarket.com`.
+- Both responses send `Cache-Control: private, no-store` and `Vary: Cookie`.
+- Acceptance: the page shows all three choices at 390px and 1280px wide.
+
+## Round 63: plans, owners and club lifecycle (2026-12-15)
+
+**U375 Clubs have an owner and accounts have a plan.** As a site admin, I want every club to have an owner and every account a plan, so limits can follow the owner. *(accounts)*
 - `User.plan` is free, plus, max or unlimited. It defaults to free.
 - The migration makes the lowest-pk active superuser the Unlimited owner of every club that is not a demo sandbox.
 
-**U375 The site admin sets an account's plan.** As a site admin, I want to set an account's plan, so I can move a person up or down without billing. *(accounts)*
+**U376 The site admin sets an account's plan.** As a site admin, I want to set an account's plan, so I can move a person up or down without billing. *(accounts)*
 - Only a site admin sets a plan. A downgrade trims nothing.
 
-**U376 A club shows its owner's plan.** As a club member, I want to see the plan my club runs on, so I know its limits. *(accounts)*
+**U377 A club shows its owner's plan.** As a club member, I want to see the plan my club runs on, so I know its limits. *(accounts)*
 - The club shows its owner and the owner's plan.
 
-**U377 An owner cannot own more clubs than the plan allows.** As a site admin, I want an owner kept to the plan's club count, so abuse stays bounded. *(accounts)*
+**U378 An owner cannot own more clubs than the plan allows.** As a site admin, I want an owner kept to the plan's club count, so abuse stays bounded. *(accounts)*
 - Free 1 club, Plus 3, Max 10, Unlimited no limit.
 - Sandbox clubs never count. Archived clubs do.
 
-**U378 A club cannot grow past its plan's limits.** As a site admin, I want a club kept inside its owner's plan, so one club cannot use unbounded space. *(accounts)*
+**U379 A club cannot grow past its plan's limits.** As a site admin, I want a club kept inside its owner's plan, so one club cannot use unbounded space. *(accounts)*
 - Players, characters, items and town entries are limited. Adding is allowed while used plus new is at most the limit.
 - The message is one sentence and links to the plans page.
 
-**U379 An over-limit club keeps working but cannot grow.** As a club member, I want an over-limit club to keep working, so a downgrade never breaks play. *(accounts)*
+**U380 An over-limit club keeps working but cannot grow.** As a club member, I want an over-limit club to keep working, so a downgrade never breaks play. *(accounts)*
 - Only adds of the full resource fail. Nothing is deleted.
 
-**U380 Agent proposals respect the plan's limits.** As a club admin, I want agent proposals to stop at the plan's limits, so an agent cannot grow a club past them. *(agent_access)*
+**U381 Agent proposals respect the plan's limits.** As a club admin, I want agent proposals to stop at the plan's limits, so an agent cannot grow a club past them. *(agent_access)*
 - An agent gets the same sentence as a tool error.
 
-**U381 Quests, map, pets and newsletter need Plus.** As a club admin, I want the Plus features gated by plan, so Free clubs stay simple. *(accounts)*
+**U382 Quests, map, pets and newsletter need Plus.** As a club admin, I want the Plus features gated by plan, so Free clubs stay simple. *(accounts)*
 - A locked switch keeps its stored value, so an upgrade restores it.
 
-**U382 Adventures and agent access need Plus.** As a club admin, I want adventures and agent access gated by plan. *(accounts)*
+**U383 Adventures and agent access need Plus.** As a club admin, I want adventures and agent access gated by plan. *(accounts)*
 - Free clubs see a needs-Plus message.
 
-**U383 The plans page shows Free, Plus and Max.** As a visitor, I want a plans page with the three plans, so I can compare them. *(accounts)*
+**U384 The plans page shows Free, Plus and Max.** As a visitor, I want a plans page with the three plans, so I can compare them. *(accounts)*
 - Prices and limits are marked tentative.
-
-**U384 Visitors see a home page with the demo, the plans and log in.** As a visitor, I want a home page with links to the demo, the plans and log in. *(core)*
-- Signed-in people see Your clubs.
 
 **U385 The owner archives and restores a club.** As a club owner, I want to archive and restore my club, so I can pause it safely. *(accounts)*
 - Only the owner or a site admin archives or restores.

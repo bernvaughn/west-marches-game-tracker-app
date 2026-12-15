@@ -1,0 +1,3 @@
+summary = "A visitor who is not signed in now sees a home page with links to try the demo, see the plans and log in."
+audience = "everyone"
+stories = ["U374"]

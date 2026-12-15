@@ -35,7 +35,8 @@ def test_logout_post(login, player):
     resp = client.post(reverse("logout"))
     assert resp.status_code == 200
     assert b"logged out" in resp.content.lower()
-    assert client.get(reverse("home")).status_code == 302
+    resp = client.get(reverse("home"))
+    assert "public/landing.html" in [t.name for t in resp.templates]
 
 
 def test_home_lists_only_own_clubs(login, player, club, other_club):
@@ -49,5 +50,8 @@ def test_home_lists_all_clubs_for_site_admin(login, site_admin, club, other_club
     assert club.name in body and other_club.name in body
 
 
-def test_home_requires_login(client):
-    assert client.get(reverse("home")).status_code == 302
+@pytest.mark.django_db
+def test_home_shows_landing_to_anonymous_visitor(client):
+    resp = client.get(reverse("home"))
+    assert resp.status_code == 200
+    assert "public/landing.html" in [t.name for t in resp.templates]
