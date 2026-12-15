@@ -2,8 +2,122 @@
 
 from typing import Any
 
-from .paging import paginate_list
-from .server import agent_tool
+from django.db.models import Case, IntegerField, Prefetch, Value, When
+from django.db.models.functions import Coalesce
+
+from character_build import build as character_build
+from character_build import choices
+from character_options import rules
+from character_options.models import (
+    Background,
+    CharacterClass,
+    Feat,
+    FeatureOption,
+    OptionFeature,
+    Species,
+    Subclass,
+)
+
+from .paging import paginate
+from .server import ToolError, agent_tool
+
+# source_type -> (model, OptionFeature field, rank in the list order)
+_SOURCES = {
+    "species": (Species, "species", 0),
+    "classes": (CharacterClass, "character_class", 1),
+    "subclasses": (Subclass, "subclass", 2),
+    "backgrounds": (Background, "background", 3),
+}
+
+
+def _pick_value(pick):
+    if pick.skill:
+        return pick.skill
+    return pick.feat_id or pick.option_id or pick.subclass_id
+
+
+def build_block(character) -> dict[str, Any]:
+    """Return the `build` block of get_character. Loads the build once."""
+    state = character_build.load_build(character)
+    class_levels = []
+    for cl in state.levels:
+        sub = character_build.chosen_subclass(character, cl.character_class, build=state)
+        class_levels.append(
+            {
+                "class_id": cl.character_class.pk,
+                "class_name": cl.character_class.name,
+                "level": cl.level,
+                "subclass_id": sub.pk if sub else None,
+                "subclass_name": sub.name if sub else "",
+            }
+        )
+    saves = [
+        {
+            "key": r.key,
+            "label": r.label,
+            "proficient": r.proficient,
+            "modifier": r.modifier,
+            "modifier_text": r.modifier_text,
+            "sources": list(r.sources),
+        }
+        for r in character_build.save_rows(character, build=state)
+    ]
+    skills = [
+        {
+            "key": r.key,
+            "label": r.label,
+            "ability": r.ability,
+            "proficient": r.proficient,
+            "expertise": r.expertise,
+            "modifier": r.modifier,
+            "modifier_text": r.modifier_text,
+            "sources": list(r.sources),
+        }
+        for r in character_build.skill_rows(character, build=state)
+    ]
+    features = []
+    for row in character_build.active_features(character, build=state):
+        features.append(
+            {
+                "feature_id": row.feature.pk if row.feature else None,
+                "feat_id": row.feat.pk if row.feat else None,
+                "name": row.name,
+                "level": row.level,
+                "source_type": row.source_kind,
+                "source_name": row.source_name,
+                "picks": [
+                    {
+                        "slot": p.slot,
+                        "value": _pick_value(p),
+                        "value_text": p.value_text(),
+                        "note": p.note,
+                    }
+                    for p in row.picks
+                ],
+            }
+        )
+    pending = [
+        {
+            "feature_id": s.feature.pk,
+            "feature_name": s.feature.name,
+            "slot": s.slot,
+            "choice_kind": s.feature.choice_kind,
+            "allowed_count": len(
+                choices.allowed_values(character, s.feature, slot=s.slot, build=state)
+            ),
+        }
+        for s in character_build.pending_choices(character, build=state)
+    ]
+    return {
+        "total_level": state.total,
+        "level_is_blank": character.level is None,
+        "proficiency_bonus": character_build.proficiency_bonus(state.total),
+        "class_levels": class_levels,
+        "saves": saves,
+        "skills": skills,
+        "features": features,
+        "pending_choices": pending,
+    }
 
 
 @agent_tool(read_only=True)
@@ -24,7 +138,35 @@ def list_subclasses(
     is_active, is_srd. Rows are ordered by class sort order and name, then
     sort_order, name, id. Returns subclasses, total, has_more, offset and limit.
     """
-    rows, meta = paginate_list([], limit, offset)
+    qs = Subclass.objects.for_club(ctx.club).select_related("character_class")
+    if class_id is not None:
+        if not CharacterClass.objects.for_club(ctx.club).filter(pk=class_id).exists():
+            raise ToolError(f"No class with id {class_id} in this club.")
+        qs = qs.filter(character_class_id=class_id)
+    if active_only:
+        qs = qs.filter(is_active=True)
+    qs = qs.order_by(
+        "character_class__sort_order",
+        "character_class__name",
+        "character_class_id",
+        "sort_order",
+        "name",
+        "id",
+    )
+    page, meta = paginate(qs, limit, offset)
+    rows = [
+        {
+            "subclass_id": s.pk,
+            "class_id": s.character_class_id,
+            "class_name": s.character_class.name,
+            "name": s.name,
+            "description": s.description,
+            "sort_order": s.sort_order,
+            "is_active": s.is_active,
+            "is_srd": s.is_srd,
+        }
+        for s in page
+    ]
     return {"subclasses": rows, **meta}
 
 
@@ -46,7 +188,30 @@ def list_feats(
     sort_order, is_active, is_srd. Rows are ordered by sort_order, name, id.
     Returns feats, total, has_more, offset and limit.
     """
-    rows, meta = paginate_list([], limit, offset)
+    category = category.strip()
+    qs = Feat.objects.for_club(ctx.club)
+    if category:
+        if category not in rules.FEAT_CATEGORY_KEYS:
+            keys = ", ".join(sorted(rules.FEAT_CATEGORY_KEYS))
+            raise ToolError(f"Unknown category {category!r}. Use one of: {keys}.")
+        qs = qs.filter(category=category)
+    if active_only:
+        qs = qs.filter(is_active=True)
+    page, meta = paginate(qs.order_by("sort_order", "name", "id"), limit, offset)
+    rows = [
+        {
+            "feat_id": f.pk,
+            "name": f.name,
+            "category": f.category,
+            "prerequisite": f.prerequisite,
+            "repeatable": f.repeatable,
+            "description": f.description,
+            "sort_order": f.sort_order,
+            "is_active": f.is_active,
+            "is_srd": f.is_srd,
+        }
+        for f in page
+    ]
     return {"feats": rows, **meta}
 
 
@@ -72,5 +237,93 @@ def list_option_features(
     source type, source, level, sort_order, name, id. Returns features, total,
     has_more, offset and limit.
     """
-    rows, meta = paginate_list([], limit, offset)
+    source_type = source_type.strip()
+    qs = OptionFeature.objects.for_club(ctx.club)
+    if source_id is not None and not source_type:
+        raise ToolError("source_id needs source_type.")
+    if source_type:
+        if source_type not in _SOURCES:
+            raise ToolError(
+                f"Unknown source_type {source_type!r}. Use species, classes, subclasses "
+                "or backgrounds."
+            )
+        model, field, _rank = _SOURCES[source_type]
+        if source_id is not None:
+            if not model.objects.for_club(ctx.club).filter(pk=source_id).exists():
+                raise ToolError(f"No {source_type[:-1]} with id {source_id} in this club.")
+            qs = qs.filter(**{f"{field}_id": source_id})
+        else:
+            qs = qs.filter(**{f"{field}__isnull": False})
+    if active_only:
+        qs = qs.filter(is_active=True)
+    options = FeatureOption.objects.order_by("sort_order", "name", "id")
+    if active_only:
+        options = options.filter(is_active=True)
+    qs = (
+        qs.select_related("species", "character_class", "subclass", "background")
+        .prefetch_related(Prefetch("options", queryset=options, to_attr="listed_options"))
+        .annotate(
+            type_rank=Case(
+                When(species__isnull=False, then=Value(0)),
+                When(character_class__isnull=False, then=Value(1)),
+                When(subclass__isnull=False, then=Value(2)),
+                default=Value(3),
+                output_field=IntegerField(),
+            ),
+            source_sort=Coalesce(
+                "species__sort_order",
+                "character_class__sort_order",
+                "subclass__sort_order",
+                "background__sort_order",
+            ),
+            source_name_sort=Coalesce(
+                "species__name", "character_class__name", "subclass__name", "background__name"
+            ),
+            source_pk=Coalesce("species_id", "character_class_id", "subclass_id", "background_id"),
+        )
+        .order_by(
+            "type_rank",
+            "source_sort",
+            "source_name_sort",
+            "source_pk",
+            "level",
+            "sort_order",
+            "name",
+            "id",
+        )
+    )
+    page, meta = paginate(qs, limit, offset)
+    names = {0: "species", 1: "classes", 2: "subclasses", 3: "backgrounds"}
+    rows = []
+    for f in page:
+        source = f.species or f.character_class or f.subclass or f.background
+        rows.append(
+            {
+                "feature_id": f.pk,
+                "source_type": names[f.type_rank],
+                "source_id": f.source_pk,
+                "source_name": source.name,
+                "name": f.name,
+                "level": f.level,
+                "description": f.description,
+                "sort_order": f.sort_order,
+                "is_active": f.is_active,
+                "is_srd": f.is_srd,
+                "grants_skills": list(f.grants_skills or []),
+                "grants_saves": list(f.grants_saves or []),
+                "choice_kind": f.choice_kind,
+                "choice_count": f.choice_count,
+                "choice_from": list(f.choice_from or []),
+                "options": [
+                    {
+                        "option_id": o.pk,
+                        "name": o.name,
+                        "description": o.description,
+                        "sort_order": o.sort_order,
+                        "is_active": o.is_active,
+                    }
+                    for o in f.listed_options
+                ],
+            }
+        )
     return {"features": rows, **meta}
