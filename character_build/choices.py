@@ -10,8 +10,8 @@ from accounts.models import Membership
 from character_options import rules
 from player_characters import life
 
-from .build import load_build, proficiencies
-from .models import CharacterChoice, CharacterChoiceChange
+from .build import load_build, pending_choices, proficiencies
+from .models import CharacterChoice, CharacterChoiceChange, DeferredChoice
 
 
 @dataclass(frozen=True)
@@ -166,6 +166,7 @@ def record_pick(character, feature, slot, value, note, by):
             if old_text == new_text and existing.note == note:
                 return existing
             action = CharacterChoiceChange.Action.CHANGED
+        DeferredChoice.objects.filter(character=character, feature=feature, slot=slot).delete()
         _set_value(pick, feature, value)
         pick.note = note
         pick.chosen_by = by
@@ -206,6 +207,34 @@ def clear_pick(character, feature, slot, by):
             note=note,
             by=by,
         )
+
+
+def deferred_keys(character):
+    """Return the set of ``(feature_id, slot)`` the player put off."""
+    return set(DeferredChoice.objects.filter(character=character).values_list("feature_id", "slot"))
+
+
+def split_pending(character, *, build=None):
+    """Return ``(open_slots, waiting_slots)`` from the pending slots."""
+    waiting_keys = deferred_keys(character)
+    open_slots, waiting = [], []
+    for s in pending_choices(character, build=build):
+        (waiting if (s.feature.pk, s.slot) in waiting_keys else open_slots).append(s)
+    return open_slots, waiting
+
+
+def defer_pick(character, feature, slot, by):
+    """Put a pending slot on the Waiting list. Safe to repeat. Changes no build or history."""
+    if not any((s.feature.pk, s.slot) == (feature.pk, slot) for s in pending_choices(character)):
+        raise ValidationError("That choice is not pending.")
+    DeferredChoice.objects.get_or_create(
+        character=character, feature=feature, slot=slot, defaults={"by": by}
+    )
+
+
+def restore_pick(character, feature, slot):
+    """Take a slot off the Waiting list. Safe to repeat."""
+    DeferredChoice.objects.filter(character=character, feature=feature, slot=slot).delete()
 
 
 def _membership(user, character):

@@ -1,5 +1,7 @@
 """The page where a character's pending picks are made."""
 
+import re
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
@@ -25,22 +27,42 @@ def _prefix(feature, slot):
     return f"pick-{feature.pk}-{slot}"
 
 
-def _card(state, character, item, form=None):
+def _card(state, character, item, form=None, posted=None, waiting=False):
     feature, slot = item.feature, item.slot
     allowed = choices.allowed_values(character, feature, slot=slot, build=state)
     kind, source = _source(feature)
+    prefix = _prefix(feature, slot)
     if form is None:
-        form = PickForm(allowed=allowed, kind=feature.choice_kind, prefix=_prefix(feature, slot))
+        initial = None
+        if posted is not None:
+            initial = {
+                "value": posted.get(f"{prefix}-value", ""),
+                "note": posted.get(f"{prefix}-note", ""),
+            }
+        form = PickForm(
+            allowed=allowed,
+            kind=feature.choice_kind,
+            prefix=prefix,
+            initial=initial,
+            use_required_attribute=False,
+        )
     return {
         "feature": feature,
         "slot": slot,
         "number": slot + 1,
         "anchor": f"slot-{feature.pk}-{slot}",
+        "key": f"{feature.pk}-{slot}",
+        "summary": f"{_heading(feature, state)[2]} \u00b7 {feature.name}",
+        "waiting": waiting,
         "source": source.name if source is not None else "",
         "form": form,
         "allowed": allowed,
         "show_descriptions": feature.choice_kind in ("option", "subclass"),
     }
+
+
+def _ordered(state, items):
+    return sorted(items, key=lambda i: (_heading(i.feature, state)[0], _sort(i)))
 
 
 def _sort(item):
@@ -84,17 +106,19 @@ def _heading(feature, state):
     )
 
 
-def _render(request, character, can_pick, bound=None, status=200):
-    """Render the page. ``bound`` is (feature pk, slot, form) for a failed card."""
+def _render(request, character, can_pick, forms=None, posted=None, status=200):
+    """Render the page. ``forms`` maps (feature pk, slot) to a bound form."""
     state = load_build(character)
-    cards = []
+    forms = forms or {}
+    cards, waiting = [], []
     if can_pick:
-        pending = pending_choices(character, build=state)
-        for item in sorted(pending, key=lambda i: (_heading(i.feature, state)[0], _sort(i))):
-            form = None
-            if bound and (item.feature.pk, item.slot) == bound[:2]:
-                form = bound[2]
-            cards.append(_card(state, character, item, form))
+        open_slots, waiting_slots = choices.split_pending(character, build=state)
+        for item in _ordered(state, open_slots):
+            form = forms.get((item.feature.pk, item.slot))
+            cards.append(_card(state, character, item, form, posted))
+        for item in _ordered(state, waiting_slots):
+            form = forms.get((item.feature.pk, item.slot))
+            waiting.append(_card(state, character, item, form, posted, waiting=True))
     levels = []
     for card in cards:
         _, anchor, heading = _heading(card["feature"], state)
@@ -115,6 +139,8 @@ def _render(request, character, can_pick, bound=None, status=200):
         "character": character,
         "levels": levels,
         "made": made,
+        "waiting": waiting,
+        "has_inputs": any(c["allowed"] for c in cards + waiting),
         "can_pick": can_pick,
         "block_reason": "" if can_pick else life.act_block_reason(character),
         "sheet_url": reverse(
@@ -128,9 +154,14 @@ def _refuse(request, message, status):
     return HttpResponse(message, status=status, content_type="text/plain")
 
 
+def _parse_key(raw):
+    match = re.fullmatch(r"(\d+)-(\d+)", raw or "")
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
 @club_member_required
 def choose(request, club_slug, pk):
-    """Show pending picks (GET) or save one (POST)."""
+    """Show pending picks (GET) or save, defer or put back picks (POST)."""
     character = club_get_object_or_404(request, Character, pk=pk)
     require_inventory_access(request.user, character)
     can_pick = choices.can_make_pick(request.user, character)
@@ -138,53 +169,81 @@ def choose(request, club_slug, pk):
         return _render(request, character, can_pick)
     if not can_pick:
         raise PermissionDenied
-    try:
-        feature_pk = int(request.POST.get("feature", ""))
-        slot = int(request.POST.get("slot", ""))
-    except ValueError:
+    for name in ("defer", "restore"):
+        if name in request.POST:
+            return _move(request, character, can_pick, name)
+    return _save(request, character, can_pick)
+
+
+def _move(request, character, can_pick, name):
+    key = _parse_key(request.POST.get(name))
+    if key is None:
         return _refuse(request, "Bad request.", 400)
-    feature = club_get_object_or_404(request, OptionFeature, pk=feature_pk)
+    feature = club_get_object_or_404(request, OptionFeature, pk=key[0])
+    if key not in {(s.feature.pk, s.slot) for s in pending_choices(character)}:
+        raise Http404
+    if name == "defer":
+        choices.defer_pick(character, feature, key[1], getattr(request, "membership", None))
+    else:
+        choices.restore_pick(character, feature, key[1])
+    return _render(request, character, can_pick, posted=request.POST)
+
+
+def _save(request, character, can_pick):
     membership = getattr(request, "membership", None)
-    try:
-        with transaction.atomic():
-            Character.objects.select_for_update().get(pk=character.pk)
-            state = load_build(character)
-            item = next(
-                (
-                    s
-                    for s in pending_choices(character, build=state)
-                    if (s.feature.pk, s.slot) == (feature.pk, slot)
-                ),
-                None,
-            )
-            if item is None:
-                if any(
-                    s.pick is not None and (s.feature.pk, s.slot) == (feature.pk, slot)
-                    for s in state.slots
-                ):
-                    return _refuse(request, ALREADY_MADE, 409)
-                raise Http404
+    failed, conflicts, saved = {}, set(), []
+    made_conflict = False
+    with transaction.atomic():
+        Character.objects.select_for_update().get(pk=character.pk)
+        state = load_build(character)
+        for s in state.slots:
+            if s.pick is not None and request.POST.get(f"{_prefix(s.feature, s.slot)}-value"):
+                made_conflict = True
+        if made_conflict:
+            messages.error(request, ALREADY_MADE)
+        for item in _ordered(state, pending_choices(character, build=state)):
+            feature, slot = item.feature, item.slot
+            prefix = _prefix(feature, slot)
+            if not request.POST.get(f"{prefix}-value", "").strip():
+                continue
             allowed = choices.allowed_values(character, feature, slot=slot, build=state)
+            if not allowed:
+                continue
             form = PickForm(
                 request.POST,
                 allowed=allowed,
                 kind=feature.choice_kind,
-                prefix=_prefix(feature, slot),
+                prefix=prefix,
+                use_required_attribute=False,
             )
-            if form.is_valid():
-                try:
-                    value = form.cleaned_value()
+            key = (feature.pk, slot)
+            if not form.is_valid():
+                failed[key] = form
+                continue
+            value = form.cleaned_value()
+            try:
+                with transaction.atomic():
                     choices.record_pick(
                         character, feature, slot, value, form.cleaned_data["note"], membership
                     )
-                except ValidationError as exc:
-                    form.add_error(None, exc)
-                else:
-                    messages.success(request, f"Saved {feature.name}: {_text(feature, value)}.")
-                    return redirect(request.path)
-    except IntegrityError:
-        return _refuse(request, ALREADY_MADE, 409)
-    return _render(request, character, can_pick, (feature.pk, slot, form), status=400)
+            except ValidationError as exc:
+                form.add_error(None, exc)
+                failed[key] = form
+            except IntegrityError:
+                form.add_error(None, ALREADY_MADE)
+                failed[key] = form
+                conflicts.add(key)
+            else:
+                saved.append(f"{feature.name}: {_text(feature, value)}")
+    if saved:
+        messages.success(request, "Saved " + "; ".join(saved) + ".")
+    if not failed and not made_conflict:
+        if not saved:
+            messages.info(request, "Nothing to save. Your open choices stay here.")
+        return redirect(request.path)
+    only_conflicts = set(failed) == conflicts
+    status = 409 if only_conflicts else 400
+    return _render(request, character, can_pick, forms=failed, posted=request.POST, status=status)
 
 
 def _text(feature, value):

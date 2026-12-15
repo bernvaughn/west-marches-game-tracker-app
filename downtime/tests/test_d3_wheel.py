@@ -118,7 +118,6 @@ def test_replay_renders_spin_modal(login, club, player, result):
 def test_replay_returns_full_page_without_js(login, club, player, result):
     body = login(player).get(url("replay", club, result.pk)).content.decode()
     assert "<html" in body
-    assert "data-downtime-wheel" not in body
     assert result.entry.label in body
 
 

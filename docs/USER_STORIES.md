@@ -3367,10 +3367,11 @@ The owner wants to overhaul downtime actions so that instead of one loot table, 
 - Acceptance: "Wolf pelts, wolf teeth + 2 other potential items"; with N = 0 no "+" text.
 
 **D19 Potential awards on each choice.** As a player, I want each choice to show the awards reachable through it, so I can weigh my options. *(downtime)*
-- Under each choice the shown awards reachable through it, plus "+ N other". Dedupe by name.
-- A locked choice shows its awards too. A hidden (ability) choice shows nothing.
-- A choice whose awards are all secret shows only "+ N other potential items".
-- Acceptance: two sibling choices show different lists; a locked choice shows lock and awards.
+- Under each choice a "Loot hints" row of item icons, no names: up to 4 icons in a shuffled order, then "+N more". A screen reader hears "Loot hints: N possible rewards".
+- The shuffle is seeded by the run, so it stays the same on reload. Dedupe by name.
+- A locked choice shows its hints too. A hidden (ability) choice shows nothing.
+- A secret award counts toward the total but shows no icon.
+- Acceptance: two sibling choices show different icons; a locked choice shows lock and hints; more than 4 rewards show "+N more".
 
 **D20 Secret awards.** As a club admin, I want secret awards to stay secret until won, so players cannot read them in the page source. *(downtime)*
 - A secret entry's name, items, and coins are not sent to the page (not just hidden by CSS) until won.
@@ -4529,7 +4530,54 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A club admin picks a palette color, or resets to default, on the existing Item tags page.
 - Colors are per club. Acceptance: the same tag name in two clubs can have two colors.
 
-## Round 59: weekly release in a busy week (2026-12-15)
+**U362 Inventory shows tags and a favourites divider.** As a player, I want item tags and a divider between my favourites and the rest in the inventory table, so I can scan it. *(characters)*
+- Each item row shows its tags as pills under the name.
+- A divider sits between favourites and the other rows only when both kinds exist.
+
+## Round 59: level choices, save together and decide later (2026-12-15)
+
+**U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*
+- One Save saves each filled card and leaves the rest open.
+- One bad card shows its own error and does not stop the others.
+
+**U364 Decide a level choice later.** As a player, I want to put a pick off, so I can come back to it. *(character_build)*
+- "Decide later" moves a pick to a quiet Waiting list. It can be picked or put back at any time.
+- The sheet and the Downtime page show "N choices waiting".
+
+**U365 Wait for a subclass or feat the club has not added.** As a player, I want to wait for the option I want, so I can pick it once my club adds it. *(character_build)*
+- The pick says "Not available yet. Ask your club admin to add it, then choose here."
+- It offers the new subclass or feat once the admin adds it, with no other step.
+
+## Round 60: rules edition (2026-12-15)
+
+**U366 New clubs get 2024 starting kits, with 2014 kept inactive.** As a club admin, I want the default starting equipment to follow the 2024 rules and the old kits kept off, so new characters get the current kits. *(starting_equipment)*
+- A new club gets an active "2024 D&D Default" template with SRD 5.2.1 kits.
+- The old kits sit in an inactive "2014 D&D Default" template.
+
+**U367 Class kits use Option A.** As a player, I want my class to give its fixed Option A kit, so I do not pick weapons and armour one by one. *(starting_equipment)*
+- Each class kit lists its items and its gold.
+- The kit data records the Option B gold for a later story.
+
+**U368 Background kits use Option A.** As a player, I want my background to give its fixed Option A kit, so my starting gear matches the book. *(starting_equipment)*
+- Backgrounds in SRD 5.2.1 have a kit. Others have none.
+
+**U369 Club rules edition.** As a club admin, I want to pick the club's rules edition, so new characters follow the 2024 or the 2014 rules. *(accounts)*
+- The club settings page has a "Rules edition" choice. It defaults to 2024.
+- A short note says that existing characters keep their edition.
+
+**U370 Edition in the option admin.** As a club admin, I want to see and set the edition of an option, so the right options show for each edition. *(character_options)*
+- Subclass, feat, feature and option forms show the edition.
+- The same name can exist once per edition.
+
+**U371 A character keeps its edition.** As a player, I want my character to keep the edition it was made under, so a club switch never changes it. *(player_characters)*
+- A new character takes the club's edition.
+- Its features, subclasses and feats follow its own edition.
+
+**U372 The 2014 option set is seeded and used only under 2014 rules.** As a club admin, I want the 2014 options to exist but stay off for 2024 characters, so I can switch back without adding data. *(character_options)*
+- The seed adds 2014 rows tagged "2014" when that edition is allowed.
+- Rows tagged for both editions are never duplicated.
+
+## Round 62: weekly release in a busy week (2026-12-15)
 
 **U362 Weekly release copes with a busy week.** As the site owner, I want the weekly release to work when many commits piled up, so I do not publish by hand. *(ops)*
 - It reads every page of the compare result and takes the head from the tip of `main`.

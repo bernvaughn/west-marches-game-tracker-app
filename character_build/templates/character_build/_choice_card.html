@@ -1,8 +1,5 @@
 {% with form=card.form feature=card.feature %}
-<form method="post" action="#{{ card.anchor }}" id="{{ card.anchor }}" class="wm-choice-card wm-form">
-  {% csrf_token %}
-  <input type="hidden" name="feature" value="{{ feature.pk }}">
-  <input type="hidden" name="slot" value="{{ card.slot }}">
+<div id="{{ card.anchor }}" class="wm-choice-card wm-form">
   <fieldset>
     <legend>
       {{ feature.name }}{% if feature.choice_count > 1 %} <small>(choice {{ card.number }} of {{ feature.choice_count }})</small>{% endif %}
@@ -16,7 +13,9 @@
       {% for e in form.note.errors %}<div>{{ e }}</div>{% endfor %}
     </div>
     {% endif %}
-    {% if form.fields.value.widget.input_type == "radio" %}
+    {% if not card.allowed %}
+    <p class="text-muted wm-choice-unavailable">Not available yet. Ask your club admin to add it, then choose here.</p>
+    {% elif form.fields.value.widget.input_type == "radio" %}
     <div role="radiogroup" aria-label="{{ feature.name }}" {% if form.errors %}aria-describedby="{{ card.anchor }}-errors"{% endif %}>
       {% for radio in form.value %}
       <div class="form-check wm-choice-option">
@@ -30,11 +29,19 @@
     <label for="{{ form.value.id_for_label }}">{{ form.value.label }}</label>
     {{ form.value }}
     {% endif %}
+    {% if card.allowed and feature.choice_kind == "subclass" or card.allowed and feature.choice_kind == "feat" %}
+    <p class="small text-muted">Not the one you want? Ask your club admin to add it, then choose here.</p>
+    {% endif %}
+    {% if card.allowed %}
     <div class="mt-2">
       <label for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
       {{ form.note }}
     </div>
-    <button type="submit" class="btn btn-primary mt-2">Save</button>
+    {% endif %}
+    <div class="wm-choice-actions">
+      {% if card.waiting %}<button type="submit" name="restore" value="{{ card.key }}" class="btn btn-link">Put back</button>
+      {% else %}<button type="submit" name="defer" value="{{ card.key }}" class="btn btn-link">Decide later</button>{% endif %}
+    </div>
   </fieldset>
-</form>
+</div>
 {% endwith %}

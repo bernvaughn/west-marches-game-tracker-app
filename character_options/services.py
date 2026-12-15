@@ -7,6 +7,7 @@ from character_options.defaults import (
     DEFAULT_BACKGROUNDS,
     DEFAULT_CLASSES,
     DEFAULT_SPECIES,
+    SPECIES_EDITIONS,
 )
 from character_options.kinds import KINDS
 from character_options.models import (
@@ -41,13 +42,19 @@ def seed_default_options(club):
         (CharacterClass, DEFAULT_CLASSES, "classes"),
         (Background, DEFAULT_BACKGROUNDS, "backgrounds"),
     ]:
+
+        def extra(name, model=model):
+            if model is Species:
+                return {"edition": SPECIES_EDITIONS.get(name, "")}
+            return {}
+
         # Find existing names case-insensitively
         existing_names = set(model.objects.for_club(club).values_list("name", flat=True))
         existing_lower = {n.lower() for n in existing_names}
 
         # Build only the missing ones
         to_create = [
-            model(club=club, name=name, sort_order=idx * 10)
+            model(club=club, name=name, sort_order=idx * 10, **extra(name))
             for idx, name in enumerate(defaults)
             if name.lower() not in existing_lower
         ]

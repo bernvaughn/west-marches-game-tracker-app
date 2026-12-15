@@ -1,7 +1,8 @@
-{% load static character_tags accounts_tags %}
+{% load static character_tags accounts_tags trait_tags %}
 <tr id="inventory-row-{{ r.item.pk }}">
   <td><span class="wm-sheet-item-name">{% include "items/_item_name.html" with item=r.item info=True %}</span>{% if r.item.retired %} {% include "components/badge.html" with text="Retired" %}{% endif %}
     {% for pk, qty in junk.items %}{% if pk == r.item.pk %} {% include "components/badge.html" with text="Junk" %} &times;{{ qty }}{% endif %}{% endfor %}
+    {% with tags=r.item.sorted_tags %}{% if tags %}<div class="wm-sheet-item-tags">{% tag_pills tags %}</div>{% endif %}{% endwith %}
     {% feature_on "quests" %}{% for pk, quests in quest_needs.items %}{% if pk == r.item.pk %}<div class="wm-sheet-note">Needed for quest: {% for q in quests %}{{ q.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endfor %}{% endfeature_on %}
     {% with notes|get_item:r.item.pk as note %}
       {% if note %}

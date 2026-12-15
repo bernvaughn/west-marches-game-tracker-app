@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import random
+from dataclasses import dataclass, field
 
 from downtime.adventure.gates import HIDDEN, gate_state
 from ledger.services import item_quantities
@@ -8,6 +9,43 @@ from ledger.services import item_quantities
 class AwardSummary:
     names: list[str]
     secret_count: int
+    icons: list[str] = field(default_factory=list)
+
+
+@dataclass
+class LootHints:
+    icons: list[str]
+    more: int
+    total: int
+
+
+def _entry_icon(entry) -> str:
+    for link in sorted(entry.items.all(), key=lambda link: link.pk):
+        if link.item.symbol:
+            return link.item.symbol
+    return "💰" if entry.coins > 0 else "🎁"
+
+
+def _add_entries(outcome, names, icons) -> int:
+    """Add shown entries to names/icons; return the count of secret entries."""
+    secret = 0
+    entries = outcome.entries.order_by("order").prefetch_related("items__item")
+    for entry in entries:
+        if entry.shown:
+            if entry.label not in names:
+                names.append(entry.label)
+                icons.append(_entry_icon(entry))
+        else:
+            secret += 1
+    return secret
+
+
+def loot_hints(summary: AwardSummary, seed, limit: int = 4) -> LootHints:
+    icons = list(summary.icons)
+    random.Random(str(seed)).shuffle(icons)
+    shown = icons[:limit]
+    total = len(summary.names) + summary.secret_count
+    return LootHints(icons=shown, more=total - len(shown), total=total)
 
 
 def action_awards(action, character, *, holdings: dict | None = None) -> AwardSummary:
@@ -23,6 +61,7 @@ def action_awards(action, character, *, holdings: dict | None = None) -> AwardSu
     # Stack for DFS traversal
     stack = [root_prompt]
     names = []
+    icons = []
     secret_count = 0
 
     while stack:
@@ -40,15 +79,8 @@ def action_awards(action, character, *, holdings: dict | None = None) -> AwardSu
                 stack.append(choice.next_prompt)
             # If choice leads to an outcome, process its entries
             if choice.outcome is not None:
-                for entry in choice.outcome.entries.order_by("order"):
-                    if entry.shown:
-                        # Add label to names if not already present
-                        if entry.label not in names:
-                            names.append(entry.label)
-                    else:
-                        # Secret entry on a visible path (OPEN or LOCKED)
-                        secret_count += 1
-    return AwardSummary(names=names, secret_count=secret_count)
+                secret_count += _add_entries(choice.outcome, names, icons)
+    return AwardSummary(names=names, secret_count=secret_count, icons=icons)
 
 
 def choice_awards(choice, character, *, holdings: dict | None = None) -> AwardSummary:
@@ -68,17 +100,12 @@ def choice_awards(choice, character, *, holdings: dict | None = None) -> AwardSu
         stack.append(choice.next_prompt)
 
     names = []
+    icons = []
     secret_count = 0
 
     # Process the outcome entries of the choice (if any)
     if choice.outcome is not None:
-        for entry in choice.outcome.entries.order_by("order"):
-            if entry.shown:
-                if entry.label not in names:
-                    names.append(entry.label)
-            else:
-                # Secret entry on a visible path (OPEN or LOCKED)
-                secret_count += 1
+        secret_count += _add_entries(choice.outcome, names, icons)
 
     # Process the stack
     while stack:
@@ -96,11 +123,5 @@ def choice_awards(choice, character, *, holdings: dict | None = None) -> AwardSu
                 stack.append(ch.next_prompt)
             # If this choice leads to an outcome, process its entries
             if ch.outcome is not None:
-                for entry in ch.outcome.entries.order_by("order"):
-                    if entry.shown:
-                        if entry.label not in names:
-                            names.append(entry.label)
-                    else:
-                        # Secret entry on a visible path (OPEN or LOCKED)
-                        secret_count += 1
-    return AwardSummary(names=names, secret_count=secret_count)
+                secret_count += _add_entries(ch.outcome, names, icons)
+    return AwardSummary(names=names, secret_count=secret_count, icons=icons)

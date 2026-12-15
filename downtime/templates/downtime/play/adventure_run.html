@@ -4,10 +4,10 @@
 {% block content %}
 {% url 'downtime:play' club.slug as play_url %}
 {% include "components/page_header.html" with title="Adventure" subtitle=action.name back_url=play_url back_label="Back to Downtime" %}
-<div class="wm-chalkboard">
+<div class="wm-chalkboard wm-adventure-run">
   {% if steps %}
     <div class="mb-3">
-      <h5>Your choices so far</h5>
+      <h2 class="wm-adventure-eyebrow">Your choices so far</h2>
       <ol class="list-unstyled">
         {% for step in steps %}
           <li>{{ step.prompt_text }} &mdash; <strong>{{ step.choice_label }}</strong></li>
@@ -15,26 +15,28 @@
       </ol>
     </div>
   {% endif %}
-  <div class="wm-chalk-header">
-    <h4>Current Prompt: {{ prompt.text }}</h4>
-    <ul class="list-unstyled">
-      {% for cs in visible_choices %}
-        <li data-choice-id="{{ cs.choice.id }}">
-          {% if cs.state == "open" %}
-            <button type="submit" class="btn btn-sm btn-link choose-btn" form="choice-form" name="choice_id" value="{{ cs.choice.id }}">{{ cs.choice.label }}</button>
-          {% else %}
-            <span class="text-muted">Needs: {{ cs.requirement }}</span><br>
-            <span class="text-secondary">{{ cs.choice.label }}</span>
-          {% endif %}
-          {% include "downtime/play/_card_awards.html" with awards=cs.awards for_choice=True %}
-        </li>
-      {% endfor %}
-    </ul>
-  </div>
-
+  <section class="wm-adventure-prompt" aria-labelledby="adventure-prompt">
+    <p class="wm-adventure-eyebrow">Current Prompt</p>
+    <h2 id="adventure-prompt" class="wm-adventure-prompt-text">{{ prompt.text }}</h2>
+  </section>
+  <hr class="wm-adventure-rule">
   {% if visible_choices %}
-    <form method="post" id="choice-form" action="{% url 'downtime:adventure_continue' club.slug run.pk %}">
+    <form method="post" action="{% url 'downtime:adventure_continue' club.slug run.pk %}">
       {% csrf_token %}
+      <ul class="wm-adventure-choices">
+        {% for cs in visible_choices %}
+          <li class="wm-adventure-choice{% if cs.state != 'open' %} is-locked{% endif %}" data-choice-id="{{ cs.choice.id }}">
+            {% if cs.state == "open" %}
+              <button type="submit" class="wm-adventure-choice-btn choose-btn" name="choice_id" value="{{ cs.choice.id }}">{% include "components/icon.html" with name="arrow-right-circle-fill" %}<span>{{ cs.choice.label }}</span></button>
+            {% else %}
+              <div class="wm-adventure-choice-btn is-locked">{% include "components/icon.html" with name="lock-fill" label="Locked" %}<span>{{ cs.choice.label }}</span> <span class="wm-adventure-need">{{ cs.requirement }}</span></div>
+            {% endif %}
+            {% if cs.hints.total > 0 %}
+              <p class="wm-loot-hints"><span class="visually-hidden">Loot hints: {{ cs.hints.total }} possible reward{{ cs.hints.total|pluralize }}</span><span aria-hidden="true" class="wm-loot-hints-label">Loot hints</span>{% for icon in cs.hints.icons %}<span class="wm-item-symbol" aria-hidden="true">{{ icon }}</span>{% endfor %}{% if cs.hints.more > 0 %}<span aria-hidden="true" class="wm-loot-hints-more">+{{ cs.hints.more }} more</span>{% endif %}</p>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
     </form>
   {% endif %}
 

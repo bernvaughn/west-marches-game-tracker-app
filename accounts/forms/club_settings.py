@@ -114,3 +114,12 @@ class FeaturesForm(forms.Form):
             elif not posted_value and current_value:
                 turn_off.append(feature.key)
         return turn_on, turn_off
+
+
+class RulesEditionForm(forms.ModelForm):
+    """Form for the club's rules edition (U369). Writes only rules_edition."""
+
+    class Meta:
+        model = Club
+        fields = ["rules_edition"]
+        widgets = {"rules_edition": forms.Select(attrs={"class": "form-select"})}

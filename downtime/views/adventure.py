@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from accounts.mixins import CharacterContextMixin, ClubContextMixin
 from accounts.permissions import club_member_required
 from downtime import services
-from downtime.adventure.awards import action_awards, choice_awards
+from downtime.adventure.awards import action_awards, choice_awards, loot_hints
 from downtime.adventure.gates import HIDDEN, gate_state
 from downtime.models import AdventureChoice, AdventureRun, DowntimeAction
 from ledger.services import item_quantities
@@ -167,7 +167,10 @@ class ContinueAdventureView(ClubContextMixin, CharacterContextMixin, View):
                     "choice": choice,
                     "state": gs.state,
                     "requirement": gs.requirement,
-                    "awards": choice_awards(choice, character, holdings=holdings),
+                    "hints": loot_hints(
+                        choice_awards(choice, character, holdings=holdings),
+                        f"{run.pk}-{choice.pk}",
+                    ),
                 }
             )
 
