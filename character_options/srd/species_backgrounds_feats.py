@@ -1,0 +1,477 @@
+"""SRD 5.2.1 species, backgrounds and feats.
+
+Source: System Reference Document 5.2.1, Wizards of the Coast, licensed CC-BY-4.0.
+PDF: https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf
+Pages read: 83 (Character Backgrounds), 84-86 (Character Species) and 87-88 (Feats).
+Descriptions are short plain summaries of that text.
+"""
+
+from character_options.srd import SrdBackground, SrdFeat, SrdFeature, SrdOption, SrdSpecies
+
+
+def _f(name, description, level=1, **kwargs):
+    return SrdFeature(name=name, level=level, description=description, **kwargs)
+
+
+def _origin(name, description, **kwargs):
+    return SrdFeat(name, "origin", description, **kwargs)
+
+
+def _boon(name, description, prerequisite="Level 19+"):
+    return SrdFeat(name, "epic_boon", description, prerequisite)
+
+
+def _style(name, description):
+    return SrdFeat(name, "fighting_style", description, "Fighting Style Feature")
+
+
+def _dragon(name, damage):
+    return SrdOption(name, f"{damage} damage.")
+
+
+def _lineage(name, level1, level3, level5):
+    return SrdOption(name, f"Level 1: {level1} Level 3: {level3}. Level 5: {level5}.")
+
+
+_LINEAGE_ABILITY = "Spellcasting ability is Intelligence, Wisdom or Charisma (your choice)."
+
+SPECIES = (
+    SrdSpecies(
+        "Dragonborn",
+        (
+            _f(
+                "Draconic Ancestry",
+                "Choose a dragon kind. It sets the damage type of your Breath Weapon and "
+                "Damage Resistance.",
+                choice_kind="option",
+                choice_count=1,
+                options=(
+                    _dragon("Black", "Acid"),
+                    _dragon("Blue", "Lightning"),
+                    _dragon("Brass", "Fire"),
+                    _dragon("Bronze", "Lightning"),
+                    _dragon("Copper", "Acid"),
+                    _dragon("Gold", "Fire"),
+                    _dragon("Green", "Poison"),
+                    _dragon("Red", "Fire"),
+                    _dragon("Silver", "Cold"),
+                    _dragon("White", "Cold"),
+                ),
+            ),
+            _f(
+                "Breath Weapon",
+                "Replace one Attack action attack with a 15-foot Cone or 30-foot Line. "
+                "Dex save, DC 8 + Con modifier + Proficiency Bonus: 1d10 damage, half on a "
+                "save. Damage becomes 2d10 at level 5, 3d10 at 11, 4d10 at 17. Uses equal "
+                "Proficiency Bonus per Long Rest.",
+            ),
+            _f(
+                "Damage Resistance",
+                "You have Resistance to the damage type of your Draconic Ancestry.",
+            ),
+            _f("Darkvision", "You have Darkvision with a range of 60 feet."),
+            _f(
+                "Draconic Flight",
+                "As a Bonus Action, sprout spectral wings for 10 minutes. You have a Fly "
+                "Speed equal to your Speed. Once per Long Rest.",
+                level=5,
+            ),
+        ),
+    ),
+    SrdSpecies(
+        "Dwarf",
+        (
+            _f("Darkvision", "You have Darkvision with a range of 120 feet."),
+            _f(
+                "Dwarven Resilience",
+                "You have Resistance to Poison damage and Advantage on saves to avoid or end "
+                "the Poisoned condition.",
+            ),
+            _f(
+                "Dwarven Toughness",
+                "Your Hit Point maximum increases by 1, and by 1 again each time you gain a level.",
+            ),
+            _f(
+                "Stonecunning",
+                "As a Bonus Action, gain Tremorsense 60 feet for 10 minutes while on or "
+                "touching stone. Uses equal Proficiency Bonus per Long Rest.",
+            ),
+        ),
+    ),
+    SrdSpecies(
+        "Elf",
+        (
+            _f("Darkvision", "You have Darkvision with a range of 60 feet."),
+            _f(
+                "Elven Lineage",
+                "Choose a lineage. You gain its level 1 benefit, and a spell at levels 3 "
+                "and 5 that you can cast once per Long Rest without a slot. " + _LINEAGE_ABILITY,
+                choice_kind="option",
+                choice_count=1,
+                options=(
+                    _lineage(
+                        "Drow",
+                        "Darkvision range 120 feet; you know Dancing Lights.",
+                        "Faerie Fire",
+                        "Darkness",
+                    ),
+                    _lineage(
+                        "High Elf",
+                        "You know Prestidigitation and can swap it for a Wizard cantrip "
+                        "after a Long Rest.",
+                        "Detect Magic",
+                        "Misty Step",
+                    ),
+                    _lineage(
+                        "Wood Elf",
+                        "Speed 35 feet; you know Druidcraft.",
+                        "Longstrider",
+                        "Pass without Trace",
+                    ),
+                ),
+            ),
+            _f(
+                "Fey Ancestry",
+                "You have Advantage on saves to avoid or end the Charmed condition.",
+            ),
+            _f(
+                "Keen Senses",
+                "You have proficiency in Insight, Perception or Survival.",
+                choice_kind="skill",
+                choice_count=1,
+                choice_from=("insight", "perception", "survival"),
+            ),
+            _f(
+                "Trance",
+                "You don't need to sleep, and magic can't put you to sleep. You can finish "
+                "a Long Rest in 4 hours of trancelike meditation.",
+            ),
+        ),
+    ),
+    SrdSpecies(
+        "Gnome",
+        (
+            _f("Darkvision", "You have Darkvision with a range of 60 feet."),
+            _f(
+                "Gnomish Cunning",
+                "You have Advantage on Intelligence, Wisdom and Charisma saving throws.",
+            ),
+            _f(
+                "Gnomish Lineage",
+                "Choose a lineage. " + _LINEAGE_ABILITY,
+                choice_kind="option",
+                choice_count=1,
+                options=(
+                    SrdOption(
+                        "Forest Gnome",
+                        "You know Minor Illusion. Speak with Animals is always prepared and "
+                        "castable free a number of times equal to Proficiency Bonus per "
+                        "Long Rest.",
+                    ),
+                    SrdOption(
+                        "Rock Gnome",
+                        "You know Mending and Prestidigitation. In 10 minutes you can make "
+                        "a Tiny clockwork device (AC 5, 1 HP); you can keep three.",
+                    ),
+                ),
+            ),
+        ),
+    ),
+    SrdSpecies(
+        "Goliath",
+        (
+            _f(
+                "Giant Ancestry",
+                "Choose a boon from your giant ancestors. Use it a number of times equal "
+                "to Proficiency Bonus per Long Rest.",
+                choice_kind="option",
+                choice_count=1,
+                options=(
+                    SrdOption(
+                        "Cloud's Jaunt",
+                        "Cloud Giant. Bonus Action: teleport up to 30 feet to a space you can see.",
+                    ),
+                    SrdOption(
+                        "Fire's Burn",
+                        "Fire Giant. When you hit and deal damage, deal 1d10 extra Fire damage.",
+                    ),
+                    SrdOption(
+                        "Frost's Chill",
+                        "Frost Giant. When you hit and deal damage, deal 1d6 extra Cold "
+                        "damage and reduce Speed by 10 feet until your next turn.",
+                    ),
+                    SrdOption(
+                        "Hill's Tumble",
+                        "Hill Giant. When you hit a Large or smaller creature, give it the "
+                        "Prone condition.",
+                    ),
+                    SrdOption(
+                        "Stone's Endurance",
+                        "Stone Giant. Reaction when you take damage: roll 1d12 plus Con "
+                        "modifier and reduce the damage by that total.",
+                    ),
+                    SrdOption(
+                        "Storm's Thunder",
+                        "Storm Giant. Reaction when a creature within 60 feet damages you: "
+                        "deal 1d8 Thunder damage to it.",
+                    ),
+                ),
+            ),
+            _f(
+                "Large Form",
+                "As a Bonus Action, become Large for 10 minutes: Advantage on Strength "
+                "checks and Speed +10 feet. Once per Long Rest.",
+                level=5,
+            ),
+            _f(
+                "Powerful Build",
+                "You have Advantage on ability checks to end the Grappled condition. You "
+                "count as one size larger for carrying capacity.",
+            ),
+        ),
+    ),
+    SrdSpecies(
+        "Halfling",
+        (
+            _f(
+                "Brave",
+                "You have Advantage on saves to avoid or end the Frightened condition.",
+            ),
+            _f(
+                "Halfling Nimbleness",
+                "You can move through the space of a creature one size larger than you, "
+                "but not stop there.",
+            ),
+            _f(
+                "Luck",
+                "When you roll a 1 on the d20 of a D20 Test, you can reroll and must use "
+                "the new roll.",
+            ),
+            _f(
+                "Naturally Stealthy",
+                "You can Hide when obscured only by a creature at least one size larger than you.",
+            ),
+        ),
+    ),
+    SrdSpecies(
+        "Human",
+        (
+            _f("Resourceful", "You gain Heroic Inspiration whenever you finish a Long Rest."),
+            _f(
+                "Skillful",
+                "You gain proficiency in one skill of your choice.",
+                choice_kind="skill",
+                choice_count=1,
+            ),
+            _f(
+                "Versatile",
+                "You gain an Origin feat of your choice. Skilled is recommended.",
+                choice_kind="feat",
+                choice_count=1,
+                choice_from=("origin",),
+            ),
+        ),
+    ),
+    SrdSpecies(
+        "Orc",
+        (
+            _f(
+                "Adrenaline Rush",
+                "Take the Dash action as a Bonus Action and gain Temporary Hit Points "
+                "equal to Proficiency Bonus. Uses equal Proficiency Bonus per Short or "
+                "Long Rest.",
+            ),
+            _f("Darkvision", "You have Darkvision with a range of 120 feet."),
+            _f(
+                "Relentless Endurance",
+                "When reduced to 0 Hit Points but not killed, drop to 1 Hit Point "
+                "instead. Once per Long Rest.",
+            ),
+        ),
+    ),
+    SrdSpecies(
+        "Tiefling",
+        (
+            _f("Darkvision", "You have Darkvision with a range of 60 feet."),
+            _f(
+                "Fiendish Legacy",
+                "Choose a legacy. You gain its level 1 benefit, and a spell at levels 3 "
+                "and 5 that you can cast once per Long Rest without a slot. " + _LINEAGE_ABILITY,
+                choice_kind="option",
+                choice_count=1,
+                options=(
+                    _lineage(
+                        "Abyssal",
+                        "Resistance to Poison damage; you know Poison Spray.",
+                        "Ray of Sickness",
+                        "Hold Person",
+                    ),
+                    _lineage(
+                        "Chthonic",
+                        "Resistance to Necrotic damage; you know Chill Touch.",
+                        "False Life",
+                        "Ray of Enfeeblement",
+                    ),
+                    _lineage(
+                        "Infernal",
+                        "Resistance to Fire damage; you know Fire Bolt.",
+                        "Hellish Rebuke",
+                        "Darkness",
+                    ),
+                ),
+            ),
+            _f(
+                "Otherworldly Presence",
+                "You know Thaumaturgy. It uses the spellcasting ability of your Fiendish Legacy.",
+            ),
+        ),
+    ),
+)
+
+_ABILITY_RULE = "Increase one by 2 and another by 1, or all three by 1 (max 20)."
+
+
+def _background(name, abilities, feat, skills, tool, equipment):
+    return SrdBackground(
+        name,
+        (
+            _f("Ability Scores", f"{abilities}. {_ABILITY_RULE}"),
+            _f("Feat", feat),
+            _f(
+                "Skill Proficiencies",
+                "You have proficiency in " + " and ".join(s[1] for s in skills) + ".",
+                grants_skills=tuple(s[0] for s in skills),
+            ),
+            _f("Tool Proficiency", tool),
+            _f("Equipment", equipment),
+        ),
+    )
+
+
+BACKGROUNDS = (
+    _background(
+        "Acolyte",
+        "Intelligence, Wisdom, Charisma",
+        "Magic Initiate (Cleric)",
+        (("insight", "Insight"), ("religion", "Religion")),
+        "Calligrapher's Supplies",
+        "Choose A or B. (A) Calligrapher's Supplies, Book (prayers), Holy Symbol, "
+        "Parchment (10 sheets), Robe, 8 GP; or (B) 50 GP.",
+    ),
+    _background(
+        "Criminal",
+        "Dexterity, Constitution, Intelligence",
+        "Alert",
+        (("sleight_of_hand", "Sleight of Hand"), ("stealth", "Stealth")),
+        "Thieves' Tools",
+        "Choose A or B. (A) 2 Daggers, Thieves' Tools, Crowbar, 2 Pouches, Traveler's "
+        "Clothes, 16 GP; or (B) 50 GP.",
+    ),
+    _background(
+        "Sage",
+        "Constitution, Intelligence, Wisdom",
+        "Magic Initiate (Wizard)",
+        (("arcana", "Arcana"), ("history", "History")),
+        "Calligrapher's Supplies",
+        "Choose A or B. (A) Quarterstaff, Calligrapher's Supplies, Book (history), "
+        "Parchment (8 sheets), Robe, 8 GP; or (B) 50 GP.",
+    ),
+    _background(
+        "Soldier",
+        "Strength, Dexterity, Constitution",
+        "Savage Attacker",
+        (("athletics", "Athletics"), ("intimidation", "Intimidation")),
+        "Choose one kind of Gaming Set.",
+        "Choose A or B. (A) Spear, Shortbow, 20 Arrows, Gaming Set (same as above), "
+        "Healer's Kit, Quiver, Traveler's Clothes, 14 GP; or (B) 50 GP.",
+    ),
+)
+
+FEATS = (
+    _origin(
+        "Alert",
+        "Add your Proficiency Bonus to Initiative rolls. After rolling Initiative, you "
+        "can swap it with a willing ally's.",
+    ),
+    _origin(
+        "Magic Initiate",
+        "Learn two cantrips and one level 1 spell from the Cleric, Druid or Wizard list. "
+        "Cast the spell once per Long Rest free. Choose a different list each time you "
+        "take it.",
+        repeatable=True,
+    ),
+    _origin(
+        "Savage Attacker",
+        "Once per turn when you hit with a weapon, roll its damage dice twice and use either roll.",
+    ),
+    _origin(
+        "Skilled",
+        "You gain proficiency in any combination of three skills or tools of your choice.",
+        repeatable=True,
+    ),
+    SrdFeat(
+        "Ability Score Improvement",
+        "general",
+        "Increase one ability score by 2, or two ability scores by 1. It can't raise a "
+        "score above 20.",
+        "Level 4+",
+        True,
+    ),
+    SrdFeat(
+        "Grappler",
+        "general",
+        "Increase Strength or Dexterity by 1 (max 20). Use Damage and Grapple on one "
+        "Unarmed Strike per turn. Advantage against creatures you Grapple.",
+        "Level 4+, Strength or Dexterity 13+",
+    ),
+    _style("Archery", "You gain a +2 bonus to attack rolls with Ranged weapons."),
+    _style(
+        "Defense",
+        "While wearing Light, Medium or Heavy armor, you gain a +1 bonus to Armor Class.",
+    ),
+    _style(
+        "Great Weapon Fighting",
+        "When you roll damage with a two-handed Melee weapon that is Two-Handed or "
+        "Versatile, treat a 1 or 2 on a damage die as a 3.",
+    ),
+    _style(
+        "Two-Weapon Fighting",
+        "When you make an extra attack with a Light weapon, add your ability modifier to "
+        "its damage.",
+    ),
+    _boon(
+        "Boon of Combat Prowess",
+        "Increase one ability score by 1 (max 30). When you miss with an attack roll, "
+        "you can hit instead, once per turn start.",
+    ),
+    _boon(
+        "Boon of Dimensional Travel",
+        "Increase one ability score by 1 (max 30). After the Attack or Magic action, "
+        "teleport up to 30 feet.",
+    ),
+    _boon(
+        "Boon of Fate",
+        "Increase one ability score by 1 (max 30). Add or subtract 2d4 on a D20 Test of "
+        "you or a creature within 60 feet.",
+    ),
+    _boon(
+        "Boon of Irresistible Offense",
+        "Increase Strength or Dexterity by 1 (max 30). Your physical damage ignores "
+        "Resistance, and a natural 20 adds extra damage.",
+    ),
+    _boon(
+        "Boon of Spell Recall",
+        "Increase Intelligence, Wisdom or Charisma by 1 (max 30). When you cast with a "
+        "level 1-4 slot, roll 1d4; if it matches the slot level, the slot is not spent.",
+        "Level 19+, Spellcasting Feature",
+    ),
+    _boon(
+        "Boon of the Night Spirit",
+        "Increase one ability score by 1 (max 30). In Dim Light or Darkness, turn "
+        "Invisible and gain Resistance to all damage except Psychic and Radiant.",
+    ),
+    _boon(
+        "Boon of Truesight",
+        "Increase one ability score by 1 (max 30). You have Truesight with a range of 60 feet.",
+    ),
+)
