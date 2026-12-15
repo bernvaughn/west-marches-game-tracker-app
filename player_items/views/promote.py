@@ -9,6 +9,8 @@ from django.urls import reverse
 
 from accounts.htmx import htmx_or_redirect, render_modal_or_page
 from accounts.permissions import club_admin_required
+from accounts.plan_limits import LimitReached
+from items.limits import plan_notice
 
 from ..forms import PromoteForm
 from ..models import PlayerItem
@@ -50,6 +52,8 @@ def promote(request, club_slug, name_key):
                 resolve(club, entries, target, request.user)
             except ResolveError as exc:
                 form.add_error(None, exc)
+            except LimitReached as exc:
+                form.add_error(None, plan_notice(exc))
             else:
                 return htmx_or_redirect(request, reverse("player_items:review", args=[club.slug]))
     else:

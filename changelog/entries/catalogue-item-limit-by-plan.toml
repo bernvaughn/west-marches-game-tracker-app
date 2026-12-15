@@ -1,0 +1,3 @@
+summary = "A club on the Free plan can hold up to 250 active catalogue items. Retire an item to free a slot."
+audience = "everyone"
+stories = ["U379", "U380"]
