@@ -18,6 +18,7 @@ from accounts.mixins import (
     PermissionMixin,
 )
 from accounts.permissions import club_member_required
+from accounts.plan_limits import plan_allows
 from downtime import services
 from downtime.models import AdventureRun, DowntimeAction, DowntimeResult
 from downtime.views.adventure import ContinueAdventureView, StartAdventureView
@@ -255,6 +256,7 @@ class PlayView(ClubScopedMixin, CharacterContextMixin, ClubContextMixin, View):
             "avail_upcoming": "upcoming" in avails,
             "has_filters": bool(costs or reward_types or avails),
             "is_htmx": is_htmx(request),
+            "adventures_allowed": plan_allows(request.club, "adventures"),
         }
         return render_modal_or_page(
             request,

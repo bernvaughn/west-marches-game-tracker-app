@@ -2,7 +2,7 @@
   <a href="{{ card.find_in_town_url }}" class="wm-chalk-button wm-chalk-button--small wm-chalk-button--icon" title="Find in town" data-wm-tooltip>
     {% include "components/icon.html" with name="search" %}
   </a>
-  {% if card.is_adventure and character %}
+  {% if card.is_adventure and character and adventures_allowed %}
     <a href="{% url 'downtime:adventure_start' club.slug card.action.pk %}" class="wm-chalk-button wm-chalk-button--small wm-chalk-button--icon" title="Start Adventure">
       {% include "components/icon.html" with name="play" %}
     </a>

@@ -11,7 +11,9 @@
         {% include "downtime/play/_card_awards.html" with awards=card.awards_summary %}
       {% endif %}
       {% if card.is_adventure %}
-        {% if character %}
+        {% if not adventures_allowed %}
+          <p class="wm-sheet-note"><span class="badge text-bg-secondary">Needs Plus</span></p>
+        {% elif character %}
           <div class="adventure-controls">
             <a href="{% url 'downtime:adventure_start' club.slug card.action.pk %}" class="btn btn-primary btn-sm">Start Adventure</a>
           </div>
