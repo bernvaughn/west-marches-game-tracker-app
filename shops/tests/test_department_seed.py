@@ -1,4 +1,4 @@
-"""Tests for the seeded General Store departments and the catch-up command (U366)."""
+"""Tests for the seeded General Store departments and the catch-up command (U373)."""
 
 from io import StringIO
 
@@ -47,7 +47,7 @@ def _state(club):
     )
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_map_covers_every_gear_item_once_and_fits_the_limit():
     mapped = [name for _, names in DEFAULT_DEPARTMENTS for name in names]
     assert sorted(mapped) == sorted(g.name for g in GENERAL_STORE_GEAR)
@@ -55,7 +55,7 @@ def test_map_covers_every_gear_item_once_and_fits_the_limit():
     assert len(DEFAULT_DEPARTMENTS) == 10 <= MAX_DEPARTMENTS
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_new_club_store_has_ten_departments_and_no_general_section(club):
     seed_new_club(club)
     shop = _store(club)
@@ -68,7 +68,7 @@ def test_new_club_store_has_ten_departments_and_no_general_section(club):
     assert sum(len(s.rows) for s in shelves.sections) == len(rows) == 92
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_shelves_view_keeps_search_and_afford_hooks(login, player, club):
     seed_new_club(club)
     shop = _store(club)
@@ -79,7 +79,7 @@ def test_shelves_view_keeps_search_and_afford_hooks(login, player, club):
     assert body.count("data-afford=") >= 92
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_dry_run_writes_nothing(club, monkeypatch):
     _bare_club(club, monkeypatch)
     before = _state(club)
@@ -89,7 +89,7 @@ def test_dry_run_writes_nothing(club, monkeypatch):
     assert _state(club) == before
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_apply_then_second_run_changes_nothing(club, monkeypatch):
     shop = _bare_club(club, monkeypatch)
     assert shop.departments.count() == 0
@@ -108,7 +108,7 @@ def test_apply_then_second_run_changes_nothing(club, monkeypatch):
     assert "Items tagged: 0" in out
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_existing_department_and_its_items_are_left_alone(club, monkeypatch):
     shop = _bare_club(club, monkeypatch)
     mine = ItemTag.objects.create(club=club, name="Camp Gear")
@@ -123,7 +123,7 @@ def test_existing_department_and_its_items_are_left_alone(club, monkeypatch):
     assert [t.name for t in rope.tags.all()] == ["Camp Gear"]
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_item_in_a_department_of_another_shop_is_not_moved(club, monkeypatch):
     _bare_club(club, monkeypatch)
     other = Shop.objects.create(club=club, name="Other", keeper_name="X")
@@ -135,7 +135,7 @@ def test_item_in_a_department_of_another_shop_is_not_moved(club, monkeypatch):
     assert [t.name for t in rope.tags.all()] == ["Mine"]
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_retired_tag_is_not_unretired_and_gets_no_department(club, monkeypatch):
     shop = _bare_club(club, monkeypatch)
     tools = ItemTag.objects.create(club=club, name="Tools", retired=True)
@@ -148,7 +148,7 @@ def test_retired_tag_is_not_unretired_and_gets_no_department(club, monkeypatch):
     assert shop.departments.count() == 9
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_full_shop_gets_no_departments(club, monkeypatch):
     shop = _bare_club(club, monkeypatch)
     for position in range(1, MAX_DEPARTMENTS + 1):
@@ -159,14 +159,14 @@ def test_full_shop_gets_no_departments(club, monkeypatch):
     assert "no room" in out
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_club_without_general_store_is_skipped(club):
     out = _run(club, "--apply")
     assert "No General Store, skipped" in out
     assert seed_general_store_departments(club).no_shop
 
 
-@pytest.mark.story("U366")
+@pytest.mark.story("U373")
 def test_all_flag_runs_every_club(club, monkeypatch):
     shop = _bare_club(club, monkeypatch)
     out = StringIO()

@@ -1,4 +1,4 @@
-"""Seed departments for the default General Store (U366).
+"""Seed departments for the default General Store (U373).
 
 A department is a club item tag listed on a shop (U259). This module adds the
 ten default departments to the General Store and tags its seeded items into

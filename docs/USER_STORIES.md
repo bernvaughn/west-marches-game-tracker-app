@@ -3241,7 +3241,7 @@ The owner wants buying to feel like the shop street. Today a shop page is a tabl
 **U267 Existing shops on release.** As a club admin, I want existing shops to work on release with no setup, so nothing breaks. *(shops)*
 - Existing shops have an empty department list, so they show one plain shelf of every item.
 - No data is changed for the table or for buying. Prices, stock and ledger entries are as before.
-- Other seeded shops get no departments automatically. An admin sets them. The seeded General Store gets departments (U366).
+- Other seeded shops get no departments automatically. An admin sets them. The seeded General Store gets departments (U373).
 - Acceptance: after release a shop with stock opens as shelves with every item in one shelf; the table shows the same rows, in the same order, as before.
 
 **A63 Agents read and propose departments.** As a game master's agent, I want to read a shop's department tags and propose changes to them, so a new shop can be set up with its departments. *(agent_access, shops)*
@@ -3367,10 +3367,11 @@ The owner wants to overhaul downtime actions so that instead of one loot table, 
 - Acceptance: "Wolf pelts, wolf teeth + 2 other potential items"; with N = 0 no "+" text.
 
 **D19 Potential awards on each choice.** As a player, I want each choice to show the awards reachable through it, so I can weigh my options. *(downtime)*
-- Under each choice the shown awards reachable through it, plus "+ N other". Dedupe by name.
-- A locked choice shows its awards too. A hidden (ability) choice shows nothing.
-- A choice whose awards are all secret shows only "+ N other potential items".
-- Acceptance: two sibling choices show different lists; a locked choice shows lock and awards.
+- Under each choice a "Loot hints" row of item icons, no names: up to 4 icons in a shuffled order, then "+N more". A screen reader hears "Loot hints: N possible rewards".
+- The shuffle is seeded by the run, so it stays the same on reload. Dedupe by name.
+- A locked choice shows its hints too. A hidden (ability) choice shows nothing.
+- A secret award counts toward the total but shows no icon.
+- Acceptance: two sibling choices show different icons; a locked choice shows lock and hints; more than 4 rewards show "+N more".
 
 **D20 Secret awards.** As a club admin, I want secret awards to stay secret until won, so players cannot read them in the page source. *(downtime)*
 - A secret entry's name, items, and coins are not sent to the page (not just hidden by CSS) until won.
@@ -4547,9 +4548,38 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The pick says "Not available yet. Ask your club admin to add it, then choose here."
 - It offers the new subclass or feat once the admin adds it, with no other step.
 
-## Round 60: General Store departments (2026-12-15)
+## Round 60: rules edition (2026-12-15)
 
-**U366 Seeded General Store departments.** As a player browsing the General Store, I want its goods sorted into departments, so the shelves are easy to scan. *(shops)*
+**U366 New clubs get 2024 starting kits, with 2014 kept inactive.** As a club admin, I want the default starting equipment to follow the 2024 rules and the old kits kept off, so new characters get the current kits. *(starting_equipment)*
+- A new club gets an active "2024 D&D Default" template with SRD 5.2.1 kits.
+- The old kits sit in an inactive "2014 D&D Default" template.
+
+**U367 Class kits use Option A.** As a player, I want my class to give its fixed Option A kit, so I do not pick weapons and armour one by one. *(starting_equipment)*
+- Each class kit lists its items and its gold.
+- The kit data records the Option B gold for a later story.
+
+**U368 Background kits use Option A.** As a player, I want my background to give its fixed Option A kit, so my starting gear matches the book. *(starting_equipment)*
+- Backgrounds in SRD 5.2.1 have a kit. Others have none.
+
+**U369 Club rules edition.** As a club admin, I want to pick the club's rules edition, so new characters follow the 2024 or the 2014 rules. *(accounts)*
+- The club settings page has a "Rules edition" choice. It defaults to 2024.
+- A short note says that existing characters keep their edition.
+
+**U370 Edition in the option admin.** As a club admin, I want to see and set the edition of an option, so the right options show for each edition. *(character_options)*
+- Subclass, feat, feature and option forms show the edition.
+- The same name can exist once per edition.
+
+**U371 A character keeps its edition.** As a player, I want my character to keep the edition it was made under, so a club switch never changes it. *(player_characters)*
+- A new character takes the club's edition.
+- Its features, subclasses and feats follow its own edition.
+
+**U372 The 2014 option set is seeded and used only under 2014 rules.** As a club admin, I want the 2014 options to exist but stay off for 2024 characters, so I can switch back without adding data. *(character_options)*
+- The seed adds 2014 rows tagged "2014" when that edition is allowed.
+- Rows tagged for both editions are never duplicated.
+
+## Round 61: General Store departments (2026-12-15)
+
+**U373 Seeded General Store departments.** As a player browsing the General Store, I want its goods sorted into departments, so the shelves are easy to scan. *(shops)*
 - A new club and the demo get ten departments on the General Store, in order: ammunition, packs and kits, spellcasting focus, alchemy, lighting, tools, containers, clothing, camp and food, writing. Every seeded item sits in one of them.
 - Departments are club item tags, so admins can rename, reorder or remove them as for any shop.
 - The command `seed_shop_departments (--club <slug> | --all) [--apply]` does the same for an existing club. It is a dry run without `--apply` and a second run changes nothing.

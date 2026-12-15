@@ -229,6 +229,7 @@ SPECIES = (
                 "count as one size larger for carrying capacity.",
             ),
         ),
+        edition="",
     ),
     SrdSpecies(
         "Halfling",
