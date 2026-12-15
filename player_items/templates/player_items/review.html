@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Review player items{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Review player items" %}
@@ -73,5 +74,5 @@
     <p id="merge-help" class="form-text mb-0 align-self-center">Tick two or more items to merge.</p>
   </div>
 </form>
-<script src="/static/js/player_items_review.js" defer></script>
+<script src="{% static 'js/player_items_review.js' %}" defer></script>
 {% endblock %}

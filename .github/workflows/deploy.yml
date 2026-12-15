@@ -5,10 +5,10 @@ name: deploy
 # You can also run it by hand from the Actions tab to redeploy or roll back to a tag.
 #
 # Needs these repository secrets:
-#   DEPLOY_HOST         app.downtimemarket.com
+#   DEPLOY_HOST         the server IP (not app.downtimemarket.com: SSH does not pass the Cloudflare proxy)
 #   DEPLOY_USER         deploy
 #   DEPLOY_SSH_KEY      private key whose public half is in the deploy user's authorized_keys
-#   DEPLOY_KNOWN_HOSTS  output of: ssh-keyscan -t ed25519 app.downtimemarket.com
+#   DEPLOY_KNOWN_HOSTS  output of: ssh-keyscan -t ed25519 <server-ip>
 
 on:
   release:

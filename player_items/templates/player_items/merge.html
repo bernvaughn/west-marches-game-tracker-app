@@ -1,4 +1,5 @@
 {% extends "components/modal_frame.html" %}
+{% load static %}
 {% block title %}{{ modal_title }}{% endblock %}
 {% block body %}
 <form
@@ -132,7 +133,7 @@
     </tbody>
   </table>
 
-  <script src="/static/js/player_items_merge.js" defer></script>
+  <script src="{% static 'js/player_items_merge.js' %}" defer></script>
 </form>
 {% endblock %}
 {% block footer %}

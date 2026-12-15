@@ -4542,6 +4542,13 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A truncated file list is never called "docs only".
 - More than 1,000 commits stops with the number and "Release by hand".
 
+## Round 63: live site behind Cloudflare (2026-12-14)
+
+**U348 Live site behind Cloudflare.** As the site owner, I want app.downtimemarket.com behind the Cloudflare proxy, so floods and bots stop before the server. *(deploy)*
+- Caddy refuses peers outside Cloudflare's ranges and passes CF-Connecting-IP, so per-IP limits still work.
+- Versioned static files are cached for a year, and HTML is not cached.
+- `docs/DEPLOY.md` gives the owner's steps, checks and rollback.
+
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
 **U363 Save all level choices at once.** As a player, I want one Save on the choices page, so I am not stuck saving one card at a time. *(character_build)*
