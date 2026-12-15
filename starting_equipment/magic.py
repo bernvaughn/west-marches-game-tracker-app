@@ -232,16 +232,20 @@ def pickable_items(club, membership, rarity: str, query: str = "") -> list:
 
     # Exclude generated items whose enchantment is retired or flagged as no_starting_equipment.
     # Generated items have base_item set and enchantment on the item itself (not on base_item).
-    items = search_items(
-        club=club,
-        membership=membership,
-        query=query,
-        include_retired=False,
-        limit=None,  # Get all matching items
-        deep=False,
-        allowed_as_starting=True,
-        rarity=rarity,
-    ).select_related("enchantment")
+    items = (
+        search_items(
+            club=club,
+            membership=membership,
+            query=query,
+            include_retired=False,
+            limit=None,  # Get all matching items
+            deep=False,
+            allowed_as_starting=True,
+            rarity=rarity,
+        )
+        .select_related("enchantment")
+        .prefetch_related("tags")
+    )
     # Filter out generated items with flagged enchantments
     filtered_items = [
         item

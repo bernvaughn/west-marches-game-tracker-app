@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from accounts.models import Club
-from items.models import Item
+from items.models import Item, ItemTag
 from items.rarity import Rarity
 
 pytestmark = [pytest.mark.story("U97"), pytest.mark.django_db]
@@ -49,7 +49,7 @@ def test_details_modal_shows_item_fields(login, club, player, item):
     item.magic_type = "weapon"
     item.value_cp = 25000
     item.description = "A sharp blade."
-    item.traits = "Finesse"
+    item.tags.add(ItemTag.objects.create(club=club, name="Finesse"))
     item.details = "Made of steel."
     item.save()
 

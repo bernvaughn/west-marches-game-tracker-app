@@ -4,6 +4,7 @@ import pytest
 from django.conf import settings
 from django.urls import reverse
 
+from items.models import ItemTag
 from ledger.services import Line, record
 from tests.html_utils import strip_tokens
 
@@ -17,7 +18,7 @@ def url(club, character):
 @pytest.mark.story("U6")
 def test_owner_sees_item_fields(login, club, player, funded, item):
     item.description = "A sturdy rope"
-    item.traits = "Flammable"
+    item.tags.add(ItemTag.objects.create(club=item.club, name="Flammable"))
     item.details = "Fifty feet long"
     item.save()
     r = login(player).get(url(club, funded))
