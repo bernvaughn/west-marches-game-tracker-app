@@ -120,6 +120,10 @@ from . import (  # noqa: E402
     downtime_action_create,  # noqa: F401
     downtime_action_retire,  # noqa: F401
     downtime_action_update,  # noqa: F401
+    enchanted_item_create,  # noqa: F401
+    enchantment_create,  # noqa: F401
+    enchantment_retire,  # noqa: F401
+    enchantment_update,  # noqa: F401
     feature_request,  # noqa: F401
     item_create,  # noqa: F401
     item_retire,  # noqa: F401
