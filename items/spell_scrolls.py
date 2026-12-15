@@ -7,6 +7,8 @@ spell text is stored.
 
 from django.db import models
 
+from accounts.plan_limits import require_room
+
 from .magic_types import MagicType
 from .models import Item, ItemTag
 
@@ -89,6 +91,8 @@ def import_spell_scrolls(
                 no_starting_equipment=True,
             )
         )
+    if to_create:
+        require_room(club, "items", n=len(to_create))
     Item.objects.bulk_create(to_create)
     # Build tag objects for all needed tags, reusing by lower-case name
     tag_names_needed = {"spell scroll"}

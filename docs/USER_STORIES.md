@@ -2603,6 +2603,12 @@ Open questions:
 - Safe to run twice.
 - Never removes or renames an admin's enchantment.
 
+**U391 Seeded bonus enchantments are priced for the club's item scale.** As a club admin, I want new clubs to start with +1, +2 and +3 prices that match the other magic items. *(items)*
+- `{base} +1` seeds at 400 gp, `{base} +2` at 1,500 gp and `{base} +3` at 6,000 gp.
+- The other seeded enchantments keep their prices, including the Berserker at 2,000 gp.
+- `seed_enchantments` and new-club seeding never overwrite an existing enchantment, so existing clubs keep their prices. An admin changes them by hand.
+- No migration changes club data.
+
 ### Enchantment lines, enchanting and removal
 
 **U218 Enchantment lines on a shop.** As a club admin, I want a list of enchantment lines beside the item stock on the shop form, so a shop can offer enchanting. *(shops)*

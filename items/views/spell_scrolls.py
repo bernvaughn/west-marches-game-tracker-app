@@ -5,6 +5,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from accounts.permissions import club_admin_required
+from accounts.plan_limits import LimitReached
+from items.limits import plan_notice
 from items.models import ItemTag
 from items.spell_scroll_forms import SpellScrollImportForm
 from items.spell_scrolls import (
@@ -67,7 +69,11 @@ def spell_scrolls(request, club_slug=None):
 
     levels = form.selected_levels()
     prices_cp = form.prices_cp()
-    added, skipped, skipped_names = import_spell_scrolls(club, levels, prices_cp)
+    try:
+        added, skipped, skipped_names = import_spell_scrolls(club, levels, prices_cp)
+    except LimitReached as exc:
+        messages.error(request, plan_notice(exc))
+        return _render_form(request, form, status=400)
     if skipped:
         shown = skipped_names[:10]
         more = skipped - 10

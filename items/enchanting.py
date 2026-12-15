@@ -9,6 +9,8 @@ quantity, so nothing downstream changes.
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
+from accounts.plan_limits import require_room
+
 from .models import Enchantment, Item, ItemTag
 from .rarity import MAGIC
 
@@ -268,6 +270,7 @@ def get_or_create_generated_item(base, enchantment, choice="", actor=None):
                 f'"{fields["name"]}" already exists as an item in this club; '
                 "change the enchantment's name pattern."
             )
+        require_room(base.club, "items")
         try:
             with transaction.atomic():
                 item = Item.objects.create(**fields)

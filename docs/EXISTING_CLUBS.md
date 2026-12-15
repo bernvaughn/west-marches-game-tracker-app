@@ -129,9 +129,9 @@ Default rarity and flat amount (1 gp = 100 cp) for each seeded row. These are cl
 
 | Name pattern | Rarity | Flat amount |
 | --- | --- | --- |
-| `{base} +1` | uncommon | 100 gp |
-| `{base} +2` | rare | 500 gp |
-| `{base} +3` | very rare | 2,000 gp |
+| `{base} +1` | uncommon | 400 gp |
+| `{base} +2` | rare | 1,500 gp |
+| `{base} +3` | very rare | 6,000 gp |
 | `Mithral {base}` | uncommon | 500 gp |
 | `Adamantine {base}` | uncommon | 500 gp |
 | `{base} of Warning` | uncommon | 500 gp |

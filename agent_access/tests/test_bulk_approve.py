@@ -615,3 +615,32 @@ def test_bulk_result_html_escapes_agent_written_name(club, club_admin, gm_connec
     # The script tag should be escaped, not executed
     assert "&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;" in content
     assert "<script>alert('xss')</script>" not in content
+
+
+@pytest.mark.story("A38")
+@pytest.mark.django_db
+def test_bulk_approve_enchantment_update_names_the_enchantment(
+    club, club_admin_user, gm_connection
+):
+    from agent_access.change_kinds import get as get_kind
+    from items.tests.factories import make_enchantment
+
+    ench = make_enchantment(club, name_pattern="{base} +3", flat_cp=1000)
+    kind = get_kind("enchantment_update")
+    cleaned = kind.validate(club, {"enchantment_id": ench.pk, "flat_cp": 2500})
+    conn = gm_connection[0] if isinstance(gm_connection, tuple) else gm_connection
+    change = ProposedChange.objects.create(
+        club=club,
+        connection=conn,
+        kind="enchantment_update",
+        payload=cleaned,
+        before=kind.snapshot(club, cleaned),
+        status="pending",
+    )
+    result = bulk_approve(club, [str(change.pk)], club_admin_user)
+
+    assert not result.refused
+    assert result.approved[0].kind_label == "Change enchantment"
+    assert result.approved[0].name == "{base} +3"
+    ench.refresh_from_db()
+    assert ench.flat_cp == 2500

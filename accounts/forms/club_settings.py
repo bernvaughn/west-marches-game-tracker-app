@@ -80,15 +80,20 @@ class FeaturesForm(forms.Form):
     def __init__(self, club, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.club = club
-        from ..features import feature_enabled
+        from ..features import feature_locked_by_plan, feature_switch_on
 
+        self.locked_keys = set()
         for feature in FEATURES:
             field_name = f"feature_{feature.key}"
+            locked = feature_locked_by_plan(club, feature.key)
+            if locked:
+                self.locked_keys.add(feature.key)
             self.fields[field_name] = forms.BooleanField(
                 required=False,
+                disabled=locked,
                 label=feature.label,
                 help_text=feature.hides,
-                initial=feature_enabled(club, feature.key),
+                initial=feature_switch_on(club, feature.key),
                 widget=forms.CheckboxInput(attrs={"class": "form-check-input", "role": "switch"}),
             )
 
@@ -101,14 +106,16 @@ class FeaturesForm(forms.Form):
         Returns:
             Tuple of (keys to turn on, keys to turn off).
         """
-        from ..features import feature_enabled
+        from ..features import feature_switch_on
 
         turn_on = []
         turn_off = []
         for feature in FEATURES:
+            if feature.key in self.locked_keys:
+                continue
             field_name = f"feature_{feature.key}"
             posted_value = field_name in self.data
-            current_value = feature_enabled(self.club, feature.key)
+            current_value = feature_switch_on(self.club, feature.key)
             if posted_value and not current_value:
                 turn_on.append(feature.key)
             elif not posted_value and current_value:
