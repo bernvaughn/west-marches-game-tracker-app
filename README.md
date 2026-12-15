@@ -98,6 +98,17 @@ The demo club has eight pending starting equipment proposals, one per starting e
 - `propose_starting_level_grant` / `propose_starting_level_remove(table="coins"|"magic")` — set or remove a level band's coins and coin bag.
 - `propose_starting_magic_entitlement` / `propose_starting_magic_remove` — set or remove a magic band's rarity counts.
 
+The enchantment MCP tools are:
+
+- `list_item_tags` — read the club's item tags.
+- `list_enchantments` — read the club's enchantments.
+- `propose_enchantment` — create an enchantment.
+- `propose_enchantment_update` — change an enchantment.
+- `propose_enchantment_retire` — retire an enchantment.
+- `propose_enchanted_item` — create an item from a base item plus an enchantment.
+
+`propose_item` and `propose_item_update` take `tags`. `propose_shop_stock` takes `enchantment_lines` and base plus enchantment stock lines. `propose_awards` lines take `base_item_id` plus `enchantment_id`. `propose_bundle` takes `enchantments`, `enchantment_updates`, `enchantment_retires` and `enchanted_items`. No tool enchants or strips an item a character holds.
+
 ## Credits
 
 Spell names, levels and schools come from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, used for the spell scroll import. No full spell text is stored.

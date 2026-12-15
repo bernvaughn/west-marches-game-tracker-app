@@ -1,0 +1,4 @@
+summary = "Your agent can now read tags and enchantments and propose enchantments, item tags, enchanted items, enchanted awards and enchanter shop stock. You approve each change first."
+audience = "gm"
+stories = ["A52", "A53", "A54", "A55", "A56", "A57", "A58"]
+agent_tools = ["list_item_tags", "list_enchantments", "propose_enchantment", "propose_enchantment_update", "propose_enchantment_retire", "propose_enchanted_item", "propose_item", "propose_item_update", "propose_shop_stock", "propose_awards", "propose_bundle"]
