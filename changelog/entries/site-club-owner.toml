@@ -1,0 +1,3 @@
+summary = "When you create a club, you can name its owner by email. The clubs list shows each club's owner and plan."
+audience = "admin"
+stories = ["U375", "U378"]
