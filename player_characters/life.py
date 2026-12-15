@@ -18,6 +18,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.plan_limits import require_room
 from player_characters.models import Character, CharacterStatusChange
 
 
@@ -248,6 +249,8 @@ def undo_death(character, *, by, note=""):
     def check(c):
         if not c.is_dead:
             raise LifeError(f"{c.name} is not dead")
+        if not c.is_archived:
+            require_room(c.club, "characters")
 
     return _apply(
         character,
@@ -289,6 +292,8 @@ def unarchive(character, *, by, note=""):
     def check(c):
         if not c.is_archived:
             raise LifeError(f"{c.name} is not archived")
+        if not c.is_dead:
+            require_room(c.club, "characters")
 
     return _apply(
         character,

@@ -1,0 +1,3 @@
+summary = "A club on the Free plan can have up to 10 players and 15 living characters. Inviting or creating past the limit shows a short notice with a link to the plans."
+audience = "everyone"
+stories = ["U379", "U380"]

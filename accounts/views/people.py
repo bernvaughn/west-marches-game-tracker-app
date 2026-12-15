@@ -18,6 +18,7 @@ from ..htmx import hx_response, is_htmx, render_modal_or_page
 from ..models import Membership, WhitelistEntry
 from ..passwords import get_or_create_member, temporary_password_expired
 from ..permissions import can_see_email, club_admin_required, club_member_required
+from ..plan_limits import LimitReached, require_room
 from ..ratelimit import rate_limit
 from ..scoping import club_get_object_or_404, club_queryset
 
@@ -140,18 +141,22 @@ def whitelist(request, club_slug):
 
     send_welcome_link = data.get("send_welcome_link", False)
 
-    with transaction.atomic():
-        membership, temp = get_or_create_member(
-            request.club,
-            email,
-            data["display_name"],
-            is_club_admin=data["is_club_admin"],
-            is_game_master=data["is_game_master"],
-        )
-        if data["character_name"].strip():
-            Character.objects.create(
-                club=request.club, owner=membership, name=data["character_name"].strip()
+    try:
+        with transaction.atomic():
+            membership, temp = get_or_create_member(
+                request.club,
+                email,
+                data["display_name"],
+                is_club_admin=data["is_club_admin"],
+                is_game_master=data["is_game_master"],
             )
+            if data["character_name"].strip():
+                require_room(request.club, "characters")
+                Character.objects.create(
+                    club=request.club, owner=membership, name=data["character_name"].strip()
+                )
+    except LimitReached as exc:
+        return _whitelist_page(request, form, plan_notice=exc.message)
 
     # Existing account added to club - send "added_to_club" email (no link)
     if temp is None:

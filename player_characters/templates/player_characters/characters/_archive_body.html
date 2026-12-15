@@ -1,3 +1,4 @@
+{% if plan_notice %}{% include "partials/plan_notice.html" with message=plan_notice %}{% endif %}
 {% if form.non_field_errors %}
 <div class="error alert alert-danger wm-alert wm-alert--danger" role="alert">
   <div>{{ form.non_field_errors|join:" " }}</div>

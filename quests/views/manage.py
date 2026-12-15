@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
+from accounts.plan_limits import LimitReached, can_add, require_room
 from accounts.scoping import club_get_object_or_404
 from quests.forms import QuestForm, RequirementFormSet, RewardFormSet, error_summary
 from quests.models import Quest
@@ -80,19 +81,28 @@ def _form_view(request, quest):
                 if reward.item:
                     reward_total_cp += _item_value_cp(reward.item, reward.quantity)
 
+    limit_message = None
+    if quest is None and request.method != "POST" and not (check := can_add(club, "town")).ok:
+        limit_message = check.message
     if request.method == "POST":
         valid = [form.is_valid(), reqs.is_valid(), rews.is_valid()]
         if all(valid):
-            with transaction.atomic():
-                saved = form.save()
-                reqs.instance = saved
-                rews.instance = saved
-                reqs.save()
-                rews.save()
-            messages.success(request, f"Saved quest {saved.name}.")
-            if is_htmx(request):
-                return hx_response(trigger={"appModalClose": True, "agendaChanged": True})
-            return redirect("quests:manage", club_slug=club.slug)
+            try:
+                with transaction.atomic():
+                    if quest is None:
+                        require_room(club, "town")
+                    saved = form.save()
+                    reqs.instance = saved
+                    rews.instance = saved
+                    reqs.save()
+                    rews.save()
+            except LimitReached as exc:
+                limit_message = exc.message
+            else:
+                messages.success(request, f"Saved quest {saved.name}.")
+                if is_htmx(request):
+                    return hx_response(trigger={"appModalClose": True, "agendaChanged": True})
+                return redirect("quests:manage", club_slug=club.slug)
     reqs_visible, reqs_more, reqs_more_open = _spare_split(reqs)
     rews_visible, rews_more, rews_more_open = _spare_split(rews)
     return render_modal_or_page(
@@ -110,6 +120,7 @@ def _form_view(request, quest):
             "rews_more": rews_more,
             "rews_more_open": rews_more_open,
             "quest": quest,
+            "limit_message": limit_message,
             "reward_total_cp": reward_total_cp,
             "error_summary": error_summary(form, reqs, rews),
         },
