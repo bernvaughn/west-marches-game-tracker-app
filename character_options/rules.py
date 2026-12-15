@@ -1,0 +1,195 @@
+"""Fixed rules and validation for character features.
+
+This module must not import models at module level: ``models.py`` imports it.
+"""
+
+from player_characters.models import ABILITIES
+
+# (key, label, ability key), in the standard order.
+SKILLS = [
+    ("acrobatics", "Acrobatics", "dexterity"),
+    ("animal_handling", "Animal Handling", "wisdom"),
+    ("arcana", "Arcana", "intelligence"),
+    ("athletics", "Athletics", "strength"),
+    ("deception", "Deception", "charisma"),
+    ("history", "History", "intelligence"),
+    ("insight", "Insight", "wisdom"),
+    ("intimidation", "Intimidation", "charisma"),
+    ("investigation", "Investigation", "intelligence"),
+    ("medicine", "Medicine", "wisdom"),
+    ("nature", "Nature", "intelligence"),
+    ("perception", "Perception", "wisdom"),
+    ("performance", "Performance", "charisma"),
+    ("persuasion", "Persuasion", "charisma"),
+    ("religion", "Religion", "intelligence"),
+    ("sleight_of_hand", "Sleight of Hand", "dexterity"),
+    ("stealth", "Stealth", "dexterity"),
+    ("survival", "Survival", "wisdom"),
+]
+SAVES = [(key, label) for key, _short, label in ABILITIES]
+SKILL_KEYS = frozenset(key for key, _label, _ability in SKILLS)
+SAVE_KEYS = frozenset(key for key, _label in SAVES)
+_SKILL_LABELS = {key: label for key, label, _ability in SKILLS}
+
+CHOICE_KINDS = [
+    ("", "No choice"),
+    ("skill", "Skill"),
+    ("expertise", "Expertise"),
+    ("feat", "Feat"),
+    ("option", "Option"),
+    ("subclass", "Subclass"),
+]
+CHOICE_KIND_KEYS = frozenset(key for key, _label in CHOICE_KINDS if key)
+
+FEAT_CATEGORIES = [
+    ("origin", "Origin"),
+    ("general", "General"),
+    ("fighting_style", "Fighting Style"),
+    ("epic_boon", "Epic Boon"),
+    ("other", "Other"),
+]
+FEAT_CATEGORY_KEYS = frozenset(key for key, _label in FEAT_CATEGORIES)
+
+FEATURE_NAME_MAX = 80
+OPTION_NAME_MAX = 80
+DESCRIPTION_MAX = 4000
+OPTION_DESCRIPTION_MAX = 1000
+NOTE_MAX = 200
+PREREQUISITE_MAX = 200
+CHOICE_COUNT_MAX = 10
+LEVEL_MIN = 1
+LEVEL_MAX = 20
+SRD_SUMMARY_MAX = 400
+
+
+def skill_label(key):
+    """Return the label for a skill key, or the key itself when unknown."""
+    return _SKILL_LABELS.get(key, key)
+
+
+def _key_list_errors(value, valid, label):
+    if not isinstance(value, (list, tuple)):
+        return f"{label} must be a list."
+    bad = [v for v in value if v not in valid]
+    if bad:
+        return f"Unknown {label}: {', '.join(str(b) for b in bad)}."
+    if len(set(value)) != len(value):
+        return f"{label} has duplicates."
+    return None
+
+
+def feature_field_errors(fields):
+    """Check a feature's fields without touching the database.
+
+    Args:
+        fields: dict with any of name, level, description, grants_skills,
+            grants_saves, choice_kind, choice_count, choice_from.
+
+    Returns:
+        dict: field name to message. Empty when valid.
+    """
+    errors = {}
+    name = (fields.get("name") or "").strip()
+    if not name:
+        errors["name"] = "Name is required."
+    elif len(name) > FEATURE_NAME_MAX:
+        errors["name"] = f"Name must be {FEATURE_NAME_MAX} characters or fewer."
+
+    level = fields.get("level")
+    if isinstance(level, bool) or not isinstance(level, int):
+        errors["level"] = "Level must be a whole number."
+    elif not LEVEL_MIN <= level <= LEVEL_MAX:
+        errors["level"] = f"Level must be {LEVEL_MIN} to {LEVEL_MAX}."
+
+    if len(fields.get("description") or "") > DESCRIPTION_MAX:
+        errors["description"] = f"Description must be {DESCRIPTION_MAX} characters or fewer."
+
+    for field, valid, label in (
+        ("grants_skills", SKILL_KEYS, "skill keys"),
+        ("grants_saves", SAVE_KEYS, "save keys"),
+    ):
+        msg = _key_list_errors(fields.get(field) or [], valid, label)
+        if msg:
+            errors[field] = msg
+
+    kind = fields.get("choice_kind") or ""
+    count = fields.get("choice_count") or 0
+    choice_from = fields.get("choice_from") or []
+    if kind and kind not in CHOICE_KIND_KEYS:
+        errors["choice_kind"] = "Unknown choice kind."
+        return errors
+    if isinstance(count, bool) or not isinstance(count, int) or not 0 <= count <= CHOICE_COUNT_MAX:
+        errors["choice_count"] = f"Choice count must be 0 to {CHOICE_COUNT_MAX}."
+        return errors
+    if not kind:
+        if count:
+            errors["choice_count"] = "Choice count must be 0 when there is no choice."
+        if choice_from:
+            errors["choice_from"] = "Choose from must be empty when there is no choice."
+        return errors
+    if count < 1:
+        errors["choice_count"] = "A choice needs a count of 1 or more."
+    elif kind == "subclass" and count != 1:
+        errors["choice_count"] = "A subclass choice has a count of 1."
+    if kind in ("skill", "expertise"):
+        msg = _key_list_errors(choice_from, SKILL_KEYS, "skill keys")
+    elif kind == "feat":
+        msg = _key_list_errors(choice_from, FEAT_CATEGORY_KEYS, "feat categories")
+    else:
+        msg = "Choose from must be empty for this kind." if choice_from else None
+    if msg:
+        errors["choice_from"] = msg
+    return errors
+
+
+def validate_feature(club, source, fields, *, instance=None):
+    """Validate a feature for a source. Returns every error at once.
+
+    Args:
+        club: The accounts.Club the feature belongs to.
+        source: A Species, CharacterClass, Subclass or Background of ``club``.
+        fields: dict of feature fields (see ``feature_field_errors``).
+        instance: The OptionFeature being edited, excluded from checks.
+
+    Returns:
+        dict: field name to message. Empty when valid.
+    """
+    from character_options.models import (
+        Background,
+        CharacterClass,
+        OptionFeature,
+        Species,
+        Subclass,
+    )
+
+    errors = feature_field_errors(fields)
+    source_fields = {
+        Species: "species",
+        CharacterClass: "character_class",
+        Subclass: "subclass",
+        Background: "background",
+    }
+    source_field = source_fields.get(type(source))
+    if source_field is None:
+        errors["source"] = "Choose a species, class, subclass or background."
+        return errors
+    if source.club_id != club.pk:
+        errors["source"] = "That source belongs to another club."
+        return errors
+
+    existing = OptionFeature.objects.for_club(club).filter(**{source_field: source})
+    if instance is not None and instance.pk:
+        existing = existing.exclude(pk=instance.pk)
+    name = (fields.get("name") or "").strip()
+    if name and "name" not in errors and existing.filter(name__iexact=name).exists():
+        errors["name"] = "This source already has a feature with that name."
+
+    if fields.get("choice_kind") == "subclass":
+        if source_field != "character_class":
+            errors["choice_kind"] = "A subclass choice is only on a class feature."
+        elif (
+            fields.get("is_active", True)
+            and existing.filter(choice_kind="subclass", is_active=True).exists()
+        ):
+            errors["choice_kind"] = "This class already has an active subclass choice."
+    return errors
