@@ -33,7 +33,7 @@
         <ul class="wm-bulk-approved list-unstyled mt-2">
           {% for row in bulk_result.approved %}
             <li>
-              <a href="{% url 'agent_access:change_detail' club.slug row.pk %}">{{ row.kind_label|escape }}: {{ row.name|escape }}</a>
+              <a href="{% url 'agent_access:change_detail' club.slug row.pk %}">{{ row.kind_label|escape }}{% if row.name %}: {{ row.name|escape }}{% endif %}</a>
             </li>
           {% endfor %}
         </ul>

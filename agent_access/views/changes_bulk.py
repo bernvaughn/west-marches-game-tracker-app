@@ -8,8 +8,13 @@ from accounts.permissions import club_admin_required
 from accounts.scoping import club_queryset
 
 from ..models import ProposedChange
-from ..services.bulk import BULK_APPROVE_LIMIT, SESSION_KEY, BulkLimitExceeded, bulk_approve
-from .changes import _kind_label
+from ..services.bulk import (
+    BULK_APPROVE_LIMIT,
+    SESSION_KEY,
+    BulkLimitExceeded,
+    bulk_approve,
+    row_label,
+)
 
 
 @club_admin_required
@@ -60,9 +65,8 @@ def change_bulk_confirm(request, club_slug):
 
     rows = []
     for change in eligible:
-        payload = change.effective_payload or {}
-        name = payload.get("name") or payload.get("new_name") or change.kind_label
-        rows.append({"kind_label": _kind_label(change), "name": name, "pk": change.pk})
+        kind_label, name = row_label(change)
+        rows.append({"kind_label": kind_label, "name": name, "pk": change.pk})
 
     return render(
         request,
