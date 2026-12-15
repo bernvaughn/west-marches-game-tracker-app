@@ -3,7 +3,8 @@
 Matches the club's class, species and background by name (ignoring case,
 archived rows included). It only adds what is missing. It never changes an
 existing entry (one exception: it sets `first` on SRD Core Traits whose class role is
-`any`) and never creates a class, species or background.
+`any`) and never creates a class, species or background. The one exception is a species
+on `CATCH_UP_SPECIES`, which it creates when the club has none of that name.
 """
 
 from dataclasses import dataclass, field
@@ -11,6 +12,7 @@ from dataclasses import dataclass, field
 from django.db import transaction
 
 from character_options import class_roles, rules
+from character_options.defaults import DEFAULT_SPECIES
 from character_options.models import (
     Background,
     CharacterClass,
@@ -21,6 +23,9 @@ from character_options.models import (
     Subclass,
 )
 from character_options.srd import iter_srd_modules
+
+# SRD species added to DEFAULT_SPECIES after clubs existed.
+CATCH_UP_SPECIES = ("Goliath",)
 
 
 @dataclass
@@ -35,6 +40,7 @@ class SeedReport:
     conflicts: list = field(default_factory=list)
     lines: list = field(default_factory=list)
     marked_first: int = 0
+    created_species: list = field(default_factory=list)
 
     @property
     def total_added(self):
@@ -126,6 +132,14 @@ def seed_srd_features(club, apply=True) -> SeedReport:
             for srd in _collect(attr):
                 label = f"{kind}: {srd.name}"
                 option = _find(model, club, srd.name)
+                if option is None and kind == "Species" and srd.name in CATCH_UP_SPECIES:
+                    option = Species.objects.create(
+                        club=club,
+                        name=srd.name,
+                        sort_order=DEFAULT_SPECIES.index(srd.name) * 10,
+                    )
+                    report.created_species.append(srd.name)
+                    report.lines.append(f"  Species: created species {srd.name}")
                 if option is None:
                     report.no_match.append(label)
                     continue
