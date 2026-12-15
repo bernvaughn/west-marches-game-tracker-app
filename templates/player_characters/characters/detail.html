@@ -32,6 +32,7 @@
     </button>
     <ul class="dropdown-menu dropdown-menu-end">
       <li><a class="dropdown-item" href="{% url 'character_build:choices_history' club.slug character.pk %}" data-wm-tooltip title="See every level choice and the history of each change." aria-label="Choices and history">Choices and history</a></li>
+      {% if can_edit %}<li><a class="dropdown-item" href="{% url 'characters:classes' club.slug character.pk %}" data-wm-tooltip title="See and correct each class level, and every level change." aria-label="Classes and level history">Classes and level history</a></li>{% endif %}
       {% if character.is_dead %}
         {% can_undo_death_tag request.user character as can_undo %}
         {% if can_undo %}
@@ -64,7 +65,7 @@
   <header class="wm-sheet-header">
     <h1>{{ character.name }}</h1>
     {% include "player_characters/characters/_life_badge.html" with character=character %}
-    <p>{% if character.level %}Level {{ character.level }}{% else %}Level &mdash;{% endif %}{% if character.char_class %} &middot; {{ character.char_class }}{% if not character.class_option_id %} {% include "components/badge.html" with text="custom" status="warning" %}{% endif %}{% endif %}{% if character.species %} &middot; {{ character.species }}{% if not character.species_option_id %} {% include "components/badge.html" with text="custom" status="warning" %}{% endif %}{% endif %}{% if character.background %} &middot; {{ character.background }}{% if not character.background_option_id %} {% include "components/badge.html" with text="custom" status="warning" %}{% endif %}{% endif %}{% if character.pronouns %} &middot; {{ character.pronouns }}{% endif %}{% if character.alignment %} &middot; {{ character.alignment }}{% endif %}</p>
+    <p>{% if character.level %}Level {{ character.level }}{% else %}Level &mdash;{% endif %}{% if character.char_class %} &middot; {{ character.class_summary }}{% if not character.class_option_id %} {% include "components/badge.html" with text="custom" status="warning" %}{% endif %}{% endif %}{% if character.species %} &middot; {{ character.species }}{% if not character.species_option_id %} {% include "components/badge.html" with text="custom" status="warning" %}{% endif %}{% endif %}{% if character.background %} &middot; {{ character.background }}{% if not character.background_option_id %} {% include "components/badge.html" with text="custom" status="warning" %}{% endif %}{% endif %}{% if character.pronouns %} &middot; {{ character.pronouns }}{% endif %}{% if character.alignment %} &middot; {{ character.alignment }}{% endif %}</p>
     <p>Played by {{ owner_name }} &middot; {{ club.name }}</p>
   </header>
   {% flash_messages %}

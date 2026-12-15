@@ -1,0 +1,3 @@
+summary = "Open Classes and level history from a character sheet's More menu to set each class level, add a class and see every level change. The sheet header shows every class, for example Fighter 3 / Wizard 2."
+audience = "everyone"
+stories = ["U350", "U351", "U358"]
