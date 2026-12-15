@@ -1,0 +1,3 @@
+summary = "The sheet tells you when your level gives you choices to make. You can pick skills, feats, options and a subclass on a new page, including for past levels."
+audience = "everyone"
+stories = ["U327", "U328", "U329"]
