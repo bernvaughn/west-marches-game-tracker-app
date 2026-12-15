@@ -325,6 +325,14 @@ This runs `run_mail_jobs` which:
 2. Runs all registered mail jobs (reminders, etc.)
 3. Records each job run in the `JobRun` table
 
+### Archived clubs
+
+The `purge_archived_clubs` job runs with the mail timer. It deletes each club that was archived 30 or more days ago. It never deletes user accounts.
+
+Run `uv run python manage.py purge_archived_clubs` for a dry run. It lists the clubs and row counts and deletes nothing. Add `--apply` to delete.
+
+Nightly backups keep data for 14 days (section 6). You can restore a purged club from a backup only within 14 days.
+
 ### Email: Manual commands
 
 ```bash
