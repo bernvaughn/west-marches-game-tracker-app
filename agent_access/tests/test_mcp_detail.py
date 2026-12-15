@@ -23,7 +23,6 @@ def _make_item(club, **kw):
     defaults = {
         "name": "Test Item",
         "description": "",
-        "traits": "",
         "details": "",
         "gm_details": "",
         "value_cp": 100,
@@ -178,7 +177,6 @@ def test_get_item_all_fields_present(mcp_call, gm_connection, club):
         "name": "Magic Sword",
         "symbol": "MS",
         "description": "A glowing blade.",
-        "traits": "magical, sharp",
         "details": "Forged in dragon fire.",
         "rarity": "rare",
         "magic_type": "weapon",
