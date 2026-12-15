@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import club_admin_required
+from accounts.plan_limits import LimitReached, can_add, require_room
 from accounts.scoping import club_get_object_or_404, club_queryset
 from items.services import StackedPricingService
 from shops.buy_rules import buy_terms
@@ -230,15 +231,25 @@ def street_editor(request, club_slug):
 @club_admin_required
 def shop_create(request, club_slug):
     form = ShopForm(request.POST or None, club=request.club)
+    limit_message = None
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            shop = form.save(commit=False)
-            shop.club = request.club
-            shop.save()
-            form.save_departments(shop)
-        messages.success(request, "Shop created.")
-        return _back(club_slug, shop)
-    return render(request, "shops/manage/shop_form.html", {"form": form})
+        try:
+            with transaction.atomic():
+                require_room(request.club, "town")
+                shop = form.save(commit=False)
+                shop.club = request.club
+                shop.save()
+                form.save_departments(shop)
+        except LimitReached as exc:
+            limit_message = exc.message
+        else:
+            messages.success(request, "Shop created.")
+            return _back(club_slug, shop)
+    elif request.method != "POST" and not (check := can_add(request.club, "town")).ok:
+        limit_message = check.message
+    return render(
+        request, "shops/manage/shop_form.html", {"form": form, "limit_message": limit_message}
+    )
 
 
 @club_admin_required

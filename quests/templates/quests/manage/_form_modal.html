@@ -7,6 +7,7 @@
 {% endblock %}
 {% block title %}{% if quest %}Edit {{ quest.name }}{% else %}New quest{% endif %}{% endblock %}
 {% block body %}
+{% if limit_message %}{% include "partials/plan_notice.html" with message=limit_message %}{% endif %}
 {% include "components/form_error_summary.html" with error_summary=error_summary %}
 {{ form.non_field_errors }}
 {% for field in form %}

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 
 from django import forms
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import redirect
 from django.urls import NoReverseMatch, path, reverse
@@ -14,6 +15,7 @@ from django.utils import timezone
 
 from accounts.htmx import hx_response, is_htmx, render_modal_or_page
 from accounts.permissions import club_admin_required
+from accounts.plan_limits import LimitReached, can_add, require_room
 from accounts.scoping import club_get_object_or_404
 from downtime.models import DowntimeAction
 from play_sessions.core import to_club_local
@@ -233,23 +235,38 @@ def _action_form(request, instance):
     if instance.pk is None and (day := _date_param(request)):
         initial["start_date"] = day
     form = AgendaActionForm(request.POST or None, instance=instance, initial=initial)
+    limit_message = None
     if request.method == "POST" and form.is_valid():
-        saved = form.save()
-        messages.success(request, f"Saved downtime action {saved.name}.")
-        if is_htmx(request):
-            return None, hx_response(trigger=CHANGED_TRIGGER)
-        url = reverse("downtime:agenda", args=[request.club.slug])
-        month = _safe_month_from(saved.start_date or saved.end_date)
-        return None, redirect(f"{url}?month={month}")
-    return form, None
+        try:
+            with transaction.atomic():
+                if instance.pk is None:
+                    require_room(request.club, "town")
+                saved = form.save()
+        except LimitReached as exc:
+            limit_message = exc.message
+        else:
+            messages.success(request, f"Saved downtime action {saved.name}.")
+            if is_htmx(request):
+                return None, hx_response(trigger=CHANGED_TRIGGER), None
+            url = reverse("downtime:agenda", args=[request.club.slug])
+            month = _safe_month_from(saved.start_date or saved.end_date)
+            return None, redirect(f"{url}?month={month}"), None
+    elif (
+        request.method != "POST"
+        and instance.pk is None
+        and not (check := can_add(request.club, "town")).ok
+    ):
+        limit_message = check.message
+    return form, None, limit_message
 
 
 def _render_action_form(request, instance):
-    form, response = _action_form(request, instance)
+    form, response, limit_message = _action_form(request, instance)
     if response:
         return response
     ctx = {
         "form": form,
+        "limit_message": limit_message,
         "action": instance if instance.pk else None,
         "extra_url": _full_edit_url(request.club, instance) if instance.pk else None,
     }
