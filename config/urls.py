@@ -33,6 +33,7 @@ club_patterns = [
 ]
 
 urlpatterns = [
+    path("demo/", include("sandbox.urls")),
     path("favicon.ico", config_views.favicon, name="favicon"),
     path("healthz", config_views.healthz, name="healthz"),
     path("", account_views.home, name="home"),

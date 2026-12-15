@@ -4173,6 +4173,41 @@ Not included: players' agents, spending a player's coins, and anything outside t
 **A75 Agent proposes terrain.** As a game master's agent, I want to propose terrain for several tiles, so a club admin can approve it in one review. *(agent_access, map)*
 - A proposal covers up to 200 tiles.
 
+## Round 55: public demo (2026-12-14)
+
+**U340 Public demo site.** As a curious visitor, I want to open the demo site and press one button to try the app without an invite, so I need no sign-up and no email. *(sandbox)*
+- The demo runs as a second instance with `DJANGO_DEMO_MODE=1`. With it unset, the live site works as before and the `/demo/` pages answer 404.
+- The demo has its own database, cookie names and host-only cookies. The demo never sends email.
+
+**U341 Demo sandbox cap.** As the site owner, I want at most 10 demo sandboxes to exist, spares included, so the demo cannot grow without limit. *(sandbox)*
+- Each sandbox has a slot from 1 to 10. A slot is unique, and the database refuses slot 0, slot 11 or a repeated slot.
+- When all slots are taken, a new visitor sees a plain "demo is full" answer with status 503.
+
+**U342 Demo sandbox expiry.** As the site owner, I want a sandbox to expire after 1 hour idle or 24 hours of age, so old demo data is deleted. *(sandbox)*
+- A spare sandbox never expires.
+- A claimed sandbox expires at the earlier of 1 hour after last use and 24 hours after the claim.
+
+**U343 Spare sandboxes ready.** As a visitor, I want a sandbox club to be ready when I press the button, so I land in the demo club at once. *(sandbox)*
+- A timer keeps 2 spare sandbox clubs prepared, seeded with a demo club, items, shops and quests.
+- A claim takes a spare and does no seeding.
+
+**U344 Private sandbox per visitor.** As a visitor, I want my own private sandbox club as a player, so what I do is not seen by other visitors. *(sandbox)*
+- One press of the button creates a visitor and a player membership. The visitor cannot see another sandbox.
+- One IP address may claim 3 sandboxes in 24 hours. Past that the visitor sees status 429.
+- The visitor can end the demo, which deletes the sandbox.
+
+**U345 No email in the demo.** As the site owner, I want the demo to send no email, so the demo cannot be used to spam anyone. *(sandbox)*
+- In demo mode the mail backend is the disabled backend and mail is switched off.
+- No page of the demo asks for an email address or sends a message.
+
+**U346 Demo lockdown.** As the site owner, I want risky pages to be closed on the demo, so visitors only reach the shop, character, quest and downtime pages. *(sandbox)*
+- Print, export, feed, calendar, agent, OAuth, admin, feedback, newsletter, password and token pages answer 404.
+- The demo sends `X-Robots-Tag: noindex` and a robots file that disallows all.
+
+**U347 Demo request limits.** As the site owner, I want limits on requests and storage on the demo, so one visitor cannot overload the server. *(sandbox)*
+- A visitor gets status 429 above 60 requests or 15 posts a minute, and a sandbox allows 300 writes.
+- A body over 32768 bytes gets status 413. The daily transfer and the database size have a cap.
+
 ## Database and feature notes
 
 - **Trade/Transfer models removed from database.** The `Trade` and `TradeLine` models were dropped (player_characters migration 0010) and `LedgerEntry.Kind.TRADE`/`TRANSFER` were dropped (ledger migration 0004). `JunkMark` remains. Old ledger notes stay as text.

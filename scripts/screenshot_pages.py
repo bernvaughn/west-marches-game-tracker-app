@@ -301,6 +301,9 @@ def demo_objects() -> SimpleNamespace:
 
 
 EXCLUDED = {
+    "sandbox:landing": "Demo instance only; 404 on the live site.",
+    "sandbox:start": "Demo instance only; 404 on the live site.",
+    "sandbox:end": "Demo instance only; 404 on the live site.",
     "favicon": "An icon file, not a page.",
     "healthz": "A health check endpoint returning plain text, not a page.",
     "logout": "POST only.",
