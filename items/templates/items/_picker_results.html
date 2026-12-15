@@ -28,14 +28,11 @@ Context:
           {% endif %}
           <div class="flex-grow-1 text-start">
             <div class="fw-medium">{{ item.name }}</div>
-            {% if item.traits %}
-              <div class="small text-muted">{{ item.traits|truncatewords:8 }}</div>
-            {% endif %}
             {% if item.magic_type %}
               <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
             {% endif %}
-            {% if item.tags.all %}
-              {% for t in item.tags.all %}
+            {% if item.sorted_tags %}
+              {% for t in item.sorted_tags %}
                 <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ t.name }}</span>
               {% endfor %}
             {% endif %}
@@ -65,14 +62,11 @@ Context:
         {% endif %}
         <div class="flex-grow-1 text-start">
           <div class="fw-medium">{{ item.name }}</div>
-          {% if item.traits %}
-            <div class="small text-muted">{{ item.traits|truncatewords:8 }}</div>
-          {% endif %}
           {% if item.magic_type %}
             <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ item.get_magic_type_display }}</span>
           {% endif %}
-          {% if item.tags.all %}
-            {% for t in item.tags.all %}
+          {% if item.sorted_tags %}
+            {% for t in item.sorted_tags %}
               <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ t.name }}</span>
             {% endfor %}
           {% endif %}

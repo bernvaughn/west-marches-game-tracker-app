@@ -2,9 +2,7 @@
 
 import pytest
 from django.template import Context, Template
-from django.template.loader import render_to_string
 
-from items.models import Item
 from items.traits import default_color
 
 
@@ -12,12 +10,6 @@ def render(value, limit=None):
     extra = f" limit={limit}" if limit is not None else ""
     tpl = Template("{% load trait_tags %}{% trait_pills value" + extra + " %}")
     return tpl.render(Context({"value": value}))
-
-
-def make_item(club, **kwargs):
-    defaults = {"club": club, "name": "Thing", "value_cp": 0, "retired": False}
-    defaults.update(kwargs)
-    return Item.objects.create(**defaults)
 
 
 @pytest.mark.story("U322")
@@ -60,22 +52,3 @@ def test_limit_adds_more_text():
 @pytest.mark.parametrize("value", ["", None, " , "])
 def test_blank_renders_nothing(value):
     assert "<ul" not in render(value)
-
-
-@pytest.mark.story("U322")
-@pytest.mark.django_db
-def test_details_body_shows_pills(club):
-    item = make_item(club, traits="Light, Finesse\n\nMagical, light")
-    html = render_to_string("items/_details_body.html", {"item": item, "loot_rows": []})
-    assert html.count('class="wm-trait ') == 3
-
-
-@pytest.mark.story("U322")
-@pytest.mark.django_db
-def test_item_card_shows_pills(club):
-    item = make_item(club, traits="Light, Finesse")
-    html = render_to_string(
-        "player_characters/characters/_item_card.html",
-        {"card": type("Card", (), {"item": item, "qty": 1, "use_circles": []})},
-    )
-    assert html.count('class="wm-trait ') == 2

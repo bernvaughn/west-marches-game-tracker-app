@@ -5,7 +5,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
-from items.models import Item
+from items.models import Item, ItemTag
 from ledger.services import Line, record
 from player_characters.inventory import USE_CIRCLE_CAP
 from player_characters.item_cards import CARD_CAP, build_cards, too_many
@@ -60,9 +60,9 @@ def test_card_layout(login, club, player, character):
         rarity="rare",
         magic_type="weapon",
         description="Burns.",
-        traits="Fire",
         details="Needs attunement",
     )
+    it.tags.add(ItemTag.objects.create(club=club, name="Fire"))
     give(character, it, 1)
     _, b = get(login, player, all_url(club, character))
     for s in (
@@ -75,8 +75,9 @@ def test_card_layout(login, club, player, character):
         "Qty",
         "Rare",
         "Weapon",
+        "Fire",
         "Description",
-        "Traits",
+        "Tags",
         "Details",
         "wm-pass-rule",
     ):
