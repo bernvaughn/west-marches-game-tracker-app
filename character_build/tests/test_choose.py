@@ -96,6 +96,8 @@ def test_pick_saves_with_history(club, character, player, login, setup):
     assert resp.status_code == 302
     pick = CharacterChoice.objects.get()
     assert pick.skill == "history" and pick.note == "for lore"
+    page = login(player).get(_url(club, character)).content.decode()
+    assert f"By {player.display_name}" in page
     change = CharacterChoiceChange.objects.get()
     assert change.action == "made"
     assert change.by.user == player

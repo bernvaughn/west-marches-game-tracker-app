@@ -35,7 +35,7 @@
         <strong>Level {{ s.feature.level }} &middot; {{ s.feature.name }}</strong>{% if s.feature.choice_count > 1 %} (choice {{ s.slot|add:1 }} of {{ s.feature.choice_count }}){% endif %}:
         {{ s.pick.value_text }}
         {% if s.pick.note %}<span class="text-muted">&mdash; {{ s.pick.note }}</span>{% endif %}
-        {% if s.pick.chosen_by %}<small class="text-muted d-block">By {{ s.pick.chosen_by.display_name }}, {{ s.pick.chosen_at|date:"j M Y" }}</small>{% endif %}
+        {% if s.pick.chosen_by %}<small class="text-muted d-block">By {{ s.pick.chosen_by.user.display_name }}, {{ s.pick.chosen_at|date:"j M Y" }}</small>{% endif %}
       </li>
       {% endfor %}
     </ul>
