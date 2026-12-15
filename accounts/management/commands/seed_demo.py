@@ -24,9 +24,23 @@ from starting_equipment import demo as starting_equipment_demo
 class Command(BaseCommand):
     help = "Create demo data. Safe to run more than once."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--unusable-passwords",
+            action="store_true",
+            help="Give every demo user an unusable password.",
+        )
+        parser.add_argument(
+            "--no-site-admin", action="store_true", help="Do not create the site admin."
+        )
+
     def handle(self, *args, **options):
+        unusable = options.get("unusable_passwords", False)
+        no_admin = options.get("no_site_admin", False)
         with transaction.atomic():
-            club, password = accounts_demo.seed()
+            club, password = accounts_demo.seed(
+                usable_passwords=not unusable, site_admin=not no_admin
+            )
             items_demo.seed(club)
 
             # Seed starting equipment BEFORE characters so packs exist when demo gear is given.
@@ -79,5 +93,10 @@ class Command(BaseCommand):
         out(f"Demo club ready at /c/{club.slug}/")
         out("Demo logins:")
         for email, role in accounts_demo.DEMO_LOGINS:
+            if no_admin and email == "admin@example.com":
+                continue
             out(f"  {email}  ({role})")
-        out(f"Password for all: {password}")
+        if unusable:
+            out("Passwords: unusable")
+        else:
+            out(f"Password for all: {password}")
