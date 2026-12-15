@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    club_archive,
     club_settings,
     club_transfer,
     core,
@@ -109,5 +110,7 @@ urlpatterns = [
         club_transfer.transfer_cancel,
         name="club_transfer_cancel",
     ),
+    path("archive/", club_archive.club_archive, name="club_archive"),
+    path("archive/restore/", club_archive.club_restore, name="club_restore"),
     path("donate/", core.donate, name="donate"),
 ]

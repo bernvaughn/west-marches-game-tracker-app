@@ -1,5 +1,7 @@
 """The item_retire change kind."""
 
+from accounts.plan_limits import can_add
+
 from . import register
 from .base import ChangeInvalid, ChangeKind, ChangeNotUndoable, DiffRow
 from .item import (
@@ -120,6 +122,10 @@ def undo(change, actor) -> None:
             f"(item_id={clash.pk}). Cannot restore."
         )
         raise ChangeNotUndoable(msg)
+
+    room = can_add(change.club, "items")
+    if not room.ok:
+        raise ChangeNotUndoable(room.message)
 
     item.retired = False
     item.save(update_fields=["retired"])

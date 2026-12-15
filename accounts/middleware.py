@@ -47,6 +47,23 @@ class ClubMiddleware:
             raise Http404("No such club")
         request.club = club
         request.membership = membership
+        if club.archived_at is not None:
+            match = getattr(request, "resolver_match", None)
+            if getattr(match, "view_name", None) != "accounts:club_restore":
+                from django.utils import timezone
+
+                from .views.club_archive import can_manage_archive
+
+                delete_on = club.delete_on
+                can_restore = can_manage_archive(request.user, club) and timezone.now() < delete_on
+                request.club = None
+                request.membership = None
+                return render(
+                    request,
+                    "accounts/clubs/archived.html",
+                    {"archived_club": club, "delete_on": delete_on, "can_restore": can_restore},
+                    status=410,
+                )
         return None
 
 

@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from accounts.plan_limits import LimitReached
 from items.enchanting import EnchantingError, get_or_create_generated_item
 from ledger import services as ledger
 from ledger.services import LedgerError
@@ -52,6 +53,9 @@ def _make_generated(line, n, actor, problems):
         )
     except EnchantingError as exc:
         problems.append(f"Line {n}: {exc}")
+        return None
+    except LimitReached as exc:
+        problems.append(f"Line {n}: {exc.message}")
         return None
 
 

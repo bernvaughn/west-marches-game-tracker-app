@@ -176,3 +176,13 @@ def test_run_mail_jobs_queues_reminder(nl_club, nl_gm, monkeypatch):
 
     assert JobRun.objects.get(name="send_newsletter_reminders").ok
     assert EmailMessage.objects.get().kind == EmailMessage.Kind.NEWSLETTER_REMINDER
+
+
+@pytest.mark.story("U385")
+def test_archived_club_gets_no_newsletter_reminder(nl_club, nl_gm, reminder_job):
+    make_session(nl_club)
+    nl_club.archived_at = NOW
+    nl_club.save(update_fields=["archived_at"])
+
+    assert reminder_job() == 0
+    assert not EmailMessage.objects.exists()
