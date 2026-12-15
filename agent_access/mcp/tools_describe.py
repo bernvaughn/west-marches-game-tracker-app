@@ -306,7 +306,7 @@ def describe_mcp(ctx) -> dict[str, Any]:
 
     # 3. MCP feature flags for the toggled features (shops, quests, downtime).
     # Always present so clients that read them do not break.
-    MCP_FEATURES = ("shops", "quests", "downtime")
+    MCP_FEATURES = ("shops", "quests", "downtime", "map")
     features_out = []
     off_labels = []
     for key in MCP_FEATURES:
