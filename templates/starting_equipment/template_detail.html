@@ -5,9 +5,7 @@
 
 {% block body %}
 {% url 'starting_equipment:templates' club.slug as list_url %}
-{% url 'starting_equipment:template_edit' club.slug template.pk as edit_url %}
-{% url 'starting_equipment:template_delete' club.slug template.pk as delete_url %}
-{% include "components/page_header.html" with title=template.name subtitle="Starting equipment template" back_url=list_url back_label="Back to templates" secondary='[{"url": edit_url, "label": "Edit"}, {"url": delete_url, "label": "Delete"}]' %}
+{% include "components/page_header.html" with title=template.name subtitle="Starting equipment template" back_url=list_url back_label="Back to templates" secondary=header_actions %}
 
 <div class="row">
   <div class="col-md-6">
