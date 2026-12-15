@@ -484,9 +484,8 @@ def check_filters(w: Walker) -> None:
         ("cost", "1", "Cost 1"),
         ("cost", "2", "Cost 2"),
         ("cost", "3+", "Cost 3+"),
-        ("reward", "coins", "Reward Coins"),
-        ("reward", "items", "Reward Items"),
-        ("reward", "mixed", "Reward Mixed"),
+        ("type", "adventure", "Type Adventure"),
+        ("type", "simple", "Type Simple"),
         ("availability", "now", "Availability Now"),
         ("availability", "upcoming", "Availability Upcoming"),
     ]
@@ -533,10 +532,10 @@ def check_filters(w: Walker) -> None:
 
     # Empty state: inputs are display:none, so click the chip label instead.
     page.locator('label.wm-filter-chip:has(input[name="cost"][value="3+"])').click()
-    page.locator('label.wm-filter-chip:has(input[name="reward"][value="items"])').click()
+    page.locator('label.wm-filter-chip:has(input[name="type"][value="adventure"])').click()
     lib.poll(page, "new URLSearchParams(location.search).getAll('cost').indexOf('3+') !== -1", 5)
     lib.poll(
-        page, "new URLSearchParams(location.search).getAll('reward').indexOf('items') !== -1", 5
+        page, "new URLSearchParams(location.search).getAll('type').indexOf('adventure') !== -1", 5
     )
     # Wait for the DOM swap (jobs list re-renders empty) before reading the muted text.
     lib.poll(page, "document.querySelectorAll('li.wm-chalk-job').length === 0", 5)

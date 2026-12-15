@@ -1,0 +1,4 @@
+summary = "Mini adventures and agent access now need the Plus plan. Free clubs keep their adventures and agent proposals, and they come back on Plus."
+audience = "everyone"
+stories = ["U383"]
+agent_tools = ["whoami"]

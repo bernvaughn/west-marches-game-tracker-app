@@ -11,7 +11,9 @@
       {% if card.action.description %}<p>{{ card.action.description|linebreaksbr }}</p>{% endif %}
       <p>Cost: <strong>{{ card.action.cost }}</strong> point{{ card.action.cost|pluralize }}</p>
       {% if card.is_adventure %}
-        {% if not character %}
+        {% if not adventures_allowed %}
+          <p class="wm-sheet-note"><span class="badge text-bg-secondary">Needs Plus</span></p>
+        {% elif not character %}
           <p class="wm-sheet-note" role="status">You have no character.</p>
         {% elif reason %}
           <p class="wm-sheet-note" role="status">{{ reason }}</p>

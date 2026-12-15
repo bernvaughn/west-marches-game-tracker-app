@@ -1,0 +1,14 @@
+{% if offers %}
+<section class="wm-narrow-block mb-3" aria-label="Club offers">
+{% for offer in offers %}
+{% include "components/card_open.html" with title=offer.transfer.club_name subtitle="Offered as a gift. It stays open until the date below." %}
+<p>{{ offer.transfer.from_owner.display_name|default:offer.transfer.from_owner.email }} offers you this club. Answer by {{ offer.transfer.expires_at|date:"j M Y" }}.</p>
+{% if offer.over %}{% include "components/alert.html" with level="warning" text="This club is over your plan's limits. It moves whole but cannot grow until it fits." %}{% endif %}
+<div class="wm-form-actions">
+  <form method="post" action="{% url 'transfer_accept' offer.transfer.pk %}">{% csrf_token %}<button type="submit" class="btn btn-primary">Accept</button></form>
+  <form method="post" action="{% url 'transfer_decline' offer.transfer.pk %}">{% csrf_token %}<button type="submit" class="btn btn-outline-secondary">Decline</button></form>
+</div>
+{% include "components/card_close.html" %}
+{% endfor %}
+</section>
+{% endif %}

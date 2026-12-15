@@ -4562,9 +4562,16 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The header shows no empty buttons.
 - A check stops any template passing `secondary` to the page header as text.
 
-## Round 65: adventure card with one Start Adventure button (2026-12-15)
+## Round 65: Downtime filters above the board (2026-12-15)
 
-**U393 One Start Adventure button and collapsible rewards.** As a player, I want an adventure card with one clear button and rewards I can open, so the card is clean and the confirm page reads in order. *(downtime)*
+**U393 Downtime job filters above the board.** As a player, I want the job filters above the job board and a filter for adventure or simple jobs, so the board holds only jobs. *(downtime)*
+- The Cost, Type and Availability groups sit above the chalkboard in the normal page style.
+- Type has Adventure and Simple. Both or neither shows all jobs. The Reward type filter is gone and old links still load.
+- "N choices waiting" stays on the board. Filters still update the job list with htmx and keep the URL.
+
+## Round 66: adventure card with one Start Adventure button (2026-12-15)
+
+**U394 One Start Adventure button and collapsible rewards.** As a player, I want an adventure card with one clear button and rewards I can open, so the card is clean and the confirm page reads in order. *(downtime)*
 - An adventure card shows one Start Adventure button in place of "Take the job", and keeps the find-in-town icon.
 - Possible rewards sit in a closed details on the card and on the confirm page. Secret and hidden awards never show.
 - The confirm page is one column: heading, cost, rewards, then Start Adventure and Cancel.

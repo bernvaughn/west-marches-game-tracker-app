@@ -156,8 +156,14 @@ button.wm-adventure-choice-btn:focus-visible { outline: 3px solid var(--wm-chalk
 .wm-chalk-job:only-child { grid-column: 1 / -1; }
 .wm-chalk-job form { margin: 0 0 .5rem; }
 
-/* Filter chips on the Downtime chalkboard (D6). */
-.wm-downtime-filters { gap: .6rem; }
+/* Job filters above the Downtime chalkboard (D6). */
+.wm-downtime-filters {
+  gap: .6rem;
+  padding: .75rem 1rem;
+  background: var(--wm-surface);
+  border: 1px solid var(--wm-border);
+  border-radius: .5rem;
+}
 .wm-filter-group { display: flex; flex-direction: column; gap: .35rem; }
 .wm-filter-group > span {
   display: block;

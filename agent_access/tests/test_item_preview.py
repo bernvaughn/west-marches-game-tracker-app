@@ -9,6 +9,7 @@ from django.urls import reverse
 from agent_access.models import ProposedChange
 from agent_access.services.changes import approve, propose
 from items.models import Item
+from items.tests.factories import make_enchantment, make_generated_item
 from tests.html_utils import strip_tokens
 
 pytestmark = [pytest.mark.django_db]
@@ -421,3 +422,21 @@ def test_item_modal_unchanged(club_admin, club, login, gm_connection):
     assert "Grandfather Clock" not in html  # shared body has no name row
     assert "300 gp" in html
     assert "120.0 lb" in html
+
+
+@pytest.mark.story("U212")
+def test_item_update_retired_base_item_is_linked(club_admin, club, login, gm_connection):
+    """A pending item change links the item's retired base item for the admin."""
+    base = Item.objects.create(club=club, name="Old Sword", value_cp=100)
+    generated = make_generated_item(base, make_enchantment(club))
+    # A queryset update skips the retire cascade, so the generated item stays active.
+    Item.objects.filter(pk=base.pk).update(retired=True)
+    change = _create_item_update_change(club, gm_connection, {"symbol": "OS"}, name=generated.name)
+
+    client = login(club_admin)
+    response = client.get(reverse("agent_access:change_detail", args=[club.slug, change.pk]))
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Old Sword" in content
+    assert f'href="{reverse("items:detail", args=[club.slug, base.pk])}"' in content

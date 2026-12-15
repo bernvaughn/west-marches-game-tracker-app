@@ -18,6 +18,6 @@
   {% endif %}
 </p>
 {% endif %}
-{% with weight_precision=2 %}{% include "items/_details_body.html" with item=preview.item loot_rows=preview.loot_rows proposed_tags=preview.proposed_tags %}{% endwith %}
+{% with weight_precision=2 %}{% include "items/_details_body.html" with item=preview.item loot_rows=preview.loot_rows proposed_tags=preview.proposed_tags is_admin=True %}{% endwith %}
 {% endif %}
 {% include "components/card_close.html" %}
