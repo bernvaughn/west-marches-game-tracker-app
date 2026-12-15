@@ -2656,13 +2656,17 @@ Open questions:
 
 ### MCP
 
+Built (A52 to A58).
+
 **A52 Read tags and enchantments.** As a game master's agent, I want to read tags and enchantments, so I can build correct proposals. *(agent_access)*
 - `list_item_tags` and `list_enchantments` are read only and club scoped.
 - `search_items` and `get_item` return tags, base, enchantment, and choice.
+- Status: built.
 
 **A53 Propose tags on an item.** As a game master's agent, I want to set tags on an item in a proposal, so items are tagged through MCP. *(agent_access, items)*
 - Tags in `propose_item` and `propose_item_update` use existing tag names only.
 - Creating tag names stays admin-only.
+- Status: built.
 
 Open questions:
 - **Agent-created tag names.** Can an agent create a new tag name in a proposal? Options: no, admin-only; yes.
@@ -2671,21 +2675,26 @@ Open questions:
 - Three kinds: create, change, retire.
 - Whole fields as U207.
 - Stale check, undo, and refusal rules as in other change kinds.
+- Status: built.
 
 **A55 Propose an enchanted item.** As a game master's agent, I want to propose an enchanted item, base plus enchantment plus choice, so a GM can award "Longsword +1". *(agent_access, items)*
 - Base plus enchantment plus choice, by id or bundle temp id.
 - Creates the generated item on approval.
 - Allowed as a line in an award (A3).
+- Status: built.
 
 **A56 Propose enchantment lines and pre-enchanted stock.** As a game master's agent, I want to propose enchantment lines and pre-enchanted stock lines, so shop stock can include enchanting. *(agent_access, shops)*
 - `propose_shop_stock` gets enchantment lines: add, change, remove.
 - Stock lines may name a base plus enchantment pair.
+- Status: built.
 
 **A57 Bundles.** As a game master's agent, I want temp ids for enchantments and tags, so a bundle can create them and reference them later. *(agent_access)*
 - Temp id family `enchantment` and `tag`.
 - Apply order: tags, items, enchantments, generated items, shops, stock and lines, rotations.
 - Undo in reverse.
 - Extends A20 and A31.
+- Built without a `tag` family: agents cannot create tags (decision 1).
+- Status: built.
 
 **A58 Review, rules and the cascade.** As a club admin, I want to review an enchantment proposal before and after, so I can check it before I approve. *(agent_access, docs)*
 - Review page before and after; a club admin approves (A25).
@@ -2693,6 +2702,7 @@ Open questions:
 - `validate` (A24), `describe_mcp` (A30), `demo.py`, `field_help.py`, `previews.py`, `tools_describe.py`, `limits.py`, the README tool list, and `docs/DATA_MODEL.md` (starting_equipment section and Items section) list the files like A51.
 - Player enchanting is not an MCP action; it stays on the site.
 - Nothing applies until a person approves it.
+- Status: built.
 
 ### How the rules meet existing behaviour
 
@@ -2737,9 +2747,24 @@ Earlier stories touched: U8 coins; U9 and S1 stock and shop percentages; U45 and
 5. Do held generated items get hidden when enchantment conditions change (U213)?
 6. Does the street show a badge for enchanters (U218)?
 7. Does the sold-out ribbon count item and enchantment lines together (U220)?
-8. Can an agent create a new tag name in a proposal (A53)?
+8. Can an agent create a new tag name in a proposal (A53)? (Answered: no, see Decisions: MCP enchantments.)
 9. Are the owner's examples shipped as seeded enchantments (U216/U217)?
 10. Are junk-marked units used first, or does the player pick (U222)?
+
+### Decisions: MCP enchantments (A52 to A58)
+
+1. Agents cannot create tag names. A tag in a proposal must name an existing club tag. An unknown name is refused.
+2. Any connection can propose enchantment kinds. A club admin approves them (A25).
+3. An update or retire targets `enchantment_id`. An update changes only the keys given. A list field replaces the whole list.
+4. A retire is allowed when shops have lines for the enchantment. The lines stay. The review shows how many lines and items it affects.
+5. An update saves the enchantment, and the existing signal re-syncs its generated items (U211). The review shows the count.
+6. An enchanted item that exists is reused on approval. Undo leaves a reused item alone.
+7. A name clash with a hand-written item is refused at validate and at apply.
+8. Undo of a pre-enchanted stock line removes the stock line. The generated item stays.
+9. An award line takes `base_item_id`, `enchantment_id` and `enchantment_choice`. Eligibility is checked at propose and at confirm.
+10. `propose_shop` takes no enchantment lines. An enchanter shop in a bundle is `shops` plus a `stock` child with `shop_ref` and `enchantment_lines`.
+11. Enchantment kinds are always on. Enchantment lines follow the `shops` toggle.
+12. No MCP tool enchants or strips an item a character holds. A guard test checks this.
 
 ### Decisions made without the owner
 
