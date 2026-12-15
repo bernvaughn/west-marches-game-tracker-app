@@ -4520,3 +4520,11 @@ This round adds user stories for multiclassing. It is docs only: it changes no c
 ## Still open
 
 Nothing right now. Lore and the donate service are left for later (see Later).
+
+## Round 58: item tags as colored pills (2026-12-15)
+
+**U361 Item tags as colored pills.** As anyone looking at an item, I want its tags shown as colored pills everywhere, so they are easy to read and look the same. *(items)*
+- One shared pill partial shows item tags on the details pop-up and page, character item cards, both item pickers, the catalogue and the agent proposal page.
+- Every tag gets a stable default color from a small fixed palette with readable contrast. Color is never the only information.
+- A club admin picks a palette color, or resets to default, on the existing Item tags page.
+- Colors are per club. Acceptance: the same tag name in two clubs can have two colors.

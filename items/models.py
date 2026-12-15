@@ -9,6 +9,7 @@ from ledger.models import AppendOnlyManager, AppendOnlyModel, LedgerEntry
 from .leaves_behind import validate_leaves_behind_qty, validate_leaves_behind_target
 from .magic_types import MagicType
 from .rarity import GROUPS, MAGIC
+from .traits import PALETTE, default_color
 
 
 class Item(models.Model):
@@ -322,6 +323,7 @@ class ItemTag(models.Model):
         related_name="item_tags",
     )
     name = models.CharField(max_length=40)
+    color = models.CharField(max_length=10, blank=True, default="", choices=PALETTE)
     retired = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
 
@@ -343,6 +345,12 @@ class ItemTag(models.Model):
     def save(self, *args, **kwargs):
         self.name = self.name.strip()
         super().save(*args, **kwargs)
+
+    @property
+    def pill_color(self):
+        """The chosen palette key, or the stable default for the name (U361)."""
+
+        return self.color or default_color(self.name)
 
 
 class Enchantment(models.Model):
