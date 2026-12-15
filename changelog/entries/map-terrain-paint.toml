@@ -1,3 +1,2 @@
 summary = "Game masters can open Paint terrain from a map, pick several tiles and give them one terrain, or clear it, in one step."
 audience = "gm"
-stories = ["M22"]
