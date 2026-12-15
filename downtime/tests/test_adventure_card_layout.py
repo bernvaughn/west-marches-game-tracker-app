@@ -8,7 +8,7 @@ from accounts.models import Club, Membership
 from downtime import models, services
 from player_characters.models import Character, SelectedCharacter
 
-pytestmark = [pytest.mark.django_db, pytest.mark.story("U392")]
+pytestmark = [pytest.mark.django_db, pytest.mark.story("U393")]
 
 
 @pytest.fixture

@@ -50,6 +50,17 @@ class TemplateDetailView(StartingEquipmentBaseView):
     def get(self, request, club_slug, pk):
         template = self.get_club_template_or_404(pk=pk)
         context = self.get_template_context(template=template)
+        url_kwargs = {"club_slug": club_slug, "pk": template.pk}
+        context["header_actions"] = [
+            {
+                "url": reverse("starting_equipment:template_edit", kwargs=url_kwargs),
+                "label": "Edit",
+            },
+            {
+                "url": reverse("starting_equipment:template_delete", kwargs=url_kwargs),
+                "label": "Delete",
+            },
+        ]
         context["class_entries"] = template.class_entries.select_related(
             "template", "class_option"
         ).prefetch_related("lines__item")

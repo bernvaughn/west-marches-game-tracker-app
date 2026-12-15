@@ -4555,9 +4555,16 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Versioned static files are cached for a year, and HTML is not cached.
 - `docs/DEPLOY.md` gives the owner's steps, checks and rollback.
 
-## Round 64: adventure card with one Start Adventure button (2026-12-15)
+## Round 64: starting equipment template header (2026-12-15)
 
-**U392 One Start Adventure button and collapsible rewards.** As a player, I want an adventure card with one clear button and rewards I can open, so the card is clean and the confirm page reads in order. *(downtime)*
+**U392 Edit and Delete on a starting equipment template.** As a club admin, I want Edit and Delete buttons on a template page, so I can change or remove the template. *(starting_equipment)*
+- The header shows exactly Edit and Delete, and both links work.
+- The header shows no empty buttons.
+- A check stops any template passing `secondary` to the page header as text.
+
+## Round 65: adventure card with one Start Adventure button (2026-12-15)
+
+**U393 One Start Adventure button and collapsible rewards.** As a player, I want an adventure card with one clear button and rewards I can open, so the card is clean and the confirm page reads in order. *(downtime)*
 - An adventure card shows one Start Adventure button in place of "Take the job", and keeps the find-in-town icon.
 - Possible rewards sit in a closed details on the card and on the confirm page. Secret and hidden awards never show.
 - The confirm page is one column: heading, cost, rewards, then Start Adventure and Cancel.
