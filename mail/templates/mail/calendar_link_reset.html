@@ -1,0 +1,11 @@
+{% extends "mail/base.html" %}
+
+{% block content %}
+<p style="margin:0 0 16px 0;">An admin of <strong>{{ club.name }}</strong> reset the club calendar link.</p>
+
+<p style="margin:0 0 16px 0;">Your calendar app no longer gets new or changed sessions from the old link.</p>
+
+<p style="margin:0 0 16px 0;">Remove the old {{ club.name }} calendar subscription from your calendar app. Then sign in and open the club calendar page to subscribe again.</p>
+
+{% include "mail/email/_button.html" with href=calendar_url label="Open the club calendar" %}
+{% endblock %}

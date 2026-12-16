@@ -1,0 +1,3 @@
+summary = "Resetting the calendar link now shows a clear warning and can email every club member to subscribe again."
+audience = "admin"
+stories = ["U482"]

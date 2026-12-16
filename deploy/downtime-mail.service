@@ -1,14 +1,18 @@
 [Unit]
-Description=Downtime Market mail jobs
+Description=Downtime Market mail worker
 After=network.target
 
 [Service]
-Type=oneshot
+Type=simple
 User=deploy
 Group=deploy
 WorkingDirectory=/srv/app
 EnvironmentFile=/etc/downtime.env
-ExecStart=/srv/app/.venv/bin/python manage.py run_mail_jobs
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/app/.venv/bin/python manage.py mail_worker
+Restart=always
+RestartSec=5
+TimeoutStopSec=120
 StandardOutput=journal
 StandardError=journal
 
