@@ -9,12 +9,20 @@ Wizards of the Coast LLC owns the SRD. The text here is a short summary of it.
 Naming: a repeated feature name keeps the SRD heading the first time and gets " (level N)"
 after that, because a source may not repeat a name. "Subclass feature" rows of a class table
 belong to the subclass, not the class. Weapon training, spellcasting, spell lists and
-scaling numbers stay as text.
+scaling numbers stay as text, except the uses, recharge and level-table fields.
 """
 
 from character_options.srd import SrdClass, SrdFeature, SrdOption, SrdSubclass
 
 F = SrdFeature
+
+
+def _table(columns, *rows):
+    """Build a level table. Each row is (level, value, ...); a row holds until the next."""
+    return {
+        "columns": list(columns),
+        "rows": [{"level": r[0], "values": list(r[1:])} for r in rows],
+    }
 
 
 def _core(cls, saves, count, skills, text):
@@ -87,6 +95,17 @@ BARBARIAN = SrdClass(
             "As a Bonus Action out of Heavy armor, enter a Rage. You gain damage resistance, "
             "bonus Strength damage and Advantage on Strength checks and saves, but cannot "
             "cast spells. Uses and damage scale by level.",
+            recharge="long",
+            level_table=_table(
+                ["Rages", "Rage Damage"],
+                (1, "2", "+2"),
+                (3, "3", "+2"),
+                (6, "4", "+2"),
+                (9, "4", "+3"),
+                (12, "5", "+3"),
+                (16, "5", "+4"),
+                (17, "6", "+4"),
+            ),
         ),
         F(
             "Unarmored Defense",
@@ -99,6 +118,7 @@ BARBARIAN = SrdClass(
             1,
             "Use the mastery properties of two kinds of Simple or Martial Melee weapons. You "
             "can change one after a Long Rest. More kinds at higher levels.",
+            level_table=_table(["Weapon Mastery"], (1, "2"), (4, "3"), (10, "4")),
         ),
         F(
             "Danger Sense",
@@ -150,6 +170,7 @@ BARBARIAN = SrdClass(
             "When you use Reckless Attack, forgo Advantage on one Strength attack. If it "
             "hits, add 1d10 damage and one Brutal Strike effect: Forceful Blow or Hamstring "
             "Blow.",
+            level_table=_table(["Extra damage"], (9, "1d10"), (17, "2d10")),
         ),
         F(
             "Relentless Rage",
@@ -157,6 +178,7 @@ BARBARIAN = SrdClass(
             "If you drop to 0 Hit Points while Raging, make a DC 10 Constitution save to "
             "instead have Hit Points equal to twice your Barbarian level. The DC rises by 5 "
             "per use.",
+            recharge="short_or_long",
         ),
         _asi(12, "Ability Score Improvement (level 12)"),
         F(
@@ -170,6 +192,9 @@ BARBARIAN = SrdClass(
             "Regain all Rage uses when you roll Initiative, once per Long Rest. Your Rage "
             "lasts 10 minutes without extending and ends early only if Unconscious or in "
             "Heavy armor.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         _asi(16, "Ability Score Improvement (level 16)"),
         F(
@@ -222,6 +247,9 @@ BARBARIAN = SrdClass(
                     14,
                     "As a Bonus Action, frighten creatures in a 30-foot Emanation unless "
                     "they pass a Wisdom save. Once per Long Rest, or spend a Rage use.",
+                    uses_kind="fixed",
+                    uses_count=1,
+                    recharge="long",
                 ),
             ),
         ),
@@ -244,12 +272,36 @@ BARD = SrdClass(
             1,
             "As a Bonus Action, give a creature within 60 feet a die to add to a failed D20 "
             "Test within an hour. Uses equal your Charisma modifier. The die grows with level.",
+            uses_kind="ability",
+            uses_ability="charisma",
+            recharge="long",
+            level_table=_table(["Bardic Die"], (1, "d6"), (5, "d8"), (10, "d10"), (15, "d12")),
         ),
         F(
             "Spellcasting",
             1,
             "You prepare Bard spells and cast them with spell slots. Charisma is your "
             "spellcasting ability, and a Musical Instrument is your focus.",
+            level_table=_table(
+                ["Cantrips", "Prepared Spells"],
+                (1, "2", "4"),
+                (2, "2", "5"),
+                (3, "2", "6"),
+                (4, "3", "7"),
+                (5, "3", "9"),
+                (6, "3", "10"),
+                (7, "3", "11"),
+                (8, "3", "12"),
+                (9, "3", "14"),
+                (10, "4", "15"),
+                (11, "4", "16"),
+                (13, "4", "17"),
+                (15, "4", "18"),
+                (17, "4", "19"),
+                (18, "4", "20"),
+                (19, "4", "21"),
+                (20, "4", "22"),
+            ),
         ),
         F(
             "Expertise",
@@ -270,6 +322,7 @@ BARD = SrdClass(
             5,
             "Regain all Bardic Inspiration uses on a Short or Long Rest. You can also "
             "expend a spell slot to regain one use.",
+            recharge="short_or_long",
         ),
         F(
             "Countercharm",
@@ -360,6 +413,26 @@ CLERIC = SrdClass(
             1,
             "You prepare Cleric spells and cast them with spell slots. Wisdom is your "
             "spellcasting ability, and a Holy Symbol is your focus.",
+            level_table=_table(
+                ["Cantrips", "Prepared Spells"],
+                (1, "3", "4"),
+                (2, "3", "5"),
+                (3, "3", "6"),
+                (4, "4", "7"),
+                (5, "4", "9"),
+                (6, "4", "10"),
+                (7, "4", "11"),
+                (8, "4", "12"),
+                (9, "4", "14"),
+                (10, "5", "15"),
+                (11, "5", "16"),
+                (13, "5", "17"),
+                (15, "5", "18"),
+                (17, "5", "19"),
+                (18, "5", "20"),
+                (19, "5", "21"),
+                (20, "5", "22"),
+            ),
         ),
         F(
             "Divine Order",
@@ -385,6 +458,15 @@ CLERIC = SrdClass(
             "Use Channel Divinity twice, regaining one use on a Short Rest and all on a "
             "Long Rest. Divine Spark heals or harms with 1d8 plus Wisdom. Turn Undead "
             "frightens Undead within 30 feet.",
+            recharge="long",
+            level_table=_table(
+                ["Channel Divinity", "Divine Spark"],
+                (2, "2", "1d8"),
+                (6, "3", "1d8"),
+                (7, "3", "2d8"),
+                (13, "3", "3d8"),
+                (18, "4", "4d8"),
+            ),
         ),
         _subclass("Cleric"),
         _asi(4),
@@ -410,6 +492,7 @@ CLERIC = SrdClass(
                     "Add your Wisdom modifier to the damage of Cleric cantrips.",
                 ),
             ),
+            level_table=_table(["Divine Strike"], (7, "1d8"), (14, "2d8")),
         ),
         _asi(8, "Ability Score Improvement (level 8)"),
         F(
@@ -417,6 +500,9 @@ CLERIC = SrdClass(
             10,
             "As a Magic action, cast a Cleric spell of level 5 or lower without a slot or "
             "Material components. Usable once per Long Rest.",
+            uses_kind="fixed",
+            uses_count=1,
+            recharge="long",
         ),
         _asi(12, "Ability Score Improvement (level 12)"),
         F(
