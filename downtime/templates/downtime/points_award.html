@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static once %}
 {% block title %}Downtime points{% endblock %}
 {% block content %}
 {% url "downtime:play" request.club.slug as back_url %}
 {% include "components/page_header.html" with title="Downtime points" back_url=back_url back_label="Back to downtime" %}
-<form method="post" class="wm-form">
+<form method="post" class="wm-form" data-submit-once>
   {% csrf_token %}
+  {% once_token %}
   {{ form.non_field_errors }}
   <h2 class="h6">Characters</h2>
   {{ form.characters.errors }}
