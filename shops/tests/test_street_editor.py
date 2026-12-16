@@ -981,3 +981,16 @@ def test_non_admin_cannot_access_editor(role, request, club, login):
     user = request.getfixturevalue(role)
     assert login(user).get(u(club)).status_code == 403
     assert login(user).post(u(club), {"place_order": []}).status_code == 403
+
+
+@pytest.mark.story("U243")
+def test_get_gap_rows_use_gap_not_absolute_position(club_admin_client, club):
+    club.street_min_gap = 0
+    club.street_max_gap = 3
+    club.save()
+    Shop.objects.create(club=club, name="Alpha", street_position=0)
+    Quest.objects.create(club=club, name="Middle quest", street_position=2)
+    Shop.objects.create(club=club, name="Bravo", street_position=4)
+    page = club_admin_client.get(u(club))
+    rows = page.context["gap_rows"]
+    assert [r["gap"] for r in rows] == [0, 1, 1, 0, 0]

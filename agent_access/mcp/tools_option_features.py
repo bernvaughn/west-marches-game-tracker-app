@@ -40,6 +40,11 @@ def propose_option_feature(
     choice_from: list[str] | None = None,
     options: list[dict[str, str]] | None = None,
     class_role: str = "any",
+    uses_kind: str = "",
+    uses_count: int = 0,
+    uses_ability: str = "",
+    recharge: str = "",
+    level_table: dict[str, Any] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -60,6 +65,14 @@ def propose_option_feature(
     `options` is a list of {name, description} for choice_kind option.
     `class_role` is any, first (first class only) or added (added by
     multiclassing). It is only allowed on a class feature.
+    `uses_kind` is blank (no uses), fixed, proficiency (the proficiency bonus)
+    or ability (an ability modifier, at least 1). `uses_count` is 1 to 20 for
+    fixed and 0 for the others. `uses_ability` is an ability key and only for
+    kind ability. `recharge` is blank, short, long, short_or_long or dawn.
+    `level_table` is {} for none, else {"columns": [names], "rows": [{"level":
+    n, "values": [text]}]}: 1 to 12 columns with unique names of 1 to 30 chars,
+    1 to 20 rows with levels 1 to 20 that rise, and one text value of 0 to 20
+    chars per column.
     character_options.rules.validate_feature is the shared check.
 
     Limits: name 80 chars, description 4000 chars, option description 1000
@@ -85,6 +98,11 @@ def propose_option_feature(
             "choice_from": choice_from,
             "options": options,
             "class_role": class_role,
+            "uses_kind": uses_kind,
+            "uses_count": uses_count,
+            "uses_ability": uses_ability,
+            "recharge": recharge,
+            "level_table": level_table,
         },
         note,
         idempotency_key,
@@ -108,6 +126,11 @@ def propose_option_feature_update(
     choice_from: list[str] | None = None,
     options: list[dict[str, str]] | None = None,
     class_role: str | None = None,
+    uses_kind: str | None = None,
+    uses_count: int | None = None,
+    uses_ability: str | None = None,
+    recharge: str | None = None,
+    level_table: dict[str, Any] | None = None,
     note: str = "",
     idempotency_key: str = "",
 ) -> dict[str, Any]:
@@ -129,6 +152,14 @@ def propose_option_feature_update(
     `options` is a list of {name, description} for choice_kind option.
     `class_role` is any, first (first class only) or added (added by
     multiclassing). It is only allowed on a class feature.
+    `uses_kind` is blank (no uses), fixed, proficiency (the proficiency bonus)
+    or ability (an ability modifier, at least 1). `uses_count` is 1 to 20 for
+    fixed and 0 for the others. `uses_ability` is an ability key and only for
+    kind ability. `recharge` is blank, short, long, short_or_long or dawn.
+    `level_table` is {} for none, else {"columns": [names], "rows": [{"level":
+    n, "values": [text]}]}: 1 to 12 columns with unique names of 1 to 30 chars,
+    1 to 20 rows with levels 1 to 20 that rise, and one text value of 0 to 20
+    chars per column. Send {} to clear the table.
     character_options.rules.validate_feature is the shared check.
 
     Limits: name 80 chars, description 4000 chars, option description 1000
@@ -153,6 +184,11 @@ def propose_option_feature_update(
             "choice_from": choice_from,
             "options": options,
             "class_role": class_role,
+            "uses_kind": uses_kind,
+            "uses_count": uses_count,
+            "uses_ability": uses_ability,
+            "recharge": recharge,
+            "level_table": level_table,
         },
         note,
         idempotency_key,
