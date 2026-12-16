@@ -10,6 +10,7 @@
 <form method="post" class="wm-form">
   {% csrf_token %}
   {{ form }}
+  <p class="text-muted small">A calendar feed they already subscribed to keeps working until you reset the feed link.</p>
   <div class="wm-form-actions">
     <a class="btn btn-outline-secondary" href="{{ people_url }}">Cancel</a>
     <button class="btn btn-danger" type="submit">Deactivate</button>

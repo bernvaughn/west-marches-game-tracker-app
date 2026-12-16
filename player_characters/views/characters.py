@@ -161,6 +161,8 @@ class IndexView(ClubScopedMixin, View):
         characters = prefetch_classes(
             self.get_club_queryset(Character).not_archived().select_related("owner__user")
         )
+        if not admin:
+            characters = characters.present()
         if status == "living":
             characters = characters.living()
         elif status == "dead":

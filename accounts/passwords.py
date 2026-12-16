@@ -61,6 +61,9 @@ def get_or_create_member(
         )
         if membership.deactivated_at is not None:
             membership.reactivate()
+            membership.is_club_admin = is_club_admin
+            membership.is_game_master = is_game_master
+            membership.save(update_fields=["is_club_admin", "is_game_master"])
         WhitelistEntry.objects.get_or_create(club=club, email=email)
     return membership, temp
 

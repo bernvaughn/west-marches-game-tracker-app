@@ -74,6 +74,9 @@ class EmailRSVPView(View):
         else:
             return None
 
+        if membership.deactivated_at is not None:
+            return None
+
         return {
             "session": session,
             "membership": membership,

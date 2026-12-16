@@ -438,7 +438,7 @@ def message_give(request, club_slug, pk, kind):
     post = request.method == "POST"
     data = request.POST if post else None
     kwargs = {
-        "characters_qs": club_queryset(request, Character).order_by("name"),
+        "characters_qs": club_queryset(request, Character).present().order_by("name"),
         "message": msg,
     }
     if kind == "map":

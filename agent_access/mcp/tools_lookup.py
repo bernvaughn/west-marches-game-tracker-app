@@ -65,7 +65,9 @@ def list_characters(ctx, search: str = "", include_archived: bool = False) -> di
     By default archived characters are excluded. Pass `include_archived=true`
     to include them.
     """
-    qs = prefetch_classes(Character.objects.for_club(ctx.club).select_related("owner__user"))
+    qs = prefetch_classes(
+        Character.objects.for_club(ctx.club).present().select_related("owner__user")
+    )
     if not include_archived:
         qs = qs.not_archived()
     search = (search or "").strip()

@@ -60,7 +60,9 @@ def can_reset_password(actor, target):
         return True
     if target.is_superuser:
         return False
-    target_clubs = set(Membership.objects.filter(user=target).values_list("club_id", flat=True))
+    target_clubs = set(
+        Membership.objects.current().filter(user=target).values_list("club_id", flat=True)
+    )
     if not target_clubs:
         return False
     admin_clubs = set(

@@ -48,7 +48,9 @@ password_change = login_required(ClearFlagPasswordChangeView.as_view())
     html_429=True,
 )
 def reset_password(request, club_slug, membership_id):
-    membership = club_get_object_or_404(request, Membership, pk=membership_id)
+    membership = club_get_object_or_404(
+        request, Membership, pk=membership_id, deactivated_at__isnull=True
+    )
     if not can_reset_password(request.user, membership.user):
         raise PermissionDenied
     if request.method == "POST":

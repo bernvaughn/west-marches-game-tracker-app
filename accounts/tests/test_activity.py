@@ -8,7 +8,7 @@ from accounts import activity
 from accounts.models import Club, Membership, User
 from accounts.passwords import get_or_create_member
 from accounts.plan_limits import usage
-from play_sessions.models import PlaySession, SessionAttendance
+from play_sessions.models import PlayerRSVP, PlaySession, SessionAttendance
 from player_characters.models import Character
 
 pytestmark = pytest.mark.django_db
@@ -135,3 +135,34 @@ def test_admin_cannot_deactivate_self_and_other_clubs_are_out_of_reach(club, cli
     assert admin.deactivated_at is None
     url = reverse("accounts:member_deactivate", args=[club.slug, other.pk])
     assert client.post(url, {"reason": "left"}).status_code == 404
+
+
+@pytest.mark.story("U397")
+def test_accepting_a_transfer_and_readding_bring_a_player_back(club):
+    player = member(club, "back")
+    Membership.objects.filter(pk=player.pk).update(deactivated_at=ago(1))
+    get_or_create_member(club, player.user.email, is_game_master=True)
+    player.refresh_from_db()
+    assert player.deactivated_at is None and player.is_game_master
+
+
+@pytest.mark.story("U397")
+def test_deactivated_member_cannot_be_given_roles(club, client):
+    admin = member(club, "boss", is_club_admin=True)
+    gone = member(club, "gone")
+    Membership.objects.filter(pk=gone.pk).update(deactivated_at=ago(1))
+    client.force_login(admin.user)
+    url = reverse("accounts:member_roles", args=[club.slug, gone.pk])
+    assert client.post(url, {"is_club_admin": "on"}).status_code == 404
+
+
+@pytest.mark.story("U396")
+def test_answers_given_by_someone_else_are_not_activity(club):
+    boss, absent = member(club, "boss", is_club_admin=True), member(club, "absent")
+    played(club, absent, session(club, 30))
+    session(club, 20)
+    recent = session(club, 10)
+    PlayerRSVP.objects.create(session=recent, member=absent, answer="no", answered_by=boss.user)
+    assert status(club, absent) == activity.INACTIVE
+    PlayerRSVP.objects.filter(member=absent).update(answered_by=absent.user)
+    assert status(club, absent) == activity.ACTIVE

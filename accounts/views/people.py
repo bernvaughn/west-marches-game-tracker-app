@@ -257,7 +257,7 @@ class _LastAdmin(Exception):
 @club_admin_required
 @require_http_methods(["GET", "POST"])
 def member_roles(request, club_slug, pk):
-    membership = club_get_object_or_404(request, Membership, pk=pk)
+    membership = club_get_object_or_404(request, Membership, pk=pk, deactivated_at__isnull=True)
     who = membership.user.display_name or membership.user.email
 
     if request.method == "POST":
@@ -266,7 +266,7 @@ def member_roles(request, club_slug, pk):
             try:
                 with transaction.atomic():
                     memberships = list(
-                        Membership.objects.select_for_update().filter(club=request.club)
+                        Membership.objects.current().select_for_update().filter(club=request.club)
                     )
                     target = next(m for m in memberships if m.pk == membership.pk)
                     was_admin = target.is_club_admin
@@ -338,18 +338,24 @@ def member_deactivate(request, club_slug, pk):
         error = f"{who} is already deactivated."
     form = DeactivateForm(request.POST or None)
     if request.method == "POST" and not error and form.is_valid():
-        # Roles are cleared so every admin and game master check stops at once. The acting
-        # admin cannot be the target, so the club keeps at least one admin.
-        Membership.objects.filter(pk=membership.pk).update(
-            deactivated_at=timezone.now(),
-            deactivated_by=request.user,
-            deactivated_reason=form.cleaned_data["reason"],
-            deactivated_note=form.cleaned_data["note"],
-            is_club_admin=False,
-            is_game_master=False,
-        )
-        messages.success(request, f"{who} was deactivated.")
-        return redirect("accounts:index", club_slug=request.club.slug)
+        # Roles are cleared so every admin and game master check stops at once.
+        with transaction.atomic():
+            current = Membership.objects.current().select_for_update().filter(club=request.club)
+            admins = {m.pk for m in current if m.is_club_admin}
+            if admins == {membership.pk}:
+                error = "This club needs at least one club admin."
+            else:
+                current.filter(pk=membership.pk).update(
+                    deactivated_at=timezone.now(),
+                    deactivated_by=request.user,
+                    deactivated_reason=form.cleaned_data["reason"],
+                    deactivated_note=form.cleaned_data["note"],
+                    is_club_admin=False,
+                    is_game_master=False,
+                )
+        if not error:
+            messages.success(request, f"{who} was deactivated.")
+            return redirect("accounts:index", club_slug=request.club.slug)
     ctx = {"form": form, "who": who, "error": error}
     return render(request, "accounts/people/deactivate.html", ctx)
 

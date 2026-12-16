@@ -59,7 +59,15 @@ def month_grid(club, year, month, today):
     sessions = (
         PlaySession.objects.for_club(club)
         .filter(starts_at__gte=start_utc, starts_at__lte=end_utc)
-        .annotate(yes_count=Count("player_rsvps", filter=Q(player_rsvps__answer="yes")))
+        .annotate(
+            yes_count=Count(
+                "player_rsvps",
+                filter=Q(
+                    player_rsvps__answer="yes",
+                    player_rsvps__member__deactivated_at__isnull=True,
+                ),
+            )
+        )
         .order_by("starts_at")
     )
     by_date = {}
@@ -98,7 +106,15 @@ def upcoming_list(club, year, month, today, exclude_ids=None):
     qs = (
         PlaySession.objects.for_club(club)
         .filter(starts_at__gte=start_utc, starts_at__lte=end_utc)
-        .annotate(yes_count=Count("player_rsvps", filter=Q(player_rsvps__answer="yes")))
+        .annotate(
+            yes_count=Count(
+                "player_rsvps",
+                filter=Q(
+                    player_rsvps__answer="yes",
+                    player_rsvps__member__deactivated_at__isnull=True,
+                ),
+            )
+        )
         .order_by("starts_at")
     )
     if exclude_ids:
@@ -124,7 +140,15 @@ def next_session(club, now):
         PlaySession.objects.for_club(club)
         .filter(cancelled=False)
         .filter(Q(starts_at__gte=now) | Q(ends_at__gte=now))
-        .annotate(yes_count=Count("player_rsvps", filter=Q(player_rsvps__answer="yes")))
+        .annotate(
+            yes_count=Count(
+                "player_rsvps",
+                filter=Q(
+                    player_rsvps__answer="yes",
+                    player_rsvps__member__deactivated_at__isnull=True,
+                ),
+            )
+        )
         .order_by("starts_at")
     )
     session = qs.first()

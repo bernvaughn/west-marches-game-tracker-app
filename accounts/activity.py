@@ -1,6 +1,6 @@
 """Who is new, active, inactive or deactivated in a club. Computed, never stored."""
 
-from django.db.models import Case, IntegerField, Max, Q, Value, When
+from django.db.models import Case, F, IntegerField, Max, Q, Value, When
 from django.utils import timezone
 
 NEW = "new"
@@ -42,13 +42,21 @@ def _activity(club):
     from play_sessions.models import PlayerRSVP, SessionAttendance
 
     sources = [
-        PlayerRSVP.objects.for_club(club).values_list("member_id").annotate(Max("answered_at")),
+        # Only what the player did: not a GM answering for them, or a buyer at their stall.
+        PlayerRSVP.objects.for_club(club)
+        .filter(Q(answered_by=F("member__user")) | Q(answered_by__isnull=True))
+        .values_list("member_id")
+        .annotate(Max("answered_at")),
         LedgerEntry.objects.filter(
-            club=club, kind__in=[LedgerEntry.Kind.PURCHASE, LedgerEntry.Kind.PLAYER_SHOP]
+            club=club,
+            kind__in=[LedgerEntry.Kind.PURCHASE, LedgerEntry.Kind.PLAYER_SHOP],
+            created_by=F("character__owner__user"),
         )
         .values_list("character__owner_id")
         .annotate(Max("created")),
-        DowntimePointEntry.objects.filter(character__club=club, delta__lt=0)
+        DowntimePointEntry.objects.filter(
+            character__club=club, delta__lt=0, created_by=F("character__owner__user")
+        )
         .values_list("character__owner_id")
         .annotate(Max("created")),
     ]

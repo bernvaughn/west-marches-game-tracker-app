@@ -68,7 +68,13 @@ def active_characters(club, session=None):
             SessionAttendance.objects.filter(session=session).values_list("character_id", flat=True)
         )
         for c in qs:
-            if c.pk in attended_pks and c not in chars:
+            left_later = (
+                c.owner is not None
+                and c.owner.deactivated_at is not None
+                and c.owner.deactivated_at > session.starts_at
+                and not (c.is_archived or c.is_dead)
+            )
+            if (c.pk in attended_pks or left_later) and c not in chars:
                 chars.append(c)
     return chars
 
