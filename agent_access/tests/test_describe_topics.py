@@ -1,4 +1,4 @@
-"""describe_mcp accepts topic and tool (stories A84, A85)."""
+"""describe_mcp accepts topic and tool (stories A85, A86)."""
 
 import json
 
@@ -29,7 +29,7 @@ def ctx(club):
     return c
 
 
-@pytest.mark.story("A84")
+@pytest.mark.story("A85")
 def test_topics_cover_registered_tools_once():
     registered = {t.name for t in async_to_sync(server.list_tools)()}
     listed = [n for spec in TOPICS.values() for n in spec[2]]
@@ -37,14 +37,14 @@ def test_topics_cover_registered_tools_once():
     assert set(listed) == registered
 
 
-@pytest.mark.story("A84")
+@pytest.mark.story("A85")
 def test_topic_features_match_tool_features():
     for spec in TOPICS.values():
         for name in spec[2]:
             assert TOOL_FEATURES.get(name) == spec[1], name
 
 
-@pytest.mark.story("A84")
+@pytest.mark.story("A85")
 def test_sizes_under_target(ctx):
     assert _size(describe_index(ctx)) < INDEX_LIMIT
     full = describe_all(ctx)
@@ -54,7 +54,7 @@ def test_sizes_under_target(ctx):
     assert keys == set(full) - {"tools"}
 
 
-@pytest.mark.story("A85")
+@pytest.mark.story("A86")
 def test_every_topic_under_limit_and_keys_equal(describe_via_mcp, gm_connection, ctx):
     _, secret = gm_connection
     full = describe_all(ctx)
@@ -68,7 +68,7 @@ def test_every_topic_under_limit_and_keys_equal(describe_via_mcp, gm_connection,
             assert data[key] == full[key]
 
 
-@pytest.mark.story("A85")
+@pytest.mark.story("A86")
 def test_tool_entry_equals_describe_all(describe_via_mcp, gm_connection, ctx):
     _, secret = gm_connection
     for entry in describe_all(ctx)["tools"]:
@@ -77,7 +77,7 @@ def test_tool_entry_equals_describe_all(describe_via_mcp, gm_connection, ctx):
         assert data["tool"] == entry
 
 
-@pytest.mark.story("A85")
+@pytest.mark.story("A86")
 def test_topic_tool_has_summary_only(describe_via_mcp, gm_connection):
     _, secret = gm_connection
     _, data = describe_via_mcp(secret, topic="items")
@@ -87,7 +87,7 @@ def test_topic_tool_has_summary_only(describe_via_mcp, gm_connection):
     assert "\n\n" not in short["description"]
 
 
-@pytest.mark.story("A85")
+@pytest.mark.story("A86")
 def test_alias_and_errors(describe_via_mcp, gm_connection):
     _, secret = gm_connection
     err, data = describe_via_mcp(secret, topic=" Starting Equipment ")
@@ -100,7 +100,7 @@ def test_alias_and_errors(describe_via_mcp, gm_connection):
     assert err and "not both" in res["content"][0]["text"]
 
 
-@pytest.mark.story("A85")
+@pytest.mark.story("A86")
 def test_feature_off_hidden(describe_via_mcp, gm_connection, club):
     _, secret = gm_connection
     set_feature(club, "shops", False)
