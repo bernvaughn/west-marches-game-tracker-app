@@ -519,14 +519,16 @@ def describe_all(ctx) -> dict[str, Any]:
 
     # 16. Bundle rule in words
     bundle_rule = (
-        "propose_bundle takes one child list of at most 25 children: character_options "
+        "propose_bundle takes one child list of at most 25 children: new_tags (new tags that "
+        "items and enchantments in the bundle may use), character_options "
         "(club admin only: new or changed species, classes and backgrounds; a starting "
         "class or background entry in the bundle may name the new option), item_retires, "
         "item_updates, items (new items), enchantment_retires, enchantment_updates, "
         "enchantments, enchanted_items, shops, stock, at most one rotation, at most "
         "one downtime action, at most one quest, and starting_entries. Children apply in order: "
-        "item retires, then item updates, then new items, then enchantment retires, "
-        "enchantment updates, new enchantments and enchanted items, then shops, stock, the "
+        "new tags, character options, item retires, then item updates, then new items, "
+        "then enchantment retires, enchantment updates, new enchantments and enchanted items, "
+        "then shops, stock, the "
         "rotation, the action, the quest, and starting entries. Validation checks that a name "
         "freed by an earlier retire or rename can be reused by a later update or new "
         'item: retiring "Rope" and renaming "Hempen rope (50 ft)" to "Rope" in one '
@@ -683,6 +685,9 @@ TOPICS: dict[str, tuple[str, str | None, tuple[str, ...], tuple[str, ...]]] = {
             "propose_item",
             "propose_item_update",
             "propose_item_retire",
+            "propose_tag",
+            "propose_tag_retire",
+            "propose_tag_delete",
         ),
         (
             "coin_range_rule",

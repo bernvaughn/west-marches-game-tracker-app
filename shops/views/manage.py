@@ -27,8 +27,8 @@ from shops.services import (
     set_street_layout,
 )
 from shops.street_kinds import street_kind_enabled
-from shops.town import town_places
-from shops.views.browse import STREET_ROW, effective_gaps, street_lots, street_stalls
+from shops.town import slot_gap, town_places
+from shops.views.browse import STREET_ROW, street_lots, street_stalls
 from shops.views.manage_enchantments import line_rows
 
 PLACE_KINDS = ("shop", "quest", "downtime", "cartographer", "graveyard")
@@ -152,24 +152,15 @@ def street_editor(request, club_slug):
 
     # Build gap_rows for template: one row per place (all kinds)
     shop_places = [p.obj for p in places if p.kind == "shop"]
-    gaps = effective_gaps(
-        shop_places,
-        min_gap=min_gap,
-        max_gap=max_gap,
-    )
-    gap_index = 0
+    prev_position = -1
     gap_rows = []
     fixture_forms = {}
 
-    for place in places:
-        if place.kind == "shop":
-            gap = gaps[gap_index] if gap_index < len(gaps) else 0
-            slot_min_gap = 0 if gap_index == 0 else min_gap
-            gap_index += 1
-        else:
-            # For non-shop places, use their current position-based gap
-            gap = place.position if place.position is not None else 0
-            slot_min_gap = 0
+    for row_index, place in enumerate(places):
+        position = place.position if place.position is not None else prev_position + 1
+        gap = slot_gap(position, prev_position, min_gap=min_gap, max_gap=max_gap)
+        slot_min_gap = 0 if row_index == 0 else min_gap
+        prev_position = position
 
         gap_rows.append(
             {

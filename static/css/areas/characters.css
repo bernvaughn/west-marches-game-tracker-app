@@ -372,3 +372,28 @@
 
 .wm-sheet-item-tags { margin-top: 0.25rem; }
 .wm-inventory-divider td { padding: 0; height: 0; border-top: 2px solid var(--wm-text-muted); }
+
+/* U511: stats cards. Level rows and bars. */
+.wm-stats-level {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--wm-space-3);
+  row-gap: var(--wm-space-1);
+  align-items: center;
+  margin-bottom: var(--wm-space-2);
+}
+.wm-stats-level-count { color: var(--wm-text-muted); text-align: end; }
+.wm-stats-bar {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  accent-color: var(--wm-accent);
+  border: 1px solid var(--wm-border);
+  border-radius: var(--wm-radius-sm, 3px);
+  background: var(--wm-neutral-bg);
+  overflow: hidden;
+}
+.wm-stats-bar::-webkit-progress-bar { background: var(--wm-neutral-bg); }
+.wm-stats-bar::-webkit-progress-value { background: var(--wm-accent); }
+.wm-stats-bar::-moz-progress-bar { background: var(--wm-accent); }

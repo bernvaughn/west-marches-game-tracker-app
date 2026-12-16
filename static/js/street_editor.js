@@ -317,13 +317,13 @@
   var dropped = false;
 
   grid.addEventListener("dragstart", function (evt) {
-    var lot = evt.target.closest("[data-lot]");
+    var lot = evt.target.closest("[data-lot='place']");
     if (!lot) {
       evt.preventDefault();
       return;
     }
     dragged = lot;
-    draggedIdx = Array.from(grid.querySelectorAll("[data-lot]")).indexOf(lot);
+    draggedIdx = order.indexOf(lot.dataset.placeKey);
     dropped = false;
     lot.classList.add("wm-dragging");
     evt.dataTransfer.effectAllowed = "move";
