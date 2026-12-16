@@ -20,16 +20,16 @@ def test_case_insensitive_uniqueness_per_club(club):
 
 @pytest.mark.django_db
 def test_same_name_allowed_in_two_clubs(club, other_club):
-    ItemTag.objects.create(club=club, name="Weapon")
-    ItemTag.objects.create(club=other_club, name="Weapon")
-    assert ItemTag.objects.filter(club=club, name="Weapon").count() == 1
-    assert ItemTag.objects.filter(club=other_club, name="Weapon").count() == 1
+    ItemTag.objects.create(club=club, name="weapon")
+    ItemTag.objects.create(club=other_club, name="weapon")
+    assert ItemTag.objects.filter(club=club, name="weapon").count() == 1
+    assert ItemTag.objects.filter(club=other_club, name="weapon").count() == 1
 
 
 @pytest.mark.django_db
 def test_name_saved_trimmed(club):
-    tag = ItemTag.objects.create(club=club, name="  Weapon  ")
-    assert tag.name == "Weapon"
+    tag = ItemTag.objects.create(club=club, name="  weapon  ")
+    assert tag.name == "weapon"
 
 
 @pytest.mark.django_db

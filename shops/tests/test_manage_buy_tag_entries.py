@@ -21,7 +21,7 @@ def admin_client(club_admin, login):
 
 @pytest.fixture
 def gem(club):
-    return ItemTag.objects.create(club=club, name="Gem")
+    return ItemTag.objects.create(club=club, name="gem")
 
 
 @pytest.mark.parametrize("pct, expected", [("80", 80), ("", None)])
@@ -43,7 +43,7 @@ def test_blank_percent_shows_default_and_note(admin_client, club, shop, gem):
     ShopBuyTagEntry.objects.create(shop=shop, tag=gem)
     html = admin_client.get(u("manage_edit", club, shop.pk)).content.decode()
     assert "Default on a tag" in html
-    assert "Gem" in html
+    assert "gem" in html
 
 
 def test_duplicate_refused(admin_client, club, shop, gem):
