@@ -4,6 +4,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from items.pack_seeding import PACKS, PackSeedingError, seed_pack_containers
 
 __all__ = ["PACKS", "Command"]
@@ -51,6 +52,8 @@ class Command(BaseCommand):
             if dry_run:
                 transaction.set_rollback(True)
                 self.stdout.write(self.style.WARNING("Dry run complete - rolled back"))
+            else:
+                record_catch_up(club, "seed_pack_containers")
 
         self.stdout.write("")
         self.stdout.write("Summary:")

@@ -19,6 +19,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from items.enchantment_seed import seed_club_enchantments
 
 
@@ -79,6 +80,8 @@ class Command(BaseCommand):
                 if not apply_changes:
                     transaction.set_rollback(True)
                     self.stdout.write(self.style.WARNING("Dry run complete - rolled back"))
+                else:
+                    record_catch_up(club, "seed_enchantments")
 
             total_created += len(result.enchantments_created)
             total_already += len(result.already_present)
