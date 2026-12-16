@@ -294,3 +294,41 @@ def test_links_srd_credit_and_layout_markup(club, club_admin, login, sources):
     html = c.get(url("list", club, "species", species)).content.decode()
     assert SRD_ATTRIBUTION.split(" available")[0][:20] in html
     assert 'aria-label="Move Srd up"' in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U455")
+def test_class_feature_list_names_active_subclasses(club, club_admin, login, fighter):
+    make(club, "character_class", fighter, name="Archetype", choice_kind="subclass", choice_count=1)
+    Subclass.objects.create(club=club, character_class=fighter, name="Champion", sort_order=1)
+    Subclass.objects.create(club=club, character_class=fighter, name="Hidden", is_active=False)
+    Subclass.objects.create(club=club, character_class=fighter, name="Old", edition="2014")
+    c = login(club_admin)
+    html = c.get(url("list", club, "classes", fighter)).content.decode()
+    assert "Subclasses: Old, Champion" in html
+    assert "Hidden" not in html
+    Subclass.objects.all().delete()
+    html = c.get(url("list", club, "classes", fighter)).content.decode()
+    assert "No active subclass for this edition yet" in html
+
+
+@pytest.mark.django_db
+@pytest.mark.story("U455")
+def test_class_feature_list_subclass_queries_stay_flat(
+    club, club_admin, login, fighter, django_assert_max_num_queries
+):
+    c = login(club_admin)
+    Subclass.objects.create(club=club, character_class=fighter, name="Champion")
+    make(club, "character_class", fighter, name="A0", choice_kind="subclass", choice_count=1)
+    link = url("list", club, "classes", fighter)
+    c.get(link)
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    with CaptureQueriesContext(connection) as one:
+        c.get(link)
+    for i in range(1, 6):
+        make(club, "character_class", fighter, name=f"A{i}", level=i + 1, choice_kind="subclass")
+    with CaptureQueriesContext(connection) as many:
+        c.get(link)
+    assert len(many) == len(one)

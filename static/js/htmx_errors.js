@@ -69,3 +69,39 @@ function showModalError(evt) {
 }
 document.addEventListener("htmx:responseError", showModalError);
 document.addEventListener("htmx:sendError", showModalError);
+
+const TOAST_COPY = {
+  network: "Could not reach the server. Check your connection and try again.",
+  403: "You do not have permission to do that.",
+  404: "That item no longer exists. Reload the page.",
+  429: "Too many attempts. Wait a moment and try again.",
+  other: "Something went wrong. Reload the page and try again.",
+};
+
+/** Show a toast when a request outside the modal fails. */
+function showErrorToast(evt) {
+  const detail = evt.detail || {};
+  const target = detail.target;
+  if (target && target.matches && target.matches("#app-modal .modal-content")) {
+    return;
+  }
+  if (typeof window.wmShowToast !== "function") {
+    return;
+  }
+  const status = detail.xhr ? detail.xhr.status : 0;
+  if (evt.type !== "htmx:sendError" && status === 400) {
+    const elt = detail.elt;
+    if (elt && elt.closest && elt.closest("[data-swap-on-400]")) {
+      return;
+    }
+  }
+  let copy = TOAST_COPY.other;
+  if (evt.type === "htmx:sendError" || !status) {
+    copy = TOAST_COPY.network;
+  } else if (TOAST_COPY[status]) {
+    copy = TOAST_COPY[status];
+  }
+  window.wmShowToast(copy, "danger");
+}
+document.addEventListener("htmx:responseError", showErrorToast);
+document.addEventListener("htmx:sendError", showErrorToast);

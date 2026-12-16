@@ -1,0 +1,25 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server error - Downtime Market</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'vendor/bootswatch-5.3.3/journal/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+</head>
+<body>
+<main id="main" class="wm-main">
+  <div class="container py-5">
+    <header class="wm-page-header"><h1>Server error</h1></header>
+    <div class="card wm-card">
+      <div class="card-body">
+        <p>Something broke on our side. Try again in a minute.</p>
+        <p class="mb-0"><a href="/" class="btn btn-primary">Back to home</a></p>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
