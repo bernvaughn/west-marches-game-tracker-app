@@ -1,0 +1,4 @@
+summary = "An agent can put subclasses, feats and their features in one bundle, so one approval adds a whole class."
+audience = "admin"
+stories = ["A87"]
+agent_tools = ["propose_bundle"]
