@@ -4873,6 +4873,12 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Only a current game master or club admin of a club that is not archived can register a client. One person gets 10 registrations or changes an hour.
 - The consent page shows the redirect host, says to approve only if you started the connection, and names another person who registered the client.
 
+**U481 The club owner keeps the club admin role.** As the club owner, I want only myself or a site admin to be able to remove my club admin role, so a co-admin cannot lock me out of the club. *(accounts)*
+- A co-admin who clears the owner's club admin box gets an error, and the role stays.
+- The roles form shows that box as disabled, with the reason, to people who cannot change it.
+- Any club admin can still change the owner's game master role.
+- The owner and site admins can change the owner's roles as before.
+
 **U484 OAuth settings follow RFC 9700.** As a club admin, I want agent sign-in to follow the current OAuth security rules, so a stolen token does little harm. *(agent_access)*
 - The password and implicit grants are off, and a token in the query string is refused.
 - Stored access and refresh tokens are kept as hashes only.

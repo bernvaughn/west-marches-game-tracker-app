@@ -269,3 +269,77 @@ def test_noop_on_club_with_no_admin_is_not_refused(club, site_admin, player, log
     assert resp.status_code == 204
     m.refresh_from_db()
     assert m.is_game_master and not m.is_club_admin
+
+
+def _owner(club, club_admin):
+    owner = User.objects.create_user("owner@example.com", password="pw", display_name="Owner")
+    Membership.objects.create(user=owner, club=club, is_club_admin=True, is_game_master=True)
+    club.owner = owner
+    club.save()
+    return owner
+
+
+@pytest.mark.story("U481")
+def test_co_admin_cannot_clear_owner_admin(club, club_admin, login):
+    owner = _owner(club, club_admin)
+    m = _mem(club, owner)
+    resp = login(club_admin).post(mr(club, m.pk), {"is_game_master": "on"}, HTTP_HX_REQUEST="true")
+    assert resp.status_code == 200
+    assert "The club owner is always a club admin." in resp.content.decode()
+    m.refresh_from_db()
+    assert m.is_club_admin
+
+
+@pytest.mark.story("U481")
+def test_co_admin_can_change_owner_game_master(club, club_admin, login):
+    owner = _owner(club, club_admin)
+    m = _mem(club, owner)
+    resp = login(club_admin).post(mr(club, m.pk), {"is_club_admin": "on"}, HTTP_HX_REQUEST="true")
+    assert resp.status_code == 204
+    m.refresh_from_db()
+    assert m.is_club_admin and not m.is_game_master
+
+
+@pytest.mark.story("U481")
+def test_owner_can_clear_own_admin_when_another_admin_exists(club, club_admin, login):
+    owner = _owner(club, club_admin)
+    m = _mem(club, owner)
+    resp = login(owner).post(mr(club, m.pk), {"is_game_master": "on"}, HTTP_HX_REQUEST="true")
+    assert resp.status_code == 204
+    m.refresh_from_db()
+    assert not m.is_club_admin
+
+
+@pytest.mark.story("U481")
+def test_site_admin_can_clear_owner_admin(club, club_admin, site_admin, login):
+    owner = _owner(club, club_admin)
+    m = _mem(club, owner)
+    resp = login(site_admin).post(mr(club, m.pk), {"is_game_master": "on"}, HTTP_HX_REQUEST="true")
+    assert resp.status_code == 204
+    m.refresh_from_db()
+    assert not m.is_club_admin
+
+
+@pytest.mark.story("U481")
+def test_roles_form_locks_admin_box_for_co_admin_only(club, club_admin, login):
+    owner = _owner(club, club_admin)
+    m = _mem(club, owner)
+    html = login(club_admin).get(mr(club, m.pk), HTTP_HX_REQUEST="true").content.decode()
+    assert "disabled" in html
+    assert "The club owner is always a club admin." in html
+    assert 'type="hidden" name="is_club_admin"' in html
+    html = login(owner).get(mr(club, m.pk), HTTP_HX_REQUEST="true").content.decode()
+    assert "disabled" not in html
+    assert "The club owner is always a club admin." not in html
+
+
+@pytest.mark.story("U481")
+def test_co_admin_can_restore_owner_flag_already_cleared(club, club_admin, login):
+    owner = _owner(club, club_admin)
+    m = _mem(club, owner)
+    m.is_club_admin = False
+    m.save()
+    resp = login(club_admin).post(mr(club, m.pk), {"is_club_admin": "on"}, HTTP_HX_REQUEST="true")
+    assert resp.status_code == 204
+    m.refresh_from_db()
+    assert m.is_club_admin
