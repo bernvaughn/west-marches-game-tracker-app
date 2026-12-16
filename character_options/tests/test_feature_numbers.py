@@ -1,0 +1,106 @@
+"""Tests for the plain-text helpers for a feature's numbers."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from character_options import feature_numbers as fn
+
+TABLE = {
+    "columns": ["Energy dice"],
+    "rows": [
+        {"level": 3, "values": ["4d6"]},
+        {"level": 5, "values": ["6d8"]},
+    ],
+}
+WIDE = {
+    "columns": ["Energy dice", "Die"],
+    "rows": [
+        {"level": 3, "values": ["4d6", "d6"]},
+        {"level": 5, "values": ["6d8", ""]},
+    ],
+}
+
+
+def feature(**kw):
+    base = {"uses_kind": "", "uses_count": 0, "uses_ability": "", "recharge": ""}
+    return SimpleNamespace(**{**base, **kw})
+
+
+@pytest.mark.story("U449")
+def test_recharge_labels():
+    assert [fn.recharge_label(k) for k in ("short", "long", "short_or_long", "dawn", "")] == [
+        "short rest",
+        "long rest",
+        "short or long rest",
+        "dawn",
+        "",
+    ]
+
+
+@pytest.mark.story("U449")
+def test_uses_value():
+    assert fn.uses_value(feature(uses_kind="fixed", uses_count=3), 2, {}) == 3
+    assert fn.uses_value(feature(uses_kind="proficiency"), 4, {}) == 4
+    wis = feature(uses_kind="ability", uses_ability="wisdom")
+    assert fn.uses_value(wis, 2, {"wisdom": 16}) == 3
+    assert fn.uses_value(wis, 2, {"wisdom": 8}) == 1
+    assert fn.uses_value(wis, 2, {"wisdom": None}) is None
+    assert fn.uses_value(feature(), 2, {}) is None
+
+
+@pytest.mark.story("U449")
+def test_uses_line():
+    assert fn.uses_line(feature(uses_kind="fixed", uses_count=3, recharge="long"), 2, {}) == (
+        "3 uses, long rest"
+    )
+    assert fn.uses_line(feature(uses_kind="fixed", uses_count=1, recharge="dawn"), 2, {}) == (
+        "1 use, dawn"
+    )
+    assert fn.uses_line(feature(uses_kind="fixed", uses_count=3), 2, {}) == "3 uses"
+    assert fn.uses_line(feature(recharge="long"), 2, {}) == "Long rest"
+    assert fn.uses_line(feature(), 2, {}) == ""
+    wis = feature(uses_kind="ability", uses_ability="wisdom")
+    assert fn.uses_line(wis, 2, {"wisdom": None}) == "Uses: Wisdom modifier (at least 1)"
+    wis_long = feature(uses_kind="ability", uses_ability="wisdom", recharge="long")
+    assert fn.uses_line(wis_long, 2, {"wisdom": None}) == (
+        "Uses: Wisdom modifier (at least 1), long rest"
+    )
+    assert fn.uses_line(wis_long, 2, {"wisdom": 18}) == "4 uses, long rest"
+
+
+@pytest.mark.story("U449")
+def test_uses_summary():
+    assert fn.uses_summary(feature(uses_kind="fixed", uses_count=3)) == "3 uses"
+    assert fn.uses_summary(feature(uses_kind="fixed", uses_count=1)) == "1 use"
+    assert fn.uses_summary(feature(uses_kind="proficiency")) == "Proficiency bonus uses"
+    wis = feature(uses_kind="ability", uses_ability="wisdom", recharge="long")
+    assert fn.uses_summary(wis) == "Wisdom modifier uses (at least 1), long rest"
+    assert fn.uses_summary(feature(recharge="long")) == "Long rest"
+    assert fn.uses_summary(feature()) == ""
+
+
+@pytest.mark.story("U450")
+def test_level_row():
+    assert fn.level_row({}, 5) is None
+    assert fn.level_row(TABLE, 2) is None
+    assert fn.level_row(TABLE, 3)["values"] == ["4d6"]
+    assert fn.level_row(TABLE, 4)["values"] == ["4d6"]
+    assert fn.level_row(TABLE, 20)["values"] == ["6d8"]
+
+
+@pytest.mark.story("U450")
+def test_level_row_text():
+    assert fn.level_row_text(TABLE, fn.level_row(TABLE, 5)) == "Energy dice: 6d8"
+    assert fn.level_row_text(WIDE, fn.level_row(WIDE, 3)) == "Energy dice: 4d6 · Die: d6"
+    assert fn.level_row_text(WIDE, fn.level_row(WIDE, 5)) == "Energy dice: 6d8 · Die: —"
+    assert fn.level_row_text(TABLE, None) == ""
+
+
+@pytest.mark.story("U452")
+def test_table_summary():
+    assert fn.table_summary(TABLE) == "Energy dice: 4d6 at level 3, 6d8 at level 5"
+    assert fn.table_summary(WIDE) == (
+        "Level 3: Energy dice 4d6, Die d6; Level 5: Energy dice 6d8, Die —"
+    )
+    assert fn.table_summary({}) == ""

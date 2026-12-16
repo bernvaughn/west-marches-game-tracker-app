@@ -16,7 +16,7 @@ def other_color(name):
     return "purple" if default_color(name) != "purple" else "teal"
 
 
-def make_tagged(club, name="Thing", tags=(("Alpha", None), ("zeta", "purple"))):
+def make_tagged(club, name="Thing", tags=(("alpha", None), ("zeta", "purple"))):
     item = Item.objects.create(club=club, name=name, value_cp=10)
     for tag_name, color in tags:
         tag = make_item_tag(club, tag_name)
@@ -33,11 +33,11 @@ def search(client, club, q="Thing"):
 
 
 def assert_pills(html):
-    assert html.index("Alpha") < html.index("zeta")
-    assert f"wm-trait--{default_color('Alpha')}" in html
+    assert html.index("alpha") < html.index("zeta")
+    assert f"wm-trait--{default_color('alpha')}" in html
     assert "wm-trait--purple" in html
     assert 'aria-label="Tags"' in html
-    assert 'bg-secondary-subtle text-secondary-emphasis">Alpha' not in html
+    assert 'bg-secondary-subtle text-secondary-emphasis">alpha' not in html
 
 
 def test_item_picker(login, club, club_admin):

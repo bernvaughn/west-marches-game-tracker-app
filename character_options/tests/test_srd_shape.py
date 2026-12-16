@@ -51,6 +51,11 @@ def _feature_errors(label, features, allow_subclass_choice):
             "choice_count": feature.choice_count,
             "choice_from": list(feature.choice_from),
             "class_role": feature.class_role,
+            "uses_kind": feature.uses_kind,
+            "uses_count": feature.uses_count,
+            "uses_ability": feature.uses_ability,
+            "recharge": feature.recharge,
+            "level_table": feature.level_table or {},
         }
         errors += [f"{where}: {m}" for m in rules.feature_field_errors(fields).values()]
         if len(feature.description) > rules.SRD_SUMMARY_MAX:
@@ -127,6 +132,8 @@ def test_checker_reports_a_bad_module():
                     SrdFeature("Skills", 0, "x", grants_skills=("nope",)),
                     SrdFeature("Skills", 1, "x" * 500),
                     SrdFeature("Odd", 1, "x", class_role="sideways"),
+                    SrdFeature("Rage", 1, "x", uses_kind="fixed", uses_count=0),
+                    SrdFeature("Dice", 1, "x", level_table={"columns": [], "rows": []}),
                 ),
             ),
         ),

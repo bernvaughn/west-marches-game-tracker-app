@@ -58,6 +58,28 @@ CLASS_ROLES = [
 ]
 CLASS_ROLE_KEYS = frozenset(key for key, _label in CLASS_ROLES)
 
+USES_KINDS = [
+    ("", "No uses"),
+    ("fixed", "Fixed number"),
+    ("proficiency", "Proficiency bonus"),
+    ("ability", "Ability modifier"),
+]
+USES_KIND_KEYS = frozenset(key for key, _label in USES_KINDS if key)
+RECHARGES = [
+    ("", "No recharge"),
+    ("short", "Short rest"),
+    ("long", "Long rest"),
+    ("short_or_long", "Short or long rest"),
+    ("dawn", "Dawn"),
+]
+RECHARGE_KEYS = frozenset(key for key, _label in RECHARGES if key)
+ABILITY_KEYS = frozenset(key for key, _short, _label in ABILITIES)
+USES_MAX = 20
+TABLE_COLUMNS_MAX = 12
+TABLE_ROWS_MAX = 20
+TABLE_COLUMN_NAME_MAX = 30
+TABLE_VALUE_MAX = 20
+
 FEATURE_NAME_MAX = 80
 OPTION_NAME_MAX = 80
 DESCRIPTION_MAX = 4000
@@ -91,7 +113,8 @@ def feature_field_errors(fields):
 
     Args:
         fields: dict with any of name, level, description, grants_skills,
-            grants_saves, choice_kind, choice_count, choice_from, class_role.
+            grants_saves, choice_kind, choice_count, choice_from, class_role,
+            uses_kind, uses_count, uses_ability, recharge, level_table.
 
     Returns:
         dict: field name to message. Empty when valid.
@@ -123,21 +146,97 @@ def feature_field_errors(fields):
     if (fields.get("class_role") or "any") not in CLASS_ROLE_KEYS:
         errors["class_role"] = "Unknown class role."
 
+    errors.update(_uses_errors(fields))
+    if (fields.get("recharge") or "") and fields["recharge"] not in RECHARGE_KEYS:
+        errors["recharge"] = "Unknown recharge."
+    msg = _level_table_errors(fields.get("level_table"))
+    if msg:
+        errors["level_table"] = msg
+    _choice_errors(fields, errors)
+    return errors
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _uses_errors(fields):
+    errors = {}
+    kind = fields.get("uses_kind") or ""
+    count = fields.get("uses_count") or 0
+    ability = fields.get("uses_ability") or ""
+    if kind and kind not in USES_KIND_KEYS:
+        errors["uses_kind"] = "Unknown uses kind."
+        return errors
+    if not _is_int(count):
+        errors["uses_count"] = "Uses count must be a whole number."
+        return errors
+    if kind == "fixed":
+        if not 1 <= count <= USES_MAX:
+            errors["uses_count"] = f"Fixed uses must be 1 to {USES_MAX}."
+    elif count:
+        errors["uses_count"] = "Uses count must be 0 unless the uses are a fixed number."
+    if kind == "ability":
+        if ability not in ABILITY_KEYS:
+            errors["uses_ability"] = "Choose an ability for the uses."
+    elif ability:
+        errors["uses_ability"] = "Uses ability must be blank unless the uses use an ability."
+    return errors
+
+
+def _level_table_errors(table):
+    """Return the first problem with a level table, or None when it is valid."""
+    if table is None or table == {}:
+        return None
+    if not isinstance(table, dict) or set(table) != {"columns", "rows"}:
+        return "A level table has only columns and rows."
+    columns, rows = table["columns"], table["rows"]
+    if not isinstance(columns, list) or not 1 <= len(columns) <= TABLE_COLUMNS_MAX:
+        return f"A level table has 1 to {TABLE_COLUMNS_MAX} columns."
+    seen = set()
+    for name in columns:
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= TABLE_COLUMN_NAME_MAX:
+            return f"A column name is 1 to {TABLE_COLUMN_NAME_MAX} characters."
+        if name.strip().lower() in seen:
+            return "Column names must be different."
+        seen.add(name.strip().lower())
+    if not isinstance(rows, list) or not 1 <= len(rows) <= TABLE_ROWS_MAX:
+        return f"A level table has 1 to {TABLE_ROWS_MAX} rows."
+    previous = 0
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"level", "values"}:
+            return "A row has only a level and values."
+        level = row["level"]
+        if not _is_int(level) or not LEVEL_MIN <= level <= LEVEL_MAX:
+            return f"A row level is {LEVEL_MIN} to {LEVEL_MAX}."
+        if level <= previous:
+            return "Row levels must rise."
+        previous = level
+        values = row["values"]
+        if not isinstance(values, list) or len(values) != len(columns):
+            return "A row needs one value per column."
+        for value in values:
+            if not isinstance(value, str) or len(value) > TABLE_VALUE_MAX:
+                return f"A value is text of {TABLE_VALUE_MAX} characters or fewer."
+    return None
+
+
+def _choice_errors(fields, errors):
     kind = fields.get("choice_kind") or ""
     count = fields.get("choice_count") or 0
     choice_from = fields.get("choice_from") or []
     if kind and kind not in CHOICE_KIND_KEYS:
         errors["choice_kind"] = "Unknown choice kind."
-        return errors
+        return
     if isinstance(count, bool) or not isinstance(count, int) or not 0 <= count <= CHOICE_COUNT_MAX:
         errors["choice_count"] = f"Choice count must be 0 to {CHOICE_COUNT_MAX}."
-        return errors
+        return
     if not kind:
         if count:
             errors["choice_count"] = "Choice count must be 0 when there is no choice."
         if choice_from:
             errors["choice_from"] = "Choose from must be empty when there is no choice."
-        return errors
+        return
     if count < 1:
         errors["choice_count"] = "A choice needs a count of 1 or more."
     elif kind == "subclass" and count != 1:
@@ -150,7 +249,6 @@ def feature_field_errors(fields):
         msg = "Choose from must be empty for this kind." if choice_from else None
     if msg:
         errors["choice_from"] = msg
-    return errors
 
 
 def validate_feature(club, source, fields, *, instance=None):
