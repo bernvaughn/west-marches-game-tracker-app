@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load once %}
 {% block title %}Adjust {{ character.name }}{% endblock %}
 {% block main_class %}wm-main--narrow{% endblock %}
 {% block content %}
@@ -8,8 +9,8 @@
 {% include "components/alert.html" with level="warning" title="Archived character." text=character.name|add:" is archived. It cannot act or shop. Your adjustment still saves." %}
 {% endif %}
 {% include "ledger/_recent_changes.html" %}
-<form method="post" class="wm-form">
-  {% csrf_token %}
+<form method="post" class="wm-form" data-submit-once>
+  {% csrf_token %}{% once_token %}
   {{ form }}
   <h2 class="h5">Items</h2>
   {% if stacked_units %}
