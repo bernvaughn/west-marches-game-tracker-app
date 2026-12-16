@@ -1,0 +1,4 @@
+summary = "An agent bundle can add new tags and use them in the same bundle's items, so one approval covers both."
+audience = "admin"
+stories = ["A90"]
+agent_tools = ["propose_bundle"]
