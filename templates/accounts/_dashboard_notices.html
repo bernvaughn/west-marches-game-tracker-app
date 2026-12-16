@@ -3,6 +3,7 @@
   id="dashboard-card-notices"
   data-refresh-url="{% url 'accounts:dashboard_partial' club.slug 'notices' %}"
   class="wm-dashboard-section card wm-card-raised h-100"
+  {% if not provider_context.notices %}hidden{% endif %}
 >
   <div class="card-header d-flex align-items-center justify-content-between py-2">
     <h3 class="h6 mb-0 d-flex align-items-center gap-2">
