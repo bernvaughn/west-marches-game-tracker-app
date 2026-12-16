@@ -7,7 +7,7 @@ from accounts.ratelimit import check_rate_limit, get_client_ip, get_rate_limit_k
 from mail.builders import render_email
 from mail.service import email_enabled, queue_email
 from mail.suppression import is_suppressed
-from mail.tokens import issue, revoke_all
+from mail.tokens import issue, revoke_all, revoke_older
 from sandbox.conf import demo_mode
 
 NO_EMAIL_MESSAGE = "Email is not available. Ask a club admin for a new temporary password."
@@ -45,6 +45,39 @@ def send_sign_in_link(request, user, club=None):
         html=html,
         user=user,
     )
+
+
+def send_password_reset_link(request, user) -> bool:
+    """Replace unused reset links of the user and email a new 1-hour link.
+
+    Returns False when email is not available for the user's address.
+    """
+    if email_unavailable(user.email):
+        return False
+    revoke_older("password_reset", user)
+    raw_token = issue("password_reset", user)
+    reset_link = request.build_absolute_uri(f"/mail/reset/{raw_token}/")
+    subject, text, html = render_email(
+        "password_reset",
+        "password_reset",
+        {
+            "subject": "Reset your password",
+            "user": user,
+            "club": None,
+            "reset_link": reset_link,
+        },
+        None,
+    )
+    queue_email(
+        kind="password_reset",
+        to=user.email,
+        club=None,
+        subject=subject,
+        text=text,
+        html=html,
+        user=user,
+    )
+    return True
 
 
 def email_unavailable(address) -> bool:

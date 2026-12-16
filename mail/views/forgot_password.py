@@ -12,16 +12,14 @@ from django.views.decorators.http import require_http_methods
 
 from accounts.passwords import save_password_history
 from accounts.signals import EMAIL_RESET, send_password_set
-from mail.builders import render_email
-from mail.service import queue_email
 from mail.sign_in_links import (
     NO_EMAIL_MESSAGE,
     email_unavailable,
     rate_limited_response,
+    send_password_reset_link,
     send_sign_in_link,
 )
-from mail.suppression import is_suppressed
-from mail.tokens import consume, issue, peek, revoke_older
+from mail.tokens import consume, peek
 
 User = get_user_model()
 
@@ -56,39 +54,7 @@ def forgot_password(request):
     if user is not None and user.must_change_password:
         send_sign_in_link(request, user)
     elif user is not None:
-        if not is_suppressed(user.email):
-            # Revoke older password_reset tokens for this user
-            revoke_older("password_reset", user)
-
-            # Issue a 1-hour token
-            raw_token = issue("password_reset", user)
-
-            # Build the reset link (public URL)
-            reset_link = request.build_absolute_uri(f"/mail/reset/{raw_token}/")
-
-            # Build email content
-            subject, text, html = render_email(
-                "password_reset",
-                "password_reset",
-                {
-                    "subject": "Reset your password",
-                    "user": user,
-                    "club": None,
-                    "reset_link": reset_link,
-                },
-                None,
-            )
-
-            # Queue the email with club=None (no reply-to for users in multiple clubs)
-            queue_email(
-                kind="password_reset",
-                to=user.email,
-                club=None,
-                subject=subject,
-                text=text,
-                html=html,
-                user=user,
-            )
+        send_password_reset_link(request, user)
 
     # Always render the same neutral answer
     return render(
