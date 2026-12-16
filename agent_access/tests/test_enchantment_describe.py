@@ -27,10 +27,10 @@ class _FakeCtx:
         self.club = club
 
 
-def _describe(club):
+def _describe(club, **kwargs):
     from agent_access.mcp.tools_describe import describe_mcp
 
-    return describe_mcp(_FakeCtx(club))
+    return describe_mcp(_FakeCtx(club), **kwargs)
 
 
 def _tools():
@@ -50,7 +50,7 @@ def test_kind_map_matches_registry_tools_and_bundle():
 
 
 def test_describe_has_enchantments_block(club):
-    block = _describe(club)["enchantments"]
+    block = _describe(club, topic="enchantments")["enchantments"]
     assert {k["key"] for k in block["kinds"]} == set(ENCHANTMENT_KIND_TOOLS)
     for entry in block["kinds"]:
         tool, bundle_key = ENCHANTMENT_KIND_TOOLS[entry["key"]]
@@ -72,16 +72,17 @@ def test_limits_units_and_field_annotations(club):
     assert result["limits"]["max_choice_label"] == MAX_CHOICE_LABEL
     assert result["limits"]["max_enchantment_lines"] == MAX_ENCHANTMENT_LINES
     assert result["units"]["flat_cp"] == "copper"
-    tools = {t["name"]: t for t in result["tools"]}
-    fields = {f["name"]: f for f in tools["propose_enchantment"]["fields"]}
+    enchantment_tool = _describe(club, tool="propose_enchantment")["tool"]
+    fields = {f["name"]: f for f in enchantment_tool["fields"]}
     assert fields["choice_label"]["limit"] == {"key": "max_choice_label", "value": MAX_CHOICE_LABEL}
     assert fields["name_pattern"]["limit"]["key"] == "max_name"
-    lines = {f["name"]: f for f in tools["propose_shop_stock"]["fields"]}["enchantment_lines"]
+    stock_tool = _describe(club, tool="propose_shop_stock")["tool"]
+    lines = {f["name"]: f for f in stock_tool["fields"]}["enchantment_lines"]
     assert lines["limit"]["value"] == MAX_ENCHANTMENT_LINES
 
 
 def test_bundle_rule_names_enchantment_keys(club):
-    rule = _describe(club)["bundle_rule"]
+    rule = _describe(club, topic="bundles")["bundle_rule"]
     for _kind, (_tool, key) in ENCHANTMENT_KIND_TOOLS.items():
         assert key in rule
 
@@ -90,11 +91,11 @@ def test_shops_off_keeps_block_and_empties_shop_rule(club):
     from accounts.features import set_feature
 
     set_feature(club, "shops", False)
-    block = _describe(club)["enchantments"]
+    block = _describe(club, topic="enchantments")["enchantments"]
     assert block["kinds"]
     assert block["shop_rule"] == ""
     set_feature(club, "shops", True)
-    assert _describe(club)["enchantments"]["shop_rule"]
+    assert _describe(club, topic="enchantments")["enchantments"]["shop_rule"]
 
 
 def test_every_new_field_has_label_and_help():
