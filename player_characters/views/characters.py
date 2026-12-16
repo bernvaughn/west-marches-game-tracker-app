@@ -43,7 +43,7 @@ from starting_equipment.models import (
 from starting_equipment.services import (
     claim_starting_equipment,
     explain_starting_equipment,
-    get_choice_groups,
+    needs_choices,
 )
 
 from ..access import can_edit_character, owns_character
@@ -244,9 +244,8 @@ class CreateView(ClubScopedMixin, PermissionMixin, ClubContextMixin, View):
             template = StartingEquipmentTemplate.objects.filter(
                 club=self.club, is_active=True
             ).first()
-            groups = get_choice_groups(character, template)
-            if groups:
-                # Choice groups exist: send the player to pick before granting gear.
+            if needs_choices(character, template):
+                # Something to decide: send the player to pick before granting gear.
                 messages.success(request, f"Created {character.name}.")
                 return redirect(
                     "starting_equipment:choices",
@@ -300,7 +299,6 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             .order_by("name")
             .first()
         )
-        choice_groups = get_choice_groups(character, template)
         can_claim_starting_equipment = bool(
             (is_owner or admin or gm)
             and not character.starting_equipment_claimed
@@ -308,7 +306,7 @@ class DetailView(ClubScopedMixin, PermissionMixin, CharacterContextMixin, ClubCo
             and (character.char_class or character.background)
         )
         starting_choices_url = None
-        if can_claim_starting_equipment and choice_groups:
+        if can_claim_starting_equipment and needs_choices(character, template):
             starting_choices_url = reverse(
                 "starting_equipment:choices",
                 kwargs={"club_slug": self.club.slug, "character_pk": character.pk},

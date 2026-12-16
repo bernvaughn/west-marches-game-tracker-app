@@ -427,6 +427,8 @@ def entry_snapshot(entry, spec: EntrySpec) -> dict:
     if spec == CLASS_SPEC:
         data["min_level"] = entry.min_level
         data["max_level"] = entry.max_level
+    if entry.gold_option_cp is not None:
+        data["gold_option_cp"] = entry.gold_option_cp
     return data
 
 
@@ -472,6 +474,7 @@ def restore_entry(template, spec: EntrySpec, snap: dict, entry=None):
                     template.club, spec.name_field, snap["name"]
                 ),
                 "coins_cp": snap["coins_cp"],
+                "gold_option_cp": snap.get("gold_option_cp"),
             }
             if spec == CLASS_SPEC:
                 create_kwargs["min_level"] = snap["min_level"]
@@ -479,6 +482,7 @@ def restore_entry(template, spec: EntrySpec, snap: dict, entry=None):
             entry = spec.entry_model.objects.create(**create_kwargs)
         else:
             # Update existing entry
+            # gold_option_cp is left as it is: an agent change never alters it.
             entry.coins_cp = snap["coins_cp"]
             if spec == CLASS_SPEC:
                 entry.min_level = snap["min_level"]

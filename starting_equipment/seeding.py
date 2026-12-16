@@ -686,6 +686,11 @@ def _sync_lines(line_model, entry_field: str, entry, items: list[tuple]) -> None
     )
 
 
+def _gold_option(data: dict) -> int | None:
+    """The gold-only amount for a kit; None when there is no kit to give up."""
+    return data.get("option_b_cp") if data["items"] else None
+
+
 def _create_class_entries(
     template: StartingEquipmentTemplate, class_equipment: dict, force: bool
 ) -> tuple[int, int]:
@@ -706,13 +711,15 @@ def _create_class_entries(
                 "min_level": 1,
                 "max_level": 20,
                 "coins_cp": class_data["coins_cp"],
+                "gold_option_cp": _gold_option(class_data),
             },
         )
         if created:
             created_count += 1
         elif force:
             entry.coins_cp = class_data["coins_cp"]
-            entry.save(update_fields=["coins_cp"])
+            entry.gold_option_cp = _gold_option(class_data)
+            entry.save(update_fields=["coins_cp", "gold_option_cp"])
             updated_count += 1
 
         if created or force:
@@ -739,13 +746,15 @@ def _create_background_entries(
             background_option=bg_option,
             defaults={
                 "coins_cp": bg_data["coins_cp"],
+                "gold_option_cp": _gold_option(bg_data),
             },
         )
         if created:
             created_count += 1
         elif force:
             entry.coins_cp = bg_data["coins_cp"]
-            entry.save(update_fields=["coins_cp"])
+            entry.gold_option_cp = _gold_option(bg_data)
+            entry.save(update_fields=["coins_cp", "gold_option_cp"])
             updated_count += 1
 
         if created or force:

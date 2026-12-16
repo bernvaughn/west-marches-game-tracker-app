@@ -30,6 +30,7 @@ class EmailMessage(models.Model):
         EMAIL_CHANGE = "email_change", "Email change"
         NEWSLETTER = "newsletter", "Newsletter"
         NEWSLETTER_REMINDER = "newsletter_reminder", "Newsletter reminder"
+        CLUB_TRANSFER = "club_transfer", "Club transfer"
 
     club = models.ForeignKey(
         "accounts.Club",

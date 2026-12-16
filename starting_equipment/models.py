@@ -68,6 +68,9 @@ class StartingEquipmentClassEntry(models.Model):
     min_level = models.PositiveSmallIntegerField(default=1)
     max_level = models.PositiveSmallIntegerField(default=20)
     coins_cp = models.PositiveIntegerField(default=0)  # Base coins for this class
+    gold_option_cp = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)]
+    )  # Option B: gold, no kit
 
     objects = ClubScopedManager()
 
@@ -138,6 +141,9 @@ class StartingEquipmentBackgroundEntry(models.Model):
         related_name="starting_entries",
     )
     coins_cp = models.PositiveIntegerField(default=0)
+    gold_option_cp = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)]
+    )  # Option B: gold, no kit
 
     objects = ClubScopedManager()
 

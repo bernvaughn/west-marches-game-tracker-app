@@ -404,3 +404,11 @@ if DEMO_MODE:
     DATABASES["default"]["OPTIONS"]["init_command"] += (
         f" PRAGMA max_page_count={DEMO_MAX_DB_MB * 256};"
     )
+
+# Django drops INFO messages by default. The club transfer log must reach the server log.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"mail.hooks_transfer": {"handlers": ["console"], "level": "INFO"}},
+}

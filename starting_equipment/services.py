@@ -107,6 +107,9 @@ def would_grant(
     character_level = character.level or 1
     class_entry, bg_entry = _matched_entries(character, template)
 
+    if gold_options(character, template):
+        return True
+
     # Check class equipment
     if class_entry:
         if class_entry.coins_cp > 0:
@@ -380,6 +383,28 @@ def get_choice_groups(
     return _choice_groups_for_entries(class_entry, bg_entry)
 
 
+def gold_options(
+    character: "Character", template: "StartingEquipmentTemplate | None"
+) -> dict[str, object]:
+    """Return {"class"/"background": entry} for matched entries that offer gold instead of a kit.
+
+    Pure: no writes.
+    """
+    if template is None or template.club_id != character.club_id:
+        return {}
+    class_entry, bg_entry = _matched_entries(character, template)
+    return {
+        source: entry
+        for source, entry in (("class", class_entry), ("background", bg_entry))
+        if entry is not None and entry.gold_option_cp is not None
+    }
+
+
+def needs_choices(character: "Character", template: "StartingEquipmentTemplate | None") -> bool:
+    """True when the player has something to decide before gear is granted."""
+    return bool(get_choice_groups(character, template) or gold_options(character, template))
+
+
 # ---------------------------------------------------------------------------
 # Apply (writes a ledger entry)
 # ---------------------------------------------------------------------------
@@ -425,9 +450,13 @@ def apply_starting_equipment(
     template: "StartingEquipmentTemplate | None",
     actor: "User | None",
     picks: dict[str, int] | None = None,
+    take_gold: frozenset[str] = frozenset(),
 ) -> StartingEquipmentResult:
     """
     Apply starting equipment for a character.
+
+    ``take_gold`` names the sources ("class", "background") where the player takes
+    the entry's gold amount instead of its coins and items.
 
     Creates one ledger entry with all granted items, coins and the level
     coin bag. Returns a StartingEquipmentResult with the ledger entry (or
@@ -460,7 +489,10 @@ def apply_starting_equipment(
     # Validate picks against the current groups when they are provided.
     class_picks: dict[str, int] = {}
     bg_picks: dict[str, int] = {}
-    if picks:
+    offered = gold_options(character, template)
+    if not take_gold <= offered.keys():
+        raise InvalidChoices("This starting equipment has no gold option to take.")
+    if picks is not None:
         class_entry, bg_entry = _matched_entries(character, template)
         groups = _choice_groups_for_entries(class_entry, bg_entry)
         group_by_key = {group.key: group for group in groups}
@@ -471,12 +503,11 @@ def apply_starting_equipment(
                     f"Invalid pick for group {key}: line {line_id} is not an option."
                 )
         for group in groups:
-            if group.key not in picks:
+            if group.source not in take_gold and group.key not in picks:
                 raise InvalidChoices(f"Missing pick for group {group.key}.")
-        class_picks = {group.slug: picks[group.key] for group in groups if group.source == "class"}
-        bg_picks = {
-            group.slug: picks[group.key] for group in groups if group.source == "background"
-        }
+        kit_groups = [group for group in groups if group.source not in take_gold]
+        class_picks = {g.slug: picks[g.key] for g in kit_groups if g.source == "class"}
+        bg_picks = {g.slug: picks[g.key] for g in kit_groups if g.source == "background"}
 
     lines: list[LedgerLine] = []
     total_coins = 0
@@ -485,14 +516,18 @@ def apply_starting_equipment(
     character_level = character.level or 1
     class_entry, bg_entry = _matched_entries(character, template)
 
-    if class_entry:
+    if class_entry and "class" in take_gold:
+        total_coins += class_entry.gold_option_cp
+    elif class_entry:
         # Add class coins
         total_coins += class_entry.coins_cp
 
         lines.extend(_granted_lines(class_entry.lines, picks=class_picks))
 
     # 2. Background equipment - only if character has background_option
-    if bg_entry is not None:
+    if bg_entry is not None and "background" in take_gold:
+        total_coins += bg_entry.gold_option_cp
+    elif bg_entry is not None:
         # Add background coins
         total_coins += bg_entry.coins_cp
 
@@ -537,11 +572,17 @@ def apply_starting_equipment(
         character=character,
         kind=LedgerEntry.Kind.AWARD,
         lines=entry_lines,
-        note="Starting equipment",
+        note=_ledger_note(take_gold),
         actor=actor,
     )
 
     return StartingEquipmentResult(entry=entry, reasons=reasons)
+
+
+def _ledger_note(take_gold) -> str:
+    if not take_gold:
+        return "Starting equipment"
+    return f"Starting equipment (gold instead of {' and '.join(sorted(take_gold))} kit)"
 
 
 def claim_starting_equipment(
@@ -549,6 +590,7 @@ def claim_starting_equipment(
     template: "StartingEquipmentTemplate | None",
     actor: "User | None",
     picks: dict[str, int] | None = None,
+    take_gold: frozenset[str] = frozenset(),
 ) -> StartingEquipmentResult:
     """Claim starting equipment exactly once, atomically.
 
@@ -575,7 +617,7 @@ def claim_starting_equipment(
             raise CharacterCannotClaim(life.act_block_reason(locked))
         if locked.starting_equipment_claimed:
             raise AlreadyClaimed("Starting equipment has already been claimed for this character.")
-        result = apply_starting_equipment(locked, template, actor, picks=picks)
+        result = apply_starting_equipment(locked, template, actor, picks=picks, take_gold=take_gold)
         if result.entry is not None:
             locked.starting_equipment_claimed = True
             locked.save(update_fields=["starting_equipment_claimed"])
@@ -588,6 +630,8 @@ __all__ = [
     "claim_starting_equipment",
     "explain_starting_equipment",
     "get_choice_groups",
+    "gold_options",
+    "needs_choices",
     "would_grant",
     "AlreadyClaimed",
     "InvalidChoices",
