@@ -10,8 +10,9 @@ The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International
 (CC-BY-4.0), available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 Descriptions are short plain summaries. Subrace traits are plain features with the subrace in
-brackets. Half-Elf and Half-Orc are tagged for both editions (edition ""). The Age, Alignment
-and Size entries are skipped, except Size for the Small species.
+brackets. Half-Elf and Half-Orc are tagged for both editions (edition ""), but their Ability Score
+Increase is 2014 only, because a 2024 character takes ability scores from the background.
+The Age, Alignment and Size entries are skipped, except Size for the Small species.
 """
 
 from character_options.srd import SrdBackground, SrdFeat, SrdFeature, SrdOption, SrdSpecies
@@ -30,9 +31,9 @@ def _f(name, description, **kwargs):
     return SrdFeature(name=name, level=1, description=description, **kwargs)
 
 
-def _asi(text, subrace=""):
+def _asi(text, subrace="", **kwargs):
     name = f"Ability Score Increase ({subrace})" if subrace else "Ability Score Increase"
-    return _f(name, text)
+    return _f(name, text, **kwargs)
 
 
 def _speed(feet, extra=""):
@@ -240,7 +241,10 @@ SPECIES = (
     SrdSpecies(
         "Half-Elf",
         (
-            _asi("Your Charisma score increases by 2, and two other scores of your choice by 1."),
+            _asi(
+                "Your Charisma score increases by 2, and two other scores of your choice by 1.",
+                edition="2014",
+            ),
             _speed(30),
             _DARKVISION,
             _FEY_ANCESTRY,
@@ -258,7 +262,10 @@ SPECIES = (
     SrdSpecies(
         "Half-Orc",
         (
-            _asi("Your Strength score increases by 2, and your Constitution score by 1."),
+            _asi(
+                "Your Strength score increases by 2, and your Constitution score by 1.",
+                edition="2014",
+            ),
             _speed(30),
             _DARKVISION,
             _f(

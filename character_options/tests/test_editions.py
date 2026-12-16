@@ -163,9 +163,9 @@ def test_both_edition_item_is_not_duplicated(club, fighter, monkeypatch):
 
 
 @pytest.mark.story("U372")
-def test_default_options_tag_orc_and_aasimar(club):
+def test_default_options_tag_orc_only(club):
     seed_default_options(club)
     tagged = dict(Species.objects.for_club(club).values_list("name", "edition"))
     assert tagged["Orc"] == "2024"
-    assert tagged["Aasimar"] == "2024"
+    assert tagged["Aasimar"] == ""
     assert tagged["Elf"] == ""

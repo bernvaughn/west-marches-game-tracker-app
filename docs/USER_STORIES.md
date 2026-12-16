@@ -4598,6 +4598,14 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A migration lower-cases the tags that exist. Enchantment rules, shop departments and shop buy lists keep using the same tags.
 - Proposals filed before the change still approve, and re-running a seed adds no duplicate tag.
 
+## Round 69: custom values link to new options (2026-12-16)
+
+**U517 Custom species, class and background link to options added later.** As a club admin, I want a custom species, class or background that a player typed to link to the option I add, so that the sheet shows its features without a re-save. *(character_options)*
+- A service lists the custom values on sheets, grouped by spelling, with a suggested match.
+- Adding or matching an option links every pending sheet in the club, sets the name and notifies each player.
+- A class that the character already added is skipped, so the added classes stay valid.
+- Keeping a custom value clears it from the list and leaves the sheet as it was.
+
 ## Round 83: agents propose tags (2026-12-16)
 
 **A90 Agents propose a new tag, retiring a tag and deleting an unused tag.** As a club admin, I want my agent to propose tag changes that I approve, so tags stay tidy without me typing each one. *(agent_access, items)*
@@ -4606,6 +4614,15 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - A delete is refused, when proposed and again when approved, if an item (retired too), an enchantment rule, a shop department, a buy list entry, an adventure choice gate or another pending proposal uses the tag.
 - A refused approval changes nothing and the proposal stays pending. A club admin can still delete a used tag in the app.
 - A bundle can hold `new_tags`. Items and enchantments in the same bundle use them, so one approval creates each tag once and tags the items. Approval, "Waiting for" and undo follow tag name order.
+
+## Round 87: species traits carry the right rules edition (2026-12-16)
+
+**U518 Species traits follow the rules edition.** As a club admin, I want species traits to carry the right rules edition, so that characters don't get bonuses or traits from the wrong rules. *(character_options, character_build)*
+- Half-Elf and Half-Orc stay available in both editions. Only their "Ability Score Increase" is 2014, so a 2024 character does not get ability scores twice.
+- The three Goliath features (Giant Ancestry, Large Form, Powerful Build) are 2024. Goliath stays available in both editions. 2014 clubs add their own Goliath traits.
+- Aasimar is available in both editions. Orc stays 2024.
+- A migration retags existing clubs and changes only rows that still hold the seeded values. An admin-edited row stays as it was. A seed re-run adds no duplicates and undoes nothing.
+- Recorded picks are kept, such as a Giant Ancestry pick.
 
 ## Round 59: level choices, save together and decide later (2026-12-15)
 
@@ -4859,6 +4876,22 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - The same checks as the admin form apply. Old proposals without these fields still undo.
 
 ## Round 80: security hardening (2026-12-16)
+
+**U520 Club admin mail actions stay inside the club.** As a club admin, I want mail actions to reach only my club's people, so I cannot undo another club's spam complaint or probe addresses. *(mail)*
+- Only a site admin clears a complaint flag. A club admin clears a bounce flag.
+- An admin sends 3 sign-in emails per person per hour, across both welcome actions.
+- The change-email page shows one message for every address.
+
+**U480 OAuth client updates follow the registration rules.** As a game master, I want a change to my agent's OAuth client to face the same checks as a new registration, so a client cannot become a way to guess passwords. *(agent_access, security)*
+- A change that adds a grant other than authorization code and refresh token, or a secret-based sign-in method, is refused. Redirect addresses face the same checks.
+- Only a current game master or club admin of a club that is not archived can register a client. One person gets 10 registrations or changes an hour.
+- The consent page shows the redirect host, says to approve only if you started the connection, and names another person who registered the client.
+
+**U481 The club owner keeps the club admin role.** As the club owner, I want only myself or a site admin to be able to remove my club admin role, so a co-admin cannot lock me out of the club. *(accounts)*
+- A co-admin who clears the owner's club admin box gets an error, and the role stays.
+- The roles form shows that box as disabled, with the reason, to people who cannot change it.
+- Any club admin can still change the owner's game master role.
+- The owner and site admins can change the owner's roles as before.
 
 **U484 OAuth settings follow RFC 9700.** As a club admin, I want agent sign-in to follow the current OAuth security rules, so a stolen token does little harm. *(agent_access)*
 - The password and implicit grants are off, and a token in the query string is refused.

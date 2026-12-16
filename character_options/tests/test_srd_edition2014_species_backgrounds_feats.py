@@ -51,6 +51,10 @@ def test_data_shape():
     assert [s.name for s in data.SPECIES] == SPECIES_NAMES
     for species in data.SPECIES:
         assert species.edition == ("" if species.name in BOTH else None)
+    for name in BOTH:
+        species = next(s for s in data.SPECIES if s.name == name)
+        asi = next(f for f in species.features if f.name == "Ability Score Increase")
+        assert asi.edition == "2014"
     dwarf = next(s for s in data.SPECIES if s.name == "Dwarf")
     assert "Dwarven Toughness (Hill Dwarf)" in _names(dwarf)
     dragonborn = next(s for s in data.SPECIES if s.name == "Dragonborn")
@@ -75,7 +79,7 @@ def test_gate_closed_adds_only_both_rows(club):
         assert features.exists(), name
         assert set(features.values_list("name", flat=True)) == _names(
             next(s for s in data.SPECIES if s.name == name)
-        )
+        ) - {"Ability Score Increase"}
     assert not OptionFeature.objects.filter(species__name="Dwarf", edition="").exists()
 
 

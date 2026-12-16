@@ -17,6 +17,8 @@ from mail.forms import ChangeEmailForm
 from mail.service import email_enabled, queue_email
 from mail.tokens import consume, issue, peek
 
+CHANGE_EMAIL_SENT = "If that address is free, we sent a confirmation link to it."
+
 
 @club_member_required
 @rate_limit(
@@ -72,7 +74,7 @@ def change_email(request, club_slug):
             # Show success but send nothing
             messages.success(
                 request,
-                "If that email address is not already in use, a confirmation link has been sent.",
+                CHANGE_EMAIL_SENT,
             )
             form = ChangeEmailForm(user=user)  # Reset form for neutral answer
             return render(
@@ -94,12 +96,12 @@ def change_email(request, club_slug):
     if not email_enabled():
         messages.success(
             request,
-            "If that email address is not already in use, a confirmation link has been sent.",
+            CHANGE_EMAIL_SENT,
         )
         return render(
             request,
             "mail/change_email.html",
-            {"club": club, "current_email": current_email},
+            {"club": club, "current_email": current_email, "form": ChangeEmailForm(user=user)},
         )
 
     # Issue email_change token (24 hours TTL)
@@ -140,25 +142,21 @@ def change_email(request, club_slug):
         # Address is suppressed - neutral answer
         messages.success(
             request,
-            "If that email address is not already in use, a confirmation link has been sent.",
+            CHANGE_EMAIL_SENT,
         )
     elif result.status == "failed":
         # Email is off for this site - neutral answer
         messages.success(
             request,
-            "If that email address is not already in use, a confirmation link has been sent.",
+            CHANGE_EMAIL_SENT,
         )
     else:
-        messages.success(
-            request,
-            "A confirmation link has been sent to the new email address. "
-            "Your current email address will remain active until you click the link.",
-        )
+        messages.success(request, CHANGE_EMAIL_SENT)
 
     return render(
         request,
         "mail/change_email.html",
-        {"club": club, "current_email": current_email},
+        {"club": club, "current_email": current_email, "form": ChangeEmailForm(user=user)},
     )
 
 

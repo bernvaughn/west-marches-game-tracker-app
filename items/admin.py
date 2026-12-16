@@ -41,20 +41,81 @@ def _gate_block_reason(obj):
     return ""
 
 
+def _retire_block_reason(obj):
+    """Return why ``obj`` cannot be retired (itself or a live generated item), or ``""``."""
+    reason = _gate_block_reason(obj)
+    if not reason and isinstance(obj, (Item, Enchantment)):
+        for generated in obj.generated_items.filter(retired=False):
+            reason = _gate_block_reason(generated)
+            if reason:
+                break
+    return reason
+
+
 class AdventureGateRetirementForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         obj = self.instance
         if obj.pk and not obj.retired and cleaned.get("retired"):
-            reason = _gate_block_reason(obj)
-            if not reason and isinstance(obj, (Item, Enchantment)):
-                for generated in obj.generated_items.filter(retired=False):
-                    reason = _gate_block_reason(generated)
-                    if reason:
-                        break
+            reason = _retire_block_reason(obj)
             if reason:
                 self.add_error("retired", reason)
         return cleaned
+
+
+def _report(modeladmin, request, verb, changed, skipped):
+    if not skipped:
+        modeladmin.message_user(request, f"{verb} {changed}.", messages.SUCCESS)
+        return
+    modeladmin.message_user(
+        request,
+        f"{verb} {changed}. Skipped {len(skipped)}: " + "; ".join(skipped),
+        messages.WARNING,
+    )
+
+
+@admin.action(description="Retire selected", permissions=["change"])
+def retire_selected(modeladmin, request, queryset):
+    changed = 0
+    skipped = []
+    for obj in queryset:
+        if obj.retired:
+            skipped.append(f"{obj}: already retired")
+        elif isinstance(obj, Item) and is_generated(obj):
+            skipped.append(f"{obj}: generated item, edit the base item or enchantment instead")
+        elif reason := _retire_block_reason(obj):
+            skipped.append(reason)
+        else:
+            obj.retired = True
+            obj.save(update_fields=["retired"])
+            changed += 1
+    _report(modeladmin, request, "Retired", changed, skipped)
+
+
+@admin.action(description="Restore selected", permissions=["change"])
+def restore_selected(modeladmin, request, queryset):
+    changed = 0
+    skipped = []
+    for obj in queryset:
+        if not obj.retired:
+            skipped.append(f"{obj}: already active")
+            continue
+        if isinstance(obj, Item) and is_generated(obj):
+            parts = []
+            if obj.base_item.retired:
+                parts.append(f'base "{obj.base_item.name}"')
+            if obj.enchantment.retired:
+                parts.append(f'enchantment "{obj.enchantment.name_pattern}"')
+            if parts:
+                skipped.append(
+                    f'"{obj.name}" is generated from {", ".join(parts)}. '
+                    "Restore it only when both parts are active again."
+                )
+                continue
+        obj.retired = False
+        obj.save(update_fields=["retired"])
+        changed += 1
+    _report(modeladmin, request, "Restored", changed, skipped)
 
 
 class ItemAdminForm(AdventureGateRetirementForm):
@@ -218,6 +279,7 @@ class AdventureGateDeleteMixin:
 @admin.register(ItemTag)
 class ItemTagAdmin(AdventureGateDeleteMixin, admin.ModelAdmin):
     form = AdventureGateRetirementForm
+    actions = [retire_selected, restore_selected]
     list_display = ["name", "club", "retired", "created"]
     list_filter = ["club", "retired"]
     search_fields = ["name"]
@@ -228,6 +290,7 @@ class ItemTagAdmin(AdventureGateDeleteMixin, admin.ModelAdmin):
 @admin.register(Enchantment)
 class EnchantmentAdmin(admin.ModelAdmin):
     form = AdventureGateRetirementForm
+    actions = [retire_selected, restore_selected]
     list_display = ["name_pattern", "club", "rarity", "flat_cp", "retired"]
     list_filter = ["club", "rarity", "retired"]
     search_fields = ["name_pattern", "description"]
@@ -245,6 +308,7 @@ class EnchantmentAdmin(admin.ModelAdmin):
 @admin.register(Item)
 class ItemAdmin(DeleteBlockedByHistoryMixin, AdventureGateDeleteMixin, admin.ModelAdmin):
     form = ItemAdminForm
+    actions = ["convert_selected", retire_selected, restore_selected]
     list_display = ["name", "club", "rarity", "magic_type", "value_cp", "is_stacked"]
     list_filter = ["club", "rarity", "magic_type", "is_stacked", "no_starting_equipment"]
     search_fields = ["name", "description"]

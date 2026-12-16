@@ -376,19 +376,12 @@ def test_report_does_not_create_proposed_change(mcp_raw, gm_connection):
 # ---------------------------------------------------------------------------
 
 
-def test_report_is_write_tool(mcp_raw, gm_connection):
+def test_report_is_write_tool(describe_via_mcp, gm_connection):
     """report_to_site_admins is a write tool (not read_only)."""
     _, secret = gm_connection
-    body = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "describe_mcp", "arguments": {}},
-    }
-    result = mcp_raw(secret, body, headers=H).json()["result"]
-    assert not result.get("isError"), result
-    tools = result["structuredContent"]["tools"]
-    report_tool = next(t for t in tools if t["name"] == "report_to_site_admins")
+    err, data = describe_via_mcp(secret, tool="report_to_site_admins")
+    assert not err, data
+    report_tool = data["tool"]
     assert report_tool["read_only"] is False
 
 
@@ -397,18 +390,12 @@ def test_report_is_write_tool(mcp_raw, gm_connection):
 # ---------------------------------------------------------------------------
 
 
-def test_propose_feature_request_description_routes_to_club_admins(mcp_raw, gm_connection):
+def test_propose_feature_request_description_routes_to_club_admins(describe_via_mcp, gm_connection):
     """propose_feature_request says it goes to this club's admins with new routing rule."""
     _, secret = gm_connection
-    body = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "describe_mcp", "arguments": {}},
-    }
-    result = mcp_raw(secret, body, headers=H).json()["result"]
-    tools = result["structuredContent"]["tools"]
-    propose_tool = next(t for t in tools if t["name"] == "propose_feature_request")
+    err, data = describe_via_mcp(secret, tool="propose_feature_request")
+    assert not err, data
+    propose_tool = data["tool"]
     desc = propose_tool["description"]
     # Old phrasing "club features" should be gone
     assert "club features" not in desc.lower()
@@ -419,18 +406,12 @@ def test_propose_feature_request_description_routes_to_club_admins(mcp_raw, gm_c
     assert "Cloak of Elvenkind" in desc
 
 
-def test_search_site_features_description_routes(mcp_raw, gm_connection):
+def test_search_site_features_description_routes(describe_via_mcp, gm_connection):
     """search_site_features docstring mentions routing with new rule."""
     _, secret = gm_connection
-    body = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "describe_mcp", "arguments": {}},
-    }
-    result = mcp_raw(secret, body, headers=H).json()["result"]
-    tools = result["structuredContent"]["tools"]
-    search_tool = next(t for t in tools if t["name"] == "search_site_features")
+    err, data = describe_via_mcp(secret, tool="search_site_features")
+    assert not err, data
+    search_tool = data["tool"]
     desc = search_tool["description"]
     # Old phrasing "club features" should be gone
     assert "club features" not in desc.lower()
@@ -459,18 +440,12 @@ def test_search_site_features_result_includes_routing(mcp_raw, gm_connection):
     assert "Cloak of Elvenkind" in routing
 
 
-def test_report_to_site_admins_description_routes(mcp_raw, gm_connection):
+def test_report_to_site_admins_description_routes(describe_via_mcp, gm_connection):
     """report_to_site_admins docstring says not for club requests with new routing rule."""
     _, secret = gm_connection
-    body = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "describe_mcp", "arguments": {}},
-    }
-    result = mcp_raw(secret, body, headers=H).json()["result"]
-    tools = result["structuredContent"]["tools"]
-    report_tool = next(t for t in tools if t["name"] == "report_to_site_admins")
+    err, data = describe_via_mcp(secret, tool="report_to_site_admins")
+    assert not err, data
+    report_tool = data["tool"]
     desc = report_tool["description"]
     # Old phrasing "club features" should be gone
     assert "club features" not in desc.lower()
@@ -482,18 +457,11 @@ def test_report_to_site_admins_description_routes(mcp_raw, gm_connection):
     assert "per-option hidden flag" in desc
 
 
-def test_describe_mcp_includes_routing_rule(mcp_raw, gm_connection):
+def test_describe_mcp_includes_routing_rule(describe_via_mcp, gm_connection):
     """describe_mcp returns a routing_rule key with the rule and examples."""
     _, secret = gm_connection
-    body = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {"name": "describe_mcp", "arguments": {}},
-    }
-    result = mcp_raw(secret, body, headers=H).json()["result"]
-    assert not result.get("isError"), result
-    data = result["structuredContent"]
+    err, data = describe_via_mcp(secret, topic="site")
+    assert not err, data
     assert "routing_rule" in data
     routing = data["routing_rule"]
     # Old phrasing "club features" should be gone
