@@ -1,7 +1,9 @@
 """Catch-up command: add the gold-only amounts to existing "2024 D&D Default" templates.
 
-Dry run by default; use ``--apply`` to write. Only entries with a blank amount are
-filled, so an admin's own amounts are kept and a second run changes nothing.
+Dry run by default; use ``--apply`` to write. Only clubs that already have the
+separate "2014 D&D Default" template are touched: without it, "2024 D&D Default" may
+still hold the 2014 kits. Only blank amounts on entries from level 1 are filled. An
+amount an admin cleared is blank, so running this again puts it back.
 """
 
 from django.core.management.base import BaseCommand, CommandError
@@ -12,8 +14,9 @@ from starting_equipment.kits_2024_classes import CLASS_EQUIPMENT_2024
 from starting_equipment.models import (
     StartingEquipmentBackgroundEntry,
     StartingEquipmentClassEntry,
+    StartingEquipmentTemplate,
 )
-from starting_equipment.seeding import DEFAULT_TEMPLATE_NAME
+from starting_equipment.seeding import DEFAULT_TEMPLATE_NAME, LEGACY_TEMPLATE_NAME
 
 
 class Command(BaseCommand):
@@ -37,6 +40,13 @@ class Command(BaseCommand):
             (StartingEquipmentBackgroundEntry, "background_option", BACKGROUND_EQUIPMENT_2024),
         )
         for club in clubs:
+            templates = StartingEquipmentTemplate.objects.filter(club=club)
+            if not templates.filter(name=LEGACY_TEMPLATE_NAME).exists():
+                self.stdout.write(
+                    f"{club.slug}: skipped, no '{LEGACY_TEMPLATE_NAME}' template. Run "
+                    "seed_rules_edition_templates first, or set the amounts by hand."
+                )
+                continue
             count = 0
             for model, field, kits in sources:
                 entries = model.objects.filter(
@@ -44,6 +54,8 @@ class Command(BaseCommand):
                     template__name=DEFAULT_TEMPLATE_NAME,
                     gold_option_cp__isnull=True,
                 ).select_related(field)
+                if model is StartingEquipmentClassEntry:
+                    entries = entries.filter(min_level=1)
                 for entry in entries:
                     kit = kits.get(getattr(entry, field).name)
                     if not kit or not kit["items"]:

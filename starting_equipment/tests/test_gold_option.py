@@ -1,4 +1,5 @@
 import pytest
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.urls import reverse
 
@@ -110,3 +111,29 @@ def test_seeded_2024_template_has_amounts_and_catch_up_fills_blanks(club):
     call_command("seed_gold_options", "--all", "--apply")
     fighter.refresh_from_db()
     assert fighter.gold_option_cp == wanted
+
+
+def test_gold_no_longer_offered_is_refused_not_swapped_for_the_kit(kits, hero, club, login, player):
+    cls, _bg = kits
+    cls.gold_option_cp = None
+    cls.save()
+    url = reverse("starting_equipment:choices", args=[club.slug, hero.pk])
+    page = login(player).post(url, {"take_class": "gold", "take_background": "gold"})
+    assert "Gold is no longer offered for your class" in page.content.decode()
+    assert not LedgerEntry.objects.filter(character=hero).exists()
+
+
+def test_catch_up_skips_clubs_without_the_2014_template(club):
+    seed_default_starting_equipment(club)
+    StartingEquipmentTemplate.objects.filter(club=club, name="2014 D&D Default").delete()
+    entries = StartingEquipmentClassEntry.objects.filter(template__club=club)
+    entries.update(gold_option_cp=None)
+    call_command("seed_gold_options", "--all", "--apply")
+    assert not entries.filter(gold_option_cp__isnull=False).exists()
+
+
+def test_zero_gold_is_rejected(kits):
+    cls, _bg = kits
+    cls.gold_option_cp = 0
+    with pytest.raises(ValidationError):
+        cls.full_clean()

@@ -319,6 +319,12 @@ class StartingChoicesForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        for source in ("class", "background"):
+            if source not in self._gold_sources and self.data.get(f"take_{source}") == "gold":
+                raise forms.ValidationError(
+                    f"Gold is no longer offered for your {source}. "
+                    "Check your choices and confirm again."
+                )
         for name, key in self._group_keys:
             source = key.split(":")[0]
             if (

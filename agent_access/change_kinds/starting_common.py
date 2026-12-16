@@ -438,8 +438,6 @@ def entries_equal(a: dict, b: dict) -> bool:
         return False
     if a.get("coins_cp") != b.get("coins_cp"):
         return False
-    if a.get("gold_option_cp") != b.get("gold_option_cp"):
-        return False
     if a.get("min_level") != b.get("min_level"):
         return False
     if a.get("max_level") != b.get("max_level"):
@@ -484,6 +482,7 @@ def restore_entry(template, spec: EntrySpec, snap: dict, entry=None):
             entry = spec.entry_model.objects.create(**create_kwargs)
         else:
             # Update existing entry
+            # gold_option_cp is left as it is: an agent change never alters it.
             entry.coins_cp = snap["coins_cp"]
             if spec == CLASS_SPEC:
                 entry.min_level = snap["min_level"]
