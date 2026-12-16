@@ -9,6 +9,7 @@ amount an admin cleared is blank, so running this again puts it back.
 from django.core.management.base import BaseCommand, CommandError
 
 from accounts.models import Club
+from core.catch_up import record_catch_up
 from starting_equipment.kits_2024_backgrounds import BACKGROUND_EQUIPMENT_2024
 from starting_equipment.kits_2024_classes import CLASS_EQUIPMENT_2024
 from starting_equipment.models import (
@@ -64,5 +65,7 @@ class Command(BaseCommand):
                     if options["apply"]:
                         entry.gold_option_cp = kit["option_b_cp"]
                         entry.save(update_fields=["gold_option_cp"])
+            if options["apply"]:
+                record_catch_up(club, "seed_gold_options")
             self.stdout.write(f"{club.slug}: {count} entries")
         self.stdout.write("Applied." if options["apply"] else "Dry run, nothing written.")

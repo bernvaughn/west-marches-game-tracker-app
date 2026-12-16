@@ -15,6 +15,7 @@ import pytest
 from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import User
 from player_characters.models import Character
@@ -53,6 +54,8 @@ def test_open_pack_close_x_refreshes_inventory(transactional_db, live_server):
 
     user = User.objects.get(email="bob@example.com")
     character = Character.objects.get(club__slug=DEMO_CLUB_SLUG, name="Tilda Brightwater")
+    character.starting_items_marked_done_at = timezone.now()
+    character.save(update_fields=["starting_items_marked_done_at"])
     session_id = _session_id(user)
     detail_url = reverse(
         "characters:detail", kwargs={"club_slug": DEMO_CLUB_SLUG, "pk": character.pk}
