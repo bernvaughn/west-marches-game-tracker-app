@@ -291,10 +291,7 @@ def test_get_character_describe_mcp_lists_read_only(gm_connection):
             self.user = connection.user
 
     ctx = MockContext(connection)
-    result = describe_mcp(ctx)
-
-    get_char_tool = next((t for t in result["tools"] if t["name"] == "get_character"), None)
-    assert get_char_tool is not None, "get_character not found in describe_mcp"
+    get_char_tool = describe_mcp(ctx, tool="get_character")["tool"]
     assert get_char_tool["read_only"] is True
 
 

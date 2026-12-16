@@ -173,12 +173,9 @@ def test_filter_form_has_wm_items_filter_class(login, club_admin, club, sample_i
     assert "a" in child_tags
 
     # The form-check div should be a direct child
-    form_check = None
-    for elem in direct_elements:
-        if elem.name == "div" and "form-check" in elem.get("class", []):
-            form_check = elem
-            break
-    assert form_check is not None, "Checkbox should be direct child of form"
+    details = form.find("details", recursive=False)
+    assert details is not None, "Filters details should be direct child of form"
+    assert details.select_one("div.form-check"), "Checkbox should sit inside the details"
 
 
 def test_filter_form_structure_with_show_counts(login, club_admin, club, sample_items):
@@ -197,8 +194,6 @@ def test_filter_form_structure_with_show_counts(login, club_admin, club, sample_
     # Check all expected direct children exist
     # Search div, magic_type div, form-check div, Filter button, Clear link, hidden inputs
     search_div = None
-    magic_div = None
-    form_check = None
     filter_btn = None
     clear_link = None
 
@@ -207,18 +202,16 @@ def test_filter_form_structure_with_show_counts(login, club_admin, club, sample_
             label = elem.find("label")
             if label and label.get("for") == "id_q":
                 search_div = elem
-            elif label and label.get("for") == "id_magic_type":
-                magic_div = elem
-            elif "form-check" in elem.get("class", []):
-                form_check = elem
         elif elem.name == "button" and elem.get("type") == "submit":
             filter_btn = elem
         elif elem.name == "a" and "btn" in elem.get("class", []):
             clear_link = elem
 
     assert search_div is not None, "Search div should be direct child of form"
-    assert magic_div is not None, "Magic type div should be direct child of form"
-    assert form_check is not None, "Form-check div should be direct child of form"
+    details = form.find("details", recursive=False)
+    assert details is not None, "Filters details should be direct child of form"
+    assert details.select_one("#id_magic_type"), "Magic type should sit inside the details"
+    assert details.select_one("div.form-check"), "Form-check should sit inside the details"
     assert filter_btn is not None, "Filter button should be direct child of form"
     assert "Filter" in filter_btn.get_text()
     assert clear_link is not None, "Clear link should be direct child of form"
