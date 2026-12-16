@@ -380,8 +380,10 @@ def test_describe_mcp_paging_rule_and_fields(gm_connection):
     result = describe_mcp(ctx)
     assert "paging_rule" in result and "offset += limit" in result["paging_rule"]
 
-    tools = {t["name"]: t for t in result["tools"]}
-    fields = {f["name"]: f for f in tools["search_items"]["fields"]}
+    def tool_fields(name):
+        return {f["name"]: f for f in describe_mcp(ctx, tool=name)["tool"]["fields"]}
+
+    fields = tool_fields("search_items")
     for name in (
         "offset",
         "rarity",
@@ -396,9 +398,9 @@ def test_describe_mcp_paging_rule_and_fields(gm_connection):
     assert fields["compact"]["default"] is False
     assert fields["limit"]["default"] == 25
 
-    fields = {f["name"]: f for f in tools["list_quests"]["fields"]}
+    fields = tool_fields("list_quests")
     assert fields["offset"]["default"] == 0
-    fields = {f["name"]: f for f in tools["list_proposed_changes"]["fields"]}
+    fields = tool_fields("list_proposed_changes")
     assert fields["offset"]["default"] == 0
-    fields = {f["name"]: f for f in tools["search_site_features"]["fields"]}
+    fields = tool_fields("search_site_features")
     assert fields["offset"]["default"] == 0
