@@ -4583,7 +4583,7 @@ Nothing right now. Lore and the donate service are left for later (see Later).
 - Both propose tools, bundle children and `update_pending_proposal` accept `gold_option_cp`. Omitted keeps the amount, null clears it, and a whole number of 1 or more sets it. Other values are refused.
 - The review page shows the gold amount before and after, and undo restores it.
 
-## Round 74: calendar link reset (2026-12-16)
+## Round 75: calendar link reset (2026-12-16)
 
 **U482 Reset the calendar link safely.** As a club admin, I want a clear warning and an email to members when I reset the calendar link, so nobody's calendar stops updating without notice. *(play_sessions, mail)*
 - A confirm page says the reset unsubscribes everyone, that each person must subscribe again, and to deactivate a person first.

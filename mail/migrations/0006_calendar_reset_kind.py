@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('mail', '0004_club_transfer_kind'),
+        ('mail', '0005_emailmessage_claimed_until'),
     ]
 
     operations = [
