@@ -16,7 +16,6 @@
     <div class="mb-3">
       <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
       {{ field }}
-      {% if form.show_slot_starter %}<div class="form-text">Third-caster subclass, such as Eldritch Knight? Press Fill third-caster spell slots. It replaces this table. Nothing saves until you press Save.</div>{% endif %}
       {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
     </div>
     {% endif %}{% endfor %}
@@ -82,6 +81,7 @@
       <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
       {{ field }}
       {% if field.help_text %}<div id="id_{{ field.name }}_help" class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% if form.show_slot_starter %}<div class="form-text">Third-caster subclass, such as Eldritch Knight? Press Fill third-caster spell slots. It replaces this table. Nothing saves until you press Save.</div>{% endif %}
       {% if field.errors %}<div class="text-danger mt-1">{{ field.errors }}</div>{% endif %}
     </div>
     {% endif %}{% endfor %}

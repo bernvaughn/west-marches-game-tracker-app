@@ -140,3 +140,13 @@ def test_sheet_shows_slot_row(club, character, fighter, subclass):
     ctx = panel_features.context(None, character)
     found = {f.name: f.level_text for g in ctx["groups"] for f in g.features}
     assert found["Spellcasting"] == "1st: 4 · 2nd: 2 · 3rd: — · 4th: —"
+
+
+@pytest.mark.django_db
+@STORY
+def test_hint_shows_once_under_table_field(club, club_admin, login, subclass):
+    html = login(club_admin).get(url("create", club, "subclasses", subclass)).content.decode()
+    hint = "Press Fill third-caster spell slots."
+    assert html.count(hint) == 1
+    assert html.index('id="id_level_table_help"') < html.index(hint)
+    assert html.index(hint) > html.index('name="level_table"')
