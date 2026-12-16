@@ -343,7 +343,7 @@ class ItemTag(models.Model):
         return self.name
 
     def save(self, *args, **kwargs):
-        self.name = self.name.strip()
+        self.name = self.name.strip().lower()
         super().save(*args, **kwargs)
 
     @property

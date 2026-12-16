@@ -76,15 +76,15 @@ def test_color_scoped_to_club(login, club, other_club, player, tagged):
 
 
 def test_proposal_preview_pills(club, gm_connection):
-    blade = make_item_tag(club, "Blade")
-    blade.color = other_color("Blade")
+    blade = make_item_tag(club, "blade")
+    blade.color = other_color("blade")
     blade.save()
     change = propose_kind(
-        club, gm_connection[0], "item_create", {"name": "Sword", "tags": ["Blade", "Sharp"]}
+        club, gm_connection[0], "item_create", {"name": "Sword", "tags": ["blade", "sharp"]}
     )
     _, ctx = preview_for(change)
     assert ctx["proposed_tags"][0]["color"] == blade.pill_color
     html = render_to_string("items/_details_body.html", ctx)
     assert f"wm-trait--{blade.pill_color}" in html
-    assert "Sharp (new)" in html
-    assert f"wm-trait--{default_color('Sharp')}" in html
+    assert "sharp (new)" in html
+    assert f"wm-trait--{default_color('sharp')}" in html
