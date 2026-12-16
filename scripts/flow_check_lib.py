@@ -17,6 +17,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import base64
+from django_otp.oath import totp
 from dataclasses import dataclass
 from pathlib import Path
 
