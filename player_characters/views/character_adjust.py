@@ -8,6 +8,7 @@ from django.utils.html import format_html
 from accounts import activity
 from accounts.permissions import admin_or_gm_required
 from accounts.scoping import club_get_object_or_404
+from core.once import DUPLICATE_MESSAGE, DuplicateSubmit, use_once_token
 from items.containers import loot_preview
 from items.models import Item
 from items.unit_notes import with_unit_summary
@@ -80,6 +81,19 @@ def _handle(request, character, form, formset, sign, kind):
     return True
 
 
+def _save_once(request, save):
+    """Use the one-time token and run ``save`` in one block.
+
+    A False result (invalid form or failed write) rolls the token back.
+    """
+    with transaction.atomic():
+        use_once_token(request)
+        if save():
+            return True
+        transaction.set_rollback(True)
+        return False
+
+
 @admin_or_gm_required
 def adjust(request, club_slug, pk):
     character = club_get_object_or_404(request, Character, pk=pk)
@@ -89,9 +103,19 @@ def adjust(request, club_slug, pk):
     form = AdjustForm(request.POST if post else None)
     formset = item_line_formset(items, request.POST if post else None, club=request.club)
     if post:
-        valid = form.is_valid() and formset.is_valid()
-        sign = form.cleaned_data.get("sign") if valid else None
-        if valid and _handle(request, character, form, formset, sign, form.cleaned_data["kind"]):
+
+        def save():
+            if not (form.is_valid() and formset.is_valid()):
+                return False
+            sign = form.cleaned_data.get("sign")
+            return _handle(request, character, form, formset, sign, form.cleaned_data["kind"])
+
+        try:
+            saved = _save_once(request, save)
+        except DuplicateSubmit:
+            messages.info(request, DUPLICATE_MESSAGE)
+            return redirect("characters:adjust", club_slug=club_slug, pk=character.pk)
+        if saved:
             messages.success(request, f"Updated {character.name}.")
             return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
     return render(
@@ -117,9 +141,17 @@ def consume(request, club_slug, pk):
     post = request.method == "POST"
     form = ConsumeForm(request.POST if post else None)
     formset = consume_line_formset(items, avail, request.POST if post else None, club=request.club)
-    if post and _handle(request, character, form, formset, -1, "consumed"):
-        messages.success(request, f"Consumed from {character.name}.")
-        return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
+    if post:
+        try:
+            saved = _save_once(
+                request, lambda: _handle(request, character, form, formset, -1, "consumed")
+            )
+        except DuplicateSubmit:
+            messages.info(request, DUPLICATE_MESSAGE)
+            return redirect("characters:consume", club_slug=club_slug, pk=character.pk)
+        if saved:
+            messages.success(request, f"Consumed from {character.name}.")
+            return redirect("characters:detail", club_slug=club_slug, pk=character.pk)
     available_with_units = [
         (item, avail[item.pk], item.unit_name if item.is_stacked else "")
         for item in items.order_by("name")
@@ -368,6 +400,7 @@ def bulk_award(request, club_slug):
             return _render_bulk_award(request, form, club, items, status=200)
         try:
             with transaction.atomic():
+                use_once_token(request)
                 entries = record_many(specs)
                 # Notify per character with gains (only gain lines)
                 for spec in specs:
@@ -382,6 +415,9 @@ def bulk_award(request, club_slug):
                     if gain_lines:
                         text = award_text(request.user, character, gain_lines, shared_note)
                         notify_award(request.user, character, text)
+        except DuplicateSubmit:
+            messages.info(request, DUPLICATE_MESSAGE)
+            return redirect("characters:bulk_award", club_slug=club_slug)
         except LedgerError as exc:
             form.add_error(None, str(exc))
             return _render_bulk_award(request, form, club, items, status=200)
