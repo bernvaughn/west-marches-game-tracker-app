@@ -376,6 +376,26 @@ class TestDetailPageBadges:
         )
         html = login(player).get(detail_url).content.decode()
         assert re.search(
+            r'Custom Class\s*<span class="wm-badge wm-badge--warning">'
+            r"waiting for admin review</span>",
+            html,
+        )
+
+    def test_kept_custom_value_keeps_custom_badge(
+        self, club_with_options, club_admin, login, player, character
+    ):
+        from character_options.custom_values import keep_custom
+
+        character.char_class = "Custom Class"
+        character.class_option = None
+        character.save()
+        keep_custom(club_with_options, "classes", character, club_admin)
+        detail_url = reverse(
+            "characters:detail",
+            kwargs={"club_slug": club_with_options.slug, "pk": character.pk},
+        )
+        html = login(player).get(detail_url).content.decode()
+        assert re.search(
             r'Custom Class\s*<span class="wm-badge wm-badge--warning">custom</span>', html
         )
 

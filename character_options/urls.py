@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from character_options import views, views_feats, views_features, views_subclasses
+from character_options import views, views_custom, views_feats, views_features, views_subclasses
 
 app_name = "character_options"
 urlpatterns = [
@@ -107,6 +107,11 @@ urlpatterns = [
     path("feats/<int:pk>/restore/", views_feats.feat_restore, name="feat_restore"),
     path("feats/<int:pk>/delete/", views_feats.feat_delete, name="feat_delete"),
     path("feats/<int:pk>/move/", views_feats.feat_move, name="feat_move"),
+    path("custom/", views_custom.custom_values, name="custom_values"),
+    path("custom/add/", views_custom.custom_add, name="custom_add"),
+    path("custom/match/", views_custom.custom_match, name="custom_match"),
+    path("custom/keep/", views_custom.custom_keep, name="custom_keep"),
+    path("custom/dismiss/", views_custom.custom_dismiss_prompt, name="custom_dismiss"),
     path("<slug:kind>/", views.list_options, name="list"),
     path("<slug:kind>/new/", views.create_option_view, name="create"),
     path("<slug:kind>/<int:pk>/edit/", views.edit_option, name="edit"),
